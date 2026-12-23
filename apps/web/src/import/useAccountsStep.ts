@@ -11,10 +11,19 @@ import {
   type AccountRow,
 } from "./accountsApi.ts";
 import {
+  currencyDecisions,
+  previewAccountCurrency,
+  type CurrencyChoiceInput,
+  type CurrencyPreview,
+  type FileAccountKey,
+} from "./accountCurrencyApi.ts";
+import {
   complete,
+  currencyUnknown,
   decisionsOf,
   defaultChoice,
   namedFromFile,
+  reoffered,
   maskTail,
   offeredBalance,
   rowId,
@@ -62,6 +71,32 @@ export interface Undo {
   readonly target: string;
 }
 
+/** The file accounts one row stands for. */
+const keysOf = (r: AccountRow): readonly FileAccountKey[] =>
+  r.parts.map((p) => ({ fileId: p.fileId, account: p.key ?? "own" }));
+
+/** One preview of a row that several files make: the counts add up, one file that disagrees is enough. */
+function joined(list: readonly CurrencyPreview[]): CurrencyPreview {
+  const sum = (pick: (p: CurrencyPreview) => number) => list.reduce((n, p) => n + pick(p), 0);
+  return {
+    ...list[0]!,
+    rowsChanged: sum((p) => p.rowsChanged),
+    rowsToAsk: sum((p) => p.rowsToAsk),
+    examples: list.flatMap((p) => p.examples).slice(0, 3),
+    balanceCheck: list.some((p) => p.balanceCheck === "differs")
+      ? "differs"
+      : list.some((p) => p.balanceCheck === "unknown")
+        ? "unknown"
+        : "matches",
+  };
+}
+
+/** The rows as shown: by the number of transactions, the file's one unnamed account named from the file. */
+const arranged = (
+  rows: readonly AccountRow[],
+  naming: { files: ReadonlyMap<string, string>; banks: ReadonlyMap<string, string> },
+) => sortRows(namedFromFile(rows, naming.files, naming.banks));
+
 /**
  * IMP-08@main-flows FR 6–8 (G14 part 1): the state of the step «Рахунки». The rows come from the server; a row without
  * a decision gets the default and it is saved at once (decisions are the draft's: nothing is made before «Застосувати»,
@@ -90,6 +125,8 @@ export function useAccountsStep(batchId: string) {
   const fallbackRef = useRef<string | null>(null);
   const alive = useRef(true);
   const current = useRef(choices);
+  /** What names a file's one account that the file does not name, kept for reading the rows again. */
+  const naming = useRef({ files: new Map<string, string>(), banks: new Map<string, string>() });
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
   const before = useRef(new Map<string, Choice>());
   /** The choice a column had before «Прибрати колонку», for «Повернути колонку» (FR 7). */
@@ -258,9 +295,8 @@ export function useAccountsStep(batchId: string) {
       // FR 7, FR 8: the file's one account that the file does not name is named from the file (its bank or its name).
       const banks = new Map<string, string>();
       if (p.ok) for (const f of p.data.files) if (f.detected?.bank) banks.set(f.fileId, f.detected.bank);
-      const sorted = sortRows(
-        namedFromFile(r.data.accounts, new Map(b.data.fileList.map((f) => [f.id, f.fileName])), banks),
-      );
+      naming.current = { files: new Map(b.data.fileList.map((f) => [f.id, f.fileName])), banks };
+      const sorted = arranged(r.data.accounts, naming.current);
       const ids = new Map<string, string>();
       for (const row of sorted)
         for (const p of row.parts) ids.set(`${p.fileId}|${p.key ?? "own"}`, rowId(row));
@@ -379,10 +415,55 @@ export function useAccountsStep(batchId: string) {
     [rows, save],
   );
 
+  /** FR 7: what another currency of the row's account would change; nothing is stored. */
+  const previewCurrency = useCallback(
+    async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<CurrencyPreview>> => {
+      const row = rows.find((x) => rowId(x) === id)!;
+      const all = await Promise.all(
+        keysOf(row).map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
+      );
+      const bad = all.find((o) => !o.ok);
+      if (bad) return bad;
+      return { ok: true, data: joined(all.flatMap((o) => (o.ok ? [o.data] : []))) };
+    },
+    [api, batchId, rows],
+  );
+  /**
+   * FR 7: saves the choice after the saves before it, then reads the rows again (the file is read with the choice). The
+   * choices of the other rows stay; the row's own decision is sent when its currency is now known.
+   */
+  const applyCurrency = useCallback(
+    async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<unknown>> => {
+      const row = rows.find((x) => rowId(x) === id)!;
+      await saved();
+      const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
+      if (!out.ok || !alive.current) return out;
+      const read = await loadAccountRows(api, batchId);
+      if (!alive.current) return out;
+      if (!read.ok) {
+        setView({ kind: "error", failure: failureOf(read), where: "rows" });
+        return out;
+      }
+      const next = arranged(read.data.accounts, naming.current);
+      setRows(next);
+      const again = next.find((x) => rowId(x) === id);
+      const had = current.current.get(id);
+      const mine = again && had ? reoffered(had, row, again) : had;
+      if (mine && mine !== had) put(new Map(current.current).set(id, mine));
+      if (again && mine && complete(mine, again)) void save(next, new Map([[id, mine]]));
+      return out;
+    },
+    [api, batchId, rows, save, saved, put],
+  );
+
   const shown = useMemo(() => shownRows(rows, choices, fallback), [rows, choices, fallback]);
-  const unresolved = shown.filter(
-    (s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation,
-  ).length;
+  const open = shown.filter((s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation);
+  const unresolved = open.length;
+  /** The names of the rows left open only for their account's currency; empty while anything else is open too. */
+  const needCurrency =
+    open.length > 0 && open.every((s) => choices.get(s.id)?.action === "create" && currencyUnknown(s.row))
+      ? open.map((s) => s.row.name)
+      : [];
   const waiting = useMemo(
     () => [...new Set(rows.filter((r) => r.awaitsConfirmation).flatMap((r) => r.parts.map((p) => p.fileId)))],
     [rows],
@@ -466,6 +547,10 @@ export function useAccountsStep(batchId: string) {
     refused,
     undo,
     unresolved,
+    needCurrency,
+    spaceCurrency: fallback,
+    previewCurrency,
+    applyCurrency,
     waiting,
     facts,
     choose,

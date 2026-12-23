@@ -34,11 +34,41 @@ export const offeredBalance = (r: AccountRow): Choice["balances"] =>
   r.suggestedBalance ? balancesOf([r.suggestedBalance]) : undefined;
 
 /**
+ * FR 7, FR 8: the choice of a row read again with another currency — the old offer that the person left as it was gives
+ * way to the file's closing balance as it is read now, and so does a cleared one; a typed balance stays.
+ */
+export function reoffered(c: Choice, before: AccountRow, now: AccountRow): Choice {
+  const old = before.suggestedBalance;
+  const offer = now.suggestedBalance;
+  if (c.action !== "create" || (old?.currency === offer?.currency && old?.amount === offer?.amount)) return c;
+  const typed = Object.entries(c.balances ?? {}).filter(
+    ([currency, amount]) => !(old && currency === old.currency && amount === old.amount),
+  );
+  const balances = { ...(offer ? { [offer.currency]: offer.amount } : {}), ...Object.fromEntries(typed) };
+  return { action: "create", ...(Object.keys(balances).length > 0 ? { balances } : {}) };
+}
+
+/**
  * IMP-02@main-flows FR 1 (G14): the currencies the rows of an account print, as the server lists them; a row from an
  * older answer (no list) has its one currency. Currency codes only, never an amount.
  */
 export const rowCurrencies = (r: AccountRow): readonly string[] =>
   r.currencies && r.currencies.length > 0 ? r.currencies : r.currency ? [r.currency] : [];
+
+/**
+ * The currencies of a row and of the rows added to it («Додати до іншого…»): they stay the file's, also when the account
+ * reads as one-currency.
+ */
+export const joinedCurrencies = (
+  r: AccountRow,
+  rows: readonly AccountRow[],
+  choices: ReadonlyMap<string, Choice>,
+): readonly string[] => [
+  ...new Set([
+    ...rowCurrencies(r),
+    ...rows.filter((x) => choices.get(rowId(x))?.into === rowId(r)).flatMap(rowCurrencies),
+  ]),
+];
 
 /**
  * IMP-02@main-flows FR 3, AC3 (G14): the currencies of a file's rows that a single-currency open account lacks, in the

@@ -1190,7 +1190,7 @@
   font-weight: 600;
 }
 
-/* IMP-08@main-flows FR 7: the currency of an account in its row. */
+/* IMP-08@main-flows FR 7: the currency of an account in its row and the dialog that changes it. */
 .imp-acc-count {
   font-variant-numeric: tabular-nums;
 }
@@ -1208,8 +1208,72 @@
   column-gap: var(--ws-space-2);
 }
 
+/* The quiet action does not make the line of the fact taller: the ground stands right under it. */
+.imp-acc-currency-fact .ws-button {
+  margin-block: calc(-1 * var(--ws-space-2));
+}
+
 .imp-acc-ground {
   color: var(--ws-ink-muted);
+}
+
+.imp-cur {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+}
+
+.imp-cur .ws-choice-card {
+  padding-inline-end: var(--ws-space-6);
+}
+
+.imp-cur-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+}
+
+.imp-cur-preview:empty {
+  display: none;
+}
+
+.imp-cur-preview p {
+  margin: 0;
+}
+
+.imp-cur-preview .imp-cur-why {
+  display: flex;
+  gap: var(--ws-space-2);
+  border-radius: var(--ws-radius-md);
+  padding: var(--ws-space-3);
+  background: var(--ws-surface-300);
+}
+
+.imp-cur-examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imp-cur-examples li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--ws-space-3);
+  overflow-wrap: anywhere;
+}
+
+.imp-cur-amounts {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-cur-purchase {
+  grid-column: 2;
+  text-align: end;
 }
 
 /* The draft banner's quiet «Скасувати імпорт»: its words start on the banner text's line, not at the button's padding. */

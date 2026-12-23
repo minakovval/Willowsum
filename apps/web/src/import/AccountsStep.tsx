@@ -12,19 +12,20 @@ import {
   WizardBar,
   type TableRow,
 } from "@willowsum/ui";
+import { useState } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
-import { accountFact, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
+import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
   complete,
   createdCount,
   currencyUnknown,
   hasTarget,
+  joinedCurrencies,
   lackingCount,
   missingCurrencies,
-  rowCurrencies,
   rowId,
   targetsOf,
   type Action,
@@ -87,6 +88,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const step = useAccountsStep(batchId);
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
+  /** The row whose account currency is being changed (FR 7). */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "accounts");
   const head = (
@@ -139,7 +142,16 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const made = createdCount(shown);
   const lacking = lackingCount(shown);
   const blocked = step.waiting.length > 0 || step.unresolved > 0;
-  const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
+  // FR 7: the reason names the accounts waiting for a currency and the button that gives it.
+  const askable = step.needCurrency.length > 0 && step.rows.some((r) => readingOf(r) !== null);
+  const reason =
+    step.waiting.length > 0
+      ? t("importAccounts.next.confirm")
+      : askable
+        ? t("importAccounts.next.currency", {
+            names: step.needCurrency.map((n) => n ?? t("importAccounts.unnamed")).join(", "),
+          })
+        : t("importAccounts.next.choose");
   // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
   // has not been sent, so an older refusal is not its reason.
   const refusedRows = step.rows.flatMap((r) => {
@@ -160,11 +172,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     return (
       own ?? {
         reading,
-        codes: [...new Set([...(reading.currency ? [reading.currency] : []), ...rowCurrencies(s.row)])],
+        codes: [
+          ...new Set([
+            ...(reading.currency ? [reading.currency] : []),
+            ...joinedCurrencies(s.row, step.rows, choices),
+          ]),
+        ],
         ofAccount: false,
       }
     );
   };
+  const edited = shown.find((s) => s.id === editing);
+  const editedFact = edited ? currencyFact(edited) : null;
 
   const tableRows: TableRow[] = shown.map((s: Shown) => {
     const r = s.row;
@@ -183,14 +202,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const accountCodes = taken?.currencies.map((c) => c.currency) ?? [];
     const lacks = taken
       ? missingCurrencies(
-          [
-            ...new Set([
-              ...rowCurrencies(r),
-              // Rows added to this one keep their currencies, also when the account reads as one-currency.
-              ...step.rows.filter((x) => choices.get(rowId(x))?.into === id).flatMap(rowCurrencies),
-              ...s.currencies,
-            ]),
-          ],
+          [...new Set([...joinedCurrencies(r, step.rows, choices), ...s.currencies])],
           accountCodes,
         )
       : [];
@@ -220,7 +232,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           <span className="imp-acc-name">
             <strong>{name}</strong>
             <span className="imp-note">{sourceLine}</span>
-            {currency ? <CurrencyLine fact={currency} /> : null}
+            {currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null}
           </span>
         ),
         count: (
@@ -485,6 +497,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       />
       <p className="imp-note">{t("importAccounts.transfers")}</p>
 
+      {edited && editedFact ? (
+        <CurrencyDialog
+          name={edited.row.name ?? t("importAccounts.unnamed")}
+          fact={editedFact}
+          rowCount={edited.row.rowCount}
+          fileCurrencies={joinedCurrencies(edited.row, step.rows, choices)}
+          spaceCurrency={step.spaceCurrency}
+          onPreview={(choice) => step.previewCurrency(edited.id, choice)}
+          onApply={(choice) => step.applyCurrency(edited.id, choice)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
       <WizardBar
         onBack={back}
         status={

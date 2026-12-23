@@ -2937,6 +2937,11 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   border-radius: var(--ws-radius-pill);
 }
 
+/* The body scrolls under «✕»: the dialog's own ground keeps the content from showing through it. */
+.ws-dialog-close.ws-icon-button:where(:not(:hover)) {
+  background: var(--ws-surface-200);
+}
+
 .ws-dialog-close.ws-icon-button::after {
   content: "";
   position: absolute;
