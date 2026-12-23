@@ -20,6 +20,7 @@ import {
   recognizeCurrency,
   type CurrencyHints,
 } from "./currency.ts";
+import { namedCurrency } from "./debited.ts";
 import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
@@ -180,8 +181,9 @@ export interface StatementEvent {
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
   /**
-   * The row's currency cell is empty, its amount is not the card column's and nothing else names its currency: the
-   * apply never gives it the account's one. Absent — it is not so.
+   * The row's currency cell is empty, its amount is not the card column's and nothing else names its currency — or the
+   * amount's header and the row's currency contradict each other (`currency-ambiguous`): the apply never gives it the
+   * account's one. Absent — it is not so.
    */
   readonly currencyAbsent?: true;
   /** The currency is not settled, and this is the one code the file names for the account: never another one's. */
@@ -238,6 +240,8 @@ export interface StatementOptions {
   readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
   /** IMP-06 FR 1 `currency.mode` «fixed» (or a code found in a row): the currency of every row. */
   readonly fixedCurrency?: string;
+  /** BUD-21@PoC AC41: a history file's rows take their currency column's code, whatever the amount's header names. */
+  readonly history?: boolean;
   /** IMP-02@import FR 9, FR 10 (feature flag `import.legacy-currencies`): local currency names, withdrawn codes marked. */
   readonly legacyCurrencies?: boolean;
   /** IMP-06 FR 4–6: the recipe's rules over the engine's decisions (applied in `parseStatement`; `readEvents` ignores them). */
@@ -561,6 +565,11 @@ export function readEvents(
     (signs.some((s) => !!s.card && !!s.operation && s.card.value.times(s.operation.value).lt(0)) ||
       (signs.some((s) => s.card?.value.isNegative()) && !signs.some((s) => s.operation?.value.isNegative())));
 
+  // Read once: the header is the same for every row.
+  const nameOf = (role: "amount" | "debit" | "credit") =>
+    namedCurrency((headerCells[column(role) - 1] ?? "").trim());
+  const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
+
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
     const cut = (cell: string, trim = true): string | null => {
@@ -652,7 +661,24 @@ export function readEvents(
                   mark: headerMark,
                 })
               : null));
-    if (recognized?.status === "code") {
+    // #2336: a sum of a column that names one currency is never written silently in the column's other one.
+    const namedByHeader = namedBy[used];
+    const contradicts =
+      !options.fixedCurrency &&
+      !options.history &&
+      !cardPair &&
+      currencyColumn > 0 &&
+      namedByHeader !== null &&
+      (mark === null || recognizeCurrency(mark, rowHints) === null) &&
+      recognized?.status === "code" &&
+      (recognizeCurrency(cell, rowHints) !== null || columnCode !== null) &&
+      recognized.code !== namedByHeader &&
+      // One code on every row that the account does not take is marked already (`currency-not-in-account`, IMP-02 FR 3).
+      (columnMixed || !account || account.multiCurrency || account.currencies.includes(recognized.code));
+    if (contradicts) {
+      flags.add("currency-ambiguous");
+      currencyMark = { text: recognized.code, candidates: [namedByHeader, recognized.code] };
+    } else if (recognized?.status === "code") {
       currency = recognized.code;
       if (recognized.withdrawn) {
         flags.add("currency-withdrawn");
@@ -675,9 +701,10 @@ export function readEvents(
     const currencyNamed = currency === null && named?.length === 1 ? named[0]! : null;
     const currencyAbsent =
       currency === null &&
-      ((currencyColumn > 0 &&
-        recognizeCurrency(cell, hints) === null &&
-        !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
+      (contradicts ||
+        (currencyColumn > 0 &&
+          recognizeCurrency(cell, hints) === null &&
+          !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
         (named?.length ?? 0) > 1);
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
