@@ -848,16 +848,18 @@ export async function transferCandidates(
           -- IMP-03 FR 22: a one-sided transfer marked «Це переказ» is in no pair.
           AND one_sided IS DISTINCT FROM 'marked'
      ),
-     o AS MATERIALIZED (SELECT * FROM free WHERE amount < 0),
+     -- One row per day of the window, so that the join has the day as a key: with the space alone as the key every debit
+     -- is compared with every credit.
+     o AS MATERIALIZED (SELECT free.*, occurred_on + shift AS day
+                          FROM free CROSS JOIN generate_series(-$2::int, $2::int) AS shift WHERE amount < 0),
      i AS MATERIALIZED (SELECT * FROM free WHERE amount > 0)
      SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
             o.occurred_on::text AS o_date, i.id AS i_id, i.account_id AS i_account, i.amount::text AS i_amount,
             i.currency AS i_currency, i.occurred_on::text AS i_date, o.import_batch_id AS o_batch,
             i.import_batch_id AS i_batch${query.includeRefused ? `, ${REFUSED_PAIR} AS refused` : ""}
        FROM o
-       JOIN i ON i.household_id = o.household_id
+       JOIN i ON i.occurred_on = o.day
       WHERE (i.account_id <> o.account_id OR i.currency <> o.currency)
-        AND i.occurred_on BETWEEN o.occurred_on - $2::int AND o.occurred_on + $2::int
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
         ${query.includeRefused ? "" : `AND NOT ${DISMISSED_PAIR}`}
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id

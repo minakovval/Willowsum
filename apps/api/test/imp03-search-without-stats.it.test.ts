@@ -42,6 +42,7 @@ interface PlanNode {
   "Actual Loops": number;
   "Rows Removed by Filter"?: number;
   "Rows Removed by Index Recheck"?: number;
+  "Rows Removed by Join Filter"?: number;
   Plans?: PlanNode[];
 }
 
@@ -55,6 +56,12 @@ function rowsRead(node: PlanNode): number {
         node["Actual Loops"]
       : 0;
   return (node.Plans ?? []).reduce((sum, child) => sum + rowsRead(child), own);
+}
+
+/** Pairs a join put together only to drop them by its filter: debits × credits when the join has no selective key. */
+function pairsDropped(node: PlanNode): number {
+  const own = (node["Rows Removed by Join Filter"] ?? 0) * node["Actual Loops"];
+  return (node.Plans ?? []).reduce((sum, child) => sum + pairsDropped(child), own);
 }
 
 /**
@@ -103,6 +110,8 @@ async function bulkSpace(): Promise<string> {
  * again for each debit is millions.
  */
 const AT_MOST = 3 * OPERATIONS;
+/** Transfers: every debit against every credit is about 365 000 pairs here; joined by the day, a few thousand. */
+const PAIRS_AT_MOST = 10 * OPERATIONS;
 
 describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write without fresh statistics", () => {
   let fresh: string;
@@ -117,7 +126,9 @@ describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write w
         .for("transactions")
         .inHousehold(fresh, (q) => SEARCHES[name]!(q, fresh));
       expect(found.length).toBeGreaterThan(0);
-      expect(rowsRead(await explain(fresh, SEARCHES[name]!))).toBeLessThanOrEqual(AT_MOST);
+      const plan = await explain(fresh, SEARCHES[name]!);
+      expect(rowsRead(plan)).toBeLessThanOrEqual(AT_MOST);
+      if (name.startsWith("transfer")) expect(pairsDropped(plan)).toBeLessThanOrEqual(PAIRS_AT_MOST);
     });
   });
 
@@ -133,7 +144,9 @@ describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write w
         .for("transactions")
         .inHousehold(later, (q) => SEARCHES[name]!(q, later));
       expect(found.length).toBeGreaterThan(0);
-      expect(rowsRead(await explain(later, SEARCHES[name]!))).toBeLessThanOrEqual(AT_MOST);
+      const plan = await explain(later, SEARCHES[name]!);
+      expect(rowsRead(plan)).toBeLessThanOrEqual(AT_MOST);
+      if (name.startsWith("transfer")) expect(pairsDropped(plan)).toBeLessThanOrEqual(PAIRS_AT_MOST);
     });
   });
 });
