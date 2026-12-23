@@ -37,6 +37,17 @@ export function shortDate(locale: Locale, isoDate: string): string {
   }).format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)));
 }
 
+/** A day with its year: «14 грудня 2025» (uk), «14 December 2025» (en). */
+export function dayWithYear(locale: Locale, isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const day = new Intl.DateTimeFormat(formatLocaleOf(locale), {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)));
+  return `${day} ${String(y)}`;
+}
+
 /** The month of the page: «листопад 2026» (uk), «November 2026» (en). */
 export function monthTitle(locale: Locale, isoDate: string): string {
   const [y, m] = isoDate.split("-").map(Number);

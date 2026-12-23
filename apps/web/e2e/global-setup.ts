@@ -16,7 +16,7 @@ import { freePort, startE2eApi } from "../../api/test/e2e-support.ts";
  * The page is served over HTTPS, like every deployed environment, with a self-signed certificate made for this run
  * only (the browsers are told to accept it). Over plain http WebKit on Linux drops the session cookie, which is
  * always `Secure` (NFR-15 FR 5). Tests read the addresses from `WS_E2E_BASE_URL` and `WS_E2E_DATABASE_URL` (set
- * here, inherited by the workers).
+ * here, inherited by the workers); `WS_E2E_TLS_CERT` and `WS_E2E_TLS_KEY` hold this run's certificate.
  */
 const webDir = fileURLToPath(new URL("..", import.meta.url));
 
@@ -105,5 +105,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
   process.env["WS_E2E_BASE_URL"] = baseUrl;
   process.env["WS_E2E_DATABASE_URL"] = api.databaseUrl;
+  // This run's throw-away certificate, for a test that puts its own HTTPS hop in front of the site.
+  process.env["WS_E2E_TLS_CERT"] = tls.cert;
+  process.env["WS_E2E_TLS_KEY"] = tls.key;
   return teardown;
 }

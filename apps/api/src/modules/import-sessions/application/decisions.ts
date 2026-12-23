@@ -329,6 +329,7 @@ function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | R
       name: accountDisplayName(a.name),
       source: a.source!,
       currency: typeof a.currency === "string" && /^[A-Z]{3,10}$/.test(a.currency) ? a.currency : null,
+      ...(a.currencyDerived === true ? { currencyDerived: true as const } : {}),
       period: p && DATE.test(p.from) && DATE.test(p.to) ? { from: p.from, to: p.to } : null,
       rowCount: Number.isInteger(a.rowCount) && a.rowCount! >= 0 ? a.rowCount! : 0,
     });

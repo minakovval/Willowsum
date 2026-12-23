@@ -32,6 +32,7 @@ function reads(amounts: Money[], fx?: Fx["total"]) {
     accounts: { accounts: async () => [] },
     transactions: {
       firstDate: async () => null,
+      lastDate: async () => null,
       inPeriod: async () =>
         amounts.map((amount, i) => ({
           id: `t${i}`,

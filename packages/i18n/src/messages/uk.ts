@@ -1098,19 +1098,37 @@ export const uk = {
   "planning.budget.wizard.method.spending.body":
     "Ліміт кожної категорії — середні витрати за {months}, округлені до {unit}. План доходу — середній дохід за ці місяці: {income}. До збереження кожну суму можна змінити.",
   "planning.budget.wizard.method.spending.none":
-    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці, округлені до {unit}. План доходу — середній дохід за ці місяці.",
+    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці з операціями, округлені до {unit}. План доходу — середній дохід за ці місяці.",
   "planning.budget.wizard.method.history.one": "Є {count} повний місяць категоризованих транзакцій.",
   "planning.budget.wizard.method.history.few": "Є {count} повні місяці категоризованих транзакцій.",
   "planning.budget.wizard.method.history.many": "Є {count} повних місяців категоризованих транзакцій.",
   "planning.budget.wizard.method.history.other": "Є {count} повного місяця категоризованих транзакцій.",
   "planning.budget.wizard.method.needHistory.one":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повний місяць",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повний місяць",
   "planning.budget.wizard.method.needHistory.few":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повні місяці",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повні місяці",
   "planning.budget.wizard.method.needHistory.many":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повних місяців",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повних місяців",
   "planning.budget.wizard.method.needHistory.other":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повного місяця",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повного місяця",
+  "planning.budget.wizard.method.uncategorized.one":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.other":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.noTransactions": "Операцій ще немає.",
+  "planning.budget.wizard.method.needHistory.none":
+    "Потрібно щонайменше 3 повні місяці поспіль — повних місяців з операціями ще немає.",
+  "planning.budget.wizard.method.categorize": "Призначити категорії",
+  "planning.budget.wizard.method.import": "Імпортувати виписки",
+  "planning.budget.wizard.base.label": "За які місяці рахувати",
+  "planning.budget.wizard.base.dataEnds": "Дані закінчуються {month} {year}",
+  "planning.budget.wizard.base.older": "Це не останні місяці: {months}",
+  "planning.budget.wizard.base.check": "Перевірте ліміти: витрати могли змінитися.",
+  "planning.budget.wizard.base.error": "Не вдалося порахувати за цей період. Спробуйте ще раз.",
   "planning.budget.wizard.method.zero": "Почати з нуля",
   "planning.budget.wizard.method.zero.body":
     "Типові групи категорій без сум. Ліміти й план доходу ви задасте самі.",
@@ -1609,6 +1627,10 @@ export const uk = {
     "середні витрати — {average} / міс. за {months} міс., без одноразових",
   "planning.goals.new.cushion.approx":
     "середні витрати — приблизно {average} / міс. за {months} міс., без одноразових: частину сум перераховано за найближчим курсом або без курсу",
+  "planning.goals.new.cushion.older":
+    "середні витрати — {average} / міс. за {months}, без одноразових. Дані закінчуються {month} {year}",
+  "planning.goals.new.cushion.older.approx":
+    "середні витрати — приблизно {average} / міс. за {months}, без одноразових: частину сум перераховано за найближчим курсом або без курсу. Дані закінчуються {month} {year}",
   "planning.goals.new.cushion.none": "Ще немає витрат за повні місяці — введіть цільову суму",
   "planning.goals.new.date": "Дата",
   "planning.goals.new.date.hint": "без дати покажемо лише прогрес і темп",
@@ -2523,7 +2545,20 @@ export const uk = {
   "recurring.count.other": "{count} платежу",
   "recurring.add": "Додати вручну",
   "recurring.empty.title": "Регулярних платежів ще немає",
-  "recurring.empty.body": "Додайте платіж вручну або підтвердьте знайдені в транзакціях.",
+  "recurring.empty.body":
+    "Додайте платіж вручну. Повторювані списання застосунок знайде сам, щойно побачить щонайменше три схожі.",
+  "recurring.empty.body.found": "Додайте платіж вручну або перегляньте знайдені нижче.",
+  "recurring.empty.body.noCounterparty":
+    "Додайте платіж вручну. У ваших операціях не вказано контрагента, тож знайти повторювані списання застосунок не може.",
+  "recurring.history.title": "Знайдено в історії",
+  "recurring.history.hint":
+    "Операції на рахунках цих платежів обриваються {month} {year}. Чи платежі ще діють?",
+  "recurring.history.last": "останній {date}",
+  "recurring.history.keep": "Ще діє",
+  "recurring.history.keep.named": "Ще діє: {name}",
+  "recurring.history.stop": "Вже ні",
+  "recurring.history.stop.named": "Вже ні: {name}",
+  "recurring.history.showAll": "Показати всі",
   "recurring.error.title": "Помилка. Не вдалося завантажити регулярні платежі",
   "recurring.error.retry": "Спробувати ще раз",
   "recurring.error.code": "Код: {code}",
@@ -4170,6 +4205,22 @@ export const uk = {
   "importAccounts.empty": "У файлах немає рахунків.",
   "importAccounts.error.rows": "Не вдалося завантажити рахунки з файлів.",
   "importAccounts.saveFailed": "Помилка: не вдалося зберегти рішення. Спробуйте ще раз.",
+  "importAccounts.currency.unknown":
+    "Валюту цього рахунку не розпізнано, тому створити його поки не можна. Виберіть наявний рахунок або пропустіть.",
+  "importAccounts.refused.title": "Не всі рішення збережено",
+  "importAccounts.refused.saved": "Решту рішень збережено. Змініть рішення в цих рядках:",
+  "importAccounts.refused.fix": "Змініть рішення в цих рядках:",
+  "importAccounts.refused.row": "Не збережено: {reason}",
+  "importAccounts.refused.currency": "валюту рахунку не розпізнано — виберіть наявний рахунок або пропустіть",
+  "importAccounts.refused.name": "немає назви для нового рахунку",
+  "importAccounts.refused.unknownAccount": "вибраного рахунку вже немає серед ваших — виберіть інший",
+  "importAccounts.refused.iban": "IBAN у файлі інший, ніж у вибраного рахунку",
+  "importAccounts.refused.addCurrency": "вибрану валюту не можна додати до цього рахунку",
+  "importAccounts.refused.balance": "залишок на сьогодні записано неправильно — перевірте суму",
+  "importAccounts.refused.other": "це рішення не підходить до файлу — виберіть інше",
+  "importAccounts.saveBusy": "Файл ще читається. Спробуйте ще раз за мить.",
+  "importAccounts.saveFailed.text":
+    "Перевірте з’єднання з інтернетом і натисніть «Далі» або змініть рішення ще раз.",
   "importAccounts.blocked.forbidden.title": "Створити рахунок тут не можна",
   "importAccounts.blocked.forbidden.text":
     "Створення рахунків вимкнено для цього простору. Оберіть наявний рахунок або пропустіть цей.",
@@ -4278,6 +4329,18 @@ export const uk = {
   "import.draft.continue": "Продовжити імпорт",
   "import.draft.error": "Не вдалося відкрити чернетку. Спробуйте ще раз.",
   "import.draft.disabled": "Є незавершений імпорт — продовжте його з банера.",
+  "import.draft.cancel": "Скасувати імпорт",
+  "import.draft.cancel.title": "Скасувати незавершений імпорт?",
+  "import.draft.cancel.text":
+    "Буде видалено: {files} і все, що ви вже обрали. У транзакції нічого не записано. Відновити видалене не можна.",
+  "import.draft.cancel.keep": "Лишити чернетку",
+  "import.draft.cancel.busy": "Скасовуємо…",
+  "import.draft.cancel.failed": "Помилка: не вдалося скасувати імпорт. Спробуйте ще раз.",
+  "import.draft.applied.title": "Імпорт не скасовано",
+  "import.draft.applied.text":
+    "Його вже застосували в іншому вікні чи на іншому пристрої, тож транзакції записано.",
+  "import.draft.missing.title": "Незавершеного імпорту вже немає",
+  "import.draft.missing.text": "Його видалили в іншому вікні чи на іншому пристрої.",
   "import.draft.restart": "Почати заново",
   "import.draft.delete": "Видалити чернетку",
   "import.draft.deleteFailed": "Не вдалося видалити чернетку. Спробуйте ще раз.",
@@ -4325,6 +4388,9 @@ export const uk = {
   "import.template.changed": "Формат змінився — перегляньте",
   "import.template.fixFor": "Виправити правила: {name}",
   "import.template.banner": "Шаблон знайдено, але формат змінився. Перегляньте зміни на кроці перевірки.",
+  "import.file.remove": "Прибрати файл",
+  "import.file.removeFailed": "Не вдалося прибрати файл. Спробуйте ще раз.",
+  "import.file.removed": "Файл {name} прибрано",
   "import.action.another": "Завантажте інший файл",
   "import.action.retry": "Спробувати ще раз",
   "import.refused.network": "Не вдалося завантажити файл. Перевірте з'єднання.",
@@ -4778,7 +4844,6 @@ export const uk = {
   "importResult.newPairs.decide": "Вирішити пари",
   "importResult.toReview": "Назад до перевірки",
   "importResult.toFiles": "До файлів",
-  "importResult.notReady": "Партію ще не можна застосувати: дайте відповіді на питання на кроці перевірки.",
   "importResult.tooLarge":
     "У партії забагато транзакцій для одного застосування. Розділіть файли на кілька імпортів.",
   "importResult.unsupported": "Цю партію поки не можна застосувати: їй потрібен крок, якого ще немає.",
@@ -5720,6 +5785,23 @@ export const uk = {
     "Решту — {rows} — прочитано без сумнівів. У кожному питанні вже обрано варіант системи: можна застосувати й так.",
   "importQ.none.title": "Питань немає",
   "importQ.none.text": "Усі {rows} прочитано без сумнівів. Можна застосовувати.",
+  "importQ.none.read": "Усі {rows} прочитано без сумнівів.",
+  "importQ.noFiles.title": "Жоден файл ще не прочитано",
+  "importQ.noFiles.text":
+    "Перевіряти ще нічого. Додайте файл або виправте той, що не прочитався, на кроці «Файли».",
+  "importQ.noFiles.action": "Відкрити «Файли»",
+  "importBlocked.accounts.title": "Рахунки не визначено",
+  "importBlocked.accounts.text":
+    "Визначте, куди записати кожен рахунок файлу: без цього застосувати не можна.",
+  "importBlocked.accounts.action": "Визначити рахунки",
+  "importBlocked.accounts.result": "Імпорт не застосовано. Визначте, куди записати кожен рахунок файлу.",
+  "importBlocked.account.result":
+    "Імпорт не застосовано. Рахунок у файлі не збігається з обраним: дайте відповідь на кроці «Перевірка».",
+  "importBlocked.totals.result":
+    "Імпорт не застосовано. Оберіть на кроці «Перевірка», що зробити із залишком.",
+  "importBlocked.rows.result": "Імпорт не застосовано. Дайте відповіді на кроці «Перевірка».",
+  "importBlocked.unknown.title": "Імпорт ще не застосовано",
+  "importBlocked.unknown.text": "Поверніться на крок «Перевірка» й застосуйте ще раз.",
   "importQ.system": "Вибір системи",
   "importQ.openFile": "Відкрити файл",
   "importQ.history.keep": "Записати так",

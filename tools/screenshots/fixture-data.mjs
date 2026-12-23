@@ -774,7 +774,7 @@ const template = (n, name, accountId, useCount) => ({
   accountId, version: 1, updatedAt: "2026-11-01T09:00:00.000Z", stale: false, useCount, lastUsedAt: "2026-12-01T10:15:00.000Z",
 });
 export const IMPORT_RECIPES = { items: [template(1, "Зразок-банк: CSV", ACC.main, 3), template(2, "Тест-банк: виписка", null, 1)], nextCursor: null };
-export const RECURRING_PROPOSALS = { items: [], more: false };
+export const RECURRING_PROPOSALS = { items: [], more: false, noCounterparty: false };
 export const CLEAR_DATA = { state: "idle", failed: false };
 export const SAVED_VIEWS = { views: [] };
 export const LIST_COLUMNS = { list: "liabilities", columns: null, version: 0 };

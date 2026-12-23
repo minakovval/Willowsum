@@ -262,6 +262,7 @@ describe("BUD-05@poc FR 10: the average monthly expenses of «Подушка б�
       months: 6,
       from: "2026-05-01",
       to: "2026-10-31",
+      outdated: false,
       approximate: false,
       unavailableCount: 0,
     });
@@ -355,6 +356,8 @@ describe("BUD-05@poc FR 10: the average monthly expenses of «Подушка б�
        VALUES ($1, $2, 0, $3, '2026-09-01', '-4000.00', 'UAH')`,
       [space.householdId, id, await categoryId(space, "Одяг")],
     );
+    // An income in October: the history runs to last month (#2306), so the average is over September and October.
+    await transaction(space, uah, "1000.00", "2026-10-05", { currency: "UAH" });
     // 4 000 UAH at the 20 September rate (50) = 80 €, not at the rate of the share's month (40) = 100 €; ÷ 2 months.
     expect(await average(space)).toMatchObject({ average: eur("40"), months: 2, approximate: false });
   });
@@ -371,6 +374,82 @@ describe("BUD-05@poc FR 10: the average monthly expenses of «Подушка б�
     });
     expect(scoped.statusCode).toBe(404);
     expect(Object.keys(scoped.json()).sort()).not.toContain("average");
+  });
+});
+
+describe("BUD-05@poc FR 10: the average is over the latest months that have data (#2306)", () => {
+  /** Today is 2026-11-15. `months` — YYYY-MM, one expense of `amount` in each. */
+  async function monthly(space: Space, accountId: string, months: readonly string[], amount: string) {
+    for (const month of months) await transaction(space, accountId, amount, `${month}-10`);
+  }
+
+  it("BUD-05@poc AC16: data ending 1, 3 and 12 months before today — the same average, over the 6 months that end with the last one", async () => {
+    const cases = [
+      {
+        months: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10"],
+        window: { from: "2026-05-01", to: "2026-10-31", outdated: false },
+      },
+      {
+        months: ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"],
+        window: { from: "2026-03-01", to: "2026-08-31", outdated: true },
+      },
+      {
+        months: ["2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11"],
+        window: { from: "2025-06-01", to: "2025-11-30", outdated: true },
+      },
+    ];
+    for (const c of cases) {
+      const space = await newSpace();
+      await monthly(space, await account(space), c.months, "-600.00");
+      expect(await average(space)).toMatchObject({ average: eur("600"), months: 6, ...c.window });
+    }
+  });
+
+  it("BUD-05@poc AC16: the window crosses a year and an empty month inside it counts; this month's operations do not move it", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    // November 2025, nothing in December, January and February 2026; an expense of this month is not history yet.
+    await monthly(space, current, ["2025-11", "2026-01", "2026-02"], "-400.00");
+    await transaction(space, current, "-999.00", "2026-11-03");
+    expect(await average(space)).toMatchObject({
+      average: eur("300"),
+      months: 4,
+      from: "2025-09-01",
+      to: "2026-02-28",
+      outdated: true,
+    });
+  });
+
+  it("BUD-05@poc AC16: fresh income with no spending last month keeps the window ending last month", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    await monthly(space, current, ["2026-08", "2026-09"], "-300.00");
+    await transaction(space, current, "5000.00", "2026-10-05");
+    expect(await average(space)).toMatchObject({
+      average: eur("200"),
+      months: 3,
+      to: "2026-10-31",
+      outdated: false,
+    });
+  });
+
+  it("BUD-05@poc FR 10: nothing before the current month — no average", async () => {
+    const space = await newSpace();
+    await transaction(space, await account(space), "-50.00", "2026-11-04");
+    expect(await average(space)).toMatchObject({ average: null, months: 0, outdated: false });
+  });
+
+  it("BUD-05@poc FR 10: another space's newer operations do not move the window", async () => {
+    const space = await newSpace();
+    await monthly(space, await account(space), ["2026-07", "2026-08"], "-500.00");
+    const other = await newSpace();
+    await monthly(other, await account(other), ["2026-10"], "-9000.00");
+    expect(await average(space)).toMatchObject({
+      average: eur("500"),
+      months: 2,
+      to: "2026-08-31",
+      outdated: true,
+    });
   });
 });
 

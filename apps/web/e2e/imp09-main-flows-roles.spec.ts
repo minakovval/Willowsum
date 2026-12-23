@@ -49,7 +49,9 @@ test("IMP-09@main-flows FR 1, FR 2, AC1: the action on the card opens the editor
     await check.getByLabel("Підтверджую застосування цих правил до партії").check();
     await check.getByRole("button", { name: "Застосувати до партії" }).click();
     await expect(check).toBeHidden({ timeout: 25_000 });
-    await page.getByRole("button", { name: /^Крок \d: Рахунки/ }).click();
+    // CMP-14@main-flows: the editor returns to the step it was opened from («Файли»), and «Далі» leads to «Рахунки».
+    await expect(page.getByRole("button", { name: "Крок 2: Рахунки — ще недоступний" })).toBeDisabled();
+    await page.getByRole("button", { name: "Далі: рахунки" }).click();
     await expect(page.getByText("Синтетична картка А").first()).toBeVisible({ timeout: 25_000 });
     await page.screenshot({
       path: process.env["WS_SHOT_ACCOUNTS"] ?? "test-results/imp09-accounts-1280.png",

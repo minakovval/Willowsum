@@ -1,8 +1,9 @@
-import { readDelimitedFile, type ReadOptions } from "./read-file.ts";
+import { readStatementFile } from "./parse-statement.ts";
+import type { ReadOptions } from "./read-file.ts";
 
 /**
  * A page of the original of a statement file as a grid of text (IMP-08@PoC FR 4, AC2, AC15: «оригінал» beside the
- * recognised rows, a table shown as a grid). The rows are the file's own lines as read (`readDelimitedFile`: the same
+ * recognised rows, a table shown as a grid). The rows are the file's own lines as read (`readStatementFile`: the same
  * ones the events number from 1), the cells as text — never the bytes, never a formula's result. Bounded: a page of
  * `ORIGINAL_LIMITS.pageRows` rows, the first `columns` columns, a cell cut at `cellChars` characters, control and
  * direction characters replaced by a space. Runs only in the isolated parse worker (#607 item 3). Holds the file's
@@ -48,7 +49,7 @@ export function cellText(raw: string, chars: number = ORIGINAL_LIMITS.cellChars)
 
 export function originalPage(bytes: Uint8Array, options: ReadOptions, page: number): OriginalPage {
   if (!Number.isInteger(page) || page < 1) throw new Error("page is a positive integer");
-  const { rows, headerRow } = readDelimitedFile(bytes, options);
+  const { rows, headerRow } = readStatementFile(bytes, options);
   const pages = Math.max(1, Math.ceil(rows.length / ORIGINAL_LIMITS.pageRows));
   const from = (page - 1) * ORIGINAL_LIMITS.pageRows;
   let width = 0;
