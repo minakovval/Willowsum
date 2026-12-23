@@ -86,11 +86,21 @@ export function readContinuation(body) {
   return { numbers: [...new Set(m[1].match(/\d+/g).map(Number))], problem: null };
 }
 
-/** Description-check problems of the rules above; `createdAt` is the PR's creation time (a PR created before the start day is not checked). */
-export function lineProblems(body, { files, truncated = false, createdAt, notice } = {}) {
+const PLAN_CANDIDATE = new RegExp(`${MARK}Рядок плану(?=[ \\t:*]|$)`, 'iu');
+
+/**
+ * Description-check problems of the rules above; `createdAt` is the PR's creation time (a PR created before the start
+ * day is not checked). `optional` (documents-only PR): a line is checked only when the body has it.
+ */
+export function lineProblems(body, { files, truncated = false, createdAt, notice, optional = false } = {}) {
   if (!rulesApply(createdAt)) return [];
+  const has = (re) => !optional || bodyLines(body).some((l) => re.test(l));
   const { problem } = readContinuation(body);
-  return [...directionProblems(body, files, { truncated, ...(notice && { notice }) }), ...planProblems(body), ...(problem ? [problem] : [])];
+  return [
+    ...(has(DIRECTION_CANDIDATE) ? directionProblems(body, files, { truncated, ...(notice && { notice }) }) : []),
+    ...(has(PLAN_CANDIDATE) ? planProblems(body) : []),
+    ...(problem ? [problem] : []),
+  ];
 }
 
 /** Problems for the named continuation PRs that do not exist (`exists(n)` → boolean); `self` is this PR's number. */

@@ -39,4 +39,3 @@ every model call in the log.
 because the body would exceed 55 000 characters: `archive --body <file> --out <archive.md>`, create the archive issue,
 fill the link and PATCH the body.
 
-**Session retrospective**: the weekly review does it ([weekly review](../../../references/weekly-review.md)).

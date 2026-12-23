@@ -1,5 +1,5 @@
 // Створено: 2026-12-12
-// Денний підсумок для власника (PRC-02; .claude/skills/pr-pipeline/SKILL.md «Мовчання в чаті», пункт e).
+// Денний підсумок для власника (PRC-02; .claude/skills/pr-pipeline/SKILL.md §2).
 // Чисті функції: складання тексту з даних, без мережі. Мережа і файли — в index.mjs.
 import { costOf } from "../token-report/records.mjs";
 import { ruleLines } from "./rules.mjs";
