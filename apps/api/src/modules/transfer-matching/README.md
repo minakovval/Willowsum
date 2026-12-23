@@ -1,6 +1,6 @@
 # Модуль transfer-matching
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -214,6 +214,10 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
 - `GET /v1/transfer-pairs` («Підтверджені», п. 18) містить і підтверджені пари повернення та холду: кожен елемент має
   `pairKind` (`transfer`, `exchange`, `refund`, `hold`); `id` — те, що бере «Роз'єднати» (`DELETE /v1/refund-pairs/{id}`,
   `/v1/hold-pairs/{id}`); `fee`, `currencyDifference`, `rate`, `feeCategoryId` для них null; `count` — усі пари.
+- Сторони пар у `GET /v1/transfer-proposals` і `GET /v1/transfer-pairs` несуть `counterparty`, `description` (з текстом
+  банку імпортованої операції) і `categoryId` (IMP-03@PoC п. 35). Читає порт `createTransferMatchingServices({ …, sideFacts? })`
+  — `SideFacts`: `texts` (`pairingTexts` модуля transactions) і `categories` (`categoriesOf` модуля categorization), по
+  одному пакетному читанню на відповідь; тексти не логуються. Без порту — лише тексти самих списків пар, без категорії.
 - `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення і холду та їхніх «Не пара» (NFR-12@poc FR 3).
 - `MATCH_WINDOW_DAYS` (3), `FEE_MAX_SHARE` (0,02), `CROSS_CURRENCY_MAX_SHARE` (0,03) — правило п. 5 (`domain/matching.ts`);
   `RATE_CLOSE_SHARE` (0,01) — межа `within-1` (IMP-03 п. 4).

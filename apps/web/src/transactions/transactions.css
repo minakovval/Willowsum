@@ -543,3 +543,8 @@
 [data-design="v2"] .review-group-name > .ws-muted {
   padding-inline-start: calc(var(--ws-space-6) + var(--ws-space-1) + var(--ws-space-2));
 }
+
+/* The banners above a tab of «Транзакції» (the draft, «Лишилось вирішити») keep a gap from what stands under them. */
+#tx-panel > .ws-banner {
+  margin-block-end: var(--ws-space-4);
+}

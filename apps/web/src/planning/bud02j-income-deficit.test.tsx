@@ -98,6 +98,11 @@ const wizard = (over: { available?: boolean } = {}) => ({
   fromSpending: {
     available: over.available !== false,
     historyMonths: 7,
+    base: { from: "2026-08", to: "2026-10" },
+    outdated: false,
+    dataTo: "2026-10",
+    periods: [{ from: "2026-08", to: "2026-10" }],
+    unavailable: null,
     incomePlan: eur("5600.00"),
     incomeIrregular: false,
     categories: [
@@ -1365,6 +1370,26 @@ describe("BUD-02@poc i) «Бюджет»", () => {
         api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
       ).toHaveLength(3),
     );
+  });
+
+  it("BUD-02@poc AC30: averages of an old base are not offered as the placeholder of a limit field", async () => {
+    const api = open({
+      "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN, HIDDEN]) },
+      "GET /v1/budget/wizard": {
+        ...averages,
+        body: { ...averages.body, fromSpending: { ...averages.body.fromSpending, outdated: true } },
+      },
+    });
+    await screen.findByRole("table");
+    addInGroup("Щоденне");
+    const row = document.querySelector<HTMLElement>(".bud-add-row")!;
+    fireEvent.click(within(row).getByRole("button", { name: /^Категорія/ }));
+    fireEvent.click(within(await screen.findByRole("listbox")).getByRole("option", { name: /Розваги/ }));
+    const limit = within(row).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/budget/wizard")).toBe(true));
+    // Let the answer of the wizard be read before looking at what the field shows.
+    await new Promise((done) => setTimeout(done, 20));
+    expect(plain(limit.placeholder)).not.toContain("сер.");
   });
 
   it("BUD-02@poc FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія…»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {

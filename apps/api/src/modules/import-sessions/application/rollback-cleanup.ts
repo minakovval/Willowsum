@@ -122,7 +122,7 @@ export interface CleanupData {
   readonly wallets?: readonly AddedWallet[];
   /**
    * IMP-16 FR 7 (sec1792): accounts into which rows later batches skipped as duplicates of this batch are still to be
-   * written after the cancel; a wallet the batch added to such an account stays (those rows need it).
+   * written after the cancel; such an account the batch made, and a wallet it added to one, stay (those rows need them).
    */
   readonly restoring?: readonly string[];
   readonly categories: readonly Pick<CreatedCategory, "categoryId" | "groupId" | "groupMade">[];
@@ -154,7 +154,9 @@ export interface CleanupCounts {
 export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Promise<CleanupCounts> {
   const made = new Set(data.accounts.map((a) => a.accountId.toLowerCase()));
   const holding = await ports.accountsHolding([...made]);
-  const staying = new Set([...holding].map((id) => id.toLowerCase()));
+  // IMP-16 FR 7: rows a later batch skipped are still to be written into these accounts, so they stay open.
+  const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
+  const staying = new Set([...[...holding].map((id) => id.toLowerCase()), ...restoring]);
 
   // 1. The opening balances: of the space's accounts the batch only gave a figure to, and of the accounts that go —
   // only while the figure is still the one the batch left.
@@ -190,7 +192,6 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
   // are rolled back; one with another record stays. A repeat reports the same (`already` counts as removed).
   let walletsRemoved = 0;
   let walletsKept = 0;
-  const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
   for (const w of data.wallets ?? []) {
     if (made.has(w.accountId.toLowerCase())) continue;
     if (restoring.has(w.accountId.toLowerCase())) {
@@ -367,8 +368,10 @@ export async function previewCleanup(
   );
 
   const accountsPlan = (held: ReadonlySet<string>, reason: (id: string) => StayReason) => ({
-    remove: ids.filter((id) => !held.has(id.toLowerCase())),
-    keep: ids.filter((id) => held.has(id.toLowerCase())).map((id) => ({ id, reasons: [reason(id)] })),
+    remove: ids.filter((id) => !held.has(id.toLowerCase()) && !restoring.has(id.toLowerCase())),
+    keep: ids
+      .filter((id) => held.has(id.toLowerCase()) || restoring.has(id.toLowerCase()))
+      .map((id) => ({ id, reasons: [restoring.has(id.toLowerCase()) ? "elsewhere" : reason(id)] })),
   });
   const categoriesPlan = (out: ImportedCategoriesResult, keepChanged: boolean) => ({
     remove: out.categories.filter((c) => c.outcome !== "kept").map((c) => c.categoryId),

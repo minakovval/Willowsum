@@ -366,6 +366,11 @@ function mountWizard() {
         fromSpending: {
           available: false,
           historyMonths: 0,
+          base: { from: "2026-08", to: "2026-10" },
+          outdated: false,
+          dataTo: "2026-10",
+          periods: [{ from: "2026-08", to: "2026-10" }],
+          unavailable: null,
           incomePlan: money("0.00"),
           incomeIrregular: false,
           categories: [],
