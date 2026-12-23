@@ -336,7 +336,7 @@ export const listTransferProposalsRoute = defineRoute({
   path: "/v1/transfer-proposals",
   operationId: "listTransferProposals",
   summary:
-    "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; the system never marks them itself",
+    "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; this read marks nothing — the search confirms the obvious ones itself (behind its flag, IMP-03 FR 8, FR 25, FR 28), and a confirmed pair is not listed here",
   access: { permission: "household.data.read", feature: FEATURE },
   response: {
     status: 200,
@@ -662,8 +662,9 @@ export const listConfirmedTransfersRoute = defineRoute({
 /**
  * IMP-03@PoC FR 18, FR 23 (row 242) — «Шукати пари знову»: the search over every free transaction of the space runs
  * again — the proposals are found anew and the one-sided transfers that are one now get the flag (FR 14, FR 15; each
- * with its audit entry). Nothing is marked or confirmed (FR 8). A writer's action (it flags): a viewer, an advisor and a
- * scoped member — 403.
+ * with its audit entry). With its flag on, «Очевидна пара» is confirmed by the system (FR 25, FR 28, the audit's actor
+ * is the system); every other proposal waits for «Підтвердити» or «Не пара» (FR 8). A writer's action (it flags and
+ * confirms): a viewer, an advisor and a scoped member — 403.
  */
 export const searchTransferPairsRoute = defineRoute({
   module: MODULE,

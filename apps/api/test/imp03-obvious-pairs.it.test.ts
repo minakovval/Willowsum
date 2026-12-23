@@ -507,6 +507,40 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     expect(await proposals(r.space)).toHaveLength(1);
   });
 
+  it("IMP-03@poc FR 29 FR 35: a pair the system joined carries counterparty, description and category of both sides", async () => {
+    const r = await refundPair(30);
+    const groceries = (await categories(r.space, "expense"))[0]!.id;
+    await ruleCategory(r.space, r.purchase, groceries);
+    await db.owner.query(`UPDATE transactions.transactions SET bank_description = $2 WHERE id = $1`, [
+      r.purchase,
+      "SYNTHETIC MARKET 001",
+    ]);
+    const out = await add(r.space, r.current, "-500.00", "2026-10-10", OWN);
+    const into = await add(r.space, r.savings, "500.00", "2026-10-11", OWN);
+    expect(await search(r.space)).toMatchObject({ joined: 2 });
+    const items = await confirmed(r.space);
+    const side = (transactionId: string, text: string, categoryId: string | null) => ({
+      transactionId,
+      counterparty: text,
+      // The same text as the counterparty was typed as the description too.
+      description: text,
+      categoryId,
+    });
+    expect(items.find((p) => p.pairKind === "refund")).toMatchObject({
+      joinedBySystem: true,
+      outflow: {
+        ...side(r.purchase, "Крамниця Тест", groceries),
+        description: "Крамниця Тест SYNTHETIC MARKET 001",
+      },
+      inflow: side(r.refund, "Крамниця Тест", groceries),
+    });
+    expect(items.find((p) => p.pairKind === "transfer")).toMatchObject({
+      joinedBySystem: true,
+      outflow: side(out, OWN, null),
+      inflow: side(into, OWN, null),
+    });
+  });
+
   it.each([
     ["AC32: 31 days", 31, "80.00"],
     ["AC33: a partial refund", 3, "50.00"],
@@ -639,6 +673,27 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(await search(t.space)).toMatchObject({ joined: 0 });
     expect(await listed(t.space)).toEqual([]);
     expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 12, FR 31: a hold pair whose charge is offered on a refund's list is not a second proposal", async () => {
+    const s = await setup();
+    const hold = await call(s.space, "POST", "/v1/transactions", {
+      accountId: s.current,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date: "2026-10-10",
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(hold.statusCode, hold.body).toBe(201);
+    const charge = await add(s.space, s.current, "-80.00", "2026-10-11");
+    expect((await proposals(s.space)).map((p) => p.pairKind)).toEqual(["hold"]);
+    // The nearer purchase is the card's own; the charge is only one of the others in its list.
+    const nearer = await add(s.space, s.current, "-80.00", "2026-10-12");
+    await add(s.space, s.current, "80.00", "2026-10-12");
+    const cards = await listed(s.space);
+    expect(cards.map((card) => card.pairKind)).toEqual(["refund"]);
+    expect(cards[0]!.outflow.transactionId).toBe(nearer);
+    expect(cards[0]!.purchases!.map((p) => p.transactionId)).toContain(charge);
   });
 
   it("IMP-03@poc FR 31: one fitting purchase has no list, and with the flag off there is none either", async () => {
