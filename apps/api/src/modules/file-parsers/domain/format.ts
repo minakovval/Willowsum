@@ -164,6 +164,21 @@ function neededWidth(rows: readonly (readonly string[])[], from: number): number
   return Math.max(2, Math.ceil(usual * 0.6));
 }
 
+/** The header without «:» below a header with one, where the search of `findHeaderRow` ends (0-based); null — none. */
+function secondHeaderRow(
+  rows: readonly (readonly string[])[],
+  from: number,
+  headerRow: number | null,
+): number | null {
+  if (headerRow === null || !filled(rows[headerRow] ?? []).some((c) => c.endsWith(":"))) return null;
+  const needed = neededWidth(rows, from);
+  for (let i = headerRow + 1; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
+    const cells = filled(rows[i]!);
+    if (wordy(cells, needed) && !cells.some((c) => c.endsWith(":"))) return i;
+  }
+  return null;
+}
+
 /**
  * The lines with a figure's label or word (`figure-labels.ts`: balances, totals, turnovers, counts, periods) between a header with «:»
  * and the header without one below it (0-based). Without the «:» rule of `findHeaderRow` they are preamble, so they stay
@@ -175,14 +190,28 @@ export function preambleFigures(
   headerRow: number | null,
 ): ReadonlySet<number> {
   const found = new Set<number>();
-  if (headerRow === null || !filled(rows[headerRow] ?? []).some((c) => c.endsWith(":"))) return found;
+  const second = secondHeaderRow(rows, from, headerRow);
+  if (headerRow === null || second === null) return found;
+  for (let i = headerRow + 1; i < second; i++) if (holdsFigureLabel(rows[i]!)) found.add(i);
+  return found;
+}
+
+/**
+ * The lines that tell about the file, not its operations: the rows above the header and, when a header with «:» stands
+ * above a second one, the lines between the two that are no dated rows. They hold the account, the bank and the
+ * currency of the second table: without them a foreign account is not noticed and «1,500» in JPY reads as 1.500.
+ */
+export function preambleRows(
+  rows: readonly (readonly string[])[],
+  from: number,
+  headerRow: number | null,
+): readonly (readonly string[])[] {
+  if (headerRow === null) return [];
+  const above = rows.slice(from, headerRow);
+  const second = secondHeaderRow(rows, from, headerRow);
+  if (second === null) return above;
   const needed = neededWidth(rows, from);
-  for (let i = headerRow + 1; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
-    const cells = filled(rows[i]!);
-    if (wordy(cells, needed) && !cells.some((c) => c.endsWith(":"))) return found;
-    if (holdsFigureLabel(rows[i]!)) found.add(i);
-  }
-  return new Set();
+  return [...above, ...rows.slice(headerRow + 1, second).filter((row) => !isDated(filled(row), needed))];
 }
 
 const datedRows = (
@@ -216,6 +245,13 @@ function headsSameTable(
   return sameKind(rows[first]!, own, rows[second]!, below);
 }
 
+/** A title without its closing «:» and spaces. A loop, not `/[\s:]+$/`: that is quadratic in a title's inner spaces. */
+function withoutColon(title: string): string {
+  let end = title.length;
+  while (end > 0 && /[\s:]/.test(title[end - 1]!)) end--;
+  return title.slice(0, end);
+}
+
 /**
  * The rows with each second header of the table's own kind written in the header's titles: a row under the header
  * (`headerRow`, whoever chose it) that names the same columns otherwise (a «Date» under «Value on») and heads the same
@@ -231,6 +267,7 @@ export function alignSecondHeaders(
   const header = headerRow === null ? undefined : rows[headerRow];
   if (headerRow === null || header === undefined) return rows;
   const titles = new Set(header.map(titleOf).filter((t) => t !== ""));
+  const written = header.map(withoutColon);
   const needed = neededWidth(rows, from);
   // One answer for each differently written header: the first one's rows tell what its columns hold.
   const judged = new Map<string, boolean>();
@@ -247,7 +284,7 @@ export function alignSecondHeaders(
     }
     if (!judged.get(key)) continue;
     aligned ??= [...rows];
-    aligned[i] = row.map((c, k) => (c.trim() === "" ? c : (header[k] ?? "").replace(/[\s:]+$/, "")));
+    aligned[i] = row.map((c, k) => (c.trim() === "" ? c : (written[k] ?? "")));
   }
   return aligned ?? rows;
 }

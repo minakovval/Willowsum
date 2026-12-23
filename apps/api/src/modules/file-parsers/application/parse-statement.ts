@@ -1,6 +1,7 @@
 import {
   analyzeTable,
   preambleFigures,
+  preambleRows,
   checkControls,
   detectAccount,
   feesTaken,
@@ -283,7 +284,7 @@ export function parseStatement(
               : e,
           ),
         };
-  const preamble = rows.slice(firstRow, headerRow ?? firstRow);
+  const preamble = preambleRows(rows, firstRow, headerRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
   const checks = reviewStatement({

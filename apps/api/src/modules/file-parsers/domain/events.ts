@@ -1,5 +1,5 @@
 import type { Institution } from "./detect.ts";
-import { repeatsHeader } from "./format.ts";
+import { preambleRows, repeatsHeader } from "./format.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
 import { accountCurrencies } from "./account-currency.ts";
@@ -381,7 +381,7 @@ export function readEvents(
   const outWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.out) : OUT_VALUES;
   const inWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.in) : IN_VALUES;
   const from = headerRow === null ? firstRow : headerRow + 1;
-  const preamble = rows.slice(firstRow, headerRow ?? firstRow);
+  const preamble = preambleRows(rows, firstRow, headerRow);
   const fileCountry = ibanCountry(preamble);
   const country = options.country
     ? { code: options.country.toUpperCase(), from: "options" as const }

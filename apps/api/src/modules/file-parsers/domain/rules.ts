@@ -9,7 +9,7 @@ import {
   type SignMode,
   type StatementAnalysis,
 } from "./analysis.ts";
-import { normalizeHeaderCell } from "./format.ts";
+import { normalizeHeaderCell, preambleRows } from "./format.ts";
 import { compilePattern, type SafePattern } from "./safe-pattern.ts";
 import {
   dateCell,
@@ -448,7 +448,7 @@ export function applyRules(
     }
   } else if (cr?.mode === "row" && cr.pattern !== undefined) {
     const p = compiled(cr.pattern, "currency.pattern", warnings);
-    const preamble = rows.slice(firstRow, headerRow ?? firstRow).flat();
+    const preamble = preambleRows(rows, firstRow, headerRow).flat();
     const hit = p ? preamble.map((c) => p.match(c)).find((m) => m !== null) : undefined;
     const code = (hit?.[1] ?? hit?.[0] ?? "").trim().toUpperCase();
     if (isCurrencyCode(code)) {

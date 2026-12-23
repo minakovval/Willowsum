@@ -13,6 +13,7 @@ export {
   formatSignature,
   normalizeHeaderCell,
   preambleFigures,
+  preambleRows,
   repeatsHeader,
   signatureSimilarity,
   signatureText,

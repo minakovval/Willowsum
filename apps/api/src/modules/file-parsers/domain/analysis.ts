@@ -1,6 +1,6 @@
 import { amountMark, headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
-import { normalizeHeaderCell, repeatsHeader } from "./format.ts";
+import { normalizeHeaderCell, preambleRows, repeatsHeader } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
@@ -1441,7 +1441,7 @@ export function analyzeTable(
   const zeroDecimal = zeroDecimalSource({
     ...(context.currencyHint !== undefined ? { hint: context.currencyHint } : {}),
     headers: (header ?? []).map((h) => h.trim().slice(0, ANALYSIS_LIMITS.headerChars)),
-    preamble: rows.slice(firstRow, headerRow ?? firstRow).flat(),
+    preamble: preambleRows(rows, firstRow, headerRow).flat(),
     texts: facts.filter((f) => f.kind.kind !== "number").flatMap((f) => f.cells),
     ...(context.locale !== undefined ? { locale: context.locale } : {}),
   });
