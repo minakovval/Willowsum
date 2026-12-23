@@ -51,15 +51,17 @@ const sideOf = (r: Row): RefundSideRow => ({
 });
 
 /**
- * The candidates with one of the transactions `ids` on a side: `first` (the earlier side of the SQL) is read only from
- * `before` days ahead of the earliest of them to `after` days past the latest, so the read stays around them.
+ * The candidates with one of the transactions `ids` on a side (IMP-03 FR 26, the check before a join). `daysAround` goes
+ * to the step that reads the space: both sides of such a pair are within `window` days of one of `ids`. `withOneOf`
+ * goes to the join.
  */
-export const aroundSides = (first: string, second: string, ids: string, before: string, after: string) => {
+export const daysAround = (ids: string, window: string) => {
   const day = (of: "min" | "max") =>
     `(SELECT ${of}(occurred_on) FROM transactions WHERE household_id = $1 AND id = ANY(${ids}::uuid[]))`;
-  return `AND (${first}.id = ANY(${ids}::uuid[]) OR ${second}.id = ANY(${ids}::uuid[]))
-        AND ${first}.occurred_on BETWEEN ${day("min")} - ${before} AND ${day("max")} + ${after}`;
+  return `AND occurred_on BETWEEN ${day("min")} - ${window} AND ${day("max")} + ${window}`;
 };
+export const withOneOf = (first: string, second: string, ids: string) =>
+  `AND (${first}.id = ANY(${ids}::uuid[]) OR ${second}.id = ANY(${ids}::uuid[]))`;
 
 /** The merchant as compared: without case and extra spaces. */
 const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty, '\\s+', ' ', 'g')))`;
@@ -74,23 +76,26 @@ export async function refundCandidates(
   query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
 ): Promise<{ readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]> {
   const { rows } = await q.query<{ o: Row; i: Row }>(
-    `SELECT json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
+    // The space is read once, then joined: see `transferCandidates` (store.ts).
+    `WITH free AS MATERIALIZED (
+       SELECT id, account_id, amount, currency, occurred_on, import_batch_id, counterparty,
+              ${KEY("t")} AS merchant
+         FROM transactions t
+        WHERE household_id = $1 AND counterparty IS NOT NULL AND ${FREE}
+          ${query.ids ? daysAround("$4", "$2::int") : ""}
+     ),
+     o AS MATERIALIZED (SELECT * FROM free WHERE amount < 0 AND merchant <> ''),
+     i AS MATERIALIZED (SELECT * FROM free WHERE amount > 0)
+     SELECT json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
                               'occurred_on', o.occurred_on::text, 'import_batch_id', o.import_batch_id,
                               'counterparty', o.counterparty, 'free', true) AS o,
             json_build_object('id', i.id, 'account_id', i.account_id, 'amount', i.amount::text, 'currency', i.currency,
                               'occurred_on', i.occurred_on::text, 'import_batch_id', i.import_batch_id,
                               'counterparty', i.counterparty, 'free', true) AS i
-       FROM transactions o
-       JOIN transactions i ON i.household_id = o.household_id AND i.account_id = o.account_id
-                          AND i.currency = o.currency
-      WHERE o.household_id = $1 AND o.amount < 0 AND i.amount > 0 AND i.amount <= -o.amount
-        AND o.counterparty IS NOT NULL AND ${KEY("i")} = ${KEY("o")} AND ${KEY("o")} <> ''
-        AND i.occurred_on BETWEEN o.occurred_on AND o.occurred_on + $2::int
-        AND o.status = 'posted' AND i.status = 'posted' AND NOT o.hidden AND NOT i.hidden
-        AND o.split_mode IS NULL AND i.split_mode IS NULL AND o.merged_into IS NULL AND i.merged_into IS NULL
-        AND o.transfer_id IS NULL AND i.transfer_id IS NULL AND o.rolled_back_at IS NULL AND i.rolled_back_at IS NULL
-        AND o.one_sided IS DISTINCT FROM 'marked' AND i.one_sided IS DISTINCT FROM 'marked'
-        ${query.ids ? aroundSides("o", "i", "$4", "$2::int", "0") : ""}
+       FROM o
+       JOIN i ON i.account_id = o.account_id AND i.currency = o.currency AND i.merchant = o.merchant
+      WHERE i.amount <= -o.amount AND i.occurred_on BETWEEN o.occurred_on AND o.occurred_on + $2::int
+        ${query.ids ? withOneOf("o", "i", "$4") : ""}
       ORDER BY i.occurred_on DESC, o.id, i.id
       LIMIT $3`,
     [householdId, query.windowDays, query.limit, ...(query.ids ? [query.ids] : [])],
