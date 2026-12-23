@@ -40,7 +40,9 @@ test("BUD-01@main-flows FR 3 e2e: «Змінити й у N уже розібра
       .getByRole("option", { name: /Продукти/ })
       .first()
       .click();
-    const past = dialog.getByRole("checkbox", { name: /^Змінити й у 3\s+уже розібраних/ });
+    const past = dialog.getByRole("checkbox", {
+      name: /^Змінити й у 3\s+уже розібраних транзакціях «Синтетичний/,
+    });
     await expect(past).toBeVisible();
     await expect(past).toBeDisabled();
     // What the three are: their categories now and, on request, the list with «було → стане».

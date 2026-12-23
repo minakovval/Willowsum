@@ -471,7 +471,7 @@ export function CategoryChangeDialog({
             }}
           />
           <Checkbox
-            label={t("txDetail.category.reviewed", { count: String(others ?? "…") })}
+            label={t("txDetail.category.reviewed", { count: String(others ?? "…"), merchant })}
             hint={t("txDetail.category.reviewedHint")}
             checked={past}
             disabled={busy || chosen === null || !remember || !others}

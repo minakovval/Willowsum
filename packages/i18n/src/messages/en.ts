@@ -5902,7 +5902,7 @@ export const en: Messages = {
   "txDetail.merchant.scope.allHint": "Renames the merchant for the whole space",
   "txDetail.category.edit": "Change category",
   "txDetail.category.remember": "Remember: {merchant} → {category}",
-  "txDetail.category.reviewed": "Change in {count} already reviewed too",
+  "txDetail.category.reviewed": "Change in {count} already reviewed transactions of “{merchant}” too",
   "txDetail.category.reviewedHint":
     "Without this tick the rule acts on new transactions only. Categories set by hand or taken from a file will not change.",
   "txDetail.category.past.now": "Their categories now:",

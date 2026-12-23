@@ -97,7 +97,7 @@ const GROUPS = [
   },
 ];
 
-function show(data: DetailData, over: Record<string, Reply> = {}) {
+function show(data: DetailData, over: Parameters<typeof fakeApi>[0] = {}) {
   const fake = fakeApi({
     [`PUT /v1/transactions/${TX}/category`]: {
       status: 200,
@@ -335,7 +335,7 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     const dialog = await openDialog();
     expect(await summary(dialog)).toEqual(["Продукти · 4", "Дім · 2", "Без категорії · 1"]);
     expect(query).toBe(`?otherThan=${TX}`);
-    expect(box(dialog).labels![0]!.textContent).toMatch(/Змінити й у 7\sуже розібраних/);
+    expect(box(dialog).labels![0]!.textContent).toMatch(/Змінити й у 7\sуже розібраних транзакціях «Сільпо»/);
     expect(box(dialog).checked).toBe(false);
     expect(
       within(dialog).getByText(

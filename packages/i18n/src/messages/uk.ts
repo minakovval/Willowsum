@@ -5850,7 +5850,7 @@ export const uk = {
   "txDetail.merchant.scope.allHint": "Перейменовує мерчанта для всього простору",
   "txDetail.category.edit": "Змінити категорію",
   "txDetail.category.remember": "Запам’ятати: {merchant} → {category}",
-  "txDetail.category.reviewed": "Змінити й у {count} уже розібраних",
+  "txDetail.category.reviewed": "Змінити й у {count} уже розібраних транзакціях «{merchant}»",
   "txDetail.category.reviewedHint":
     "Без цієї позначки правило діятиме лише на нові транзакції. Категорії, поставлені вручну або з файлу, не зміняться.",
   "txDetail.category.past.now": "Зараз у них такі категорії:",
