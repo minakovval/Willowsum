@@ -194,12 +194,15 @@ function joinRows(
     const files = ids.map((id) => byFile.get(id)!);
     const all = ids.map((id) => own.get(id)!).reduce(combine);
     const { status, reasons, gaps } = judgeFiles(files);
+    // IMP-04@main-flows FR 3: the one earlier account the files name; two different ones — none.
+    const named = new Set(ids.flatMap((id) => own.get(id)!.previousAccountId ?? []));
     return [
       {
         ...all,
         // The decision on the head file is the row's.
         balances: row.balances,
         balanceMissing: row.balanceMissing,
+        previousAccountId: named.size === 1 ? [...named][0]! : null,
         joined: { status, reasons, gaps },
         suggestedName: suggestedName(files),
       },

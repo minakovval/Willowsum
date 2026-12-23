@@ -120,4 +120,23 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
     const silent = bound(review(3, ["2026-03-01", "2026-03-31"], ["180.00", null]));
     expect(accountRows([bound(jan), silent], [], forms)[0]!.suggestedBalance).toBeNull();
   });
+
+  const previously = (f: FileReview, accountId: string | null): FileReview =>
+    accountId === null
+      ? f
+      : ({ ...f, checks: { ...f.checks, previousAccounts: [{ key: "own", accountId }] } } as FileReview);
+
+  it.each([
+    ["a later file", [null, MINE, null], MINE],
+    ["two files of the same one", [MINE, null, MINE], MINE],
+    ["two different accounts", [MINE, MINE.replace("a1", "a2"), null], null],
+    ["two different accounts and the first again", [MINE, MINE.replace("a1", "a2"), MINE], null],
+  ])(
+    "IMP-08@main-flows FR 21: the joined row carries the one earlier account its files name — %s",
+    (_, named, expected) => {
+      const files = [jan, feb, mar].map((f, i) => previously(f, named[i]!));
+      const rows = accountRows(files, [], forms);
+      expect(rows.map((r) => r.previousAccountId)).toEqual([expected]);
+    },
+  );
 });
