@@ -4,6 +4,7 @@ import type { ModuleQueryRunner } from "../src/platform/db/module-db.ts";
 import { holdCandidates } from "../src/modules/transactions/adapters/db/hold-reads.ts";
 import { refundCandidates } from "../src/modules/transactions/adapters/db/refund-reads.ts";
 import { transferCandidates } from "../src/modules/transactions/adapters/db/store.ts";
+import { bulkSpace, explainSent, pairsDropped, rowsRead } from "./pair-search-plan.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -39,78 +40,11 @@ const SEARCHES: Record<
   "hold candidates": (q, h, ids) => holdCandidates(q, h, { ...HOLD, ...(ids && { ids }) }),
 };
 
-interface PlanNode {
-  "Relation Name"?: string;
-  "Actual Rows": number;
-  "Actual Loops": number;
-  "Rows Removed by Filter"?: number;
-  "Rows Removed by Index Recheck"?: number;
-  "Rows Removed by Join Filter"?: number;
-  Plans?: PlanNode[];
-}
-
-/** Rows of `transactions` the plan read, whether it kept or dropped them, over all loops. */
-function rowsRead(node: PlanNode): number {
-  const own =
-    node["Relation Name"] === "transactions"
-      ? (node["Actual Rows"] +
-          (node["Rows Removed by Filter"] ?? 0) +
-          (node["Rows Removed by Index Recheck"] ?? 0)) *
-        node["Actual Loops"]
-      : 0;
-  return (node.Plans ?? []).reduce((sum, child) => sum + rowsRead(child), own);
-}
-
-/** Pairs a join put together only to drop them by its filter: debits × credits when the join has no selective key. */
-function pairsDropped(node: PlanNode): number {
-  const own = (node["Rows Removed by Join Filter"] ?? 0) * node["Actual Loops"];
-  return (node.Plans ?? []).reduce((sum, child) => sum + pairsDropped(child), own);
-}
-
-/**
- * The plan of the statement `search` sends, run as the module's role under its row policy. The statement is taken from
- * the product function through a runner that records it, so the test keeps no copy of the SQL.
- */
-async function explain(
-  householdId: string,
-  search: (typeof SEARCHES)[string],
-  ids?: readonly string[],
-): Promise<PlanNode> {
-  let sent: { text: string; values: readonly unknown[] | undefined } | undefined;
-  const recorder = {
-    query: async (text: string, values?: readonly unknown[]) => {
-      sent = { text, values };
-      return { rows: [] };
-    },
-  } as unknown as ModuleQueryRunner;
-  await search(recorder, householdId, ids);
-  return db.databases.for("transactions").inHousehold(householdId, async (q) => {
-    const { rows } = await q.query<{ "QUERY PLAN": { Plan: PlanNode }[] }>(
-      `EXPLAIN (ANALYZE, FORMAT JSON) ${sent!.text}`,
-      sent!.values,
-    );
-    return rows[0]!["QUERY PLAN"][0]!.Plan;
-  });
-}
+/** The plan of the statement `search` sends for the space. */
+const explain = (householdId: string, search: (typeof SEARCHES)[string], ids?: readonly string[]) =>
+  explainSent(db, householdId, (q) => search(q, householdId, ids));
 
 const OPERATIONS = 3_000;
-
-/** A space written in bulk: four accounts, 5 % credits, a tenth pending, 150 merchants over 3 years. */
-async function bulkSpace(): Promise<string> {
-  const householdId = randomUUID();
-  const accounts = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-  await db.owner.query(
-    `INSERT INTO transactions.transactions
-       (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, description, status)
-     SELECT $1, gen_random_uuid(), ($2::uuid[])[1 + (abs(hashint4(i)) % 4)], gen_random_uuid(),
-            CASE WHEN i % 20 = 0 THEN 10 + abs(hashint4(i * 7)) % 40 ELSE -(10 + abs(hashint4(i * 13)) % 40) END,
-            'EUR', DATE '2023-11-20' + (abs(hashint4(i * 3)) % 1090), 'Крамниця ' || (abs(hashint4(i * 5)) % 150),
-            'Оплата ' || i, CASE WHEN abs(hashint4(i * 11)) % 10 = 0 THEN 'pending' ELSE 'posted' END
-       FROM generate_series(1, $3::int) AS i`,
-    [householdId, accounts, OPERATIONS],
-  );
-  return householdId;
-}
 
 /**
  * One read of the space's rows is 3 000 (6 000 when the other space of state C is scanned over). Reading the space
@@ -125,7 +59,7 @@ describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write w
 
   describe("state A: no statistics at all", () => {
     beforeAll(async () => {
-      fresh = await bulkSpace();
+      fresh = await bulkSpace(db, OPERATIONS);
     });
 
     it.each(Object.keys(SEARCHES))("%s", async (name) => {
@@ -146,7 +80,7 @@ describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write w
     let later: string;
     beforeAll(async () => {
       await db.owner.query("ANALYZE transactions.transactions");
-      later = await bulkSpace();
+      later = await bulkSpace(db, OPERATIONS);
     });
 
     it.each(Object.keys(SEARCHES))("%s", async (name) => {
