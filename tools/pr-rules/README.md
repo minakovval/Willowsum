@@ -1,6 +1,6 @@
 # tools/pr-rules
 
-**Створено:** 2026-12-12 · **Оновлено:** 2026-12-22
+**Створено:** 2026-12-12 · **Оновлено:** 2026-12-23
 
 Правила гілок і PR за CICD-01 (ADR-0008); без залежностей. Тести: `node --test tools/pr-rules`.
 
@@ -10,7 +10,8 @@
 ([`.github/workflows/merge-gate.yml`](../../.github/workflows/merge-gate.yml)). Робить видимими в GitHub ті умови
 `merge-ready.mjs`, яким не потрібен доступ на запис, тож ручне «Merge» на негодному PR стає червоним:
 
-- останній `Verdict: Ready` названий на точному head PR;
+- останній `Verdict: Ready` названий на точному head PR (легкий PR, без `sensitive` і `owner-decision`: на будь-якому
+  з комітів самого PR, `lib/light.mjs`);
 - для `sensitive` PR (за міткою або за шляхами) так само `Security verdict: Ready` на цьому head, і обидва вердикти на одному head;
 - рядок «Рішення власника (» для PR з міткою `owner-decision`;
 - ліміт розміру, рядок моделі та ліміт раундів рецензій — ті самі функції, що в `lib/merge-ready.mjs`.

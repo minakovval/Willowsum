@@ -1,18 +1,21 @@
 # CI minutes and path filters
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 Read when you add or change a workflow, or a job was skipped by its path filter.
 
 **CI minutes**: jobs stay lean and path-filtered; do not add scheduled or frequent workflows without counting their
 minutes. A new push cancels the PR's run in progress; the pnpm store is cached. The job `changes` skips `web`, `api`,
-`local-env`, `infra` and `e2e` when the PR's paths do not need them (docs-only PRs skip all five); `e2e` (NFR-07@PoC,
-Chromium only) runs in a PR only when it changes `apps/web/e2e/` or the pipeline and toolchain. A skipped job counts as
+`local-env`, `infra` and `e2e` when the PR's paths do not need them (docs-only PRs skip all five). `e2e` (NFR-07@PoC,
+Chromium only) in a PR: all specs for server or money-kernel code of the full categories (auth, permissions,
+encryption, money, import, schema), the pipeline, toolchain and e2e harness; the affected specs for changed spec files
+and the sign-in, import and money-entry screens (`e2eWebScreen`); none for other screens, `packages/ui`, `i18n` or
+`api-contract` alone. A skipped job counts as
 passed only when `tools/pr-rules/lib/ci-paths.mjs` says the PR did not need it. On each push to `main`:
 «Requirements traceability» publishes the generated traceability files; «Contract check on main» runs
 `pnpm contract:check` and `pnpm typecheck`.
 
-**e2e on main, hourly**: «e2e on main» (`.github/workflows/e2e-main.yml`) runs on a schedule (minute :23) and by
+**e2e on main, every 3 hours**: «e2e on main» (`.github/workflows/e2e-main.yml`) runs on a schedule (minute :23) and by
 hand, not on push. Its job `decide` (read-only token) finds the head SHA of the last run whose `e2e` job ran (success or
 failure) and runs the specs only when app code changed since then (`e2eMainNeeded` in `tools/pr-rules/lib/ci-paths.mjs`);
 no earlier run or a manual start always runs. A failure turns the run red and comments on (or opens) the open issue

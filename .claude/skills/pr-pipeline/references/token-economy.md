@@ -1,6 +1,6 @@
 # Token economy (model choice and briefs)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 Read when you choose a model for an agent or write a brief, after every merge, after a compaction, and when a lead
 session starts or finishes.
@@ -13,21 +13,20 @@ session starts or finishes.
    | Author | every PR except the Opus column (default, `pr-author` `model: sonnet`) | money, encryption, schema, a task over 5 SP; a screen with money logic; finding the root cause of a flaky test | the design of A1 and the amendments to ADR-0002 and ADR-0015; wave planning (`plan-wave`) |
    | Fix (`fix-review-findings`) | every fix, `sensitive` PRs too: a fresh agent that applies the reviewers' ready patches; status checks | only after the Sonnet agent reports that it must deviate from a patch | — |
    | `review-pr`, first review | a PR **without** `sensitive` that is tests, docs, process, flaky tests, or a screen or UI component (the tiers Функціональність, Документи, Локальні інструменти) | every other PR that changes code, tools or workflows; a screen with money logic; a `.claude/`- or AGENTS.md-only PR that touches a security rule (hard rules, review procedures, approvals, secrets, sensitive paths) | — |
-   | `security-review`, first review | only `sensitive:pipeline` | every other PR, `sensitive:money`, `permissions`, `auth`, `encryption`, `schema` included, by an agent other than the `review-pr` one; the limit exhausted → such a PR waits, never Sonnet; a diff that changes only test titles and/or requirement wording with no item added or removed: you check it mechanically (`security-review` §0) | — |
-   | Confirmation (who: SKILL.md step 5) | every confirmation, `sensitive` PRs too | only the security part when the diff since the last reviewed head changes code of a `sensitive` PR other than `sensitive:pipeline` | never |
+   | `security-review`, first review | only `sensitive:pipeline` | every other `sensitive` PR (money, import, permissions, auth, encryption, schema), by an agent other than the `review-pr` one; the limit exhausted → such a PR waits, never Sonnet; a diff that changes only test titles and/or requirement wording with no item added or removed: you check it mechanically (`security-review` §0) | — |
+   | Confirmation (who and whether: SKILL.md step 5) | every confirmation, `sensitive` PRs too | only the security part when the diff since the last reviewed head changes code of a `sensitive` PR other than `sensitive:pipeline` | never |
 
-   - **From 85 % of the weekly limit**: only product PRs start, no process PRs (owner, 2026-12-20).
+   - **From 85 % of the weekly limit**: only product PRs start, no process PRs.
    - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; a first security review waits for
      Opus unless the PR is `sensitive:pipeline` only.
-   - **Owner's local sessions**: Sonnet by default, Opus only for a hard task; a new session per topic (owner, 2026-12-20).
+   - **Owner's local sessions**: Sonnet by default, Opus only for a hard task; a new session per topic.
    - **Fable**: short briefs that state the goal; compare its rows in #180 by the per-model split.
    - **Sonnet reviews**: a Sonnet confirmation of a `sensitive` PR (other than `sensitive:pipeline` only) that finds a change to code outside tests confirms
      `review-pr` and hands the security part back to you for an Opus agent; a Sonnet reviewer checks that no assertion was removed or weakened (the test
      diff against the head it last reviewed) and says so in its report; for a screen, the 1280 px screenshot is
      compared with the board (`screen-from-canvas` §6).
-   - **Owner decision 2026-12-20** ([log](../../../../docs/decisions/log/2026-12-20-owner-cheaper-rules.md)): Sonnet
-     authors by default and Sonnet confirmations; `security-review` stays on Opus. The weekly review compares the
-     second-round share of Sonnet and Opus authors in #180.
+   - The weekly review compares the second-round share of Sonnet and Opus authors in #180
+     ([owner, 2026-12-20](../../../../docs/decisions/log/2026-12-20-owner-cheaper-rules.md)).
    - **Daily budget**: process PRs (PRC, CICD) are at most 15 % of a day's PRs until the PoC exit; urgent work
      (security, a blocking defect, a direct owner decision) is not counted, the rest waits for the next day or the
      weekly batch. Plan ≈ 1/6 of the weekly limit a day, spread evenly; when the day's share is spent no new PR
