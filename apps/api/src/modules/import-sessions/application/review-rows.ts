@@ -12,6 +12,7 @@ import type {
 } from "../../file-parsers/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
 import {
+  accountParts,
   fileRows,
   type ApplyPorts,
   type ApplyBatchesTx,
@@ -19,6 +20,7 @@ import {
   type RowIssueDetail,
 } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
+import { accountsToCreate } from "./created-accounts.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import {
@@ -123,6 +125,26 @@ export interface Guess {
   readonly reason?: string;
 }
 
+/** The currency of each account the batch's decisions make, as the apply takes it. Pure. */
+export const currenciesMade = (reviews: readonly FileReview[], decisions: readonly Decided[]) =>
+  new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
+
+/**
+ * IMP-08@main-flows FR 12: the rows the apply would refuse, judged as the apply judges them: each part of the file with
+ * the currency of the account it goes to (`accountParts`). The rows of a skipped account go nowhere, so none of them is
+ * refused. A file with no account decided yet is judged alone.
+ */
+function refusedRows(
+  events: readonly StatementEvent[],
+  review: FileReview,
+  plan: FilePlan,
+  madeIn: ReadonlyMap<string, string>,
+) {
+  const parts = accountParts(review, plan, madeIn);
+  if (parts === null) return fileRows(events, plan, review).issues;
+  return parts.flatMap((p) => fileRows(events, p.plan, p.review).issues);
+}
+
 /** Each row of the file under the batch's decisions. Pure. */
 export function reviewRows(
   events: readonly StatementEvent[],
@@ -130,6 +152,8 @@ export function reviewRows(
   review: FileReview,
   decisions: readonly Decided[],
   plan: FilePlan,
+  /** The accounts the whole batch makes: a row may be added to an account of another file. */
+  madeIn: ReadonlyMap<string, string> = currenciesMade([review], decisions),
 ): readonly ReviewRow[] {
   const { checks } = review;
   const d = dispositionsOf(review, decisions);
@@ -140,7 +164,7 @@ export function reviewRows(
   );
   const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
   const flipped = new Set(plan.flipped);
-  const found = [...fileRows(events, plan, review).issues, ...undecidedIssues(events, plan, review)];
+  const found = [...refusedRows(events, review, plan, madeIn), ...undecidedIssues(events, plan, review)];
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
@@ -303,6 +327,8 @@ interface Opened {
   readonly plan: FilePlan;
   readonly parse: FileParse;
   readonly sealed: SealedParse;
+  /** See `reviewRows`. */
+  readonly madeIn: ReadonlyMap<string, string>;
 }
 
 /** The file's parse opened and its plan under the batch's decisions; 404 for a file not of the batch, 409 unparsed. */
@@ -316,13 +342,22 @@ export async function openFile(
   if (!batch) throw new BatchNotFoundError();
   const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
-  const review = (await tx.reviews(batchId)).find((r) => r.batchFileId === batchFileId);
+  const reviews = await tx.reviews(batchId);
+  const review = reviews.find((r) => r.batchFileId === batchFileId);
   if (parse.state !== "parsed" || !parse.rowsSealed || !review) throw new BatchStateErrorFor(batch.state);
   const decisions = await tx.decisions(batchId);
   const plan = readiness([review], decisions).files[0]!;
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  return { state: batch.state, review, decisions, plan, parse, sealed };
+  return {
+    state: batch.state,
+    review,
+    decisions,
+    plan,
+    parse,
+    sealed,
+    madeIn: currenciesMade(reviews, decisions),
+  };
 }
 
 /**
@@ -357,7 +392,7 @@ export async function reviewRowsOf(
   page: { readonly limit: number; readonly after: number; readonly filter?: ReviewRowFilter },
 ): Promise<{ readonly rows: readonly ReviewRow[]; readonly more: boolean }> {
   const f = await openFile(tx, open, batchId, batchFileId);
-  const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan);
+  const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan, f.madeIn);
   if (
     all.length > REVIEW_QUESTIONS_ONLY_ROWS &&
     !(page.filter && REVIEW_QUESTION_FILTERS.includes(page.filter))
@@ -375,7 +410,7 @@ export async function fileReviewOf(
   batchFileId: string,
 ): Promise<FileReviewSummary> {
   const f = await openFile(tx, open, batchId, batchFileId);
-  const rows = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan);
+  const rows = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan, f.madeIn);
   const { groupAction, ...counts } = summaryOf(rows, f.review, f.decisions);
   const { reading } = f.sealed;
   return {

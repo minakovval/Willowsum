@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StatementAnalysis, StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
+import { createdAccountId } from "./account-ids.ts";
 import { carryDecisions, REPARSE_CHANGES_LISTED, reparseDiff } from "./reparse.ts";
 import type { Decided, FileReview } from "./review.ts";
 
@@ -613,7 +614,7 @@ describe("IMP-07@poc FR 8: whatever the apply would do otherwise is listed", () 
   it("IMP-02@main-flows FR 1: a row whose currency must be asked is not shown in the account's, decided or not", () => {
     const row = { account: "a1", currency: null, legs: [{ amount: "-2.00", currency: null }] };
     const [before, after] = [[event(2, row)], [event(2, { ...row, currencyAbsent: true })]];
-    const accounts = accountsReview([["Моно", "USD"]]);
+    const accounts = { ...accountsReview([["Моно", "USD"]]), accountCurrency: "USD" };
     const key = accounts.checks.accounts!.accounts[0]!.key;
     const at = (events: StatementEvent[]) => events.map((e) => ({ ...e, account: key }));
     for (const decisions of [[], [chosen(key)]])
@@ -623,6 +624,32 @@ describe("IMP-07@poc FR 8: whatever the apply would do otherwise is listed", () 
           { state: "error", issue: "currency", currency: null },
         ],
       ]);
+  });
+
+  it("IMP-07@poc FR 8: a row takes the currency of the account the batch makes, also one of another file", () => {
+    const made = (fileId: string, account: string, currency: string): Decided => ({
+      ...chosen(account),
+      slot: `file-account:${fileId}:${account}`,
+      fileId,
+      decision: { kind: "file-account", fileId, account, action: "create", name: "Нова", currency },
+    });
+    const other = {
+      ...accountsReview([["Сейф", "UAH"]]),
+      batchFileId: "00000000-0000-4000-8000-0000000000f9",
+    };
+    const mine = { ...accountsReview([["Моно", "EUR"]]), accountId: null, accountCurrency: null };
+    const bare = event(2, { account: "a0", currency: null, legs: [{ amount: "-2.00", currency: null }] });
+    const shown = (decisions: readonly Decided[]) =>
+      reparseDiff(
+        { events: [bare], analysis, review: mine, decisions },
+        { events: [{ ...bare, counterparty: "ТОВ «Вигадка»" }], analysis, review: mine },
+        new Map([mine, other].map((f) => [f.batchFileId, f])),
+      ).changes.map((c) => [c.before?.currency, c.before?.state, c.after?.currency, c.after?.state]);
+    expect(shown([made(FILE, "a0", "USD")])).toEqual([["USD", "ok", "USD", "ok"]]);
+    const accountId = createdAccountId(other.batchId, other.batchFileId, "a0");
+    expect(shown([made(other.batchFileId, "a0", "UAH"), chosen("a0", { accountId })])).toEqual([
+      ["UAH", "ok", "UAH", "ok"],
+    ]);
   });
 
   it("IMP-07@poc FR 8: a list of accounts gone from a bound file — the rows that now go to its account are listed", () => {

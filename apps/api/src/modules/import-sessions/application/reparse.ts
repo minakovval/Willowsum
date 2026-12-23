@@ -52,7 +52,7 @@ import {
   type ParseRecipe,
   type SealedParse,
 } from "./parse.ts";
-import { reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
+import { currenciesMade, reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
 import {
   checkDecision,
   DecisionRefused,
@@ -320,9 +320,11 @@ interface Reading {
 }
 
 /** The rows of a reading with their states under its decisions (the review's own rule, `reviewRows`). */
-function sidesOf(r: Reading): Map<number, ReparseRowSide> {
+function sidesOf(r: Reading, madeIn?: ReadonlyMap<string, string>): Map<number, ReparseRowSide> {
   const plan = readiness([r.review], r.decisions).files[0]!;
-  const rows = new Map(reviewRows(r.events, r.analysis, r.review, r.decisions, plan).map((x) => [x.row, x]));
+  const rows = new Map(
+    reviewRows(r.events, r.analysis, r.review, r.decisions, plan, madeIn).map((x) => [x.row, x]),
+  );
   const names = new Map(r.review.checks.accounts?.accounts.map((a) => [a.key, a.name]));
   return new Map(
     r.events.map((e) => [
@@ -379,8 +381,8 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
  * without a currency takes its account's unless it is asked, a row of a skipped account, of no account in a file that
  * lists them, or one the bank marked «Невдала» is left out.
  */
-function appliedSides(r: Reading) {
-  const sides = sidesOf(r);
+function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
+  const sides = sidesOf(r, madeIn);
   const goesTo = new Map<number, string | null | undefined>();
   const plan = readiness([r.review], r.decisions).files[0]!;
   const listed = r.review.checks.accounts?.accounts;
@@ -403,11 +405,12 @@ function appliedSides(r: Reading) {
       } catch {
         // A text that is no number stays as read: the row is «помилка».
       }
-    const own = listed?.find((a) => a.key === e.account)?.currency;
+    // The account the row goes to lends its currency, as in the apply; none chosen yet — the file's account does.
+    const lent = to ? madeIn.get(to) : listed?.find((a) => a.key === e.account)?.currency;
     sides.set(e.row, {
       ...side,
       amount,
-      currency: leg?.currency ?? e.currency ?? lentCurrency(e, own ?? r.review.accountCurrency),
+      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent ?? r.review.accountCurrency),
       state: to === null || e.bankStatus === "failed" ? "excluded" : side.state,
     });
   }
@@ -426,8 +429,16 @@ export function reparseDiff(
   const match = matchRows(before.events.map(identityOf), after.events.map(identityOf));
   const pairs = new Map(match.pairs.map((p) => [p.before, p.after]));
   const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files);
-  const { sides: old, goesTo: went } = appliedSides(before);
-  const { sides: now, goesTo: goes } = appliedSides({ ...after, decisions: carried });
+  const { sides: old, goesTo: went } = appliedSides(
+    before,
+    currenciesMade([...files.values(), before.review], before.decisions),
+  );
+  // A row may go to an account another file of the batch makes: its choice is not among the carried ones.
+  const others = before.decisions.filter((d) => d.fileId !== before.review.batchFileId);
+  const { sides: now, goesTo: goes } = appliedSides(
+    { ...after, decisions: carried },
+    currenciesMade([...files.values()], [...others, ...carried]),
+  );
   const changes: ReparseChange[] = [];
   // Both readings have accounts: a row now in another one (or in none) goes elsewhere, and the person sees it.
   const listed = before.review.checks.accounts !== undefined && after.review.checks.accounts !== undefined;
@@ -787,7 +798,11 @@ export async function previewReparseRows(
         state: sides.get(e.row)?.state ?? "ok",
       })),
       more: inWindow.length > window.rows,
-      columns: readingColumns(next.parsed.analysis, (h) => (h === null ? null : shownText(h))),
+      columns: readingColumns(
+        next.parsed.analysis,
+        (h) => (h === null ? null : shownText(h)),
+        next.parsed.userCells,
+      ),
       unread: unreadOf(next.parsed),
     };
   });

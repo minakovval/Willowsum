@@ -332,8 +332,8 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     ]);
     pick("E", "ignore");
     expect(role("E").value).toBe("ignore");
-    expect(role("E").closest("th")!.hasAttribute("data-ignored")).toBe(true);
-    expect(role("A").closest("th")!.hasAttribute("data-ignored")).toBe(false);
+    expect(role("E").closest("td")!.hasAttribute("data-ignored")).toBe(true);
+    expect(role("A").closest("td")!.hasAttribute("data-ignored")).toBe(false);
   });
 
   it("IMP-09@poc AC1: a column read as the balance gets the role «Сума» and the live preview at once asks for and shows the right sums", async () => {
@@ -388,6 +388,46 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       true,
     );
   });
+});
+
+describe("IMP-09@poc FR 2 — the file's own name over each column", () => {
+  const namedBy = (names: string[]) =>
+    names.map((header, i) => ({ column: i + 1, header, role: "ignore", part: null }));
+  const rowsByHeader = (call: Call): Reply => ({
+    status: 200,
+    body: liveBody({
+      columns: namedBy(
+        bodyOf(call).recipe.file && (bodyOf(call).recipe.file as { headerRow?: number }).headerRow === 7
+          ? ["07.10.2026", "SILPO 7", "-7,50", "4993,00", "UAH"]
+          : ["Дата", "Опис", "Сума", "Залишок", "Валюта"],
+      ),
+    }),
+  });
+  // The header cell of a column by its letter; the role list is in the row below.
+  const head = (letter: string) =>
+    [...document.querySelectorAll<HTMLElement>(".imr-grid thead th")].find(
+      (th) => th.querySelector(".imr-col-letter")?.textContent === letter,
+    )!;
+
+  it("IMP-09@poc FR 2: the names stay over the columns on the next rows of the file", async () => {
+    const { client } = api({ rows: rowsByHeader });
+    await open(client);
+    await waitFor(() => expect(head("C").textContent).toContain("Сума"));
+    fireEvent.click(screen.getByRole("button", { name: "Наступні рядки" }));
+    await screen.findByRole("radio", { name: "Позначити рядок 51" });
+    expect(head("C").textContent).toContain("Сума");
+    expect(head("E").textContent).toContain("Валюта");
+  }, 20_000);
+
+  it("IMP-09@poc FR 2: another row marked as the header renames the columns", async () => {
+    const { client } = api({ rows: rowsByHeader });
+    await open(client);
+    await waitFor(() => expect(head("B").textContent).toContain("Опис"));
+    fireEvent.click(screen.getByRole("radio", { name: "Позначити рядок 7" }));
+    fireEvent.click(screen.getByRole("button", { name: "Це заголовок" }));
+    await waitFor(() => expect(head("B").textContent).toContain("SILPO 7"));
+    expect(head("B").textContent).not.toContain("Опис");
+  }, 20_000);
 });
 
 describe("IMP-09@poc FR 5, AC3 — the panels", () => {

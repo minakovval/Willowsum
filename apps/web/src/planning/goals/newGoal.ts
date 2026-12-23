@@ -1,5 +1,6 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { Decimal } from "@willowsum/domain-kernel";
+import type { MessageKey, Translate } from "@willowsum/i18n";
 import { outcome } from "../../auth/api.ts";
 import type { Goal, Money, PartKind } from "./model.ts";
 
@@ -122,6 +123,17 @@ export type CushionAverage = Json<operations["getGoalEmergencyAverage"]>;
 export async function loadCushionAverage(api: ApiClient, currency: string): Promise<CushionAverage | "none"> {
   const o = await outcome(api.GET("/v1/goals/emergency-average", { params: { query: { currency } } }));
   return o.ok ? o.data : "none";
+}
+
+/** «липень–грудень 2025», over a year boundary with both years; one month — «грудень 2025». `first`, `last`: YYYY-MM. */
+export function monthsNamed(t: Translate, locale: string, first: string, last: string): string {
+  const name = (period: string) => {
+    const word = t(`planning.budget.month.${period.slice(5, 7)}` as MessageKey);
+    return locale === "uk" ? word.toLocaleLowerCase("uk") : word;
+  };
+  const [from, to] = [first.slice(0, 4), last.slice(0, 4)];
+  if (from !== to) return `${name(first)} ${from} – ${name(last)} ${to}`;
+  return first === last ? `${name(last)} ${to}` : `${name(first)}–${name(last)} ${to}`;
 }
 
 /** «12 600,00 € = 3 × 4 200,00 €»: months × the average, exact (`null` — no average or invalid months). */

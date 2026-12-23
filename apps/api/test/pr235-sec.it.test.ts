@@ -230,6 +230,8 @@ describe("PR #235 security: isolation, whitelists, idempotency, erasure", () => 
       { relname: "transactions", relrowsecurity: true, relforcerowsecurity: true },
       // «Не пара» pairs (IMP-03 b, migrations/0017_transfer_dismissals.sql).
       { relname: "transfer_dismissals", relrowsecurity: true, relforcerowsecurity: true },
+      // Pairs a person took apart (IMP-03 FR 26, migrations/0031_obvious_pairs.sql).
+      { relname: "transfer_unpairs", relrowsecurity: true, relforcerowsecurity: true },
       // The pairs of transfers between own accounts (FIN-03 b, migrations/0005_transfers.sql).
       { relname: "transfers", relrowsecurity: true, relforcerowsecurity: true },
     ]);
