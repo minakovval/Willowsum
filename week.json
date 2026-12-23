@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-22T23:47:11.808Z",
+  "builtAt": "2026-12-23T00:46:02.659Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -978,10 +978,10 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 17323,
+      "value": 17327,
       "unit": "пунктів вимог",
       "parts": [
-        "PoC: 2515 → 2613",
+        "PoC: 2515 → 2614",
         "main-flows: 356 → 396",
         "cloud: 0 → 115",
         "admin: 0 → 254",
@@ -989,8 +989,8 @@
         "import: 0 → 803",
         "ui-base: 0 → 76",
         "ds: 0 → 709",
-        "budget: 0 → 788",
-        "family: 0 → 2850",
+        "budget: 0 → 789",
+        "family: 0 → 2851",
         "shop-orders: 0 → 16",
         "web-mobile: 0 → 982",
         "capital-1: 0 → 885",
@@ -1000,7 +1000,7 @@
         "capital-5: 0 → 89",
         "beta: 0 → 880",
         "aggregators: 0 → 107",
-        "billing: 0 → 2391",
+        "billing: 0 → 2392",
         "vault: 0 → 498",
         "billing-2: 0 → 282",
         "mobile-apps: 0 → 2192",
@@ -1038,10 +1038,10 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 125,
+      "value": 129.5,
       "unit": "%",
       "parts": [
-        "вичерпається: 2026-12-22",
+        "вичерпається: 2026-12-23",
         "скидання: 2026-12-24",
         "акція до 4 січня 01:00 (Мадрид): витрачено $855, у ліміт $428 — за записаними сесіями (до 22 грудня 05:24)"
       ],
@@ -1057,10 +1057,10 @@
       "href": "#week",
       "value": 21,
       "unit": "днів (найбільший)",
-      "have": 22,
-      "of": 22,
+      "have": 34,
+      "of": 34,
       "parts": [
-        "main-flows: +7 дн.",
+        "main-flows: 0 дн.",
         "cloud: 0 дн.",
         "accounts: +7 дн.",
         "import: +7 дн.",
@@ -1068,6 +1068,7 @@
         "screens: +7 дн.",
         "budget: 0 дн.",
         "family: 0 дн.",
+        "shop-orders: 0 дн.",
         "web-mobile: -7 дн.",
         "capital-1: -7 дн.",
         "capital-2: -14 дн.",
@@ -1079,9 +1080,20 @@
         "ocr-ltr: -14 дн.",
         "ocr-rtl-cjk: -14 дн.",
         "aggregators: -14 дн.",
-        "billing: -14 дн.",
+        "billing: -21 дн.",
         "vault: -21 дн.",
-        "mobile-apps: -14 дн."
+        "billing-2: -21 дн.",
+        "mobile-apps: -14 дн.",
+        "vault-2: -14 дн.",
+        "ai: -14 дн.",
+        "web-2: -14 дн.",
+        "capital-6: -14 дн.",
+        "reports-2: -14 дн.",
+        "advisors: -14 дн.",
+        "planning: -14 дн.",
+        "doc-ai: -14 дн.",
+        "open-api: -14 дн.",
+        "languages: -14 дн."
       ],
       "threshold": 7,
       "over": true,
@@ -1119,7 +1131,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 705,
+      "value": 764,
       "unit": "хв",
       "threshold": 1560,
       "over": false,
@@ -1131,10 +1143,10 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 17.6,
+      "value": 24.5,
       "unit": "%",
-      "have": 23,
-      "of": 131,
+      "have": 35,
+      "of": 143,
       "parts": [
         "виправлених записів: 1",
         "відновлених записів: 0"
@@ -1160,8 +1172,8 @@
   "numbers": {
     "blocks": 46,
     "withValue": 29,
-    "have": 46,
-    "of": 262
+    "have": 70,
+    "of": 286
   },
   "resources": {
     "schema": 1,
