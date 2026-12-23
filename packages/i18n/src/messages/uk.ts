@@ -4250,8 +4250,6 @@ export const uk = {
   "importAccounts.cur.changes": "Зміниться транзакцій: {changed}",
   "importAccounts.cur.changesOf": "Зміниться транзакцій: {changed} з {total}",
   "importAccounts.cur.examples": "Приклади змін",
-  "importAccounts.cur.before": "Було",
-  "importAccounts.cur.after": "Стане",
   "importAccounts.cur.asked": "стане питанням",
   "importAccounts.cur.purchase": "Покупка: {amount}",
   "importAccounts.cur.why": "Чому було інакше:",

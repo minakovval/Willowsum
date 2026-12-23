@@ -228,7 +228,10 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     const examples = within(dialog.getByRole("list", { name: "Приклади змін" })).getAllByRole("listitem");
     expect(examples).toHaveLength(2);
     expect(examples[0]!.textContent).toMatch(/Квитки.*48,00.*2\s236,80.*Покупка:.*48,00/);
-    expect(examples[1]!.textContent).toContain("стане питанням");
+    // What changed is highlighted, the purchase line is not.
+    expect(examples[0]!.querySelector("del")!.textContent).toMatch(/^було .48,00/);
+    expect(examples[0]!.querySelector("ins")!.textContent).toMatch(/^стало .?2\s236,80/);
+    expect(examples[1]!.querySelector("ins")!.textContent).toBe("стане питанням");
     expect(
       dialog.getByText(/спиралася на заголовок колонки «Валюта операції», а в ній валюта покупки/),
     ).toBeTruthy();

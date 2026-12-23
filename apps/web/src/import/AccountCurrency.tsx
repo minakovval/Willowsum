@@ -11,6 +11,7 @@ import { currencyAcceptedBefore, knownCurrencies } from "@willowsum/domain-kerne
 import {
   Banner,
   Button,
+  ChangedValue,
   ChoiceCard,
   ChoiceGroup,
   Dialog,
@@ -386,15 +387,15 @@ function Effect({
                 <span className="imp-note">{formatDate(locale, x.date)}</span> {x.description}
               </span>
               <span className="imp-cur-amounts">
-                <span>
-                  <span className="ws-visually-hidden">{t("importAccounts.cur.before")} </span>
-                  {money(x.before)}
-                </span>
-                <span aria-hidden="true">→</span>
-                <strong>
-                  <span className="ws-visually-hidden">{t("importAccounts.cur.after")} </span>
-                  {x.after ? money(x.after) : t("importAccounts.cur.asked")}
-                </strong>
+                {x.after ? (
+                  <ChangedValue before={money(x.before)} after={money(x.after)} />
+                ) : (
+                  <span>
+                    <ChangedValue side="before">{money(x.before)}</ChangedValue>
+                    <span aria-hidden="true"> → </span>
+                    <ChangedValue side="after">{t("importAccounts.cur.asked")}</ChangedValue>
+                  </span>
+                )}
               </span>
               {x.purchase ? (
                 <span className="imp-note imp-cur-purchase">

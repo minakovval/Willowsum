@@ -4278,8 +4278,6 @@ export const en: Messages = {
   "importAccounts.cur.changes": "Transactions that change: {changed}",
   "importAccounts.cur.changesOf": "Transactions that change: {changed} of {total}",
   "importAccounts.cur.examples": "Examples of changes",
-  "importAccounts.cur.before": "Before",
-  "importAccounts.cur.after": "After",
   "importAccounts.cur.asked": "becomes a question",
   "importAccounts.cur.purchase": "Purchase: {amount}",
   "importAccounts.cur.why": "Why it was read otherwise:",
