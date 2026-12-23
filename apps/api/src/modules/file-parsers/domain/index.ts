@@ -9,8 +9,12 @@ export type { Delimiter, DelimiterGuess, Quote, TableCeiling, TableReading } fro
 export {
   compareSignatures,
   findHeaderRow,
+  alignSecondHeaders,
   formatSignature,
   normalizeHeaderCell,
+  preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
   repeatsHeader,
   signatureSimilarity,
   signatureText,
