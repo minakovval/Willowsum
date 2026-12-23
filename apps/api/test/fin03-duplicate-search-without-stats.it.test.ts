@@ -267,4 +267,73 @@ describe("FIN-03@PoC FR 12: the possible duplicates, their order and limit", () 
     expect(await transactionsTx(owner).duplicatesForHiding(randomUUID(), id(1), "", WINDOW)).toEqual([]);
     await db.owner.query("RESET search_path");
   });
+
+  it("FIN-03@PoC FR 12: run by the database owner, what another space holds of the same ids changes nothing", async () => {
+    const other = randomUUID();
+    const op = { amount: "-3", date: "2026-05-10" };
+    await write(
+      other,
+      [1, 2, 3, 4, 10, 16, 17].map((k) => ({ ...op, n: k })),
+    );
+    // Here «Не дубль» and stored pairs of operations that are a pair, or are not one, in `mine`.
+    await db.owner.query(
+      `INSERT INTO transactions.duplicate_dismissals (household_id, first_id, second_id) VALUES ($1, $2, $3), ($1, $4, $5)`,
+      [other, id(1), id(2), id(16), id(17)],
+    );
+    await db.owner.query(
+      `INSERT INTO transactions.doubtful_pairs (household_id, first_id, second_id, reason, import_batch_id)
+       VALUES ($1, $2, $3, 'date', $6), ($4, $5, $7, 'date', $6)`,
+      [other, id(3), id(4), mine, id(10), BATCH, id(16)],
+    );
+    await db.owner.query("SET search_path = transactions");
+    try {
+      const owner = db.owner as unknown as ModuleQueryRunner;
+      const found = (await search(owner, mine)).map((p) => [
+        n(p.first.transactionId),
+        n(p.second.transactionId),
+      ]);
+      expect(found).toEqual([
+        [16, 17],
+        [13, 12],
+        [1, 3],
+        [2, 3],
+        [1, 2],
+      ]);
+      expect(await transactionsTx(owner).duplicatesForHiding(mine, id(2), "", WINDOW)).toHaveLength(2);
+    } finally {
+      await db.owner.query("RESET search_path");
+    }
+  });
+
+  it("IMP-04@main-flows AC12: the stored pairs by their newer date, then the ids; `limit` keeps the newest", async () => {
+    const h = randomUUID();
+    await write(h, [
+      { n: 41, amount: "-1", date: "2026-03-01" },
+      { n: 42, amount: "-2", date: "2026-03-09" },
+      { n: 43, amount: "-3", date: "2026-03-05" },
+      { n: 44, amount: "-4", date: "2026-03-05" },
+      { n: 45, amount: "-5", date: "2026-03-20" },
+      { n: 46, amount: "-6", date: "2026-03-02" },
+      { n: 47, amount: "-7", date: "2026-03-30", hidden: true },
+    ]);
+    await db.owner.query(
+      `INSERT INTO transactions.doubtful_pairs (household_id, first_id, second_id, reason, import_batch_id)
+       SELECT $1, f, s, 'date', $2 FROM unnest($3::uuid[], $4::uuid[]) AS p (f, s)`,
+      [h, BATCH, [43, 41, 41, 41, 45, 41].map(id), [44, 44, 42, 43, 46, 47].map(id)],
+    );
+    const stored = async (limit?: number) =>
+      (await inSpace(h, (q) => search(q, h, undefined, limit))).map((p) => [
+        n(p.first.transactionId),
+        n(p.second.transactionId),
+      ]);
+    const all = [
+      [45, 46],
+      [41, 42],
+      [41, 43],
+      [41, 44],
+      [43, 44],
+    ];
+    expect(await stored()).toEqual(all);
+    expect(await stored(2)).toEqual(all.slice(0, 2));
+  });
 });
