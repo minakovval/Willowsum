@@ -63,7 +63,8 @@ pnpm local:dev
 
 It starts the services (`local:up`), then on the database `ws_dev` of the same PostgreSQL: `db:bootstrap` the
 first time, the migrations on every start, a login for every module role with a password made for this run (never
-printed or written), every release flag on (CICD-06; an operational flag keeps its state, and one a release flag
+printed or written), every release flag on except the temporarily held `HELD_FLAG_KEYS`, which
+are set off (CICD-06; an operational flag keeps its state, and one a release flag
 requires, such as `household.core`, is turned on when it has none yet). Then the processes
 `api`, `worker` and `scheduler` (ARC-02) on free ports picked on every start, listening only on `127.0.0.1`
 (`WS_HOST`), and the web dev server on `http://localhost:5173` with `/v1` passed to the API (`WS_API_ORIGIN`).
