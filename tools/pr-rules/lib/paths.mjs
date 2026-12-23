@@ -413,3 +413,38 @@ export function ownerApprovalNeeded(files, { truncated = false } = {}) {
   const unique = [...new Set(reasons)];
   return { required: unique.length > 0, reasons: unique };
 }
+
+/**
+ * Documents that still need a review (owner, 2026-12-23: every other document PR is nearly free): merge rules, security
+ * and access rights. A subset of OWNER_DECISION_PATHS; `*` also covers the per-release views (ARC-06.beta.md).
+ */
+export const REVIEWED_DOC_PATHS = [
+  '**/agents.md', '**/claude.md', '**/claude.local.md', '**/.claude/**', 'evaluator/readme.md',
+  'docs/requirements/00-general.md', // roles
+  'docs/requirements/acc/**', 'docs/requirements/vlt/**', 'docs/requirements/cicd/**',
+  'docs/requirements/prc/prc-02*', // merge automations
+  'docs/requirements/arc/arc-03*', 'docs/requirements/arc/arc-06*', // space isolation; keys and secrets
+  'docs/requirements/adm/adm-05*', // admin roles and security
+  'docs/requirements/adv/adv-03*', 'docs/requirements/adv/adv-04*', // invitations, access control
+  'docs/requirements/ai/ai-04*', 'docs/requirements/int/int-01*', // data protection in AI; API access tokens
+  'docs/requirements/leg/leg-01*', // consent and privacy
+  // encryption, HTTP protection and rate limits, mandatory protections, retention, data residency
+  ...['01', '02', '12', '14', '15', '17'].map((n) => `docs/requirements/nfr/nfr-${n}*`),
+  // flows: sign-up, sign-in, invite, account security, emergency, advisor, external API, vault, sharing, identity
+  ...['01', '02', '03', '04', '30', '32', '48', '50', '56', '57', '58'].map((n) => `docs/requirements/flw/flw-${n}*`),
+];
+const reviewedDocPath = matcher(REVIEWED_DOC_PATHS);
+
+/** The changed names that need a review although they are documents (both names of a rename). */
+export const reviewedDocFiles = (files) => ownerDecisionFiles(files).filter((n) => reviewedDocPath(n.toLowerCase()));
+
+/** A document: Markdown, or an image or JSON Lines log among docs, design and rules; test data is not one. */
+const isDocumentName = (n) =>
+  !/(^|\/)(test|tests|__tests__|fixtures|e2e)\//i.test(n) &&
+  (/\.md$/i.test(n) || /^(docs|design|\.claude)\/.*\.(png|jpe?g|gif|svg|webp)$/i.test(n) || /^docs\/.*\.jsonl$/i.test(n));
+
+/** Every changed file (both names) is a document. Unknown, truncated or empty list: false. */
+export function isDocumentsOnly(files, { truncated = false } = {}) {
+  if (truncated || !files?.length) return false;
+  return files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).every(isDocumentName);
+}

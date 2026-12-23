@@ -24,6 +24,9 @@ export function readWorkKind(body) {
   return { value: m[1], problem: null };
 }
 
+/** Does the body try to have the line (valid or not)? */
+export const hasWorkKindLine = (body) => bodyLines(body).some((l) => CANDIDATE.test(l));
+
 /** Problems for the description check: empty when the body has exactly one valid line. */
 export const workKindProblems = (body) => {
   const { problem } = readWorkKind(body);

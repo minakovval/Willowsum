@@ -1,6 +1,6 @@
 ---
 name: change-requirement
-description: Change Willowsum requirements, screens or shared П-rules without code — move scope between releases (PoC to PoC v2 or MVP) with `--move`, reword an FR or AC, record an owner decision in the text. Decisions collected first, impact analysis, edits only in the requirement sources, views regenerated, every dependent slice updated or listed as a follow-up, one batch PR with the lighter review. Use when a task changes docs/requirements/ rather than implements one.
+description: Change Willowsum requirements, screens or П-rules without code (reword an item, move scope between releases, record an owner decision). Use when a task changes docs/requirements/ rather than implements one.
 ---
 
 # Change a requirement
@@ -115,6 +115,6 @@ Everything else goes in the PR body.
 
 ## 8. Review (lighter rule)
 
-One `review-pr` pass in a different session on a lighter model (unless a changed line touches a security rule), with
-the fixed six-row checklist; a `security-review` only for moved or reworded lines that state a protection —
+None for an ordinary requirement: green CI is enough. A document in `REVIEWED_DOC_PATHS` (security, access, merging)
+gets one `review-pr` pass in a different session with the fixed six-row checklist; a `security-review` only for moved or reworded lines that state a protection —
 [checklist](references/review-checklist.md) (read when you review or brief that review).
