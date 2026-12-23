@@ -46123,6 +46123,29 @@ export interface operations {
                             };
                             /** @enum {string} */
                             pairKind: "transfer" | "exchange" | "refund" | "hold";
+                            purchases?: {
+                                /** Format: uuid */
+                                accountId: string;
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                categoryId: string | null;
+                                /** @enum {string} */
+                                confidence: "high" | "medium" | "low";
+                                counterparty: string | null;
+                                date: string;
+                                description: string | null;
+                                evidence: {
+                                    /** @enum {string} */
+                                    code: "exact-amount" | "amount-less-fee" | "rate-within-1" | "rate-within-3" | "same-day" | "days-apart" | "same-wallet-group" | "same-merchant" | "partial-refund" | "refund-30-days" | "refund-after-30-days" | "hold-amount-close" | "hold-amount-differs" | "hold-within-3-days" | "hold-within-10-days" | "hold-marker";
+                                    days: number | null;
+                                    points: number;
+                                }[];
+                                score: number;
+                                /** Format: uuid */
+                                transactionId: string;
+                            }[];
                             rate: {
                                 date: string;
                                 rate: string;
