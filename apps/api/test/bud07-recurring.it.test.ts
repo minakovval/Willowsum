@@ -220,6 +220,8 @@ describe("BUD-07@poc FR 1, FR 2, FR 4: a series of one merchant's charges is pro
         lastDate: "2026-10-13",
         accountId: account,
         transactionIds: ids,
+        origin: "current",
+        dataEndsOn: null,
       },
     ]);
   });
@@ -422,5 +424,55 @@ describe("BUD-07@poc FR 5, AC9: a new analysis on every read; the space's own tr
     ).toBe(404);
     off.add(FLAG);
     expect((await call(space, "GET", "/v1/recurring/proposals")).statusCode).toBe(404);
+  });
+});
+
+describe("BUD-07@poc EC6, EC8, EC9: series found in history that breaks off long before today", () => {
+  it("BUD-07@poc EC6, EC8, EC9: data older than 430 days, a transaction of today — proposed from history; confirmed, nothing is overdue", async () => {
+    const space = await newSpace();
+    const old = await createAccount(space);
+    const live = await createAccount(space, { name: "Живий рахунок" });
+    for (const date of ["2025-04-14", "2025-05-14", "2025-06-14", "2025-07-14"])
+      await tx(space, old, date, "-9.99", "Synth Stream");
+    await tx(space, old, "2025-07-31", "-2.00");
+    await tx(space, old, "2026-11-16", "-4.00");
+    // The other account goes on every month: its gym stopped, so it is cancelled and not proposed.
+    for (const date of ["2025-07-10", "2025-08-10", "2025-09-10"])
+      await tx(space, live, date, "-40.00", "Synth Gym");
+    for (const month of ["2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04"])
+      await tx(space, live, `${month}-05`, "-3.00");
+    for (const month of ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"])
+      await tx(space, live, `${month}-05`, "-3.00");
+
+    const res = await call(space, "GET", "/v1/recurring/proposals");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().noCounterparty).toBe(false);
+    const items = res.json().items as (ProposalBody & { origin: string; dataEndsOn: string | null })[];
+    expect(items.map((p) => [p.merchant.name, p.origin, p.lastDate, p.dataEndsOn])).toEqual([
+      ["Synth Stream", "history", "2025-07-14", "2025-07-31"],
+    ]);
+    expect(items[0]!.nextDate).toBe("2026-12-14");
+    const stranger = await newSpace();
+    expect((await call(stranger, "GET", "/v1/recurring/proposals")).json()).toMatchObject({
+      items: [],
+      noCounterparty: false,
+    });
+
+    const confirmed = await call(space, "POST", "/v1/recurring/proposals/confirm", { key: items[0]!.key });
+    expect(confirmed.statusCode, confirmed.body).toBe(201);
+    expect(confirmed.json().nextDate).toBe("2026-12-14");
+    const charges = await call(space, "GET", `/v1/recurring/payments/${confirmed.json().id}/charges`);
+    expect(charges.statusCode, charges.body).toBe(200);
+    expect(
+      (charges.json().items as { status: string }[]).filter((c) => ["overdue", "skipped"].includes(c.status)),
+    ).toEqual([]);
+  });
+
+  it("BUD-07@poc FR 5: transactions without a counterparty — the answer says there is nothing to search", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    await tx(space, account, "2025-12-14", "-9.99");
+    const res = await call(space, "GET", "/v1/recurring/proposals");
+    expect(res.json()).toMatchObject({ items: [], noCounterparty: true });
   });
 });

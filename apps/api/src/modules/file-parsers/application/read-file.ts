@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { FileTooLargeError, READ_LIMITS } from "./read-limits.ts";
 import { excelAsDelimited, isExcelPackage } from "./xlsx.ts";
-import { workbookAsDelimited } from "./workbook-delimited.ts";
+import { workbookAsDelimited, type SheetEvents } from "./workbook-delimited.ts";
 import {
   decodeText,
   detectDelimiter,
@@ -62,11 +62,16 @@ export function fingerprintOf(signature: FormatSignature): string {
   return `fp1:${createHash("sha256").update(signatureText(signature), "utf8").digest("hex")}`;
 }
 
-export function readDelimitedFile(original: Uint8Array, options: ReadOptions = {}): FileReading {
+export function readDelimitedFile(
+  original: Uint8Array,
+  options: ReadOptions = {},
+  /** IMP-15 FR 8: the statement's reading of a sheet, for the choice of it; omitted — the first sheet. */
+  eventsOf?: SheetEvents,
+): FileReading {
   if (original.length > READ_LIMITS.fileBytes) throw new FileTooLargeError();
   // IMP-01 FR 4: an XLSX book is its first sheet as delimited text (a sheet for each account: all of them, IMP-15 FR 1); the reading below is the same as for a CSV.
   const bytes = isExcelPackage(original)
-    ? (workbookAsDelimited(original) ?? excelAsDelimited(original))
+    ? (workbookAsDelimited(original, eventsOf) ?? excelAsDelimited(original))
     : original;
   const detected = detectEncoding(bytes);
   const encoding: FileReading["encoding"] = options.encoding

@@ -99,8 +99,20 @@ const IMPORT_STEP_PATH = new RegExp(
  * IMP-09@PoC FR 1 (S-172): «Виправити правила» of the step «Перевірка розпізнавання» opens `/import/<batch>/rules/<file>`;
  * a third segment is the template the editor opens with (FR 9).
  */
-export const rulesPath = (batchId: string, fileId: string, templateId?: string | null): string =>
-  `${IMPORT_WIZARD_PATH}/${batchId}/rules/${fileId}${templateId ? `/${templateId}` : ""}`;
+export const rulesPath = (
+  batchId: string,
+  fileId: string,
+  templateId?: string | null,
+  from: RulesOrigin = "files",
+): string =>
+  `${IMPORT_WIZARD_PATH}/${batchId}/rules/${fileId}${templateId ? `/${templateId}` : ""}${from === "files" ? "" : `?from=${from}`}`;
+/** The step «Правила розбору» were opened from; kept in the address, so a reload still returns there. */
+export type RulesOrigin = "files" | "review";
+/** `?from=review` of the hash; any other address was opened from «Файли» or by hand and returns there. */
+export function rulesOriginOf(hash: string): RulesOrigin {
+  const at = hash.indexOf("?");
+  return at >= 0 && new URLSearchParams(hash.slice(at + 1)).get("from") === "review" ? "review" : "files";
+}
 export const importPath = (batchId: string, step: Exclude<ImportStep, "rules"> = "files"): string =>
   step === "files" ? `${IMPORT_WIZARD_PATH}/${batchId}` : `${IMPORT_WIZARD_PATH}/${batchId}/${step}`;
 

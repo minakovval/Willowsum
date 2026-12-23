@@ -20,6 +20,7 @@ import {
   type ConfirmedPair,
   type OneSidedSide,
 } from "../../application/index.ts";
+import { isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
 import type {
   ChosenProposal,
   Counterpart,
@@ -166,6 +167,31 @@ const side = (s: TransferSide): z.input<typeof sideSchema> => ({
   date: s.date,
 });
 
+/** A candidate of any kind as the confidence reads it (domain obvious.ts). */
+function linkOf(
+  first: { readonly transactionId: string },
+  second: { readonly transactionId: string },
+  score: number,
+  refund = false,
+) {
+  return { firstId: first.transactionId, secondId: second.transactionId, score, refund };
+}
+
+const linkOfProposal = (p: ChosenProposal | RefundProposal | HoldProposal) =>
+  p.kind === "hold"
+    ? linkOf(p.hold, p.charge, p.score)
+    : linkOf(p.outflow, p.inflow, p.score, p.kind === "refund");
+
+/** FR 30: the amounts of one currency are not equal — a fee, a part refunded, another amount charged. */
+function isPartial(p: ChosenProposal | RefundProposal | HoldProposal): boolean {
+  if (p.kind === "hold") return !p.hold.amount.equals(p.charge.amount);
+  if (p.kind === "refund") return !p.shortfall.isZero();
+  return (
+    p.outflow.amount.currency === p.inflow.amount.currency &&
+    !p.outflow.amount.equals(p.inflow.amount.negated())
+  );
+}
+
 type BareProposal = Omit<z.input<typeof proposalSchema>, "outflow" | "inflow"> & {
   outflow: z.input<typeof sideSchema>;
   inflow: z.input<typeof sideSchema>;
@@ -255,7 +281,7 @@ export const listTransferProposalsRoute = defineRoute({
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps } = transferMatchingServices(ctx);
-    const { proposals, more } = await listProposals(deps, ctx.principal.householdId);
+    const { proposals, candidates, more } = await listProposals(deps, ctx.principal.householdId);
     // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
     // no side of a transfer proposal.
     const { refunds } = transferMatchingServices(ctx);
@@ -279,7 +305,27 @@ export const listTransferProposalsRoute = defineRoute({
       (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
     );
     const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
-    const bare = items.map(present);
+    // IMP-03@PoC FR 30, with «Очевидна пара»: a partial or ambiguous proposal is never «висока».
+    const { obvious } = transferMatchingServices(ctx);
+    const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
+    const scored = capped
+      ? [
+          ...candidates.map((c) => linkOf(c.outflow, c.inflow, c.score)),
+          ...(found?.candidates ?? []).map((c) => linkOf(c.outflow, c.inflow, c.score, true)),
+          ...(heldFound?.candidates ?? []).map((c) => linkOf(c.hold, c.charge, c.score)),
+        ]
+      : [];
+    const bare = items.map((p) =>
+      capped
+        ? {
+            ...present(p),
+            confidence: shownConfidence(p.confidence, {
+              partial: isPartial(p),
+              ambiguous: isAmbiguousPair(linkOfProposal(p), scored),
+            }),
+          }
+        : present(p),
+    );
     const facts = await sideFacts(
       transferMatchingServices(ctx).sideFacts,
       ctx.principal.householdId,
@@ -467,6 +513,8 @@ export const listConfirmedTransfersRoute = defineRoute({
           pairKind: z.enum(["transfer", "exchange", "refund", "hold"]).meta({ "x-extensible-enum": true }),
           outflow: pairSideSchema,
           inflow: pairSideSchema,
+          /** IMP-03@PoC FR 29: the system joined the pair («Очевидна пара»). */
+          joinedBySystem: z.boolean(),
           /** Edge case 1: the earlier side's date. */
           date: z.string(),
           kind: z
@@ -518,6 +566,7 @@ export const listConfirmedTransfersRoute = defineRoute({
           cross && p.outflow.accountId === p.inflow.accountId ? ("exchange" as const) : ("transfer" as const),
         outflow: pairSide(p.outflow),
         inflow: pairSide(p.inflow),
+        joinedBySystem: p.joinedBySystem,
         date: p.date,
         kind: cross ? ("cross-currency" as const) : ("same-currency" as const),
         fee: !cross && p.difference ? p.difference.amount.toJSON() : null,
@@ -531,6 +580,7 @@ export const listConfirmedTransfersRoute = defineRoute({
       pairKind: p.pairKind,
       outflow: pairSide(p.outflow),
       inflow: pairSide(p.inflow),
+      joinedBySystem: p.joinedBySystem,
       date: p.date,
       kind: p.pairKind,
       fee: null,
@@ -557,7 +607,7 @@ export const searchTransferPairsRoute = defineRoute({
   path: "/v1/transfer-proposals/search",
   operationId: "searchTransferPairs",
   summary:
-    "«Шукати пари знову»: the pairs are searched for again over every free transaction, and the one-sided transfers flagged; nothing is confirmed (IMP-03 FR 8, FR 14, FR 23)",
+    "«Шукати пари знову»: the pairs are searched for again over every free transaction, the obvious ones confirmed by the system (behind its flag) and the one-sided transfers flagged (IMP-03 FR 8, FR 14, FR 23, FR 28)",
   access: { permission: "household.data.write", feature: FEATURE },
   response: {
     status: 200,
@@ -568,12 +618,15 @@ export const searchTransferPairsRoute = defineRoute({
       more: z.boolean(),
       /** Flagged «односторонній переказ» by this search. */
       flagged: z.number().int(),
+      /** IMP-03@PoC FR 28: the obvious pairs this search confirmed by itself; absent with its flag off. */
+      joined: z.number().int().optional(),
     }),
   },
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const { deps, oneSided } = oneSidedWiring(ctx);
-    return searchPairsAgain(deps, oneSided, ctx.principal.householdId, ctx.principal.userId);
+    const { obvious } = transferMatchingServices(ctx);
+    return searchPairsAgain(deps, oneSided, ctx.principal.householdId, ctx.principal.userId, obvious);
   },
 });
 
