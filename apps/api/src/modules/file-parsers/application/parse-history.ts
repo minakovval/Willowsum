@@ -1,8 +1,12 @@
 import {
+  alignSecondHeaders,
   amountCandidates,
   amountMark,
   analyzeHistoryColumns,
   analyzeTable,
+  preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
   blankEmptyMarks,
   dataRowIndexes,
   dateSources,
@@ -109,8 +113,25 @@ export function parseHistory(
   });
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
-  const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
-  const analysis = analyzeTable(rows, headerRow, firstRow, { history: true });
+  // The figure lines of a block above a second table's header are no operations either (`preambleFigures`), when the
+  // engine chose the header: a header the user or a recipe gave reads every row under it.
+  const given0 = options.headerRow !== undefined || Boolean(corrections.headerRow);
+  const above = given0 ? new Set<number>() : preambleFigures(raw, firstRow, headerRow);
+  const rows = alignSecondHeaders(
+    blankEmptyMarks(
+      raw.map((r, i) => (above.has(i) ? [] : r)),
+      headerRow === null ? firstRow : headerRow + 1,
+    ),
+    firstRow,
+    headerRow,
+  );
+  // The lines about the file, told from its own rows: the figure lines blanked above still name a currency.
+  const upper = given0 ? null : rowsAboveSecondHeader(raw, firstRow, headerRow);
+  const preamble = preambleRows(raw, firstRow, headerRow, above);
+  const analysis = analyzeTable(rows, headerRow, firstRow, {
+    history: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
@@ -209,25 +230,31 @@ export function parseHistory(
   const statement = statementView(analysis, columns, corrections);
   const view = { ...statement, currency: historyCurrency(statement, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
-  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view)).map((r) => {
-    const cells = rows[r.row - 1] ?? [];
-    let next = r;
-    // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).
-    if (source) {
-      const date = sourceDate(cells, source, order);
-      const flags = r.flags.filter((f) => f !== "date-unreadable");
-      next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
-    }
-    // FR 28: a currency only from the amount column's header gives way to a matched account's.
-    if (
-      fileCode !== null &&
-      r.currency === fileCode &&
-      amount !== null &&
-      amountMark(cells[amount.column - 1] ?? "") === null
-    )
-      next = { ...next, currencyFromHeader: true };
-    return next;
-  });
+  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view, { preamble })).map(
+    (r) => {
+      const cells = rows[r.row - 1] ?? [];
+      let next = r;
+      // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).
+      if (source) {
+        const date = sourceDate(cells, source, order);
+        const flags = r.flags.filter((f) => f !== "date-unreadable");
+        next = {
+          ...next,
+          date,
+          flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags,
+        };
+      }
+      // FR 28: a currency only from the amount column's header gives way to a matched account's.
+      if (
+        fileCode !== null &&
+        r.currency === fileCode &&
+        amount !== null &&
+        amountMark(cells[amount.column - 1] ?? "") === null
+      )
+        next = { ...next, currencyFromHeader: true };
+      return next;
+    },
+  );
   // FR 31: where no amount has a sign, an expense is read negative and an income positive.
   const types = operationTypes(read, columns);
   const directed =
