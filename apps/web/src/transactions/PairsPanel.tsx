@@ -233,19 +233,14 @@ function ProposalCard({
   const api = useAuthApi();
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null);
   const [failure, setFailure] = useState<ReturnType<typeof pairFailure> | null>(null);
-  /** FR 31: the purchases that fit this refund; none is chosen beforehand. */
+  /**
+   * FR 31: the purchases that fit this refund; the server puts the suggested one first. It is chosen until the person
+   * picks another, and again once the picked one has left the list.
+   */
   const purchases = p.purchases;
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const chosen = purchases?.find((c) => c.transactionId === chosenId);
-  const waiting = purchases !== undefined && chosen === undefined;
-  // Before the choice «чому ці операції» says only what holds for every purchase of the list.
-  const evidence =
-    chosen?.evidence ??
-    (purchases
-      ? p.evidence.filter((e) =>
-          purchases.every((c) => c.evidence.some((x) => x.code === e.code && x.days === e.days)),
-        )
-      : p.evidence);
+  const chosen = purchases?.find((c) => c.transactionId === chosenId) ?? purchases?.[0];
+  const evidence = chosen?.evidence ?? p.evidence;
   const confidence = chosen?.confidence ?? p.confidence;
   const score = chosen?.score ?? p.score;
   const word = purchases || score >= HIGH_SCORE ? CONFIDENCE_WORD[confidence] : undefined;
@@ -292,7 +287,7 @@ function ProposalCard({
             purchases={purchases}
             names={names}
             categories={categories}
-            chosenId={chosenId}
+            chosenId={chosen?.transactionId}
             onChoose={setChosenId}
           />
         </>
@@ -364,8 +359,6 @@ function ProposalCard({
           label={t("pairs.confirm")}
           variant="primary"
           loading={busy === "confirm"}
-          disabled={waiting}
-          disabledReason={waiting ? t("pairs.choice.first") : undefined}
           onClick={() => void run("confirm")}
         />
       </div>
@@ -432,7 +425,7 @@ function TotalLine({ part, list }: { part: TotalPart; list: Parameters<typeof us
   );
 }
 
-/** FR 31: the purchases that fit one refund, as a radio list; each says which operation it is and links to it. */
+/** FR 31: the purchases that fit one refund, as a radio list, the suggested one marked; each says which operation it is and links to it. */
 function PurchaseChoice({
   purchases,
   names,
@@ -443,7 +436,7 @@ function PurchaseChoice({
   purchases: readonly Purchase[];
   names: ReadonlyMap<string, string>;
   categories: ReadonlyMap<string, string>;
-  chosenId: string | null;
+  chosenId: string | undefined;
   onChoose: (id: string) => void;
 }) {
   const { t, locale } = useI18n();
@@ -451,7 +444,7 @@ function PurchaseChoice({
   return (
     <fieldset className="pair-candidates pairs-choices">
       <legend>{t("pairs.choice.legend")}</legend>
-      {purchases.map((c) => {
+      {purchases.map((c, i) => {
         const account = names.get(c.accountId) ?? "—";
         const date = formatDate(locale, c.date);
         const spoken = speakMoney(locale, c.amount.amount, c.amount.currency, { signed: true });
@@ -471,6 +464,11 @@ function PurchaseChoice({
                 <span className="ws-muted">
                   {account} · {date}
                 </span>
+                {i === 0 ? (
+                  <span>
+                    <Badge label={t("pairs.choice.likely")} tone="neutral" />
+                  </span>
+                ) : null}
                 <span className="pairs-side-name">
                   {c.counterparty || c.description || t("accountCard.tx.noCounterparty")}
                 </span>

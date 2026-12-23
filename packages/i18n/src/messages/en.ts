@@ -5002,7 +5002,7 @@ export const en: Messages = {
   "pairs.rescan.joined": "Pairs joined by the system: {count}",
   "pairs.confirmed.bySystem": "Joined by the system",
   "pairs.choice.legend": "Purchase: choose one",
-  "pairs.choice.first": "Choose a purchase first",
+  "pairs.choice.likely": "Most likely",
   "pairs.kind.transfer": "Transfer",
   "pairs.kind.exchange": "Currency exchange",
   "pairs.kind.refund": "Refund",

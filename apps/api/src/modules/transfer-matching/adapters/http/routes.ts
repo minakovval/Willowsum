@@ -140,8 +140,9 @@ const proposalSchema = z.object({
   /** IMP-03@PoC FR 4, FR 17: «чому ці операції» — the evidence and its points. */
   evidence: evidenceSchema,
   /**
-   * IMP-03@PoC FR 31: a refund that several purchases fit — all of them by date, `outflow` among them; the person chooses
-   * one. Absent: one purchase, or «Очевидна пара» is off.
+   * IMP-03@PoC FR 31: a refund that several purchases fit — all of them, `outflow` among them: the first is the suggested
+   * one (of the refund's exact amount if any, nearest before it), the rest from the nearest date to the oldest; the person
+   * chooses one. Absent: one purchase, or «Очевидна пара» is off.
    */
   purchases: z.array(purchaseSchema).optional(),
   /**
