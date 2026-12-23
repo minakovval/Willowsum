@@ -3,6 +3,7 @@ import {
   HOLD_MAX_DIFFERENCE,
   HOLD_WINDOW_DAYS,
   isHoldPair,
+  type HoldCandidate,
   scoredHold,
   type HoldProposal,
   type HoldSide,
@@ -105,7 +106,12 @@ export async function listHoldProposals(
   deps: HoldDeps,
   tx: Pick<HoldTx, "pairedIds" | "dismissed">,
   householdId: string,
-): Promise<{ readonly proposals: readonly HoldProposal[]; readonly more: boolean }> {
+): Promise<{
+  readonly proposals: readonly HoldProposal[];
+  /** Every scored candidate (FR 30). */
+  readonly candidates: readonly (HoldCandidate & { readonly score: number })[];
+  readonly more: boolean;
+}> {
   const found = await deps.sides.holdCandidates(householdId, {
     windowDays: HOLD_WINDOW_DAYS,
     maxShare: HOLD_MAX_DIFFERENCE.toString(),
@@ -118,7 +124,7 @@ export async function listHoldProposals(
     .filter((c) => !paired.has(c.hold.transactionId) && !paired.has(c.charge.transactionId))
     .filter((c) => !dismissed.has(pairKey(c.hold.transactionId, c.charge.transactionId)))
     .flatMap((c) => scoredHold(c) ?? []);
-  return { proposals: chooseHolds(scored), more: found.length > HOLD_CANDIDATES_MAX };
+  return { proposals: chooseHolds(scored), candidates: scored, more: found.length > HOLD_CANDIDATES_MAX };
 }
 
 export type HoldIssue = "not_free" | "not_a_hold_pair" | "already_paired" | "not_settled";
