@@ -53,6 +53,7 @@ describe('Д-10: «Що потрібно від вас?»', () => {
     assert.equal(chatWaits(body('2026-11-31', lines), new Date('2026-12-01T12:00:00Z')), null, 'no such day');
     assert.equal(chatWaits('# Стан\n- А · з 2026-12-20', now), null, 'no block');
     assert.equal(chatWaits(body('2026-12-20', lines).replace('<!-- /owner-waits -->', ''), now), null, 'no closing marker');
+    assert.equal(chatWaits(body('2026-12-20', ['* А · з 2026-12-20']), now), null, 'no readable row');
     for (const b of [null, undefined, 7, [body('2026-12-20', lines)]]) assert.equal(chatWaits(b, now), null, 'body is not a string');
     const b = by(blocks(withState({ chat: { n: 3, maxDays: 9 } })), 'd10-owner');
     assert.equal(b.value, 2 + 2 + 1 + 3);

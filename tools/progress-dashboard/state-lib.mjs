@@ -894,6 +894,7 @@ export function chatWaits(body, now) {
   const at = m ? utcDay(m[1]) : null;
   if (at === null || +now - at > 2 * DAY || at - +now > DAY) return null;
   const dates = [...m[2].matchAll(/^\s*-\s.*·\s*з\s*(\d{4}-\d{2}-\d{2})\s*$/gmu)].map((x) => utcDay(x[1])).filter((t) => t !== null);
+  if (!dates.length && m[2].trim()) return null; // text in the block, but no readable row: not «nothing waits»
   const days = dates.map((d) => Math.max(0, Math.floor((+now - d) / DAY)));
   return { n: dates.length, maxDays: days.reduce((max, x) => Math.max(max, x), 0), at: new Date(at).toISOString() };
 }
