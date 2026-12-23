@@ -29,7 +29,9 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
  * the engine's output raises it. "6": a sign its direction word denies and a «знак картки» without grounds are
  * marked (IMP-05 FR 5); amounts with a trailing third decimal («13.300») are asked about (#2318). "7": a header
- * printed again inside the table is no value of a column (#2293).
+ * printed again inside the table is no value of a column (#2293). "8": a header with «:» over dated rows opens the
+ * table, also when a second table follows it (#2293). "9": the sum debited in the account's currency is the amount,
+ * not the purchase or a converted sum (#2336, #2341).
  */
 export const PARSE_ENGINE_VERSION = "9";
 

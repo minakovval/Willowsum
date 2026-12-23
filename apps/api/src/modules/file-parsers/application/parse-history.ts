@@ -1,8 +1,12 @@
 import {
+  alignSecondHeaders,
   amountCandidates,
   amountMark,
   analyzeHistoryColumns,
   analyzeTable,
+  preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
   blankEmptyMarks,
   dataRowIndexes,
   dateSources,
@@ -109,8 +113,25 @@ export function parseHistory(
   });
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
-  const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
-  const analysis = analyzeTable(rows, headerRow, firstRow, { history: true });
+  // The figure lines of a block above a second table's header are no operations either (`preambleFigures`), when the
+  // engine chose the header: a header the user or a recipe gave reads every row under it.
+  const given0 = options.headerRow !== undefined || Boolean(corrections.headerRow);
+  const above = given0 ? new Set<number>() : preambleFigures(raw, firstRow, headerRow);
+  const rows = alignSecondHeaders(
+    blankEmptyMarks(
+      raw.map((r, i) => (above.has(i) ? [] : r)),
+      headerRow === null ? firstRow : headerRow + 1,
+    ),
+    firstRow,
+    headerRow,
+  );
+  // The lines about the file, told from its own rows: the figure lines blanked above still name a currency.
+  const upper = given0 ? null : rowsAboveSecondHeader(raw, firstRow, headerRow);
+  const preamble = preambleRows(raw, firstRow, headerRow, above);
+  const analysis = analyzeTable(rows, headerRow, firstRow, {
+    history: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
@@ -209,7 +230,7 @@ export function parseHistory(
   const statement = statementView(analysis, columns, corrections);
   const view = { ...statement, currency: historyCurrency(statement, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
-  const extracted = readEvents(rows, headerRow, firstRow, view, { history: true });
+  const extracted = readEvents(rows, headerRow, firstRow, view, { history: true, preamble });
   const read = historyRows(rows, columns, extracted).map((r) => {
     const cells = rows[r.row - 1] ?? [];
     let next = r;
