@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-23T04:44:00.364Z",
+  "builtAt": "2026-12-23T05:08:12.721Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -141,10 +141,10 @@
       "question": "Скільки вимог змінилось після базової позначки?",
       "owner": "розробка",
       "href": "#week",
-      "value": 7.1,
+      "value": 8.8,
       "unit": "%",
       "parts": [
-        "28 з 396",
+        "35 з 396",
         "позначка: req-baseline-main-flows"
       ],
       "threshold": 30,
@@ -1038,7 +1038,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 147.8,
+      "value": 149.7,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-23",
@@ -1131,7 +1131,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 1002,
+      "value": 1026,
       "unit": "хв",
       "threshold": 1560,
       "over": false,
