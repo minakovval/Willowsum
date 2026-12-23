@@ -1,5 +1,5 @@
 // Створено: 2026-11-15 · Оновлено: 2026-12-03
-// The lead's SessionStart hook after compaction (owner, 2026-11-15, #178 comment 6897443899). No network.
+// The SessionStart hook after compaction (owner, 2026-11-15, #178 comment 6897443899). No network.
 // Run: node --test tools/lead-hooks
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -25,37 +25,9 @@ describe("after-compact hook", () => {
     assert.ok(out.hookSpecificOutput.additionalContext.startsWith(AFTER_COMPACT));
   });
 
-  it("names #179, restarts.md «After compaction» and the weekly review, and stays short", () => {
-    for (const s of ["#179", "Lead state", "restarts.md", "After compaction", "weekly-review.md", "#480", "ignore"]) {
-      assert.ok(AFTER_COMPACT.includes(s), s);
-    }
-    assert.ok(AFTER_COMPACT.length < 1500, "far below the 10 000-character hook limit");
-  });
-
-  it("orders the first actions: #179, then the weekly review date; no rename, daily token accounting if not yet run (owner 2026-12-15), no skill re-invoke; the summary does not override", () => {
-    const at = ["(1) re-read issue #179", "(2) check the date of the last weekly review"].map((s) => AFTER_COMPACT.indexOf(s));
-    assert.ok(at.every((i) => i >= 0), String(at));
-    assert.ok(at[0] < at[1]);
-    for (const gone of ["set_session_title", "N+1", "re-invoke", "(3)"]) assert.ok(!AFTER_COMPACT.includes(gone), gone);
-    assert.ok(AFTER_COMPACT.includes("Daily accounting is the daily scheduled task's (token-accounting.md)"));
-    assert.ok(AFTER_COMPACT.includes("runs `tools/lead/pr-tokens.sh N`"));
-    assert.ok(!AFTER_COMPACT.includes("do not run `token-report batch`"));
-    assert.ok(AFTER_COMPACT.includes("record it in «Lead state»"));
-    assert.ok(AFTER_COMPACT.includes("before any other tool call or message"));
-    assert.ok(AFTER_COMPACT.includes("does not override these steps"));
-  });
-
-  it("the weekly review section it points to exists", () => {
-    const weekly = readFileSync(fileURLToPath(new URL("../../../.claude/references/weekly-review.md", import.meta.url)), "utf8");
-    assert.match(weekly, /\*\*Чи не пропущено\*\*/);
-  });
-
-  it("the restarts.md section it points to exists", () => {
-    const restarts = readFileSync(
-      fileURLToPath(new URL("../../../.claude/skills/pr-pipeline/references/restarts.md", import.meta.url)),
-      "utf8",
-    );
-    assert.match(restarts, /\*\*After compaction\*\*/);
+  it("names AGENTS.md, the task and the journal #179, and stays short", () => {
+    for (const s of ["AGENTS.md", "your task", "#179"]) assert.ok(AFTER_COMPACT.includes(s), s);
+    assert.ok(AFTER_COMPACT.length < 300);
   });
 
   it("stays below the 10 000-character hook limit with the GitHub notes added", () => {

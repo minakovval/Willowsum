@@ -4,7 +4,7 @@
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
 import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, withoutDraftSkips } from './ci-paths.mjs';
-import { isLightPr, readyStands } from './light.mjs';
+import { isLightPr } from './light.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
 export const SEVERITY = {
@@ -93,6 +93,20 @@ export function verdictOf(body, kind) {
   return last;
 }
 
+const VERDICT_START = { review: new RegExp(`${MARKUP}verdict\\s*:`, 'im'), security: new RegExp(`${MARKUP}security verdict\\s*:`, 'im') };
+/**
+ * Does a standing review hold a verdict that cannot be read («Verdict: Blocked», «Verdict: Ready once B1 is fixed»), or
+ * GitHub's own «Request changes» without a verdict line? Such a PR is not light: it is never «no review».
+ * `reviews`: the owner's reviews.
+ */
+export const unreadVerdict = (reviews) =>
+  (reviews ?? []).some((r) => {
+    if (r.state === 'DISMISSED' || r.state === 'PENDING') return false;
+    const read = { review: verdictOf(r.body, 'review'), security: verdictOf(r.body, 'security') };
+    if (r.state === 'CHANGES_REQUESTED' && !read.review && !read.security) return true;
+    return Object.keys(read).some((k) => !read[k] && VERDICT_START[k].test(prose(r.body)));
+  });
+
 /** The owner's approval comment: a line that is exactly «Схвалюю» or «Approved» (not quoted). */
 export const APPROVAL_LINE = /^\s*(?:схвалюю|approved)\s*[.!]?\s*$/imu;
 /**
@@ -163,8 +177,10 @@ function checkReview(pr, kind, findings, owner) {
   const rule = kind === 'security' ? 'FR 4' : 'FR 3, FR 5';
   const subject = `PR #${pr.number}`;
   const last = latestVerdict(pr.reviews ?? [], kind, pr.merged_at, owner);
+  // A light PR needs no verdict (lib/light.mjs); an unread reviews list is not «no verdict».
+  const light = kind === 'review' && Array.isArray(pr.reviews) && !unreadVerdict(pr.reviews.filter((r) => (!owner || r.user === owner) && at(r.submitted_at) <= at(pr.merged_at))) && isLightPr({ labels: pr.labels, files: pr.files, truncated: pr.filesTruncated, baseMap: pr.baseMap });
   if (!last) {
-    findings.push({ severity: 'violation', rule, subject, message: `злито без рецензії з «${label}»` });
+    if (!light) findings.push({ severity: 'violation', rule, subject, message: `злито без рецензії з «${label}»` });
   } else if (last.verdict !== 'Ready') {
     findings.push({
       severity: 'violation',
@@ -172,7 +188,7 @@ function checkReview(pr, kind, findings, owner) {
       subject,
       message: `злито, коли останній вердикт був «${last.verdict}» (рецензія ${last.review.id} на ${short(last.commit)})`,
     });
-  } else if (!readyStands(last.commit, pr.head_sha, kind === 'review' && isLightPr({ labels: pr.labels, files: pr.files, truncated: pr.filesTruncated, baseMap: pr.baseMap }) ? pr.commits : null, verdicts(pr.reviews ?? [], kind, pr.merged_at, owner).filter((v) => v.verdict !== 'Ready').map((v) => v.commit))) {
+  } else if (!light && last.commit !== pr.head_sha) {
     findings.push({
       severity: at(pr.merged_at) >= at(READY_ON_MERGED_COMMIT_FROM) ? 'violation' : 'stale',
       rule,
@@ -378,7 +394,9 @@ export function evaluate(input) {
     // A PR that edits the map is judged by the map before it (baseMap) and the current one.
     const byPaths = unionClassification(classifyFiles(pr.files ?? [], { truncated: pr.filesTruncated }), pr.baseMap);
     const labelled = (pr.labels ?? []).includes('sensitive');
-    if (byPaths.sensitive || labelled) checkReview(pr, 'security', findings, input.owner);
+    // Without a security review a PR still must not merge over a security verdict that is not Ready.
+    const security = latestVerdict(pr.reviews ?? [], 'security', pr.merged_at, input.owner);
+    if (byPaths.sensitive || labelled || (security && security.verdict !== 'Ready')) checkReview(pr, 'security', findings, input.owner);
     checkOwnerApproval(pr, input.owner, findings);
     checkStop(pr, input.owner, findings);
     checkOwnerDecision(pr, findings);

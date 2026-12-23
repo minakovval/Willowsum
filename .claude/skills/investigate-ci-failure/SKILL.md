@@ -1,6 +1,6 @@
 ---
 name: investigate-ci-failure
-description: Investigate a red or blocked Willowsum CI run on a PR — reproduce locally, check whether `main` fails too, at most one re-run, find the root cause, then show the failing run and the same check green after the fix. Covers billing or infrastructure blocks (annotation messages) and a description-check failure caused by a lost PR body. Use when a CI job fails or does not run on a PR.
+description: Investigate a red or blocked Willowsum CI run — reproduce, find the root cause, show the check green after the fix. Use when a CI job fails or does not run.
 ---
 
 # Investigate a CI failure
@@ -52,10 +52,12 @@ start any of them).
 
 ## 4. Special cases
 
+- **Nightly evaluator run red**: [who reacts](../../references/evaluator-nightly.md) (read when «Evaluator scenarios» is
+  red).
 - **Billing or infrastructure block.** Annotations such as «The job was not started because recent account payments
   have failed or your spending limit needs to be increased», a runner or service outage, or a job that never starts:
   not a code failure. No re-run loop, no code change. Report to the lead with the annotation text and run link
-  ([CI cannot run](../../references/stacked-and-blocked.md)). Local runs never count as CI.
+  (tell the coordinator). Local runs never count as CI.
 - **Description check failed after a lost PR body.** The job `traceability` fails with «The description has no
   «## Requirement» section» or similar while the PR had a full body: another agent may have PATCHed it. Compare the
   current body (`gh api repos/{owner}/{repo}/pulls/<n> --jq .body`) with the intended one; restore it from the file you

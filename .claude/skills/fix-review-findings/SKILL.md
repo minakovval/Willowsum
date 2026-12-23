@@ -1,6 +1,6 @@
 ---
 name: fix-review-findings
-description: Apply the findings of the review-pr and security-review reviews to a Willowsum PR — reviewer tests first, then their patches, one fix commit, updated PR body, head SHA reported. Use when the lead asks the implementing agent to fix review findings on its PR.
+description: Apply the findings of review-pr and security-review to a Willowsum PR in one fix commit. Use when the lead asks the author to fix review findings.
 ---
 
 # Fix review findings
