@@ -1,4 +1,5 @@
 import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { holdsFigureLabel } from "./figure-labels.ts";
 import { dateCell, numberCell } from "./values.ts";
 
 /**
@@ -24,6 +25,8 @@ export interface FormatSignature {
 const HEADER_SEARCH_ROWS = 50;
 /** Rows whose widths give the table's usual width. */
 const WIDTH_SAMPLE_ROWS = 200;
+/** Differently written second headers whose tables are compared: each costs two windows of rows, so they are bounded. */
+const SECOND_HEADERS_CHECKED = 50;
 /** Currency words a header writes that are not ISO codes. */
 const CURRENCY_WORDS = new Set(["грн", "руб", "zł", "zl", "kr"]);
 
@@ -62,6 +65,27 @@ const width = (row: readonly string[]): number => {
 
 const filled = (row: readonly string[]): string[] => row.map((c) => c.trim()).filter((c) => c !== "");
 
+/** A wide row of words and no values: what a header looks like, whatever its «:». */
+const wordy = (cells: readonly string[], needed: number): boolean =>
+  cells.length >= needed &&
+  !cells.some((c) => VALUE.test(c)) &&
+  cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2;
+
+/** A row as wide as the table, with a date and an amount: an operation, or a dated figure of the preamble. */
+const isDated = (cells: readonly string[], needed: number): boolean =>
+  cells.length >= needed &&
+  cells.some((c) => dateCell(c) !== null) &&
+  cells.some((c) => dateCell(c) === null && numberCell(c) !== null);
+
+const isCode = (cell: string): boolean => isCurrencyCode(cell.toUpperCase());
+
+/** Free text of an operation (a description, a payee): words that are no date, number or currency code. */
+const isText = (cell: string): boolean =>
+  /\p{L}/u.test(cell) && dateCell(cell) === null && numberCell(cell) === null && !isCode(cell);
+
+/** Any value but a date: a text, an amount, a currency, a sign. */
+const isValue = (cell: string): boolean => cell !== "" && dateCell(cell) === null;
+
 /** A title as two tables compare it: unlike the signature's, with its currency and digits («Amount (USD)»). */
 const titleOf = (cell: string): string =>
   cell
@@ -89,8 +113,39 @@ export function repeatsHeader(row: readonly string[], header: readonly string[])
   return same >= 2;
 }
 
-/** The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:». */
-export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
+/** The columns with such a cell in the rows under a header. */
+const columnsOf = (
+  header: readonly string[],
+  under: readonly (readonly string[])[],
+  is: (cell: string) => boolean,
+): number[] => header.map((_, c) => c).filter((c) => under.some((row) => is((row[c] ?? "").trim())));
+
+/**
+ * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
+ * first table, and every column of the second but a date stands under the same title, currency included, in the same
+ * place in the first. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however
+ * many rows of values it has, lacks the table's description, amounts or currency, or has them in another order: read
+ * under its titles, a balance would become the amount and an operation in USD one in EUR.
+ */
+const sameKind = (
+  a: readonly string[],
+  underA: readonly (readonly string[])[],
+  b: readonly string[],
+  underB: readonly (readonly string[])[],
+): boolean => {
+  const [first, second] = [a.map(titleOf), b.map(titleOf)];
+  const shared = new Set(second.filter((t) => t !== "" && first.includes(t)));
+  return (
+    shared.size >= 2 &&
+    columnsOf(a, underA, isText).some((c) => shared.has(first[c]!)) &&
+    columnsOf(b, underB, isValue).every((c) => second[c] !== "" && second[c] === first[c]) &&
+    // A currency the first names and the second does not would become the second's.
+    columnsOf(a, underA, isCode).every((c) => second[c] === first[c])
+  );
+};
+
+/** The fewest filled cells of a header or a row of the table: 60 % of the table's usual width. */
+function neededWidth(rows: readonly (readonly string[])[], from: number): number {
   const widths = new Map<number, number>();
   for (const row of rows.slice(from, from + WIDTH_SAMPLE_ROWS)) {
     const w = filled(row).length;
@@ -99,12 +154,114 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   let usual = 2;
   let seen = 0;
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
-  const needed = Math.max(2, Math.ceil(usual * 0.6));
+  return Math.max(2, Math.ceil(usual * 0.6));
+}
+
+/**
+ * The lines with a figure's label or word (`figure-labels.ts`: balances, totals, turnovers, counts, periods) between a header with «:»
+ * and the header without one below it (0-based). Without the «:» rule of `findHeaderRow` they are preamble, so they stay
+ * no operations when the block above the lower header is read as the table (IMP-01@PoC FR 5). None with no header below.
+ */
+export function preambleFigures(
+  rows: readonly (readonly string[])[],
+  from: number,
+  headerRow: number | null,
+): ReadonlySet<number> {
+  const found = new Set<number>();
+  if (headerRow === null || !filled(rows[headerRow] ?? []).some((c) => c.endsWith(":"))) return found;
+  const needed = neededWidth(rows, from);
+  for (let i = headerRow + 1; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
+    const cells = filled(rows[i]!);
+    if (wordy(cells, needed) && !cells.some((c) => c.endsWith(":"))) return found;
+    if (holdsFigureLabel(rows[i]!)) found.add(i);
+  }
+  return new Set();
+}
+
+const datedRows = (
+  rows: readonly (readonly string[])[],
+  start: number,
+  end: number,
+  needed: number,
+): (readonly string[])[] => rows.slice(start, end).filter((row) => isDated(filled(row), needed));
+
+/**
+ * Whether the header rows `first` and `second` (below it) head tables of the same kind (`sameKind`), judged by the rows
+ * under each — at most `WIDTH_SAMPLE_ROWS`: dated rows stand under the first (two when its first cell is a «key:»).
+ */
+function headsSameTable(
+  rows: readonly (readonly string[])[],
+  first: number,
+  second: number,
+  needed: number,
+): boolean {
+  // A figure line is no operation: a block of nothing else is the preamble's, whatever its titles.
+  const own = datedRows(rows, first + 1, Math.min(second, first + 1 + WIDTH_SAMPLE_ROWS), needed).filter(
+    (row) => !holdsFigureLabel(row),
+  );
+  if (own.length < (filled(rows[first]!)[0]!.endsWith(":") ? 2 : 1)) return false;
+  const end = second + 1 + WIDTH_SAMPLE_ROWS;
+  const dated = datedRows(rows, second + 1, end, needed);
+  // Dates `isDated` does not know («20261114», «14.11.»): the columns are told from every row as wide as the table.
+  const below = dated.length
+    ? dated
+    : rows.slice(second + 1, end).filter((row) => filled(row).length >= needed);
+  return sameKind(rows[first]!, own, rows[second]!, below);
+}
+
+/**
+ * The rows with each second header of the table's own kind written in the header's titles: a row under the header
+ * (`headerRow`, whoever chose it) that names the same columns otherwise (a «Date» under «Value on») and heads the same
+ * table (`headsSameTable`), and each later row with its titles. Its words are then no values of a column
+ * (`repeatsHeader`), or a sign or a type column would be told from them (IMP-01@PoC FR 5, #2293). A title loses its
+ * closing «:», so the row never becomes a «key:» line. The same array when there is no such row.
+ */
+export function alignSecondHeaders(
+  rows: readonly (readonly string[])[],
+  from: number,
+  headerRow: number | null,
+): readonly (readonly string[])[] {
+  const header = headerRow === null ? undefined : rows[headerRow];
+  if (headerRow === null || header === undefined) return rows;
+  const titles = new Set(header.map(titleOf).filter((t) => t !== ""));
+  const needed = neededWidth(rows, from);
+  const found = new Set<string>();
+  let checked = 0;
+  let aligned: (readonly string[])[] | null = null;
+  for (let i = headerRow + 1; i < rows.length; i++) {
+    const row = rows[i]!;
+    const cells = filled(row);
+    if (!wordy(cells, needed) || cells.some((c) => c.endsWith(":"))) continue;
+    if (cells.filter((c) => titles.has(titleOf(c))).length < 2 || repeatsHeader(row, header)) continue;
+    const key = JSON.stringify(row.map(titleOf));
+    if (!found.has(key)) {
+      if (checked++ >= SECOND_HEADERS_CHECKED || !headsSameTable(rows, headerRow, i, needed)) continue;
+      found.add(key);
+    }
+    aligned ??= [...rows];
+    aligned[i] = row.map((c, k) => (c.trim() === "" ? c : (header[k] ?? "").replace(/[\s:]+$/, "")));
+  }
+  return aligned ?? rows;
+}
+
+/**
+ * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
+ * Operations of a first table do not stay above a second table's header (IMP-01@PoC FR 5, #2293): when a «:» in a title
+ * had ruled the first table's header out, dated rows follow it (two when its first cell is a «key:») and both rows head tables of
+ * the same kind (`sameKind`), the header is the first one. Any other dated line above the header is the preamble's.
+ */
+export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
+  const needed = neededWidth(rows, from);
+  const titled: number[] = [];
   for (let i = from; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
-    if (cells.length < needed) continue;
-    if (cells.some((c) => VALUE.test(c) || c.endsWith(":"))) continue;
-    if (cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2) return i;
+    if (!wordy(cells, needed)) continue;
+    if (cells.some((c) => c.endsWith(":"))) {
+      titled.push(i);
+      continue;
+    }
+    const first = titled.find((t) => headsSameTable(rows, t, i, needed));
+    return first ?? i;
   }
   return null;
 }
