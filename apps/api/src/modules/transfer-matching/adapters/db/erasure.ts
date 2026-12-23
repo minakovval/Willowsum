@@ -9,6 +9,7 @@ export async function eraseHouseholdTransferMatching(
     const rows = await q.query(`DELETE FROM refund_pairs WHERE household_id = $1`, [householdId]);
     const holds = await q.query(`DELETE FROM hold_pairs WHERE household_id = $1`, [householdId]);
     const dismissals = await q.query(`DELETE FROM pair_dismissals WHERE household_id = $1`, [householdId]);
+    await q.query(`DELETE FROM pair_unpairs WHERE household_id = $1`, [householdId]);
     return {
       refundPairs: rows.rowCount ?? 0,
       holdPairs: holds.rowCount ?? 0,

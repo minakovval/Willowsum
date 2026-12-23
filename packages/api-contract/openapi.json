@@ -60168,6 +60168,11 @@
                               ],
                               "additionalProperties": false
                             },
+                            "joinedPairs": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
                             "uncategorized": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -77859,6 +77864,7 @@
                           "transactions.manual",
                           "transactions.states",
                           "transactions.transfers",
+                          "transactions.obvious-pairs",
                           "transactions.duplicates",
                           "transactions.attributes",
                           "transactions.one-off",
@@ -113278,6 +113284,9 @@
                             ],
                             "additionalProperties": false
                           },
+                          "joinedBySystem": {
+                            "type": "boolean"
+                          },
                           "date": {
                             "type": "string"
                           },
@@ -113382,6 +113391,7 @@
                           "pairKind",
                           "outflow",
                           "inflow",
+                          "joinedBySystem",
                           "date",
                           "kind",
                           "fee",
@@ -114330,7 +114340,7 @@
     "/v1/transfer-proposals/search": {
       "post": {
         "operationId": "searchTransferPairs",
-        "summary": "«Шукати пари знову»: the pairs are searched for again over every free transaction, and the one-sided transfers flagged; nothing is confirmed (IMP-03 FR 8, FR 14, FR 23)",
+        "summary": "«Шукати пари знову»: the pairs are searched for again over every free transaction, the obvious ones confirmed by the system (behind its flag) and the one-sided transfers flagged (IMP-03 FR 8, FR 14, FR 23, FR 28)",
         "tags": [
           "transfer-matching"
         ],
@@ -114358,6 +114368,11 @@
                       "type": "boolean"
                     },
                     "flagged": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "joined": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991

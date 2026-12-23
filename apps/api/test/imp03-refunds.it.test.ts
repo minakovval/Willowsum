@@ -223,13 +223,13 @@ afterAll(async () => {
 });
 
 describe("IMP-03@poc FR 10 and AC8, refund part: the pair in «Пропозиції» and what confirming does", () => {
-  it("IMP-03@poc AC8 refund part: −80,00 EUR purchase and +80,00 EUR refund from the same shop after 20 days, confirmed — not income, takes the purchase's category", async () => {
+  it("IMP-03@poc AC8 refund part: −80,00 EUR purchase and +80,00 EUR refund from the same shop after 40 days, confirmed — not income, takes the purchase's category", async () => {
     const space = await newSpace();
     const card = await account(space);
     const groceries = await categoryOfKind(space, "expense");
     const salary = await categoryOfKind(space, "income");
     const purchase = await add(space, card, "-80.00", "2026-10-01");
-    const refund = await add(space, card, "80.00", "2026-10-21");
+    const refund = await add(space, card, "80.00", "2026-11-10");
     await setCategory(space, purchase.id, groceries.id);
     await setCategory(space, refund.id, salary.id); // «надходження» by default reading: an income category
     const before = await entries(space.householdId);
