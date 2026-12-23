@@ -155,3 +155,113 @@ test.describe("a low window", () => {
     await expect(primary(page)).not.toBeInViewport();
   });
 });
+
+/**
+ * «Результат» — «Готово»: the same bar with links and a status line (`WizardBarFrame`). The list is long by 30 synthetic
+ * files with a button «файл помилок» each: the history cannot be read, so every accepted file of the batch gets one.
+ */
+const FILES = Array.from({ length: 30 }, (_, i) => ({
+  id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+  position: i + 1,
+  fileName: `vyhadanyi-fail-${i + 1}.csv`,
+  status: "accepted",
+  format: "csv",
+  sizeBytes: 1000,
+  rejectionCode: null,
+  rejectionDetail: null,
+  createdAt: "2026-11-02T09:00:00Z",
+}));
+const applied = {
+  ...batch,
+  state: "applied",
+  rollbackUntil: "2099-01-01T00:00:00Z",
+  files: { accepted: FILES.length, rejected: 0 },
+  fileList: FILES,
+};
+const result = {
+  batch: applied,
+  result: {
+    counts: {
+      import: 170,
+      repeat: 0,
+      merge: 0,
+      "possible-duplicate": 0,
+      replace: 0,
+      duplicate: 0,
+      "already-imported": 0,
+    },
+  },
+  appliedAt: "2026-11-02T11:00:00Z",
+  followUp: { cardPaymentTransfers: 0, transferProposals: { count: 0, more: false }, uncategorized: 9 },
+};
+
+const SIDE = {
+  accounts: { keep: [], remove: [] },
+  categories: { keep: [], remove: [] },
+  groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
+};
+const rollback = {
+  transactions: 170,
+  changed: 0,
+  transfers: 0,
+  skippedLater: 0,
+  pairs: 0,
+  removal: { keepChanged: SIDE, all: SIDE },
+};
+
+async function openDone(page: Page) {
+  await page.route("**/v1/**", (route: Route) => {
+    const path = new URL(route.request().url()).pathname;
+    const send = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (path === `/v1/import/batches/${BATCH}`) return send(applied);
+    if (path === `/v1/import/batches/${BATCH}/result`) return send(result);
+    if (path === `/v1/import/batches/${BATCH}/rollback`) return send({ batch: applied, rollback });
+    if (path === `/v1/import/batches/${BATCH}/created-accounts`) return send({ accounts: [] });
+    if (path === `/v1/import/batches/${BATCH}/created-categories`) return send({ categories: [] });
+    if (path === `/v1/import/batches/${BATCH}/parse`) return send({ files: [] });
+    if (path === "/v1/category-rule-derivations") return send({ items: [] });
+    if (path === "/v1/import/history") return send({}, 500);
+    if (path === "/v1/duplicate-proposals") return send({ count: 0, items: [] });
+    if (path === "/v1/accounts") return send({ items: [], nextCursor: null });
+    if (path === "/v1/me/permissions") return send({ permissions: ["accounts.create"] });
+    if (path === "/v1/space")
+      return send({ name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" });
+    // The row of steps reads more of the batch; refused, as during the apply, it keeps the steps as passed.
+    if (path.startsWith("/v1/import/")) return send({}, 404);
+    return send({});
+  });
+  await page.goto(`/?design=v2#/import/${BATCH}/result`);
+  await expect(page.getByRole("button", { name: /^Завантажити файл помилок/ })).toHaveCount(30);
+}
+
+test.describe("«Готово», 1280x800", () => {
+  const next = (page: Page) => page.getByRole("button", { name: /^Далі: / });
+
+  test("DS-14@accounts AC10: «Готово» shows its buttons at once and the last row is clear at the end", async ({
+    page,
+  }) => {
+    await openDone(page);
+    await expect(next(page)).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: shot("done-top") });
+    await toEnd(page);
+    const last = page.locator(".ws-action-bar").locator("xpath=preceding-sibling::*[1]");
+    const end = await box(last);
+    expect(end.y + end.height).toBeLessThanOrEqual((await box(bar(page))).y);
+    await page.screenshot({ path: shot("done-end") });
+  });
+
+  test("DS-14@accounts AC11: on «Готово» an element focused by Tab near the bottom edge is not under the bar", async ({
+    page,
+  }) => {
+    await openDone(page);
+    const files = page.locator(".imp-result-errors button");
+    await files.first().focus();
+    for (let i = 0; i < 24; i += 1) {
+      await page.keyboard.press("Tab");
+      const focused = await box(page.locator(":focus"));
+      expect(focused.y + focused.height, `Tab ${i + 1}`).toBeLessThanOrEqual((await box(bar(page))).y);
+    }
+  });
+});
