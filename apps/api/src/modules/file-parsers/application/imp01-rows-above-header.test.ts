@@ -359,6 +359,8 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     "Ліміт кредиту",
     "Доступний залишок",
     "Баланс",
+    "Исходящий остаток",
+    "Итого",
   ])(
     "IMP-01@PoC FR 5: a balance, turnover, total or limit line above the table is no income: %s",
     (label) => {
@@ -588,6 +590,34 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     );
     expect(out).toEqual(expected);
     expect(out?.map(([, amount]) => amount)).toEqual(["-10.00", "5.50", "-10.00", "5.50"]);
+  });
+
+  it.each([
+    ["the same two titles", "Date;Value date"],
+    ["one other title", "Booked on;Value date"],
+  ])("IMP-01@PoC FR 5: swapped date columns — an operation keeps its own date: %s", (_, dates) => {
+    const lines = [
+      `${dates};Description;Amount:`,
+      "10.11.2026;12.11.2026;SAMPLE BAR;-3.00",
+      "",
+      "Value date;Date;Description;Amount",
+      "17.11.2026;14.11.2026;SAMPLE SHOP;-10.00",
+      "18.11.2026;15.11.2026;SAMPLE CAFE;-5.50",
+    ];
+    const events = read(...lines).events.events.filter((e) => e.row >= 5);
+    expect(events.map((e) => e.date)).toEqual(["2026-11-14", "2026-11-15"]);
+  });
+
+  it("IMP-01@PoC FR 5: another table's header printed twice is not taken for a repeated one", () => {
+    const rows = [
+      "Date;Description;Amount;Reference",
+      "10.11.2026;SAMPLE BAR;-3.00;1001",
+      "Date;Description;Reference",
+      "11.11.2026;SAMPLE SHOP;1002",
+      "Date;Description;Reference",
+      "12.11.2026;SAMPLE CAFE;",
+    ].map((line) => line.split(";"));
+    expect(alignSecondHeaders(rows, 0, 0)).toBe(rows);
   });
 
   it.each([

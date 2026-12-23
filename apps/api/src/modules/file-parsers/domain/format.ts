@@ -86,6 +86,8 @@ const isText = (cell: string): boolean =>
 /** Any value but a date: a text, an amount, a currency, a sign. */
 const isValue = (cell: string): boolean => cell !== "" && dateCell(cell) === null;
 
+const isDate = (cell: string): boolean => dateCell(cell) !== null;
+
 /** A title as two tables compare it: unlike the signature's, with its currency and digits («Amount (USD)»). */
 const titleOf = (cell: string): string =>
   cell
@@ -123,7 +125,7 @@ const columnsOf = (
 /**
  * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
  * first table, and every column of the second but a date stands under the same title, currency included, in the same
- * place in the first. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however
+ * place in the first; two date columns do not change places. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however
  * many rows of values it has, lacks the table's description, amounts or currency, or has them in another order: read
  * under its titles, a balance would become the amount and an operation in USD one in EUR.
  */
@@ -135,7 +137,12 @@ const sameKind = (
 ): boolean => {
   const [first, second] = [a.map(titleOf), b.map(titleOf)];
   const shared = new Set(second.filter((t) => t !== "" && first.includes(t)));
+  // «Value date;Date» under «Date;Value date»: the value date would become the operation's date. A date column that only
+  // moved, with no dates left in its old place, is no swap: its rows are shown as unread.
+  const dates = columnsOf(b, underB, isDate);
+  const swapped = dates.some((c) => second[c] !== first[c] && dates.includes(first.indexOf(second[c]!)));
   return (
+    !swapped &&
     shared.size >= 2 &&
     columnsOf(a, underA, isText).some((c) => shared.has(first[c]!)) &&
     columnsOf(b, underB, isValue).every((c) => second[c] !== "" && second[c] === first[c]) &&
@@ -225,8 +232,8 @@ export function alignSecondHeaders(
   if (headerRow === null || header === undefined) return rows;
   const titles = new Set(header.map(titleOf).filter((t) => t !== ""));
   const needed = neededWidth(rows, from);
-  const found = new Set<string>();
-  let checked = 0;
+  // One answer for each differently written header: the first one's rows tell what its columns hold.
+  const judged = new Map<string, boolean>();
   let aligned: (readonly string[])[] | null = null;
   for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i]!;
@@ -234,10 +241,11 @@ export function alignSecondHeaders(
     if (!wordy(cells, needed) || cells.some((c) => c.endsWith(":"))) continue;
     if (cells.filter((c) => titles.has(titleOf(c))).length < 2 || repeatsHeader(row, header)) continue;
     const key = JSON.stringify(row.map(titleOf));
-    if (!found.has(key)) {
-      if (checked++ >= SECOND_HEADERS_CHECKED || !headsSameTable(rows, headerRow, i, needed)) continue;
-      found.add(key);
+    if (!judged.has(key)) {
+      if (judged.size >= SECOND_HEADERS_CHECKED) continue;
+      judged.set(key, headsSameTable(rows, headerRow, i, needed));
     }
+    if (!judged.get(key)) continue;
     aligned ??= [...rows];
     aligned[i] = row.map((c, k) => (c.trim() === "" ? c : (header[k] ?? "").replace(/[\s:]+$/, "")));
   }

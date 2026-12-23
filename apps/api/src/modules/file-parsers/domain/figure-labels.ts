@@ -98,7 +98,7 @@ export function labelOf(cell: string): { kind: FigureKind; rest: string } | null
 
 /** Words of balances, turnovers, totals and limits anywhere in a cell («Available balance», «Ліміт кредиту»). */
 const FIGURE_WORD =
-  /(?<!\p{L})(?:balances?|(?:sub)?totals?|turnovers?|limits?|overdraft|saldo|solde|kontostand|limite|totale|сальдо|баланс\p{L}*|залиш(?:ок|к)\p{L}*|ліміт\p{L}*|оборот\p{L}*|підсум\p{L}*|разом|усього|всього)(?!\p{L})/iu;
+  /(?<!\p{L})(?:balances?|(?:sub)?totals?|turnovers?|limits?|overdraft|saldo|solde|kontostand|limite|totale|сальдо|баланс\p{L}*|залиш(?:ок|к)\p{L}*|ліміт\p{L}*|оборот\p{L}*|підсум\p{L}*|разом|усього|всього|остат(?:ок|к)\p{L}*|итог\p{L}*|лимит\p{L}*)(?!\p{L})/iu;
 
 /**
  * Whether a row holds a figure's label or word in any cell: a dated balance line writes its date first. Wider than
