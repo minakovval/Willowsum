@@ -1,5 +1,6 @@
 import { Money } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
+import { daysAround, withOneOf } from "./refund-reads.ts";
 
 /**
  * IMP-03@PoC FR 5, FR 11 (the hold part) — what module transfer-matching reads to propose and to check «холд → списання»
@@ -74,7 +75,12 @@ const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty
 export async function holdCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly maxShare: string; readonly limit: number },
+  query: {
+    readonly windowDays: number;
+    readonly maxShare: string;
+    readonly limit: number;
+    readonly ids?: readonly string[];
+  },
 ): Promise<{ readonly hold: HoldSideRow; readonly charge: HoldSideRow }[]> {
   const { rows } = await q.query<{ h: Row; c: Row }>(
     // The space is read once, then joined: see `transferCandidates` (store.ts).
@@ -83,7 +89,7 @@ export async function holdCandidates(
               ${KEY("t")} AS merchant
          FROM transactions t
         WHERE household_id = $1 AND status IN ('pending', 'posted') AND amount < 0 AND counterparty IS NOT NULL
-          AND ${FREE("t")}
+          AND ${FREE("t")} ${query.ids ? daysAround("$5", "$2::int") : ""}
      ),
      h AS MATERIALIZED (SELECT * FROM free WHERE status = 'pending' AND merchant <> ''),
      c AS MATERIALIZED (SELECT * FROM free WHERE status = 'posted')
@@ -92,9 +98,10 @@ export async function holdCandidates(
        JOIN c ON c.account_id = h.account_id AND c.currency = h.currency AND c.merchant = h.merchant
       WHERE abs(c.amount - h.amount) <= abs(h.amount) * $4::numeric
         AND c.occurred_on BETWEEN h.occurred_on AND h.occurred_on + $2::int
+        ${query.ids ? withOneOf("h", "c", "$5") : ""}
       ORDER BY c.occurred_on DESC, h.id, c.id
       LIMIT $3`,
-    [householdId, query.windowDays, query.limit, query.maxShare],
+    [householdId, query.windowDays, query.limit, query.maxShare, ...(query.ids ? [query.ids] : [])],
   );
   return rows.map((r) => ({ hold: sideOf(r.h), charge: sideOf(r.c) }));
 }

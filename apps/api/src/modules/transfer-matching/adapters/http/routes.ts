@@ -8,6 +8,7 @@ import {
   countedOfProposal,
   dismissHold,
   dismissRefund,
+  holdingSides,
   listConfirmedRefundAndHoldPairs,
   listHoldProposals,
   unpairHold,
@@ -346,7 +347,7 @@ export const listTransferProposalsRoute = defineRoute({
   path: "/v1/transfer-proposals",
   operationId: "listTransferProposals",
   summary:
-    "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; the system never marks them itself",
+    "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; this read marks nothing — the search confirms the obvious ones itself (behind its flag, IMP-03 FR 8, FR 25, FR 28), and a confirmed pair is not listed here",
   access: { permission: "household.data.read", feature: FEATURE },
   response: {
     status: 200,
@@ -672,8 +673,9 @@ export const listConfirmedTransfersRoute = defineRoute({
 /**
  * IMP-03@PoC FR 18, FR 23 (row 242) — «Шукати пари знову»: the search over every free transaction of the space runs
  * again — the proposals are found anew and the one-sided transfers that are one now get the flag (FR 14, FR 15; each
- * with its audit entry). Nothing is marked or confirmed (FR 8). A writer's action (it flags): a viewer, an advisor and a
- * scoped member — 403.
+ * with its audit entry). With its flag on, «Очевидна пара» is confirmed by the system (FR 25, FR 28, the audit's actor
+ * is the system); every other proposal waits for «Підтвердити» or «Не пара» (FR 8). A writer's action (it flags and
+ * confirms): a viewer, an advisor and a scoped member — 403.
  */
 export const searchTransferPairsRoute = defineRoute({
   module: MODULE,
@@ -751,7 +753,9 @@ export const confirmRefundPairRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const deps = refundWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
-    const result = await ctx.inHousehold((q) => confirmRefund(deps, refundTx(q), caller, body));
+    const result = await holdingSides(deps, caller.householdId, body, (held) =>
+      ctx.inHousehold((q) => confirmRefund(held, refundTx(q), caller, body)),
+    );
     if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (result.kind === "invalid")
       throw new ApiProblem("VALIDATION_FAILED", {
@@ -882,15 +886,17 @@ export const dismissRefundPairRoute = defineRoute({
     const deps = refundWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     // A refusal is thrown inside the transaction so nothing stays stored.
-    return ctx.inHousehold(async (q) => {
-      const r = await dismissRefund(deps, refundTx(q), caller, body);
-      if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
-      if (r.kind === "invalid")
-        throw new ApiProblem("VALIDATION_FAILED", {
-          errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
-        });
-      return { purchaseId: r.purchaseId, refundId: r.refundId };
-    });
+    return holdingSides(deps, caller.householdId, body, (held) =>
+      ctx.inHousehold(async (q) => {
+        const r = await dismissRefund(held, refundTx(q), caller, body);
+        if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+        if (r.kind === "invalid")
+          throw new ApiProblem("VALIDATION_FAILED", {
+            errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
+          });
+        return { purchaseId: r.purchaseId, refundId: r.refundId };
+      }),
+    );
   },
 });
 

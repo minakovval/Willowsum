@@ -28,12 +28,15 @@ const REFUND = { windowDays: 120, limit: 501 };
 const HOLD = { windowDays: 10, maxShare: "0.4", limit: 501 };
 
 /** The three searches as the product runs them: the plan test explains the very statement each of them sends. */
-const SEARCHES: Record<string, (q: ModuleQueryRunner, householdId: string) => Promise<unknown[]>> = {
-  "transfer candidates": (q, h) => transferCandidates(q, h, TRANSFER),
-  "transfer candidates with the refused ones": (q, h) =>
-    transferCandidates(q, h, { ...TRANSFER, includeRefused: true }),
-  "refund candidates": (q, h) => refundCandidates(q, h, REFUND),
-  "hold candidates": (q, h) => holdCandidates(q, h, HOLD),
+const SEARCHES: Record<
+  string,
+  (q: ModuleQueryRunner, householdId: string, ids?: readonly string[]) => Promise<unknown[]>
+> = {
+  "transfer candidates": (q, h, ids) => transferCandidates(q, h, { ...TRANSFER, ...(ids && { ids }) }),
+  "transfer candidates with the refused ones": (q, h, ids) =>
+    transferCandidates(q, h, { ...TRANSFER, includeRefused: true, ...(ids && { ids }) }),
+  "refund candidates": (q, h, ids) => refundCandidates(q, h, { ...REFUND, ...(ids && { ids }) }),
+  "hold candidates": (q, h, ids) => holdCandidates(q, h, { ...HOLD, ...(ids && { ids }) }),
 };
 
 interface PlanNode {
@@ -68,7 +71,11 @@ function pairsDropped(node: PlanNode): number {
  * The plan of the statement `search` sends, run as the module's role under its row policy. The statement is taken from
  * the product function through a runner that records it, so the test keeps no copy of the SQL.
  */
-async function explain(householdId: string, search: (typeof SEARCHES)[string]): Promise<PlanNode> {
+async function explain(
+  householdId: string,
+  search: (typeof SEARCHES)[string],
+  ids?: readonly string[],
+): Promise<PlanNode> {
   let sent: { text: string; values: readonly unknown[] | undefined } | undefined;
   const recorder = {
     query: async (text: string, values?: readonly unknown[]) => {
@@ -76,7 +83,7 @@ async function explain(householdId: string, search: (typeof SEARCHES)[string]): 
       return { rows: [] };
     },
   } as unknown as ModuleQueryRunner;
-  await search(recorder, householdId);
+  await search(recorder, householdId, ids);
   return db.databases.for("transactions").inHousehold(householdId, async (q) => {
     const { rows } = await q.query<{ "QUERY PLAN": { Plan: PlanNode }[] }>(
       `EXPLAIN (ANALYZE, FORMAT JSON) ${sent!.text}`,
@@ -128,6 +135,9 @@ describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write w
       expect(found.length).toBeGreaterThan(0);
       const plan = await explain(fresh, SEARCHES[name]!);
       expect(rowsRead(plan)).toBeLessThanOrEqual(AT_MOST);
+      // FR 26, the check before a join: around one pair.
+      const one = Object.values(found[0] as object).flatMap((side) => side?.transactionId ?? []);
+      expect(rowsRead(await explain(fresh, SEARCHES[name]!, one))).toBeLessThanOrEqual(AT_MOST);
       if (name.startsWith("transfer")) expect(pairsDropped(plan)).toBeLessThanOrEqual(PAIRS_AT_MOST);
     });
   });
@@ -146,6 +156,9 @@ describe("IMP-03@PoC FR 5: the searches read the space once after a bulk write w
       expect(found.length).toBeGreaterThan(0);
       const plan = await explain(later, SEARCHES[name]!);
       expect(rowsRead(plan)).toBeLessThanOrEqual(AT_MOST);
+      // FR 26, the check before a join: around one pair.
+      const one = Object.values(found[0] as object).flatMap((side) => side?.transactionId ?? []);
+      expect(rowsRead(await explain(later, SEARCHES[name]!, one))).toBeLessThanOrEqual(AT_MOST);
       if (name.startsWith("transfer")) expect(pairsDropped(plan)).toBeLessThanOrEqual(PAIRS_AT_MOST);
     });
   });
@@ -455,5 +468,23 @@ describe("IMP-03@PoC FR 5: the candidates, their order and limit", () => {
     expect(found[1]!.charge.amount.toJSON()).toEqual({ amount: "-140", currency: "EUR" });
     const one = await inSpace(holds, (q) => holdCandidates(q, holds, { ...HOLD, limit: 1 }));
     expect(one.map((c) => n(c.charge.transactionId))).toEqual([6]);
+  });
+
+  it("IMP-03@PoC FR 26: with `ids`, exactly the candidates that have one of them on a side, in the same order", async () => {
+    const around = [
+      { h: transfers, run: SEARCHES["transfer candidates with the refused ones"]!, ops: 25 },
+      { h: refunds, run: SEARCHES["refund candidates"]!, ops: 20 },
+      { h: holds, run: SEARCHES["hold candidates"]!, ops: 23 },
+    ];
+    for (const { h, run, ops } of around) {
+      const all = await inSpace(h, (q) => run(q, h));
+      const sets = [...Array.from({ length: ops }, (_, k) => [id(k + 1)]), [id(1), id(ops)], [id(777)]];
+      for (const ids of sets) {
+        const expected = all.filter((pair) =>
+          Object.values(pair as object).some((side) => ids.includes(side?.transactionId)),
+        );
+        expect(await inSpace(h, (q) => run(q, h, ids)), `${ids}`).toEqual(expected);
+      }
+    }
   });
 });

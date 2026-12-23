@@ -279,7 +279,7 @@ export interface ResultServices {
       householdId: string,
       batchId: string,
     ): Promise<{ readonly count: number; readonly more: boolean }>;
-    joinedFor?(householdId: string, batchId: string): Promise<number>;
+    joinedFor?(householdId: string, batchId: string): Promise<number | undefined>;
   };
 }
 

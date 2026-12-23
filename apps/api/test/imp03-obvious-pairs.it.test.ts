@@ -218,19 +218,18 @@ const transferAudit = (space: Space, id: string) =>
 const refundAudit = (space: Space, id: string) =>
   audit.entriesFor(space.householdId, { type: "transfer-matching.refund-pair", id });
 
-beforeAll(async () => {
-  db = await setupRealModules(6);
-  spaces = householdSpaces(db);
-  audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
+/** The API over `databases`, wired as main.ts does. */
+function serverOver(databases: RealModulesDatabase["databases"]) {
+  const audit = createAuditLog(databases.for("audit"));
+  const ledger = createLedger(databases.for("ledger"));
+  const directory = createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID });
+  const fx = createFxRates({ db: databases.for("fx-rates"), now: () => NOW });
   const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
   const isEnabled = async (_h: string, flag: string) => flag !== "transactions.obvious-pairs" || flagOn;
-  const accounts = createAccountDirectory(db.databases.for("accounts"));
-  const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
-  const ports = portsOver(db.databases);
-  const { candidates, marking, refunds } = ports;
+  const accounts = createAccountDirectory(databases.for("accounts"));
+  const lookup = createRefundPairLookup(databases.for("transfer-matching"));
+  const ports = portsOver(databases);
+  const { candidates, refunds } = ports;
   const oneSided = {
     singles: candidates.singles,
     oneSided: candidates.oneSided,
@@ -238,47 +237,38 @@ beforeAll(async () => {
     cards: async () => cardAccounts,
     ownNumbers: (h: string) =>
       createAccountNumbers(
-        db.databases.for("accounts"),
-        createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+        databases.for("accounts"),
+        createSpaceKeys(databases.for("household"), audit, localKeyManagement()),
       ).numbers(h),
     flag: (
       h: string,
       actor: string,
       items: Parameters<ReturnType<typeof createOneSidedFlagging>["flag"]>[2],
     ) =>
-      createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
+      createOneSidedFlagging(databases.for("transactions"), { accounts, ledger, audit }).flag(
         h,
         actor,
         items,
       ),
     today: async () => "2026-11-20",
   };
-  obvious = createObviousPairs(ports);
-  cardPayments = createCardPaymentTransfers({
-    candidates,
-    paired: lookup.pairedIds,
-    texts: candidates.pairingTexts,
-    rates,
-    cards: oneSided.cards,
-    enabled: async () => true,
-    mark: marking.mark,
-    obvious,
-  });
-  app = buildServer({
+  const serverObvious = createObviousPairs(ports);
+  return buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
-        databases: db.databases,
+        databases,
         entitlements: "all-enabled",
+        rateLimits: "off",
         flags: { ...fakeFlags(), isEnabled },
         authenticate: testAuthenticate,
         accounts: createAccountsServices({
           walletUsage: [],
           pendingPostings: [],
           ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+          liabilities: createLiabilities(databases.for("liabilities"), audit),
+          keys: createSpaceKeys(databases.for("household"), audit, localKeyManagement()),
+          fx: createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }),
           audit,
           clock: { now: () => NOW },
           newId: randomUUID,
@@ -311,11 +301,11 @@ beforeAll(async () => {
           holds: {
             audit,
             sides: candidates,
-            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+            settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit }),
           },
-          obvious,
+          obvious: serverObvious,
           totals: (amounts) =>
-            createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }).total(amounts),
+            createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }).total(amounts),
         }),
         categories: createCategoriesServices({
           audit,
@@ -324,13 +314,32 @@ beforeAll(async () => {
           usage: [],
         }),
         categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
+          transactions: createTransactionLookup(databases.for("transactions")),
           categories: directory,
           audit,
         }),
         allowedOrigins: new Set([WEB]),
       }),
   });
+}
+
+beforeAll(async () => {
+  db = await setupRealModules(6);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  const ports = portsOver(db.databases);
+  obvious = createObviousPairs(ports);
+  cardPayments = createCardPaymentTransfers({
+    candidates: ports.candidates,
+    paired: createRefundPairLookup(db.databases.for("transfer-matching")).pairedIds,
+    texts: ports.candidates.pairingTexts,
+    rates: ports.rates,
+    cards: async () => cardAccounts,
+    enabled: async () => true,
+    mark: ports.marking.mark,
+    obvious,
+  });
+  app = serverOver(db.databases);
   await app.ready();
 });
 
@@ -500,6 +509,40 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     expect(await proposals(r.space)).toHaveLength(1);
   });
 
+  it("IMP-03@poc FR 29 FR 35: a pair the system joined carries counterparty, description and category of both sides", async () => {
+    const r = await refundPair(30);
+    const groceries = (await categories(r.space, "expense"))[0]!.id;
+    await ruleCategory(r.space, r.purchase, groceries);
+    await db.owner.query(`UPDATE transactions.transactions SET bank_description = $2 WHERE id = $1`, [
+      r.purchase,
+      "SYNTHETIC MARKET 001",
+    ]);
+    const out = await add(r.space, r.current, "-500.00", "2026-10-10", OWN);
+    const into = await add(r.space, r.savings, "500.00", "2026-10-11", OWN);
+    expect(await search(r.space)).toMatchObject({ joined: 2 });
+    const items = await confirmed(r.space);
+    const side = (transactionId: string, text: string, categoryId: string | null) => ({
+      transactionId,
+      counterparty: text,
+      // The same text as the counterparty was typed as the description too.
+      description: text,
+      categoryId,
+    });
+    expect(items.find((p) => p.pairKind === "refund")).toMatchObject({
+      joinedBySystem: true,
+      outflow: {
+        ...side(r.purchase, "Крамниця Тест", groceries),
+        description: "Крамниця Тест SYNTHETIC MARKET 001",
+      },
+      inflow: side(r.refund, "Крамниця Тест", groceries),
+    });
+    expect(items.find((p) => p.pairKind === "transfer")).toMatchObject({
+      joinedBySystem: true,
+      outflow: side(out, OWN, null),
+      inflow: side(into, OWN, null),
+    });
+  });
+
   it.each([
     ["AC32: 31 days", 31, "80.00"],
     ["AC33: a partial refund", 3, "50.00"],
@@ -665,6 +708,27 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(await search(t.space)).toMatchObject({ joined: 0 });
     expect(await listed(t.space)).toEqual([]);
     expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 12, FR 31: a hold pair whose charge is offered on a refund's list is not a second proposal", async () => {
+    const s = await setup();
+    const hold = await call(s.space, "POST", "/v1/transactions", {
+      accountId: s.current,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date: "2026-10-10",
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(hold.statusCode, hold.body).toBe(201);
+    const charge = await add(s.space, s.current, "-80.00", "2026-10-11");
+    expect((await proposals(s.space)).map((p) => p.pairKind)).toEqual(["hold"]);
+    // The nearer purchase is the card's own; the charge is only one of the others in its list.
+    const nearer = await add(s.space, s.current, "-80.00", "2026-10-12");
+    await add(s.space, s.current, "80.00", "2026-10-12");
+    const cards = await listed(s.space);
+    expect(cards.map((card) => card.pairKind)).toEqual(["refund"]);
+    expect(cards[0]!.outflow.transactionId).toBe(nearer);
+    expect(cards[0]!.purchases!.map((p) => p.transactionId)).toContain(charge);
   });
 
   it("IMP-03@poc FR 31: one fitting purchase has no list, and with the flag off there is none either", async () => {
@@ -839,4 +903,570 @@ describe("IMP-03@poc FR 28: joining next to other changes", () => {
       }
     }
   });
+});
+/** `createObviousPairs` whose first join runs `before` after the search and before anything is locked. */
+function lateJoin(before: () => Promise<void>, databases = db.databases) {
+  const ports = portsOver(databases);
+  let done = false;
+  const once = async () => {
+    if (done) return;
+    done = true;
+    await before();
+  };
+  return createObviousPairs({
+    ...ports,
+    marking: {
+      holding: async (...args) => {
+        await once();
+        return ports.marking.holding(...args);
+      },
+      join: async (...args) => {
+        await once();
+        return ports.marking.join(...args);
+      },
+    },
+  });
+}
+
+describe("IMP-03@poc FR 26, FR 27, FR 28: a decision between the search and the join wins", () => {
+  it("IMP-03@poc AC40 FR 27: a category set by hand after the search leaves the transfer a proposal", async () => {
+    const t = await ownTransfer(1);
+    const category = (await categories(t.space, "expense"))[0]!.id;
+    const late = lateJoin(() => setCategory(t.space, t.out, category));
+    expect(await late.join(t.space.householdId, null)).toBe(0);
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it.each(["purchase", "refund"] as const)(
+    "IMP-03@poc AC40 FR 27: a category set by hand on the %s after the search leaves the refund a proposal",
+    async (side) => {
+      const r = await refundPair(3);
+      const category = (await categories(r.space, "expense"))[0]!.id;
+      const late = lateJoin(() => setCategory(r.space, r[side], category));
+      expect(await late.join(r.space.householdId, null)).toBe(0);
+      expect(await confirmed(r.space)).toEqual([]);
+      expect(await refundAudit(r.space, r.refund)).toEqual([]);
+      expect((await categoryOf(r.space, r[side])).categoryId).toBe(category);
+    },
+  );
+
+  it("IMP-03@poc AC38 FR 26: «Не пара» of a refund after the search is kept", async () => {
+    const r = await refundPair(3);
+    const late = lateJoin(async () => {
+      const body = { purchaseId: r.purchase, refundId: r.refund };
+      expect((await call(r.space, "POST", "/v1/refund-pairs/dismiss", body)).statusCode).toBe(200);
+    });
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 26 FR 29: a refund confirmed and taken apart by a person after the search is not joined", async () => {
+    const r = await refundPair(3);
+    const late = lateJoin(async () => {
+      const body = { purchaseId: r.purchase, refundId: r.refund };
+      expect((await call(r.space, "POST", "/v1/refund-pairs", body)).statusCode).toBe(201);
+      expect((await call(r.space, "DELETE", `/v1/refund-pairs/${r.refund}`)).statusCode).toBe(200);
+    });
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC53 FR 27: «Це не переказ» after the search leaves the transfer a proposal", async () => {
+    const t = await ownTransfer(1);
+    const late = lateJoin(async () => {
+      await db.owner.query(`UPDATE transactions.transactions SET one_sided = 'dismissed' WHERE id = $1`, [
+        t.out,
+      ]);
+    });
+    expect(await late.join(t.space.householdId, null)).toBe(0);
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC32 FR 28: a purchase whose date moved out of 30 days after the search is not joined", async () => {
+    const r = await refundPair(3);
+    const late = lateJoin(async () => {
+      await db.owner.query(`UPDATE transactions.transactions SET occurred_on = '2026-08-25' WHERE id = $1`, [
+        r.purchase,
+      ]);
+    });
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 26: what else blocks", () => {
+  it.each(["transfers", "refunds", "holds"] as const)(
+    "IMP-03@poc AC36: a truncated read of %s joins nothing",
+    async (kind) => {
+      const t = await ownTransfer(1);
+      const ports = portsOver(db.databases);
+      const long = <T>(rows: readonly T[], limit: number): T[] =>
+        Object.assign([...rows], { length: limit }) as T[];
+      const cut = createObviousPairs({
+        ...ports,
+        candidates: {
+          ...ports.candidates,
+          candidatePairs: async (h, q) => {
+            const rows = await ports.candidates.candidatePairs(h, q);
+            if (kind !== "transfers") return rows;
+            const other = await ports.candidates.candidatePairs(fillerPair.space.householdId, q);
+            return long(rows, q.limit).fill(other[0]!, rows.length);
+          },
+        },
+        refunds: {
+          ...ports.refunds,
+          sides: {
+            ...ports.refunds.sides,
+            refundCandidates: async (h, q) => {
+              const rows = await ports.refunds.sides.refundCandidates(h, q);
+              if (kind !== "refunds") return rows;
+              const other = await ports.refunds.sides.refundCandidates(filler.space.householdId, q);
+              return long(rows, q.limit).fill(other[0]!, rows.length);
+            },
+          },
+        },
+        holds: {
+          sides: {
+            ...ports.holds.sides,
+            holdCandidates: async (h, q) => {
+              const rows = await ports.holds.sides.holdCandidates(h, q);
+              if (kind !== "holds") return rows;
+              const [side] = await ports.refunds.sides.refundCandidates(filler.space.householdId, {
+                windowDays: 120,
+                limit: 1,
+              });
+              const pair = { hold: side!.outflow, charge: side!.inflow } as unknown as (typeof rows)[number];
+              return long(rows, q.limit).fill(pair, rows.length);
+            },
+          },
+        },
+      });
+      const filler = await refundPair(3);
+      const fillerPair = await ownTransfer(1);
+      expect(await cut.join(t.space.householdId, null)).toBe(0);
+      expect(await confirmed(t.space)).toEqual([]);
+    },
+  );
+
+  it("IMP-03@poc FR 26: a purchase that is also the charge of a hold candidate is not joined with its refund", async () => {
+    const r = await refundPair(3);
+    const hold = await call(r.space, "POST", "/v1/transactions", {
+      accountId: r.current,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date: "2026-09-30",
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(hold.statusCode, hold.body).toBe(201);
+    expect(await search(r.space)).toMatchObject({ joined: 0 });
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 26 FR 28: a search joins and counts only its own space's pairs", async () => {
+    const mine = await ownTransfer(1);
+    const other = await ownTransfer(1);
+    const batch = randomUUID();
+    expect(await obvious.join(mine.space.householdId, batch)).toBe(1);
+    expect(await confirmed(other.space)).toEqual([]);
+    expect(await obvious.joinedCount(other.space.householdId, batch)).toBe(0);
+    const r = await refundPair(3);
+    expect(await obvious.join(r.space.householdId, batch)).toBe(1);
+    expect(await obvious.joinedCount(r.space.householdId, batch)).toBe(1);
+    expect(await obvious.joinedCount(mine.space.householdId, batch)).toBe(1);
+    // Another import of the same space counts none of them.
+    expect(await obvious.joinedCount(r.space.householdId, randomUUID())).toBe(0);
+    expect(await obvious.joinedCount(mine.space.householdId, randomUUID())).toBe(0);
+    expect((await call(other.space, "DELETE", `/v1/refund-pairs/${r.refund}`)).statusCode).toBe(404);
+    expect(await confirmed(r.space)).toHaveLength(1);
+  });
+});
+
+describe("IMP-03@poc FR 26, FR 27, FR 28: the join waits for a change in flight", () => {
+  const pause = () => new Promise((r) => setTimeout(r, 300));
+
+  it("IMP-03@poc AC38 FR 28: «Не пара» not yet committed holds the join of the refund, which then refuses", async () => {
+    const r = await refundPair(3);
+    let running: Promise<number> | undefined;
+    await db.databases.for("transfer-matching").inHousehold(r.space.householdId, async (q) => {
+      await q.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0))`,
+        [r.space.householdId],
+      );
+      await q.query(
+        `INSERT INTO pair_dismissals (household_id, kind, first_id, second_id) VALUES ($1, 'refund', $2, $3)`,
+        [r.space.householdId, r.purchase, r.refund],
+      );
+      running = obvious.join(r.space.householdId, null);
+      await pause();
+    });
+    expect(await running).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC38 FR 28: «Не пара» during the join of the refund waits and is refused", async () => {
+    const r = await refundPair(3);
+    const ports = portsOver(db.databases);
+    let dismissal: ReturnType<typeof call> | undefined;
+    const slow = createObviousPairs({
+      ...ports,
+      refunds: {
+        ...ports.refunds,
+        categories: {
+          ...ports.refunds.categories,
+          carry: async (...args) => {
+            const body = { purchaseId: r.purchase, refundId: r.refund };
+            dismissal = call(r.space, "POST", "/v1/refund-pairs/dismiss", body);
+            // Sent now, not when it is awaited.
+            void dismissal.then(() => undefined);
+            await pause();
+            return ports.refunds.categories.carry(...args);
+          },
+        },
+      },
+    });
+    expect(await slow.join(r.space.householdId, null)).toBe(1);
+    expect((await dismissal!).statusCode).toBe(400);
+    expect(await confirmed(r.space)).toHaveLength(1);
+  });
+
+  it("IMP-03@poc AC40 FR 27: a category being set by hand holds the join of the refund, which then refuses", async () => {
+    const r = await refundPair(3);
+    const category = (await categories(r.space, "expense"))[0]!.id;
+    await ruleCategory(r.space, r.purchase, category);
+    let running: Promise<number> | undefined;
+    await db.databases.for("categorization").inHousehold(r.space.householdId, async (q) => {
+      await q.query(
+        `UPDATE transaction_categories SET source = 'manual' WHERE household_id = $1 AND transaction_id = $2`,
+        [r.space.householdId, r.purchase],
+      );
+      running = obvious.join(r.space.householdId, null);
+      await pause();
+    });
+    expect(await running).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 28: the flag on the import path", () => {
+  it("IMP-03@poc FR 28: with the flag off the search after an import joins nothing", async () => {
+    const t = await ownTransfer(1);
+    const r = await refundPair(3);
+    flagOn = false;
+    for (const { space } of [t, r]) {
+      const batch = randomUUID();
+      const fresh = { importBatchId: batch };
+      expect(await cardPayments.pairAfterImport(space.householdId, space.accountId, fresh)).toBe(0);
+      expect(await obvious.joinedCount(space.householdId, batch)).toBe(0);
+      expect(await confirmed(space)).toEqual([]);
+    }
+  });
+});
+
+/** Obvious pairs whose search is followed by `before`, ahead of the first pair's join. */
+function lateSearch(before: () => Promise<void>) {
+  const ports = portsOver(db.databases);
+  let done = false;
+  return createObviousPairs({
+    ...ports,
+    candidates: {
+      ...ports.candidates,
+      obviousFacts: async (...args) => {
+        const found = await ports.candidates.obviousFacts(...args);
+        if (!done) {
+          done = true;
+          await before();
+        }
+        return found;
+      },
+    },
+  });
+}
+
+describe("IMP-03@poc FR 26: a third candidate that appears after the search", () => {
+  it("IMP-03@poc AC34 FR 26: a second credit of the amount added after the search leaves the transfer a proposal", async () => {
+    const t = await ownTransfer(1);
+    const third = await account(t.space);
+    const late = lateSearch(async () => void (await add(t.space, third, "500.00", "2026-10-11", OWN)));
+    expect(await late.join(t.space.householdId, null)).toBe(0);
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it.each([
+    ["purchase", "-80.00", "2026-10-02"],
+    ["refund", "80.00", "2026-10-05"],
+  ])(
+    "IMP-03@poc AC34 FR 26: a second %s of the merchant added after the search leaves the refund a proposal",
+    async (_side, amount, date) => {
+      const r = await refundPair(3);
+      const late = lateSearch(async () => void (await add(r.space, r.current, amount, date)));
+      expect(await late.join(r.space.householdId, null)).toBe(0);
+      expect(await confirmed(r.space)).toEqual([]);
+    },
+  );
+
+  it("IMP-03@poc FR 26, FR 28: a candidate of another pair added after the search does not stop this one", async () => {
+    const t = await ownTransfer(1);
+    const late = lateSearch(async () => void (await add(t.space, t.current, "-31.00", "2026-10-11")));
+    expect(await late.join(t.space.householdId, null)).toBe(1);
+  });
+});
+
+describe("IMP-03@poc FR 28: one order of the locks, the system's join and a person's action", () => {
+  const smallPool = () =>
+    new ModuleDatabases({
+      connectionFor: (module) => ({
+        connectionString: urlAs(
+          db.url,
+          moduleRoleName(module),
+          new URL(db.context.connectionString!).password,
+        ),
+      }),
+      context: db.context,
+      poolSize: 2,
+      connectionTimeoutMillis: 3_000,
+    });
+
+  it.each([
+    ["Підтвердити", "/v1/refund-pairs", 201],
+    ["Не пара", "/v1/refund-pairs/dismiss", 200],
+  ] as const)(
+    "IMP-03@poc FR 28: «%s» by hand while the system joins, on pools of two, fails on neither side",
+    async (_name, url, status) => {
+      const N = 6;
+      const system: Awaited<ReturnType<typeof refundPair>>[] = [];
+      const person: typeof system = [];
+      for (let i = 0; i < N; i++) {
+        system.push(await refundPair(3));
+        person.push(await refundPair(3));
+      }
+      const small = smallPool();
+      const server = serverOver(small);
+      try {
+        await server.ready();
+        const ports = portsOver(small);
+        let ready = 0;
+        let go!: () => void;
+        const start = new Promise<void>((resolve) => (go = resolve));
+        const joining = createObviousPairs({
+          ...ports,
+          marking: {
+            ...ports.marking,
+            holding: async (...args) => {
+              if (++ready === N) go();
+              await start;
+              return ports.marking.holding(...args);
+            },
+          },
+        });
+        const joins = system.map((s) => joining.join(s.space.householdId, null));
+        await start;
+        const answers = person.map((r) =>
+          server.inject({
+            method: "POST",
+            url,
+            headers: {
+              origin: WEB,
+              ...principalHeader({ userId: r.space.accountId, householdId: r.space.householdId }),
+              "content-type": "application/json",
+            },
+            payload: JSON.stringify({ purchaseId: r.purchase, refundId: r.refund }),
+          }),
+        );
+        const [joined, answered] = await Promise.all([Promise.allSettled(joins), Promise.all(answers)]);
+        expect(joined).toEqual(Array(N).fill({ status: "fulfilled", value: 1 }));
+        expect(answered.map((a) => a.statusCode)).toEqual(Array(N).fill(status));
+      } finally {
+        await server.close();
+        await small.end();
+      }
+    },
+    60_000,
+  );
+});
+
+describe("IMP-03@poc FR 12, FR 28: one debit is never in a transfer and a refund pair at once", () => {
+  /**
+   * «Підтвердити» of the refund is stopped at its insert (the pairs' table is locked for writes), `meanwhile` runs, then
+   * the table is let go.
+   */
+  async function duringConfirm<T>(
+    r: Awaited<ReturnType<typeof refundPair>>,
+    meanwhile: () => Promise<T>,
+  ): Promise<{ confirm: number; other: T }> {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
+    let confirm: ReturnType<typeof call> | undefined;
+    let other: Promise<T> | undefined;
+    await db.databases.for("transfer-matching").inHousehold(r.space.householdId, async (q) => {
+      await q.query(`LOCK TABLE refund_pairs IN EXCLUSIVE MODE`);
+      const body = { purchaseId: r.purchase, refundId: r.refund };
+      confirm = call(r.space, "POST", "/v1/refund-pairs", body);
+      void confirm.then(() => undefined);
+      await pause();
+      other = meanwhile();
+      await pause();
+    });
+    return { confirm: (await confirm!).statusCode, other: await other! };
+  }
+  const inTransfer = async (space: Space, id: string) =>
+    (await confirmed(space)).filter((p) => p.outflow.transactionId === id).map((p) => p.pairKind);
+
+  it("IMP-03@poc FR 12: «Позначити як переказ» next to «Підтвердити» of the refund leaves the debit in one pair", async () => {
+    const r = await refundPair(3);
+    const into = await add(r.space, r.savings, "80.00", "2026-10-02");
+    const { confirm, other } = await duringConfirm(r, async () =>
+      call(r.space, "POST", `/v1/transactions/${r.purchase}/transfer`, { counterpartId: into }),
+    );
+    expect(await inTransfer(r.space, r.purchase)).toEqual(["refund"]);
+    expect(confirm).toBe(201);
+    expect(other.statusCode).toBe(400);
+  });
+
+  it("IMP-03@poc FR 12, FR 28: the system's transfer next to «Підтвердити» of a refund that appeared after its search leaves the debit in one pair", async () => {
+    const s = await setup();
+    const purchase = await add(s.space, s.current, "-80.00", "2026-10-01", OWN);
+    await add(s.space, s.savings, "80.00", "2026-10-02", OWN);
+    let outcome: Awaited<ReturnType<typeof duringConfirm>> | undefined;
+    const ports = portsOver(db.databases);
+    let done = false;
+    const late = createObviousPairs({
+      ...ports,
+      marking: {
+        ...ports.marking,
+        join: async (...args) => {
+          if (done) return ports.marking.join(...args);
+          done = true;
+          // The refund arrives between the last check and the join.
+          const refund = await add(s.space, s.current, "80.00", "2026-10-03", OWN);
+          let join: Promise<boolean> | undefined;
+          outcome = await duringConfirm({ ...s, purchase, refund }, async () => {
+            join = ports.marking.join(...args);
+            void join.then(() => undefined);
+          });
+          return join!;
+        },
+      },
+    });
+    expect(await late.join(s.space.householdId, null)).toBe(0);
+    expect(await inTransfer(s.space, purchase)).toEqual(["refund"]);
+    expect(outcome!.confirm).toBe(201);
+  });
+});
+
+describe("IMP-03@poc FR 26: a third candidate at the edge of its window", () => {
+  const pending = async (space: Space, accountId: string, date: string) => {
+    const res = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date,
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+  };
+
+  it.each([
+    ["three days before the credit", "2026-10-08"],
+    ["three days after the credit", "2026-10-14"],
+  ])("IMP-03@poc AC34 FR 26: a second debit %s, added after the search", async (_when, date) => {
+    const t = await ownTransfer(1);
+    const third = await account(t.space);
+    const late = lateSearch(async () => void (await add(t.space, third, "-500.00", date, OWN)));
+    expect(await late.join(t.space.householdId, null)).toBe(0);
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC34 FR 26: a purchase 120 days before the refund, added after the search", async () => {
+    const r = await refundPair(3);
+    const late = lateSearch(async () => void (await add(r.space, r.current, "-80.00", "2026-06-06")));
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC34 FR 26: a hold ten days before the purchase, added after the search", async () => {
+    const r = await refundPair(3);
+    const late = lateSearch(() => pending(r.space, r.current, "2026-09-21"));
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 10, FR 11: a refund's action next to «Підтвердити» of a hold never waits for good", () => {
+  const pause = () => new Promise((r) => setTimeout(r, 400));
+  async function newHold(space: Space, accountId: string): Promise<string> {
+    const res = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date: "2026-10-10",
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    return res.json().id as string;
+  }
+  /** The answers' statuses in the order sent; "blocked" when they do not come. */
+  async function settled(answers: readonly ReturnType<typeof call>[]) {
+    const all = Promise.all(answers).then((r) => r.map((a) => a.statusCode));
+    const outcome = await Promise.race([
+      all,
+      new Promise<string>((r) => setTimeout(() => r("blocked"), 9_000)),
+    ]);
+    if (outcome === "blocked") {
+      // Nothing else ends the wait: let the server close.
+      await db.owner.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'`,
+      );
+      await all;
+    }
+    return outcome;
+  }
+
+  it("IMP-03@poc FR 11, FR 12: a refused «Не пара» that names the hold does not block the hold's confirmation", async () => {
+    const s = await setup();
+    const hold = await newHold(s.space, s.current);
+    const charge = await add(s.space, s.current, "-80.00", "2026-10-11");
+    const answers: ReturnType<typeof call>[] = [];
+    const send = (url: string, body: unknown) => {
+      const sent = call(s.space, "POST", url, body);
+      void sent.then(() => undefined);
+      answers.push(sent);
+    };
+    // Both wait for the hold's row, «Не пара» first; the confirmation has the pairing lock by then.
+    await db.databases.for("transactions").inHousehold(s.space.householdId, async (q) => {
+      await q.query(`SELECT 1 FROM transactions WHERE id = $1 FOR UPDATE`, [hold]);
+      send("/v1/refund-pairs/dismiss", { purchaseId: hold, refundId: charge });
+      await pause();
+      send("/v1/hold-pairs", { holdId: hold, chargeId: charge });
+      await pause();
+    });
+    expect(await settled(answers)).toEqual([400, 201]);
+  }, 30_000);
+
+  it("IMP-03@poc FR 12: «Підтвердити» of a refund of a hold posted meanwhile gives up instead of blocking the hold's", async () => {
+    const s = await setup();
+    const hold = await newHold(s.space, s.current);
+    const charge = await add(s.space, s.current, "-80.00", "2026-10-11");
+    const refund = await add(s.space, s.current, "80.00", "2026-10-12");
+    const answers: ReturnType<typeof call>[] = [];
+    const send = (url: string, body: unknown) => {
+      const sent = call(s.space, "POST", url, body);
+      void sent.then(() => undefined);
+      answers.push(sent);
+    };
+    // The hold's confirmation has read it as pending and is first for the pairing lock; the refund's has the row.
+    await db.databases.for("transfer-matching").inHousehold(s.space.householdId, async (q) => {
+      await q.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0))`,
+        [s.space.householdId],
+      );
+      send("/v1/hold-pairs", { holdId: hold, chargeId: charge });
+      await pause();
+      await db.owner.query(`UPDATE transactions.transactions SET status = 'posted' WHERE id = $1`, [hold]);
+      send("/v1/refund-pairs", { purchaseId: hold, refundId: refund });
+      await pause();
+    });
+    // The refund's wait is bounded: it is refused, and the hold's action answers that the hold is posted now.
+    expect(await settled(answers)).toEqual([400, 500]);
+    expect(await confirmed(s.space)).toEqual([]);
+  }, 30_000);
 });

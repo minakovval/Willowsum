@@ -5,12 +5,30 @@ import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
 /**
  * The space's pairing lock: confirming a refund pair and a hold pair take it first, so a transaction is never in both
  * (their tables have each their own unique keys). Held until the transaction ends.
+ *
+ * The wait is bounded, as accounts' `lockAccounts` is: a refund's action waits here with its transactions' rows locked,
+ * and a hold's action waits for a transaction's row with this lock taken. PostgreSQL does not see such a circle (the two
+ * waits are joined in this process), so without a bound both would wait for good. After `PAIRING_LOCK_WAIT` the waiter gives
+ * up (55P03): nothing is written, the request answers 500 (try again) and the holder goes on.
  */
 export async function lockPairing(q: HouseholdQueryRunner, householdId: string): Promise<void> {
+  const { rows } = await q.query<{ taken: boolean }>(
+    `SELECT pg_try_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0)) AS taken`,
+    [householdId],
+  );
+  if (rows[0]?.taken === true) return;
+  const { rows: setting } = await q.query<{ before: string }>(
+    `SELECT current_setting('lock_timeout') AS before`,
+  );
+  await q.query(`SELECT set_config('lock_timeout', $1, true)`, [PAIRING_LOCK_WAIT]);
   await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0))`, [
     householdId,
   ]);
+  await q.query(`SELECT set_config('lock_timeout', $1, true)`, [setting[0]!.before]);
 }
+
+/** How long a pair's action waits for the space's pairing lock (see `lockPairing`). */
+export const PAIRING_LOCK_WAIT = "5s";
 
 /** `hold_pairs` through the module's own role (migrations/0002_hold_pairs.sql); the row policy binds the space. */
 export function holdTx(q: HouseholdQueryRunner): HoldTx {

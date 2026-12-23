@@ -4,6 +4,7 @@ import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
 import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
+import { daysAround, withOneOf } from "./refund-reads.ts";
 import { obviousFacts } from "./pair-reads.ts";
 import {
   REVIEW_STATES,
@@ -809,6 +810,8 @@ const REFUSED_PAIR = `(${DISMISSED_PAIR}
  * never a pair the user called «Не пара» (IMP-03 FR 12). Newest first; at most `limit` pairs.
  * `includeRefused` (FR 26, the obvious-pair rule): the «Не пара» pairs too, each with `refused` — also true for a pair a
  * person took apart: a refused candidate still counts against uniqueness and is never joined by the system.
+ * `ids` (FR 26, the check before a join): only the pairs with one of these transactions on a side, read from the days
+ * around them.
  */
 export async function transferCandidates(
   q: ModuleQueryRunner,
@@ -818,6 +821,7 @@ export async function transferCandidates(
     readonly sameCurrencyMinShare: string;
     readonly limit: number;
     readonly includeRefused?: boolean;
+    readonly ids?: readonly string[];
   },
 ): Promise<
   { readonly outflow: CandidateSide; readonly inflow: CandidateSide; readonly refused?: boolean }[]
@@ -846,7 +850,7 @@ export async function transferCandidates(
          FROM transactions
         WHERE household_id = $1 AND status = 'posted' AND NOT hidden AND split_mode IS NULL AND transfer_id IS NULL
           -- IMP-03 FR 22: a one-sided transfer marked «Це переказ» is in no pair.
-          AND one_sided IS DISTINCT FROM 'marked'
+          AND one_sided IS DISTINCT FROM 'marked' ${query.ids ? daysAround("$5", "$2::int") : ""}
      ),
      -- One row per day of the window, so that the join has the day as a key: with the space alone as the key every debit
      -- is compared with every credit.
@@ -862,9 +866,16 @@ export async function transferCandidates(
       WHERE (i.account_id <> o.account_id OR i.currency <> o.currency)
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
         ${query.includeRefused ? "" : `AND NOT ${DISMISSED_PAIR}`}
+        ${query.ids ? withOneOf("o", "i", "$5") : ""}
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id
       LIMIT $4`,
-    [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit],
+    [
+      householdId,
+      query.windowDays,
+      query.sameCurrencyMinShare,
+      query.limit,
+      ...(query.ids ? [query.ids] : []),
+    ],
   );
   return rows.map((r) => ({
     ...(query.includeRefused ? { refused: r.refused === true } : {}),
