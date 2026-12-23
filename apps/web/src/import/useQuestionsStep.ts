@@ -19,8 +19,9 @@ import {
   loadReviewRows,
   type DecisionInput,
   type FileRow,
+  type ReviewRow,
 } from "./reviewApi.ts";
-import { ownDecided, reviewFiles, type ReviewFile } from "./reviewModel.ts";
+import { ownSkipped, reviewFiles, type ReviewFile } from "./reviewModel.ts";
 import { POLLING } from "./useImportStep.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 
@@ -34,12 +35,24 @@ export type QuestionsView =
       readonly files: readonly ReviewFile[];
       readonly readiness: Readiness;
       readonly data: ReadonlyMap<string, FileData>;
-      /**
-       * IMP-04@main-flows FR 3: the accepted, read files that may be a table imported before, the account-column ones
-       * included (they have no single account, so `files` leaves them out); each is compared with its last import.
-       */
+      /** IMP-04@main-flows FR 3: the accepted, read files that may be a table imported before; each is compared. */
       readonly compared: readonly string[];
+      /** The files with no account of their own: see `errorRows`. */
+      readonly unbound: Unbound;
     };
+
+/** By file with no account of its own: the keys (`a0`…) of its accounts the person decided where to write. */
+type Unbound = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** The keys of the file's accounts decided «Це мій наявний» or «Створити рахунок», and of those added to such one. */
+function decidedKeys(decisions: readonly DecisionInput[], fileId: string): ReadonlySet<string> {
+  const of = decisions.flatMap((x) => (x.kind === "file-account" && x.fileId === fileId ? [x] : []));
+  const chosen = new Set(
+    of.flatMap((x) => (x.action === "existing" || x.action === "create" ? [x.account] : [])),
+  );
+  const added = of.filter((x) => x.action === "merge" && x.into !== undefined && chosen.has(x.into));
+  return new Set([...chosen, ...added.map((x) => x.account)]);
+}
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The pages of the file's rows read to find one row's values: the first error row is near the start in practice. */
@@ -86,6 +99,38 @@ async function rowWithDate(
   }
   return null;
 }
+
+/**
+ * All rows of the file the review calls errors. `decided` — of a file with no account of its own, else undefined: the
+ * review judges the rows of a decided account as the apply does, so all its errors are asked about. The currency of the
+ * other rows is not known before «Рахунки» decides: nobody is asked about them and «Пропустити ці рядки» never drops them.
+ */
+async function errorRows(
+  api: ReturnType<typeof useAuthApi>,
+  batchId: string,
+  fileId: string,
+  decided: ReadonlySet<string> | undefined,
+): Promise<readonly ReviewRow[] | Failed> {
+  const rows: ReviewRow[] = [];
+  let cursor: string | null = null;
+  do {
+    const o: Awaited<ReturnType<typeof loadReviewRows>> = await bounded(
+      loadReviewRows(api, batchId, fileId, "error", cursor),
+    );
+    if (!o.ok) return o;
+    rows.push(...o.data.items);
+    cursor = o.data.nextCursor;
+  } while (cursor);
+  if (!decided) return rows;
+  const waits = (x: ReviewRow) =>
+    x.issue === "currency" &&
+    x.flags.includes("currency-missing") &&
+    !x.flags.some((f) => FEE_FLAGS.has(f)) &&
+    !(x.account !== null && decided.has(x.account));
+  return rows.filter((x) => !waits(x));
+}
+const FEE_FLAGS: ReadonlySet<string> = new Set(["fee-unreadable", "fee-basis-unknown"]);
+const isRows = (x: readonly ReviewRow[] | Failed): x is readonly ReviewRow[] => Array.isArray(x);
 
 /**
  * IMP-08@main-flows FR 12 (G16): the state of the step «Перевірка» — the batch, its parse and readiness, and per file what
@@ -142,13 +187,27 @@ export function useQuestionsStep(batchId: string) {
           setView({ kind: "error", failure: failureOf((!r.ok ? r : d) as Failed) });
           return;
         }
-        const files = reviewFiles(
+        const listed = reviewFiles(
           b.data,
           new Map(p.data.files.map((f) => [f.fileId, f as FileParse])),
-          ownDecided(d.data),
+          ownSkipped(d.data),
+        );
+        const own = new Set(
+          d.data.flatMap((x) =>
+            x.kind === "file-account" &&
+            x.account === "own" &&
+            (x.action === "existing" || x.action === "create")
+              ? [x.fileId]
+              : [],
+          ),
+        );
+        const unbound: Unbound = new Map(
+          p.data.files
+            .filter((x) => x.accountId === null && !own.has(x.fileId))
+            .map((x) => [x.fileId, decidedKeys(d.data, x.fileId)]),
         );
         const entries = await Promise.all(
-          files.map(async (f): Promise<readonly [string, FileData] | Failed> => {
+          listed.map(async (f): Promise<readonly [string, FileData] | Failed> => {
             const [review, dups, clarifying, errors, signs] = await Promise.all([
               bounded(loadReview(api, batchId, f.fileId)),
               bounded(loadDuplicates(api, batchId, f.fileId)),
@@ -162,21 +221,28 @@ export function useQuestionsStep(batchId: string) {
               return ex ? rowWithDate(api, batchId, fileId, ex[ex.system]) : null;
             };
             if (!dups.ok) return dups;
+            // Only an unbound file needs all its error rows: the count without those the apply writes.
+            const decided = unbound.get(f.fileId);
+            const all = decided ? await errorRows(api, batchId, f.fileId, decided) : null;
+            if (all && !isRows(all)) return all;
+            const errorItems = all ?? (errors.ok ? errors.data.items : null);
+            const { counts } = review.data;
+            const shown = all
+              ? { ...review.data, counts: { ...counts, states: { ...counts.states, error: all.length } } }
+              : review.data;
             // After the rows are skipped no error is left: the first skipped row stands for the answered question.
             const skipped =
-              errors.ok && errors.data.items.length === 0
+              errorItems?.length === 0
                 ? await bounded(loadReviewRows(api, batchId, f.fileId, "excluded", null))
                 : null;
-            const first = errors.ok
-              ? (errors.data.items[0] ?? (skipped?.ok ? skipped.data.items[0] : undefined))
-              : undefined;
+            const first = errorItems?.[0] ?? (skipped?.ok ? skipped.data.items[0] : undefined);
             const firstError = first
               ? { row: first.row, values: await valuesOf(api, batchId, f.fileId, first.row) }
               : null;
             return [
               f.fileId,
               {
-                review: review.data,
+                review: shown,
                 duplicates: dups.data.items,
                 clarifying: clarifying.ok ? clarifying.data.items : [],
                 firstError,
@@ -195,10 +261,11 @@ export function useQuestionsStep(batchId: string) {
         }
         setView({
           kind: "ready",
-          files,
+          files: listed,
           readiness: r.data,
           data: new Map(entries as [string, FileData][]),
           compared,
+          unbound,
         });
         return;
       }
@@ -234,26 +301,18 @@ export function useQuestionsStep(batchId: string) {
     [api, batchId],
   );
 
-  /** «Пропустити ці рядки»: one exclusion per row with an error, all pages of the file's error rows. */
+  /** «Пропустити ці рядки»: one exclusion per row with an error the question counts, all pages. */
   const skipErrors = useCallback(
     async (fileId: string) => {
-      const decisions: DecisionInput[] = [];
-      let cursor: string | null = null;
-      for (;;) {
-        const o: Awaited<ReturnType<typeof loadReviewRows>> = await bounded(
-          loadReviewRows(api, batchId, fileId, "error", cursor),
-        );
-        if (!o.ok) {
-          setDecisionFailure(failureOf(o));
-          return false;
-        }
-        for (const r of o.data.items) decisions.push({ kind: "row", fileId, row: r.row, action: "exclude" });
-        cursor = o.data.nextCursor;
-        if (!cursor) break;
+      const decided = view.kind === "ready" ? view.unbound.get(fileId) : undefined;
+      const rows = await errorRows(api, batchId, fileId, decided);
+      if (!isRows(rows)) {
+        setDecisionFailure(failureOf(rows));
+        return false;
       }
-      return answer(decisions);
+      return answer(rows.map((r) => ({ kind: "row", fileId, row: r.row, action: "exclude" })));
     },
-    [api, batchId, answer],
+    [api, batchId, answer, view],
   );
 
   const reload = useCallback(() => {

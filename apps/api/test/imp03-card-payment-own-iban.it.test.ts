@@ -28,6 +28,7 @@ import {
   createTransferMarking,
 } from "../src/modules/transactions/index.ts";
 import {
+  createRefundPairLookup,
   createCardPaymentTransfers,
   type CardPaymentTransfers,
   createTransferMatchingServices,
@@ -275,6 +276,7 @@ beforeAll(async () => {
     oneSided,
     mark: (householdId, actor, outflowId, inflowId) =>
       createTransferMarking(db.databases.for("transactions"), {
+        inRefundPair: createRefundPairLookup(db.databases.for("transfer-matching")).inPair,
         accounts,
         ledger,
         audit,
