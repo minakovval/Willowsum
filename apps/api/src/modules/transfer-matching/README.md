@@ -105,6 +105,17 @@ BUD-01@poc (#722 D, серверна частина): п. 7, виняток — 
 IMP-03 п. 7) і не з обмеженого читання (`more`). Далі: поріг високої впевненості IMP-03 п. 15 (питання власнику — AC4
 BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кроку «Результат» (IMP-08 п. 11).
 
+## Очевидна пара (IMP-03@poc п. 25–30)
+
+Прапорець `transactions.obvious-pairs` (вимкнений — нічого не поєднується і впевненість не обмежується). Правило — чисті
+функції `domain/obvious.ts`; поєднує `application/auto-join.ts` під час пошуку після імпорту і «Шукати пари знову»
+(`joined` у відповіді пошуку; `followUp.joinedPairs` на «Результат»). `createObviousPairs(…)` → `ObviousPairs` (`enabled`,
+`join`, `joinedCount`). Переказ поєднує `TransferMarking.join` модуля transactions, повернення — те саме «Підтвердити» від
+імені системи під блокуванням обох транзакцій; кожна умова перевіряється ще раз під блокуванням. Обрізане читання
+кандидатів будь-якого виду чи невідомий курс нічого не доводять. «Роз'єднати» пари повернення пишеться в `pair_unpairs`
+(переказу — `transactions.transfer_unpairs`): таку пару система не поєднує знову. Підтверджені пари віддають
+`joinedBySystem`. Міграція `0005_obvious_pairs.sql`.
+
 ## Публічний інтерфейс
 
 `index.ts`:
@@ -117,7 +128,10 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
   розширюваний, `points`, `days`), `ambiguousWith` (`transactionId` іншої сторони, `score`); `kind` — `same-currency` з `fee` (різниця, ≤ 0) або `cross-currency` з `rate` (довідковий: 1 одиниця
   валюти списання у валюті зарахування), `converted` і `difference` без округлення, `bankRate` (IMP-03 п. 21: зарахування ÷
   списання, 18 знаків) і `rateBand` (`within-1` / `within-3`, IMP-03 п. 4)), `count` (N «Пари · N»), `more` (пошук переглянув свої
-  `CANDIDATES_MAX` = 500 пар).
+  `CANDIDATES_MAX` = 500 пар). З прапорцем `transactions.obvious-pairs`
+  повернення, якому пасує кілька покупок, — одна пропозиція з `purchases` (IMP-03 п. 31: сторона, контрагент, опис,
+  категорія, `score`, `confidence`, `evidence`; за датою); «Підтвердити» і «Не пара» — тими самими маршрутами з обраним
+  `purchaseId`.
 - Маршрут `GET /v1/transactions/{transactionId}/transfer-candidates` (`listTransferCounterparts`, IMP-03 п. 24; дозвіл
   `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір — 404; той самий прапорець і ключ
   `transactions.transfers`): `transaction` (обрана, як сторона) і `items` — кандидати (`domain/counterparts.ts`:
@@ -138,7 +152,8 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
   `feeCategoryId` — null: «Комісії банку»), новіші спочатку, до 200; `count`.
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
-  пропозиції заново → `{ count, more, flagged }`. Нічого не підтверджує (п. 8).
+  відкриті пропозиції всіх видів заново — ті самі, що й у `GET /v1/transfer-proposals` → `{ count, more, flagged, joined? }`
+  (`joined` — скільки очевидних пар поєднала система, лише з прапорцем `transactions.obvious-pairs`).
 - Маршрут `GET /v1/transfer-pairs/manual-sides` (`listManualPairSides`, IMP-03@import п. 24, AC24, хвиля 6 рядок 9;
   дозвіл `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір не видно; прапорець і ключ
   `transactions.transfers`): половини для пари вручну — `direction` (`outflow` / `inflow`, обов'язковий), фільтри `from`,

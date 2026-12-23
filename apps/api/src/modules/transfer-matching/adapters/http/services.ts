@@ -4,6 +4,7 @@ import type {
   CounterpartDeps,
   HoldDeps,
   ManualSideDeps,
+  ObviousPairs,
   OneSidedDeps,
   RefundDeps,
 } from "../../application/index.ts";
@@ -55,6 +56,8 @@ export interface TransferMatchingServices {
    * show of the hold; null when not wired — the proposals list has no hold pairs and the routes answer 500.
    */
   readonly holds: HoldDeps | null;
+  /** IMP-03@PoC FR 25–30: «Очевидна пара»; null when not wired — nothing is joined, the confidence is as scored. */
+  readonly obvious: ObviousPairs | null;
   /** IMP-03 FR 35: null when not wired — the sides carry only the pair lists' own texts and no category. */
   readonly sideFacts: SideFacts | null;
 }
@@ -68,16 +71,18 @@ export function createTransferMatchingServices(
     readonly oneSided?: OneSidedDeps;
     readonly refunds?: RefundDeps;
     readonly holds?: HoldDeps;
+    readonly obvious?: ObviousPairs;
     readonly sideFacts?: SideFacts;
   },
 ): TransferMatchingServices {
-  const { oneSided, refunds, holds, sideFacts, ...rest } = deps;
+  const { oneSided, refunds, holds, obvious, sideFacts, ...rest } = deps;
   return {
     [BRAND]: true,
     deps: rest,
     oneSided: oneSided ?? null,
     refunds: refunds ?? null,
     holds: holds ?? null,
+    obvious: obvious ?? null,
     sideFacts: sideFacts ?? null,
   };
 }

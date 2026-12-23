@@ -17,6 +17,7 @@ export * from "./reparse.ts";
 export * from "./result.ts";
 export * from "./pairing.ts";
 export * from "./history.ts";
+export * from "./remove-file.ts";
 export * from "./original.ts";
 export * from "./restore.ts";
 export * from "./record.ts";

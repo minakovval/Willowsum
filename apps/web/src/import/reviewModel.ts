@@ -21,21 +21,28 @@ export interface ReviewFile {
   readonly flags: NonNullable<NonNullable<FileParse["checks"]>["flags"]>;
 }
 
+/** The files with no account of their own that «Рахунки» decided not to import (IMP-08@main-flows FR 7). */
+export function ownSkipped(decisions: readonly DecisionInput[]): ReadonlySet<string> {
+  return new Set(
+    decisions.flatMap((d) =>
+      d.kind === "file-account" && d.account === "own" && d.action === "skip" ? [d.fileId] : [],
+    ),
+  );
+}
+
 /**
- * The files a user reviews: accepted, parsed and with an account. IMP-08@main-flows FR 3, FR 8: «Файли» binds no account —
- * a table without an account column goes to the account «Рахунки» decided for its one row («Це мій наявний» or «Створити
- * рахунок», saved at once as the `file-account` decision of the key `own`); such a file is reviewed too (`own`: the ids
- * of the files with that decision).
+ * The files a user reviews: accepted, parsed and not skipped. IMP-08@main-flows FR 3, FR 8: «Файли» binds no account, so a
+ * file with no account of its own — one with several accounts, or a table not yet decided on «Рахунки» — is reviewed like
+ * any other: leaving it out showed «Питань немає» over rows nobody had looked at.
  */
 export function reviewFiles(
   batch: BatchDetail,
   parse: ReadonlyMap<string, FileParse>,
-  own: ReadonlySet<string> = new Set(),
+  skipped: ReadonlySet<string> = new Set(),
 ): ReviewFile[] {
   return batch.fileList.flatMap((f) => {
     const p = parse.get(f.id);
-    if (f.status !== "accepted" || !p || p.state !== "parsed") return [];
-    if (p.accountId === null && !own.has(f.id)) return [];
+    if (f.status !== "accepted" || !p || p.state !== "parsed" || skipped.has(f.id)) return [];
     return [
       {
         fileId: f.id,
@@ -48,17 +55,6 @@ export function reviewFiles(
       },
     ];
   });
-}
-
-/** The files whose `own` account «Рахунки» decided: an existing account or a new one (IMP-08@main-flows FR 7, FR 8). */
-export function ownDecided(decisions: readonly DecisionInput[]): ReadonlySet<string> {
-  return new Set(
-    decisions.flatMap((d) =>
-      d.kind === "file-account" && d.account === "own" && (d.action === "existing" || d.action === "create")
-        ? [d.fileId]
-        : [],
-    ),
-  );
 }
 
 export type FlagCode = ReviewFile["flags"][number]["code"];
