@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FLAGS } from "../../src/modules/feature-flags/index.ts";
 import {
   DEV_DATABASE,
+  HELD_FLAG_KEYS,
   WEB_PORT,
   busyPortsMessage,
   isPortFree,
@@ -154,6 +155,21 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
     expect(keys).toContain("identity.sign-in");
     expect(keys).not.toContain("household.core");
     expect(keys.every((k) => FLAGS[k as keyof typeof FLAGS].kind === "release")).toBe(true);
+  });
+
+  it("keeps the held release flag off and turns on every other one", () => {
+    const keys = releaseFlagKeys(FLAGS);
+    expect(HELD_FLAG_KEYS).toEqual(["transactions.obvious-pairs"]);
+    for (const held of HELD_FLAG_KEYS) expect(keys).not.toContain(held);
+    const others = Object.entries(FLAGS)
+      .filter(([key, flag]) => flag.kind === "release" && !HELD_FLAG_KEYS.includes(key))
+      .map(([key]) => key)
+      .sort();
+    expect(keys).toEqual(others);
+  });
+
+  it("holds only release flags of the catalogue", () => {
+    for (const held of HELD_FLAG_KEYS) expect(FLAGS[held as keyof typeof FLAGS]?.kind, held).toBe("release");
   });
 
   it("prints the confirmation link in the letter's format and reads the prompt", () => {

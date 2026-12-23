@@ -247,10 +247,20 @@ export function roleEnv(options: {
   };
 }
 
-/** Every release flag (CICD-06): locally every function of the release is on. Operational flags keep their state. */
+/**
+ * Release flags `pnpm local:dev` keeps off, and switches off again when an earlier start turned them on.
+ * `transactions.obvious-pairs` (IMP-03@PoC FR 25–30) joins pairs by itself, and the owner has not yet answered whether
+ * he wants automatic joining. A temporary hold: remove it after his «Так».
+ */
+export const HELD_FLAG_KEYS: readonly string[] = ["transactions.obvious-pairs"];
+
+/**
+ * Every release flag (CICD-06) except the held ones (HELD_FLAG_KEYS): locally these functions of the release are on.
+ * Operational flags keep their state.
+ */
 export function releaseFlagKeys(flags: Readonly<Record<string, { readonly kind: FlagKind }>>): string[] {
   return Object.entries(flags)
-    .filter(([, flag]) => flag.kind === "release")
+    .filter(([key, flag]) => flag.kind === "release" && !HELD_FLAG_KEYS.includes(key))
     .map(([key]) => key)
     .sort();
 }

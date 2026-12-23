@@ -273,19 +273,42 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
   it("a second start stops the leftovers of the first (same pid, start time and command line) and runs", async () => {
     const old = parsePidsFile(readFileSync(pidsFile, "utf8")).map((e) => e.pid);
     const before = (await query<{ now: Date }>("SELECT now()"))[0]!.now;
+    const dbUrl = new URL(adminUrl);
+    dbUrl.pathname = `/${database}`;
+    // An earlier start of local:dev had turned the held flag on.
+    const earlier = new pg.Client({ connectionString: dbUrl.toString() });
+    await earlier.connect();
+    try {
+      await earlier.query(
+        `INSERT INTO feature_flags.flags (key, stage, percent, fully_enabled_at) VALUES ($1, 'all', 100, now())
+         ON CONFLICT (key) DO UPDATE SET stage = 'all', percent = 100, fully_enabled_at = now()`,
+        ["transactions.obvious-pairs"],
+      );
+    } finally {
+      await earlier.end();
+    }
     second = await startRun();
     // The flag upsert on a second start moves changed_at (#363); every release flag is stored, including `data.bulk_actions`.
     expect(second.output()).not.toMatch(/Flag \S+ is not turned on/);
     // IMP-10@poc AC7: the library loaded again on the next start creates no version.
     expect(second.output()).toMatch(/library: 0 created, 0 replaced, [1-9]\d* unchanged/);
-    const dbUrl = new URL(adminUrl);
-    dbUrl.pathname = `/${database}`;
     const flagDb = new pg.Client({ connectionString: dbUrl.toString() });
     await flagDb.connect();
     const flags = (
       await flagDb.query<{ key: string; changed_at: Date }>("SELECT key, changed_at FROM feature_flags.flags")
     ).rows;
+    const states = (
+      await flagDb.query<{ key: string; stage: string; percent: number; fully_enabled_at: Date | null }>(
+        "SELECT key, stage, percent, fully_enabled_at FROM feature_flags.flags WHERE key = ANY($1) ORDER BY key",
+        [["transactions.obvious-pairs", "transactions.transfers"]],
+      )
+    ).rows;
     await flagDb.end();
+    // The held flag is off again; the flag it requires stays on.
+    expect(states).toMatchObject([
+      { key: "transactions.obvious-pairs", stage: "off", percent: 0, fully_enabled_at: null },
+      { key: "transactions.transfers", stage: "all" },
+    ]);
     expect(flags.length).toBeGreaterThan(0);
     const release = new Set(releaseFlagKeys(FLAGS));
     for (const f of flags.filter((f) => release.has(f.key)))

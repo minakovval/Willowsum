@@ -10,9 +10,10 @@
  *
  * The database is prepared the way the local environment documents it (README): `db:bootstrap` once, the
  * migrations on every start, a login for every module role with a password made for this run (never printed),
- * every release flag on (and the operational flags they require, where unset), then the deploy's load of the template
- * library (IMP-10@PoC FR 3). Every role process gets the same file
- * storage and link key: the S3 of `pnpm local:up`, or without Docker the directory `<state>/files`. Letters stay inside the API process (synthetic mail), so the prompt prints the confirmation
+ * every release flag on except the held ones, which are set off (HELD_FLAG_KEYS; and the operational flags the release
+ * flags require, where unset), then the deploy's load of the template library (IMP-10@PoC FR 3). Every role process
+ * gets the same file storage and link key: the S3 of `pnpm local:up`, or without Docker the directory
+ * `<state>/files`. Letters stay inside the API process (synthetic mail), so the prompt prints the confirmation
  * link of an email typed there. Module roles belong to the whole cluster and this run sets their passwords, so it
  * holds the cluster lock (tools/test-guards/cluster-lock.mjs) until it stops: integration runs on the same server wait.
  *
@@ -43,6 +44,7 @@ import { topologicalOrder, type ModuleRules } from "../src/platform/modules/rule
 import { acquireClusterLock } from "../test/cluster-lock.ts";
 import { loadImportLibrary } from "./lib/load-library-step.ts";
 import {
+  HELD_FLAG_KEYS,
   LOCAL_DEV_USAGE,
   LOCAL_HOST,
   LOCK_HOLDER_SQL,
@@ -196,6 +198,14 @@ async function prepareDatabase(created: boolean, password: string): Promise<void
           [key],
         )
         .catch((error: Error) => console.log(`Flag ${key} is not turned on: ${error.message}`));
+    }
+    // The held flags: off, also where an earlier start turned them on. No catch: a failure stops the start.
+    for (const key of HELD_FLAG_KEYS) {
+      await owner.query(
+        `INSERT INTO feature_flags.flags (key, stage, percent, fully_enabled_at) VALUES ($1, 'off', 0, NULL)
+         ON CONFLICT (key) DO UPDATE SET stage = 'off', percent = 0, fully_enabled_at = NULL, changed_at = now()`,
+        [key],
+      );
     }
     // The operational flags those release flags require: on where they have no state yet (a state set by hand stays).
     for (const key of requiredOperationalFlagKeys(FLAGS)) {
