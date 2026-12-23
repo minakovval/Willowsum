@@ -243,3 +243,22 @@ test("DS-14@accounts AC11: on «Правила розбору» an element focus
   }
   expect(inside, "Tab reaches the bar").toBe(true);
 });
+
+test("SCR-02 «Майстер»: at 390 px the bar of «Правила розбору» is two rows, «Скасувати» beside the first action", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await answer(page);
+  await page.goto(`/?design=v2#/import/${BATCH}/rules/${F1}`);
+  await expect(page.getByRole("columnheader", { name: /Опис операції/ })).toBeVisible();
+  const bar = page.locator(".ws-action-bar");
+  const box = async (name: string) => (await bar.getByText(name, { exact: true }).boundingBox())!;
+  const [cancel, save, check] = [
+    await box("Скасувати"),
+    await box("Зберегти як шаблон"),
+    await box("Перевірити на всьому файлі"),
+  ];
+  expect(Math.abs(cancel.y + cancel.height / 2 - (save.y + save.height / 2))).toBeLessThanOrEqual(2);
+  expect(check.y).toBeGreaterThan(save.y);
+  expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(130);
+});
