@@ -140,10 +140,6 @@
   gap: var(--ws-space-3);
 }
 
-.imr-footer {
-  flex-wrap: wrap;
-}
-
 .imr-sub {
   font-size: var(--ws-text-label-size);
   font-weight: 600;
