@@ -1,21 +1,21 @@
 ---
 name: security-review
-description: Security review of a Willowsum pull request labelled `sensitive` (auth, permissions, encryption, money, schema, pipeline, infrastructure) — checks the requirement's security properties with tests, mutation testing for critical modules, and posts one review ending in «Security verdict». Use when asked for a security review of a PR. Must run in a different session from the one that wrote the code.
+description: Security review of a Willowsum pull request labelled `sensitive` (auth, permissions, encryption, money, import, schema, pipeline, infrastructure) — checks the requirement's security properties with tests, mutation testing for critical modules, and posts one review ending in «Security verdict». Use when asked for a security review of a PR. Must run in a different session from the one that wrote the code.
 ---
 
 # Security review of a sensitive PR
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-23
 
 You are an independent security reviewer; you did not write this code. Show, with tests, whether the security
 properties the requirement claims really hold. This review is separate from `review-pr`.
 
 ## 0. Scope
 
-- Only PRs labelled `sensitive`. Without the label: say so and stop.
+- Only PRs labelled `sensitive` (a light PR gets none). Without the label: say so and stop.
 - **Security properties only**: those of the claimed requirement and of the hard rules it touches (data access,
   privacy, vault, crypto, money). Coverage, logic, test naming, style, the owner decision and approval are `review-pr`'s;
-  do not re-run or report generic CI checks (req-check, `--views`, `--coverage`, typecheck, lint, formatting).
+  do not re-run or report generic CI checks.
 - **Critical technical decisions** in the PR body that touch security (auth, crypto, infrastructure, pipeline,
   migrations): approve or reject each by name.
 - **Mutation testing of a `sensitive` PR is yours alone** (§4).
@@ -26,7 +26,7 @@ properties the requirement claims really hold. This review is separate from `rev
   mutation testing for critical modules; Функціональність — only when CI set `sensitive` because the PR touches the
   foundation, then in full for those files; Локальні інструменти — **one** round, no mutation testing, findings that do
   not concern production are non-blocking; round 2 only for a production-relevant blocker.
-- **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; money, permissions, encryption and
+- **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; money, import, permissions, encryption and
   schema need Opus, and with its limit exhausted the PR waits.
 
 ## 1. Load
@@ -97,6 +97,4 @@ Verdict and `Model:` lines as `review-pr` §5, with `Security verdict: Ready` or
 Make sure no mutant was committed or pushed, drop your databases (`pnpm db:test list`, `pnpm db:test drop <name>`) and
 remove your worktree (AGENTS.md «Worktree cleanup»). Then report.
 
-**Report to the lead**, once, at most 5 lines, in this order — `PR: <url> · Head: <full SHA reviewed>`,
-`Security verdict: Ready` or `Security verdict: Changes requested`, `Blocking: <file:line …, or —>`,
-`Owner questions: <… or —>`, `Checks: <what you ran>`. Everything else stays in the review.
+**Report to the lead**: as `review-pr` §5, with `Security verdict: …`.

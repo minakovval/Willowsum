@@ -17,8 +17,8 @@ const stepsOf = (wf, stop) => {
   return job.slice(from, to).trimEnd();
 };
 
-test('e2e-main: hourly schedule at an off-minute and manual dispatch, no push; e2e waits for `decide`; alert names the range', () => {
-  assert.match(main, /^on:\n {2}schedule:\n {4}- cron: '(?!0 )([1-5]?\d) \* \* \* \*'\n {2}workflow_dispatch:\n/m);
+test('e2e-main: 3-hourly schedule at an off-minute and manual dispatch, no push; e2e waits for `decide`; alert names the range', () => {
+  assert.match(main, /^on:\n {2}schedule:\n {4}- cron: '(?!0 )([1-5]?\d) \*\/3 \* \* \*'\n {2}workflow_dispatch:\n/m);
   assert.doesNotMatch(main, /^ {2}push:/m);
   assert.match(main, /^permissions: \{\}$/m);
   assert.match(main, /^concurrency:\n {2}group: e2e-main\n {2}cancel-in-progress: false\n/m);

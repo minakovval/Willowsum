@@ -5,7 +5,7 @@ description: Bring a Willowsum working branch up to date with origin/main by mer
 
 # Sync a branch with main
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-23
 
 Input: a working branch in its own worktree. Output: the branch containing `origin/main`, checks green, one merge commit
 pushed, the reviewers' confirmation requested on the new head.
@@ -85,7 +85,8 @@ Exit 0 required; tick «Sensitive areas touched» if it lists `sensitive`; recor
 
 ## 7. Reviewer confirmation
 
-Every merge into a PR with a verdict needs a confirmation on the new head SHA — [what to ask for](references/confirmation.md)
+Every merge into a PR with a verdict needs a confirmation on the new head SHA, except on a light PR
+([merge rules](../../references/merge-rules.md), «Light PR») — [what to ask for](references/confirmation.md)
 (read after every merge). Whether to sync at all and when the lead confirms a sync itself:
 [merge checklist](../pr-pipeline/references/merge-checklist.md), «Sync only when needed», «The lead confirms a sync
 itself».
