@@ -443,4 +443,78 @@ describe("IMP-03@poc FR 34: the total of a part of «Пари»", () => {
       [2100, 210],
     ]);
   });
+
+  it("IMP-03@poc FR 34: a part with more than one read takes has no amount, not a part of the sum", async () => {
+    // 320 debits and 320 credits of one day: 102 400 candidate pairs, above TOTAL_MAX.
+    const space = await newSpace();
+    const from = await account(space);
+    const to = await account(space, "Ощадний");
+    await db.owner.query(
+      `INSERT INTO transactions.transactions
+         (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
+       SELECT $1, gen_random_uuid(), s.account, gen_random_uuid(), s.amount, 'EUR', DATE '2026-03-02',
+              'Олена Синтетична'
+         FROM generate_series(1, 320) n,
+              (VALUES ($2::uuid, -10.00), ($3::uuid, 10.00)) AS s(account, amount)`,
+      [space.householdId, from, to],
+    );
+    const sum = await only(space, "proposals");
+    expect(sum.amount).toBeNull();
+    expect(sum.count).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("IMP-03@poc FR 34: one-sided transfers above one read have no amount in either direction", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    await db.owner.query(
+      `INSERT INTO transactions.transactions
+         (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, one_sided)
+       SELECT $1, gen_random_uuid(), $2, gen_random_uuid(), CASE WHEN n % 2 = 0 THEN 1.00 ELSE -1.00 END, 'EUR',
+              DATE '2026-03-02', 'Олена Синтетична', 'marked'
+         FROM generate_series(1, 100001) n`,
+      [space.householdId, card],
+    );
+    const { directions } = await totals(space, "one-sided");
+    expect(directions.map((s) => s.amount)).toEqual([null, null]);
+  }, 60_000);
+
+  const joinAll = (space: Space) =>
+    db.owner.query(
+      `WITH pairs AS (
+         INSERT INTO transactions.transfers (household_id, id, outflow_id, inflow_id)
+         SELECT $1, gen_random_uuid(), o.id, i.id
+           FROM (SELECT id, row_number() OVER (ORDER BY occurred_on, id) n FROM transactions.transactions
+                  WHERE household_id = $1 AND amount < 0) o
+           JOIN (SELECT id, row_number() OVER (ORDER BY occurred_on, id) n FROM transactions.transactions
+                  WHERE household_id = $1 AND amount > 0) i USING (n)
+         RETURNING id, outflow_id, inflow_id),
+       sides AS (SELECT id, outflow_id side FROM pairs UNION ALL SELECT id, inflow_id FROM pairs)
+       UPDATE transactions.transactions t SET transfer_id = s.id
+         FROM sides s WHERE t.household_id = $1 AND t.id = s.side`,
+      [space.householdId],
+    );
+
+  it("IMP-03@poc FR 34: confirmed transfers past the 200 rows of the list are in the total", async () => {
+    const space = await newSpace();
+    await manyPairs(space, 210);
+    await joinAll(space);
+    expect(await only(space, "confirmed")).toMatchObject({ amount: 2100, count: 210 });
+  });
+
+  it("IMP-03@poc FR 34: of two proposals with one operation the one with the higher score is in the total", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const savings = await account(space, "Ощадний");
+    await add(space, card, "-80.00", "2026-10-01");
+    await add(space, savings, "80.00", "2026-10-01");
+    await add(space, card, "50.00", "2026-10-06");
+    const items = (await list(space, "/v1/transfer-proposals")) as { pairKind: string; score: number }[];
+    const scores = Object.fromEntries(items.map((p) => [p.pairKind, p.score]));
+    expect(Object.keys(scores).sort()).toEqual(["refund", "transfer"]);
+    expect(scores.transfer).not.toBe(scores.refund);
+    expect(await only(space, "proposals")).toMatchObject({
+      amount: scores.transfer! > scores.refund! ? 80 : 50,
+      count: 1,
+    });
+  });
 });
