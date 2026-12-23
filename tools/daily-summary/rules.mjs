@@ -7,7 +7,7 @@ import { readWorkKind } from "../pr-rules/lib/work-kind.mjs";
 import { dayWindow, inDay, noData, safe } from "./lib.mjs";
 
 export const STATE_ISSUE = 179;
-export const PROCESS_SHARE = 0.15; // token-economy.md, «Daily budget»
+export const PROCESS_SHARE = 0.15; // рішення власника 2026-12-20
 export const PROCESS_KIND = "накладні";
 export const TOKEN_COMMENT = "Облік токенів PR";
 export const DONE_PREFIX = "Що зроблено:";
