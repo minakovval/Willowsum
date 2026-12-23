@@ -128,6 +128,7 @@ export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx
 export { StepMarker } from "./stepper/StepMarker.tsx";
 export type { StepMarkerProps, StepMarkerState } from "./stepper/StepMarker.tsx";
 export { WizardBar } from "./wizard/WizardBar.tsx";
+export { WizardBarFrame } from "./wizard/WizardBarFrame.tsx";
 export type { WizardBarAction, WizardBarProps } from "./wizard/WizardBar.tsx";
 export {
   buildStepRow,
