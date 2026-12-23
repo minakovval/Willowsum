@@ -78,6 +78,20 @@ export function confirmPair(api: ApiClient, p: Proposal): Promise<Outcome<unknow
   return markPair(api, out, inn);
 }
 
+/** A purchase a refund proposal offers when several fit one refund (IMP-03 FR 31). */
+export type Purchase = NonNullable<Proposal["purchases"]>[number];
+
+/** «Не пара» of a refund with a list of purchases (IMP-03 FR 31): the refund with each of them, one after another. */
+export async function dismissPurchases(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
+  let last: Outcome<unknown> = await dismissProposal(api, p);
+  for (const purchase of p.purchases ?? []) {
+    if (!last.ok) break;
+    if (purchase.transactionId !== p.outflow.transactionId)
+      last = await dismissProposal(api, { ...p, outflow: purchase });
+  }
+  return last;
+}
+
 /** «Не пара» by `pairKind`: never proposed again (IMP-03 FR 12). */
 export function dismissProposal(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
   const out = p.outflow.transactionId;
@@ -89,14 +103,16 @@ export function dismissProposal(api: ApiClient, p: Proposal): Promise<Outcome<un
   return dismissPair(api, out, inn);
 }
 
-/** «Роз'єднати» by `pairKind`: for a refund and a hold the item `id` is the refund's or the hold's, not a transfer's. */
+/** «Роз'єднати» by `pairKind`: for a refund and a hold the item `id` is the refund's or the hold's. */
 export function unpair(api: ApiClient, p: ConfirmedPair): Promise<Outcome<unknown>> {
   if (p.pairKind === "refund")
     return outcome(api.DELETE("/v1/refund-pairs/{refundId}", { params: { path: { refundId: p.id } } }));
   if (p.pairKind === "hold")
     return outcome(api.DELETE("/v1/hold-pairs/{holdId}", { params: { path: { holdId: p.id } } }));
+  // A transfer's `id` is the pair's own: the mark is removed through one of its operations (FIN-03 FR 9).
+  const transactionId = p.outflow.transactionId;
   return outcome(
-    api.DELETE("/v1/transactions/{transactionId}/transfer", { params: { path: { transactionId: p.id } } }),
+    api.DELETE("/v1/transactions/{transactionId}/transfer", { params: { path: { transactionId } } }),
   );
 }
 

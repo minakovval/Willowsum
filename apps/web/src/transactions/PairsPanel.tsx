@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { formatDate, formatMoney, formatNumber, speakMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState, Segmented, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
@@ -7,6 +7,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import {
   confirmPair,
   dismissProposal,
+  dismissPurchases,
   pairFailure,
   searchPairs,
   setOneSided,
@@ -17,6 +18,7 @@ import {
   type ConfirmedPair,
   type OneSidedTransfer,
   type Proposal,
+  type Purchase,
 } from "./pairs.ts";
 import "./pairs.css";
 
@@ -74,6 +76,16 @@ const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
   medium: "pairs.confidence.medium",
   low: "pairs.confidence.low",
 };
+/** IMP-03 п. 3: from this score the word is «висока» unless the server holds it lower. */
+const HIGH_SCORE = 80;
+/**
+ * The word without the score: a list card, and a word the server held below what its score says (FR 30) — «Середня · 100»
+ * would contradict itself. «Висока» is never held below.
+ */
+const CONFIDENCE_WORD: Readonly<Partial<Record<Proposal["confidence"], MessageKey>>> = {
+  medium: "pairs.confidence.medium.word",
+  low: "pairs.confidence.low.word",
+};
 
 export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const { t } = useI18n();
@@ -87,6 +99,8 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
     setPartState(next);
   };
   const [searching, setSearching] = useState(false);
+  /** FR 28: how many pairs the last search joined; null — no search yet, or the server does not say (the flag is off). */
+  const [joined, setJoined] = useState<number | null>(null);
   const count = state.kind === "ready" ? state.data.proposals.count : null;
   const oneWayCount = oneSided.state.kind === "ready" ? oneSided.state.data.list.count : null;
   const confirmedCount = confirmed.state.kind === "ready" ? confirmed.state.data.pairs.count : null;
@@ -103,7 +117,9 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const rescan = async () => {
     if (searching) return;
     setSearching(true);
-    await searchPairs(api);
+    setJoined(null);
+    const found = await searchPairs(api);
+    if (found.ok) setJoined(found.data.joined ?? null);
     setSearching(false);
     reloadBoth();
   };
@@ -146,6 +162,9 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
           onClick={() => void rescan()}
         />
       </div>
+      <p className="pairs-joined" role="status">
+        {joined === null ? null : t("pairs.rescan.joined", { count: joined })}
+      </p>
       {part === "confirmed" ? (
         <ConfirmedPart confirmed={confirmed} onChanged={reloadBoth} />
       ) : part === "oneWay" ? (
@@ -171,7 +190,14 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       ) : (
         <ul className="pairs-list">
           {state.data.proposals.items.map((p) => (
-            <li key={`${p.outflow.transactionId}:${p.inflow.transactionId}`}>
+            // A refund keeps its card while the purchases offered for it change (FR 31).
+            <li
+              key={
+                p.pairKind === "refund"
+                  ? p.inflow.transactionId
+                  : `${p.outflow.transactionId}:${p.inflow.transactionId}`
+              }
+            >
               <ProposalCard
                 proposal={p}
                 names={state.data.names}
@@ -201,14 +227,36 @@ function ProposalCard({
   const api = useAuthApi();
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null);
   const [failure, setFailure] = useState<ReturnType<typeof pairFailure> | null>(null);
+  /** FR 31: the purchases that fit this refund; none is chosen beforehand. */
+  const purchases = p.purchases;
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const chosen = purchases?.find((c) => c.transactionId === chosenId);
+  const waiting = purchases !== undefined && chosen === undefined;
+  // Before the choice «чому ці операції» says only what holds for every purchase of the list.
+  const evidence =
+    chosen?.evidence ??
+    (purchases
+      ? p.evidence.filter((e) =>
+          purchases.every((c) => c.evidence.some((x) => x.code === e.code && x.days === e.days)),
+        )
+      : p.evidence);
+  const confidence = chosen?.confidence ?? p.confidence;
+  const score = chosen?.score ?? p.score;
+  const word = purchases || score >= HIGH_SCORE ? CONFIDENCE_WORD[confidence] : undefined;
+  const badge = word ? t(word) : t(CONFIDENCE[confidence], { score });
   const run = async (kind: "confirm" | "dismiss") => {
     if (busy) return;
     setBusy(kind);
     setFailure(null);
-    const o = await (kind === "confirm" ? confirmPair(api, p) : dismissProposal(api, p));
+    const o = await (kind === "confirm"
+      ? confirmPair(api, chosen ? { ...p, outflow: chosen } : p)
+      : purchases
+        ? dismissPurchases(api, p)
+        : dismissProposal(api, p));
     setBusy(null);
-    if (o.ok) onDone();
-    else setFailure(pairFailure(o));
+    if (!o.ok) setFailure(pairFailure(o));
+    // A list's «Не пара» may have rejected some of its purchases before failing: the card is read again (FR 31).
+    if (o.ok || (kind === "dismiss" && purchases)) onDone();
   };
   const kind = t(KIND[p.pairKind]);
   const out = p.outflow.amount;
@@ -219,31 +267,48 @@ function ProposalCard({
     <article className="ws-card pairs-card" aria-label={`${kind}: ${out.currency} → ${inn.currency}`}>
       <header className="pairs-head">
         <h3 className="ws-text-heading-3">{kind}</h3>
-        <Badge
-          label={t(CONFIDENCE[p.confidence], { score: p.score })}
-          tone={p.confidence === "high" ? "positive" : "attention"}
-        />
-        {p.ambiguousWith.length > 0 ? (
+        <Badge label={badge} tone={confidence === "high" ? "positive" : "attention"} />
+        {!purchases && p.ambiguousWith.length > 0 ? (
           <Badge label={t("pairs.ambiguous", { count: p.ambiguousWith.length })} tone="neutral" />
         ) : null}
       </header>
-      <div className="pairs-sides">
-        <Side
-          side={p.outflow}
-          names={names}
-          label={SIDES[p.pairKind]?.[0]}
-          details={{ categories, name: SIDES[p.pairKind]?.[0] ?? DIRECTIONS[0] }}
-        />
-        <span className="pairs-arrow" aria-hidden="true">
-          →
-        </span>
-        <Side
-          side={p.inflow}
-          names={names}
-          label={SIDES[p.pairKind]?.[1]}
-          details={{ categories, name: SIDES[p.pairKind]?.[1] ?? DIRECTIONS[1] }}
-        />
-      </div>
+      {purchases ? (
+        <>
+          <div className="pairs-sides pairs-sides-single">
+            <Side
+              side={p.inflow}
+              names={names}
+              label={SIDES.refund?.[1]}
+              details={{ categories, name: "pairs.side.refund" }}
+            />
+          </div>
+          <PurchaseChoice
+            purchases={purchases}
+            names={names}
+            categories={categories}
+            chosenId={chosenId}
+            onChoose={setChosenId}
+          />
+        </>
+      ) : (
+        <div className="pairs-sides">
+          <Side
+            side={p.outflow}
+            names={names}
+            label={SIDES[p.pairKind]?.[0]}
+            details={{ categories, name: SIDES[p.pairKind]?.[0] ?? DIRECTIONS[0] }}
+          />
+          <span className="pairs-arrow" aria-hidden="true">
+            →
+          </span>
+          <Side
+            side={p.inflow}
+            names={names}
+            label={SIDES[p.pairKind]?.[1]}
+            details={{ categories, name: SIDES[p.pairKind]?.[1] ?? DIRECTIONS[1] }}
+          />
+        </div>
+      )}
       {p.pairKind === "refund" || p.pairKind === "hold" ? (
         <p className="pairs-fee">
           {t(p.pairKind === "refund" ? "pairs.refund.effect" : "pairs.hold.effect")}
@@ -276,7 +341,7 @@ function ProposalCard({
       <section aria-label={t("pairs.why")}>
         <p className="pairs-why ws-muted">{t("pairs.why")}</p>
         <ul className="pairs-evidence">
-          {p.evidence.map((e) => (
+          {evidence.map((e) => (
             <li key={e.code}>{t(EVIDENCE[e.code], { days: e.days ?? 0 })}</li>
           ))}
         </ul>
@@ -293,10 +358,84 @@ function ProposalCard({
           label={t("pairs.confirm")}
           variant="primary"
           loading={busy === "confirm"}
+          disabled={waiting}
+          disabledReason={waiting ? t("pairs.choice.first") : undefined}
           onClick={() => void run("confirm")}
         />
       </div>
     </article>
+  );
+}
+
+/** FR 31: the purchases that fit one refund, as a radio list; each says which operation it is and links to it. */
+function PurchaseChoice({
+  purchases,
+  names,
+  categories,
+  chosenId,
+  onChoose,
+}: {
+  purchases: readonly Purchase[];
+  names: ReadonlyMap<string, string>;
+  categories: ReadonlyMap<string, string>;
+  chosenId: string | null;
+  onChoose: (id: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const group = useId();
+  return (
+    <fieldset className="pair-candidates pairs-choices">
+      <legend>{t("pairs.choice.legend")}</legend>
+      {purchases.map((c) => {
+        const account = names.get(c.accountId) ?? "—";
+        const date = formatDate(locale, c.date);
+        const spoken = speakMoney(locale, c.amount.amount, c.amount.currency, { signed: true });
+        const description =
+          c.counterparty && c.description && !same(c.description, c.counterparty) ? c.description : null;
+        const category = c.categoryId ? categories.get(c.categoryId) : undefined;
+        return (
+          <div key={c.transactionId} className="pairs-choice">
+            <label className="pair-candidate">
+              <input
+                type="radio"
+                name={group}
+                checked={c.transactionId === chosenId}
+                onChange={() => onChoose(c.transactionId)}
+              />
+              <span className="pair-candidate-text">
+                <span className="ws-muted">
+                  {account} · {date}
+                </span>
+                <span className="pairs-side-name">
+                  {c.counterparty || c.description || t("accountCard.tx.noCounterparty")}
+                </span>
+                {description ? <span className="ws-muted">{description}</span> : null}
+                {category ? (
+                  <span>
+                    <Badge label={category} tone="neutral" />
+                  </span>
+                ) : null}
+              </span>
+              <span className="pair-candidate-amount ws-tabular" aria-label={spoken}>
+                {formatMoney(locale, c.amount.amount, c.amount.currency, { signed: true })}
+              </span>
+            </label>
+            <a
+              className="pairs-side-open"
+              href={hrefFor(transactionPath(c.transactionId))}
+              aria-label={t("pairs.side.openLabel", {
+                side: t("pairs.side.purchase"),
+                account,
+                date,
+                amount: spoken,
+              })}
+            >
+              {t("pairs.side.open")}
+            </a>
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -450,6 +589,7 @@ function ConfirmedCard({
     >
       <header className="pairs-head">
         <h3 className="ws-text-heading-3">{kind}</h3>
+        {p.joinedBySystem ? <Badge label={t("pairs.confirmed.bySystem")} tone="info" /> : null}
       </header>
       <div className="pairs-sides">
         <Side

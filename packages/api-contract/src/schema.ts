@@ -1519,7 +1519,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** «Подушка безпеки»: the space's average monthly expenses over the last 6 full months, without transfers (FR 10, AC 3) */
+        /** «Подушка безпеки»: the space's average monthly expenses over the latest 6 full months with data, without transfers (FR 10, AC 3) */
         get: operations["getGoalEmergencyAverage"];
         put?: never;
         post?: never;
@@ -3927,7 +3927,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** «Шукати пари знову»: the pairs are searched for again over every free transaction, and the one-sided transfers flagged; nothing is confirmed (IMP-03 FR 8, FR 14, FR 23) */
+        /** «Шукати пари знову»: the pairs are searched for again over every free transaction, the obvious ones confirmed by the system (behind its flag) and the one-sided transfers flagged (IMP-03 FR 8, FR 14, FR 23, FR 28) */
         post: operations["searchTransferPairs"];
         delete?: never;
         options?: never;
@@ -20990,6 +20990,7 @@ export interface operations {
                         currency: string;
                         from: string;
                         months: number;
+                        outdated: boolean;
                         to: string;
                         unavailableCount: number;
                     };
@@ -26454,6 +26455,7 @@ export interface operations {
                         };
                         followUp: {
                             cardPaymentTransfers: number;
+                            joinedPairs?: number;
                             pairingFailed: boolean;
                             transferProposals: {
                                 count: number;
@@ -31746,7 +31748,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
+                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.obvious-pairs" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
                     };
                 };
             };
@@ -45786,6 +45788,7 @@ export interface operations {
                                 /** Format: uuid */
                                 transactionId: string;
                             };
+                            joinedBySystem: boolean;
                             /** @enum {string} */
                             kind: "same-currency" | "cross-currency" | "refund" | "hold";
                             outflow: {
@@ -46086,6 +46089,29 @@ export interface operations {
                             };
                             /** @enum {string} */
                             pairKind: "transfer" | "exchange" | "refund" | "hold";
+                            purchases?: {
+                                /** Format: uuid */
+                                accountId: string;
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                categoryId: string | null;
+                                /** @enum {string} */
+                                confidence: "high" | "medium" | "low";
+                                counterparty: string | null;
+                                date: string;
+                                description: string | null;
+                                evidence: {
+                                    /** @enum {string} */
+                                    code: "exact-amount" | "amount-less-fee" | "rate-within-1" | "rate-within-3" | "same-day" | "days-apart" | "same-wallet-group" | "same-merchant" | "partial-refund" | "refund-30-days" | "refund-after-30-days" | "hold-amount-close" | "hold-amount-differs" | "hold-within-3-days" | "hold-within-10-days" | "hold-marker";
+                                    days: number | null;
+                                    points: number;
+                                }[];
+                                score: number;
+                                /** Format: uuid */
+                                transactionId: string;
+                            }[];
                             rate: {
                                 date: string;
                                 rate: string;
@@ -46196,6 +46222,7 @@ export interface operations {
                     "application/json": {
                         count: number;
                         flagged: number;
+                        joined?: number;
                         more: boolean;
                     };
                 };
