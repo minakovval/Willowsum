@@ -126,7 +126,7 @@ export interface Guess {
 }
 
 /** The currency of each account the batch's decisions make, as the apply takes it. Pure. */
-const currenciesMade = (reviews: readonly FileReview[], decisions: readonly Decided[]) =>
+export const currenciesMade = (reviews: readonly FileReview[], decisions: readonly Decided[]) =>
   new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
 
 /**
@@ -164,7 +164,7 @@ export function reviewRows(
   );
   const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
   const flipped = new Set(plan.flipped);
-  const found = refusedRows(events, review, plan, madeIn);
+  const found = [...refusedRows(events, review, plan, madeIn), ...undecidedIssues(events, plan, review)];
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
@@ -216,6 +216,29 @@ export function reviewRows(
       fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
     };
   });
+}
+
+/** `fileRows` takes no row of an account without a decision: each is judged by its own fields (its account lends a currency). */
+function undecidedIssues(
+  events: readonly StatementEvent[],
+  plan: FilePlan,
+  review: FileReview,
+): ReturnType<typeof fileRows>["issues"] {
+  const decided = new Set(plan.accounts?.map((a) => a.key));
+  const open = plan.accounts ? (review.checks.accounts?.accounts ?? []) : [];
+  return open
+    .filter((a) => !decided.has(a.key))
+    .flatMap((a) => {
+      const own = events.filter((e) => e.account === a.key);
+      const bare = new Set(
+        own.filter((e) => !(e.legs[0]?.currency ?? e.currency ?? e.currencyAbsent)).map((e) => e.row),
+      );
+      const part = { ...plan, accounts: [{ key: a.key, accountId: null }] };
+      const accountCurrency = a.currency ?? review.accountCurrency;
+      return fileRows(own, part, { ...review, accountCurrency }).issues.filter(
+        (i) => !(i.issue === "currency" && bare.has(i.row)),
+      );
+    });
 }
 
 /** A chosen reading that is not what the engine read for the row (its size: the sign is the row's own). */
