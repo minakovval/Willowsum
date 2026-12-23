@@ -133,7 +133,10 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   розширюваний, `points`, `days`), `ambiguousWith` (`transactionId` іншої сторони, `score`); `kind` — `same-currency` з `fee` (різниця, ≤ 0) або `cross-currency` з `rate` (довідковий: 1 одиниця
   валюти списання у валюті зарахування), `converted` і `difference` без округлення, `bankRate` (IMP-03 п. 21: зарахування ÷
   списання, 18 знаків) і `rateBand` (`within-1` / `within-3`, IMP-03 п. 4)), `count` (N «Пари · N»), `more` (пошук переглянув свої
-  `CANDIDATES_MAX` = 500 пар).
+  `CANDIDATES_MAX` = 500 пар). З прапорцем `transactions.obvious-pairs`
+  повернення, якому пасує кілька покупок, — одна пропозиція з `purchases` (IMP-03 п. 31: сторона, контрагент, опис,
+  категорія, `score`, `confidence`, `evidence`; за датою); «Підтвердити» і «Не пара» — тими самими маршрутами з обраним
+  `purchaseId`.
 - Маршрут `GET /v1/transactions/{transactionId}/transfer-candidates` (`listTransferCounterparts`, IMP-03 п. 24; дозвіл
   `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір — 404; той самий прапорець і ключ
   `transactions.transfers`): `transaction` (обрана, як сторона) і `items` — кандидати (`domain/counterparts.ts`:
@@ -154,7 +157,8 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   `feeCategoryId` — null: «Комісії банку»), новіші спочатку, до 200; `count`.
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
-  пропозиції заново → `{ count, more, flagged }`. Нічого не підтверджує (п. 8).
+  відкриті пропозиції всіх видів заново — ті самі, що й у `GET /v1/transfer-proposals` → `{ count, more, flagged, joined? }`
+  (`joined` — скільки очевидних пар поєднала система, лише з прапорцем `transactions.obvious-pairs`).
 - Маршрут `GET /v1/transfer-pairs/manual-sides` (`listManualPairSides`, IMP-03@import п. 24, AC24, хвиля 6 рядок 9;
   дозвіл `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір не видно; прапорець і ключ
   `transactions.transfers`): половини для пари вручну — `direction` (`outflow` / `inflow`, обов'язковий), фільтри `from`,

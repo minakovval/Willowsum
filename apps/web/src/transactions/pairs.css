@@ -16,6 +16,15 @@
   gap: var(--ws-space-3);
 }
 
+.pairs-joined {
+  margin: 0;
+}
+
+/* Empty it stays in the accessibility tree (a live region) and takes no row of the grid. */
+.pairs-joined:empty {
+  position: absolute;
+}
+
 .pairs-list {
   display: grid;
   gap: var(--ws-space-4);
@@ -235,4 +244,20 @@
 .pair-candidate input:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* FR 31: the purchases that fit one refund; the link of each stands under its label. */
+.pairs-choice {
+  min-width: 0;
+}
+
+/* A narrow window: the amount goes under the text, so a date is not broken over three lines. */
+@media (max-width: 40rem) {
+  .pairs-choice .pair-candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pairs-choice .pair-candidate-amount {
+    grid-column: 2;
+  }
 }
