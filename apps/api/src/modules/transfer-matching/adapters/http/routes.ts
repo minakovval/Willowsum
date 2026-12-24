@@ -317,7 +317,10 @@ export const listTransferProposalsRoute = defineRoute({
     // FR 32: «Підтвердити всі» takes every unambiguous proposal of the space, so they are counted past the list too.
     // The flags come from the same read: another candidate may be past the list's limit.
     const everything = more ? await proposalsOf(ctx, TOTAL_MAX) : opened;
-    const unambiguous = new Set(everything.items.filter(everything.unambiguous).map(idOfProposal));
+    // Past that read's own limit a competitor may be unread, so nothing is unambiguous (as FR 34: no part for the whole).
+    const unambiguous = new Set(
+      everything.more ? [] : everything.items.filter(everything.unambiguous).map(idOfProposal),
+    );
     const bare = items.map((p) =>
       capped
         ? {
