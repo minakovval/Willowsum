@@ -868,6 +868,8 @@ const RUPEES: Readonly<Record<string, readonly string[]>> = {
   "₹": ["INR"],
 };
 
+const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
+
 /** The currencies a word of a header may name; none — it names no currency. */
 function currenciesOf(word: string): readonly string[] {
   const key = word.toLowerCase().replace(/\.$/, "");
@@ -881,7 +883,7 @@ function currenciesOf(word: string): readonly string[] {
  * sum («Original Amount», «Tax Amount», «Total Amount», «Amount Available»).
  */
 function onlyAmount(header: string): { readonly named: readonly string[] } | null {
-  const words = header.split(/[\s()[\],/]+/).filter(Boolean);
+  const words = headerWords(header);
   const rest = normalizeHeaderCell(
     words.filter((w) => w.toLowerCase() !== "in" && currenciesOf(w).length === 0).join(" "),
   );
@@ -901,6 +903,9 @@ function otherCurrency(
 ): boolean {
   const replaced = from ? headerCurrency(from) : null;
   if (replaced !== null && !named.includes(replaced)) return true;
+  // «Amount (€)», «Сума (грн)»: a symbol or a short name says the currency as well as a code does.
+  const marked = headerWords(from ?? "").flatMap(currenciesOf);
+  if (marked.length > 0 && !marked.some((c) => named.includes(c))) return true;
   return facts.some((f, i) => {
     if (f.part || !(f.kind.kind === "currency" || f.codeLike)) return false;
     if (named.length === 0) return assigned.get(i) !== "currency";

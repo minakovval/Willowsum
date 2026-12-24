@@ -50,11 +50,12 @@ export function insteadOfZeros(
   return fitting.length === 1 ? fitting[0]! : null;
 }
 
-/** A row where the chosen column is zero and the other holds exactly the fee: that column is the amount with the fee. */
+/** A row with a fee where the other column is the chosen one and the fee together: it is the amount with the fee. */
 export function holdsFee(chosen: SumColumn, other: SumColumn, fee: SumColumn, read: Read): boolean {
+  const size = (cell: string) => new Decimal(read(cell) ?? "0").abs();
   return fee.cells.some((cell, row) => {
     const sum = other.cells[row] ?? "";
-    if (!holdsSum(cell, read) || !holdsSum(sum, read) || !isZero(chosen.cells[row] ?? "", read)) return false;
-    return new Decimal(read(sum)!).abs().eq(new Decimal(read(cell)!).abs());
+    if (!holdsSum(cell, read) || !holdsSum(sum, read)) return false;
+    return size(sum).eq(size(chosen.cells[row] ?? "").plus(size(cell)));
   });
 }

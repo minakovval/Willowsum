@@ -59,6 +59,24 @@ describe("IMP-02@PoC FR 4: a zero amount is not replaced by a sum of another kin
       ["0.00,USD,100.00", "0.00,USD,200.00", "-10.00,USD,-850.00"],
       "USD",
     ],
+    [
+      "a sum in another currency, both named by a symbol",
+      "Amount (€),Amount ($)",
+      ["0.00,100.00", "0.00,200.00", "-10.00,-11.00"],
+      null,
+    ],
+    [
+      "a bare amount beside one named by a symbol",
+      "Сума (₴),Сума операції",
+      ["0.00,100.00", "0.00,200.00", "-10.00,-11.00"],
+      null,
+    ],
+    [
+      "a sum with the fee on a row where the amount is not zero",
+      "Transaction Amount,Fee,Amount",
+      ["0.00,0.00,-20.00", "0.00,0.00,-30.00", "-10.00,1.00,-11.00"],
+      null,
+    ],
     ["a tax", "Amount,Tax Amount", ["0.00,5.00", "0.00,5.00", "-10.00,5.00"], null],
     ["what is available", "Amount,Amount Available", ["0.00,500.00", "0.00,500.00", "-10.00,490.00"], null],
     [
