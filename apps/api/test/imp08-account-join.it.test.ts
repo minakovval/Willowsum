@@ -321,6 +321,7 @@ const create = (fileId: string, name: string) =>
 interface Row {
   parts: { fileId: string }[];
   decision: string | null;
+  rowCount: number | null;
   period: { from: string; to: string } | null;
   suggestedBalance: { amount: string; date: string } | null;
   suggestedName: string | null;
@@ -403,6 +404,8 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(row!.parts.map((p) => p.fileId)).toEqual([jan, feb, mar]);
     expect(row).toMatchObject({
       decision: null,
+      // The files' rows summed (3 + 3 + 2), the border day that two files print counted in both.
+      rowCount: 8,
       period: { from: "2026-01-10", to: "2026-03-02" },
       suggestedBalance: { amount: "98.54", date: "2026-03-02" },
       suggestedName: "Приклад Банк EUR",
@@ -439,6 +442,22 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(cancelled.json().rollback.counts).toMatchObject({ rolledBack: 6, accountsRemoved: 1 });
     const after = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
     expect(after.json()).toMatchObject({ state: "closed" });
+  });
+
+  it("IMP-08@main-flows FR 6: each file's row of its own counts its operations from the recorded checks", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const decided = await decide(space, batchId, [
+      create(jan, "Перший"),
+      create(feb, "Другий"),
+      create(mar, "Третій"),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts[0]!.fileId, r.rowCount])).toEqual([
+      [mar, 2],
+      [jan, 3],
+      [feb, 3],
+    ]);
   });
 
   it("IMP-08@main-flows AC52: two copies of a one-day statement are one proven row; each operation is written once and the balance is right to the cent", async () => {
