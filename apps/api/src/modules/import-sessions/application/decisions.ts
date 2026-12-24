@@ -23,6 +23,7 @@ import {
 import {
   ADD_CURRENCIES_MAX,
   checkDecision,
+  DecisionRefused,
   historyOf,
   readiness,
   slotOf,
@@ -30,9 +31,9 @@ import {
   type DecisionInput,
   type FileReview,
   type Readiness,
-  DecisionRefused,
   type StoredDecision,
 } from "./review.ts";
+import { existingAccountOf, sameAsAccount, severalOf } from "./account-currency.ts";
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
@@ -422,6 +423,7 @@ export async function decide(
   inputs: readonly DecisionInput[],
   tails?: ReadonlyMap<string, AccountIbanTails>,
   currencies?: ReadonlyMap<string, string | null>,
+  wallets?: ReadonlyMap<string, readonly string[]>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -430,13 +432,21 @@ export async function decide(
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);
   const at = deps.now();
-  const decided = inputs.map((d, i): Decided => ({
-    slot: slotOf(d),
-    fileId: d.fileId,
-    decision: checkDecision(d, files, i, tails, bound),
-    decidedBy: actorId,
-    decidedAt: at,
-  }));
+  const stored = inputs.some((d) => d.kind === "account-currency" || d.kind === "file-account")
+    ? await tx.decisions(batchId)
+    : [];
+  const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
+  const decided = inputs.map((d, i): Decided => {
+    const decision = checkDecision(d, files, i, tails, bound, several);
+    if (decision.kind === "account-currency") {
+      // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
+      const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
+      const id = existingAccountOf(all, files.get(decision.fileId)!, decision.account);
+      const held = id === null ? undefined : wallets?.get(id);
+      if (held && !sameAsAccount(decision, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", i);
+    }
+    return { slot: slotOf(d), fileId: d.fileId, decision, decidedBy: actorId, decidedAt: at };
+  });
   // IMP-08@main-flows FR 21: the files' own decisions as they stand after this request.
   const own = inputs.some((d) => d.kind === "file-account" && d.account === OWN_ACCOUNT)
     ? await ownDecisionsAfter(tx, batchId, reviews, decided)

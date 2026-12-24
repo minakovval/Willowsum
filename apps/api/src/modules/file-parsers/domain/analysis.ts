@@ -1024,6 +1024,48 @@ const OPERATION_CURRENCY_WORDS: readonly string[] = [
   ...debited.PURCHASE_CURRENCY_WORDS,
   ...debited.OPERATION_PURCHASE_CURRENCY_WORDS,
 ];
+
+/** The header of a currency column that names the operation's currency, never the one the amount column is in. */
+export const namesOperationCurrency = (header: string): boolean =>
+  headerMatch(header, [...HEADER_WORDS["original-currency"], ...OPERATION_CURRENCY_WORDS]) !== null;
+
+/** The header of an amount column that names the operation's amount, never the one debited from the account. */
+export const namesOperationAmount = (header: string): boolean =>
+  headerMatch(header, [
+    ...HEADER_WORDS["original-amount"],
+    ...OPERATION_AMOUNT_WORDS,
+    ...debited.OPERATION_PURCHASE_AMOUNT_WORDS,
+    "сума операції",
+    "сумма операции",
+  ]) !== null;
+
+/** The header of an amount column that says nothing but the account's sum («Сума», «Kwota na rachunku»): any other word («Сума покупки») may name another one. */
+export const namesAccountAmount = (header: string): boolean =>
+  debited.isAccountSum(header) && !namesOperationAmount(header);
+
+/** A header that can name an amount of the row («Сума списання»): no balance, commission, cashback or code. */
+const namesRowAmount = (header: string): boolean =>
+  !notAmountHeader(header) &&
+  !/коміс|комисс/iu.test(header) &&
+  (["balance", "fee"] as const).every((r) => roleHeaderWord(header, r) === null) &&
+  ((["amount", "debit", "credit"] as const).some((r) => roleHeaderWord(header, r) !== null) ||
+    (["debit", "credit"] as const).some((r) => namesSide(header, r)) ||
+    debited.isAccountSum(header) ||
+    /списан|сплачен|оплачен|charged|billed|debited|paid|obciąż|kwota/iu.test(header));
+
+/**
+ * Whether a column may hold an amount of the row that nobody read: an ignored one (or a side beside an amount column)
+ * whose header names one, or a figure taken for a balance, a fee or a rate by its cells only, its header not saying so.
+ */
+export function mayHoldUnreadAmount(c: ColumnAnalysis, besideAmount: boolean): boolean {
+  const role = c.role.chosen.value;
+  if (c.header === null) return false;
+  if (role === "ignore") return namesRowAmount(c.header);
+  if (role === "debit" || role === "credit") return besideAmount;
+  if (role !== "balance" && role !== "fee" && role !== "exchange-rate") return false;
+  return roleHeaderWord(c.header, role) === null && !namesOperationAmount(c.header);
+}
+
 const FOREIGN_WORDS: readonly string[] = [
   ...HEADER_WORDS["original-amount"],
   "amount foreign currency",

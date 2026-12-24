@@ -26,6 +26,8 @@ export interface AccountToCreate {
    * multi-currency, one wallet each. Filled by the apply from the rows it is about to write; empty — one currency.
    */
   readonly otherCurrencies: readonly string[];
+  /** IMP-08@main-flows FR 7: the person said the account is in several currencies. */
+  readonly several?: true;
 }
 
 /** The last 4 characters of a masked number («…4417», «••4417»); null — it does not end in 4 of them. */
@@ -57,13 +59,17 @@ export function accountsToCreate(
     for (const key of keys) {
       const d = at.get(`file-account:${id}:${key}`);
       if (d?.kind !== "file-account" || d.action !== "create" || !d.name || !d.currency) continue;
+      // IMP-08@main-flows FR 7: the person's choice of the account's currency wins over the decision's.
+      const choice = at.get(`account-currency:${id}:${key}`);
+      const chosen = choice?.kind === "account-currency" ? choice : null;
       out.push({
         fileId: id,
         key,
         accountId: createdAccountId(f.batchId, id, key),
         name: d.name,
         bank: f.checks.detected?.bank ?? null,
-        currency: d.currency,
+        currency: chosen?.currency ?? d.currency,
+        ...(chosen?.multiCurrency ? { several: true as const } : {}),
         // The detected number is the file's one account's (a file with several names none).
         number: found ? null : last4Of(f.checks.detected?.mask),
         otherCurrencies: [],

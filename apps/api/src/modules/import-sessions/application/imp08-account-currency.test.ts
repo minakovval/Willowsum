@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest";
+import {
+  isolatedStatementParser,
+  type StatementAnalysis,
+  type StatementEvent,
+} from "../../file-parsers/index.ts";
+import { eventsInAccountCurrency, existingAccountOf, reviewUnderChoice } from "./account-currency.ts";
+import type { Decided, DecisionInput, FileReview } from "./review.ts";
+
+/** IMP-08@main-flows FR 7: the pure rule every reader of a file takes its rows through. Invented rows. */
+const event = (over: Record<string, unknown> = {}): StatementEvent =>
+  ({
+    row: 2,
+    date: "2026-03-17",
+    currency: "EUR",
+    legs: [{ amount: "-210.00", currency: "EUR" }],
+    fee: null,
+    original: null,
+    flags: [],
+    account: null,
+    ...over,
+  }) as unknown as StatementEvent;
+
+const analysis = (headers: Record<string, string>) =>
+  ({
+    columns: Object.entries(headers).map(([role, header]) => ({ header, role: { chosen: { value: role } } })),
+  }) as unknown as StatementAnalysis;
+const PLAIN = analysis({ amount: "Сума", currency: "Валюта" });
+
+const review = (over: Partial<FileReview> = {}) =>
+  ({ batchFileId: "f", accountId: null, accountCurrency: null, checks: {}, ...over }) as FileReview;
+
+const decided = (decision: DecisionInput): Decided => ({
+  slot:
+    decision.kind === "account-currency" || decision.kind === "file-account"
+      ? `${decision.kind}:${decision.fileId}:${decision.account}`
+      : decision.kind,
+  fileId: "f",
+  decision: decision as Decided["decision"],
+  decidedBy: "u",
+  decidedAt: new Date(0),
+});
+const choice = (currency: string | null, multiCurrency = false, account = "own") =>
+  decided({ kind: "account-currency", fileId: "f", account, currency, multiCurrency });
+
+const read = (events: StatementEvent[], decisions: Decided[], table = PLAIN) =>
+  eventsInAccountCurrency(events, review(), decisions, table).map((e) => [
+    e.currency,
+    e.legs[0]!.currency,
+    e.legs[0]!.amount,
+  ]);
+const asked = [null, null, "-210.00"];
+const inUah = ["UAH", "UAH", "-210.00"];
+
+describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
+  it("IMP-08@main-flows AC47: a row with no amount in the chosen currency is asked, never relabelled", () => {
+    expect(read([event()], [choice("UAH")])).toEqual([asked]);
+  });
+
+  it("IMP-08@main-flows AC47: an amount column headed with the chosen code is in it; headed with another it is not", () => {
+    const uah = analysis({ amount: "Сума (UAH)", currency: "Валюта" });
+    expect(read([event()], [choice("UAH")], uah)).toEqual([inUah]);
+    expect(read([event({ currency: null })], [choice("EUR")], uah)).toEqual([asked]);
+  });
+
+  it("IMP-08@main-flows AC47: beside the operation's currency column the amounts are the account's, whatever codes the rows name", () => {
+    const card = analysis({ amount: "Сума", currency: "Валюта операції" });
+    const usd = event({ currency: "USD", legs: [{ amount: "-210.00", currency: "USD" }] });
+    expect(read([event(), usd], [choice("UAH")], card)).toEqual([inUah, inUah]);
+  });
+
+  it("IMP-08@main-flows AC47: the debited amount beside the purchase is taken only when the account was read in one currency", () => {
+    const bought = event({ original: { amount: "-5.00", currency: "EUR" } });
+    expect(read([bought], [choice("UAH")])).toEqual([inUah]);
+    const other = event({ currency: "GBP", legs: [{ amount: "-210.00", currency: "GBP" }] });
+    expect(read([bought, other], [choice("UAH")])).toEqual([asked, asked]);
+  });
+
+  it("IMP-08@main-flows AC47: an amount the file itself puts in another currency than the purchase is asked, never relabelled", () => {
+    const with_ = (amount: string, currency: string | null) => event({ original: { amount, currency } });
+    // «-210.00 EUR» beside a purchase in the chosen currency, or in a third one: the amount is in EUR.
+    expect(read([with_("-9000.00", "UAH")], [choice("UAH")])).toEqual([asked]);
+    expect(read([with_("-230.00", "USD")], [choice("UAH")])).toEqual([asked]);
+    // The amount equals the purchase in EUR: it is that purchase, not a debit in UAH.
+    expect(read([with_("-210.00", "EUR")], [choice("UAH")])).toEqual([asked]);
+    expect(read([with_("210.00", null)], [choice("UAH")])).toEqual([asked]);
+    // It equals the purchase in the chosen currency; or the purchase's own currency is the one that was read.
+    expect(read([with_("-210.00", "UAH")], [choice("UAH")])).toEqual([inUah]);
+    expect(read([with_("-5.00", "EUR")], [choice("UAH")])).toEqual([inUah]);
+    // A file that names no currency for the amount takes the choice, unless the purchase in it is another amount.
+    const silent = (amount: string, currency: string) =>
+      event({
+        currency: null,
+        legs: [{ amount: "-210.00", currency: null }],
+        original: { amount, currency },
+      });
+    expect(read([silent("-5.00", "USD")], [choice("UAH")])).toEqual([inUah]);
+    expect(read([silent("-5.00", "UAH")], [choice("UAH")])).toEqual([asked]);
+  });
+
+  it("IMP-08@main-flows AC47: «у кількох валютах» keeps each row's own and never lends one", () => {
+    expect(read([event(), event({ currency: null })], [choice(null, true)])).toEqual([
+      ["EUR", "EUR", "-210.00"],
+      asked,
+    ]);
+  });
+
+  it("IMP-08@main-flows AC49: rows of an existing account are left as read", () => {
+    const taken = decided({
+      kind: "file-account",
+      fileId: "f",
+      account: "own",
+      action: "existing",
+      accountId: "AB",
+    });
+    expect(read([event()], [taken, choice("UAH")])).toEqual([["EUR", "EUR", "-210.00"]]);
+    expect(existingAccountOf([taken.decision], review(), "own")).toBe("ab");
+    expect(existingAccountOf([], review({ accountId: "CD" }), "own")).toBe("cd");
+    expect(reviewUnderChoice(review({ accountId: "cd", accountCurrency: "EUR" }), [choice("UAH")])).toEqual(
+      review({ accountId: "cd", accountCurrency: "EUR" }),
+    );
+  });
+
+  it("IMP-08@main-flows FR 7, FR 21: a file put into another is read under the target file's choice, not its own", () => {
+    const into = decided({
+      kind: "file-account",
+      fileId: "f",
+      account: "own",
+      action: "merge",
+      intoFile: "g",
+    });
+    const target = (currency: string | null, multiCurrency = false) =>
+      decided({ kind: "account-currency", fileId: "g", account: "own", currency, multiCurrency });
+    const silent = event({ currency: null, legs: [{ amount: "-210.00", currency: null }] });
+    expect(read([silent], [into, choice("EUR"), target("UAH")])).toEqual([inUah]);
+    expect(read([event()], [into, choice("EUR"), target("UAH")])).toEqual([asked]);
+    expect(read([event(), silent], [into, target(null, true)])).toEqual([["EUR", "EUR", "-210.00"], asked]);
+    // Nothing chosen on the target: as read; its own stored choice waits until the files are taken apart.
+    expect(read([event()], [into, choice("UAH")])).toEqual([["EUR", "EUR", "-210.00"]]);
+    expect(reviewUnderChoice(review({ accountCurrency: "EUR" }), [into, target("UAH")]).accountCurrency).toBe(
+      "UAH",
+    );
+    expect(reviewUnderChoice(review({ accountCurrency: "EUR" }), [into, choice("UAH")]).accountCurrency).toBe(
+      "EUR",
+    );
+  });
+
+  it("IMP-08@main-flows AC47: an account added to another follows the other's choice", () => {
+    const merged = decided({
+      kind: "file-account",
+      fileId: "f",
+      account: "a1",
+      action: "merge",
+      into: "a0",
+    });
+    expect(read([event({ account: "a1", currency: null })], [merged, choice("EUR", false, "a0")])).toEqual([
+      ["EUR", "EUR", "-210.00"],
+    ]);
+  });
+});
+
+/** IMP-08@main-flows FR 7, AC46, AC47: whole files read by the real engine, the choice is UAH. Invented rows. */
+const readFile = async (headers: string, row: string) => {
+  const lines = [`Date;Description;${headers}`, `17.03.2026;Kawa Test;${row}`, `18.03.2026;Pub Test;${row}`];
+  const p = await isolatedStatementParser().parse(new TextEncoder().encode(lines.join("\n") + "\n"), {}, {});
+  const review = { batchFileId: "f", accountId: null, checks: p.checks } as unknown as FileReview;
+  const choice: Decided = {
+    slot: "account-currency:f:own",
+    fileId: "f",
+    decision: {
+      kind: "account-currency",
+      fileId: "f",
+      account: "own",
+      currency: "UAH",
+      multiCurrency: false,
+    },
+    decidedBy: "u",
+    decidedAt: new Date(0),
+  };
+  const [event] = eventsInAccountCurrency(p.events.events, review, [choice], p.analysis);
+  return { amount: event!.legs[0]?.amount, currency: event!.currency };
+};
+
+describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () => {
+  it.each([
+    ["Kwota operacji;Waluta operacji", "-48.00;EUR"],
+    ["Kwota operacji;Waluta operacji;Saldo", "-48.00;EUR;900.00"],
+    ["Importe operación;Divisa origen", "-48.00;EUR"],
+    ["Purchase amount;Transaction currency", "-48.00;EUR"],
+    ["Сума покупки;Валюта операції", "-48.00;EUR"],
+    ["EUR Amount;Transaction currency", "-48.00;EUR"],
+    ["Amount (EUR);Валюта", "-48.00;USD"],
+    ["Сума (EUR);Валюта операції", "-48.00;UAH"],
+    ["Сума;Валюта операції;Сума в гривні", "-48.00;EUR;-2236.80"],
+    ["Сума;Валюта операції;Amount (UAH)", "-48.00;EUR;-2236.80"],
+    ["Amount;Transaction currency;Billed amount", "-48.00;EUR;-2236.80"],
+    ["Importe;Divisa origen;Importe en la cuenta", "-48.00;EUR;-2236.80"],
+    ["Сума;Валюта операції;Залишок;Списано", "-48.00;EUR;900.00;-2236.80"],
+    ["Сума;Валюта операції;Комісія;Курс;Залишок;Списано", "-48.00;EUR;0.00;46.60;900.00;-2236.80"],
+  ])("IMP-08@main-flows AC47: «%s» — the purchase is a question, never 48 UAH", async (headers, row) => {
+    expect(await readFile(headers, row)).toEqual({ amount: "-48.00", currency: null });
+  });
+
+  it.each([
+    ["Сума;Валюта операції", "-2236.80;EUR"],
+    ["Сума (UAH);Валюта операції", "-2236.80;EUR"],
+    ["UAH amount;Transaction currency", "-2236.80;EUR"],
+    ["Kwota;Waluta operacji;Saldo", "-2236.80;EUR;900.00"],
+    ["Сума в валюті картки;Валюта операції", "-2236.80;EUR"],
+    ["Сума;Валюта операції;Комісія;Курс;Залишок", "-2236.80;EUR;0.00;46.60;900.00"],
+    ["Сума;Валюта операції;MCC;Кешбек", "-2236.80;EUR;5411;1.20"],
+    ["Kwota operacji;Waluta operacji;Kwota na rachunku", "-48.00;EUR;-2236.80"],
+    ["Kwota operacji;Waluta operacji;Billed amount", "-48.00;EUR;-2236.80"],
+  ])("IMP-08@main-flows AC46: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
+    expect(await readFile(headers, row)).toEqual({ amount: "-2236.80", currency: "UAH" });
+  });
+});
