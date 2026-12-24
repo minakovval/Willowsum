@@ -91,7 +91,7 @@ test("ACC-POC-03: the counters of «Перевірка розпізнаванн�
     // G16: the step shows only questions; all the file's rows are read (the count in the summary) and none is
     // rejected (no question about rows with an error for the summary rows).
     await expect(world.page.getByText(new RegExp(`Усі ${transactions}\\s+рядк`))).toBeVisible();
-    await expect(world.page.getByRole("radio", { name: "Пропустити ці рядки" })).toHaveCount(0);
+    await expect(world.page.getByRole("button", { name: "Пропустити ці рядки" })).toHaveCount(0);
     await expect(world.page.getByText("Підсумки не збігаються")).toHaveCount(0);
   } finally {
     await world.close();

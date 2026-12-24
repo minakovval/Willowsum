@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   formatDate,
   formatMoney,
@@ -38,6 +38,7 @@ import {
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 import { ErrorRows } from "./errorRows.tsx";
+import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -85,6 +86,21 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   // IMP-18@main-flows FR 3: the pairs the apply sent back (409 `new-pair`); their file's comparison opens at once.
   const [fresh] = useState(() => peekNewPairs(batchId));
   const [compare, setCompare] = useState<string | null>(() => fresh[0]?.fileId ?? null);
+  const leaveOut = useRef<LeaveOutHandle>(null);
+  const [leftOut, setLeftOut] = useState<ReadonlyMap<string, number>>(new Map());
+  // A file with no account of its own: only the rows that do not wait for the account's currency may be skipped.
+  const only = useMemo(
+    () =>
+      view.kind === "ready"
+        ? new Map(
+            [...view.unbound.keys()].flatMap((id) => {
+              const d = view.data.get(id);
+              return d ? [[id, new Set(d.errorRows.map((r) => r.row))] as const] : [];
+            }),
+          )
+        : new Map<string, ReadonlySet<number>>(),
+    [view],
+  );
   // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
   const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
   const [opened, setOpened] = useState(0);
@@ -164,6 +180,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const nameOf = (fileId: string) => view.files.find((f) => f.fileId === fileId)?.name ?? "";
   const open1 = questions.filter((q) => q.blocking);
   const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
+  // A skipped question is answered: the heading counts what still needs the person.
+  const asking = questions.filter((q) => !(q.kind === "errors" && q.excluded));
   const errorRows = questions.reduce((n, q) => n + (q.kind === "errors" && !q.excluded ? q.rows : 0), 0);
   const refusal = view.readiness.refusals[0];
   const reason = refusal
@@ -199,7 +217,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         aria-labelledby={`${q.id}-h`}
         data-blocking={q.blocking || undefined}
       >
-        <h3 id={`${q.id}-h`}>{title}</h3>
+        <h3 id={`${q.id}-h`} tabIndex={-1}>
+          {title}
+        </h3>
         <p className="imp-q-text">{text}</p>
         {body}
         <div className="imp-q-foot">
@@ -358,37 +378,38 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               ? t("importQ.errors.titleReason", { rows: count, reason: t(`importQ.errors.reason.${one}`) })
               : t("importQ.errors.title", { rows: count }),
           q.excluded ? t("importQ.errors.textDone") : t("importQ.errors.text"),
+          q.excluded ? null : (
+            <>
+              {q.reasons.length > 1 ? (
+                <ul className="imp-q-reasons">
+                  {q.reasons.map((r) => (
+                    <li key={r.reason}>
+                      {t("importQ.errors.reasonCount", {
+                        reason: t(`importQ.errors.reason.${r.reason}`),
+                        rows: rowsText(t, locale, r.count),
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <ErrorRows key={q.fileId} batchId={batchId} fileId={q.fileId} file={file} rows={q.errors} />
+            </>
+          ),
+          // IMP-01@PoC FR 11: one action, so a button, not a choice. Nothing is written here: the confirmation of this
+          // file's rows opens. The error file has no button before the apply: there is none yet.
+          // In the footer, beside «Відкрити файл»: the body is a grid and would stretch a lone button over the card.
           <>
             {q.excluded ? null : (
-              <>
-                {q.reasons.length > 1 ? (
-                  <ul className="imp-q-reasons">
-                    {q.reasons.map((r) => (
-                      <li key={r.reason}>
-                        {t("importQ.errors.reasonCount", {
-                          reason: t(`importQ.errors.reason.${r.reason}`),
-                          rows: rowsText(t, locale, r.count),
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                <ErrorRows key={q.fileId} batchId={batchId} fileId={q.fileId} file={file} rows={q.errors} />
-              </>
+              <Button label={t("importQ.errors.skip")} onClick={() => leaveOut.current?.skip(q.fileId)} />
             )}
-            {group(
-              t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
-              q.excluded ? "skip" : null,
-              [{ value: "skip", label: t("importQ.errors.skip"), system: true }],
-              () => void step.skipErrors(q.fileId),
-            )}
+            {leftOut.get(q.fileId) ? (
+              <Button
+                variant="quiet"
+                label={t("importReview.leaveOut.undo", { rows: rowsText(t, locale, leftOut.get(q.fileId)!) })}
+                onClick={() => leaveOut.current?.restore(q.fileId)}
+              />
+            ) : null}
           </>,
-          <Button
-            key="dl"
-            label={t("importQ.errors.download", { rows: rowsText(t, locale, q.rows) })}
-            disabled
-            disabledReason={t("importQ.errors.downloadWaits")}
-          />,
         );
       }
       case "checksum":
@@ -473,19 +494,27 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   return (
     <div className="imp" aria-busy={step.deciding || undefined}>
       {head}
-      {questions.length > 0 || !blocked ? (
+      {asking.length > 0 || !blocked ? (
         <h2 className="imp-q-title">
-          {questions.length > 0
-            ? t("importQ.title", { questions: questionsText(t, locale, questions.length) })
+          {asking.length > 0
+            ? t("importQ.title", { questions: questionsText(t, locale, asking.length) })
             : t("importQ.none.title")}
         </h2>
       ) : null}
       {/* Rows of accounts not decided yet are not all checked, and of a file with no currency column none are: no count
           of rows «without a doubt» then. */}
-      {noAccounts || step.clear === 0 || (questions.length === 0 && blocked) ? null : (
+      {noAccounts || step.clear === 0 || (asking.length === 0 && (questions.length > 0 || blocked)) ? null : (
         <p className="imp-note">
-          {questions.length > 0
-            ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
+          {asking.length > 0
+            ? // «Можна застосувати й так» only when «Застосувати» below really is available.
+              t(
+                reason === null && !questions.some((q) => q.kind === "errors")
+                  ? "importQ.summary"
+                  : "importQ.summary.held",
+                {
+                  rows: rowsText(t, locale, step.clear),
+                },
+              )
             : // «Можна застосовувати» only when «Застосувати» below really is available.
               t(reason === null ? "importQ.none.text" : "importQ.none.read", {
                 rows: rowsText(t, locale, step.clear),
@@ -570,6 +599,17 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
+      {/* IMP-01@PoC FR 11: the rows with an error of all the files left out in one confirmed action. */}
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={new Map(view.files.map((f) => [f.fileId, f.name]))}
+        round={step.round}
+        onChanged={step.refresh}
+        ref={leaveOut}
+        inCards
+        onCounted={setLeftOut}
+        only={only}
+      />
       <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
         <div className="imp-q-list">
           {questions.map((q) => (

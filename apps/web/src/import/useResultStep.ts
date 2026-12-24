@@ -38,6 +38,8 @@ export type ResultView =
       readonly kind: "refused";
       readonly failure: Failure;
       readonly rows: readonly RefusedRow[];
+      /** All the rows the apply could not write; `rows` names at most 20 of them. */
+      readonly refusedRows: number;
       readonly names: ReadonlyMap<string, string>;
     }
   /** IMP-18@main-flows FR 3: the apply came back with 409 `new-pair` — nothing is written; the rows wait on «Перевірка». */
@@ -123,6 +125,7 @@ async function refusal(api: Api, o: Failed, batch: BatchDetail): Promise<ResultV
       kind: "refused",
       failure,
       rows: refusedRows(p.errors),
+      refusedRows: p.refusedRows ?? p.errors?.length ?? 0,
       names: new Map(batch.fileList.map((f) => [f.id, f.fileName])),
     };
   const pairs = p?.code === "BATCH_STATE_CONFLICT" ? newPairRows(p.errors) : [];
