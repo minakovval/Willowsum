@@ -122,6 +122,8 @@ const NOT_READ: Reading = {
   covers: [],
   outcome: "none",
   balance: "no-balances",
+  knownFormat: null,
+  profileFirst: null,
 };
 
 export function todayEngine(
@@ -130,6 +132,7 @@ export function todayEngine(
 ): Engine {
   let checked: Promise<unknown> | undefined;
   return {
+    name: "today",
     async read(bytes, input) {
       // A broken check worker answers CORRUPTED for every file: a plain CSV it must take stops the measure instead.
       await (checked ??= inspector.inspect(new TextEncoder().encode("a,b\n1,2\n")));
@@ -188,6 +191,9 @@ export function todayEngine(
         unproven: unprovenOf(fileMarks),
         outcome: outcomeOf(fileMarks, rowMarks),
         balance: balanceOf(checks.controls),
+        // Today's engine names no format and offers no ordered readings.
+        knownFormat: null,
+        profileFirst: null,
         operations: events.map((e, i) => ({
           date: e.date,
           amount: e.legs[0]?.amount ?? null,

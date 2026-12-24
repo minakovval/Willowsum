@@ -2,6 +2,7 @@
  * The change gate (ENG-12@engine FR 4, FR 5): the report against the committed baseline. Per-file entries only for the
  * named groups, totals for the rest, so a red check never names a file of a hidden group.
  */
+import type { Rates } from "./limits.ts";
 import { NAMED_GROUPS, type Group } from "./marks.ts";
 import type { Counts, Ending, RunReport } from "./run.ts";
 
@@ -29,6 +30,8 @@ export interface Baseline {
   readonly totals: Readonly<Partial<Record<Group, GroupEntry>>>;
   /** Damaged files that got «Перевірено», per kind of damage. */
   readonly damaged: Counts;
+  /** The rates of FR 10, which must not fall (`engine-gate.ts`). */
+  readonly rates: Rates;
 }
 
 export interface Verdict {
@@ -73,6 +76,7 @@ export function baselineOf(report: RunReport): Baseline {
         ]),
     ),
     damaged: Object.fromEntries(Object.entries(report.damaged).map(([kind, d]) => [kind, d.verified])),
+    rates: report.rates,
   };
 }
 
