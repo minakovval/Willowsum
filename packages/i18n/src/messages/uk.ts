@@ -4959,7 +4959,8 @@ export const uk = {
   "importResult.rolledBack.restored": "Повернуто злитих транзакцій: {count}",
   "importResult.loading": "Завантажуємо результат…",
   "importResult.applying.title": "Застосовуємо партію…",
-  "importResult.applying.text": "Записуємо транзакції в облік. Це може тривати кілька секунд.",
+  "importResult.applying.progress": "Записуємо транзакції",
+  "importResult.applying.mayClose": "Можна закрити вікно, запис триватиме.",
   "importResult.ready.title": "Застосувати партію?",
   "importResult.ready.text":
     "Партію перевірено, але ще не застосовано. Поки ви її не застосуєте, до обліку нічого не записується.",

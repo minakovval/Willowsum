@@ -4999,7 +4999,8 @@ export const en: Messages = {
   "importResult.rolledBack.restored": "Merged transactions restored: {count}",
   "importResult.loading": "Loading the result…",
   "importResult.applying.title": "Applying the batch…",
-  "importResult.applying.text": "Writing the transactions to your accounts. This may take a few seconds.",
+  "importResult.applying.progress": "Writing the transactions",
+  "importResult.applying.mayClose": "You can close the window, the writing goes on.",
   "importResult.ready.title": "Apply the batch?",
   "importResult.ready.text":
     "The batch is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",

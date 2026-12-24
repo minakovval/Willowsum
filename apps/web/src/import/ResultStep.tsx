@@ -8,6 +8,7 @@ import {
   Icon,
   Skeleton,
   Stepper,
+  Progress,
   WizardBarFrame,
 } from "@willowsum/ui";
 import type { IconName, StepperStep } from "@willowsum/ui";
@@ -111,10 +112,16 @@ export function ResultStep({ batchId }: { batchId: string }) {
       return shell(
         <>
           {title(t("importResult.applying.title"))}
+          {/* The server gives no number of rows to write and no progress: an empty track that claims no share. */}
+          <Progress
+            label={t("importResult.applying.progress")}
+            text={t("importResult.applying.progress")}
+            state="counting"
+            layout="stacked"
+          />
           <p role="status" className="imp-intro">
-            {t("importResult.applying.text")}
+            {view.sent ? t("importResult.applying.mayClose") : ""}
           </p>
-          <Skeleton variant="row" lines={4} />
         </>,
         true,
       );
