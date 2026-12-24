@@ -186,6 +186,45 @@ describe("record classes", () => {
     expect(classes(kept)).toEqual(["header", "operation", "header"]);
   });
 
+  it("ENG-07@engine FR 7: a would-be header with date and amount but an unreadable balance needs a person", () => {
+    const records = [
+      HEADER,
+      row("2026-03-01", "Shop", "-10", "90"),
+      row("2026-03-02", "Cafe", "-5", "85 CR"),
+      row("2026-03-03", "Bar", "-5", "80"),
+    ];
+    const ledger = buildLedger(records, layout(records, { headerRecords: new Set([0, 2]) }));
+    expect(ledger.records[2]).toMatchObject({ class: "unrecognised", reason: "balance-unreadable" });
+  });
+
+  it("ENG-07@engine FR 7: the chain finds a would-be header newest first, in the first row and after a total", () => {
+    const newestFirst = [
+      HEADER,
+      row("2026-03-03", "Bar", "-5", "80"),
+      row("02/03", "Cafe", "-5", "85"),
+      row("2026-03-01", "Shop", "-10", "90"),
+    ];
+    const firstRow = [HEADER, row("02/03", "Cafe", "-5", "85"), row("2026-03-03", "Bar", "-5", "80")];
+    const afterTotal = [
+      HEADER,
+      row("2026-03-01", "Shop", "-10", "90"),
+      row("", "Total", "-10"),
+      row("02/03", "Cafe", "-5", "85"),
+    ];
+    const cases: [string[][], number, number[]][] = [
+      [newestFirst, 2, []],
+      [firstRow, 1, []],
+      [afterTotal, 3, [2]],
+    ];
+    for (const [records, index, totals] of cases) {
+      const ledger = buildLedger(
+        records,
+        layout(records, { headerRecords: new Set([0, index]), totalRecords: new Set(totals) }),
+      );
+      expect(ledger.records[index]).toMatchObject({ class: "unrecognised", reason: "date-unreadable" });
+    }
+  });
+
   it("ENG-07@engine AC10: 10 operations, two of them on two records, and a header are 13 records", () => {
     const body = Array.from({ length: 10 }, (_, i) => row("2026-03-01", `Op ${i}`, "-1"));
     body.splice(7, 0, row("", "more", ""));

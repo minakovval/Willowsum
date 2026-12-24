@@ -68,13 +68,18 @@ export const MIN_UNDATED_RECORDS_FOR_DATE_ABOVE = 2;
 /** ENG-07 FR 11: a non-empty file with neither an operation nor a balance is not a successful import. */
 export class NothingToImportError extends DomainError {
   readonly reason: "table-records-unrecognised" | "no-operation-records";
-  /** The full account of the file, for the report. */
-  readonly ledger: RecordLedger;
+  /** Private: it holds cell texts, which a logged or serialised error must not print. */
+  readonly #ledger: RecordLedger;
 
   constructor(ledger: RecordLedger) {
     super("NOTHING_TO_IMPORT", "The file has no operation and no balance");
-    this.ledger = ledger;
+    this.#ledger = ledger;
     this.reason = ledger.counts.unrecognised > 0 ? "table-records-unrecognised" : "no-operation-records";
+  }
+
+  /** The full account of the file, for the report. */
+  get ledger(): RecordLedger {
+    return this.#ledger;
   }
 }
 
@@ -181,25 +186,40 @@ function classifyRow(
   return plain("unrecognised", "no-amount");
 }
 
+/** The newer row carries the balance chain on from the older one: previous balance + amount = balance, exactly. */
+const continuesChain = (older: Row, newer: Row): boolean =>
+  older.balance !== null &&
+  newer.amount !== null &&
+  newer.balance !== null &&
+  older.balance.plus(newer.amount).equals(newer.balance);
+
 /**
- * The header lines that are table records after all (ENG-07 FR 7): they read as date and amount, or carry the balance
- * chain on (previous balance + amount = balance, exactly).
+ * The header lines that are table records after all (ENG-07 FR 7): they have a readable date, are pending with an
+ * amount, or stand in the balance chain with the nearest row above or below. The file may run oldest or newest first, so
+ * both ways count. What cannot be read in such a line does not keep it a header: `classifyRow` makes it unrecognised,
+ * which a person sees.
  */
 function misreadHeaders(rows: readonly (Row | null)[], layout: TableLayout): ReadonlySet<number> {
   const misread = new Set<number>();
-  let balanceAbove: Decimal | null = null;
-  rows.forEach((row, index) => {
-    if (row === null) return;
-    if (layout.headerRecords.has(index)) {
-      if (row.amount === null) return;
-      const chained =
-        balanceAbove !== null && row.balance !== null && balanceAbove.plus(row.amount).equals(row.balance);
-      if (!chained && (row.date === null || row.fault !== null)) return;
-      misread.add(index);
+  const pass = (indexes: Iterable<number>): void => {
+    let neighbour: Row | null = null;
+    for (const index of indexes) {
+      const row = rows[index] ?? null;
+      if (row === null) continue;
+      if (layout.headerRecords.has(index)) {
+        const chained =
+          neighbour !== null && (continuesChain(neighbour, row) || continuesChain(row, neighbour));
+        const pending = row.pending && row.amount !== null && row.fault === null;
+        if (!chained && !pending && row.date === null) continue;
+        misread.add(index);
+      }
+      // Neither a line of text alone nor a total parts a row from the balance next to it.
+      if (layout.totalRecords.has(index)) continue;
+      if (row.date !== null || row.amount !== null || row.balance !== null) neighbour = row;
     }
-    // A line of text alone does not part a row from the balance above it.
-    if (row.date !== null || row.amount !== null || row.balance !== null) balanceAbove = row.balance;
-  });
+  };
+  pass(rows.keys());
+  pass([...rows.keys()].reverse());
   return misread;
 }
 

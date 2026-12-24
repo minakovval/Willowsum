@@ -17,7 +17,10 @@ export interface StateFact {
 }
 
 export interface TableLayout {
-  /** Records that are header lines, repeated ones included. */
+  /**
+   * Records that are header lines, repeated ones included. A record with another number of cells than the table does not
+   * belong here unless it is surely a title: nothing is read from it, so the ledger cannot tell it from a lost row.
+   */
   readonly headerRecords: ReadonlySet<number>;
   /** First and last record of the table's data; what is before is intro, what is after is footer. */
   readonly firstRecord: number;
