@@ -38,8 +38,8 @@ import { proposalId, type PairFamily } from "../proposal-ids.ts";
  * IMP-03@PoC FR 32, FR 33 (DAT-03@PoC FR 2): «Підтвердити» and «Не пара» of the ticked cards of «Пропозиції», and
  * «Підтвердити всі» (the filter `unambiguous.eq:true`: every unambiguous proposal of the space, not only the listed
  * ones). A record is one card; its values are what it is now (`state`), its transactions (`pair`), so «Відмінити»
- * knows what to take back, and whether an open card is ambiguous (`ambiguous`: not planned, stored or audited). Pairs are written by the rules of the single actions; the action's one group entry is their
- * audit.
+ * knows what to take back, and whether an open card is ambiguous (`ambiguous`: not planned, stored or audited). Pairs
+ * are written by the rules of the single actions; the action's one group entry is their audit.
  */
 export const PROPOSALS_ENTITY = "transfer-proposals";
 export const CONFIRM_PROPOSALS_ACTION = "proposals.confirm";
