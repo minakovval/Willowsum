@@ -315,9 +315,26 @@
   z-index: var(--ws-layer-sticky);
 }
 
-/* The lines of a wrapped bar (the wrapping itself is the shared CMP-73 rule) stand close. */
+/* The bar takes more lines rather than widen the page, also with one sum (the shared CMP-73 rule wraps from two). */
+.pairs-selection .ws-toolbar.ws-selection-bar,
+.pairs-selection .ws-toolbar-start,
+.pairs-selection .ws-selection-sum {
+  flex-wrap: wrap;
+}
+
 .pairs-selection .ws-toolbar.ws-selection-bar {
+  padding-block: var(--ws-space-1);
   row-gap: var(--ws-space-1);
+}
+
+/* On a phone only the start of the column is on the screen (the side navigation takes the rest): the actions stand
+   there, one under another, so that no button needs a sideways scroll (owner: action buttons are always visible). */
+@media (max-width: 40rem) {
+  .pairs-selection .ws-toolbar-end {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-inline-start: 0;
+  }
 }
 
 /* The box is small, its target is not: it reaches over the card's padding and the gap, so that the square starts where

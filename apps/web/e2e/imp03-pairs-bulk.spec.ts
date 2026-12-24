@@ -150,6 +150,25 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     await expect(p.getByRole("button", { name: /Дії з вибраними/ })).toBeInViewport();
     await shot(p, "proposals-selected-scrolled", false);
 
+    // On a phone the panel's buttons are on the screen as it opens, with no sideways scroll.
+    const narrow = await open(390, 844);
+    await tick(narrow.p, /500,00/);
+    await tick(narrow.p, /46,00/);
+    await expect(narrow.p.getByText("Вибрано 2", { exact: true })).toBeVisible();
+    await narrow.p.evaluate(() => window.scrollTo(0, 0));
+    for (const name of [/Дії з вибраними/, /^Зняти вибір$/]) {
+      const box = (await narrow.p.getByRole("button", { name }).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    await check(narrow.p);
+    await narrow.p.evaluate(() => {
+      const bar = document.querySelector(".pairs-selection")!.getBoundingClientRect();
+      window.scrollTo(0, bar.top + window.scrollY - 8);
+    });
+    await shot(narrow.p, "proposals-selected-390", false);
+    await narrow.context.close();
+
     await choose(p, "Підтвердити");
     const dialog = p.getByRole("dialog");
     await expect(dialog).toContainText("Буде підтверджено 1, пропущено 1: неоднозначна");
