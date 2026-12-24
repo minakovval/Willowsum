@@ -116,6 +116,10 @@ export interface EventLeg {
   readonly currency: string | null;
 }
 
+/** A row is read when it has a date and an amount: what a count of a file's transactions counts. */
+export const isReadRow = (e: Pick<StatementEvent, "date" | "legs">): boolean =>
+  e.date !== null && e.legs.length > 0;
+
 /** IMP-05@main-flows: what a column of no role holds on a row whose amount cell is empty. */
 export interface EventFiller {
   /** The column, from 1, and its header as printed. */
