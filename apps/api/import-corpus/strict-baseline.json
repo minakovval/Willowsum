@@ -785,5 +785,9 @@
     "amount-digit": 0,
     "doubled-row": 0,
     "cut-spreadsheet": 0
+  },
+  "rates": {
+    "balance": null,
+    "profile": null
   }
 }

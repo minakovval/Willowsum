@@ -49,9 +49,11 @@ const reading = (operations: ReadOperation[], covers: Reading["covers"] = []): R
   covers,
   outcome: "none",
   balance: "no-balances",
+  knownFormat: null,
+  profileFirst: null,
 });
 const truth = (...rows: Truth["rows"][number][]): Truth => ({ rows });
-const engineOf = (answer: Reading): Engine => ({ read: () => Promise.resolve(answer) });
+const engineOf = (answer: Reading): Engine => ({ name: "fake", read: () => Promise.resolve(answer) });
 
 describe("the marks of the corpus", () => {
   it("ENG-12@engine FR 1: every file of the set is in a group, the old held-out ones apart", () => {
@@ -136,7 +138,7 @@ describe("the control group is never named", () => {
     const red = folder({ "secret-bank.csv": marks({ group: "new-held-out", conditions: undefined }) });
     expect(checkLines(checkCorpus(red))).toEqual(["new-held-out: 1 file(s) with incomplete marks"]);
     await expect(runCorpus(red, engineOf(wrong))).rejects.not.toThrow(/secret-bank/);
-    const failing: Engine = { read: () => Promise.reject(new Error("secret-bank row 1")) };
+    const failing: Engine = { name: "fake", read: () => Promise.reject(new Error("secret-bank row 1")) };
     const error = await runCorpus(folder({ "secret-bank.csv": secret }), failing).catch((e: unknown) => e);
     expect(String(error) + String((error as Error).cause)).not.toContain("secret-bank");
   });

@@ -42,6 +42,10 @@ export interface Reading {
   readonly unproven?: readonly Property[];
   readonly outcome: Outcome;
   readonly balance: BalanceState;
+  /** The file is of a format the engine knows (FR 10); null — the engine does not say. */
+  readonly knownFormat: boolean | null;
+  /** The correct reading stood first among the engine's readings (FR 10); null — the engine does not say. */
+  readonly profileFirst: boolean | null;
 }
 
 /**
@@ -57,5 +61,7 @@ export interface EngineInput {
 }
 
 export interface Engine {
+  /** Names the engine in the report and its section of the baseline. */
+  readonly name: string;
   read(bytes: Uint8Array, input: EngineInput): Promise<Reading>;
 }
