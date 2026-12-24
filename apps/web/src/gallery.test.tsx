@@ -307,7 +307,11 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at("error")).getByRole("button", { name: /^Вигляд:/ })).toBeTruthy();
     fireEvent.click(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Кільце" }));
-    expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
+    // Each view has content of its own (owner, 2026-12-24: the cards were empty).
+    expect(at("menu-a").querySelector('[data-view="donut"] .ws-list-row')).not.toBeNull();
+    expect(at("menu-b").querySelector('[data-view="cumulative"] .ws-chart')).not.toBeNull();
+    fireEvent.click(within(at("group")).getByRole("radio", { name: "Таблиця" }));
+    expect(within(at("group")).getByRole("table", { name: "Рахунки" })).toBeTruthy();
   });
 
   it("CMP-11@accounts gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {

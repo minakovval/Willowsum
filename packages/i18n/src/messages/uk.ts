@@ -5654,6 +5654,7 @@ export const uk = {
   "reparse.lost.account": "Підтвердження, що це правильний рахунок",
   "reparse.lost.balance": "Що робити із залишком рахунку",
   "reparse.lost.row": "Що робити з окремими рядками: {count}",
+  "reparse.lost.row-fields": "Поля, вписані вручну: {count}",
   "reparse.lost.reading": "Яку суму вважати правильною, рядків: {count}",
   "reparse.lost.date-order": "Порядок дня й місяця в датах",
   "reparse.lost.group": "Рішення для групи рядків: {count}",

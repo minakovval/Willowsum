@@ -5,8 +5,9 @@ import { lentCurrency, movementOf } from "./apply.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
-import { currenciesMade, rowIssues } from "./review-rows.ts";
-import { dispositionsOf, readiness, slotOf, type DecisionInput } from "./review.ts";
+import { currenciesMade, rowIssues, typedViews, type TypedView } from "./review-rows.ts";
+import { dispositionsOf, readiness, slotOf, type DecisionInput, type EventRows } from "./review.ts";
+import type { RowFacts } from "./typed-fields.ts";
 
 /**
  * IMP-01@PoC FR 11: «виключити всі рядки з помилкою» in one action. Read only, over the whole batch: which rows cannot
@@ -40,6 +41,8 @@ export interface LeaveOutSummary {
     readonly rows: readonly number[];
     /** The rows left out by their own decision that cannot be written. */
     readonly leftOut: readonly number[];
+    /** IMP-05@main-flows FR 7: the rows with fields typed by hand, each with what was read; absent — none. */
+    readonly typed?: readonly { readonly row: number; readonly fields: readonly TypedView[] }[];
   }[];
   readonly accounts: readonly LeftOutAccount[];
 }
@@ -90,9 +93,10 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
     const leftOut = rowIssues(events, review, { ...plan, excluded: [] }, madeIn, decisions)
       .map((i) => i.row)
       .filter((row) => own(row) === "exclude");
-    files.push({ fileId: id, rows: [...inError], leftOut });
     const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
     const flipped = new Set(plan.flipped);
+    const typed = typedViews(events, plan, review.accountCurrency);
+    files.push({ fileId: id, rows: [...inError], leftOut, ...(typed.length > 0 ? { typed } : {}) });
     for (const e of events) {
       if (!inError.has(e.row)) continue;
       const key = e.account ?? OWN_ACCOUNT;
@@ -149,27 +153,33 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
 }
 
 /**
- * The rows of the parses of the files whose «виключити» / «повернути» names a row the checks do not list (a row with no
- * readable amount), for `decide`. Empty — nothing to open.
+ * The rows of the parses of the files a decision needs them for, for `decide`: a «виключити» / «повернути» of a row the
+ * checks do not list (a row with no readable amount), and every typed row (`row-fields`), whose date and currency as read
+ * its check takes. Empty — nothing to open.
  */
 export async function eventRowsOf(
   tx: Tx,
   open: Open,
   batchId: string,
   inputs: readonly DecisionInput[],
-): Promise<Map<string, ReadonlySet<number>>> {
-  const out = new Map<string, ReadonlySet<number>>();
+): Promise<EventRows> {
+  const out = new Map<string, ReadonlyMap<number, RowFacts>>();
   const wanted = inputs.filter(
-    (d) => d.kind === "row" && (d.action === "exclude" || d.action === "include"),
-  ) as Extract<DecisionInput, { kind: "row" }>[];
+    (d) =>
+      d.kind === "row-fields" || (d.kind === "row" && (d.action === "exclude" || d.action === "include")),
+  ) as Extract<DecisionInput, { kind: "row" | "row-fields" }>[];
   if (wanted.length === 0 || !(await tx.findBatch(batchId))) return out;
   for (const review of await tx.reviews(batchId)) {
     const id = review.batchFileId;
     const listed = new Set(review.checks.signs.rows.map((r) => r.row));
-    if (!wanted.some((d) => d.fileId === id && !listed.has(d.row))) continue;
+    if (!wanted.some((d) => d.fileId === id && (d.kind === "row-fields" || !listed.has(d.row)))) continue;
     const parse = (await tx.parses(batchId, id)).find((p) => p.batchFileId === id);
     if (parse?.state !== "parsed" || !parse.rowsSealed) continue;
-    out.set(id, new Set((await opened(open, parse)).events.events.map((e) => e.row)));
+    const { events } = (await opened(open, parse)).events;
+    out.set(
+      id,
+      new Map(events.map((e) => [e.row, { date: e.date, currency: e.legs[0]?.currency ?? e.currency }])),
+    );
   }
   return out;
 }
