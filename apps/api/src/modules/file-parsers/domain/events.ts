@@ -775,7 +775,15 @@ export function readEvents(
     const feeMark = amountMark(feeCell);
     const marked = (fromOperation ? [feeMark] : [mark, feeMark]).flatMap((m) => {
       const seen = m ? recognizeCurrency(m, rowHints) : null;
-      return seen?.status === "code" ? [[seen.code]] : seen?.status === "ambiguous" ? [seen.candidates] : [];
+      if (seen === null) return [];
+      // A code that is no current one («-48.00 BGN») is a currency too: no other one is the row's.
+      return [
+        seen.status === "code"
+          ? [seen.code]
+          : seen.status === "ambiguous"
+            ? seen.candidates
+            : [seen.mark.toUpperCase()],
+      ];
     });
     const currencyPrinted = marked[0]?.filter((c) => marked.every((codes) => codes.includes(c)));
 

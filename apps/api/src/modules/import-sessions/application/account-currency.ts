@@ -1,7 +1,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import {
+  headerCurrencies,
   mayHoldUnreadAmount,
-  namedCurrency,
   namesAccountAmount,
   namesOperationCurrency,
   type StatementAnalysis,
@@ -140,15 +140,21 @@ const columnOf = (analysis: StatementAnalysis, role: string) =>
   analysis.columns.find((c) => c.role.chosen.value === role);
 
 /**
- * What the table itself says the amounts are in: the code their headers name («Сума (UAH)», «EUR Amount»); else, with a
+ * What the table itself says the amounts are in: the codes their headers allow («Сума (UAH)», «EUR Amount», «Сума (€)»); else, with a
  * currency column that is by its header the operation's («Валюта операції»), not that column's — only when the amount's
  * header is the account's sum and nothing else, and no other column may hold an amount nobody read. `{}` — neither.
  */
-function amountColumnOf(analysis: StatementAnalysis): { readonly code?: string; readonly apart?: true } {
+function amountColumnOf(analysis: StatementAnalysis): {
+  readonly codes?: readonly string[];
+  readonly apart?: true;
+} {
   const amount = columnOf(analysis, "amount");
   const read = amount ? [amount] : [columnOf(analysis, "debit"), columnOf(analysis, "credit")];
-  const codes = new Set(read.flatMap((c) => (c?.header ? (namedCurrency(c.header) ?? []) : [])));
-  if (codes.size > 0) return codes.size === 1 ? { code: [...codes][0]! } : {};
+  const named = read.flatMap((c) => {
+    const codes = c?.header ? headerCurrencies(c.header) : null;
+    return codes ? [codes] : [];
+  });
+  if (named.length > 0) return { codes: named[0]!.filter((c) => named.every((codes) => codes.includes(c))) };
   const currency = columnOf(analysis, "currency")?.header;
   if (!currency || !namesOperationCurrency(currency)) return {};
   if (amount ? !amount.header || !namesAccountAmount(amount.header) : read.some((c) => c && !c.header))
@@ -183,28 +189,28 @@ function inSingle(
   oneReading: boolean,
   column: ReturnType<typeof amountColumnOf>,
 ): StatementEvent {
+  // The amount or the fee is printed with another currency's mark («-48.00 EUR»): it is not in `code`.
+  if (e.currencyPrinted !== undefined && !e.currencyPrinted.includes(code)) return asQuestion(e);
+  const headed = column.codes?.includes(code) === true;
   // The header names `code` and the currency column another one (#2336): the person's choice settles it for the header.
-  if (e.flags.includes("currency-ambiguous") && e.currencyAbsent && column.code === code)
+  if (e.flags.includes("currency-ambiguous") && e.currencyAbsent && headed)
     return {
       ...inCurrency(e, code),
       currencyMark: null,
       flags: e.flags.filter((f) => f !== "currency-ambiguous" && f !== "currency-missing"),
     };
-  const byColumn = e.legs.length > 0 && (column.code === code || column.apart === true);
-  // The amount or the fee is printed with another currency's mark («-48.00 EUR»): it is not in `code`.
-  const printedOther = e.currencyPrinted !== undefined && !e.currencyPrinted.includes(code);
+  const byColumn = e.legs.length > 0 && (headed || column.apart === true);
   if (e.flags.includes("currency-unknown") || e.flags.includes("currency-ambiguous")) {
     if (e.currency === code || (e.currency === null && e.currencyMark?.candidates.includes(code))) return e;
     // The mark is of the operation's currency column; any other mark that cannot be `code` is a question.
-    return byColumn && !printedOther ? inCurrency(e, code) : asQuestion(e);
+    return byColumn ? inCurrency(e, code) : asQuestion(e);
   }
   if (e.currencyOfOperation) return e.currency === code ? inCurrency(e, code) : asQuestion(e);
   if (e.currency === code) return inCurrency(e, code);
-  if (printedOther) return asQuestion(e);
   // The row prints another amount in `code` beside its own: its own is not in `code`.
   if (e.currency !== null && e.original?.currency === code && !debitedIn(e, code)) return asQuestion(e);
   if (byColumn) return inCurrency(e, code);
-  if (column.code !== undefined) return asQuestion(e);
+  if (column.codes !== undefined) return asQuestion(e);
   if (oneReading && debitedIn(e, code)) return inCurrency(e, code);
   const silent =
     e.currency === null && e.original === null && !e.currencyAbsent && (e.currencyNamed ?? code) === code;
@@ -221,8 +227,8 @@ function feeChecked(
   analysis: StatementAnalysis,
 ): StatementEvent {
   if (!after.fee || after.currency === null || before.fee?.currency === after.fee.currency) return after;
-  const named = namedCurrency(columnOf(analysis, "fee")?.header ?? "");
-  return named && named !== after.currency ? asQuestion(after) : after;
+  const named = headerCurrencies(columnOf(analysis, "fee")?.header ?? "");
+  return named && !named.includes(after.currency) ? asQuestion(after) : after;
 }
 
 /** The keys whose rows are read in one currency (or none at all): their amount column is one account's. */

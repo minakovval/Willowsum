@@ -229,6 +229,24 @@ describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () =
     ["Сума;Валюта", "-48.00;$"],
     ["Сума;Валюта", "-48.00;QQQ"],
     ["Сума", "-48.00 $"],
+    // A code that is no current one is a currency too, printed in the amount or named by its header.
+    ["Сума;Валюта операції", "-48.00 BGN;BGN"],
+    ["Сума;Валюта операції", "-48.00 HRK;EUR"],
+    ["Сума (UAH)", "-48.00 BGN"],
+    ["Сума (BGN);Валюта операції", "-48.00;EUR"],
+    ["Сума;Валюта операції;Комісія", "-48.00;EUR;1.00 BGN"],
+    ["Сума;Валюта операції;Комісія, BGN", "-48.00;EUR;1.00"],
+    // The header names the currency by its symbol, or by a code before a sum's or a fee's word.
+    ["Сума (€);Валюта операції", "-48.00;EUR"],
+    ["Сума €;Валюта операції", "-48.00;USD"],
+    ["Сума (€)", "-48.00"],
+    ["Amount ($);Transaction currency", "-48.00;USD"],
+    ["CAD$ Amount;Transaction currency", "-48.00;USD"],
+    ["Сума;Валюта операції;Комісія (€)", "-48.00;EUR;1.00"],
+    ["Сума;Валюта операції;EUR Fee", "-48.00;EUR;1.00"],
+    // The currency column says UAH, the amount or the fee prints EUR.
+    ["Сума;Валюта", "-48.00 EUR;UAH"],
+    ["Сума;Валюта операції;Комісія", "-48.00;UAH;1.00 EUR"],
     // A figure under a blank header may be the debited one; a blank amount header does not say whose it is.
     ["Сума;Валюта операції;", "-48.00;EUR;-2236.80"],
     ["Сума;Валюта операції;Залишок;", "-48.00;EUR;900.00;-2236.80"],
@@ -253,6 +271,8 @@ describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () =
     ["Сума;Валюта операції;Комісія", "-2236.80;EUR;1.00 UAH"],
     ["Сума;Валюта операції", "-2236.80;$"],
     ["Сума;Валюта операції;Залишок;", "-2236.80;EUR;900.00;"],
+    ["Сума (₴);Валюта операції", "-2236.80;EUR"],
+    ["Сума, грн;Валюта операції;Комісія (₴)", "-2236.80;EUR;0.00"],
   ])("IMP-08@main-flows AC47: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
     expect(await readFile(headers, row)).toEqual({ amount: "-2236.80", currency: "UAH" });
   });
