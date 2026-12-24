@@ -46,6 +46,11 @@ describe("IMP-08@main-flows FR 21: numbers the file prints but the parse does no
     expect(groups).toMatchObject([{ status: "offered", reasons: ["number-mismatch"] }]);
   });
 
+  it("IMP-08@main-flows FR 21: the same masked card beside a different full card is not proven", async () => {
+    const groups = await join([card("1111"), card("2222", "1234")], [card("1111"), card("3333", "1234")]);
+    expect(groups).toMatchObject([{ status: "offered", reasons: ["number-mismatch"] }]);
+  });
+
   it("IMP-08@main-flows FR 21: the same numbers, or none, still prove one account", async () => {
     expect((await join([card("1111", "1234")], [card("1111", "1234")]))[0]!.status).toBe("proven");
     expect((await join([card("1111"), card("3333")], [card("3333"), card("1111")]))[0]!.status).toBe(

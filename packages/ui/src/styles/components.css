@@ -2692,6 +2692,16 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   line-height: var(--ws-text-body-sm-line);
 }
 
+/*
+ * In a dialog the panel is a layer over it (usePanelLayer sets the place and the room in the window): the margin is the
+ * gap to the field and to the edge of the window.
+ */
+.ws-dropdown-panel[data-layer] {
+  position: fixed;
+  margin-block: var(--ws-space-1);
+  max-block-size: min(calc(var(--ws-space-8) * 5), var(--ws-panel-room, 100vh));
+}
+
 /* The search field of the panel: 36 px with a 16 px magnifier. */
 .ws-select-search {
   display: flex;

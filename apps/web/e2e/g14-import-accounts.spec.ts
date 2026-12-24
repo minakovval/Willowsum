@@ -610,3 +610,160 @@ test.describe("the currency line of a row, light theme, device scale 2", () => {
     await page.screenshot({ path: shot("accounts-currency-line"), fullPage: true });
   });
 });
+
+/**
+ * IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account. The server's grouping is made here: a proven
+ * group is one row until the files get decisions of their own, an offered group stays separate rows with the offer.
+ */
+test.describe("files of one account", () => {
+  test.use({ deviceScaleFactor: 2, colorScheme: "light" });
+
+  const id = (i: number) => `00000000-0000-4000-8000-000000000${String(100 + i)}`;
+  const span = (from: string, to: string) => ({ from, to });
+  const ELEVEN = [
+    ...[2017, 2018, 2019, 2020].map((y) => span(`${y}-01-01`, `${y}-12-31`)),
+    span("2021-01-01", "2021-03-11"),
+    span("2021-05-05", "2021-12-31"),
+    ...[2022, 2023, 2024, 2025].map((y) => span(`${y}-01-01`, `${y}-12-31`)),
+    span("2026-01-01", "2026-11-30"),
+  ];
+  const NAME = "Мостобанк ··0000 UAH";
+
+  interface Decision {
+    kind: string;
+    fileId: string;
+    intoFile?: string;
+    name?: string;
+  }
+
+  async function open(
+    page: Page,
+    files: readonly { from: string; to: string }[],
+    status: "proven" | "offered",
+    reasons: string[],
+    gaps: { from: string; to: string }[],
+  ) {
+    const own = new Map<string, Decision>();
+    const single = (i: number) => ({
+      ...row("own", NAME, 0),
+      parts: [{ fileId: id(i), key: null }],
+      source: "statement",
+      currencies: ["UAH"],
+      rowCount: null,
+      period: files[i]!,
+      suggestedBalance: {
+        amount: `${1000 + i * 100}.00`,
+        currency: "UAH",
+        source: "statement",
+        date: files[i]!.to,
+      },
+      name: null,
+      suggestedName: NAME,
+      joined: null as unknown,
+      offer: null as unknown,
+    });
+    const together = (how: "proven" | "offered") => {
+      const all = files.map((_, i) => single(i));
+      return {
+        ...all[0]!,
+        parts: all.flatMap((r) => r.parts),
+        period: span(files[0]!.from, files[files.length - 1]!.to),
+        suggestedBalance: all[all.length - 1]!.suggestedBalance,
+        joined: { status: how, reasons, gaps },
+      };
+    };
+    const accounts = () => {
+      const decided = [...own.values()];
+      if (decided.some((d) => d.intoFile)) return [together(status)];
+      if (decided.length === 0 && status === "proven") return [together("proven")];
+      return files.map((_, i) => ({
+        ...single(i),
+        name: own.get(id(i))?.name ?? null,
+        decision: own.has(id(i)) ? "create" : null,
+        offer:
+          decided.length === 0 && status === "offered"
+            ? { fileIds: files.map((_, n) => id(n)), reasons }
+            : null,
+      }));
+    };
+    await answer(page, false);
+    await page.route(`**/v1/import/batches/${BATCH}`, (route) =>
+      route.fulfill({
+        json: {
+          ...batch,
+          files: { accepted: files.length, rejected: 0 },
+          fileList: files.map((_, i) => ({ id: id(i), fileName: `synthetic-statement-${i + 1}.csv` })),
+        },
+      }),
+    );
+    await page.route(`**/v1/import/batches/${BATCH}/parse`, (route) =>
+      route.fulfill({
+        json: {
+          files: files.map((f, i) => ({
+            fileId: id(i),
+            detected: { bank: "Мостобанк", currency: "UAH" },
+            checks: { currency: "UAH", bounds: { start: f.from, end: f.to } },
+          })),
+        },
+      }),
+    );
+    await page.route(`**/v1/import/batches/${BATCH}/accounts`, (route) =>
+      route.fulfill({ json: { accounts: accounts() } }),
+    );
+    await page.route(`**/v1/import/batches/${BATCH}/decisions`, (route) => {
+      for (const d of (route.request().postDataJSON() as { decisions: Decision[] }).decisions)
+        if (d.kind === "file-account") own.set(d.fileId, d);
+      return route.fulfill({ json: { version: 4 } });
+    });
+    await page.goto(`/#/import/${BATCH}/accounts`);
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  }
+
+  /**
+   * The whole page in a viewport of its height, so the sticky bar stands at the bottom, with nothing focused: the skip
+   * link is not painted over the table.
+   */
+  const exact = async (page: Page, name: string) => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 1280, height: Math.max(800, height) });
+    await page.screenshot({ path: `${process.env["WS_SHOT"] ?? "test-results"}/${name}.png` });
+    await page.setViewportSize({ width: 1280, height: 800 });
+  };
+  const rowsOf = (page: Page) => page.locator(".imp-accounts tbody tr");
+
+  test("IMP-08@main-flows AC51, AC55, AC56: eleven files of one account are one row; «Розділити» and «Об’єднати назад»", async ({
+    page,
+  }) => {
+    await open(page, ELEVEN, "proven", [], [span("2021-03-12", "2021-05-04")]);
+    await expect(rowsOf(page)).toHaveCount(1);
+    await expect(page.getByText("Один рахунок · 11 файлів · 2017–2026")).toBeVisible();
+    await expect(page.getByText(/Немає операцій за .*2021.*: жоден файл не покриває ці дні\./)).toBeVisible();
+    await expect(page.getByText("Буде створено рахунків: 1")).toBeVisible();
+    expect(await noSideways(page)).toBe(0);
+    await exact(page, "joined-11-files");
+    await page.getByRole("button", { name: /^Розділити/ }).click();
+    await expect(rowsOf(page)).toHaveCount(11);
+    const back = page.getByRole("button", { name: "Об’єднати назад" });
+    await expect(back).toBeFocused();
+    await expect(page.getByText("Буде створено рахунків: 11")).toBeVisible();
+    expect(await noSideways(page)).toBe(0);
+    await exact(page, "split");
+    await back.click();
+    await expect(rowsOf(page)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Розділити/ })).toBeFocused();
+  });
+
+  test("IMP-08@main-flows AC53: an offer is one line and «Об’єднати» makes one row the person joined", async ({
+    page,
+  }) => {
+    await open(page, ELEVEN.slice(0, 3), "offered", ["balance-mismatch"], []);
+    await expect(rowsOf(page)).toHaveCount(3);
+    await expect(page.getByText(/Схоже, це один рахунок: ще\s2\sфайли/)).toHaveCount(1);
+    expect(await noSideways(page)).toBe(0);
+    await exact(page, "offer");
+    await page.getByRole("button", { name: "Об’єднати", exact: true }).click();
+    await expect(rowsOf(page)).toHaveCount(1);
+    await expect(page.getByText(/Об’єднано вами/)).toBeVisible();
+  });
+});
