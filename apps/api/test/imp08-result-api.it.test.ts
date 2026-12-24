@@ -55,6 +55,8 @@ let keys: SpaceKeys;
 let app: ReturnType<typeof buildServer>;
 /** Calls of the result's module ports (transactions, categorization, transfer-matching) so far. */
 let portCalls = 0;
+/** A test's own answer of which of these transactions have a category; null — module categorization says. */
+let categorized: ((ids: readonly string[]) => ReadonlyMap<string, string>) | null = null;
 /** Calls of module transactions' `reversalsPending` (#976): asked only for a rolled-back batch of the caller's space. */
 let pendingCalls = 0;
 const accountsOf = new Map<string, PostingAccount>();
@@ -288,10 +290,18 @@ beforeAll(async () => {
               transactions: {
                 page: (h, q) => (portCalls++, transactions.page(h, q)),
                 reversalsPending: (h, b) => (pendingCalls++, transactions.reversalsPending(h, b)),
+                newest: (h, q) => (portCalls++, transactions.newest(h, q)),
+                written: (h, b) => (portCalls++, transactions.written(h, b)),
               },
-              categories: { categoriesOf: (h, ids) => (portCalls++, categories.categoriesOf(h, ids)) },
+              categories: {
+                categoriesOf: async (h, ids) => (
+                  portCalls++,
+                  categorized ? categorized(ids) : categories.categoriesOf(h, ids)
+                ),
+              },
               proposals: {
                 countFor: (h, b) => (portCalls++, proposals.countFor(h, b)),
+                listFor: (h, b) => (portCalls++, proposals.listFor(h, b)),
                 joinedFor: (h, b) => proposals.joinedFor!(h, b),
               },
             };
@@ -387,7 +397,8 @@ describe("IMP-08@poc FR 11: the step «Результат» reads the apply's re
   it("IMP-08@poc FR 11: a hidden transaction of the batch asks no category", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
-    const [salary] = await batchTransactions(space.householdId, batch.batchId);
+    const all = await batchTransactions(space.householdId, batch.batchId);
+    const salary = all.find((t) => t.amount === "500");
     await db.owner.query(
       `UPDATE transactions.transactions SET hidden = true WHERE household_id = $1 AND id = $2`,
       [space.householdId, salary!.id],
@@ -609,5 +620,151 @@ describe("IMP-08@poc FR 11: the read of the batch's transactions is bounded and 
     );
     expect(page).toHaveLength(300);
     expect(page[0]).toMatchObject({ fileId, row: 101 });
+  });
+});
+
+const written = (space: Space, batchId: string, query = "", scoped = false) =>
+  call(space, "GET", `/v1/import/batches/${batchId}/transactions${query}`, undefined, scoped);
+const pairs = (space: Space, batchId: string, scoped = false) =>
+  call(space, "GET", `/v1/import/batches/${batchId}/pairs`, undefined, scoped);
+
+describe("IMP-08@main-flows FR 14: what «Готово» lists of this import — its transactions and its waiting pairs", () => {
+  it("IMP-08@main-flows FR 14: the transactions the import wrote, newest first, a page at a time, with their number, the period and the count of each account", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const first = await written(space, batch.batchId, "?limit=2");
+    expect(first.statusCode, first.body).toBe(200);
+    const head = first.json();
+    expect(head).toMatchObject({ count: 3, from: "2026-03-15", to: "2026-03-21", categories: [] });
+    expect(head.items).toEqual([
+      {
+        id: expect.any(String),
+        date: "2026-03-21",
+        description: "Поповнення",
+        accountId: space.eur[1],
+        categoryId: null,
+        kind: "plain",
+        amount: { amount: "60", currency: "EUR" },
+      },
+      expect.objectContaining({ date: "2026-03-20", amount: { amount: "-60", currency: "EUR" } }),
+    ]);
+    expect(head.accounts).toEqual(
+      expect.arrayContaining([
+        { accountId: space.eur[0], count: 2 },
+        { accountId: space.eur[1], count: 1 },
+      ]),
+    );
+    const rest = (await written(space, batch.batchId, `?limit=2&cursor=${head.nextCursor}`)).json();
+    expect(rest.items.map((i: { date: string }) => i.date)).toEqual(["2026-03-15"]);
+    expect(rest).toMatchObject({ nextCursor: null, count: 3, from: "2026-03-15", to: "2026-03-21" });
+    // The counts of accounts and categories come once, with the first page.
+    expect(rest).not.toHaveProperty("accounts");
+    expect(rest).not.toHaveProperty("categories");
+    expect((await written(space, batch.batchId, "?limit=101")).statusCode).toBe(400);
+    expect((await written(space, batch.batchId, "?cursor=abc")).json()).toMatchObject({
+      code: "INVALID_CURSOR",
+    });
+  });
+
+  it("IMP-08@main-flows FR 14: each category the import's transactions have is counted", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const food = randomUUID();
+    categorized = (ids) => new Map(ids.slice(0, 2).map((id) => [id, food]));
+    try {
+      const body = (await written(space, batch.batchId)).json();
+      expect(body.categories).toEqual([{ categoryId: food, count: 2 }]);
+      expect(body.items.filter((i: { categoryId: string | null }) => i.categoryId === food)).toHaveLength(2);
+    } finally {
+      categorized = null;
+    }
+  });
+
+  it("IMP-08@main-flows FR 14: a transaction deleted after the import is not listed nor counted", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const all = await batchTransactions(space.householdId, batch.batchId);
+    const salary = all.find((t) => t.amount === "500");
+    const gone = await db.owner.query(`DELETE FROM transactions.transactions WHERE id = $1`, [salary!.id]);
+    expect(gone.rowCount).toBe(1);
+    const body = (await written(space, batch.batchId)).json();
+    expect(body).toMatchObject({ count: 2, from: "2026-03-20", to: "2026-03-21" });
+    expect(body.items.map((i: { id: string }) => i.id)).not.toContain(salary!.id);
+  });
+
+  it("IMP-08@main-flows FR 13: the pairs of this import still waiting — both sides with account, date and amount; another batch's pair is not among them", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    await appliedPair(space, space.eur[2], space.eur[3], 75);
+    const res = await pairs(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      items: [
+        {
+          outflow: {
+            transactionId: expect.any(String),
+            accountId: space.eur[0],
+            date: "2026-03-20",
+            amount: { amount: "-60", currency: "EUR" },
+          },
+          inflow: {
+            transactionId: expect.any(String),
+            accountId: space.eur[1],
+            date: "2026-03-21",
+            amount: { amount: "60", currency: "EUR" },
+          },
+        },
+      ],
+      more: false,
+    });
+  });
+
+  it("IMP-08@main-flows FR 14, IMP-16@poc FR 9: a batch with nothing written — not applied or cancelled — lists no transaction and no pair", async () => {
+    const space = await newSpace();
+    const cancelled = await appliedPair(space, space.eur[2], space.eur[3]);
+    const rolled = await call(space, "POST", `/v1/import/batches/${cancelled.batchId}/rollback`, {
+      mode: "all",
+    });
+    expect(rolled.statusCode, rolled.body).toBe(200);
+    // The draft comes after: a space holds one at a time.
+    const parsed = await parsedBatch(space, [
+      {
+        name: "potochnyi.csv",
+        account: space.eur[0],
+        bytes: statement("1000.00", [["15.03.2026", "500.00", "Зарплата"]], "1500.00"),
+      },
+    ]);
+    for (const { batchId } of [parsed, cancelled]) {
+      expect((await written(space, batchId)).json()).toEqual({
+        items: [],
+        nextCursor: null,
+        count: 0,
+        from: null,
+        to: null,
+        accounts: [],
+        categories: [],
+      });
+      expect((await pairs(space, batchId)).json()).toEqual({ items: [], more: false });
+    }
+  });
+
+  it("IMP-08@main-flows FR 14: another space's batch, an unknown one and a scoped member are «not found», and no module is asked", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const other = await newSpace();
+    const before = portCalls;
+    for (const read of [written, pairs]) {
+      for (const res of [
+        await read(other, batch.batchId),
+        await read(space, randomUUID()),
+        await (read === written
+          ? written(space, batch.batchId, "", true)
+          : pairs(space, batch.batchId, true)),
+      ]) {
+        expect(res.statusCode, res.body).toBe(404);
+        expect(res.json()).toMatchObject({ code: "NOT_FOUND" });
+      }
+    }
+    expect(portCalls).toBe(before);
   });
 });

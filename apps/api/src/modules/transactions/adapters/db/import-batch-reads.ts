@@ -53,6 +53,83 @@ export async function importBatchTransactions(
 }
 
 /**
+ * IMP-08@main-flows FR 14 («Готово», the tile «Транзакцій записано»): every transaction the batch wrote that is in the
+ * space now — not rolled back, not hidden (merged into another), a deleted one is gone from the table; a transfer side
+ * and a split one are among them.
+ */
+const WRITTEN = `FROM transactions t
+    WHERE t.household_id = $1 AND t.import_batch_id = $2 AND t.rolled_back_at IS NULL AND NOT t.hidden`;
+
+export interface ImportedWritten {
+  readonly transactionId: string;
+  readonly accountId: string;
+  readonly date: string;
+}
+
+export interface ImportedListed extends ImportedWritten {
+  /** The description, or else the counterparty, or else the bank's description. */
+  readonly description: string | null;
+  readonly kind: "plain" | "transfer" | "split";
+  readonly amount: { readonly amount: string; readonly currency: string };
+}
+
+export interface ImportedNewestQuery {
+  readonly batchId: string;
+  readonly limit: number;
+  /** The last (date, id) of the previous page. */
+  readonly after?: { readonly date: string; readonly id: string };
+}
+
+/** All of them, ids, accounts and dates only: the total, the period and the counts per account and category. */
+export async function importWritten(
+  q: ModuleQueryRunner,
+  householdId: string,
+  batchId: string,
+): Promise<readonly ImportedWritten[]> {
+  const { rows } = await q.query<{ id: string; account_id: string; date: string }>(
+    `SELECT t.id, t.account_id, t.occurred_on::text AS date ${WRITTEN}`,
+    [householdId, batchId],
+  );
+  return rows.map((r) => ({ transactionId: r.id, accountId: r.account_id, date: r.date }));
+}
+
+/** One page, newest first. */
+export async function importNewest(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: ImportedNewestQuery,
+): Promise<readonly ImportedListed[]> {
+  const { rows } = await q.query<{
+    id: string;
+    account_id: string;
+    date: string;
+    description: string | null;
+    kind: ImportedListed["kind"];
+    amount: string;
+    currency: string;
+  }>(
+    `SELECT t.id, t.account_id, t.occurred_on::text AS date,
+            COALESCE(NULLIF(t.description, ''), NULLIF(t.counterparty, ''), t.bank_description) AS description,
+            CASE WHEN t.transfer_id IS NOT NULL THEN 'transfer'
+                 WHEN t.split_mode IS NOT NULL THEN 'split' ELSE 'plain' END AS kind,
+            t.amount::text AS amount, t.currency
+       ${WRITTEN}
+        AND ($3::date IS NULL OR (t.occurred_on, t.id) < ($3::date, $4::uuid))
+      ORDER BY t.occurred_on DESC, t.id DESC
+      LIMIT $5`,
+    [householdId, query.batchId, query.after?.date ?? null, query.after?.id ?? null, query.limit],
+  );
+  return rows.map((r) => ({
+    transactionId: r.id,
+    accountId: r.account_id,
+    date: r.date,
+    description: r.description,
+    kind: r.kind,
+    amount: { amount: r.amount, currency: r.currency },
+  }));
+}
+
+/**
  * IMP-16@PoC FR 3 (#674, #976 «відкочується»): how many rolled-back transactions of the batch still wait for their
  * journal reversal — the rows whose hand-off (`transactions.hand-off`, the reversal and its audit entry) is not done
  * yet: queued, running, or dead until the daily recovery puts it back. 0 — the journal has caught up with the
