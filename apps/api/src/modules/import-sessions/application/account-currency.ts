@@ -4,6 +4,7 @@ import {
   mayHoldUnreadAmount,
   namesAccountAmount,
   namesOperationCurrency,
+  namesOperationSide,
   type StatementAnalysis,
   type StatementEvent,
 } from "../../file-parsers/index.ts";
@@ -157,7 +158,11 @@ function amountColumnOf(analysis: StatementAnalysis): {
   if (named.length > 0) return { codes: named[0]!.filter((c) => named.every((codes) => codes.includes(c))) };
   const currency = columnOf(analysis, "currency")?.header;
   if (!currency || !namesOperationCurrency(currency)) return {};
-  if (amount ? !amount.header || !namesAccountAmount(amount.header) : read.some((c) => c && !c.header))
+  if (
+    amount
+      ? !amount.header || !namesAccountAmount(amount.header)
+      : read.some((c) => c && (!c.header || namesOperationSide(c.header)))
+  )
     return {};
   return analysis.columns.some((c) => mayHoldUnreadAmount(c, amount !== undefined)) ? {} : { apart: true };
 }
