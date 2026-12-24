@@ -80,9 +80,9 @@ describe("CMP-26@poc AC10: cards when the columns do not fit", () => {
   });
 
   it.each([
-    ["a short value that is cut", 90, true],
-    ["a long description cut to its first words", 600, false],
-  ])("CMP-26@poc AC10: %s", (_name, width, expected) => {
+    ["a badge shortened by a few letters", 90],
+    ["a long description cut to its first words", 600],
+  ])("CMP-26@poc AC10: %s keeps the rows", (_name, width) => {
     sizes.text = width;
     const c = render(
       <I18nProvider initialLocale="uk">
@@ -93,7 +93,7 @@ describe("CMP-26@poc AC10: cards when the columns do not fit", () => {
         />
       </I18nProvider>,
     ).container;
-    expect(cards(c)).toBe(expected);
+    expect(cards(c)).toBe(false);
   });
 
   it("CMP-26@poc AC10: an amount that sizes itself is not a cut one", () => {
@@ -108,6 +108,15 @@ describe("CMP-26@poc AC10: cards when the columns do not fit", () => {
       </I18nProvider>,
     ).container;
     expect(cards(c)).toBe(false);
+  });
+
+  it("CMP-26@poc AC10: an amount that only enters its cell's padding is not a cut one", () => {
+    document.head.insertAdjacentHTML("beforeend", "<style>td { padding-right: 14px }</style>");
+    sizes.amount = 90;
+    expect(cards(table())).toBe(false);
+    cleanup();
+    sizes.amount = 100;
+    expect(cards(table())).toBe(true);
   });
 
   it("CMP-26@poc AC10: a word broken in the middle turns the rows into cards", () => {

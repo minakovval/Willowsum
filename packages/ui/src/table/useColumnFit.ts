@@ -3,22 +3,19 @@ import { layout } from "../tokens/index.ts";
 
 /**
  * CMP-26@PoC «Адаптивність»: the table turns into cards when its own columns do not fit, not only below 520 px of
- * the container. «Fit» means that no word of a heading or a cell breaks in the middle, no amount is cut, and a cut
- * text, badge or control keeps at least this much of itself (px).
+ * the container. «Fit» means that no word of a heading or a cell breaks in the middle and no amount or heading is cut.
+ * A text, badge or control shortened with «…» fits: its full text is in the tooltip, and the rows stay rows.
  */
-const TEXT_MIN = 96;
-/** A long name or description is cut anyway (its full text is in the tooltip), so it may keep less. */
-const LONG_TEXT = 160;
-const LONG_TEXT_MIN = 64;
-const BADGE_MIN = 160;
+
 /** Sub-pixel noise of the browser's layout. */
 const SLACK = 1;
+
+// Computed lengths are «16px»: the unit goes, the number stays (no money here).
+const px = (v: string) => Number(v.replace("px", "")) || 0;
 
 /** The inner width of a cell: what its content can take. */
 function room(cell: HTMLElement): number {
   const s = getComputedStyle(cell);
-  // Computed lengths are «16px»: the unit goes, the number stays (no money here).
-  const px = (v: string) => Number(v.replace("px", "")) || 0;
   return cell.clientWidth - px(s.paddingLeft) - px(s.paddingRight);
 }
 
@@ -41,20 +38,21 @@ function breaksAWord(cell: HTMLElement, limit: number): boolean {
   return false;
 }
 
-/** Something in the cell is cut shorter than it may be. */
+/** An amount or a heading is cut. */
 function cuts(cell: HTMLElement): boolean {
   // An amount that sizes itself (AmountFit abbreviates it) is never cut, whatever its hidden measure needs.
   if (cell.querySelector(".ws-amount-fit")) return false;
   const amount = cell.classList.contains("ws-dtable-end");
-  const wide = cell.classList.contains("ws-dtable-badge") || cell.classList.contains("ws-dtable-decision");
-  for (const el of [cell, ...cell.querySelectorAll<HTMLElement>("*")]) {
+  const heading = cell.tagName === "TH";
+  if (!amount && !heading) return false;
+  // Content that only enters the cell's own padding is still seen whole.
+  if (cell.scrollWidth > cell.clientWidth + px(getComputedStyle(cell).paddingRight) + SLACK) return true;
+  if (!amount) return false;
+  for (const el of cell.querySelectorAll<HTMLElement>("*")) {
     if (el.scrollWidth <= el.clientWidth + SLACK || el.clientWidth <= SLACK) continue;
-    if (el.closest(".ws-visually-hidden")) continue;
-    // An amount and a heading are never cut; a cell that lets its content out cuts it at the next one.
-    if (amount || el === cell) return true;
-    if (getComputedStyle(el).overflowX === "visible") continue;
-    const text = el.scrollWidth > LONG_TEXT ? LONG_TEXT_MIN : Math.min(el.scrollWidth, TEXT_MIN);
-    if (el.clientWidth + SLACK < (wide ? Math.min(el.scrollWidth, BADGE_MIN) : text)) return true;
+    // Visible overflow hides nothing (a button's larger press area); an icon has no text to cut.
+    if (!el.textContent?.trim() || getComputedStyle(el).overflowX === "visible") continue;
+    if (!el.closest(".ws-visually-hidden")) return true;
   }
   return false;
 }
