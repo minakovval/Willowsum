@@ -91,6 +91,22 @@ describe("IMP-05@poc FR 5: a balance that may be a debt or a running total confi
     expect(parse([...pair, "2026-10-02,SAMPLE B,,20.00,120.00"]).checks.signs.unconfirmed).toEqual([]);
   });
 
+  it("IMP-05@poc FR 6: a debt the chain confirms by inverting it is known — the chain proves the signs of a loan and a card", () => {
+    // Unequal amounts: equal ones would chain as printed too, read newest first.
+    const payments = file(["10.00", "90.00"], ["20.00", "70.00"], ["30.00", "40.00"]);
+    const refunds = file(["10.00", "90.00"], ["20.00", "70.00"], ["-5.00", "75.00"]);
+    for (const [lines, kind] of [
+      [payments, "loan"],
+      [refunds, "credit-card"],
+    ] as const) {
+      const p = parse(lines, account(kind));
+      expect(p.checks.cardDebt).toEqual({ status: "inverted" });
+      expect(bases(p).slice(1)).toEqual(["balance-chain", "balance-chain"]);
+      expect(p.checks.signs.unconfirmed).not.toContain(3);
+      expect(p.checks.signs.unconfirmed).not.toContain(4);
+    }
+  });
+
   it("IMP-05@poc FR 5: a sign a recipe chose is not questioned", () => {
     const p = parse(RUNNING, account("current"), {
       rules: { sign: { mode: "as-printed" } },

@@ -216,6 +216,7 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     card,
     creditCard,
     debtUnconfirmed: input.cardDebt?.status === "unconfirmed",
+    debtInverted: input.cardDebt?.status === "inverted",
     signChosen: input.signChosen ?? false,
     ...(input.wordRows ? { wordRows: input.wordRows } : {}),
   });

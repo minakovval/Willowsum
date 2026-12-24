@@ -319,6 +319,7 @@ export function parseStatement(
       creditCard: isCreditCard(kind, hasCardMask(preamble) || binding?.by === "mask"),
       signChosen,
       startsAtZero: controls.startsAtZero,
+      debtInverted: debt?.status === "inverted",
     });
     return doubt.balance ? new Set<number>() : controls.chainRows;
   };

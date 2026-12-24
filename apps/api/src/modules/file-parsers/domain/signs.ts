@@ -71,6 +71,8 @@ export interface SignContext {
    * картки» whatever the majority.
    */
   readonly debtUnconfirmed?: boolean;
+  /** The chain confirmed the debt basis (`readCardDebt`): what the balance means is known, and the chain proves a sign. */
+  readonly debtInverted?: boolean;
   /** A recipe chose the sign (IMP-06 FR 1 «знак»): the engine does not question it. */
   readonly signChosen?: boolean;
   /** Rows (from 1) whose direction word says what the printed sign says. */
@@ -94,9 +96,13 @@ export interface BalanceDoubt {
 export function balanceDoubt(
   statement: StatementEvents,
   analysis: StatementAnalysis,
-  context: Pick<SignContext, "creditCard" | "signChosen" | "startsAtZero">,
+  context: Pick<SignContext, "creditCard" | "signChosen" | "startsAtZero" | "debtInverted">,
 ): BalanceDoubt {
-  if ((analysis.sign?.chosen.value ?? "as-printed") !== "as-printed" || context.signChosen)
+  if (
+    (analysis.sign?.chosen.value ?? "as-printed") !== "as-printed" ||
+    context.signChosen ||
+    context.debtInverted
+  )
     return { balance: false, fromZero: false };
   const amounts = amountsOf(statement);
   const positive = amounts.filter((a) => a.isPositive() && !a.isZero()).length;
