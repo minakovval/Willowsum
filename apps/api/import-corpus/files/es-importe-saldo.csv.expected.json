@@ -85,5 +85,15 @@
       "currency": "EUR",
       "description": "NÓMINA EMPRESA FICTICIA S.L."
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

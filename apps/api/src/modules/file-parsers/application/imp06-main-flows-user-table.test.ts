@@ -92,7 +92,7 @@ describe("IMP-15@main-flows FR 1, FR 2: the column «Source» names the account 
       "Ira Testbank Black",
       "Ira Testbank EUR",
     ]);
-    expect(accounts.accounts.reduce((n, a) => n + a.rowCount, 0)).toBe(USER_TABLE_DMY_ROWS);
+    expect(accounts.accounts.reduce((n, a) => n + a.rowCount, 0)).toBe(USER_TABLE_DMY_VALID);
   });
 
   it("IMP-15@main-flows FR 2: every event carries the account of its row, and the column of the card's currency («Валюта картки») is never taken for the account", () => {

@@ -85,5 +85,17 @@
       "currency": "BDT",
       "description": "কার্ডে কেনাকাটা পরীক্ষা বেকারি"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": {
+      "kind": "current"
+    },
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

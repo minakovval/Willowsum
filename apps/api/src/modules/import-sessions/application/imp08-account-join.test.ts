@@ -61,7 +61,7 @@ const feb: Figures = { start: "2026-02-01", end: "2026-02-28", opening: "250.00"
 describe("IMP-08@main-flows FR 21: files of one account", () => {
   it("IMP-08@main-flows AC51: the closing balance of one file is the opening of the next — one proven group in period order", () => {
     expect(join([review(2, feb), review(1, jan)])).toEqual([
-      { fileIds: [id(1), id(2)], status: "proven", reasons: [], gaps: [] },
+      { fileIds: [id(1), id(2)], status: "proven", reasons: [], gaps: [], repeatedRows: 0 },
     ]);
   });
 
