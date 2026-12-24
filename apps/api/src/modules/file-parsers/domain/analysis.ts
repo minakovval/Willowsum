@@ -13,6 +13,7 @@ import {
   isAmbiguousInteger,
   numberCell,
   numberFormatLabel,
+  holdsNoSum,
   isCompactDateColumn,
   readDate,
   readNumber,
@@ -1388,11 +1389,17 @@ function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): b
     return title ? [{ i, ...title }] : [];
   });
   const [a, b] = titled;
-  if (titled.length !== 2 || !a || !b || a.side === b.side || !(a.sum || b.sum)) return false;
+  if (titled.length !== 2 || !a || !b || a.side === b.side) return false;
   const [first, second] = [facts[a.i]!, facts[b.i]!];
   if (first.kind.kind !== "number" && second.kind.kind !== "number") return false;
-  if (facts.some((f) => f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null))
-    return false;
+  // #2465: «Withdrawal» beside an empty «Deposit» is a pair too — alone it is not read.
+  const emptySide = [first, second].some((f) => f.cells.every(holdsNoSum));
+  if (!(a.sum || b.sum || emptySide)) return false;
+  const amount = (f: ColumnFacts) =>
+    f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null && sideTitle(f.header) === null;
+  const worded = (f: ColumnFacts) =>
+    !emptySide && f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null;
+  if (facts.some((f) => amount(f) || worded(f))) return false;
   for (const scores of scored) drop(scores, ["amount", "debit", "credit"]);
   // The pair leaves the amount's role free: «Fee Amount» is still the fee and «BALANCE_AMOUNT» the balance.
   for (const scores of scored)
@@ -1402,6 +1409,27 @@ function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): b
     scored[i]!.set(side, { score: 0.95, word });
   }
   return true;
+}
+
+/**
+ * #2465: beside a side that reads («Withdrawal»), a column of numbers («UTR No», «Cheque No», nine digits and more) is
+ * no sum, whether the other side is empty or absent.
+ */
+function noNumberBesideSide(
+  facts: readonly ColumnFacts[],
+  scored: readonly Scores[],
+  read: (cell: string) => string | null,
+): void {
+  if (!facts.some((f) => f.kind.kind === "number" && !!f.header && sideTitle(f.header) !== null)) return;
+  const numbers = facts.flatMap((f, i) => (f.kind.kind === "number" ? [{ f, i }] : []));
+  const found = guards.identifiers(
+    numbers.map(({ f }) => f),
+    read,
+  );
+  numbers.forEach(({ f, i }, k) => {
+    if ((found.has(k) || guards.numberNamed(f.header)) && !namesSum(f.header))
+      drop(scored[i]!, ["amount", "debit", "credit", "balance", "fee", "original-amount", "exchange-rate"]);
+  });
 }
 
 /**
@@ -1593,6 +1621,7 @@ function decideColumns(
   if (!history) {
     codeAmounts(facts, scored);
     noStandIn(facts, scored);
+    noNumberBesideSide(facts, scored, (c) => readCell("amount", c));
   }
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));

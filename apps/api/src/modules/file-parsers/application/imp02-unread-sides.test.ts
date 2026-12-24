@@ -115,6 +115,51 @@ describe("IMP-02@PoC FR 9: an unread sum takes no other number (#2427)", () => {
   );
 });
 
+describe("IMP-02@PoC FR 9: a number is no sum beside one side (#2465)", () => {
+  const file = (header: string, rows: readonly string[]) => [`Date,Description,${header}`, ...rows];
+  const numbers = ["500000000001", "500000000002"];
+  const lone = (header: string, name: string) =>
+    parse(
+      file(
+        `${header},${name}`,
+        numbers.map((n, i) => `2026-07-1${i},SAMPLE,${(i + 1) * 450}.00,${n}`),
+      ),
+      "INR",
+    );
+
+  it.each(["UTR No", "Cheque No", "Reference", "Transaction ID", "UTR", "RRN"])(
+    "IMP-02@PoC FR 9: a lone side beside «%s» leaves the rows unread",
+    (name) => {
+      for (const header of ["Withdrawal", "Deposit"]) unread(lone(header, name));
+    },
+  );
+
+  it.each([
+    ["Withdrawal,Deposit", "450.00,", "1200.00,", ["-450.00", "-1200.00"]],
+    ["Withdrawal,Deposit", ",450.00", ",1200.00", ["450.00", "1200.00"]],
+    ["Debit,Credit", "450.00,-", "1200.00,-", ["-450.00", "-1200.00"]],
+    ["Money out,Money in", "450.00,", "1200.00,", ["-450.00", "-1200.00"]],
+  ])("IMP-02@PoC FR 9: «%s» with one side empty («%s») reads as a pair", (header, a, b, expected) => {
+    for (const name of ["UTR No", "Cheque No"]) {
+      const p = parse(
+        file(`${header},${name}`, [`2026-07-10,A,${a},${numbers[0]}`, `2026-07-11,B,${b},${numbers[1]}`]),
+        "INR",
+      );
+      expect(amounts(p)).toEqual(expected);
+      expect(p.events.events.map((e) => e.fee)).toEqual([null, null]);
+    }
+  });
+
+  it("IMP-02@PoC FR 9: an «Amount» column stays the sum beside an empty side", () => {
+    const p = parse(
+      file("Amount,Withdrawal,Deposit", ["2026-07-10,A,-450.00,450.00,", "2026-07-11,B,-12.00,12.00,"]),
+      "INR",
+    );
+    expect(amounts(p)).toEqual(["-450.00", "-12.00"]);
+    expect(roles(p)[2]).toBe("amount");
+  });
+});
+
 describe("IMP-02@PoC FR 9: a row with sums on both sides (#2432)", () => {
   const file = (extra: readonly string[] = []) => [
     "Date,Description,Debit Amount,Credit Amount",
