@@ -290,7 +290,7 @@ describe("IMP-02@PoC FR 9: amount columns named by their side are a pair (#2283)
 
   it("IMP-02@PoC FR 9: a history file keeps its reading (BUD-21)", () => {
     const lines = sided("Expense amount", "Income amount", ",Category", ",Food");
-    const h = parseHistory(bytes(lines), {}, { rules: {}, today: "2026-12-22" });
+    const h = parseHistory(bytes(lines));
     expect(h.columns.map((c) => c.role.chosen.value)).not.toContain("credit");
   });
 
