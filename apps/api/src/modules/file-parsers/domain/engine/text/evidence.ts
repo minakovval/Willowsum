@@ -1,7 +1,7 @@
 // What the bytes outside ASCII say about every single-byte reading (ENG-01 FR 3), without decoding the file 22 times:
 // one pass keeps a histogram and each distinct «byte before, byte, byte after», and every reading is judged on those.
 import { monthNumber } from "../../month-names.ts";
-import { COMMON_SIGNS, FIGURE_WORDS, LANGUAGE_LETTERS } from "./languages.ts";
+import { COMMON_SIGNS, CURRENCY_SIGNS, FIGURE_WORDS, LANGUAGE_LETTERS } from "./languages.ts";
 import { codeTable, type SingleByteEncoding } from "./tables.ts";
 
 export interface Evidence {
@@ -104,6 +104,24 @@ const WEIGHTS: readonly ReadonlyMap<string, number>[] = LANGUAGE_LETTERS.map(
     ),
 );
 
+const signWeight = (sign: string): number =>
+  CURRENCY_SIGNS.includes(sign) ? 4 : COMMON_SIGNS.includes(sign) ? 3 : -2;
+
+const USUAL = new Set(Array.from(LANGUAGE_LETTERS.join("") + COMMON_SIGNS));
+
+/**
+ * One or two characters outside ASCII, none of them usual in any language here: «Ні» in Windows-1251 is also valid
+ * UTF-8 (an archaic Greek letter), so strict UTF-8 alone is no proof.
+ * U+FFFD has its own marks, and a currency sign is ordinary in a statement.
+ */
+export function isDoubtfulUtf8(text: string): boolean {
+  const found = new Set<string>();
+  for (const [c] of text.matchAll(/[^\0-\x7f\ufffd\p{Sc}]/gu)) {
+    if (USUAL.has(c) || USUAL.has(c.toLowerCase()) || found.add(c).size > 2) return false;
+  }
+  return found.size > 0;
+}
+
 /** How well a reading fits the best language (higher is better); it only orders readings. */
 export function score(evidence: Evidence, encoding: SingleByteEncoding): number {
   const list = chars(encoding);
@@ -111,7 +129,7 @@ export function score(evidence: Evidence, encoding: SingleByteEncoding): number 
     evidence.count.reduce((sum, n, b) => {
       if (n === 0) return sum;
       const c = list[b]!;
-      const weight = c.letter ? (weights.get(c.text) ?? -1) : COMMON_SIGNS.includes(c.text) ? 3 : -2;
+      const weight = c.letter ? (weights.get(c.text) ?? -1) : signWeight(c.text);
       return sum + n * weight;
     }, 0),
   );

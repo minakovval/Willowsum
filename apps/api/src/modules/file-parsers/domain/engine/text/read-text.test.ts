@@ -206,6 +206,30 @@ describe("ENG-01@engine: encoding and text of the file", () => {
     });
   });
 
+  it("ENG-01@engine FR 3: a declared encoding that statistics doubt carries the names mark", () => {
+    const text = statement("Főnix Bőrdíszmű", "Erdő és Mező");
+    const file = read(encode(text, "windows-1250"), "windows-1252");
+    expect(file).toMatchObject({ encoding: "windows-1252", basis: "strong", namesReadAs: "windows-1252" });
+    expect(file.alternatives).toContain("windows-1250");
+  });
+
+  it("ENG-01@engine FR 1, FR 3: short Cyrillic that is also valid UTF-8 is never a silent proof", () => {
+    const file = read(encode("Date;Paid;Sum\n01.03.2026;Ні;-1.50\n", "windows-1251"));
+    expect(file).toMatchObject({ encoding: "utf-8", basis: "strong", namesReadAs: "utf-8" });
+    expect(file.alternatives).toContain("windows-1251");
+    for (const text of ["Café;1\n", "a;£5\n", "ŁÓDŹ;1\n", "₦5\n"]) {
+      expect(read(utf8(text))).toMatchObject({ text, basis: "proof", namesReadAs: null });
+    }
+  });
+
+  it("ENG-01@engine FR 1, FR 3: a cut UTF-16 file with zero bytes left in its text is an open field", () => {
+    expect(read(utf16("Date;Sum\n", "le", false).subarray(0, 17)).basis).toBe("open");
+  });
+
+  it("ENG-01@engine FR 3: a lone pound sign previews as a pound sign", () => {
+    expect(read(encode("Balance;£4,796.57\n", "windows-1252")).text).toContain("£4,796.57");
+  });
+
   // The repository's own synthetic corpus, not the 155-file comparison set of AC 1.
   it("ENG-01@engine FR 1–FR 3: no file of the synthetic corpus is silently read with another text", () => {
     const folder = new URL("../../../../../../import-corpus/files/", import.meta.url);

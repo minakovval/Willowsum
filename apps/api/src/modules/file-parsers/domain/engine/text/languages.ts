@@ -20,7 +20,10 @@ export const LANGUAGE_LETTERS: readonly string[] = [
 ];
 
 /** Punctuation and signs outside ASCII that statements print. */
-export const COMMON_SIGNS = "\u00a0’‘‚“”„«»–—€£₴₽°№§·…•×±−™®©¿¡";
+export const COMMON_SIGNS = "\u00a0’‘‚“”„«»–—°№§·…•×±−™®©¿¡";
+
+/** Currency signs weigh as much as a frequent letter: the pound sign is not a rare Serbian letter. */
+export const CURRENCY_SIGNS = "€£₴₽";
 
 /** Beginnings of month names and currency words with letters outside ASCII (English and Ukrainian: month-names.ts). */
 export const FIGURE_WORDS: readonly string[] = [

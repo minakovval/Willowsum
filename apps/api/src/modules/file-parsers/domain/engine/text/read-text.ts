@@ -5,6 +5,7 @@ import {
   collectEvidence,
   figuresDepend,
   isAlive,
+  isDoubtfulUtf8,
   isValid,
   sameText,
   score,
@@ -178,7 +179,10 @@ function choose(bytes: Uint8Array, evidence: Evidence, declared: Declared): Choi
   if (unsure || (alternatives.length > 0 && figuresDepend(bytes, evidence, encoding, alternatives))) {
     return { encoding, basis: "open", alternatives, named: false };
   }
-  if (stated) return { encoding, basis: "strong", alternatives, named: false };
+  // What the format declares needs no mark, unless statistics prefer another living text.
+  if (stated && sameText(evidence, stated, alive[0]!)) {
+    return { encoding, basis: "strong", alternatives, named: false };
+  }
   const named = alternatives.length > 0;
   return { encoding, basis: named ? "strong" : "proof", alternatives, named };
 }
@@ -218,6 +222,12 @@ function result(
   };
 }
 
+/** FR 1 keeps UTF-8; FR 3 offers the living single-byte readings beside it with the names mark. */
+function doubtful(bytes: Uint8Array): Partial<FileText> {
+  const { encoding, alternatives } = choose(bytes, collectEvidence(bytes), null);
+  return { basis: "strong", namesReadAs: "utf-8", alternatives: [encoding, ...alternatives] };
+}
+
 /** The text of a file, in the order of FR 1: mark, UTF-16 by zeros, strict UTF-8, the declared encoding, statistics. */
 export function readText(bytes: Uint8Array, options: { declared?: string | null } = {}): TextReading {
   if (bytes.length > MAX_TEXT_BYTES) return { kind: "refused", reason: "too-large" };
@@ -233,7 +243,14 @@ export function readText(bytes: Uint8Array, options: { declared?: string | null 
     // ASCII reads the same in every ASCII-based encoding: the declared one is not contradicted.
     const ascii = !bytes.some((b) => b > 127);
     const same = ascii && declared !== null && declared !== "unknown" && !declared.startsWith("utf-16");
-    return result(utf8, "utf-8", declared, same ? { contradictsDeclared: false } : {});
+    // A zero byte is no text: a cut UTF-16 file, for one. A person sees it instead of a silent proof.
+    const zero = bytes.includes(0) ? ({ basis: "open" } as const) : {};
+    const doubt = isDoubtfulUtf8(utf8) ? doubtful(bytes) : {};
+    return result(utf8, "utf-8", declared, {
+      ...(same ? { contradictsDeclared: false } : {}),
+      ...doubt,
+      ...zero,
+    });
   }
   const evidence = collectEvidence(bytes);
   const { encoding, basis, alternatives, named } = choose(bytes, evidence, declared);
