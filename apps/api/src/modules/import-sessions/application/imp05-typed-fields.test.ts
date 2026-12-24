@@ -267,6 +267,33 @@ describe("IMP-05@main-flows FR 8: what a typed field settles", () => {
     expect([all.rows, all.zero, all.issues.map(issueOf)]).toEqual([[], 0, [["fee", null]]]);
   });
 
+  it("IMP-05@main-flows FR 8: a file that states fees apart takes a typed fee off a row whose own fee was empty or unreadable", () => {
+    const own = { fee: { amount: "2.00", currency: "EUR" } };
+    const rows = [event(3), event(4, { flags: ["fee-unreadable"] })];
+    for (const [feeIncluded, amounts] of [
+      [false, ["-12", "-11", "-11"]],
+      [true, ["-10", "-10", "-10"]],
+    ] as const) {
+      const events = read(
+        [event(2, { ...own, feeIncluded }), ...rows],
+        typed(3, { fee: "1" }),
+        typed(4, { fee: "1" }),
+      );
+      const out = fileRows(events, PLAN, review());
+      expect([out.issues, out.rows.map(amountOf)]).toEqual([[], amounts]);
+      // The bank's own movement stays the key of a repeated import.
+      expect(out.rows.slice(1).map((r) => r.asRead?.amount.toDecimalString())).toEqual(["-10", "-10"]);
+    }
+  });
+
+  it("IMP-05@main-flows FR 8: a row of a zero amount with another field typed is still counted as zero, not refused for its fee", () => {
+    const zero = [event(2, { legs: [{ amount: "0.00", currency: "EUR" }] })];
+    for (const fields of [{ description: "Інше" }, { date: "2026-03-01" }, { counterparty: "Вигадка" }]) {
+      const out = written(zero, fields);
+      expect([out.rows, out.zero, out.issues]).toEqual([[], 1, []]);
+    }
+  });
+
   it("IMP-05@main-flows FR 8: a typed amount answers the row's reading and sign; other rows stay questions", () => {
     const checks = {
       signs: {
@@ -378,5 +405,75 @@ describe("IMP-05@main-flows FR 9: what was typed stays apart from what was read"
     expect(kept.lost).toEqual([]);
     const gone = carryDecisions(decisions, review(), new Map(), files);
     expect([gone.carried, gone.lost.map((l) => [l.kind, l.count])]).toEqual([[], [["row-fields", 1]]]);
+  });
+});
+
+describe("IMP-05@main-flows FR 7–9: security review of #2455", () => {
+  const apart = event(3, { fee: { amount: "1.00", currency: "EUR" }, feeIncluded: false });
+
+  it("IMP-05@main-flows FR 8: in a file with fees apart a fee typed on a row whose own fee did not read is taken off", () => {
+    for (const row of [event(2, { flags: ["fee-unreadable"] }), event(2)]) {
+      const out = fileRows(read([row, apart], typed(2, { fee: "2" })), PLAN, review());
+      expect(out.issues).toEqual([]);
+      expect(out.rows.map((r) => [r.row, amountOf(r), r.fee?.toDecimalString()])).toEqual([
+        [2, "-12", "2"],
+        [3, "-11", "1"],
+      ]);
+      expect(out.rows[0]!.asRead!.amount.toDecimalString()).toBe("-10");
+    }
+  });
+
+  it("IMP-05@main-flows FR 8: in a file with fees inside the amounts, or a basis nobody knows, a typed fee stays a part", () => {
+    const inside = event(3, { fee: { amount: "1.00", currency: "EUR" }, feeIncluded: true });
+    const unknown = event(3, { fee: { amount: "1.00", currency: "EUR" }, flags: ["fee-basis-unknown"] });
+    for (const other of [inside, unknown]) {
+      const rows = read([event(2, { flags: ["fee-unreadable"] }), other], typed(2, { fee: "2" }));
+      expect(fileRows(rows, PLAN, review()).rows.map(amountOf)[0]).toBe("-10");
+    }
+  });
+
+  it("IMP-05@main-flows FR 9: a typed text does not hide the bank's own from the own-source check (IMP-03 FR 15)", () => {
+    const income = event(2, { legs: [{ amount: "10", currency: "EUR" }], description: `Переказ ${IBAN}` });
+    const out = fileRows(read([income], typed(2, { description: "Мій переказ" })), PLAN, review());
+    expect(out.raw.get(2)).toContain(IBAN);
+    expect(JSON.stringify(out.rows)).not.toContain(IBAN);
+  });
+
+  it("IMP-05@main-flows FR 7: the last day the books take keeps the plan's window a real date", () => {
+    expect(planWindow(rowsAt("9999-12-31"))).toEqual({ from: "9999-12-21", to: "9999-12-31" });
+  });
+  const rowsAt = (date: string) => written([event(2, { date: null })], { date }).rows;
+
+  it("IMP-05@main-flows FR 7: a key of the object's prototype is no field", () => {
+    for (const key of ["__proto__", "constructor", "toString"])
+      expect(check(typed(2, JSON.parse(`{"date":"2026-03-01","${key}":"-1"}`) as RowFields))).toBe(
+        "FIELD_INVALID",
+      );
+  });
+
+  it("IMP-05@main-flows FR 8: a balance printed in another currency than the typed one is not kept", () => {
+    const kept = (currency: string) =>
+      fileRows(read([event(2, { balance: "500.00" })], typed(2, { currency })), PLAN, {
+        ...review(),
+        accountCurrency: null,
+      }).rows[0]!.balance;
+    expect(kept("USD")).toBeNull();
+    expect(kept("EUR")?.toDecimalString()).toBe("500");
+  });
+
+  it("IMP-05@main-flows FR 9: a «Невдала» row is compared as the bank read it, whatever is typed over it", () => {
+    const failed = [event(2, { bankStatus: "failed" })];
+    const out = written(failed, { amount: "-99", date: "2026-01-01", description: "Інше" });
+    expect(out.rows).toEqual([]);
+    expect(out.failedRows).toEqual(fileRows(failed, PLAN, review()).failedRows);
+    expect(out.failedRows).toHaveLength(1);
+  });
+
+  it("IMP-05@main-flows FR 9: a row of the user's table keeps the fingerprint of what the table says", () => {
+    const table = review(1, { card: { kind: "table" } });
+    const print = (rows: readonly StatementEvent[]) => fileRows(rows, PLAN, table).rows[0]!.sheetFingerprint;
+    const plain = print([event(2)]);
+    expect(plain).toBeDefined();
+    expect(print(read([event(2)], typed(2, { amount: "-99", description: "Інше" })))).toEqual(plain);
   });
 });

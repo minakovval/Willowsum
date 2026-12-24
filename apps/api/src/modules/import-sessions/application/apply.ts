@@ -531,7 +531,7 @@ export function fileRows(
     }
     if (amount.isZero()) {
       // IMP-05@main-flows FR 8: a typed fee that takes the whole amount never drops the row unnoticed.
-      if (typedOf(e)) issues.push({ row: e.row, issue: "fee" });
+      if (typedOf(e)?.fields.fee !== undefined) issues.push({ row: e.row, issue: "fee" });
       else zero += 1;
       continue;
     }
@@ -573,7 +573,9 @@ export function fileRows(
       issues.push({ row: e.row, issue: "text" });
       continue;
     }
-    if (!money.isNegative()) raw.set(e.row, `${e.counterparty ?? ""} ${e.description ?? ""}`);
+    // IMP-05@main-flows FR 9: the bank's own text names the source; a text typed over it (masked) must not hide it.
+    const printed = typed?.read ?? e;
+    if (!money.isNegative()) raw.set(e.row, `${printed.counterparty ?? ""} ${printed.description ?? ""}`);
     const operation = operationKey(e.operationId);
     rows.push({
       row: e.row,

@@ -704,6 +704,8 @@ export async function tableComparisonOf(
           {
             row: r.row,
             sheetFingerprint: r.sheetFingerprint,
+            // The fingerprint is the row's as read, so its earlier transaction is looked for around the date read.
+            readOn: r.asRead?.date ?? r.date,
             sheet: {
               date: r.date,
               amount: r.amount,
@@ -723,7 +725,7 @@ export async function tableComparisonOf(
     if (part.rows.length === 0) continue;
     const compared = await ports.compare(
       part.accountId,
-      part.rows.map((r) => ({ row: r.row, date: r.sheet.date, sheetFingerprint: r.sheetFingerprint })),
+      part.rows.map((r) => ({ row: r.row, date: r.readOn, sheetFingerprint: r.sheetFingerprint })),
     );
     known += compared.known;
     const of = new Map(part.rows.map((r) => [r.row, r]));

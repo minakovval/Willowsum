@@ -115,9 +115,10 @@ const dropped = (e: StatementEvent, ...flags: readonly string[]) => e.flags.filt
 
 /**
  * The row with the typed fields in place of the read ones. Each field settles only its own problem: the other flags, the
- * fee's basis and every other refusal stay.
+ * fee's basis and every other refusal stay. `feesApart`: the file states its fees apart from the amounts — known from its
+ * other rows, because a row whose own fee did not read carries no basis.
  */
-export function withTypedFields(read: StatementEvent, fields: RowFields): TypedEvent {
+export function withTypedFields(read: StatementEvent, fields: RowFields, feesApart = false): TypedEvent {
   let e = read;
   const before = e.legs[0]?.currency ?? e.currency;
   if (fields.date !== undefined)
@@ -150,7 +151,7 @@ export function withTypedFields(read: StatementEvent, fields: RowFields): TypedE
     e = { ...e, legs: [{ amount: fields.amount, currency }] };
   }
   if (fields.fee !== undefined) {
-    const apart = e.fee !== null && e.feeIncluded === false;
+    const apart = e.fee !== null && e.feeIncluded !== undefined ? !e.feeIncluded : feesApart;
     const currency = e.legs[0]?.currency ?? e.currency;
     e = {
       ...e,

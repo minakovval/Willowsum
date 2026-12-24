@@ -274,9 +274,11 @@ export function eventsInAccountCurrency(
   const typed = typedRows(review.batchFileId, decisions);
   const read = accountReading(events, review, decisions, analysis);
   if (typed.size === 0) return read;
+  // IMP-02 FR 5: the fee's basis is one for the whole file; the parse marks it only on the rows whose fee it read.
+  const feesApart = events.some((e) => e.fee !== null && e.feeIncluded === false);
   return read.map((e) => {
     const fields = typed.get(e.row);
-    return fields ? withTypedFields(e, fields) : e;
+    return fields ? withTypedFields(e, fields, feesApart) : e;
   });
 }
 

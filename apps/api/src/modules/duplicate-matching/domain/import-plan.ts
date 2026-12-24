@@ -277,8 +277,10 @@ export function duplicateKey(
 }
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+const LAST_DAY = "9999-12-31";
+/** Never past the last day the books take: a year of five digits is no date for the candidates' read. */
 const shiftDays = (date: string, days: number) =>
-  new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+  new Date(Math.min(dayNumber(date) + days, dayNumber(LAST_DAY)) * 86_400_000).toISOString().slice(0, 10);
 
 /** The dates the plan needs of the account: the rows' dates widened by the replacement window (it is the widest). */
 export function planWindow(
