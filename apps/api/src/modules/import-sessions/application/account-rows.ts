@@ -1,4 +1,4 @@
-import { balanceCurrency } from "./account-currency.ts";
+import { suggestedBalanceOf } from "./account-currency.ts";
 import { joinFiles, judgeFiles, overtakenDefaults, type JoinGroup, type JoinReason } from "./account-join.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
@@ -337,18 +337,7 @@ export function accountRows(
         awaitsConfirmation: false,
         balances: decided?.balances ?? [],
         addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
-        suggestedBalance:
-          f.checks.bounds.end &&
-          f.checks.bounds.closing !== null &&
-          f.checks.currency &&
-          balanceCurrency(f, standing) !== null
-            ? {
-                amount: f.checks.bounds.closing,
-                currency: f.checks.bounds.currency ?? f.checks.currency,
-                source: "statement",
-                date: f.checks.bounds.end,
-              }
-            : null,
+        suggestedBalance: suggestedBalanceOf(f, standing),
         mergedRows: 0,
         mergedFrom: [],
         reissuedOf: reissuedOf(f.checks.detected?.reissuedAccountIds).reissuedAccountIds ?? [],

@@ -127,6 +127,19 @@ export function balanceCurrency(review: FileReview, decisions: readonly Decided[
   return single && read !== under.accountCurrency ? null : read;
 }
 
+/** IMP-08@main-flows FR 8: the balance a statement file offers for its one account — its closing one, at its end. */
+export function suggestedBalanceOf(review: FileReview, decisions: readonly Decided[]) {
+  const { bounds, currency } = review.checks;
+  return bounds.end && bounds.closing !== null && currency && balanceCurrency(review, decisions) !== null
+    ? {
+        amount: bounds.closing,
+        currency: bounds.currency ?? currency,
+        source: "statement" as const,
+        date: bounds.end,
+      }
+    : null;
+}
+
 const without = (e: StatementEvent, ...keys: readonly string[]): StatementEvent =>
   Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) as unknown as StatementEvent;
 

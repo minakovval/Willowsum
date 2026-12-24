@@ -14,7 +14,7 @@ import {
 /** IMP-08@main-flows FR 21: after files are asked again, the step offers to join them with the head again. Synthetic. */
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const MINE = "00000000-0000-4000-8000-0000000000a1";
-const review = (n: number, opening: string, closing: string): FileReview =>
+const review = (n: number, opening: string, closing: string | null): FileReview =>
   ({
     batchFileId: id(n),
     batchId: id(9),
@@ -103,6 +103,87 @@ describe("IMP-08@main-flows FR 21: the head of released files is offered to be j
     await splitDisproved(m.tx, id(9), chain, after, m.now());
     expectOfferedAgain([chain[0]!, after, chain[2]!], m.now());
   });
+
+  it.each([
+    ["the row's offer", "4", "2.00"],
+    ["typed", "5.00", "5.00"],
+  ])("IMP-08@main-flows FR 21: the head's balance after a release — %s", async (_, amount, kept) => {
+    // The dollar figure is the person's own: the row offers euros only.
+    const usd = { currency: "USD", amount: "4.00" };
+    const head = { ...HEAD, balances: [{ currency: "EUR", amount }, usd] };
+    const expected = [{ currency: "EUR", amount: kept }, usd];
+    const l = memory(chain, joined(head));
+    await releaseJoined(l.tx, id(9), id(2));
+    expect(headOf(l.now()).decision).toMatchObject({ balances: expected });
+    const m = memory(chain, joined(head));
+    await splitDisproved(m.tx, id(9), chain, review(2, "7.00", "3.00"), m.now());
+    expect(headOf(m.now()).decision).toMatchObject({ balances: expected });
+  });
+
+  const eur = (amount: string) => ({ ...HEAD, balances: [{ currency: "EUR", amount }] });
+  const two = (amount: string) => [own(1, eur(amount)), own(2, { action: "merge", intoFile: id(1) })];
+  const bound = (r: FileReview): FileReview => ({ ...r, accountId: MINE });
+  it.each<
+    [string, readonly FileReview[], (m: ReturnType<typeof memory>) => Promise<void>, Decided[], object]
+  >([
+    [
+      "the joined file of a two-file row leaves",
+      chain.slice(0, 2),
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      two("3.00"),
+      eur("2.00"),
+    ],
+    [
+      "the last file leaves, the rest stay proven",
+      chain,
+      (m) => releaseJoined(m.tx, id(9), id(3)),
+      joined(eur("4.00")),
+      eur("3.00"),
+    ],
+    [
+      "the only joined file is read for a space account",
+      chain.slice(0, 2),
+      (m) => splitDisproved(m.tx, id(9), chain.slice(0, 2), bound(chain[1]!), m.now()),
+      two("3.00"),
+      eur("2.00"),
+    ],
+    [
+      "a file joined by hand leaves",
+      [chain[0]!, review(2, "7.00", "3.00")],
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      two("3.00"),
+      eur("2.00"),
+    ],
+    [
+      "the head's own file offers none",
+      [review(1, "1.00", null), chain[1]!],
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      two("3.00"),
+      { ...HEAD, balances: undefined },
+    ],
+    [
+      "a typed balance stays",
+      chain.slice(0, 2),
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      two("5.00"),
+      eur("5.00"),
+    ],
+    [
+      "the offer is the same after the change",
+      chain,
+      (m) => splitDisproved(m.tx, id(9), chain, chain[1]!, m.now()),
+      joined(eur("4")),
+      eur("4"),
+    ],
+  ])(
+    "IMP-08@main-flows FR 21: the head's balance follows the row — %s",
+    async (_, files, act, initial, head) => {
+      const m = memory(files, initial);
+      await act(m);
+      // The head keeps its answer: nothing was released from it.
+      expect(headOf(m.now()).decision).toEqual(own(1, JSON.parse(JSON.stringify(head))).decision);
+    },
+  );
 
   it.each([
     ["existing", { action: "existing", accountId: MINE }],
