@@ -1348,4 +1348,28 @@ describe("IMP-08@main-flows FR 21: an offer to join which was not answered comes
     expect(await accountsOfSpace(space.householdId)).toHaveLength(1);
     for (const d of await storedDecisions(batchId)) expect(d).not.toHaveProperty("byDefault");
   });
+
+  it("IMP-08@main-flows FR 21: an apply already started when the question appeared finishes with what it was accepted with, once; a retry gives the stored result", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, creates([jan, feb, mar], { byDefault: true }));
+    expect(saved.statusCode, saved.body).toBe(200);
+    await db.owner.query(
+      `INSERT INTO import_sessions.batch_applications
+       (household_id, batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id)
+       VALUES ($1, $2, '{"counts":{}}', $3, $4, true, 'parsed', $5)`,
+      [space.householdId, batchId, space.accountId, new Date(now), randomUUID()],
+    );
+    await db.owner.query(`UPDATE import_sessions.batches SET state = 'applied' WHERE id = $1`, [batchId]);
+    const [a, b] = await Promise.all([apply(space, batchId), apply(space, batchId)]);
+    expect([a.statusCode, b.statusCode], a.body + b.body).toEqual([200, 200]);
+    await work(space.householdId);
+    const rows = await written(space.householdId);
+    expect(rows).toHaveLength(8);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(3);
+    const again = await apply(space, batchId);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json().first).toBe(false);
+    expect(await written(space.householdId)).toEqual(rows);
+  });
 });
