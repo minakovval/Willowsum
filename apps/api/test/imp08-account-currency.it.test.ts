@@ -733,4 +733,36 @@ describe("IMP-08@main-flows FR 7: the chosen currency survives a file read again
     await work(up.space.householdId);
     expect(await transactionsOf(up.space.householdId)).toEqual([]);
   });
+
+  it("IMP-01@poc FR 11, IMP-14@poc FR 1: «у кількох валютах» with an account made in EUR — a USD row the apply records is no error", async () => {
+    const up = await uploaded([
+      "Дата;Опис;Сума в валюті картки;Сума в валюті операції;Валюта операції",
+      "16.03.2026;Kawa Zero;-2100.00;-40.00;EUR",
+      "17.03.2026;Kawa Test;;-48.00;EUR",
+      "18.03.2026;Pub Test;;-10.00;USD",
+      "19.03.2026;Sklep;;-12.00;EUR",
+    ]);
+    const res = await decide(up, [
+      choose(up.fileId, null, true),
+      createOwn(up.fileId, "EUR"),
+      unchecked(up.fileId),
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    const url = `/v1/import/batches/${up.batchId}`;
+    const summary = await call(up.space, "GET", `${url}/error-rows`);
+    expect(summary.json()).toMatchObject({
+      rowCount: 1,
+      files: [{ rows: [2] }],
+      accounts: [{ rows: 1, sums: [], unknownCurrencyRows: 1 }],
+    });
+    expect((await reviewRows(up)).filter((r) => r.state === "error").map((r) => r.row)).toEqual([2]);
+    await call(up.space, "POST", `${url}/decisions`, {
+      decisions: [{ kind: "row", fileId: up.fileId, row: 2, action: "exclude" }],
+    });
+    const applied = await apply(up.space, up.batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    expect(await transactionsOf(up.space.householdId)).toHaveLength(3);
+    const link = await call(up.space, "POST", `${url}/files/${up.fileId}/errors/link`);
+    expect(link.json()).toMatchObject({ rows: 1 });
+  });
 });

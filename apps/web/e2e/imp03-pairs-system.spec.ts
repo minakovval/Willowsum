@@ -97,9 +97,12 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
       await expect(refund.getByRole("radio", { name: /Найімовірніша/ })).toBeChecked();
       await expect(refund.getByText("Найімовірніша")).toHaveCount(1);
       // The words are seen, not only in the DOM: the row's own styles once pushed a badge's label out of its plate.
-      const plate = await refund.locator(".ws-badge", { hasText: "Найімовірніша" }).boundingBox();
-      const words = await refund.getByText("Найімовірніша").boundingBox();
-      expect(words!.y + words!.height).toBeLessThanOrEqual(plate!.y + plate!.height + 1);
+      // Both rectangles in one read: the page may shift between two.
+      const box = await refund.locator(".ws-badge", { hasText: "Найімовірніша" }).evaluate((plate) => ({
+        plate: plate.getBoundingClientRect().bottom,
+        words: plate.querySelector(".ws-badge-label")!.getBoundingClientRect().bottom,
+      }));
+      expect(box.words).toBeLessThanOrEqual(box.plate + 1);
       await expect(refund.getByRole("button", { name: "Підтвердити" })).not.toHaveAttribute(
         "aria-disabled",
         "true",

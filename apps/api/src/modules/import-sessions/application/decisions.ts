@@ -38,6 +38,7 @@ import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -65,6 +66,11 @@ export interface ReviewTx {
     accountId: string,
     batchId: string,
   ): Promise<{ readonly fileId: string; readonly bounds: StatementBounds } | null>;
+  /**
+   * IMP-08@main-flows FR 7: the end of each of these accounts' last applied statement in this space (as
+   * `previousStatement` picks it, the accounts the apply created included), outside `batchId`.
+   */
+  statementEnds(accountIds: readonly string[], batchId: string): Promise<readonly StatementEnd[]>;
   /** All the batch's decisions (the readiness); `page` — at most `limit` after the slot `after`, by slot. */
   decisions(
     batchId: string,
@@ -202,8 +208,9 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...rest } =
+  const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...found } =
     checks as FileChecks;
+  const { accountEvidence, ...rest } = found;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
@@ -216,6 +223,11 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // A table without an account column has its one account (`own`).
     ...previousAccountsOf(
       previousAccounts,
+      new Set(own.accounts ? own.accounts.accounts.map((a) => a.key) : [OWN_ACCOUNT]),
+    ),
+    // IMP-08@main-flows FR 7: ids, kinds, counts and dates only, for the accounts the file really has.
+    ...accountEvidenceOf(
+      accountEvidence,
       new Set(own.accounts ? own.accounts.accounts.map((a) => a.key) : [OWN_ACCOUNT]),
     ),
     account: {
@@ -429,6 +441,8 @@ export async function decide(
   tails?: ReadonlyMap<string, AccountIbanTails>,
   currencies?: ReadonlyMap<string, string | null>,
   wallets?: ReadonlyMap<string, readonly string[]>,
+  /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
+  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -442,7 +456,7 @@ export async function decide(
     : [];
   const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
   const decided = inputs.map((d, i): Decided => {
-    const decision = checkDecision(d, files, i, tails, bound, several);
+    const decision = checkDecision(d, files, i, tails, bound, several, eventRows);
     if (decision.kind === "account-currency") {
       // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
       const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];

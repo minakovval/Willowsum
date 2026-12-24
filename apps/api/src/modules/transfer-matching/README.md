@@ -138,7 +138,9 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   повернення, якому пасує кілька покупок, — одна пропозиція з `purchases` (IMP-03 п. 31: сторона, контрагент, опис,
   категорія, `score`, `confidence`, `evidence`; перша в списку запропонована: з точно сумою повернення найближча перед ним,
   інакше найближча за датою; решта від найближчої дати до найдавнішої, за рівних дат за id); «Підтвердити» і «Не пара» — тими самими маршрутами з обраним
-  `purchaseId`.
+  `purchaseId`. Кожна пропозиція має `id` (сталий uuid від виду й пари, `adapters/proposal-ids.ts`) і `unambiguous` (без
+  іншого кандидата в межах 5 балів і не картка зі списком покупок); `unambiguousCount` — скільки таких у всьому просторі,
+  не лише серед показаних (IMP-03 п. 32, 33).
 - Маршрут `GET /v1/transactions/{transactionId}/transfer-candidates` (`listTransferCounterparts`, IMP-03 п. 24; дозвіл
   `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір — 404; той самий прапорець і ключ
   `transactions.transfers`): `transaction` (обрана, як сторона) і `items` — кандидати (`domain/counterparts.ts`:
