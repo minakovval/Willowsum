@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-17@poc
-- Залежить від: BUD-02@budget, BUD-05@budget, BUD-19@budget, FIN-01@accounts
+- Залежить від: BUD-02@budget, BUD-05@budget, BUD-19@budget, FIN-01@accounts, CMP-79@ds
 - Дизайн: S-126, S-288, S-289
 - Спільні правила: П-10, П-11, П-17, П-18, П-24, П-25, П-26
 - Сценарії: UC-BUD-92, UC-BUD-93, UC-BUD-94, UC-BUD-95, UC-BUD-96, UC-BUD-97, UC-BUD-98
