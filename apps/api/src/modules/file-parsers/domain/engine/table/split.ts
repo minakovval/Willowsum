@@ -14,6 +14,7 @@ export const TABLE_DELIMITERS = [",", ";", "\t", "|", ":"] as const;
  * MIN_SAME_WIDTH of them; at least MIN_SPLIT_RECORDS of the non-empty records are split; at least MIN_TYPED_CELLS of
  * their cells look like a date, a figure, a currency code or nothing; and its delimiter does not mostly stand inside
  * figures or times while another reading passes: for the colon any such, for the comma one with no smaller typed share.
+ * The delimiter of a `sep=` line is always plausible; it excludes the others only when it meets the rest itself.
  */
 export const MIN_SAME_WIDTH = 0.4;
 export const MIN_SPLIT_RECORDS = 0.3;
@@ -49,6 +50,8 @@ export type TableSplit =
   | { readonly kind: "refused"; readonly reason: TextRefusal };
 
 interface Measured extends Omit<SplitCandidate, "plausible"> {
+  /** It meets the first three conditions. */
+  readonly holds: boolean;
   readonly passes: boolean;
   readonly insideValues: boolean;
 }
@@ -75,17 +78,18 @@ function measure(delimiter: string | null, stated: boolean, found: Records): Mea
   for (const count of widths.values()) same = Math.max(same, count);
   const sameWidth = { count: same, of: split };
   const share = { count: typed, of: cells };
+  const holds =
+    ratio(sameWidth) >= MIN_SAME_WIDTH &&
+    split >= filled * MIN_SPLIT_RECORDS &&
+    ratio(share) >= MIN_TYPED_CELLS;
   return {
     delimiter,
     stated,
     records: found.records,
     sameWidth,
     typed: share,
-    passes:
-      stated ||
-      (ratio(sameWidth) >= MIN_SAME_WIDTH &&
-        split >= filled * MIN_SPLIT_RECORDS &&
-        ratio(share) >= MIN_TYPED_CELLS),
+    holds,
+    passes: stated || holds,
     insideValues: found.splits > 0 && found.insideValue / found.splits >= MAX_INSIDE_VALUE,
   };
 }
@@ -105,7 +109,7 @@ export function splitTable(text: string): TableSplit {
   if (typeof lines === "string") return { kind: "refused", reason: lines };
   const stated = statedDelimiter(text, lines);
   const delimiters: (string | null)[] = [...new Set([...(stated ? [stated] : []), ...TABLE_DELIMITERS])];
-  const measured: Measured[] = [];
+  let measured: Measured[] = [];
   let refused: TextRefusal | null = null;
   for (const delimiter of [...delimiters, null]) {
     if (delimiter !== null && !text.includes(delimiter)) continue;
@@ -117,21 +121,25 @@ export function splitTable(text: string): TableSplit {
     if (typeof found === "string") refused ??= found;
     else if (found) {
       const reading = measure(delimiter, stated !== null && delimiter === stated, found);
-      if (reading) measured.push(reading);
+      // A reading that fails is not kept beside one that passes: the records of a large file are held as few times as can be.
+      if (reading?.passes) measured = [...measured.filter((c) => c.passes), reading];
+      else if (reading && !measured.some((c) => c.passes)) measured.push(reading);
     }
   }
+  // Where a reading was over a ceiling and no other holds, the ceiling is the answer, not a leftover reading.
+  if (refused && !measured.some((c) => c.passes)) return { kind: "refused", reason: refused };
   if (measured.length === 0) {
     const filled = lines.filter(({ start, end }) => text.slice(start, end).trim() !== "").length;
-    if (refused) return { kind: "refused", reason: refused };
     if (filled > TABLE_LIMITS.maxRows) return { kind: "refused", reason: "too-many-rows" };
   }
 
   const passing = measured.filter((c) => c.passes);
   const plausible = new Set(
-    passing.some((c) => c.stated)
+    passing.some((c) => c.stated && c.holds && !c.insideValues)
       ? passing.filter((c) => c.stated)
       : passing.filter(
           (c) =>
+            c.stated ||
             !c.insideValues ||
             !passing.some(
               // A time under the colon gives way to any other reading; a decimal comma to one typed no worse.

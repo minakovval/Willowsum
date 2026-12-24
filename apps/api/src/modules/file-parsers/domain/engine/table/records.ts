@@ -7,8 +7,8 @@ import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
 
 /**
  * `stray-quote`: a quote that opens no field was read as text, on this line only; the caller can make the record
- * unrecognised. `doubtful-quote`: a multi-line quoted field was kept whole, but a line inside it also looks like the
- * start of a record. `off-grid`: the line breaks the text columns and is one cell, not cut.
+ * unrecognised. `doubtful-quote`: a multi-line quoted field was kept whole, but a line inside it may be a record; or the
+ * record stands between a stray quote and a quote that may close it after all. `off-grid`: the line breaks the text columns and is one cell, not cut.
  */
 export type RecordMarkOfSplit = "stray-quote" | "doubtful-quote" | "off-grid";
 
@@ -128,6 +128,17 @@ function readsAsRecord(text: string, line: Line, delimiter: string, width: numbe
   return shapes.includes("figure") && shapes.some((s) => s === "date" || s === "empty");
 }
 
+/**
+ * Whether a line kept inside a quoted field may be a record all the same: its quotes do not pair, it has the usual number
+ * of cells, or one of its cells is a date or a figure.
+ */
+function mayBeRecord(text: string, line: Line, delimiter: string, width: number): boolean {
+  const cells = cellsAlone(text, line, delimiter);
+  if (!cells) return true;
+  if (cells.length < 2) return false;
+  return cells.length === width || cells.map(cellShape).some((s) => s === "date" || s === "figure");
+}
+
 export function splitByDelimiter(
   text: string,
   lines: readonly Line[],
@@ -146,6 +157,8 @@ export function splitByDelimiter(
   /** The first line that reads as a record at or after the last one asked for. */
   let recordLine = -1;
   let checkedTo = 0;
+  /** Up to this line the records may be the inside of a quoted field that was read as opened by a stray quote. */
+  let doubtfulTo = -1;
 
   let at = 0;
   let line = 0;
@@ -169,7 +182,7 @@ export function splitByDelimiter(
 
   while (at < text.length) {
     const row: string[] = [];
-    const marks = new Set<RecordMarkOfSplit>();
+    const marks = new Set<RecordMarkOfSplit>(line <= doubtfulTo ? ["doubtful-quote"] : []);
     const first = line;
     let ended = false;
     while (!ended) {
@@ -187,13 +200,19 @@ export function splitByDelimiter(
         }
         const last = close < 0 ? line : lineAt(lines, close, line);
         // A field that swallows lines reading as records was opened by a stray quote.
-        if (close >= 0 && last > line && nextRecordLine(line) <= last) close = -1;
+        if (close >= 0 && last > line && nextRecordLine(line) <= last) {
+          // Unless the closing quote pairs on its own line, the field may still be a description with such lines in it.
+          if (last > doubtfulTo && !cellsAlone(text, lines[last]!, delimiter)) doubtfulTo = last;
+          close = -1;
+        }
         if (close < 0) marks.add("stray-quote");
         else {
           value = text.slice(open + 1, close).replaceAll('""', '"');
           if (last > line) width ??= usualWidth(text, lines, delimiter);
           for (let i = line + 1; i <= last; i++) {
-            if (cellsAlone(text, lines[i]!, delimiter)?.length === width) marks.add("doubtful-quote");
+            // The last line holds the closing quote, so there an unpaired quote is as it should be.
+            if (i === last && !cellsAlone(text, lines[i]!, delimiter)) continue;
+            if (mayBeRecord(text, lines[i]!, delimiter, width!)) marks.add("doubtful-quote");
           }
           line = last;
           at = close + 1;

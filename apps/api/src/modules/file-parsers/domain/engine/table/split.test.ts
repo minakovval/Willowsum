@@ -67,6 +67,13 @@ describe("ENG-02@engine FR 1: the ways to split a file", () => {
     expect(best("sep=~\na~1\nb~2").records[1]!.cells).toEqual(["a", "1"]);
   });
 
+  it("ENG-02@engine FR 1: a sep= line the table contradicts does not hide the other reading", () => {
+    const text = ["sep=,", ...operations(6)].join("\n");
+    const found = split(text);
+    expect(found.candidates.map((c) => c.delimiter)).toEqual([",", ";"]);
+    expect(found.onlyOnePlausible).toBe(false);
+  });
+
   const aligned = (date: string, payee: string, amount: string) =>
     `${date}  ${payee.padEnd(24)}${amount.padStart(10)}`;
   const PAYEES = ["Bakery on the corner", "Cafe", "Pharmacy  No 7", "Rent to the landlord", "Gym"];
@@ -182,6 +189,25 @@ describe("ENG-02@engine FR 3: quoted fields", () => {
   });
 });
 
+describe("ENG-02@engine FR 3: what a quote may have swallowed is never silent", () => {
+  it("ENG-02@engine FR 3: a swallowed line of another width with a date or a figure leaves a mark", () => {
+    const text = [HEADER, ...operations(5), `;"Stray;-1,00`, `x;${DAY(6)};Shop;-7,00`, `;"Cafe";-2,00;;`];
+    const { records } = best(text.join("\n"));
+    expect(records.slice(6).some((r) => r.marks.length > 0)).toBe(true);
+    expect(records.slice(6).every((r) => r.lines === 1 || r.marks.length > 0)).toBe(true);
+  });
+
+  it("ENG-02@engine FR 3: a description holding a line that starts with a date leaves no unmarked operation", () => {
+    const text = [HEADER, ...operations(5), `${DAY(5)};"Booking`, `${DAY(6)};Hotel;-12,50`, `end";-5,00`];
+    const { records } = best(text.join("\n"));
+    expect(records.slice(6).map((r) => r.marks)).toEqual([
+      ["stray-quote"],
+      ["doubtful-quote"],
+      ["doubtful-quote"],
+    ]);
+  });
+});
+
 /** A small seeded generator: the same files on every run. */
 function random(seed: number) {
   return (below: number): number => {
@@ -213,6 +239,12 @@ describe("ENG-02@engine FR 3: round trip", () => {
 });
 
 describe("ENG-01@engine FR 7: ceilings of the table", () => {
+  it("ENG-01@engine FR 7: a reading that swallows the rows with quotes does not hide the ceiling", () => {
+    const rows = Array.from({ length: 100_001 }, () => '"01.03.2026","Shop: a",5');
+    rows.push('"01.03.2026","Shop","5"');
+    expect(splitTable(rows.join("\n"))).toEqual({ kind: "refused", reason: "too-many-rows" });
+  });
+
   it("ENG-01@engine AC 6: 100 000 rows are read, 100 001 are refused with no partial result", () => {
     const rows = (count: number) => "2026-03-01;a;1\n".repeat(count);
     expect(best(rows(100_000)).records).toHaveLength(100_000);
