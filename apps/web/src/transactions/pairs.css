@@ -16,6 +16,53 @@
   gap: var(--ws-space-3);
 }
 
+.pairs-joined {
+  margin: 0;
+}
+
+/* Empty it stays in the accessibility tree (a live region) and takes no row of the grid. */
+.pairs-joined:empty {
+  position: absolute;
+}
+
+/* «Загальна сума» (FR 34): one row of label and number; the two sums of «Односторонні» stand side by side. */
+.pairs-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-5);
+  margin: 0;
+}
+
+.pairs-total > p {
+  margin: 0;
+}
+
+.pairs-total > .ws-skeleton-region {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.pairs-total-sum,
+.pairs-total-sum dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-1) var(--ws-space-2);
+}
+
+.pairs-total-sum dt {
+  color: var(--ws-ink-muted);
+}
+
+.pairs-total-sum dd {
+  margin: 0;
+}
+
+.pairs-total-amount {
+  font-weight: 600;
+}
+
 .pairs-list {
   display: grid;
   gap: var(--ws-space-4);
@@ -44,7 +91,7 @@
 .pairs-sides {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--ws-space-4);
 }
 
@@ -69,12 +116,81 @@
   color: var(--ws-ink-muted);
 }
 
+.pairs-side-name {
+  font-weight: 600;
+}
+
+/* The two sides of a pair share their rows: date, name and amount stand line to line, whatever wraps or is missing. */
+.pairs-sides:has(> .pairs-side-detailed) {
+  row-gap: 0;
+}
+
+.pairs-side-detailed {
+  display: grid;
+  grid-row: span 7;
+  grid-template-rows: subgrid;
+}
+
+.pairs-side-detailed > .pairs-side-label {
+  grid-row: 1;
+}
+
+.pairs-side-detailed > .pairs-side-where {
+  grid-row: 2;
+}
+
+.pairs-side-detailed > .pairs-side-name {
+  grid-row: 3;
+}
+
+.pairs-side-detailed > .pairs-side-amount {
+  grid-row: 4;
+}
+
+.pairs-side-detailed > .pairs-side-description {
+  grid-row: 5;
+}
+
+.pairs-side-detailed > .pairs-side-category {
+  grid-row: 6;
+  margin-block-start: var(--ws-space-2);
+}
+
+.pairs-side-detailed > .pairs-side-link {
+  grid-row: 7;
+}
+
+.pairs-sides:has(> .pairs-side-detailed) > .pairs-arrow {
+  grid-row: span 7;
+  align-self: center;
+}
+
+.pairs-side-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch-target);
+}
+
 .pairs-side-amount {
   font-weight: 600;
 }
 
 .pairs-arrow {
   color: var(--ws-ink-muted);
+}
+
+/* A narrow window: the two sides one under the other. */
+@media (max-width: 40rem) {
+  .pairs-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pairs-arrow,
+  .pairs-sides:has(> .pairs-side-detailed) > .pairs-arrow {
+    grid-row: auto;
+    justify-self: start;
+    transform: rotate(90deg);
+  }
 }
 
 .pairs-fee {
@@ -149,7 +265,7 @@
   overflow-wrap: anywhere;
 }
 
-.pair-candidate-text span {
+.pair-candidate-text > span {
   display: block;
 }
 
@@ -166,4 +282,20 @@
 .pair-candidate input:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* FR 31: the purchases that fit one refund; the link of each stands under its label. */
+.pairs-choice {
+  min-width: 0;
+}
+
+/* A narrow window: the amount goes under the text, so a date is not broken over three lines. */
+@media (max-width: 40rem) {
+  .pairs-choice .pair-candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pairs-choice .pair-candidate-amount {
+    grid-column: 2;
+  }
 }

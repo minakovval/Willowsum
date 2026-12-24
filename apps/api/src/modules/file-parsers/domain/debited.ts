@@ -1,0 +1,164 @@
+/**
+ * IMP-02@PoC FR 3, IMP-06@PoC FR 1 (#2341, #2336; owner, 2026-12-22): the amount written is the one charged, in the
+ * currency of the account. The header words of a purchase and of the account's side, and the test that tells a converted
+ * column from the paid one. Pure; `analysis.ts` passes in its own readings of the cells.
+ */
+import { headerCurrency, headerUnknownCurrency, recognizeCurrency } from "./currency.ts";
+import { normalizeHeaderCell } from "./format.ts";
+import { Decimal } from "@willowsum/domain-kernel";
+
+/** The purchase's amount and currency beside the charge. «Operacji» counts only beside the account's column. */
+export const PURCHASE_AMOUNT_WORDS: readonly string[] = [
+  "orig amount",
+  "importe en origen",
+  "importe origen",
+  "kwota transakcji",
+];
+export const PURCHASE_CURRENCY_WORDS: readonly string[] = [
+  "orig currency",
+  "divisa origen",
+  "moneda origen",
+  "waluta transakcji",
+];
+export const OPERATION_PURCHASE_AMOUNT_WORDS: readonly string[] = ["kwota operacji"];
+export const OPERATION_PURCHASE_CURRENCY_WORDS: readonly string[] = ["waluta operacji"];
+
+export const ACCOUNT_AMOUNT_WORDS: readonly string[] = [
+  "kwota na rachunku",
+  "kwota w walucie rachunku",
+  "importe en la cuenta",
+];
+export const ACCOUNT_CURRENCY_WORDS: readonly string[] = [
+  "payment currency",
+  "moneda de la cuenta",
+  "divisa de la cuenta",
+  "waluta rachunku",
+];
+
+/** A name that says the column is a sum or a payment. */
+const PAID_WORDS: readonly string[] = [
+  "amount",
+  "paid",
+  "sum",
+  "total",
+  "payment",
+  "сума",
+  "сумма",
+  "сплачено",
+  "importe",
+  "kwota",
+];
+/** Words that may stand beside them in the name of the paid sum. Any other («Tax Amount») names another sum. */
+const PAID_QUALIFIERS: readonly string[] = ["local", "transaction", "currency", "charged", "in", "of", "the"];
+/** The same for the account's side. */
+const ACCOUNT_QUALIFIERS: readonly string[] = [
+  ...PAID_QUALIFIERS,
+  ...["account", "card", "billing", "billed", "settled", "settlement", "posted", "booked", "debited"],
+  ...["en", "la", "de", "del", "cuenta", "tarjeta", "cargado", "moneda", "divisa"],
+  ...["na", "w", "walucie", "rachunku", "karty", "ksiegowania"],
+  ...["в", "у", "на", "валюті", "валюте", "рахунку", "счета"],
+  ...["картки", "карты", "списання", "платежу", "платежа"],
+];
+
+const has = (list: readonly string[], word: string): boolean =>
+  list.some((x) => normalizeHeaderCell(x) === word);
+/** Whether a header is a sum's name and nothing else: a tax, a commission or a tip is never one. */
+const sumNamed = (header: string, qualifiers: readonly string[]): boolean => {
+  const words = normalizeHeaderCell(header).split(" ");
+  return (
+    words.some((w) => has(PAID_WORDS, w)) && words.every((w) => has(PAID_WORDS, w) || has(qualifiers, w))
+  );
+};
+/** A header without the words of a sum and of the account: «Debit amount» → «debit». */
+export const withoutSumWords = (header: string): string =>
+  normalizeHeaderCell(header)
+    .split(" ")
+    .filter((w) => !has(PAID_WORDS, w) && !has(ACCOUNT_QUALIFIERS, w))
+    .join(" ");
+/** The amount charged to the account («Amount», «Kwota na rachunku»), never «Importe comisión». */
+export const isAccountSum = (header: string): boolean => sumNamed(header, ACCOUNT_QUALIFIERS);
+
+const code = (cell: string): string | null => {
+  const r = recognizeCurrency(cell);
+  return r?.status === "code" ? r.code : null;
+};
+
+/**
+ * The currency a column's name says its sums are in: as `headerCurrency`, or a code that leads it before a sum's word
+ * («USD Amount»; «TOP up amount» and «ALL amounts» name none).
+ */
+export function namedCurrency(header: string): string | null {
+  // Linear tests: a lookahead behind `\s+` is quadratic in the header's blanks.
+  const lead = /\p{Ll}/u.test(header) ? /^\s*([A-Z]{3})\s+(\p{L}+)/u.exec(header) : null;
+  const beforeSum = !!lead && has(PAID_WORDS, normalizeHeaderCell(lead[2]!));
+  return headerCurrency(header) ?? (beforeSum ? code(lead[1]!) : null);
+}
+
+/** A fee's word right after a code: «EUR Fee»; «ALL fees» names none. */
+const FEE_WORDS: ReadonlySet<string> = new Set(
+  ["fee", "commission", "комісія", "комиссия", "prowizja", "comisión"].map((w) => normalizeHeaderCell(w)),
+);
+const HEADER_SYMBOLS = /[$€£¥₴₹]|(?<!\p{L})(?:zł|грн|kr)(?!\p{L})/giu;
+
+/**
+ * The codes a header lets its sums be in: its code, current or not («Сума (UAH)», «CAD$ Amount», «EUR Fee», «Сума
+ * (BGN)»), else those its symbols all allow («Сума (€)»; «Amount ($)» — every dollar). Null — it says nothing.
+ */
+export function headerCurrencies(header: string): readonly string[] | null {
+  const plain = header.replace(/([A-Z]{3})\$/g, "$1");
+  const lead = /\p{Ll}/u.test(plain) ? /^\s*([A-Z]{3})\s+(\p{L}+)/u.exec(plain) : null;
+  const fee = lead && FEE_WORDS.has(normalizeHeaderCell(lead[2]!)) ? code(lead[1]!) : null;
+  const named = namedCurrency(plain) ?? fee ?? headerUnknownCurrency(plain);
+  if (named !== null) return [named];
+  const marks = (header.match(HEADER_SYMBOLS) ?? []).flatMap((m) => {
+    const seen = recognizeCurrency(m);
+    return seen?.status === "code" ? [[seen.code]] : seen?.status === "ambiguous" ? [seen.candidates] : [];
+  });
+  return marks[0]?.filter((c) => marks.every((codes) => codes.includes(c))) ?? null;
+}
+
+export interface ConvertedColumn {
+  readonly header: string | null;
+  readonly cells: readonly string[];
+}
+
+/**
+ * The column that is the paid amount when the chosen one (`chosen`, its header naming one currency) is converted: the
+ * currency column prints other codes, and exactly one other column can be the amount. It must equal the converted one in
+ * size on every row in the header's currency (a zero proves nothing), or — with no such row — be named only as a sum or
+ * a payment. A column that is empty where the converted one is not, or that lost its minus, is never taken. Null —
+ * nothing is proven, and the rows in another currency are asked about (`events.ts`).
+ */
+export function paidColumn(
+  facts: readonly ConvertedColumn[],
+  chosen: number,
+  currency: number,
+  /** Whether a column can be money of the row: a number column that is no balance, fee, rate, code or side. */
+  isCandidate: (column: number) => boolean,
+  read: (cell: string) => string | null,
+): number | null {
+  const own = namedCurrency(facts[chosen]!.header ?? "");
+  if (own === null) return null;
+  const codes = facts[currency]!.cells.map(code);
+  if (!codes.some((c) => c !== null && c !== own)) return null;
+  const candidates = facts.flatMap((f, j) => {
+    const named = f.header && (namedCurrency(f.header) ?? headerUnknownCurrency(f.header));
+    return j !== chosen && f.header && !named && isCandidate(j) ? [j] : [];
+  });
+  if (candidates.length !== 1) return null;
+  const paid = candidates[0]!;
+  const sum = (column: number, row: number) => {
+    const value = read(facts[column]!.cells[row] ?? "");
+    return value === null ? null : new Decimal(value);
+  };
+  const sums = codes.map((c, row) => ({ own: c === own, a: sum(chosen, row), b: sum(paid, row) }));
+  // The rows the converted column reads would lose their amount.
+  if (sums.some(({ a, b }) => a !== null && b === null)) return null;
+  // «8.34» beside «-6.16»: the paid column does not tell an expense from an income.
+  const signed = sums.some(({ a }) => a?.lt(0));
+  if (signed && sums.some(({ a, b }) => a && b && !a.isZero() && !b.isZero() && a.lt(0) !== b.lt(0)))
+    return null;
+  const proof = sums.filter((r) => r.own && r.a && r.b && !(r.a.isZero() && r.b.isZero()));
+  if (proof.length > 0) return proof.every(({ a, b }) => a!.abs().eq(b!.abs())) ? paid : null;
+  return sumNamed(facts[paid]!.header!, PAID_QUALIFIERS) ? paid : null;
+}

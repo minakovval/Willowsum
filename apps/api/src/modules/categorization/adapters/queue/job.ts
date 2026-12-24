@@ -15,7 +15,7 @@ const side = z.strictObject({ categoryId: z.uuid().nullable(), source: z.enum(CA
 /** The payload of `categorization.hand-off` (application/hand-off.ts), checked when enqueued and run. */
 const handOffSchema = z.strictObject({
   transactionId: z.uuid(),
-  actorAccountId: z.uuid(),
+  actorAccountId: z.uuid().nullable(),
   version: z.number().int().min(1),
   before: side,
   after: side,

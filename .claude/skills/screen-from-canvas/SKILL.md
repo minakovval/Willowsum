@@ -1,6 +1,6 @@
 ---
 name: screen-from-canvas
-description: Build one Willowsum design-system component or screen (DS-*, CMP-*, CHT-*, GRID-*, UX-*) from its approved canvas board and its `/gallery/` entry — requirement view first, tests named by criteria, the component in packages/ui with every state, a /gallery/ entry, uk and en strings, accessibility checks, a Playwright screenshot at 1280 px, then a PR for review-pr. Use for the part C design-system PRs of docs/plans/poc-wave-1.md (rows 21–37, one PR per component) and any task built «за канвою і карткою дизайн-системи».
+description: Build one Willowsum design-system component or screen (DS-*, CMP-*, CHT-*, GRID-*, UX-*) from its approved canvas board and `/gallery/` entry. Use for any task built «за канвою і карткою дизайн-системи».
 ---
 
 # Build a component or screen from the canvas

@@ -49,7 +49,7 @@
 //
 // Run it right after the merge: agent logs (`tasks/<id>.output`) vanish with the container. A log without any
 // `usage` field fails the run (exit 1) instead of counting zero. Rules: .claude/skills/pr-pipeline/references/
-// token-economy.md, «Token accounting». Tests: node --test 'tools/token-report/**/*.test.mjs'
+// token-economy.md. Tests: node --test 'tools/token-report/**/*.test.mjs'
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

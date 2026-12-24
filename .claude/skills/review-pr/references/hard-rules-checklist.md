@@ -1,6 +1,6 @@
 # Hard-rules checklist («3. Check the hard rules», full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when you review a PR: go through every item that the diff touches.
 
@@ -68,8 +68,8 @@ Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when 
   (live, or the snapshot the PR body names); a text the author added is listed in the PR body (no approval mark is
   expected). A mismatch breaks the shared rule (`docs/design/ARTIFACTS.md`, «Тексти інтерфейсу») and is blocking. For a
   screen already built, `uk.ts` is the source ([canvas-process.md](../../../references/canvas-process.md) §1 and rule
-  12а): check only that the change has before/after screenshots, stays within the small-change boundary and the PR body
-  links the owner's agreement — one of: a comment or issue by `minakovval` with no `performed_via_github_app`
+  12а): check only that the change has before/after screenshots, stays within the small-change boundary and, after the first server
+  launch only, that the PR body links the owner's agreement — one of: a comment or issue by `minakovval` with no `performed_via_github_app`
   (`gh api repos/minakovval/Willowsum/issues/comments/<id> --jq '.user.login, .performed_via_github_app'`; an issue:
   `issues/<n>`); a `docs/decisions/log/` entry on `main` or in the PR quoting the owner's chat words verbatim with the
   date, written the same day and linked from a lead comment on the PR (rule 12а (b)); a decision-log entry quoting the

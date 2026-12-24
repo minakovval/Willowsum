@@ -1,7 +1,8 @@
-import { ANALYSIS_LIMITS, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
+import { ANALYSIS_LIMITS, isDateHeader, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
 import { headerCurrency } from "./currency.ts";
 import { detectDateParts, partsDate } from "./date-parts.ts";
 import {
+  columnDateTest,
   dateCell,
   isCompactDateColumn,
   numberCell,
@@ -37,6 +38,23 @@ export function isEmptyMark(cell: string): boolean {
 export function blankEmptyMarks(rows: readonly (readonly string[])[], from: number): (readonly string[])[] {
   // A row without a mark is the same row (a table of millions of cells is not copied).
   return rows.map((r, i) => (i < from || !r.some(isEmptyMark) ? r : r.map((c) => (isEmptyMark(c) ? "" : c))));
+}
+
+/**
+ * #2287: the rows with the cells of the given columns (from 1) that a sheet cut to «####» kept as printed: such a cell
+ * held a sum, so it is no empty mark there. `printed` — the same rows before the marks were blanked.
+ */
+export function withCutSums(
+  rows: readonly (readonly string[])[],
+  printed: readonly (readonly string[])[],
+  columns: readonly number[],
+): readonly (readonly string[])[] {
+  const cut = (i: number, c: number) => /^#{2,}$/.test((printed[i]?.[c - 1] ?? "").trim());
+  return rows.map((r, i) =>
+    columns.some((c) => cut(i, c))
+      ? r.map((x, j) => (columns.includes(j + 1) && cut(i, j + 1) ? printed[i]![j]! : x))
+      : r,
+  );
 }
 
 const filled = (row: readonly string[]): number => row.filter((c) => c.trim() !== "").length;
@@ -141,7 +159,10 @@ export function dateSources(
     for (const c of columns) {
       const cells = data.map((i) => rows[i]![c.column - 1] ?? "").filter((x) => x.trim() !== "");
       const compact = isCompactDateColumn(cells);
-      const isDate = (x: string) => dateCell(x, { compact }) !== null;
+      const isDate = columnDateTest(
+        data.map((i) => rows[i]![c.column - 1] ?? ""),
+        { compact, dateHeader: c.header !== null && isDateHeader(c.header) },
+      );
       const dated = cells.filter((x) => isDate(x) || TIME.test(x.trim())).length;
       if (cells.length === 0 || dated * 2 < cells.length || !cells.some(isDate)) continue;
       const v = variant([c.column]);

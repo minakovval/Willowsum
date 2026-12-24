@@ -30,6 +30,23 @@ export {
 export type { ParseRefusalCode, ParseState } from "./parse.ts";
 export { maskNumbers } from "./mask.ts";
 export { ACCOUNT_MATCHES, accountFor, reissuedFor, REISSUED_MAX } from "./account-match.ts";
+export {
+  BALANCE_GAP_DAYS,
+  combineProposals,
+  EVIDENCE_ACCOUNTS_MAX,
+  openingContinues,
+  OPERATIONS_MIN,
+  OPERATIONS_SAMPLE,
+  operationsEvidence,
+  PROPOSAL_KINDS,
+  proposeAccount,
+  type AccountEvidence,
+  type OperationsHeld,
+  type Proposal,
+  type ProposalKind,
+  type ProposalOutcome,
+  type ProposalReason,
+} from "./account-proposal.ts";
 export type { AccountCandidate, AccountMatchKind, AccountPick } from "./account-match.ts";
 export {
   accountValues,

@@ -39,6 +39,7 @@ import {
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
+import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
@@ -408,6 +409,19 @@ export interface ParsePorts {
     },
   ): Promise<readonly PreviousAccount[]>;
   /**
+   * IMP-08@main-flows FR 7: what the space's active accounts say about the file's account (`account-evidence.ts`, built
+   * in the adapter); absent — not looked up.
+   */
+  accountEvidence?(
+    householdId: string,
+    input: {
+      readonly events: readonly StatementEvent[];
+      readonly checks: StatementChecks;
+      readonly accountIds: readonly string[];
+      readonly statementEnds: StatementEndsLookup;
+    },
+  ): Promise<readonly FoundEvidence[]>;
+  /**
    * The parse in the isolated worker; the binding's opener is taken only once the worker's turn has come (#624). A
    * refusal is a `ParseRefused` with the file's rejection code.
    */
@@ -638,12 +652,19 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    checks: await withPreviousAccounts(
+    checks: await withAccountEvidence(
       ports,
       householdId,
-      withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
+      await withPreviousAccounts(
+        ports,
+        householdId,
+        withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
+        parsed.events.events,
+        spaceCandidates,
+      ),
       parsed.events.events,
       spaceCandidates,
+      (ids) => tx.statementEnds(ids, job.batchId),
     ),
   });
   handOffs.push(...recorded.handOffs);
@@ -676,6 +697,25 @@ export async function withPreviousAccounts(
   );
   const found = await ports.previousAccounts(householdId, { events, checks, candidates: withCurrency });
   return found.length > 0 ? { ...checks, previousAccounts: found } : checks;
+}
+
+/** IMP-08@main-flows FR 7: the checks with what the space's active accounts say about the file's account. */
+export async function withAccountEvidence(
+  ports: Pick<ParsePorts, "accountEvidence">,
+  householdId: string,
+  checks: FileChecks,
+  events: readonly StatementEvent[],
+  candidates: readonly AccountCandidate[] | null,
+  statementEnds: StatementEndsLookup,
+): Promise<FileChecks> {
+  if (!ports.accountEvidence || !candidates || candidates.length === 0) return checks;
+  const found = await ports.accountEvidence(householdId, {
+    events,
+    checks,
+    accountIds: candidates.map((c) => c.accountId),
+    statementEnds,
+  });
+  return found.length > 0 ? { ...checks, accountEvidence: found } : checks;
 }
 
 const BALANCE_CHECKS: ReadonlySet<string> = new Set([
@@ -836,6 +876,7 @@ export function checkedDetected(
     ...(bank !== null ? { bank, bankInDirectory: institutions.some((i) => i.name === bank) } : {}),
     ...(d.currency !== undefined ? { currency: d.currency } : {}),
     ...(d.mask !== undefined ? { mask: d.mask } : {}),
+    ...(d.numbers !== undefined ? { numbers: d.numbers } : {}),
   };
 }
 

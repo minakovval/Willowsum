@@ -20,6 +20,7 @@ import {
   trackSpace,
   type ChargeOutcome,
   type Proposal,
+  type Proposals,
   type RecurringHandOff,
   type HoldRequest,
   type SpaceTracking,
@@ -96,6 +97,13 @@ const proposalSchema = z.object({
   accountId: z.uuid(),
   /** The charges of the series, oldest first. */
   transactionIds: z.array(z.uuid()),
+  /**
+   * `current` — the series is still charging (FR 2); `history` — it is older, but its account's transactions broke off
+   * where the next charge was due (EC6), so whether the payment goes on is not known.
+   */
+  origin: z.enum(["current", "history"]).meta({ "x-extensible-enum": true }),
+  /** For `history`, the day the account's transactions end; null for `current`. */
+  dataEndsOn: z.string().nullable(),
 });
 
 const presentProposal = (p: Proposal): z.input<typeof proposalSchema> => ({
@@ -110,6 +118,8 @@ const presentProposal = (p: Proposal): z.input<typeof proposalSchema> => ({
   lastDate: p.lastDate,
   accountId: p.accountId,
   transactionIds: [...p.transactionIds],
+  origin: p.origin,
+  dataEndsOn: p.dataEndsOn,
 });
 
 /** FR 6: the fields of a payment; on a confirmation each is optional and the proposal's value is the default. */
@@ -237,10 +247,7 @@ async function fieldsOf(ctx: ProtectedContext, input: PaymentInput): Promise<Pay
 }
 
 /** FR 1–4: the proposals offered now — the analysis filtered by the space's payments and rejected series. */
-async function offered(
-  ctx: ProtectedContext,
-  decided?: Decisions,
-): Promise<{ items: readonly Proposal[]; more: boolean }> {
+async function offered(ctx: ProtectedContext, decided?: Decisions): Promise<Proposals> {
   const { deps } = recurringServices(ctx);
   const householdId = ctx.principal.householdId;
   return listProposals(
@@ -271,22 +278,24 @@ export const listRecurringProposalsRoute = defineRoute({
   path: "/v1/recurring/proposals",
   operationId: "listRecurringProposals",
   summary:
-    "Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging (BUD-07 FR 1–4)",
+    "Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging, and older ones whose account's transactions broke off before the next charge was due (BUD-07 FR 1–4)",
   access: { permission: "household.data.read", feature: FEATURE },
   response: {
     status: 200,
     description:
-      "The proposals by next date; analysed anew on every read, without the merchants that are payments and the rejected series",
+      "The current proposals by next date, then those found in history by latest charge; analysed anew on every read, without the merchants that are payments and the rejected series",
     schema: z.object({
       items: z.array(proposalSchema),
       /** The window had more transactions than one analysis reads; the oldest ones were left out. */
       more: z.boolean(),
+      /** There are transactions but none has a counterparty, so there is nothing to search (FR 5). */
+      noCounterparty: z.boolean(),
     }),
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    const { items, more } = await offered(ctx);
-    return { items: items.map(presentProposal), more };
+    const { items, more, noCounterparty } = await offered(ctx);
+    return { items: items.map(presentProposal), more, noCounterparty };
   },
 });
 

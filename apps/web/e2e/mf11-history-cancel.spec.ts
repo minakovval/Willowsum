@@ -4,7 +4,7 @@ import { World } from "./world.ts";
 /**
  * main-flows PR 11 (IMP-01@main-flows FR 5, FLW-10@main-flows AC4, AC5, BUD-21@main-flows AC2) at 1280 px with long
  * texts: «Історія імпорту» with an import that can still be cancelled («Скасувати імпорт», «Імпорт можна скасувати до …»,
- * «Транзакцій в імпорті»), one past the 7 days («Строк скасування минув.») and a cancelled one («Імпорт скасовано»);
+ * «Транзакцій в імпорті»), one past the 30 days («Строк скасування минув.») and a cancelled one («Імпорт скасовано»);
  * then the dialog «Скасувати імпорт від …?» opened from the history. The history and the counts are answered by the
  * test; the screenshots go to `WS_SHOT` (history) and `WS_SHOT_DIALOG` (dialog); the page must not scroll sideways.
  */
