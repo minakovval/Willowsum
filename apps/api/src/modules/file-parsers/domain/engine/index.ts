@@ -20,3 +20,14 @@ export { stripInvisible } from "./text/clean.ts";
 export { MAX_TEXT_BYTES, readText, tableRefusal } from "./text/read-text.ts";
 export type { FileText, TextBasis, TextReading, TextRefusal } from "./text/read-text.ts";
 export type { TextEncoding } from "./text/tables.ts";
+export { GAP_TOLERANCE, MIN_COLUMN_GAP } from "./table/columns.ts";
+export type { RecordMarkOfSplit, SplitRecord } from "./table/records.ts";
+export {
+  MAX_INSIDE_VALUE,
+  MIN_SAME_WIDTH,
+  MIN_SPLIT_RECORDS,
+  MIN_TYPED_CELLS,
+  splitTable,
+  TABLE_DELIMITERS,
+} from "./table/split.ts";
+export type { Share, SplitCandidate, TableSplit } from "./table/split.ts";
