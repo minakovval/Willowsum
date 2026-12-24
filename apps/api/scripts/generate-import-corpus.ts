@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { encodeText } from "./lib/corpus/encode.ts";
 import { prettyJson } from "./lib/corpus/json.ts";
+import { marksOf } from "./lib/corpus/marks.ts";
 import { PROFILES } from "./lib/corpus/profiles.ts";
 import { EXTENSION, expectedOf, render, statementOf } from "./lib/corpus/render.ts";
 import { REPRODUCTIONS } from "./lib/corpus/repro.ts";
@@ -39,17 +40,17 @@ for (const profile of PROFILES) {
   const statement = statementOf(profile);
   const name = `${profile.id}.${EXTENSION[profile.layout.kind]}`;
   put(name, encodeText(render(statement), profile.encoding));
-  put(
-    `${name}.expected.json`,
-    new TextEncoder().encode(prettyJson({ file: name, ...expectedOf(statement) })),
-  );
+  const expected = expectedOf(statement);
+  const marks = marksOf(profile.id, expected, profile.trap === "card-debt");
+  put(`${name}.expected.json`, new TextEncoder().encode(prettyJson({ file: name, ...expected, ...marks })));
 }
 for (const { id, extension, bytes, expected } of REPRODUCTIONS) {
   if (keys.has(id)) throw new Error(`duplicate key ${id}`);
   keys.add(id);
   const name = `${id}.${extension}`;
   put(name, bytes);
-  put(`${name}.expected.json`, new TextEncoder().encode(prettyJson({ file: name, ...expected })));
+  const marks = marksOf(id, expected, false);
+  put(`${name}.expected.json`, new TextEncoder().encode(prettyJson({ file: name, ...expected, ...marks })));
 }
 const stale = existsSync(root) ? readdirSync(root).filter((f) => !written.has(f)) : [];
 if (check) {

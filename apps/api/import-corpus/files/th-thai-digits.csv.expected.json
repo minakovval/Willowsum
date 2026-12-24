@@ -85,5 +85,17 @@
       "currency": "THB",
       "description": "ซื้อสินค้า ร้านเบเกอรี่ทดสอบ"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "old-held-out",
+  "conditions": {
+    "account": {
+      "kind": "current"
+    },
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

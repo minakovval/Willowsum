@@ -82,7 +82,7 @@ test("main-flows PR 11: the history offers «Скасувати імпорт» w
     const table = p.getByRole("table", { name: "Історія імпорту" });
     await expect(table).toBeVisible();
     await expect(table).toContainText("Імпорт скасовано");
-    const toggles = table.getByRole("button", { name: /^Подробиці партії від / });
+    const toggles = table.getByRole("button", { name: /^Подробиці імпорту від / });
     await toggles.nth(0).click();
     await toggles.nth(1).click();
     await expect(table.getByRole("button", { name: "Скасувати імпорт" })).toHaveCount(1);

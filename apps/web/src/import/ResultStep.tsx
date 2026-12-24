@@ -59,7 +59,7 @@ const DEFINITIVE = new Set([
 ]);
 
 /**
- * CMP-14@main-flows «Поведінка»: after the apply the earlier steps are shown passed and are not pressed. The server has
+ * CMP-14@main-flows «Поведінка»: during the write and after it the earlier steps are shown passed and are not pressed. The server has
  * written the batch, so this does not wait for the row's own reads: a readiness asked during the apply answers 409.
  */
 const passed = (s: StepperStep): StepperStep =>
@@ -81,7 +81,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const head = (
     <Stepper
       size="page"
-      steps={view.kind === "done" ? steps.map(passed) : steps}
+      steps={view.kind === "done" || view.kind === "applying" ? steps.map(passed) : steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];
@@ -435,13 +435,15 @@ function Done({
   const errorFiles = useErrorFiles(batchId, locale, !gone);
   const left = openItems(done.counts);
   const morePairs = !!done.data && pairFigures(done.data.followUp, done.data.proposals).more;
-  // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address.
+  // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address —
+  // unless it has error files (or that is not known): their buttons stay here.
   const finished =
     already &&
     !gone &&
     !done.loading &&
     done.data !== null &&
     ![...done.seen].some(isOpenable) &&
+    done.data.errorRows === 0 &&
     !followUp?.pairingFailed;
   useEffect(() => {
     if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
@@ -472,21 +474,27 @@ function Done({
       ) : (
         <>
           <DoneSummary result={result} done={done} errorFiles={errorFiles} />
-          <ul className="imp-result-tiles imp-done-extra" aria-label={t("importResult.counts.label")}>
-            {(
-              [
-                ...(tiles.replaced > 0 ? ([["importResult.tile.replaced", tiles.replaced]] as const) : []),
-                ...(tiles.skipped > 0 ? ([["importResult.tile.skipped", tiles.skipped]] as const) : []),
-                ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
-                ...(tiles.reverted > 0 ? ([["importResult.tile.reverted", tiles.reverted]] as const) : []),
-              ] as const
-            ).map(([key, n]) => (
-              <li key={key} className="imp-result-tile">
-                <span className="imp-result-tile-label">{t(key)}</span>
-                <b className="imp-result-tile-n">{num(n)}</b>
-              </li>
-            ))}
-          </ul>
+          {tiles.replaced > 0 ? (
+            <p className="imp-note">
+              {plural(t, locale, "importResult.replaced", tiles.replaced, num(tiles.replaced))}
+            </p>
+          ) : null}
+          {tiles.skipped + tiles.failed + tiles.reverted > 0 ? (
+            <ul className="imp-result-tiles imp-done-extra" aria-label={t("importResult.counts.label")}>
+              {(
+                [
+                  ...(tiles.skipped > 0 ? ([["importResult.tile.skipped", tiles.skipped]] as const) : []),
+                  ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
+                  ...(tiles.reverted > 0 ? ([["importResult.tile.reverted", tiles.reverted]] as const) : []),
+                ] as const
+              ).map(([key, n]) => (
+                <li key={key} className="imp-result-tile">
+                  <span className="imp-result-tile-label">{t(key)}</span>
+                  <b className="imp-result-tile-n">{num(n)}</b>
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           <ErrorFiles errors={errorFiles} />
 
@@ -534,14 +542,7 @@ function Done({
           {left[0] && !gone ? (
             <Button
               label={t("importDone.next", {
-                // Two titles carry their own count: the short forms name the number once.
-                item: t(
-                  left[0] === "uncategorized"
-                    ? "importDone.item.uncategorized.short"
-                    : left[0] === "history"
-                      ? "importDone.item.history.short"
-                      : ITEM_TITLE_KEY[left[0]],
-                ).toLocaleLowerCase(locale),
+                item: t(ITEM_TITLE_KEY[left[0]]).toLocaleLowerCase(locale),
                 count: pairCountText(t, num(done.counts[left[0]]), left[0] === "pairs" && morePairs),
               })}
               variant="primary"

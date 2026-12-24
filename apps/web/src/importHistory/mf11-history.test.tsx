@@ -73,7 +73,7 @@ function api(items: unknown[]) {
 }
 
 async function expand() {
-  const toggle = await screen.findByRole("button", { name: /^Подробиці партії від / });
+  const toggle = await screen.findByRole("button", { name: /^Подробиці імпорту від / });
   fireEvent.click(toggle);
   return document.getElementById(toggle.getAttribute("aria-controls")!)!;
 }
