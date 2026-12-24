@@ -972,6 +972,11 @@
   overflow: hidden;
 }
 
+/* In a card the value side is a grid cell: a badge stays as wide as its text (CMP-26 «Вміст»). */
+.ws-dtable td.ws-dtable-badge > * {
+  justify-self: end;
+}
+
 /* A row's detail line: full width, auto height, on the quiet surface under its row. */
 .ws-dtable td[colspan] {
   block-size: auto;
@@ -1385,6 +1390,8 @@
   justify-items: start;
   gap: var(--ws-space-2);
   padding: var(--ws-space-4);
+  /* CMP-22@PoC AC2: the slow line lies out of flow under the skeleton; without its room the frame cuts it. */
+  padding-block-end: calc(var(--ws-space-4) + var(--ws-text-body-sm-line));
 }
 
 .ws-dtable-state p {
@@ -1501,6 +1508,10 @@
     text-transform: uppercase;
   }
 
+  .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable td[data-side]::before {
+    content: attr(data-side) " · " attr(data-label);
+  }
+
   .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable td[data-first="true"] {
     display: block;
     font-weight: 600;
@@ -1524,6 +1535,123 @@
   .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-tx-type-card {
     display: block;
   }
+}
+
+/* The same cards in a wider container where the columns do not fit (`data-cards`, table/useColumnFit.ts). */
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A sort button focused by Tab shows its heading row, so the focus ring is never on a hidden element. */
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable thead:focus-within {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable,
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable tbody,
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable tr,
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable td {
+  display: block;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable colgroup {
+  display: none;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable tbody tr {
+  padding-block: var(--ws-space-2);
+  border-block-end: 1px solid var(--ws-line);
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  tbody
+  tr:last-child {
+  border-block-end: 0;
+}
+
+/* The card rule above already draws the line between cards: design v2's row line is not doubled. */
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  tbody
+  .ws-dtable-row:not(:first-child) {
+  border-block-start: 0;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable td {
+  display: grid;
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  align-items: center;
+  gap: var(--ws-space-2);
+  block-size: auto;
+  min-block-size: calc(var(--ws-space-1) * 9);
+  padding: var(--ws-space-1) var(--ws-space-4);
+  border: 0;
+  text-align: end;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-dtable td::before {
+  content: attr(data-label);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: var(--ws-text-label-tracking);
+  text-align: start;
+  text-transform: uppercase;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  td[data-side]::before {
+  content: attr(data-side) " · " attr(data-label);
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  td[data-first="true"] {
+  display: block;
+  font-weight: 600;
+  text-align: start;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  td[data-first="true"]::before {
+  content: none;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  td.ws-dtable-select {
+  display: block;
+  inline-size: auto;
+}
+
+/* FIN-03@PoC FR 13: in the card form the column «Тип» is gone; the type stays under the amount. */
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat)
+  .ws-dtable-frame[data-cards="true"]
+  .ws-dtable
+  td:has(> .ws-tx-cell-type) {
+  display: none;
+}
+
+.ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable-frame[data-cards="true"] .ws-tx-type-card {
+  display: block;
 }
 
 /*

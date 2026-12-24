@@ -129,7 +129,7 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    edited_amount, edited_currency, edited_date, bank_amount,
                                    bank_currency, operation_key)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37, $7, $38, $39, $40, $5, $6, $41)
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37, $42, $38, $39, $40, $43, $44, $41)
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [
@@ -184,6 +184,10 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           t.edited?.date ?? null,
           // IMP-18@import FR 4 (0030_operation_key.sql).
           t.operationKey,
+          // IMP-05@main-flows FR 9: the file's date and amount, when a person typed over them.
+          t.bankDate ?? t.date,
+          (t.bankAmount ?? t.amount).toDecimalString(),
+          (t.bankAmount ?? t.amount).currency,
         ],
       );
       // BUD-12 FR 14 (0023_merchant.sql): the merchant is determined at import, from the texts the row was written with.

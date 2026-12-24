@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { formatNumber } from "@willowsum/i18n";
+import { currencySymbolOf, formatNumber } from "@willowsum/i18n";
 import { formatCompactNumber } from "../amount/compact.ts";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import { addDecimal, compareDecimal, subDecimal, niceScale, signOf, toNumber, type Scale } from "./math.ts";
@@ -100,7 +100,8 @@ const MAX_BAR = 44;
 const GAP = 2;
 const RADIUS = 4;
 const MIN_BAR = 2;
-const CHAR_WIDTH = 6.5;
+/** The least room between two labels that stand side by side. */
+const LABEL_GAP = 4;
 /** Design v2 (board DS15): the cap of a plan or limit column reaches this far past the bar on each side. */
 const CAP_OVERHANG = 4;
 /** Design v2: the room between a cap and the value label above it. */
@@ -139,6 +140,37 @@ function barPath(x: number, y: number, w: number, h: number, round: "top" | "bot
   if (round === "bottom")
     return `M${x} ${y}V${y + h - r}Q${x} ${y + h} ${x + r} ${y + h}H${x + w - r}Q${x + w} ${y + h} ${x + w} ${y + h - r}V${y}Z`;
   return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+}
+
+/** The width of a 12 px label, close to the font's own and never less: jsdom and the first paint measure nothing. */
+function labelWidth(text: string): number {
+  let w = 0;
+  for (const ch of text) w += /[\s.,:;'’()]/.test(ch) ? 3.5 : /[0-9]/.test(ch) ? 7.4 : 6.6;
+  return w;
+}
+
+/**
+ * Whether labels of these widths, each centred on its column, stay apart, stay between `left` and `right` and stay
+ * clear of the neighbour's bar (`reach` is the half width a label may take towards it).
+ */
+function labelsFit(
+  widths: readonly number[],
+  centre: (i: number) => number,
+  band: number,
+  left: number,
+  right: number,
+  reach: number,
+): boolean {
+  return widths.every((w, i) => {
+    if (w === 0) return true;
+    const next = widths[i + 1] ?? 0;
+    return (
+      w / 2 <= reach &&
+      centre(i) - w / 2 >= left &&
+      centre(i) + w / 2 <= right &&
+      (next === 0 || w / 2 + next / 2 + LABEL_GAP <= band)
+    );
+  });
 }
 
 interface Segment {
@@ -315,10 +347,54 @@ function BarChartView({
   };
 
   const columnNames = (c: number) => categories[c]?.full ?? categories[c]?.label ?? "";
-  const maxChars = Math.max(1, Math.floor(band / CHAR_WIDTH));
-  const cut = (text: string) =>
-    text.length > maxChars ? `${text.slice(0, Math.max(1, maxChars - 1))}…` : text;
-  const valuesShown = showValues ?? (kind !== "percent" && n <= 6);
+  // CHT-00 FR 5: a category name is cut only when it would touch a neighbour's or leave the chart.
+  const centre = (i: number) => PAD.left + band * i + band / 2;
+  const names = categories.map((c) => c.label);
+  const nameFits = (i: number): boolean => {
+    const w = labelWidth(names[i] ?? "");
+    const near = [names[i - 1], names[i + 1]].filter((v): v is string => v !== undefined);
+    return (
+      centre(i) - w / 2 >= 0 &&
+      centre(i) + w / 2 <= width &&
+      near.every((other) => w / 2 + labelWidth(other) / 2 + LABEL_GAP <= band)
+    );
+  };
+  const cut = (i: number): string => {
+    const text = names[i] ?? "";
+    if (nameFits(i) || labelWidth(text) + LABEL_GAP <= band) return text;
+    let head = text;
+    while (head.length > 1 && labelWidth(head) + labelWidth("…") + LABEL_GAP > band) head = head.slice(0, -1);
+    return `${head}…`;
+  };
+
+  /** The total over a column, as its value label shows it (null when the column has no value). */
+  const valueTipSum = (c: number): string | null =>
+    (kind === "single" ? series.slice(0, 1) : series).reduce<string | null>(
+      (acc, s) => (s.values[c] == null ? acc : addDecimal(acc ?? "0", s.values[c] ?? "0")),
+      null,
+    );
+
+  // DS-16 FR 3: the value labels never cover each other or a bar and never leave the plot. When they would, all lose
+  // the currency sign; when they still would, none is drawn (the tooltip and the table keep every amount).
+  const valuesWanted = showValues ?? (kind !== "percent" && n <= 6);
+  const symbol = currency === CHART_PERCENT ? "" : currencySymbolOf(locale, currency);
+  const valueLabels = categories.map((_c, i) => {
+    const sum = valueTipSum(i);
+    if (sum === null || kind === "percent") return null;
+    const short = shortMoney(locale, sum, currency);
+    const bare = symbol ? short.text.replace(symbol, "").trim() : short.text;
+    return { sum, full: short.text, bare, abbreviated: short.abbreviated };
+  });
+  const fitting = (form: "full" | "bare"): boolean =>
+    labelsFit(
+      valueLabels.map((v) => (v ? labelWidth(v[form]) : 0)),
+      centre,
+      band,
+      0,
+      PAD.left + plotW,
+      band - barW / 2 - GAP,
+    );
+  const valueForm = !valuesWanted ? null : fitting("full") ? "full" : fitting("bare") ? "bare" : null;
 
   const tipRows = (c: number): TipRow[] => [
     ...series.map((s, i) => ({
@@ -347,8 +423,8 @@ function BarChartView({
   const tableTip = series.length > 1 || lines.length > 0;
   const needsTip = (c: number): boolean =>
     tableTip ||
-    !valuesShown ||
-    (categories[c]?.label ?? "").length > maxChars ||
+    valueForm !== "full" ||
+    cut(c) !== (categories[c]?.label ?? "") ||
     series.some((s) => {
       const v = s.values[c];
       return v !== null && v !== undefined && shortMoney(locale, v, currency).abbreviated;
@@ -380,13 +456,6 @@ function BarChartView({
       .map((v) => y(toNumber(v)));
     return tops.length ? Math.min(...tops) : null;
   };
-
-  /** The total over a column, as its value label shows it (null when the column has no value). */
-  const valueTipSum = (c: number): string | null =>
-    (kind === "single" ? series.slice(0, 1) : series).reduce<string | null>(
-      (acc, s) => (s.values[c] == null ? acc : addDecimal(acc ?? "0", s.values[c] ?? "0")),
-      null,
-    );
 
   const tickLabel = (v: number): string => {
     if (kind === "percent" || currency === CHART_PERCENT) return `${formatNumber(locale, String(v))} %`;
@@ -547,7 +616,7 @@ function BarChartView({
                   textAnchor="middle"
                   className="ws-chart-axis"
                 >
-                  {cut(c.label)}
+                  {cut(i)}
                 </text>
               </g>
             ))}
@@ -605,14 +674,13 @@ function BarChartView({
                 </g>
               );
             })}
-            {valuesShown
+            {valueForm
               ? categories.map((c, i) => {
                   const totals = stacks[i] ?? { pos: 0, neg: 0 };
-                  const sum = valueTipSum(i);
-                  if (sum === null || kind === "percent") return null;
-                  const negative = signOf(sum) < 0;
+                  const short = valueLabels[i];
+                  if (!short) return null;
+                  const negative = signOf(short.sum) < 0;
                   const at = negative ? y(totals.neg) + 14 : y(totals.pos) - 5;
-                  const short = shortMoney(locale, sum, currency);
                   // DS-16 FR 2, AC2: only an abbreviated label is underlined with dots and has the full amount in a
                   // tooltip, on hover and on keyboard focus.
                   const tipProps = short.abbreviated
@@ -637,7 +705,7 @@ function BarChartView({
                       className={`ws-chart-value ws-tabular${short.abbreviated ? " ws-chart-value--short" : ""}`}
                       {...tipProps}
                     >
-                      {short.text}
+                      {short[valueForm]}
                     </text>
                   );
                 })

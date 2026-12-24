@@ -368,7 +368,7 @@ export function coverageSummary(cov, { sha = null, generatedAt = new Date().toIS
 /** Ukrainian names of the requirement sections (ID prefix = folder of docs/requirements). An unknown prefix shows as itself. */
 export const SECTION_NAMES = {
   ACC: 'Рахунки', ADM: 'Адмін-панель', ADV: 'Поради та аналітика', AI: 'ШІ-помічник', ARC: 'Архітектура', AST: 'Активи', BUD: 'Бюджет',
-  CHT: 'Графіки', CICD: 'Поставка та CI/CD', CMP: 'Компоненти інтерфейсу', CRY: 'Криптоактиви', DAT: 'Дані', DOC: 'Документи', DS: 'Дизайн-система',
+  CHT: 'Графіки', CICD: 'Поставка та CI/CD', CMP: 'Компоненти інтерфейсу', CRY: 'Криптоактиви', DAT: 'Дані', DOC: 'Документи', DS: 'Дизайн-система', ENG: 'Рушій розпізнавання',
   FCS: 'Прогнози', FIN: 'Фінанси', FLW: 'Потоки', GRID: 'Таблиці', IMP: 'Імпорт', INS: 'Страхування', INT: 'Інтеграції', INV: 'Інвестиції',
   JRN: 'Подорожі користувача', L10N: 'Локалізація', LEG: 'Юридичні вимоги', NFR: 'Нефункціональні вимоги', NOT: 'Сповіщення', PLN: 'Плани', PLT: 'Платформа',
   PRC: 'Процес вимог', RPT: 'Звіти', SCR: 'Екрани', SUB: 'Підписки', SUP: 'Підтримка', UX: 'Взаємодія', VAL: 'Валідація', VLT: 'Сейф', WGT: 'Віджети',

@@ -31,3 +31,5 @@ export * from "./created-accounts.ts";
 export * from "./added-wallets.ts";
 export * from "./created-categories.ts";
 export * from "./leave-out.ts";
+
+export { TYPED_FIELDS, type TypedField, type RowFields } from "./typed-fields.ts";
