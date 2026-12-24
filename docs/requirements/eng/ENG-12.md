@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - [engine] Розширює: —
-- [engine] Залежить від: ENG-07@engine, ENG-08@engine
+- [engine] Залежить від: ENG-07@engine, ENG-08@engine, IMP-10@engine
 - [engine] Дизайн: —
 - [engine] Спільні правила: П-9
 - [engine] Сценарії: —
