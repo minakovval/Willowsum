@@ -148,7 +148,8 @@ export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): 
   const offered = proposedOf(r, accounts);
   if (offered?.proposal.sure) return { action: "existing", accountId: offered.account.id };
   // IMP-04@main-flows FR 3: a table imported before — its account goes where its rows went last time, while open.
-  const previous = r.previousAccountId ?? null;
+  // A server that sends `proposed` has weighed this already: null means two accounts are equally likely (AC59).
+  const previous = r.proposed === undefined ? (r.previousAccountId ?? null) : null;
   if (previous !== null && accounts.some((a) => a.id === previous))
     return { action: "existing", accountId: previous };
   const tail = last4(r.name);

@@ -75,6 +75,10 @@ describe("IMP-08@main-flows FR 7: the offered account, pure rules", () => {
     }
   });
 
+  it("IMP-08@main-flows AC59: no offer because two accounts are equally likely — the earlier import's one is not chosen", () => {
+    expect(defaultChoice(row({ previousAccountId: mine.id }), [mine])).toEqual({ action: "create" });
+  });
+
   it("IMP-08@main-flows FR 7: the person's saved decision wins over a sure offer", () => {
     const r = row({ proposed: offer(true, [OPS]), decision: "create" });
     expect(savedChoice(r, new Map())).toEqual({ action: "create" });
