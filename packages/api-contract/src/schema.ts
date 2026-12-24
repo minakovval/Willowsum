@@ -1974,6 +1974,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/files/{fileId}/review/fill-amount/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** IMP-05@main-flows: the columns that may fill the empty amounts of a file and, with `column` and `currency`, how many rows the choice fills, up to 3 of them and how many stay without an amount. Stores nothing; the choice is the decision «fill-amount» */
+        post: operations["previewImportFillChoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/files/{fileId}/review/original": {
         parameters: {
             query?: never;
@@ -23022,6 +23039,13 @@ export interface operations {
                                 kind: "file-account";
                                 name?: string;
                             } | {
+                                column: number | null;
+                                currency: string | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "fill-amount";
+                            } | {
                                 /** Format: uuid */
                                 fileId: string;
                                 /** @constant */
@@ -23240,6 +23264,13 @@ export interface operations {
                         kind: "file-account";
                         name?: string;
                     } | {
+                        column: number | null;
+                        currency: string | null;
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "fill-amount";
+                    } | {
                         /** Format: uuid */
                         fileId: string;
                         /** @constant */
@@ -23376,6 +23407,13 @@ export interface operations {
                                 /** @constant */
                                 kind: "file-account";
                                 name?: string;
+                            } | {
+                                column: number | null;
+                                currency: string | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "fill-amount";
                             } | {
                                 /** Format: uuid */
                                 fileId: string;
@@ -24886,7 +24924,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "fill-amount" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -25064,7 +25102,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "fill-amount" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -25650,6 +25688,151 @@ export interface operations {
             };
         };
     };
+    previewImportFillChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    column?: number;
+                    currency?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The columns that may be offered and the effect of the choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Columns of no role that hold a number on a row with an empty amount */
+                        columns: {
+                            column: number;
+                            header: string;
+                            rows: number;
+                        }[];
+                        /** @description Null without `column` and `currency` */
+                        preview: {
+                            examples: {
+                                amount: string;
+                                currency: string;
+                                date: string | null;
+                                description: string;
+                                row: number;
+                            }[];
+                            /** @description The rows the choice fills */
+                            rows: number;
+                            /** @description The rows that stay without an amount */
+                            stillEmpty: number;
+                            /** @description Filled rows whose direction is not confirmed */
+                            unsureSign: number;
+                        } | null;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The decision does not fit the batch (IMPORT_DECISION_INVALID) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getImportFileOriginal: {
         parameters: {
             query?: {
@@ -25806,6 +25989,12 @@ export interface operations {
                                 from: "row" | "group";
                             } | null;
                             fileRow: number | null;
+                            filled?: {
+                                amount: string;
+                                column: number;
+                                currency: string;
+                                header: string;
+                            };
                             flags: string[];
                             issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
                             issueDetail: "fee-basis" | null;
