@@ -43,4 +43,11 @@ describe("IMP-05@main-flows FR 10: the columns a person may take an empty amount
       unsure: true,
     });
   });
+
+  it("IMP-05@main-flows FR 10 (sec2482, NFR-01 FR 5): a number at the 80-character cut of a header is left out whole, not cut to digits no mask finds", () => {
+    const number = ["4111", "1111", "1111", "1111"].join(" ");
+    const label = "Сума за карткою ".padEnd(70, "а");
+    const text = new TextDecoder().decode(fillStatement()).replace("SUM in EUR", `${label} ${number}`);
+    expect(rowOf(new TextEncoder().encode(text), 3).fillers![0]!.header.trim()).toBe(label);
+  });
 });

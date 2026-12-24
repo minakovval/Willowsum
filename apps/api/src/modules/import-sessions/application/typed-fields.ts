@@ -1,3 +1,4 @@
+import { usableFillers } from "./fill-amount.ts";
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { counterpartyText, descriptionText, isCalendarDay } from "../../transactions/index.ts";
@@ -53,7 +54,7 @@ export interface RowFacts {
 export const rowFacts = (e: StatementEvent): RowFacts => ({
   date: e.date,
   currency: e.legs[0]?.currency ?? e.currency,
-  ...(e.fillers ? { fillers: e.fillers } : {}),
+  ...(e.fillers ? { fillers: usableFillers(e) } : {}),
 });
 
 const AMOUNT = /^-?\d{1,20}(\.\d{1,18})?$/;

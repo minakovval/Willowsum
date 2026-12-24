@@ -13,8 +13,8 @@ import {
 } from "../../file-parsers/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
-import { fillChoice, withFilledAmount, withFilledSigns } from "./fill-amount.ts";
-import { typedRows, withTypedFields } from "./typed-fields.ts";
+import { fillChoice, withFilledAmount, withFilledSigns, type FillChoice } from "./fill-amount.ts";
+import { typedRows, withTypedFields, type RowFields } from "./typed-fields.ts";
 
 /**
  * IMP-08@main-flows FR 7: the currency of each account of a file as the person chose it, and how it was read. One rule
@@ -282,8 +282,7 @@ export function eventsInAccountCurrency(
   const typed = typedRows(review.batchFileId, decisions);
   const choice = fillChoice(review.batchFileId, decisions);
   const under = accountReading(events, review, decisions, analysis);
-  // A field typed by hand wins over the filled amount: the fill comes first.
-  const read = choice ? under.map((e) => withFilledAmount(e, choice)) : under;
+  const read = choice ? under.map((e) => filledUnder(e, choice, typed.get(e.row))) : under;
   if (typed.size === 0) return read;
   // IMP-02 FR 5: the fee's basis is one for the whole file; the parse marks it only on the rows whose fee it read.
   const feesApart = events.some((e) => e.fee !== null && e.feeIncluded === false);
@@ -291,6 +290,18 @@ export function eventsInAccountCurrency(
     const fields = typed.get(e.row);
     return fields ? withTypedFields(e, fields, feesApart) : e;
   });
+}
+
+/**
+ * IMP-05@main-flows FR 11, FR 12: the row under the choice and the fields typed over it. A currency typed by hand that is
+ * not the chosen one leaves the amount unfilled (the converted figure is never relabelled); an amount or a fee typed
+ * without a currency, where the row's own is not the chosen one, may be in either: its currency is asked, never guessed.
+ */
+function filledUnder(e: StatementEvent, choice: FillChoice, fields: RowFields | undefined): StatementEvent {
+  if (fields?.currency !== undefined && fields.currency !== choice.currency) return e;
+  const filled = withFilledAmount(e, choice);
+  const unnamed = fields?.currency === undefined && (fields?.amount ?? fields?.fee) !== undefined;
+  return filled !== e && unnamed && e.currency !== choice.currency ? asQuestion(filled) : filled;
 }
 
 /**

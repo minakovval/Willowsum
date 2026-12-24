@@ -331,6 +331,15 @@ const bankStatusOf = (cell: string): "processing" | "failed" | null => {
 /** A plain decimal text with the printed scale; a zero carries no sign. */
 const text = (a: Amount): string => (a.value.isZero() ? new Decimal("0") : a.value).toFixed(a.scale);
 
+/** A header cut at 80 characters: a number the cut would split is left out whole, so its mask still finds it. */
+const shortHeader = (header: string): string =>
+  header.length <= 80
+    ? header
+    : header
+        .slice(0, 80)
+        .replace(/\p{Cs}/gu, "\uFFFD")
+        .replace(/[A-Z]{0,2}\d[\dA-Z\s.*•-]*$/i, "");
+
 export function readEvents(
   rows: readonly (readonly string[])[],
   headerRow: number | null,
@@ -378,7 +387,7 @@ export function readEvents(
   );
   const spare = analysis.columns
     .filter((c) => c.role.chosen.value === "ignore" && c.column > 0 && !userOwn.has(c.column))
-    .map((c) => ({ column: c.column, header: (c.header ?? "").slice(0, 80) }))
+    .map((c) => ({ column: c.column, header: shortHeader(c.header ?? "") }))
     .sort((a, b) => a.column - b.column);
   const signsOfColumn = new Map<number, boolean>();
   /** The column prints money both ways itself: only then is its own sign a direction. */

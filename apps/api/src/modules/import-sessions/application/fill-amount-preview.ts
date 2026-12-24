@@ -1,8 +1,7 @@
-import { maskNumbers } from "../domain/index.ts";
 import { eventsInAccountCurrency, shownText } from "./account-currency.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
-import { filledOf } from "./fill-amount.ts";
+import { filledOf, keptHeader, usableFillers } from "./fill-amount.ts";
 import { parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
 import { checkDecision, slotOf, type Decided, type DecisionInput } from "./review.ts";
 import { rowFacts } from "./typed-fields.ts";
@@ -38,8 +37,8 @@ export async function previewFillAmount(
 
   const offered = new Map<number, { header: string; rows: number }>();
   for (const e of events)
-    for (const f of e.fillers ?? []) {
-      const column = offered.get(f.column) ?? { header: maskNumbers(f.header)!, rows: 0 };
+    for (const f of usableFillers(e)) {
+      const column = offered.get(f.column) ?? { header: keptHeader(f.header), rows: 0 };
       offered.set(f.column, { ...column, rows: column.rows + 1 });
     }
   const columns = [...offered].sort(([a], [b]) => a - b).map(([column, o]) => ({ column, ...o }));

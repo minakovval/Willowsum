@@ -10,7 +10,7 @@ import {
 } from "../../file-parsers/index.ts";
 import { isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
-import { withFilledSigns } from "./fill-amount.ts";
+import { filledAfterGroup, keptHeader, withFilledSigns } from "./fill-amount.ts";
 import { typedRows, checkedFields, type RowFacts, type RowFields } from "./typed-fields.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, cutLabel } from "./category-ids.ts";
@@ -396,7 +396,7 @@ export function checkDecision(
       if (column === null) return { kind, fileId, column: null, currency: null };
       const rows = eventRows?.get(fileId);
       const offered = !rows || !("get" in rows) ? [] : offeredBy(rows, column);
-      const header = offered[0]?.[1].header;
+      const header = offered[0] && keptHeader(offered[0][1].header);
       if (header === undefined || (d.header !== undefined && d.header !== header)) return refuse();
       if (
         currency === null ||
@@ -404,8 +404,10 @@ export function checkDecision(
         offered.some(([, f]) => f.date !== null && !isCurrencyAcceptedOn(currency, f.date))
       )
         return refuse("FIELD_CURRENCY_INVALID");
+      // «Знак картки»: the file's printed signs are not trusted, so a filled one is not either (and flips with them).
+      const card = file!.checks.flags.some((flag) => flag.code === "card-sign");
       const unsure = offered.flatMap(([row, f]) =>
-        f.unsure && (f.printed?.includes(currency) ?? true) ? [row] : [],
+        (f.unsure || card) && (f.printed?.includes(currency) ?? true) ? [row] : [],
       );
       return { kind, fileId, column, currency, header, unsure };
     }
@@ -779,9 +781,18 @@ const slotsOf = (decisions: readonly Decided[]): ReadonlyMap<string, StoredDecis
 
 /** One file's dispositions under the batch's decisions (IMP-08@PoC FR 6, AC6: the review shows what readiness reads). */
 export const dispositionsOf = (f: FileReview, decisions: readonly Decided[]): FileDispositions =>
-  dispositionsAt(withFilledSigns(f, decisions), slotsOf(decisions));
+  dispositionsAt(
+    withFilledSigns(f, decisions),
+    slotsOf(decisions),
+    filledAfterGroup(f.batchFileId, decisions),
+  );
 
-function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>): FileDispositions {
+function dispositionsAt(
+  f: FileReview,
+  at: ReadonlyMap<string, StoredDecision>,
+  /** The rows the decision on the group «review» does not answer (`filledAfterGroup`). */
+  later: ReadonlySet<number>,
+): FileDispositions {
   const id = f.batchFileId;
   const { checks } = f;
   const group = (g: Group): GroupAction | null => {
@@ -803,7 +814,7 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
   const amountRows = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
   const groupsOf = (row: number): GroupAction[] =>
     [
-      ...(unconfirmed.has(row) || cardFlip ? [group("review")] : []),
+      ...((unconfirmed.has(row) && !later.has(row)) || cardFlip ? [group("review")] : []),
       ...(amountRows.has(row) ? [group("clarify")] : []),
     ].filter((g): g is GroupAction => g !== null);
   const disposition = (row: number): Disposition => {
@@ -821,7 +832,7 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
   const answer = (row: number, question: Group): Disposition => {
     const own = rowOwn(row);
     if (own && own !== "include") return own;
-    const decided = group(question);
+    const decided = question === "review" && later.has(row) ? null : group(question);
     // «Повернути» answers no question: the group's «виключити» is taken back, its other decision stands.
     if (own === "include") return decided === "exclude" ? null : decided;
     return groupsOf(row).includes("exclude") ? "exclude" : decided;
@@ -943,7 +954,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       plans.push(skippedPlan(id));
       continue;
     }
-    const { group, disposition, answer, amountRows } = dispositionsAt(f, at);
+    const { group, disposition, answer, amountRows } = dispositionsAt(f, at, filledAfterGroup(id, decisions));
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
     const several = checks.accounts ? fileAccountPlan(f.batchId, id, checks.accounts, at) : null;

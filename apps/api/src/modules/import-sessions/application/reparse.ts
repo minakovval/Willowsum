@@ -311,6 +311,7 @@ export function carryDecisions(
   const ordered = [...decisions].sort(
     (a, b) => Number(b.decision.kind === "fill-amount") - Number(a.decision.kind === "fill-amount"),
   );
+  let checked: ReadonlyMap<string, FileReview> | undefined;
   for (const d of ordered) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
@@ -338,7 +339,10 @@ export function carryDecisions(
             : undefined;
       const decision = checkDecision(
         input,
-        new Map([...files].map(([id, r]) => [id, underFill(r, carried)])),
+        // Once for the rest: the choices of a column are carried by then.
+        input.kind === "fill-amount"
+          ? files
+          : (checked ??= new Map([...files].map(([id, r]) => [id, underFill(r, carried)]))),
         0,
         undefined,
         new Set(bound ? [fileId] : []),
