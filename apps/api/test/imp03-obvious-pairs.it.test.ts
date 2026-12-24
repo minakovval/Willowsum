@@ -746,6 +746,56 @@ describe("IMP-03@poc FR 26: the one purchase of exactly the refund's amount is j
     const [old, dearest, equal, mid] = s.bought;
     expect(card!.purchases.map((p) => p.transactionId)).toEqual([equal, dearest, mid, old]);
   });
+
+  it("IMP-03@poc AC63 FR 26 FR 31: no purchase of the refund's amount — nothing joined, the nearest before the refund first", async () => {
+    const s = await shop([
+      ["-90.00", "2026-10-01"],
+      ["-500.00", "2026-10-09"],
+    ]);
+    await nothingJoined(s.space);
+    const [card] = (await proposals(s.space)) as (Proposal & { purchases: { transactionId: string }[] })[];
+    expect(card!.purchases.map((p) => p.transactionId)).toEqual([s.bought[1], s.bought[0]]);
+  });
+
+  it("IMP-03@poc FR 26: a rejected purchase of the refund's amount still counts against another of that amount", async () => {
+    const s = await shop([
+      ["-80.00", "2026-10-01"],
+      ["-80.00", "2026-10-05"],
+      ["-120.00", "2026-10-06"],
+    ]);
+    const res = await call(s.space, "POST", "/v1/refund-pairs/dismiss", {
+      purchaseId: s.bought[0],
+      refundId: s.back[0],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await nothingJoined(s.space);
+  });
+
+  it("IMP-03@poc FR 26: an obvious transfer whose debit also has a partial refund candidate is not joined", async () => {
+    const t = await ownTransfer(1);
+    await add(t.space, t.current, "30.00", "2026-10-12", OWN);
+    await nothingJoined(t.space);
+  });
+
+  it("IMP-03@poc FR 12 FR 26: a purchase already paired with a partial refund takes no second refund of its full amount", async () => {
+    const s = await shop([["-80.00", "2026-10-01"]], [["30.00", "2026-10-05"]]);
+    const res = await call(s.space, "POST", "/v1/refund-pairs", {
+      purchaseId: s.bought[0],
+      refundId: s.back[0],
+    });
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    await add(s.space, s.current, "80.00", "2026-10-12");
+    expect(await search(s.space)).toMatchObject({ joined: 0 });
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+  });
+
+  it("IMP-03@poc FR 26 FR 28: two searches at once join the exact purchase among dearer ones once", async () => {
+    const s = await pairOfAmongOthers();
+    const found = await Promise.all([search(s.space), search(s.space)]);
+    expect(found.reduce((sum, f) => sum + (f.joined ?? 0), 0)).toBe(1);
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+    expect(await refundAudit(s.space, s.back[0]!)).toHaveLength(1);
+  });
 });
 
 describe("IMP-03@poc FR 34: the pairs the system joined in «Загальна сума»", () => {
