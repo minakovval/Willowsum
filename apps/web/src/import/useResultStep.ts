@@ -25,7 +25,8 @@ type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 /** What the step shows. «applying» is the apply in progress; «refused» the apply that could not write rows (all or nothing). */
 export type ResultView =
   | { readonly kind: "loading" }
-  | { readonly kind: "applying" }
+  /** `sent`: the apply request is on its way — from then on it runs to its end also when the window is closed. */
+  | { readonly kind: "applying"; readonly sent?: boolean }
   /** A reviewed batch, not applied yet, opened without a click on «Застосувати»: nothing is written until the button is pressed. */
   | { readonly kind: "ready" }
   | { readonly kind: "missing" }
@@ -108,6 +109,7 @@ async function run(
       b.data.fileList.flatMap((f) => (f.status === "accepted" ? [f.id] : [])),
     );
     if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
+    setView({ kind: "applying", sent: true });
     const a = await applyBatch(api, batchId);
     if (!a.ok) return refusal(api, a, b.data);
     already = !a.data.first;

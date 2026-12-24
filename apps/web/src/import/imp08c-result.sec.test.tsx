@@ -169,6 +169,28 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
+  it("IMP-08@main-flows FR 13: while the apply request runs a bar without a share and «Можна закрити вікно…»; the sentence is not said before the request is sent", async () => {
+    let compare: (r: Reply) => void = () => undefined;
+    const comparing = new Promise<Reply>((r) => (compare = r));
+    let release: (r: Reply) => void = () => undefined;
+    const gate = new Promise<Reply>((r) => (release = r));
+    const { client, calls } = api({
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => comparing,
+      [`POST /v1/import/batches/${BATCH}/apply`]: () => gate,
+    });
+    renderAt(at, client);
+    const bar = await screen.findByRole("progressbar", { name: "Записуємо транзакції" });
+    expect(bar.getAttribute("aria-valuenow")).toBeNull();
+    expect(screen.queryByText("Рахуємо…")).toBeNull();
+    // The sheet's decisions still go first: closing the window now would lose the apply.
+    expect(screen.queryByText("Можна закрити вікно, запис триватиме.")).toBeNull();
+    compare({ status: 200, body: { reimport: false } });
+    expect(await screen.findByText("Можна закрити вікно, запис триватиме.")).toBeTruthy();
+    expect(posts(calls, "/apply")).toHaveLength(1);
+    release({ status: 200, body: applied() });
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+  });
+
   it("P2 back/forward after the apply: the remount reads the applied batch and sends no second apply", async () => {
     let done = false;
     const { client, calls } = api({
@@ -200,7 +222,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/rollback")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     const ok = within(dialog).getByRole("button", { name: "Скасувати імпорт" });
     fireEvent.click(ok);
     fireEvent.click(ok);
@@ -304,7 +326,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await screen.findByRole("heading", { name: "Імпорт скасовано" });
     const link = within(screen.getByRole("list", { name: "Залишені змінені транзакції" })).getByRole("link");

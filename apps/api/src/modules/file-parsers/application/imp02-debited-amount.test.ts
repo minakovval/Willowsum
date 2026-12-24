@@ -271,16 +271,19 @@ describe("BUD-21@PoC: the words of a charge and a purchase change nothing in a h
     "Importe origen,Divisa origen,Importe en la cuenta,Divisa de la cuenta",
     "Kwota transakcji,Waluta transakcji,Kwota na rachunku,Waluta rachunku",
   ])("BUD-21@PoC FR 28: %s — an amount keeps its own currency", (names) => {
-    const p = parseHistory(
-      new TextEncoder().encode(
-        [
-          `Date,Category,Account,${names}`,
-          "2026-10-05,Food,Card,-8.34,CAD,-6.16,USD",
-          "2026-10-06,Food,Card,-80.01,MXN,-4.41,USD",
-        ].join("\n"),
-      ),
+    const bytes = new TextEncoder().encode(
+      [
+        `Date,Category,Account,${names}`,
+        "2026-10-05,Food,Card,-8.34,CAD,-6.16,USD",
+        "2026-10-06,Food,Card,-80.01,MXN,-4.41,USD",
+      ].join("\n"),
     );
-    expect(p.rows.map((r) => [r.amount, r.currency])).toEqual([
+    const money = (p: ReturnType<typeof parseHistory>) => p.rows.map((r) => [r.amount, r.currency]);
+    expect(money(parseHistory(bytes))).toEqual([
+      ["-6.16", "USD"],
+      ["-4.41", "USD"],
+    ]);
+    expect(money(parseHistory(bytes, {}, { amountColumn: 4 }))).toEqual([
       ["-8.34", "CAD"],
       ["-80.01", "MXN"],
     ]);
