@@ -8,6 +8,7 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { AUDIT_MASK, createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -259,6 +260,7 @@ beforeAll(async () => {
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
+        rateLimits: "off", // the suite sends more than 600 requests a minute from one address
         databases: db.databases,
         entitlements: "all-enabled",
         flags: { ...base, isEnabled },
@@ -1306,5 +1308,241 @@ describe("BUD-01@main-flows FR 3 (review of #1905): the N of «Змінити й
     expect(shown.json()).toMatchObject({ count: 15, applicable: 5 });
     const rule = await createRule(space, { conditions, categoryId: tech });
     expect(await apply(space, rule.id)).toMatchObject({ status: "completed", changed: 5 });
+  });
+});
+
+describe("BUD-01@main-flows FR 3: what the N already sorted transactions of «Змінити категорію» are", () => {
+  interface Shown {
+    count: number;
+    applicable: number;
+    applicableCategories?: { categoryId: string | null; count: number }[];
+    items: {
+      transactionId: string;
+      categoryId?: string | null;
+      bankDescription?: string | null;
+    }[];
+    truncated: boolean;
+  }
+  const conditions = [merchantIs("Zelena Lavka")];
+  const matches = async (space: Space, otherThan?: string, principal: Principal = {}) =>
+    call(
+      space,
+      "POST",
+      `/v1/category-rules/matches${otherThan ? `?otherThan=${otherThan}` : ""}`,
+      { conditions },
+      principal,
+    );
+  const shown = async (space: Space, otherThan?: string) => {
+    const res = await matches(space, otherThan);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json() as Shown;
+  };
+  /** `n` purchases on consecutive days back from 2026-10-15, newest first. */
+  async function daily(space: Space, account: string, n: number) {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++)
+      ids.push(
+        await purchase(
+          space,
+          account,
+          "Zelena Lavka",
+          "-12.30",
+          new Date(Date.UTC(2026, 9, 15 - i)).toISOString().slice(0, 10),
+        ),
+      );
+    return ids;
+  }
+  const sourced = (space: Space, ids: string[], categoryId: string, source: string) =>
+    db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       SELECT $1, t, $3, $4 FROM unnest($2::uuid[]) AS t
+       ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = EXCLUDED.category_id, source = EXCLUDED.source`,
+      [space.householdId, ids, categoryId, source],
+    );
+  const total = (s: Shown) => s.applicableCategories!.reduce((sum, c) => sum + c.count, 0);
+
+  it("BUD-01@main-flows FR 3: the breakdown by the current category covers every applicable match, «Без категорії» included, «вручну» and «з файлу» excluded; `otherThan` leaves this transaction out and lists only applicable ones", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const tech = await customCategory(space, "Техніка");
+    const ids = await daily(space, account, 10);
+    await sourced(space, ids.slice(0, 2), tech, "file");
+    await sourced(space, ids.slice(2, 3), tech, "manual");
+    await sourced(space, ids.slice(3, 7), home, "dictionary");
+    await sourced(space, ids.slice(7, 8), tech, "bank");
+
+    // Without `otherThan` the answer stays «Показати»: every match, no breakdown and no categories.
+    const all = await shown(space);
+    expect(all).toMatchObject({ count: 10, applicable: 7 });
+    expect(all.applicableCategories).toBeUndefined();
+    expect(all.items.map((i) => i.transactionId)).toEqual(ids);
+    expect(all.items[0]).not.toHaveProperty("categoryId");
+
+    const self = ids[3]!;
+    const others = await shown(space, self);
+    expect(others).toMatchObject({ count: 10, applicable: 7 });
+    expect(total(others)).toBe(6);
+    expect(others.applicableCategories).toEqual([
+      { categoryId: home, count: 3 },
+      { categoryId: null, count: 2 },
+      { categoryId: tech, count: 1 },
+    ]);
+    expect(others.items.map((i) => i.transactionId)).toEqual(ids.slice(4));
+    expect(others.items.map((i) => i.categoryId)).toEqual([home, home, home, tech, null, null]);
+    expect(others.items[0]!.bankDescription).toBeNull();
+
+    // A transaction the run skips is in neither, so leaving it out changes nothing.
+    const whole = await shown(space, ids[0]);
+    expect(total(whole)).toBe(7);
+    expect(whole.items.map((i) => i.transactionId)).toEqual(ids.slice(3));
+  });
+
+  it("BUD-01@main-flows FR 3: more than 100 matches — the breakdown counts them all, the list has the newest 100 applicable even when the newest 100 matches are protected", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const ids = await daily(space, account, 205);
+    await sourced(space, ids.slice(0, 100), home, "file");
+
+    const others = await shown(space, ids[204]);
+    expect(others).toMatchObject({ count: 205, applicable: 105 });
+    expect(others.applicableCategories).toEqual([{ categoryId: null, count: 104 }]);
+    expect(others.items.map((i) => i.transactionId)).toEqual(ids.slice(100, 200));
+    expect((await shown(space)).items.map((i) => i.transactionId)).toEqual(ids.slice(0, 100));
+  });
+
+  it("BUD-01@main-flows FR 3 «Права доступу»: a scoped member gets neither counts nor list; another space's transactions are absent", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const mine = await daily(space, await createAccount(space), 2);
+    const theirs = await daily(other, await createAccount(other), 3);
+
+    expect((await matches(space, mine[0], SCOPED)).statusCode).toBe(404);
+
+    const result = await shown(space, theirs[0]);
+    expect(result).toMatchObject({ count: 2, applicable: 2 });
+    expect(result.applicableCategories).toEqual([{ categoryId: null, count: 2 }]);
+    expect(result.items.map((i) => i.transactionId)).toEqual(mine);
+  });
+});
+
+describe("BUD-01@main-flows FR 3 (security review of #2422): `otherThan` is no oracle and shows only what the run changes", () => {
+  const conditions = [merchantIs("Synth Kiosk")];
+  const ask = (space: Space, query: string, principal: Principal = {}) =>
+    call(space, "POST", `/v1/category-rules/matches${query}`, { conditions }, principal);
+
+  it("BUD-01@main-flows FR 3: an id of another space, an unknown id and an own transaction that does not match give the same answer", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const account = await createAccount(space);
+    await purchases(space, account, "Synth Kiosk", 3);
+    const [unrelated] = await purchases(space, account, "Synth Bakery", 1);
+    const [foreign] = await purchases(other, await createAccount(other), "Synth Kiosk", 1);
+    const answers = [];
+    for (const id of [foreign, unrelated, randomUUID()]) {
+      const res = await ask(space, `?otherThan=${id}`);
+      expect(res.statusCode, res.body).toBe(200);
+      answers.push(res.json());
+    }
+    expect(answers[0]).toMatchObject({ count: 3, applicableCategories: [{ categoryId: null, count: 3 }] });
+    expect(answers[1]).toEqual(answers[0]);
+    expect(answers[2]).toEqual(answers[0]);
+  });
+
+  it("BUD-01@main-flows FR 3: a malformed, repeated or unknown query is 400 without the value; a scoped viewer gets 404, a viewer the list", async () => {
+    const space = await newSpace();
+    await purchases(space, await createAccount(space), "Synth Kiosk", 1);
+    const id = randomUUID();
+    for (const query of [
+      "?otherThan=synth-marker",
+      `?otherThan=${id}&otherThan=${id}`,
+      `?otherThan=`,
+      `?other=${id}`,
+    ]) {
+      const res = await ask(space, query);
+      expect(res.statusCode, query).toBe(400);
+      expect(leakText(res.body)).not.toContain("synth-marker");
+      expect(leakText(res.body)).not.toContain(id);
+    }
+    const scoped = await ask(space, `?otherThan=${id}`, { role: "viewer", scoped: true });
+    expect(scoped.statusCode).toBe(404);
+    expect(leakText(scoped.body)).not.toContain("applicable");
+    expect((await ask(space, `?otherThan=${id}`, { role: "viewer" })).statusCode).toBe(200);
+  });
+
+  it("BUD-01@main-flows FR 3: transfers, split, merged and hidden rows are in neither the breakdown nor the list; the run changes exactly the listed ones; the bank's text only with `otherThan`", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const tech = await customCategory(space, "Техніка");
+    const ids = await purchases(space, account, "Synth Kiosk", 9);
+    const [self, transfer, split, merged, hidden, file, ...open] = ids as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      ...string[],
+    ];
+    const set = (id: string, sql: string, ...more: unknown[]) =>
+      db.owner.query(`UPDATE transactions.transactions SET ${sql} WHERE household_id = $1 AND id = $2`, [
+        space.householdId,
+        id,
+        ...more,
+      ]);
+    await set(transfer, "transfer_id = gen_random_uuid()");
+    await set(split, "split_mode = 'months'");
+    await set(merged, "merged_into = $3", self);
+    await set(hidden, "hidden = true");
+    for (const id of ids) await set(id, "source = 'imported', bank_description = 'SYNTH-TEXT'");
+    for (const [id, source] of [
+      [file, "file"],
+      [open[0], "dictionary"],
+    ])
+      await db.owner.query(
+        `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = EXCLUDED.category_id, source = EXCLUDED.source`,
+        [space.householdId, id, home, source],
+      );
+    const plain = await ask(space, "");
+    expect(plain.statusCode, plain.body).toBe(200);
+    expect(leakText(plain.body)).not.toContain("SYNTH-TEXT");
+    expect(leakText(plain.body)).not.toContain("categoryId");
+
+    const res = await ask(space, `?otherThan=${self}`);
+    expect(res.statusCode, res.body).toBe(200);
+    const shown = res.json() as {
+      applicableCategories: { categoryId: string | null; count: number }[];
+      items: { transactionId: string; bankDescription: string | null }[];
+    };
+    expect(shown.items.map((i) => i.transactionId)).toEqual(open);
+    expect(shown.items.every((i) => i.bankDescription === "SYNTH-TEXT")).toBe(true);
+    expect(shown.applicableCategories).toEqual([
+      { categoryId: null, count: 2 },
+      { categoryId: home, count: 1 },
+    ]);
+
+    // As the dialog saves: the transaction by hand, the rule, the run.
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${self}/category`, { categoryId: tech })).statusCode,
+    ).toBe(200);
+    const rule = await createRule(space, { conditions, categoryId: tech });
+    expect(await apply(space, rule.id)).toMatchObject({ status: "completed", changed: open.length });
+    for (const id of open)
+      expect(await categoryOf(space, id)).toMatchObject({ categoryId: tech, source: "rule" });
+    expect(await categoryOf(space, file)).toMatchObject({ categoryId: home, source: "file" });
+  });
+
+  it("BUD-01@main-flows FR 3: `otherThan` in upper case leaves out the same transaction", async () => {
+    const space = await newSpace();
+    const [self] = await purchases(space, await createAccount(space), "Synth Kiosk", 3);
+    const lower = await ask(space, `?otherThan=${self}`);
+    const upper = await ask(space, `?otherThan=${self!.toUpperCase()}`);
+    expect(upper.statusCode, upper.body).toBe(200);
+    expect(upper.json()).toEqual(lower.json());
+    expect(upper.json()).toMatchObject({ applicableCategories: [{ categoryId: null, count: 2 }] });
   });
 });

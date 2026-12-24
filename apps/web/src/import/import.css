@@ -1261,6 +1261,25 @@
   color: var(--ws-ink-muted);
 }
 
+/* IMP-08@main-flows FR 7: the offered account and why, under the row's choice; the marker stays beside the first line. */
+.imp-acc-proposal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+}
+
+/* The quiet action starts where the marker does. */
+.imp-acc-proposal > .ws-button {
+  margin-inline-start: calc(var(--ws-space-3) * -1);
+}
+
+.imp-acc-proposal-text {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+}
+
 .imp-cur {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
+  Button,
   Checkbox,
   CategorySelect,
   Dialog,
@@ -12,6 +13,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { changeFailure, type Transaction } from "./api.ts";
+import { CategoryPast, type PastMatches } from "./CategoryPast.tsx";
 import type { CategorySource } from "./detail.ts";
 import { editBody, EDIT_DESCRIPTION_MAX, typeChoices, type EditType } from "./edit.ts";
 import { Candidate, Difference } from "./ManualPairDialog.tsx";
@@ -275,25 +277,44 @@ export function CategoryChangeDialog({
   /** The category is saved but the past was not changed: the dialog shows why, closing it reloads the page. */
   const [saved, setSaved] = useState(false);
   const close = saved ? onSaved : onClose;
-  /** The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3), `null` while not known. */
-  const [others, setOthers] = useState<number | null>(null);
+  /**
+   * The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3): their number N and what they are;
+   * "loading" and "error" — not known, so nothing is said about them.
+   */
+  const [matches, setMatches] = useState<
+    { others: number; detail: PastMatches | null } | "loading" | "error"
+  >("loading");
+  const [matchesTry, setMatchesTry] = useState(0);
+  const others = typeof matches === "string" ? null : matches.others;
 
   useEffect(() => {
     if (!rulesOn || !merchant) return;
     let live = true;
     void outcome(
       api.POST("/v1/category-rules/matches", {
+        params: { query: { otherThan: transaction.id } },
         body: { conditions: [{ field: "merchant", operator: "contains", value: merchant }] },
       }),
     ).then((r) => {
-      // N = the ones the run will change (the server leaves «вручну» and «з файлу»), without this transaction.
+      if (!live) return;
+      if (!r.ok) return setMatches("error");
+      // N = the ones the run will change (the server leaves «вручну» and «з файлу»), without this transaction: the
+      // breakdown counts exactly those; without one, `applicable` less this transaction when it is in it.
+      const { applicable, applicableCategories, items } = r.data;
       const self = currentSource === "manual" || currentSource === "file" ? 0 : 1;
-      if (live && r.ok) setOthers(Math.max(0, r.data.applicable - self));
+      setMatches(
+        applicableCategories
+          ? {
+              others: applicableCategories.reduce((sum, c) => sum + c.count, 0),
+              detail: { categories: applicableCategories, items },
+            }
+          : { others: Math.max(0, applicable - self), detail: null },
+      );
     });
     return () => {
       live = false;
     };
-  }, [api, rulesOn, merchant, currentSource]);
+  }, [api, rulesOn, merchant, currentSource, transaction.id, matchesTry]);
 
   useEffect(() => {
     let live = true;
@@ -320,6 +341,11 @@ export function CategoryChangeDialog({
   }, [groups, frequent]);
   const name =
     typeof categories === "string" || chosen === null ? null : (categories.byId.get(chosen)?.name ?? null);
+
+  const categoryName = (id: string | null) =>
+    id === null
+      ? t("transactionRow.uncategorized")
+      : ((typeof categories === "string" ? undefined : categories.byId.get(id)?.name) ?? "—");
 
   const save = async () => {
     if (busy || chosen === null) return;
@@ -445,12 +471,36 @@ export function CategoryChangeDialog({
             }}
           />
           <Checkbox
-            label={t("txDetail.category.reviewed", { count: String(others ?? "…") })}
+            label={t("txDetail.category.reviewed", { count: String(others ?? "…"), merchant })}
             hint={t("txDetail.category.reviewedHint")}
             checked={past}
             disabled={busy || chosen === null || !remember || !others}
             onChange={setPast}
           />
+          {matches === "loading" ? (
+            <div aria-busy="true">
+              <Skeleton variant="text" lines={2} />
+            </div>
+          ) : matches === "error" ? (
+            <div role="alert">
+              <p>{t("txDetail.category.past.error")}</p>
+              <Button
+                label={t("state.error.retry")}
+                onClick={() => {
+                  setMatches("loading");
+                  setMatchesTry((n) => n + 1);
+                }}
+              />
+            </div>
+          ) : matches.others > 0 && matches.detail && typeof categories !== "string" ? (
+            <CategoryPast
+              past={matches.detail}
+              count={matches.others}
+              nameOf={categoryName}
+              // These rows change only with the box on.
+              next={past ? chosen : null}
+            />
+          ) : null}
         </div>
       ) : null}
     </Dialog>

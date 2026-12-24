@@ -115,13 +115,41 @@ export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Ch
 /** The last four digits a name carries («··4417»), or null. */
 const last4 = (name: string | null): string | null => /(\d{4})\s*$/.exec(name ?? "")?.[1] ?? null;
 
+export type Proposal = NonNullable<AccountRow["proposed"]>;
+
+/** IMP-08@main-flows FR 7, AC60: the server's offer, only while its account is among the open ones of the space. */
+export function proposedOf(
+  r: AccountRow,
+  accounts: readonly AccountItem[],
+): { readonly proposal: Proposal; readonly account: AccountItem } | null {
+  const proposal = r.proposed ?? null;
+  const account = proposal && accounts.find((a) => a.id === proposal.accountId);
+  return proposal && account ? { proposal, account } : null;
+}
+
 /**
- * FR 7: the default — the row that matches one open account by the card's mask is «Це мій наявний»; every other is
- * «Створити рахунок». (Matching by bank, IBAN and the file's own mask is part 2: the answer has no such data yet.)
+ * IMP-08@main-flows FR 7: what a row says of the offer — «sure»: the chosen account and why; «suggest»: an unsure one
+ * that is not chosen; «check»: an unsure one that is. A sure offer the person turned away from says nothing.
+ */
+export function proposalLine(r: AccountRow, choice: Choice, accounts: readonly AccountItem[]) {
+  const offered = proposedOf(r, accounts);
+  if (!offered) return null;
+  const chosen = choice.action === "existing" && choice.accountId === offered.account.id;
+  if (offered.proposal.sure) return chosen ? { ...offered, state: "sure" as const } : null;
+  return { ...offered, state: chosen ? ("check" as const) : ("suggest" as const) };
+}
+
+/**
+ * FR 7: the default — a sure offer of the server is «Це мій наявний» (an unsure one is never chosen for the person: a
+ * wrong merge is worse than a spare account); else the account the table went to before, or the one the card's digits
+ * match; every other row is «Створити рахунок».
  */
 export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): Choice {
+  const offered = proposedOf(r, accounts);
+  if (offered?.proposal.sure) return { action: "existing", accountId: offered.account.id };
   // IMP-04@main-flows FR 3: a table imported before — its account goes where its rows went last time, while open.
-  const previous = r.previousAccountId ?? null;
+  // A server that sends `proposed` has weighed this already: null means two accounts are equally likely (AC59).
+  const previous = r.proposed === undefined ? (r.previousAccountId ?? null) : null;
   if (previous !== null && accounts.some((a) => a.id === previous))
     return { action: "existing", accountId: previous };
   const tail = last4(r.name);
@@ -148,25 +176,42 @@ export const pluralForm = (locale: string, n: number): "one" | "few" | "many" | 
   return form === "one" || form === "few" || form === "many" ? form : "other";
 };
 
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * A code, not a name: the file's name (without its extension) has no word of three letters or more on its own — every
+ * run of letters is shorter or mixed with digits; a UUID is a code too.
+ */
+export const codeName = (stem: string): boolean =>
+  !(stem.replace(UUID, " ").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).some(
+    (word) => !/\p{N}/u.test(word) && (word.match(/\p{L}/gu)?.length ?? 0) >= 3,
+  );
+
+/** A file's name without its extension. */
+export const stemOf = (fileName: string): string => fileName.replace(/\.[^.]+$/, "").trim();
+
 /**
  * IMP-08@main-flows FR 7, FR 8, AC30 (scenario 1 «Новий користувач, таблиця з розбором»): the file's only account
  * (key «own») of a file that names no card or IBAN still gets a name from the file — the bank the file names, else the
  * file's name without its extension — so its default is «Створити рахунок», never a question. A row with a name keeps it.
- * A row of several files (FR 21) takes the suggested name, else the neutral one of `several`, never a file's name.
+ * A row of several files (FR 21) takes the suggested name, else the neutral one of `several`, never a file's name. A
+ * file's name that is only a code ({@link codeName}) gives the neutral name of `neutral` (with the row's currency).
  */
 export function namedFromFile(
   rows: readonly AccountRow[],
   fileNames: ReadonlyMap<string, string>,
   banks: ReadonlyMap<string, string>,
   several: (files: number) => string = () => "",
+  neutral: (currency: string | null) => string = () => "",
 ): readonly AccountRow[] {
   return rows.map((r) => {
     const part = r.parts[0]!;
     if (oneAccount(r)) return { ...r, name: r.name ?? r.suggestedName ?? (several(r.parts.length) || null) };
     if (r.name || part.key !== null) return r;
-    const stem = (fileNames.get(part.fileId) ?? "").replace(/\.[^.]+$/, "").trim();
-    const name = banks.get(part.fileId) ?? (stem === "" ? null : stem);
-    return name === null ? r : { ...r, name };
+    const stem = stemOf(fileNames.get(part.fileId) ?? "");
+    const fromFile = stem !== "" && codeName(stem) ? neutral(r.currency) : stem;
+    const name = banks.get(part.fileId) ?? fromFile;
+    return name === "" ? r : { ...r, name };
   });
 }
 
