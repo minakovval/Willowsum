@@ -36,7 +36,7 @@ export const linkOfProposal = (p: OpenProposal) =>
     ? linkOf(p.hold, p.charge, p.score)
     : linkOf(p.outflow, p.inflow, p.score, p.kind === "refund");
 
-const familyOf = (p: OpenProposal): PairFamily =>
+export const familyOf = (p: OpenProposal): PairFamily =>
   p.kind === "hold" || p.kind === "refund" ? p.kind : "transfer";
 
 /** The id of a proposal's card (FR 33). */
@@ -44,6 +44,21 @@ export function idOfProposal(p: OpenProposal): string {
   const link = linkOfProposal(p);
   return proposalId(familyOf(p), link.firstId, link.secondId);
 }
+
+/**
+ * IMP-03 FR 34: «за всіма її елементами» — the most one read of the whole space takes (candidate pairs of a kind, or
+ * rows); the lists stop at their own limits (500 candidate pairs, 200 rows). Years of data in different currencies can
+ * pass it: then a total has no amount.
+ */
+export const TOTAL_MAX = 100_000;
+
+/**
+ * FR 32: the ids of the unambiguous proposals of the space, for the list and «Підтвердити» alike. `whole` — the read with
+ * TOTAL_MAX, as another candidate may be past a shorter one; past its own limit a competitor may still be unread, so
+ * nothing is unambiguous (as FR 34: no part for the whole).
+ */
+export const unambiguousOfSpace = (whole: Awaited<ReturnType<typeof openProposals>>): ReadonlySet<string> =>
+  new Set(whole.more ? [] : whole.items.filter(whole.unambiguous).map(idOfProposal));
 
 /**
  * The open proposals of every kind, as the tab lists them — what «Пари · N» counts, after a read, after «Шукати пари

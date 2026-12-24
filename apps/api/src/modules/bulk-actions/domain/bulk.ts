@@ -136,6 +136,10 @@ function sameValues(current: BulkValues, after: BulkValues): boolean {
   return Object.keys(after).every((field) => (current[field] ?? null) === (after[field] ?? null));
 }
 
+/** The record no longer holds the values of the snapshot though its version is the same: a write of it was begun. */
+export const isBegun = (before: BulkValues, current: { readonly values: BulkValues } | undefined): boolean =>
+  current !== undefined && !sameValues(current.values, before);
+
 /**
  * FR 5, FR 10, AC6, AC8: what to do with a pending record at its turn, from the record as it is now.
  * - gone (or out of the caller's visibility) → «unavailable»;
