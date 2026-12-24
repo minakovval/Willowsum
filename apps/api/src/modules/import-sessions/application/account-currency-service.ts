@@ -189,6 +189,8 @@ export async function previewAccountCurrency(
       // An operation the bank refused is never written: it neither changes nor becomes a question.
       if (e.bankStatus === "failed") return;
       mine.push(will.events[i]!);
+      // FR 6: a row with no date or amount is no operation of the row's count, so it is not one the choice changes.
+      if (e.date === null || e.legs.length === 0) return;
       const before = currencyWas(was.events[i]!);
       const after = currencyWill(will.events[i]!);
       if (after === null) rowsToAsk += 1;

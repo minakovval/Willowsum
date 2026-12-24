@@ -325,6 +325,19 @@ describe("IMP-08@main-flows FR 7: a file that names no currency at all", () => {
     ]);
   });
 
+  it("IMP-08@main-flows AC46: a row with no date or amount is neither in the count nor among the changed", async () => {
+    const up = await uploaded([...SILENT, "немає дати;-7.00;Bus Test", "19.03.2026;;Bus Test"]);
+    expect(await accountRows(up)).toMatchObject([{ ...UNKNOWN, rowCount: 2 }]);
+    const shown = await call(up.space, "POST", `/v1/import/batches/${up.batchId}/account-currency/preview`, {
+      fileId: up.fileId,
+      account: "own",
+      currency: "UAH",
+      multiCurrency: false,
+    });
+    expect(shown.statusCode, shown.body).toBe(200);
+    expect(shown.json()).toMatchObject({ rowsChanged: 2, rowsToAsk: 0 });
+  });
+
   it("IMP-08@main-flows AC45: with no currency said no account is made and nothing is written", async () => {
     const up = await uploaded(SILENT);
     const refused = await decide(up, [create(up)]);
