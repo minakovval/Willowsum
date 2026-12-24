@@ -68,7 +68,7 @@
   border-block-end: 1px solid var(--ws-line);
   text-align: end;
   font-weight: 400;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
 }
 
@@ -275,4 +275,15 @@
 /* № 13: the sum of a cell is inside its field (8 px), so the cell itself keeps 2 px: month, group sum and cell sum share one right edge. */
 .plan-table .plan-row td {
   padding-inline-end: calc(var(--ws-space-1) / 2);
+}
+
+/* CMP-26@ds FR 2 (design v2): column headings are `table-head` 13 / 600 in sentence case on `table-head-bg`. */
+[data-design="v2"] .plan-table thead th {
+  background: var(--ws-table-head-bg);
+  color: var(--ws-table-head-ink);
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+  letter-spacing: var(--ws-text-table-head-tracking);
+  text-transform: none;
 }

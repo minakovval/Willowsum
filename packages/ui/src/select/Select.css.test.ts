@@ -2,12 +2,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  componentTypeScale,
+  typeScale,
   colors,
   contrastRatio,
   CONTRAST_MINIMUM,
   radii,
   space,
-  typeScale,
   type ColorTokenName,
 } from "../tokens/index.ts";
 
@@ -43,10 +44,10 @@ describe("CMP-03@poc Select styles", () => {
       "padding-inline: var(--ws-space-3) calc(var(--ws-space-6) + var(--ws-space-2));",
     );
     const label = rule(components, ".ws-select-label");
-    expect(label).toContain("font-size: var(--ws-text-label-size);");
+    expect(label).toContain("font-size: var(--ws-text-caption-size);");
     expect(label).toContain("font-weight: var(--ws-text-label-weight);");
     expect(label).toContain("text-transform: none;");
-    expect(typeScale.label.size).toBe(13);
+    expect(componentTypeScale.caption.size).toBe(13);
     expect(typeScale.label.weight).toBe(500);
     // The 2 px strips above and below the 40 px control make the 44 px hit area.
     expect(rule(components, ".ws-select-box::after")).toContain("inset-block: calc(var(--ws-space-1) / -2);");
