@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { currencySymbolOf, translate, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
 import { nextActive, optionId, OptionRow, useActiveInView } from "../select/listbox.tsx";
+import { usePanelLayer } from "../select/usePanelLayer.ts";
 
 /** CMP-02@ds FR 3: the currency of an amount field can be changed in the field. */
 export interface CurrencyChoice {
@@ -12,6 +13,9 @@ export interface CurrencyChoice {
   /** «Усі валюти…»: the form opens the full list with search (the «з пошуком» variant of the list). */
   onAll: () => void;
 }
+
+/** The field box of the currency list: the panel hangs from an empty anchor after it. */
+const fieldBox = (panel: HTMLElement) => panel.parentElement?.previousElementSibling ?? null;
 
 /** «євро», «гривня»: the name of a currency in the language, or its code when the messages have none. */
 function currencyName(locale: Parameters<typeof translate>[0], code: string): string {
@@ -66,9 +70,11 @@ export function useCurrencyZone({
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open, close]);
+  // The list sits at the side of the zone: at the start of the field where the language writes the symbol first.
+  usePanelLayer(open, list, { fit: symbolFirst(locale, currency) ? "start" : "end", anchor: fieldBox });
   useActiveInView(listId, open ? active : -1);
   useEffect(() => {
-    if (open) list.current?.focus();
+    if (open) list.current?.focus({ preventScroll: true });
   }, [open]);
 
   if (!choice) return { zone: null, panel: null, start: false };
