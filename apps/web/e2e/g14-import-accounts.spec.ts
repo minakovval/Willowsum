@@ -767,3 +767,95 @@ test.describe("files of one account", () => {
     await expect(page.getByText(/Об’єднано вами/)).toBeVisible();
   });
 });
+
+/** IMP-08@main-flows FR 7: the offered account and why. The server's offers are made here; names are invented. */
+test.describe("the offered account", () => {
+  test.use({ deviceScaleFactor: 2, colorScheme: "light" });
+
+  const MINE = "00000000-0000-4000-8000-0000000000a1";
+  const SPARE = "00000000-0000-4000-8000-0000000000a2";
+  const account = (id: string, name: string) => ({
+    id,
+    kind: "current",
+    name,
+    status: "active",
+    number: null,
+    currencies: [{ currency: "UAH" }],
+  });
+  const file = (fileId: string, proposed: unknown, over: Record<string, unknown> = {}) => ({
+    ...row("own", "Приклад Банк", 120),
+    parts: [{ fileId, key: null }],
+    source: "statement",
+    currencies: ["UAH"],
+    proposed,
+    ...over,
+  });
+  const joinedParts = [F1, F2].map((fileId) => ({ fileId, key: null }));
+
+  async function open(page: Page, rows: unknown[], fileNames: string[]) {
+    await answer(page, false, rows, [account(MINE, "Повсякденний"), account(SPARE, "Мостобанк заощадження")]);
+    await page.route(`**/v1/import/batches/${BATCH}`, (route) =>
+      route.fulfill({
+        json: { ...batch, fileList: fileNames.map((fileName, i) => ({ id: [F1, F2][i], fileName })) },
+      }),
+    );
+    await page.route(`**/v1/import/batches/${BATCH}/parse`, (route) =>
+      route.fulfill({ json: { files: [] } }),
+    );
+    await page.goto(`/#/import/${BATCH}/accounts`);
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  }
+
+  test("IMP-08@main-flows AC57: a sure offer is chosen on a joined row and on a single one, with the reasons", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      [
+        file(
+          F1,
+          { accountId: MINE, sure: true, reasons: [{ kind: "operations", matched: 18, checked: 20 }] },
+          { parts: joinedParts, joined: { status: "proven", reasons: [], gaps: [] } },
+        ),
+        {
+          ...row("a1", "Мостобанк ··0000", 61),
+          proposed: { accountId: SPARE, sure: true, reasons: [{ kind: "number" }] },
+        },
+      ],
+      ["qx7_2025-11.csv", "qx8_2025-12.csv"],
+    );
+    await expect(page.getByText(/^Це\sваш\sрахунок/)).toHaveCount(2);
+    await expect(page.getByText(/18\sз\s20\sперевірених\sоперацій\sуже\sє\sв\sньому/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Обрати цей рахунок/ })).toHaveCount(0);
+    expect(await noSideways(page)).toBe(0);
+    await page.screenshot({ path: shot("proposal-sure"), fullPage: true });
+  });
+
+  test("IMP-08@main-flows AC58: an unsure offer is marked and not chosen; one quiet button chooses it", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      [
+        file(
+          F1,
+          { accountId: MINE, sure: false, reasons: [{ kind: "balance", date: "2025-11-20" }] },
+          { name: null },
+        ),
+        {
+          ...row("a1", "Витрати 2025", 61),
+          proposed: { accountId: SPARE, sure: false, reasons: [{ kind: "only-bank" }] },
+        },
+      ],
+      ["qx7_2025-11.csv"],
+    );
+    await expect(page.getByText("Рахунок UAH", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Можливо,\sце\sваш\sрахунок/)).toHaveCount(2);
+    expect(await noSideways(page)).toBe(0);
+    await page.screenshot({ path: shot("proposal-unsure"), fullPage: true });
+    await page.getByRole("button", { name: "Обрати цей рахунок для Рахунок UAH" }).click();
+    const check = page.getByText(/Перевірте,\sчи\sце\sтой\sрахунок/);
+    await expect(check).toBeVisible();
+    await expect(page.locator("[data-focus^='proposal-']:focus")).toContainText("Перевірте");
+  });
+});
