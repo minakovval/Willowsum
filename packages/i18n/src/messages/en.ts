@@ -5682,6 +5682,7 @@ export const en: Messages = {
   "reparse.lost.account": "The confirmation that this is the right account",
   "reparse.lost.balance": "What to do with the account balance",
   "reparse.lost.row": "What to do with single rows: {count}",
+  "reparse.lost.row-fields": "Fields you typed by hand: {count}",
   "reparse.lost.reading": "Which amount is right, rows: {count}",
   "reparse.lost.date-order": "The order of day and month in dates",
   "reparse.lost.group": "The choice for a group of rows: {count}",

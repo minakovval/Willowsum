@@ -59,6 +59,7 @@ import {
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { balanceCurrency, eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
+import { typedOf } from "./typed-fields.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
@@ -352,6 +353,8 @@ export interface ApplyRow extends IncomingRow {
   readonly sheetFingerprint?: string;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
+  /** IMP-05@main-flows FR 9: the fields of a typed row the person changed (`asRead` holds the read values). */
+  readonly typedFields?: readonly ("date" | "amount" | "description" | "counterparty")[];
 }
 
 /**
@@ -385,6 +388,8 @@ export function movementOf(
   flipped: boolean,
   chosen: string | undefined,
 ): Decimal {
+  // IMP-05@main-flows FR 8: a typed amount is what moves on the account — no reading, flip or fee is laid over it.
+  if (typedOf(e)?.fields.amount !== undefined) return new Decimal(read);
   const engine = new Decimal(read);
   // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
   let amount = chosen === undefined ? engine : new Decimal(chosen).abs().times(engine.isNegative() ? -1 : 1);
@@ -478,7 +483,8 @@ export function fileRows(
     // as far as it goes (amount as written for a row: the sign flipped, a fee not in it taken off), for the plan only.
     if (e.bankStatus === "failed") {
       failed += 1;
-      const read = failedRow(e, flipped.has(e.row), review.accountCurrency);
+      // A reversal is the bank's fact: the plan compares the row as read, never the typed values.
+      const read = failedRow(typedOf(e)?.read ?? e, flipped.has(e.row), review.accountCurrency);
       if (read !== null) failedRows.push(read);
       continue;
     }
@@ -524,7 +530,9 @@ export function fileRows(
       continue;
     }
     if (amount.isZero()) {
-      zero += 1;
+      // IMP-05@main-flows FR 8: a typed fee that takes the whole amount never drops the row unnoticed.
+      if (typedOf(e)?.fields.fee !== undefined) issues.push({ row: e.row, issue: "fee" });
+      else zero += 1;
       continue;
     }
     let balance: Money | null;
@@ -559,12 +567,15 @@ export function fileRows(
     const reference = importedText(maskNumbers(e.reference), "reference");
     // #696 (IMP-04 FR 1): the key of a statement imported before the joined text — masked and clipped the same way; a
     // text the rule refuses is no key (the row is checked by its description).
-    const legacy = importedText(maskNumbers(e.legacyDescription ?? null), "description");
+    const typed = typedOf(e);
+    const legacy = importedText(maskNumbers((typed?.read ?? e).legacyDescription ?? null), "description");
     if (description === undefined || counterparty === undefined || reference === undefined) {
       issues.push({ row: e.row, issue: "text" });
       continue;
     }
-    if (!money.isNegative()) raw.set(e.row, `${e.counterparty ?? ""} ${e.description ?? ""}`);
+    // IMP-05@main-flows FR 9: the bank's own text names the source; a text typed over it (masked) must not hide it.
+    const printed = typed?.read ?? e;
+    if (!money.isNegative()) raw.set(e.row, `${printed.counterparty ?? ""} ${printed.description ?? ""}`);
     const operation = operationKey(e.operationId);
     rows.push({
       row: e.row,
@@ -580,6 +591,9 @@ export function fileRows(
       ...(e.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
       ...(legacy !== undefined && legacy !== null && legacy !== description
         ? { legacyDescription: legacy }
+        : {}),
+      ...(typed
+        ? typedSides(e, typed, money, flipped.has(e.row), readings.get(e.row), review.accountCurrency)
         : {}),
       fee,
       original: originalOf(e, money),
@@ -611,6 +625,47 @@ export function fileRows(
 }
 
 /**
+ * IMP-05@main-flows FR 9: what a typed row carries beside its values — the row as the bank read it (`asRead`: the
+ * duplicate rules compare it, so a repeated statement still finds the transaction) and the fields a person changed, as
+ * the transaction marks them (`typedFields`). A value that was not read stays the typed one. Pure.
+ */
+function typedSides(
+  e: StatementEvent,
+  typed: NonNullable<ReturnType<typeof typedOf>>,
+  money: Money,
+  flipped: boolean,
+  chosen: string | undefined,
+  accountCurrency: string | null,
+): Pick<ApplyRow, "asRead" | "typedFields"> {
+  const { read, fields } = typed;
+  const leg = read.legs.length === 1 ? read.legs[0]! : null;
+  const currency = leg?.currency ?? read.currency ?? lentCurrency(read, accountCurrency) ?? money.currency;
+  let amount = money;
+  if (leg && isCurrencyCode(currency))
+    try {
+      const moved = movementOf(read, leg.amount, flipped, chosen);
+      if (!moved.isZero() && moved.decimalPlaces() <= currencyInfo(currency).minorUnits)
+        amount = Money.of(moved, currency);
+    } catch {
+      // An amount that did not read is no key of its own: the typed one stands.
+    }
+  const changed: NonNullable<ApplyRow["typedFields"]>[number][] = [];
+  if (fields.date !== undefined) changed.push("date");
+  if (fields.amount !== undefined || fields.currency !== undefined || !amount.equals(money))
+    changed.push("amount");
+  if (fields.description !== undefined) changed.push("description");
+  if (fields.counterparty !== undefined) changed.push("counterparty");
+  return {
+    asRead: {
+      date: read.date ?? e.date!,
+      amount,
+      description: importedText(maskNumbers(read.description), "description") ?? null,
+    },
+    typedFields: changed,
+  };
+}
+
+/**
  * IMP-18@main-flows FR 1, IMP-04@main-flows FR 5 (#1761): the rows of the user's own table — the file card says «table»
  * (an account column, the user's categories, the wide format; IMP-01 FR 3) — carry the fingerprint of the row as the
  * table writes it: the account it goes to, date, amount, currency, text and category, and the occurrence among identical
@@ -629,12 +684,14 @@ function withSheetFingerprints(
   const prints = fingerprintRows(
     ordered.map((r) => {
       const e = byRow.get(r.row);
+      // IMP-05@main-flows FR 9: the table's row is what the table says, not what was typed over it.
+      const { date, amount, description } = r.asRead ?? r;
       const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
       return {
         accountId,
-        date: r.date,
-        amount: r.amount,
-        description: r.description,
+        date,
+        amount,
+        description,
         category: cells.length === 0 ? null : cells.join(" › "),
       };
     }),
@@ -694,6 +751,8 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     bankCategory: r.bankCategory,
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
+    ...(r.asRead ? { asRead: r.asRead } : {}),
+    ...(r.typedFields && r.typedFields.length > 0 ? { typedFields: r.typedFields } : {}),
     ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
     ...(r.fromTable ? { fromTable: true } : {}),
     ...(r.tableTransfer ? { tableTransfer: true } : {}),

@@ -22945,6 +22945,20 @@ export interface operations {
                                 row: number;
                                 value: string;
                             } | {
+                                fields: {
+                                    amount?: string;
+                                    counterparty?: string;
+                                    currency?: string;
+                                    date?: string;
+                                    description?: string;
+                                    fee?: string;
+                                } | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "row-fields";
+                                row: number;
+                            } | {
                                 /** Format: uuid */
                                 fileId: string;
                                 /** @constant */
@@ -23147,6 +23161,20 @@ export interface operations {
                         row: number;
                         value: string;
                     } | {
+                        fields: {
+                            amount?: string;
+                            counterparty?: string;
+                            currency?: string;
+                            date?: string;
+                            description?: string;
+                            fee?: string;
+                        } | null;
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "row-fields";
+                        row: number;
+                    } | {
                         /** Format: uuid */
                         fileId: string;
                         /** @constant */
@@ -23267,6 +23295,20 @@ export interface operations {
                                 kind: "reading";
                                 row: number;
                                 value: string;
+                            } | {
+                                fields: {
+                                    amount?: string;
+                                    counterparty?: string;
+                                    currency?: string;
+                                    date?: string;
+                                    description?: string;
+                                    fee?: string;
+                                } | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "row-fields";
+                                row: number;
                             } | {
                                 /** Format: uuid */
                                 fileId: string;
@@ -23499,6 +23541,15 @@ export interface operations {
                             leftOut: number[];
                             /** @description The rows that cannot be written */
                             rows: number[];
+                            typed?: {
+                                fields: {
+                                    /** @enum {string} */
+                                    field: "date" | "amount" | "currency" | "description" | "counterparty" | "fee";
+                                    original: string | null;
+                                    value: string;
+                                }[];
+                                row: number;
+                            }[];
                         }[];
                         /** @description The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading */
                         rowCount: number;
@@ -24829,7 +24880,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -25007,7 +25058,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -25780,6 +25831,12 @@ export interface operations {
                             signUnconfirmed: boolean;
                             /** @enum {string} */
                             state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
+                            typed?: {
+                                /** @enum {string} */
+                                field: "date" | "amount" | "currency" | "description" | "counterparty" | "fee";
+                                original: string | null;
+                                value: string;
+                            }[];
                             unread: ("no-date" | "no-amount" | "no-date-amount") | null;
                         }[];
                         /** @description Cursor of the next page; null on the last page. */

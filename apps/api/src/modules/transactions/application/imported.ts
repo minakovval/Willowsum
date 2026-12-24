@@ -59,6 +59,13 @@ export interface ImportedRowInput {
   /** The bank's description as printed (masked by the caller); kept apart from the user's edits too. */
   readonly description: string | null;
   readonly counterparty: string | null;
+  /**
+   * IMP-05@main-flows FR 9: the date, amount and text as the file gave them, when a person typed over one of them before
+   * the write; kept as the bank's (`bank_date`, `bank_amount`, `bank_description`), so a later import finds the row.
+   */
+  readonly asRead?: { readonly date: string; readonly amount: Money; readonly description: string | null };
+  /** IMP-05@main-flows FR 9: the fields typed by hand — kept as the person's changes (`manual_fields`). */
+  readonly typedFields?: readonly ("date" | "amount" | "description" | "counterparty")[];
   /** The balance after the operation as printed; null — none. */
   readonly balanceAfter: Money | null;
   /** IMP-02 FR 4: the original amount and currency before the bank's rate (signed as `amount`); null — none. */
@@ -310,6 +317,9 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly importFileId: string;
   readonly importRow: number;
   readonly bankDescription: string | null;
+  /** IMP-05@main-flows FR 9: the file's date and amount of a typed row; absent — the row's own. */
+  readonly bankDate?: string;
+  readonly bankAmount?: Money;
   readonly balanceAfter: Money | null;
   /** IMP-02 FR 4 (0014_bank_fields.sql): what the statement row printed besides the amount. */
   readonly original: Money | null;
@@ -745,6 +755,12 @@ export async function writeImport(
             : [],
       );
       const kept = (field: ManualField) => replaced !== null && byHand.has(field);
+      // IMP-05@main-flows FR 9: what was typed for this write is the person's latest word, and the file's values are
+      // kept beside it.
+      const typed = new Set<ManualField>(r.typedFields ?? []);
+      const asRead = r.asRead;
+      const bankDescription = asRead ? importedText(asRead.description, "description") : description;
+      if (bankDescription === undefined) throw new ImportWriteRefused("text", at);
       // FR 7 (owner, 2026-12-05; #1249): the person changed the pending row by hand — any field on its list, the money
       // fields too (they are not carried: the posting's money is the bank's, but an amount-only correction is a change).
       const changedByHand = (replaced?.manualFields ?? []).length > 0;
@@ -754,15 +770,18 @@ export async function writeImport(
         subaccountId: subaccount.subaccountId,
         amount: r.amount,
         date: r.date,
-        counterparty: kept("counterparty") ? replaced!.counterparty : counterparty,
+        counterparty:
+          kept("counterparty") && !typed.has("counterparty") ? replaced!.counterparty : counterparty,
         // IMP-01 FR 16: the person's own text of a replaced «в обробці» one (one they changed) stays too.
-        description: kept("description")
-          ? replaced!.description
-          : processing !== null &&
-              processing.description !== null &&
-              processing.description !== processing.bankDescription
-            ? processing.description
-            : description,
+        description: typed.has("description")
+          ? description
+          : kept("description")
+            ? replaced!.description
+            : processing !== null &&
+                processing.description !== null &&
+                processing.description !== processing.bankDescription
+              ? processing.description
+              : description,
         // IMP-01 FR 16: the record of a reversal is «Очікує» (no journal event) and hidden.
         status: reversed ? "pending" : "posted",
         source: "imported",
@@ -776,7 +795,7 @@ export async function writeImport(
         tagIds: kept("tags") ? replaced!.tagIds : ((manual ?? processing)?.tagIds ?? []),
         // BUD-06 FR 8: a manual one merged into the bank's row keeps its «Одноразова витрата» there.
         oneOff: kept("oneOff") ? replaced!.oneOff : ((manual ?? processing)?.oneOff ?? false),
-        manualFields: manualFieldList(byHand),
+        manualFields: manualFieldList(new Set([...byHand, ...typed])),
         // BUD-12 FR 8: an imported transaction goes into «До розбору»; one a manual one is merged into keeps that one's
         // state (its category is the user's); a replaced «в обробці» one's state goes on; the record of a reversal is
         // never in it.
@@ -803,7 +822,8 @@ export async function writeImport(
         importBatchId: input.batchId,
         importFileId: r.fileId,
         importRow: r.row,
-        bankDescription: description,
+        bankDescription,
+        ...(asRead ? { bankDate: asRead.date, bankAmount: asRead.amount } : {}),
         balanceAfter: r.balanceAfter,
         original,
         rate,
