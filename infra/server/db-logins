@@ -23,7 +23,10 @@ case "$mode" in all | new | check) ;; *) die "usage: db-logins [check <module>�
 # Docker Compose.
 declare -A password=() role_of=()
 names=()
-while IFS='=' read -r name value || [ -n "$name" ]; do
+while IFS= read -r line || [ -n "$line" ]; do
+  # Split at the first «=» by hand: `read` with IFS='=' drops a single «=» at the end of a value (base64 padding).
+  name="${line%%=*}" value=""
+  [[ "$line" != *=* ]] || value="${line#*=}"
   case "$name" in
     WS_DB_PASSWORD_*) role="ws_mod_$(printf '%s' "${name#WS_DB_PASSWORD_}" | tr '[:upper:]' '[:lower:]')" ;;
     WS_DB_CONTEXT_PASSWORD) role=ws_context ;;

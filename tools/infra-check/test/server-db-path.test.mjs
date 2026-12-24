@@ -317,3 +317,17 @@ test('CICD-05@cloud FR 4, #2191: db-logins new gives a login only to the roles t
     assert.equal(file('argv'), '', 'no change is asked of the database');
   });
 });
+
+test('CICD-05@cloud FR 4, #2191: db-logins keeps a «=» at the end of a value, so the role gets and is checked with the very password of api.env', () => {
+  const env = ENV_2191.replace('aaaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaaa1=');
+  modes({ env, accepted: ACCEPTED.replace('aaaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaaa1=') }, ({ file, db }) => {
+    const checked = db('check', 'accounts', 'erasure-log');
+    assert.equal(checked.status, 0, checked.stderr);
+    const r = db();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(file('stdin'), /ALTER ROLE ws_mod_accounts LOGIN PASSWORD 'aaaaaaaaaaaaaaaa1=';/);
+    silent(r);
+  });
+  // A line with no «=» is no value, however long its name.
+  modes({ env: 'WS_DB_CONTEXT_PASSWORD\n' }, ({ db }) => assert.match(db().stderr, /^ERROR: WS_DB_CONTEXT_PASSWORD: at least 16 characters/m));
+});
