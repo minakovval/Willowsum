@@ -46,6 +46,13 @@ export interface CorpusFile extends Truth {
   readonly origin: Origin;
   readonly group: Group;
   readonly conditions: Conditions;
+  readonly country?: string;
+  readonly region?: string;
+  /** Where one format makes several files; else each file is a format of its own. */
+  readonly formatKey?: string;
+  readonly encoding?: string;
+  readonly opening?: string;
+  readonly closing?: string;
 }
 
 const SUFFIX = ".expected.json";
@@ -144,14 +151,23 @@ export function checkCorpus(dir: string): CorpusCheck {
   }
   const control = new Set(files.filter((f) => f.group === "new-held-out").map((f) => f.file));
   for (const { name, group } of red) if (group === "new-held-out") control.add(name);
+  // Whose file a name is; a file with no readable group may be of a hidden one.
+  const groupOf = new Map<string, unknown>(
+    [...red, ...files.map((f) => ({ name: f.file, group: f.group }))].map((f) => [f.name, f.group]),
+  );
   // A control file given to a file of another group would reach that file's named result or error.
-  for (const f of files)
-    if (!control.has(f.file) && control.has(f.conditions.previousStatement ?? ""))
+  // The same for a named group and any hidden one: an error of the engine quoting the previous statement is printed.
+  for (const f of files) {
+    const previous = f.conditions.previousStatement;
+    if (previous === null || control.has(f.file)) continue;
+    const hidden = NAMED_GROUPS.has(f.group) && !NAMED_GROUPS.has(groupOf.get(previous) as Group);
+    if (control.has(previous) || hidden)
       red.push({
         name: f.file,
         group: f.group,
         problems: ["conditions.previousStatement is of another group"],
       });
+  }
   // Beside a control group, a file whose group is not known may be one of it.
   const mayName = (group: unknown): boolean =>
     group !== "new-held-out" && (control.size === 0 || (GROUPS as readonly unknown[]).includes(group));
