@@ -795,7 +795,7 @@ describe("IMP-08@poc FR 6, IMP-04@poc FR 3 — duplicates before the apply", () 
     fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
     const dups = await screen.findByRole("region", { name: "Дублі" });
     expect(plain(dups.textContent)).toContain("2 рядки не запишемо як нові: Дубль: 1 · Вже імпортовано: 1.");
-    expect(plain(dups.textContent)).toContain("Інший файл цієї партії має той самий рахунок");
+    expect(plain(dups.textContent)).toContain("Інший файл цього імпорту має той самий рахунок");
     await screen.findByText("SILPO 2");
     expect(within(lineOf("SILPO 2")).getByText("Дубль")).toBeTruthy();
     expect(within(lineOf("SILPO 3")).getByText("Вже імпортовано")).toBeTruthy();
@@ -1037,7 +1037,7 @@ describe("IMP-08@poc FR 16 — states of the step", () => {
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("button", { name: (n) => plain(n) === "Це 1 234" }));
     const alert = await screen.findByRole("alert");
-    expect(plain(alert.textContent)).toContain("Партію вже не можна змінити");
+    expect(plain(alert.textContent)).toContain("Імпорт уже не можна змінити");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     expect(named("Це 1 234")).toBeTruthy();
   });

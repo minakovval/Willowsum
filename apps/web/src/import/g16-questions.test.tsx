@@ -730,7 +730,7 @@ describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and am
     expect(within(list).getByText(arabic).tagName).toBe("BDI");
     const sum = paragraph(/відрізнятиметься від виписки/);
     expect(sum.querySelector("bdi")?.textContent).toMatch(/12[,.]50/);
-    const files = screen.getByRole("list", { name: "Файли партії" });
+    const files = screen.getByRole("list", { name: "Файли імпорту" });
     expect(files.querySelector("b > bdi")?.textContent).toContain("privat-oct-2026");
   });
 
