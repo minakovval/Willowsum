@@ -111,6 +111,37 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     const bar = p.getByRole("toolbar", { name: "Дії з вибраними записами" }).locator("..");
     await expect(p.getByText("Вибрано 2", { exact: true })).toBeVisible();
     await expect(bar).toContainText(/Сума\s546,00\s€/);
+    // The square starts where the card's text starts, a gap from the title as in «Вибрати всі»; its target is 44 px.
+    const place = await p.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const [square, title, where] = [".pairs-pick input", ".pairs-head h3", ".pairs-side-where"].map(box);
+      const [allBox, allLabel] = [
+        ".pairs-select .ws-checkbox-control",
+        ".pairs-select .ws-checkbox-label",
+      ].map(box);
+      return {
+        left: square!.left - where!.left,
+        gap: title!.left - square!.right - (allLabel!.left - allBox!.right),
+        target: [box(".pairs-pick").width, box(".pairs-pick").height],
+      };
+    });
+    expect(place).toEqual({ left: 0, gap: 0, target: [44, 44] });
+    // A ticked card has the background of the selected row of CMP-26 (`surface-300`).
+    const cards = p.getByRole("article");
+    const ticked = cards.filter({ has: p.getByRole("checkbox", { checked: true }) });
+    await expect(ticked).toHaveCount(2);
+    const tone = await p.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.background = "var(--ws-surface-300)";
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    });
+    await expect(ticked.first()).toHaveCSS("background-color", tone);
+    await expect(cards.filter({ has: p.getByRole("checkbox", { checked: false }) })).not.toHaveCSS(
+      "background-color",
+      tone,
+    );
     await check(p);
     await shot(p, "proposals-selected");
     // The panel stays in view while the list scrolls.
@@ -147,6 +178,8 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
 
     await p.getByRole("radio", { name: /^Односторонні/ }).check({ force: true });
     await expect(p.getByRole("article")).toHaveCount(2);
+    // The report of «Пропозиції» does not stand over this list.
+    await expect(p.getByText("Підтверджено 2 з 2")).toHaveCount(0);
     await tick(p, /^Вибрати всі$/);
     await expect(bar).toContainText(/Списання\s300,00\s€/);
     await expect(bar).toContainText(/Надходження\s250,00\s€/);

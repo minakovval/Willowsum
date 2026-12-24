@@ -194,6 +194,7 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       </p>
       {bulk ? (
         <PairsBulk
+          part={part}
           shown={shown}
           selection={selection}
           more={

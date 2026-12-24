@@ -7,6 +7,7 @@ import { BulkRunDialog, SummaryBox } from "./BulkDialog.tsx";
 import {
   issueReasonsText,
   PAIR_ACTIONS,
+  pairActionOf,
   skippedCount,
   useBulkProgress,
   type BulkSelection,
@@ -148,6 +149,13 @@ function usePairSelectionSum(shown: Pickable | null, selected: ReadonlySet<strin
     }));
 }
 
+/** The part of «Пари» an action is done in; null — an action of another screen. */
+function partOf(action: string): "proposals" | "oneWay" | null {
+  const pair = pairActionOf(action);
+  if (pair === null) return null;
+  return pair.startsWith("proposals.") ? "proposals" : "oneWay";
+}
+
 interface Open {
   readonly action: PairAction;
   readonly selection: BulkSelection;
@@ -155,12 +163,15 @@ interface Open {
 }
 
 export function PairsBulk({
+  part,
   shown,
   selection,
   more,
   unambiguousCount,
   onChanged,
 }: {
+  /** The open part: the report of an action stands only over the list the action was done in. */
+  part: "proposals" | "oneWay" | "confirmed";
   /** The list of the open part; null — «Підтверджені» or a list not read yet. */
   shown: Pickable | null;
   selection: ReturnType<typeof usePairSelection>;
@@ -176,6 +187,9 @@ export function PairsBulk({
   const running = progress.tracked?.report?.status === "running";
   const count = selection.selected.size;
   const total = shown?.items.length ?? 0;
+  // Without a report the banner draws nothing but the failed read, which has no list of its own.
+  const report = progress.tracked?.report;
+  const reportHere = !report || partOf(report.action) === part;
   const run = (action: PairAction) =>
     setOpen({ action, selection: { kind: "ids", ids: [...selection.selected] }, count });
   const actions: readonly PairAction[] =
@@ -189,7 +203,7 @@ export function PairsBulk({
       : undefined;
   return (
     <>
-      {progress.tracked ? (
+      {progress.tracked && reportHere ? (
         <BulkBanner
           tracked={progress.tracked}
           failed={progress.failed}

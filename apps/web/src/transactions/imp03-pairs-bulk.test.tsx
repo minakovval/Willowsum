@@ -296,6 +296,24 @@ describe("IMP-03@poc FR 33: the actions", () => {
     await waitFor(() => expect(reads(api, "/v1/transfer-proposals")).toBe(listed + 2));
   });
 
+  it("the report stands only over the list the action was done in", async () => {
+    page({ oneSided: [oneSided(1, "-300.00")] });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /^Вибрати всі/ }));
+    action("Підтвердити");
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/Буде підтверджено 2/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Підтвердити" }));
+    await screen.findByText("Підтверджено 2 з 3");
+    const open = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+    for (const other of [/^Односторонні/, /^Підтверджені/]) {
+      open(other);
+      expect(screen.queryByText("Підтверджено 2 з 3")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
+    }
+    open(/^Пропозиції/);
+    expect(screen.getByText("Підтверджено 2 з 3")).toBeTruthy();
+  });
+
   it("IMP-03@poc AC60: «Не пара» sends the card of a list once, the server rejects its whole list", async () => {
     const { api } = page();
     fireEvent.click(await screen.findByRole("checkbox", { name: /Переказ 3/ }));

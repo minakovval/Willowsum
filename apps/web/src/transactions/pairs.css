@@ -327,13 +327,25 @@
   row-gap: var(--ws-space-1);
 }
 
-/* The box is small, its target is not. */
+/* The box is small, its target is not: it reaches over the card's padding and the gap, so that the square starts where
+   the card's text starts and stands a head gap from the title. */
 .pairs-pick {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: var(--ws-touch-target);
   min-height: var(--ws-touch-target);
   margin-block: calc((var(--ws-space-5) - var(--ws-touch-target)) / 2);
+  margin-inline: calc((var(--ws-space-4) - var(--ws-touch-target)) / 2);
   cursor: pointer;
+}
+
+/* A ticked card is marked as the selected row of CMP-26; its neutral badges, of the same tone, take the card's one. */
+.pairs-card:has(.pairs-pick input:checked) {
+  background: var(--ws-surface-300);
+}
+
+.pairs-card:has(.pairs-pick input:checked) .ws-badge-neutral {
+  background: var(--ws-surface-200);
 }
