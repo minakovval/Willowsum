@@ -1156,7 +1156,7 @@ export const sumPairSelectionRoute = defineRoute({
         proposals: z
           .array(
             z.strictObject({
-              pairKind: z.enum(["transfer", "exchange", "refund", "hold"]),
+              pairKind: z.enum(["transfer", "refund", "hold"]),
               inflowTransactionId: z.uuid(),
             }),
           )

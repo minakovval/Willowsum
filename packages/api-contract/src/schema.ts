@@ -33152,7 +33152,7 @@ export interface operations {
                         /** Format: uuid */
                         inflowTransactionId: string;
                         /** @enum {string} */
-                        pairKind: "transfer" | "exchange" | "refund" | "hold";
+                        pairKind: "transfer" | "refund" | "hold";
                     }[];
                 } | {
                     ids: string[];
