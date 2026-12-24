@@ -84,6 +84,23 @@ describe("ENG-07@engine FR 7: what a would-be header hides", () => {
     expect(ledger.records[2]).toMatchObject({ class: "operation", marks: ["pending"], date: null });
   });
 
+  it("a pending would-be header with an amount and an unreadable date or balance waits for a person", () => {
+    const pending = [row("02/03", "-5", "", "", "pending"), row("", "-5", "", "x", "pending")];
+    const ledger = read([DATED, ...pending], [0, 2, 3]);
+    expect(ledger.records.slice(2).map((record) => [record.class, record.reason])).toEqual([
+      ["unrecognised", "date-unreadable"],
+      ["unrecognised", "balance-unreadable"],
+    ]);
+  });
+
+  it("neither text nor a pending operation without a balance parts the chain; pending text stays a header", () => {
+    for (const between of [row(""), row("", "-3", "", "", "pending")]) {
+      const chained = [row("2026-03-01", "-1", "", "90"), between, row("02/03", "-5", "", "85")];
+      expect(read(chained, [0, 3]).records[3]?.reason).toBe("date-unreadable");
+    }
+    expect(read([DATED, row("", "", "", "", "pending")], [0, 2]).records[2]?.class).toBe("header");
+  });
+
   it("undated operations take the date of a dated would-be header, not an older one", () => {
     const ledger = read([DATED, row("2026-03-05"), row("", "-2"), row("", "-3")], [0, 2]);
     expect(ledger.records.slice(3).map((record) => record.date)).toEqual(["2026-03-05", "2026-03-05"]);
