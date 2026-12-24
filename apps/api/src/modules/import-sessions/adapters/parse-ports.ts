@@ -15,8 +15,9 @@ import {
   type ImportRecipesReader,
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
-import type { SheetFingerprintAccounts } from "../../transactions/index.ts";
+import type { AccountOperations, SheetFingerprintAccounts } from "../../transactions/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
+import { accountEvidence } from "../application/account-evidence.ts";
 import { previousAccounts } from "../application/previous-accounts.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 
@@ -43,6 +44,11 @@ export interface ParseModules {
    * ones of its last import; absent — not looked up.
    */
   readonly sheetAccounts?: SheetFingerprintAccounts;
+  /**
+   * IMP-08@main-flows FR 7: transactions' accounts holding the file's operations, for the account a row is offered;
+   * absent — not looked up.
+   */
+  readonly operations?: AccountOperations;
   /** IMP-02@import FR 9, FR 10: the space's flag `import.legacy-currencies`; absent — off. */
   readonly legacyCurrencies?: (householdId: string) => Promise<boolean>;
 }
@@ -166,6 +172,13 @@ export function parsePorts(modules: ParseModules): ParsePorts {
             }),
         }
       : {}),
+    accountEvidence: (householdId, input) => {
+      const { operations } = modules;
+      return accountEvidence({
+        ...input,
+        operations: operations && ((ids, asked) => operations.matches(householdId, ids, asked)),
+      });
+    },
     seal: (householdId, purpose, plaintext) => modules.keys.sealBytes(householdId, purpose, plaintext),
   };
 }

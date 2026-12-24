@@ -349,7 +349,7 @@ describe("IMP-09@poc FR 7, AC4, EC3: the check of an edited recipe on the whole 
     expect(await snapshot(b.batchId)).toEqual(before);
   });
 
-  it("IMP-09@poc EC3: a check that changes rows with decisions shows them as «рішення під загрозою»", async () => {
+  it("IMP-09@poc EC3: a check that changes rows with decisions shows them as to be chosen again", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await exclude(space, b, [5, 31])).statusCode).toBe(200);
@@ -474,5 +474,48 @@ describe("IMP-09@main-flows AC1: the account of a row from a column the recipe n
     const scoped = await rowsOf(space, b, { recipe: WITH_ACCOUNT }, true);
     expect([403, 404]).toContain(scoped.statusCode);
     expect(leakText(scoped.body)).not.toContain("Картка Тест");
+  });
+});
+
+/** Headers the engine knows: the columns are found with no recipe. Synthetic. */
+const NAMED = text([
+  "Дата;Сума;Опис;Категорія;Підкатегорія;Type",
+  "13.03.2026;-120.50;Кава;Їжа;Кафе;Витрата",
+  "14.03.2026;-500.00;На картку;Їжа;Кафе;Переказ",
+]);
+
+describe("IMP-09@main-flows FR 2: the roles over the columns in the live preview are what is read", () => {
+  async function rolesOf(asStatement: boolean, columns: { column: number; role: string }[] = []) {
+    const space = await newSpace();
+    const b = await batchWith(space, NAMED);
+    const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/parse`, {
+      files: [{ fileId: b.fileId, accountId: space.eur, ...(asStatement ? { asStatement: true } : {}) }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    const w = await rowsOf(space, b, {
+      recipe: { schemaVersion: 1, file: { delimiter: ";" }, ...(columns.length ? { columns } : {}) },
+    });
+    expect(w.statusCode, w.body).toBe(200);
+    const shown = (w.json() as { columns: { column: number; role: string }[] }).columns;
+    return [4, 5, 6].map((c) => shown.find((x) => x.column === c)?.role);
+  }
+
+  it("IMP-09@main-flows FR 2: a found category, subcategory and transfer mark carry their roles, not «ignore»", async () => {
+    expect(await rolesOf(false)).toEqual(["category", "subcategory", "transfer-flag"]);
+  });
+
+  it("IMP-09@main-flows FR 2: an explicit «ignore» and another explicit role win over the find", async () => {
+    expect(
+      await rolesOf(false, [
+        { column: 4, role: "description" },
+        { column: 5, role: "ignore" },
+        { column: 6, role: "ignore" },
+      ]),
+    ).toEqual(["description", "ignore", "ignore"]);
+  });
+
+  it("IMP-09@main-flows FR 2: a file imported as a statement says «ignore» over the found columns", async () => {
+    expect(await rolesOf(true)).toEqual(["ignore", "ignore", "ignore"]);
   });
 });

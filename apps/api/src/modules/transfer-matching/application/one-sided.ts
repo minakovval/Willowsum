@@ -5,6 +5,7 @@ import {
   type SingleTransaction,
   type TransferSide,
 } from "../domain/index.ts";
+import type { ObviousPairs } from "./auto-join.ts";
 import { listProposals, type ProposalDeps } from "./proposals.ts";
 
 /**
@@ -40,6 +41,8 @@ export interface ConfirmedPair {
   readonly rate: ExchangeRate | null;
   readonly difference: { readonly amount: Money; readonly side: "outflow" | "inflow" } | null;
   readonly feeCategoryId: string | null;
+  /** IMP-03@PoC FR 29: the system joined the pair («Очевидна пара»). */
+  readonly joinedBySystem: boolean;
 }
 
 /** What the one-sided check and the lists need besides the proposals' ports (wired in src/main.ts). */
@@ -130,8 +133,18 @@ export async function searchPairsAgain(
   oneSided: OneSidedDeps,
   householdId: string,
   actorAccountId: string,
-): Promise<{ readonly count: number; readonly more: boolean; readonly flagged: number }> {
+  obvious: ObviousPairs | null = null,
+): Promise<{
+  readonly count: number;
+  readonly more: boolean;
+  readonly flagged: number;
+  /** Absent without «Очевидна пара» (its flag off): the answer is as it was. */
+  readonly joined?: number;
+}> {
+  // FR 28: the obvious pairs first — the proposals counted are the ones left.
+  const joined =
+    obvious && (await obvious.enabled(householdId)) ? await obvious.join(householdId, null) : undefined;
   const flagged = await flagOneSidedTransfers(deps, oneSided, householdId, actorAccountId);
   const { proposals, more } = await listProposals(deps, householdId);
-  return { count: proposals.length, more, flagged };
+  return { count: proposals.length, more, flagged, ...(joined === undefined ? {} : { joined }) };
 }

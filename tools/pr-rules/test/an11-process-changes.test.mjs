@@ -55,9 +55,9 @@ test('АН-11: the description check applies the rule (and only when it is given
     '## Sensitive areas touched', '', '- [x] n/a',
   ].join('\n');
   const run = (files) => checkDescription({ title: 'PRC-02: x', body, ids: new Set(['PRC-02']), files, labels: ['owner-decision'] });
-  const withoutEvent = run([{ filename: 'docs/process/sp.md', status: 'modified', patch: '+x' }]);
+  const withoutEvent = run([{ filename: 'docs/process/directions.json', status: 'modified', patch: '+x' }]);
   assert.ok(withoutEvent.some((m) => /process change|changes the process/.test(m)));
-  assert.ok(!run([{ filename: 'docs/process/sp.md', status: 'modified', patch: '+x' }, logFile(event())]).some((m) => /changes the process/.test(m)));
+  assert.ok(!run([{ filename: 'docs/process/directions.json', status: 'modified', patch: '+x' }, logFile(event())]).some((m) => /changes the process/.test(m)));
 });
 
 test('АН-11 reminder: on the check date an unclosed event is due; before it, or once closed, not', () => {

@@ -1007,7 +1007,7 @@ export const moveToHistoryFileRoute = defineRoute({
       batch: shown.batch,
       parseId: shown.parseId,
       existing: handed.result.existing,
-      statement: presentBatch(statement, files),
+      statement: presentBatch(statement, files, ctx.principal),
     };
   },
 });

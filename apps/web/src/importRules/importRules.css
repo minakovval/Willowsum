@@ -140,10 +140,6 @@
   gap: var(--ws-space-3);
 }
 
-.imr-footer {
-  flex-wrap: wrap;
-}
-
 .imr-sub {
   font-size: var(--ws-text-label-size);
   font-weight: 600;
@@ -197,4 +193,70 @@
 .imr-unread {
   margin: 0;
   padding-inline-start: var(--ws-space-5);
+}
+
+/*
+ * The column headers of the «Оригінал» table stay at the top of its own scroll box as one block (letter and the file's
+ * name, then the role lists), so no offset of one row over the other is guessed. Separate borders: collapsed ones do
+ * not move with a sticky block and leave a see-through line.
+ */
+.imr-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* Separate borders would double between cells: the cells of `.imp-orig-grid` draw only their right and bottom lines. */
+.imr-grid th,
+.imr-grid td {
+  border-style: none solid solid none;
+}
+
+.imr-grid thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--ws-layer-local-2);
+}
+
+.imr-grid thead th,
+.imr-grid thead td {
+  position: static;
+  background: var(--ws-surface-300);
+}
+
+.imr-grid thead [data-ignored] {
+  background: var(--ws-disabled-bg);
+}
+
+.imr-grid thead .imp-orig-corner {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--ws-layer-local-1);
+}
+
+.imr-col-letter {
+  display: block;
+}
+
+.imr-col-name {
+  display: block;
+  max-inline-size: 14em;
+  margin-inline: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.imr-col-name:focus {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A focused row number or role list is never left under the stuck headers or the row-number column. */
+.imr-grid tbody th > * {
+  scroll-margin-block-start: calc(var(--ws-space-8) * 2);
+}
+
+.imr-grid .imr-role {
+  scroll-margin-inline-start: var(--ws-space-8);
 }

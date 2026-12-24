@@ -6,7 +6,12 @@ import { listProposals, nextPaymentDate, type HistoryCharge, type ProposalDeps }
 
 function deps(found: readonly HistoryCharge[], today: string): ProposalDeps {
   return {
-    history: { charges: async () => found },
+    history: {
+      charges: async () => found,
+      breaks: async () => [],
+      chargesInWindows: async () => [],
+      hasTransactions: async () => false,
+    },
     merchants: {
       async shownMerchants(_householdId, counterparties) {
         return new Map(counterparties.map((c) => [c, { id: `m-${c}`, name: c }]));

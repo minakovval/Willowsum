@@ -10,6 +10,9 @@ function deps(found: readonly HistoryCharge[], asked: unknown[]): ProposalDeps {
         asked.push(query);
         return found.slice(0, query.limit);
       },
+      breaks: async () => [],
+      chargesInWindows: async () => [],
+      hasTransactions: async () => false,
     },
     merchants: {
       async shownMerchants(_householdId, counterparties) {

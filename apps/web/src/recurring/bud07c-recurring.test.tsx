@@ -89,6 +89,8 @@ const PROPOSAL = {
   lastDate: "2026-10-20",
   accountId: ACC_CARD,
   transactionIds: ["t1", "t2", "t3"],
+  origin: "current",
+  dataEndsOn: null,
 };
 
 const VARIABLE_PROPOSAL = {
@@ -177,7 +179,10 @@ type Handler = Reply | ((call: Call) => Reply | Promise<Reply>);
 function api(over: Record<string, Handler> = {}) {
   return fakeApi({
     "GET /v1/recurring/payments": { status: 200, body: { items: PAYMENTS } },
-    "GET /v1/recurring/proposals": { status: 200, body: { items: [PROPOSAL], more: false } },
+    "GET /v1/recurring/proposals": {
+      status: 200,
+      body: { items: [PROPOSAL], more: false, noCounterparty: false },
+    },
     "GET /v1/accounts": ACCOUNTS,
     "GET /v1/categories": CATEGORIES,
     ...over,
@@ -241,7 +246,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       api({
         "GET /v1/recurring/proposals": {
           status: 200,
-          body: { items: [PROPOSAL, VARIABLE_PROPOSAL], more: false },
+          body: { items: [PROPOSAL, VARIABLE_PROPOSAL], more: false, noCounterparty: false },
         },
       }).client,
     );
@@ -273,7 +278,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       },
       "GET /v1/recurring/proposals": () => ({
         status: 200,
-        body: { items: confirmed ? [] : [PROPOSAL], more: false },
+        body: { items: confirmed ? [] : [PROPOSAL], more: false, noCounterparty: false },
       }),
     });
     renderAt(PAGE, client);
@@ -298,7 +303,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       },
       "GET /v1/recurring/proposals": () => ({
         status: 200,
-        body: { items: rejected ? [] : [PROPOSAL], more: false },
+        body: { items: rejected ? [] : [PROPOSAL], more: false, noCounterparty: false },
       }),
     });
     renderAt(PAGE, client);
@@ -405,7 +410,10 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       PAGE,
       api({
         "GET /v1/recurring/payments": { status: 200, body: { items: [] } },
-        "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false } },
+        "GET /v1/recurring/proposals": {
+          status: 200,
+          body: { items: [], more: false, noCounterparty: false },
+        },
       }).client,
     );
     await screen.findByText("Регулярних платежів ще немає");

@@ -83,19 +83,32 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     expect(literals).toEqual([]);
   });
 
-  it("DS-14@ds FR 4: nothing pinned to the page covers a focused element — the header is the only sticky part of the shell and the page scrolls with a padding of its height", () => {
-    expect(
-      all.filter((d) => d.property === "position" && d.value === "sticky").map((d) => d.selector),
-    ).toEqual([".ws-header"]);
+  it("DS-14@ds FR 4, DS-14@accounts FR 12: nothing pinned to the page can cover a focused element — the sticky parts are the header of the shell and the action bar, and the page scrolls with a padding of their heights", () => {
+    const sticky = all
+      .filter((d) => d.property === "position" && d.value === "sticky")
+      .map((d) => d.selector);
+    expect(new Set(sticky)).toEqual(new Set([".ws-header", ".ws-action-bar"]));
+    expect(sticky).toHaveLength(2);
     const root = rule(shell, ":root:has(.ws-header)");
     expect(root["--ws-shell-sticky-top"]).toBe("var(--ws-shell-header-height)");
     expect(root["scroll-padding-top"]).toBe("var(--ws-shell-sticky-top)");
     expect(rule(shell, ".ws-header")["height"]).toBe("var(--ws-shell-header-height)");
+    expect(rule(components, "html")["scroll-padding-block-end"]).toBe("var(--ws-action-bar-height, 0px)");
+    // The default every other rule reads without a fallback; the hook's inline value on the root overrides it.
+    expect(rule(components, "html")["--ws-action-bar-height"]).toBe("0px");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);
-    // The skip link, the tooltip, the toast and the calendar layer of a date field (П-6: over the page or the dialog,
-    // never in its scroll body): each is transient; the calendar holds the focus itself.
+    // The skip link, the tooltip, the toast, the calendar layer of a date field (П-6: over the page or the dialog,
+    // never in its scroll body) and the open list of a select inside a dialog (CMP-03): each is transient; the
+    // calendar and the list hold the focus themselves.
     expect(new Set(fixed)).toEqual(
-      new Set([".ws-skip", ".ws-tooltip", ".ws-toast", ".ws-toast-stack", ".ws-dropdown-panel.ws-calendar"]),
+      new Set([
+        ".ws-skip",
+        ".ws-tooltip",
+        ".ws-toast",
+        ".ws-toast-stack",
+        ".ws-dropdown-panel.ws-calendar",
+        ".ws-dropdown-panel[data-layer]",
+      ]),
     );
   });
 

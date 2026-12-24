@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, ConfirmDialog, Icon, RowActions, StatusMark, type MenuItem } from "@willowsum/ui";
@@ -23,7 +23,7 @@ import { RecurringSkeleton } from "./RecurringSkeleton.tsx";
 import { LoadError } from "./LoadError.tsx";
 import { Nearest, Summary } from "./Summary.tsx";
 import { AmountChange, ChargeStatus } from "./status.tsx";
-import { counted, expectedText, FREQUENCY_KEYS, monthTitle, shortDate } from "./format.ts";
+import { counted, dayWithYear, expectedText, FREQUENCY_KEYS, monthTitle, shortDate } from "./format.ts";
 import { pageFrame, WithSpaceToday } from "../space/today.tsx";
 
 /**
@@ -49,6 +49,9 @@ function RecurringPageBody({ today }: { today: string }) {
   useDocumentTitle(title);
   const { result, reload } = useLoad(loadRecurring);
   const [notice, setNotice] = useState<string | null>(null);
+  // Kept here: a decision reads the page again, and the list the user opened stays open.
+  const [allHistory, setAllHistory] = useState(false);
+  const showAll = () => setAllHistory(true);
 
   const decided = (message: string) => {
     setNotice(message);
@@ -74,16 +77,23 @@ function RecurringPageBody({ today }: { today: string }) {
             <h2 id="rec-empty-title" className="ws-text-heading-3">
               {t("recurring.empty.title")}
             </h2>
-            <p className="ws-muted">{t("recurring.empty.body")}</p>
+            <p className="ws-muted">{t(emptyBody(result.data))}</p>
             <AddLink />
           </div>
-          <Proposals data={result.data} onDecided={decided} />
+          <Proposals data={result.data} allHistory={allHistory} onShowAll={showAll} onDecided={decided} />
         </section>
       ) : (
         <>
           {result.data.proposals.length > 0 ? (
-            <section className="ws-card rec-card" aria-labelledby="rec-proposals-title">
-              <Proposals data={result.data} onDecided={decided} />
+            <section
+              className="ws-card rec-card"
+              aria-labelledby={
+                result.data.proposals.some((p) => p.origin === "current")
+                  ? "rec-proposals-title"
+                  : "rec-history-title"
+              }
+            >
+              <Proposals data={result.data} allHistory={allHistory} onShowAll={showAll} onDecided={decided} />
             </section>
           ) : null}
           {/* GRID-04@PoC FR 5: the calendar 8 and the totals with the nearest charges 4, the details on 12. */}
@@ -153,15 +163,48 @@ function Tile({ name }: { name: string }) {
   );
 }
 
+/** «Стани інтерфейсу»: the empty state never contradicts what was found, or why nothing can be. */
+const emptyBody = (data: RecurringData): MessageKey =>
+  data.proposals.length > 0
+    ? "recurring.empty.body.found"
+    : data.noCounterparty
+      ? "recurring.empty.body.noCounterparty"
+      : "recurring.empty.body";
+
+/** EC6: how many of the series found in history show before «Показати всі». */
+const HISTORY_SHOWN = 10;
+
 type Decision = "confirm" | "reject";
 
-/** FR 4: a proposal shows its frequency, expected amount and date; «Підтвердити» or «Не регулярний». */
-function Proposals({ data, onDecided }: { data: RecurringData; onDecided: (message: string) => void }) {
+/**
+ * FR 4: a proposal shows its frequency, expected amount and date; «Підтвердити» or «Не регулярний». A series found in
+ * history (EC6) is in a list of its own: the latest charge instead of a forecast date; «Ще діє» or «Вже ні».
+ */
+function Proposals({
+  data,
+  allHistory,
+  onShowAll,
+  onDecided,
+}: {
+  data: RecurringData;
+  allHistory: boolean;
+  onShowAll: () => void;
+  onDecided: (message: string) => void;
+}) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ key: MessageKey; code?: string | undefined } | null>(null);
+  // The focus goes to the first row «Показати всі» revealed: the button itself is gone.
+  const focusRevealed = useRef(false);
   if (data.proposals.length === 0) return null;
+  const current = data.proposals.filter((p) => p.origin === "current");
+  const history = data.proposals.filter((p) => p.origin === "history");
+  const ends = history
+    .map((p) => p.dataEndsOn)
+    .filter((d): d is string => d !== null)
+    .sort()
+    .at(-1);
 
   const decide = async (p: Proposal, decision: Decision) => {
     if (busy) return;
@@ -185,18 +228,58 @@ function Proposals({ data, onDecided }: { data: RecurringData; onDecided: (messa
     }
   };
 
+  const row = (p: Proposal, index: number) => {
+    const past = p.origin === "history";
+    const meta = [
+      t(FREQUENCY_KEYS[p.frequency]),
+      p.variable ? t("recurring.variable") : null,
+      past
+        ? t("recurring.history.last", { date: dayWithYear(locale, p.lastDate) })
+        : t("recurring.proposal.next", { date: shortDate(locale, p.nextDate) }),
+      data.accounts.get(p.accountId)?.label ?? null,
+      counted(t, locale, "recurring.proposal.charges", p.transactionIds.length),
+    ].filter((x): x is string => x !== null);
+    const name = p.merchant.name;
+    return (
+      <li
+        key={p.key}
+        className="rec-proposal"
+        ref={
+          past && index === HISTORY_SHOWN
+            ? (el) => {
+                if (!el || !focusRevealed.current) return;
+                focusRevealed.current = false;
+                el.querySelector("button")?.focus();
+              }
+            : undefined
+        }
+      >
+        <Tile name={name} />
+        <span className="rec-proposal-text">
+          <b>{name}</b>
+          <span className="ws-muted rec-meta">{meta.join(" · ")}</span>
+        </span>
+        <span className="rec-amount">{expectedText(t, locale, p.expectedAmount, p.type, p.variable)}</span>
+        <Button
+          label={t(past ? "recurring.history.stop" : "recurring.reject")}
+          onClick={() => void decide(p, "reject")}
+          ariaLabel={t(past ? "recurring.history.stop.named" : "recurring.reject.named", { name })}
+          disabled={busy !== null}
+        />
+        <Button
+          icon="check"
+          label={t(past ? "recurring.history.keep" : "recurring.confirm")}
+          ariaLabel={t(past ? "recurring.history.keep.named" : "recurring.confirm.named", { name })}
+          onClick={() => void decide(p, "confirm")}
+          disabled={busy !== null}
+          loading={busy === p.key}
+        />
+      </li>
+    );
+  };
+
   return (
     <div className="rec-proposals">
-      <div className="rec-section-head">
-        <h2 id="rec-proposals-title" className="rec-label">
-          {t("recurring.proposals.title")}
-        </h2>
-        <p className="ws-muted rec-hint">
-          {t("recurring.proposals.hint", {
-            count: counted(t, locale, "recurring.proposals.count", data.proposals.length),
-          })}
-        </p>
-      </div>
       {error ? (
         <p className="rec-action-error" role="alert">
           <Icon name="warning" size={16} />
@@ -206,45 +289,54 @@ function Proposals({ data, onDecided }: { data: RecurringData; onDecided: (messa
           </span>
         </p>
       ) : null}
-      <ul className="rec-proposal-list" aria-labelledby="rec-proposals-title">
-        {data.proposals.map((p) => {
-          const account = data.accounts.get(p.accountId)?.label;
-          const meta = [
-            t(FREQUENCY_KEYS[p.frequency]),
-            p.variable ? t("recurring.variable") : null,
-            t("recurring.proposal.next", { date: shortDate(locale, p.nextDate) }),
-            account ?? null,
-            counted(t, locale, "recurring.proposal.charges", p.transactionIds.length),
-          ].filter((x): x is string => x !== null);
-          const pending = busy === p.key;
-          return (
-            <li key={p.key} className="rec-proposal">
-              <Tile name={p.merchant.name} />
-              <span className="rec-proposal-text">
-                <b>{p.merchant.name}</b>
-                <span className="ws-muted rec-meta">{meta.join(" · ")}</span>
-              </span>
-              <span className="rec-amount">
-                {expectedText(t, locale, p.expectedAmount, p.type, p.variable)}
-              </span>
+      {current.length > 0 ? (
+        <>
+          <div className="rec-section-head">
+            <h2 id="rec-proposals-title" className="rec-label">
+              {t("recurring.proposals.title")}
+            </h2>
+            <p className="ws-muted rec-hint">
+              {t("recurring.proposals.hint", {
+                count: counted(t, locale, "recurring.proposals.count", current.length),
+              })}
+            </p>
+          </div>
+          <ul className="rec-proposal-list" aria-labelledby="rec-proposals-title">
+            {current.map(row)}
+          </ul>
+        </>
+      ) : null}
+      {history.length > 0 ? (
+        <>
+          <div className="rec-section-head">
+            <h2 id="rec-history-title" className="rec-label">
+              {t("recurring.history.title")}
+            </h2>
+            {ends ? (
+              <p className="ws-muted rec-hint">
+                {t("recurring.history.hint", {
+                  month: t(`planning.budget.month.${ends.slice(5, 7)}.loc` as MessageKey),
+                  year: ends.slice(0, 4),
+                })}
+              </p>
+            ) : null}
+          </div>
+          <ul className="rec-proposal-list" aria-labelledby="rec-history-title">
+            {(allHistory ? history : history.slice(0, HISTORY_SHOWN)).map(row)}
+          </ul>
+          {!allHistory && history.length > HISTORY_SHOWN ? (
+            <div className="rec-proposal rec-show-all">
               <Button
-                label={t("recurring.reject")}
-                onClick={() => void decide(p, "reject")}
-                ariaLabel={t("recurring.reject.named", { name: p.merchant.name })}
-                disabled={busy !== null}
+                label={t("recurring.history.showAll")}
+                onClick={() => {
+                  focusRevealed.current = true;
+                  onShowAll();
+                }}
               />
-              <Button
-                icon="check"
-                label={t("recurring.confirm")}
-                ariaLabel={t("recurring.confirm.named", { name: p.merchant.name })}
-                onClick={() => void decide(p, "confirm")}
-                disabled={busy !== null}
-                loading={pending}
-              />
-            </li>
-          );
-        })}
-      </ul>
+            </div>
+          ) : null}
+        </>
+      ) : null}
       {data.more ? <p className="ws-muted rec-hint">{t("recurring.proposals.more")}</p> : null}
     </div>
   );

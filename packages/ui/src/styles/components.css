@@ -1002,6 +1002,31 @@
   background: var(--ws-tint-warning);
 }
 
+/* ChangedValue: the old value muted, the new one on the tint; `<del>` and `<ins>` without their strike and underline. */
+.ws-changed-before,
+.ws-changed-after {
+  text-decoration: none;
+}
+
+.ws-changed-before {
+  color: var(--ws-ink-muted);
+}
+
+.ws-changed-after {
+  padding-inline: var(--ws-space-1);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-brand-tint);
+  color: var(--ws-ink);
+  font-weight: 600;
+  box-decoration-break: clone;
+}
+
+/* The hidden words: without the -1px margin (U1 check). */
+.ws-changed-before > .ws-visually-hidden,
+.ws-changed-after > .ws-visually-hidden {
+  margin: 0;
+}
+
 .ws-dtable-row[data-tone="info"],
 .ws-dtable-detail[data-tone="info"],
 .ws-dtable-detail[data-tone="info"] td[colspan] {
@@ -1011,6 +1036,11 @@
 /* The «рішення» column: the 32 px select fills the cell. */
 .ws-dtable td.ws-dtable-decision .ws-select {
   inline-size: 100%;
+}
+
+/* The cell clips (`overflow: hidden`): without its own block padding a control touches the row's edge and loses its focus ring. */
+.ws-dtable td.ws-dtable-decision {
+  padding-block: var(--ws-space-2);
 }
 
 .ws-select[data-size="cell"] .ws-select-control {
@@ -1090,6 +1120,26 @@
 [data-design="v2"] .imp .ws-wizard-bar {
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-card, var(--ws-radius-lg));
+}
+
+/* The same card under the rules editor, which is a page of the wizard with its own wrapper (`.imr`). */
+[data-design="v2"] .imr .ws-wizard-bar {
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-card, var(--ws-radius-lg));
+}
+
+/*
+ * Narrow window, rules editor: its two actions do not fit one row beside «Скасувати», so they wrap one by one and the
+ * bar stays at two rows instead of three. DOM order and tab order do not change.
+ */
+@media (max-width: 40rem) {
+  .imr .ws-wizard-bar-actions {
+    display: contents;
+  }
+
+  .imr .ws-wizard-bar-actions > :last-child {
+    margin-inline-start: auto;
+  }
 }
 
 /*
@@ -2642,6 +2692,16 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   line-height: var(--ws-text-body-sm-line);
 }
 
+/*
+ * In a dialog the panel is a layer over it (usePanelLayer sets the place and the room in the window): the margin is the
+ * gap to the field and to the edge of the window.
+ */
+.ws-dropdown-panel[data-layer] {
+  position: fixed;
+  margin-block: var(--ws-space-1);
+  max-block-size: min(calc(var(--ws-space-8) * 5), var(--ws-panel-room, 100vh));
+}
+
 /* The search field of the panel: 36 px with a 16 px magnifier. */
 .ws-select-search {
   display: flex;
@@ -2905,6 +2965,11 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   min-width: calc(var(--ws-space-6) + var(--ws-space-1));
   min-height: calc(var(--ws-space-6) + var(--ws-space-1));
   border-radius: var(--ws-radius-pill);
+}
+
+/* The body scrolls under «✕»: the dialog's own ground keeps the content from showing through it. */
+.ws-dialog-close.ws-icon-button:where(:not(:hover)) {
+  background: var(--ws-surface-200);
 }
 
 .ws-dialog-close.ws-icon-button::after {
@@ -3369,6 +3434,15 @@ button.ws-stepper-step[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
+/* CMP-14@main-flows: «не потрібен» under the name of a step that has nothing to choose. */
+.ws-stepper-note {
+  display: block;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  text-align: start;
+}
+
 .ws-stepper-mark {
   display: grid;
   place-items: center;
@@ -3552,8 +3626,50 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
- * SCR-02 «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
- * is pinned over the content). «Назад», the status line (Inter 14/20, `ink-muted`),
+ * The action bar of a page (forms, wizard steps, long lists): pinned to the bottom edge of the window at every
+ * width and still in the page flow, so under short content and after the last row it stands at its own place.
+ * The root's variables are set by `useActionBar`: the page's bottom scroll padding keeps a focused element clear of
+ * it (DS-14) and the toasts stand above it. A low window (strong zoom) does not pin it.
+ */
+.ws-action-bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--ws-layer-sticky);
+  border-block-start: 1px solid var(--ws-line);
+  background: var(--ws-surface-100);
+}
+
+html {
+  /* Zero until a bar is pinned: `useActionBar` sets the height inline on the root. */
+  --ws-action-bar-height: 0px;
+  scroll-padding-block-end: var(--ws-action-bar-height, 0px);
+}
+
+@media (max-height: 319.98px) {
+  .ws-action-bar {
+    position: static;
+  }
+}
+
+/* On paper the bar stands after the content, not over a row of each sheet. */
+@media print {
+  .ws-action-bar {
+    position: static;
+  }
+}
+
+/* The wizard bar draws its own top line (v1) or card (v2). */
+.ws-action-bar:has(> .ws-wizard-bar) {
+  border-block-start: 0;
+}
+
+/* Under the v2 card the wrapper keeps the page background, so no row shows through at its rounded corners. */
+[data-design="v2"] .ws-action-bar:has(> .ws-wizard-bar) {
+  padding-block-end: var(--ws-space-2);
+}
+
+/*
+ * SCR-02 «Майстер»: the bottom bar of a wizard page. «Назад», the status line (Inter 14/20, `ink-muted`),
  * the reason of an unavailable action, then the quiet and the primary action on the right.
  */
 .ws-wizard-bar {
@@ -3618,6 +3734,29 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-size: var(--ws-text-subline-size);
   line-height: var(--ws-text-subline-line);
   text-align: end;
+}
+
+/*
+ * A narrow window: the pinned bar stays low — the status line (and the reason) across its width, «Назад» and the
+ * actions in one row. Only the visual order changes; the DOM and the tab order stay.
+ */
+@media (max-width: 40rem) {
+  .ws-wizard-bar,
+  [data-design="v2"] .ws-wizard-bar {
+    row-gap: var(--ws-space-2);
+    padding-block: var(--ws-space-2);
+  }
+
+  .ws-wizard-bar-status {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .ws-wizard-bar-reason,
+  [data-design="v2"] .ws-wizard-bar-reason {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 /*
@@ -5374,7 +5513,7 @@ button.ws-calendar-title:focus-visible,
  */
 .ws-toast {
   position: fixed;
-  inset-block-end: var(--ws-space-5);
+  inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));
   inset-inline-start: var(--ws-space-6);
   z-index: var(--ws-layer-toast);
   display: flex;
@@ -5394,7 +5533,7 @@ button.ws-calendar-title:focus-visible,
 
 .ws-toast-stack {
   position: fixed;
-  inset-block-end: var(--ws-space-5);
+  inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));
   inset-inline-start: var(--ws-space-6);
   z-index: var(--ws-layer-toast);
   display: flex;
