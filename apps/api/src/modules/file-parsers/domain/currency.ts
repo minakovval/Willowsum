@@ -40,6 +40,7 @@ const SYMBOLS: Readonly<Record<string, readonly string[]>> = {
   "€": ["EUR"],
   zł: ["PLN"],
   "£": ["GBP"],
+  "₹": ["INR"],
   $: ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"],
   kr: ["SEK", "NOK", "DKK", "ISK"],
   "¥": ["JPY", "CNY"],
@@ -188,17 +189,20 @@ export function isCurrencyCell(cell: string): boolean {
 export const isCodeLike = (cell: string): boolean => /^[A-Z]{3}$/.test(cell.trim());
 
 const AMOUNT_MARK =
-  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*[-+−–(\d]|[\d)]\s*[-−–]?\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/u;
+  /^([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)\s*[-+−–(\d]|[\d)]\s*[-−–]?\s*([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)$/u;
 
 /** The currency mark printed with an amount («12,50 kr», «$ 3.00», «-5,00 грн»), or null. */
 export function amountMark(cell: string): string | null {
+  // #2290: «-₹450.00», the sign before the mark.
+  if (/^[-+−–]\s*₹\s*\d/u.test(cell.trim())) return "₹";
   const m = AMOUNT_MARK.exec(cell.trim());
   return m ? (m[1] ?? m[2] ?? null) : null;
 }
 
 /**
  * The currency code in a column's header («Сума (UAH)», «Amount, EUR», «Залишок EUR»): upper case as printed, in
- * brackets or the header's last word — never a word of the header's text that happens to be a code (`ALL`, #624).
+ * brackets or the header's last word, also right before a dollar sign («CAD$», #2303) — never a word of the header's
+ * text that happens to be a code (`ALL`, #624).
  */
 export function headerCurrency(header: string): string | null {
   const code = headerCode(header);
@@ -215,11 +219,11 @@ export function headerUnknownCurrency(header: string): string | null {
 }
 
 function headerCode(header: string): string | null {
-  const m = /(?:^|[\s([,/])([A-Z]{3})(?:[)\]]|\s*$)/.exec(header);
+  const m = /(?:^|[\s([,/])([A-Z]{3})\$?(?:[)\]]|\s*$)/.exec(header);
   const code = m?.[1];
   if (!code) return null;
-  const bracketed = new RegExp(`[([]\\s*${code}\\s*[)\\]]`).test(header);
-  const last = new RegExp(`(?:^|[\\s,/])${code}\\s*$`).test(header);
+  const bracketed = new RegExp(`[([]\\s*${code}\\$?\\s*[)\\]]`).test(header);
+  const last = new RegExp(`(?:^|[\\s,/])${code}\\$?\\s*$`).test(header);
   // A header all in capitals («ALL AMOUNTS EUR») names its code only in brackets.
   const shouting = header.replace(code, "").replace(/[^A-Za-zА-Яа-яІіЇїЄєҐґ]/g, "");
   if (!bracketed && shouting.length > 0 && shouting === shouting.toUpperCase()) return null;
