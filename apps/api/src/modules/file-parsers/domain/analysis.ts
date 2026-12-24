@@ -13,6 +13,7 @@ import {
   isAmbiguousInteger,
   numberCell,
   numberFormatLabel,
+  holdsNoSum,
   isCompactDateColumn,
   readDate,
   readNumber,
@@ -1287,6 +1288,62 @@ function pairWords(
   );
 }
 
+/** Words that name a sum, and words that may stand beside it and a side's name («NET_CREDIT_AMOUNT»). */
+const TITLE_SUM_WORDS: ReadonlySet<string> = new Set(
+  ["amount", "sum", "сума", "сумма", "importe", "kwota"].map((w) => normalizeHeaderCell(w)),
+);
+const TITLE_FILLERS: ReadonlySet<string> = new Set([
+  "net",
+  "transaction",
+  "currency",
+  "local",
+  "in",
+  "of",
+  "the",
+]);
+/** #2283: the names a side has in a title; «expense» and «income» only here, where both sides are asked for. */
+const TITLE_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
+  debit: [...HEADER_WORDS.debit, ...PAIR_WORDS.debit, "expense", "expenses"],
+  credit: [...HEADER_WORDS.credit, ...PAIR_WORDS.credit, "income"],
+};
+
+/** The side a header names and nothing else but words of a sum; null — neither. */
+function sideTitle(header: string): { side: "debit" | "credit"; word: string; sum: boolean } | null {
+  const words = normalizeHeaderCell(header).split(" ");
+  const rest = words.filter((w) => !TITLE_SUM_WORDS.has(w) && !TITLE_FILLERS.has(w)).join(" ");
+  for (const side of ["debit", "credit"] as const) {
+    const word = TITLE_WORDS[side].find((p) => normalizeHeaderCell(p) === rest);
+    if (word) return { side, word, sum: words.some((w) => TITLE_SUM_WORDS.has(w)) };
+  }
+  return null;
+}
+
+/**
+ * IMP-02@PoC FR 9 (#2283): «Debit Amount» beside «Credit Amount» («Expense amount» and «Income amount») are a debit and
+ * a credit column: the word «amount» alone would make the first one the amount and read an outflow as money in or as a
+ * zero. Only for exactly one column of each side, no plain «Amount» beside them and no row with a sum in both.
+ */
+function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): void {
+  const titled = facts.flatMap((f, i) => {
+    const title =
+      !f.part && f.header && (f.kind.kind === "number" || f.kind.kind === "empty")
+        ? sideTitle(f.header)
+        : null;
+    return title ? [{ i, ...title }] : [];
+  });
+  const [a, b] = titled;
+  if (titled.length !== 2 || !a || !b || a.side === b.side || !(a.sum || b.sum)) return;
+  const [first, second] = [facts[a.i]!, facts[b.i]!];
+  if (first.kind.kind !== "number" && second.kind.kind !== "number") return;
+  if (facts.some((f) => f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null)) return;
+  if (first.cells.some((c, row) => !holdsNoSum(c) && !holdsNoSum(second.cells[row] ?? ""))) return;
+  for (const scores of scored) drop(scores, ["amount", "debit", "credit"]);
+  for (const { i, side, word } of titled) {
+    scored[i]!.clear();
+    scored[i]!.set(side, { score: 0.95, word });
+  }
+}
+
 /** The roles whose header words name the amounts of a table: with one of them no pair is guessed from the cells. */
 const NAMED_AMOUNT: readonly Role[] = ["amount", "debit", "credit", "original-amount"];
 
@@ -1435,6 +1492,7 @@ function decideColumns(
   const purchase = hasAccountSide(facts);
   const scored = facts.map((f) => roleScores(f, purchase, history));
   pairWords(facts, scored);
+  if (!history) titledPair(facts, scored);
   noIdentifierBalance(facts, scored, (c) => readCell("amount", c));
   if (!history) {
     codeAmounts(facts, scored);

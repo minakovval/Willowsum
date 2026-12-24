@@ -25,6 +25,7 @@ import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
   couldBeFraction,
+  holdsNoSum,
   dateCell,
   isCalendarAmbiguous,
   numberCell,
@@ -715,8 +716,10 @@ export function readEvents(
       const debit = movedOf(at(r, "debit"), currency);
       const credit = movedOf(at(r, "credit"), currency);
       if (debit?.value.isNegative() || credit?.value.isNegative()) flags.add("sign-unclear");
+      // #2287: a side that holds a sum and did not read is never counted as zero.
+      const lost = (!debit && !holdsNoSum(at(r, "debit"))) || (!credit && !holdsNoSum(at(r, "credit")));
       main =
-        debit || credit
+        !lost && (debit || credit)
           ? {
               value: (credit?.value ?? new Decimal("0"))
                 .abs()

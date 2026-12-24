@@ -327,6 +327,21 @@ export function numberCell(cell: string): NumberCell | null {
   };
 }
 
+/**
+ * #2287: Indian grouping («1,25,000», «12,34,567.00»): one or two digits, groups of two, the last of three, commas only.
+ */
+const INDIAN_GROUPS = /^\d{1,2}(?:,\d{2})+,\d{3}$/;
+
+/**
+ * #2287: whether a cell of a debit or credit side holds no sum: empty, a zero, «nil», or signs alone («$ -»). The empty
+ * marks of BUD-21 FR 29 («-», «—», «N/A») are blanked before the rows are read. Any other cell that does not read is a
+ * sum that was not understood, never a zero.
+ */
+export function holdsNoSum(cell: string): boolean {
+  const rest = unmarked(latinDigits(cell.trim())).trim();
+  return /^nil$/i.test(rest) || /^(?:[^\p{L}\p{N}]|0)*$/u.test(rest);
+}
+
 export type DecimalSeparator = "." | ",";
 export type ThousandsSeparator = "," | "." | " " | "'" | "none";
 
@@ -346,7 +361,10 @@ export function readNumber(cell: NumberCell, decimal: DecimalSeparator): NumberR
   if (fraction !== undefined && !/^\d{1,18}$/.test(fraction)) return null;
   let thousands: ThousandsSeparator = "none";
   let digits = whole;
-  if (!/^\d+$/.test(whole)) {
+  if (decimal === "." && INDIAN_GROUPS.test(whole)) {
+    thousands = ",";
+    digits = whole.replace(/,/g, "");
+  } else if (!/^\d+$/.test(whole)) {
     const groups = whole.split(/[ ,.']/);
     const seps = new Set(whole.replace(/\d/g, ""));
     if (seps.size !== 1) return null;

@@ -34,9 +34,11 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * not the purchase or a converted sum (#2336, #2341). "10": a column that is nearly always zero is not the amount
  * beside the one column of sums, and a balance chain over zero amounts is not checked (#2327). "11": «₹» is the Indian
  * rupee; an amount column that did not read gives its place to no other numbers; identifiers are no balance (#2290); a
- * numeric currency code is read only in a currency column, «CAD$» names the dollar (#2303).
+ * numeric currency code is read only in a currency column, «CAD$» names the dollar (#2303). "12": Indian digit grouping
+ * reads; a side of a debit and credit pair that did not read is no zero (#2287); «Debit Amount» beside «Credit Amount»
+ * is such a pair (#2283).
  */
-export const PARSE_ENGINE_VERSION = "11";
+export const PARSE_ENGINE_VERSION = "12";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
