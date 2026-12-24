@@ -520,6 +520,25 @@ describe("BUD-21@poc FR 28: the amount's currency — the column's name only wit
     expect(done.derivation.status).toBe("completed");
     expect(thresholds((await derivation(space, done.derivation.id)).suggestions)).not.toContain("UAH");
   });
+
+  it("BUD-21@PoC AC54: the chosen «Original amount (CAD)» stays in CAD beside a matched account in another currency", async () => {
+    const space = await newSpace();
+    const lines = ["Date;Original amount (CAD);Amount;Currency;Account;Description;Category"];
+    for (let i = 0; i < 24; i++) {
+      const fuel = i % 3 !== 2;
+      const sum = fuel ? 41 + i : 8 + (i % 5);
+      lines.push(`${dmy(i)};-${sum + 2}.00;-${sum}.50;UAH;Моно;SHELL;${fuel ? "Пальне" : "Кафе"}`);
+    }
+    const { batchId } = await uploaded(space, csv(lines));
+    const chosen = await reread(space, batchId, { amountColumn: 2 });
+    const done = await confirm(space, batchId, chosen.parseId, {
+      accounts: [{ value: "Моно", accountId: MONO }],
+    });
+    expect(done.derivation.status).toBe("completed");
+    const found = thresholds((await derivation(space, done.derivation.id)).suggestions);
+    expect(found.length).toBeGreaterThan(0);
+    expect(new Set(found)).toEqual(new Set(["CAD"]));
+  });
 });
 
 async function confirmedFile(space: Space, bytes: Buffer, extra: object = {}) {

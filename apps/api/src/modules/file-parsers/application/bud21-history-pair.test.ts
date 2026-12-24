@@ -96,7 +96,7 @@ describe("BUD-21@PoC FR 28: the sum and the currency of a history row come from 
     ]);
   });
 
-  it("BUD-21@PoC FR 28: the system takes the charge also beside the purchase's currency, the purchase stays a choice", () => {
+  it("BUD-21@PoC AC53: the system takes the charge also beside the purchase's currency, the purchase stays a choice", () => {
     const lines = [
       "Date,Category,Original amount,Original currency,Amount",
       "2026-10-05,Food,-8.34,CAD,-6.16",
@@ -113,7 +113,7 @@ describe("BUD-21@PoC FR 28: the sum and the currency of a history row come from 
     for (const r of p.rows) expect(r.currencyUnknown).toBeUndefined();
   });
 
-  it("BUD-21@PoC FR 28: a row with an empty charge stays unread and marked, the purchase does not stand in", () => {
+  it("BUD-21@PoC AC53: a row with an empty charge stays unread and marked, the purchase does not stand in", () => {
     // The statement reading tells the pair apart while few charges are empty.
     const p = parse([
       "Date,Category,Original amount,Original currency,Amount",
@@ -128,7 +128,7 @@ describe("BUD-21@PoC FR 28: the sum and the currency of a history row come from 
     expect(p.rows[0]!.flags).toContain("amount-unreadable");
   });
 
-  it("BUD-21@PoC FR 28: the charge leads where the file's currency column is the purchase's", () => {
+  it("BUD-21@PoC AC53: the charge leads where the file's currency column is the purchase's", () => {
     const lines = [
       "Дата,Категорія,Сума в валюті операції,Валюта,Сума в валюті картки",
       "2026-10-05,Food,-8.34,CAD,-6.16",

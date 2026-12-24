@@ -208,11 +208,16 @@ export function parseHistory(
     decimal,
     new Set(dates.flatMap((v) => v.columns)),
   ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
-  // FR 28: of a pair the engine's choice is the charge, also where the history reads the purchase's currency; only a
-  // currency column the person named as the purchase's keeps the purchase's sum.
-  const namedCode = userRole(given, "currency");
-  const purchaseNamed = namedCode !== null && namedCode === purchaseCode;
-  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseNamed)
+  // FR 28: of a pair the engine's choice is the charge, also where the history reads the purchase's currency. There the
+  // purchase's sum stays when the person named that currency column, or when the charge has gaps the purchase has not:
+  // the charge would leave those rows unread (IMP-06@main-flows FR 1: they are read by the operation's amount).
+  const readCode = userRole(given, "currency") ?? historyCode;
+  const rowsOf = (column: number | undefined) => amounts.find((v) => v.column === column)?.rows ?? 0;
+  const purchaseStays =
+    readCode !== undefined &&
+    readCode === purchaseCode &&
+    (userRole(given, "currency") !== null || rowsOf(chargeColumn) < rowsOf(purchaseColumn));
+  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseStays)
     amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
   const amountChoice =
