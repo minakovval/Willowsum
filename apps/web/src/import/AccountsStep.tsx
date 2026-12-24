@@ -12,11 +12,12 @@ import {
   WizardBar,
   type TableRow,
 } from "@willowsum/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
+import { JoinedNote, JoinedSummary, OfferNote } from "./AccountJoin.tsx";
 import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
   complete,
@@ -26,6 +27,7 @@ import {
   joinedCurrencies,
   lackingCount,
   missingCurrencies,
+  pluralForm,
   rowId,
   targetsOf,
   type Action,
@@ -90,6 +92,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const wallets = useWalletMoves(step.refreshExisting);
   /** The row whose account currency is being changed (FR 7). */
   const [editing, setEditing] = useState<string | null>(null);
+  /** IMP-08@main-flows FR 21: the control to focus once the rows are split or joined (`data-focus`). */
+  const [focus, setFocus] = useState<{ readonly target: string } | null>(null);
+  useEffect(() => {
+    if (focus) document.querySelector<HTMLElement>(`[data-focus="${focus.target}"]`)?.focus();
+  }, [focus]);
 
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "accounts");
   const head = (
@@ -185,6 +192,13 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const edited = shown.find((s) => s.id === editing);
   const editedFact = edited ? currencyFact(edited) : null;
 
+  // IMP-08@main-flows FR 21: an offer is said once, on the first row of its group.
+  const offerAt = new Map<string, string>();
+  for (const s of shown) {
+    const group = s.row.offer?.fileIds.join(" ");
+    if (group && !offerAt.has(group)) offerAt.set(group, s.id);
+  }
+
   const tableRows: TableRow[] = shown.map((s: Shown) => {
     const r = s.row;
     const id = s.id;
@@ -206,16 +220,25 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           accountCodes,
         )
       : [];
+    const joined = r.joined && r.parts.length > 1;
+    const offer = r.offer && offerAt.get(r.offer.fileIds.join(" ")) === id ? r.offer : null;
+    const offered = offer ? step.rows.filter((x) => offer.fileIds.includes(x.parts[0]!.fileId)) : [];
+    const currencyNeeded = offer !== null && offered.every(currencyUnknown);
     const sourceLine = [
       // With the fact of the account's currency in the row, the codes of the operations are not repeated here.
-      `${t(SOURCE[r.source])}${!currency && s.currencies.length > 0 ? ` · ${s.currencies.join(", ")}` : ""}`,
-      fact?.bank ?? "",
+      joined
+        ? ""
+        : `${t(SOURCE[r.source])}${!currency && s.currencies.length > 0 ? ` · ${s.currencies.join(", ")}` : ""}`,
+      // A joined row's name usually says the bank already.
+      joined && fact?.bank && name.includes(fact.bank) ? "" : (fact?.bank ?? ""),
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
       // FR 8: where the offered balance comes from, while it is the one in the field.
       creating &&
       r.suggestedBalance &&
       s.choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
-        ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
+        ? t(joined ? "importAccounts.joined.balance" : "importAccounts.balance.fromFile", {
+            date: formatDate(locale, r.suggestedBalance.date),
+          })
         : "",
       s.also.length > 0 ? t("importAccounts.also", { names: s.also.join(", ") }) : "",
     ]
@@ -231,8 +254,38 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         account: (
           <span className="imp-acc-name">
             <strong>{name}</strong>
-            <span className="imp-note">{sourceLine}</span>
+            {joined ? <JoinedSummary shown={s} /> : null}
+            {sourceLine && !joined ? <span className="imp-note">{sourceLine}</span> : null}
             {currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null}
+            {joined ? (
+              <JoinedNote
+                name={name}
+                row={r}
+                files={step.files}
+                source={sourceLine}
+                split={
+                  block === null
+                    ? {
+                        id,
+                        busy: step.regrouping,
+                        onSplit: () =>
+                          void step.splitRow(id).then((ok) => ok && setFocus({ target: "rejoin" })),
+                      }
+                    : null
+                }
+              />
+            ) : null}
+            {offer ? (
+              <OfferNote
+                offer={offer}
+                canJoin={block === null && !currencyNeeded}
+                currencyNeeded={currencyNeeded}
+                busy={step.regrouping}
+                onJoin={() =>
+                  void step.join(offer.fileIds).then((to) => to && setFocus({ target: `split-${to}` }))
+                }
+              />
+            ) : null}
           </span>
         ),
         count: (
@@ -461,6 +514,23 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           text={t("importAccounts.confirm.text")}
           action={{ label: t("importAccounts.confirm.action"), onAction: () => void step.confirm() }}
         />
+      ) : null}
+
+      {step.split ? (
+        <p className="imp-note" role="status">
+          {t("importAccounts.split.done", {
+            files: t(`importAccounts.joined.files.${pluralForm(locale, step.split.count)}` as MessageKey, {
+              count: step.split.count,
+            }),
+          })}{" "}
+          <Button
+            label={t("importAccounts.split.undo")}
+            variant="quiet"
+            loading={step.regrouping}
+            data-focus="rejoin"
+            onClick={() => void step.joinBack().then((to) => to && setFocus({ target: `split-${to}` }))}
+          />
+        </p>
       ) : null}
 
       <Table

@@ -5,13 +5,13 @@ import { World, eur, worldToday } from "./world.ts";
 /**
  * IMP-03@poc FR 28–31, S-059 «Пари» with «Очевидна пара» (every flag of the stack is on): the search says how many pairs
  * the system joined, «Підтверджені» marks them and «Роз'єднати» works, and a refund that two purchases fit is one card
- * with a list, nothing chosen. Screenshots (scale 2, 1280 px and a phone) go to `WS_SHOT_DIR`; no card clips its own
+ * with a list, the nearer purchase chosen and marked. Screenshots (scale 2, 1280 px and a phone) go to `WS_SHOT_DIR`; no card clips its own
  * content. Synthetic names and amounts only.
  */
 const OWN = "Переказ між своїми рахунками";
 const SHOP = "Крамниця «Зелена поличка»";
 
-test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's purchase is chosen from a list", async ({
+test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's suggested purchase is chosen beforehand", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -93,8 +93,14 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
       const { context, p } = await open(width, height);
       const refund = p.getByRole("article", { name: /^Повернення/ });
       await expect(refund.getByRole("radio")).toHaveCount(2);
-      await expect(refund.getByRole("radio", { checked: true })).toHaveCount(0);
-      await expect(refund.getByRole("button", { name: "Підтвердити" })).toHaveAttribute(
+      await expect(refund.getByRole("radio").first()).toBeChecked();
+      await expect(refund.getByRole("radio", { name: /Найімовірніша/ })).toBeChecked();
+      await expect(refund.getByText("Найімовірніша")).toHaveCount(1);
+      // The words are seen, not only in the DOM: the row's own styles once pushed a badge's label out of its plate.
+      const plate = await refund.locator(".ws-badge", { hasText: "Найімовірніша" }).boundingBox();
+      const words = await refund.getByText("Найімовірніша").boundingBox();
+      expect(words!.y + words!.height).toBeLessThanOrEqual(plate!.y + plate!.height + 1);
+      await expect(refund.getByRole("button", { name: "Підтвердити" })).not.toHaveAttribute(
         "aria-disabled",
         "true",
       );
@@ -121,7 +127,8 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     await part(p, /^Пропозиції/);
     await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума580,00.€/);
     const refund = p.getByRole("article", { name: /^Повернення/ });
-    await refund.getByRole("radio").first().check();
+    await refund.getByRole("radio").nth(1).check();
+    await expect(refund.getByRole("radio", { name: /Найімовірніша/ })).not.toBeChecked();
     await expect(refund.getByRole("button", { name: "Підтвердити" })).not.toHaveAttribute(
       "aria-disabled",
       "true",

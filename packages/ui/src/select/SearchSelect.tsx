@@ -13,6 +13,7 @@ import {
   type SearchGroup,
   type SearchOption,
 } from "./listbox.tsx";
+import { usePanelLayer } from "./usePanelLayer.ts";
 
 /** The creation item at the end of the list, when the list allows it (CMP-03 «Варіант «з пошуком»»). */
 export interface SearchCreate {
@@ -68,6 +69,7 @@ export function SearchSelect(props: SearchSelectProps) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
@@ -104,9 +106,10 @@ export function SearchSelect(props: SearchSelectProps) {
   }, []);
   const closeOutside = useCallback(() => close(false), [close]);
   useOutsidePress(open, root, closeOutside);
+  usePanelLayer(open, panel, { fit: "field" });
   useActiveInView(listId, active);
   useEffect(() => {
-    if (open) search.current?.focus();
+    if (open) search.current?.focus({ preventScroll: true });
   }, [open]);
 
   const choose = (index: number) => {
@@ -183,7 +186,7 @@ export function SearchSelect(props: SearchSelectProps) {
             </span>
           </button>
           {open ? (
-            <div className="ws-dropdown-panel">
+            <div ref={panel} className="ws-dropdown-panel">
               <span className="ws-select-search">
                 <Icon name="search" size={16} tone="muted" />
                 <input

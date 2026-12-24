@@ -292,7 +292,7 @@ export interface NumberCell {
 }
 
 const CURRENCY_MARK =
-  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/giu;
+  /^([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)$/giu;
 
 /** Codes read in any case: no one of them is a word. Any other code is a mark only as printed, in capitals. */
 const ANY_CASE_CODES: ReadonlySet<string> = new Set(["UAH", "USD", "EUR", "GBP", "PLN", "CHF"]);
@@ -317,13 +317,32 @@ const NUMBER = /^([-+−–]?)\s*(\(?)\s*(\d[\d\s\u00a0\u202f.,'’]*\d|\d)\s*(\
 export function numberCell(cell: string): NumberCell | null {
   const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
-  const m = NUMBER.exec(unmarked(text));
+  // #2290: «-₹450.00» prints the sign before the rupee's own.
+  const m = NUMBER.exec(unmarked(text.replace(/^([-+−–])\s*₹\s*/u, "$1")));
   if (!m) return null;
   if ((m[2] === "(") !== (m[4] === ")")) return null;
   return {
     negative: m[1] === "-" || m[1] === "−" || m[1] === "–" || m[2] === "(" || m[5] === "-",
     body: m[3]!.replace(/[\u00a0\u202f]/g, " ").replace(/’/g, "'"),
   };
+}
+
+/**
+ * #2287: Indian grouping («1,25,000», «12,34,567.00»): one or two digits, groups of two, the last of three, commas only.
+ */
+const INDIAN_GROUPS = /^\d{1,2}(?:,\d{2})+,\d{3}$/;
+
+/**
+ * #2287: whether a cell of a debit or credit side holds no sum: empty, a zero, «nil», or signs alone («$ -»). The empty
+ * marks of BUD-21 FR 29 («-», «—», «N/A») are blanked before the rows are read. Any other cell that does not read is a
+ * sum that was not understood, never a zero: also a long run of «#» (a value the sheet cut) and a cell too long for a
+ * number (`CURRENCY_MARK` is not run on it: a long run of spaces costs it quadratic time).
+ */
+export function holdsNoSum(cell: string): boolean {
+  const text = cell.trim();
+  if (text.length > VALUE_CELL_CHARS) return false;
+  const rest = unmarked(latinDigits(text)).trim();
+  return /^nil$/i.test(rest) || /^(?:[^\p{L}\p{N}#]|0)*$/u.test(rest);
 }
 
 export type DecimalSeparator = "." | ",";
@@ -345,7 +364,10 @@ export function readNumber(cell: NumberCell, decimal: DecimalSeparator): NumberR
   if (fraction !== undefined && !/^\d{1,18}$/.test(fraction)) return null;
   let thousands: ThousandsSeparator = "none";
   let digits = whole;
-  if (!/^\d+$/.test(whole)) {
+  if (decimal === "." && INDIAN_GROUPS.test(whole)) {
+    thousands = ",";
+    digits = whole.replace(/,/g, "");
+  } else if (!/^\d+$/.test(whole)) {
     const groups = whole.split(/[ ,.']/);
     const seps = new Set(whole.replace(/\d/g, ""));
     if (seps.size !== 1) return null;

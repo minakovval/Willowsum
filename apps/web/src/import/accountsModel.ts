@@ -136,17 +136,33 @@ export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): 
 }
 
 /**
+ * IMP-08@main-flows FR 21: a row which is one account of several files — joined by the server, or (after a reload) the
+ * files which the person put into one account of the space. «Створити рахунок» makes one account for it.
+ */
+export const oneAccount = (r: AccountRow): boolean =>
+  !!r.joined || (r.parts.length > 1 && r.parts.every((p) => p.key === null));
+
+/** The plural category of a count, as the message keys name them. */
+export const pluralForm = (locale: string, n: number): "one" | "few" | "many" | "other" => {
+  const form = new Intl.PluralRules(locale === "uk" ? "uk" : "en").select(n);
+  return form === "one" || form === "few" || form === "many" ? form : "other";
+};
+
+/**
  * IMP-08@main-flows FR 7, FR 8, AC30 (scenario 1 «Новий користувач, таблиця з розбором»): the file's only account
  * (key «own») of a file that names no card or IBAN still gets a name from the file — the bank the file names, else the
  * file's name without its extension — so its default is «Створити рахунок», never a question. A row with a name keeps it.
+ * A row of several files (FR 21) takes the suggested name, else the neutral one of `several`, never a file's name.
  */
 export function namedFromFile(
   rows: readonly AccountRow[],
   fileNames: ReadonlyMap<string, string>,
   banks: ReadonlyMap<string, string>,
+  several: (files: number) => string = () => "",
 ): readonly AccountRow[] {
   return rows.map((r) => {
     const part = r.parts[0]!;
+    if (oneAccount(r)) return { ...r, name: r.name ?? r.suggestedName ?? (several(r.parts.length) || null) };
     if (r.name || part.key !== null) return r;
     const stem = (fileNames.get(part.fileId) ?? "").replace(/\.[^.]+$/, "").trim();
     const name = banks.get(part.fileId) ?? (stem === "" ? null : stem);
@@ -317,8 +333,11 @@ export function decisionsOf(
   fallback: string | null = null,
 ): readonly FileAccountDecision[] {
   const into = c.into ? rows.find((x) => rowId(x) === c.into) : undefined;
-  return r.parts.map((p) => {
+  return r.parts.map((p, i) => {
     const base = { kind: "file-account" as const, fileId: p.fileId, account: p.key ?? OWN, action: c.action };
+    // IMP-08@main-flows FR 21: a joined row is one new account — its first file makes it, the rest go into that file.
+    if (c.action === "create" && i > 0 && oneAccount(r))
+      return { ...base, action: "merge", intoFile: r.parts[0]!.fileId };
     if (c.action === "existing" && c.accountId)
       return {
         ...base,
@@ -342,4 +361,50 @@ export function decisionsOf(
     }
     return base;
   });
+}
+
+/** What a file of a split row is made with. */
+export interface OwnFile {
+  readonly fileId: string;
+  readonly name: string;
+  readonly currency: string | null;
+}
+
+/** IMP-08@main-flows FR 21: «Розділити» — every file makes its own account, so no two are grouped again. */
+export const splitDecisions = (files: readonly OwnFile[]): readonly FileAccountDecision[] =>
+  files.map((f) => ({
+    kind: "file-account",
+    fileId: f.fileId,
+    account: OWN,
+    action: "create",
+    name: f.name,
+    ...(f.currency ? { currency: f.currency } : {}),
+  }));
+
+/**
+ * IMP-08@main-flows FR 21: «Об’єднати» — the offered rows as one row, `head` (a row whose currency is known) first; the
+ * account takes the chosen account of the head, else it is made with the balance the person typed on one of the rows.
+ */
+export function joinedOffer(
+  head: AccountRow,
+  members: readonly AccountRow[],
+  name: string,
+  choices: ReadonlyMap<string, Choice>,
+): { readonly row: AccountRow; readonly choice: Choice } {
+  const own = choices.get(rowId(head));
+  const typed = members
+    .map((r) => ({ given: choices.get(rowId(r))?.balances, offered: offeredBalance(r) }))
+    .find((x) => x.given && JSON.stringify(x.given) !== JSON.stringify(x.offered))?.given;
+  return {
+    row: {
+      ...head,
+      parts: [head, ...members.filter((r) => r !== head)].flatMap((r) => r.parts),
+      name,
+      joined: { status: "offered", reasons: head.offer?.reasons ?? [], gaps: [] },
+    },
+    choice:
+      own?.action === "existing" && own.accountId
+        ? own
+        : { action: "create", ...(typed ? { balances: typed } : {}) },
+  };
 }

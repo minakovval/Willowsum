@@ -80,7 +80,7 @@ function candidateOf(f: FileReview): Candidate {
     bank: checks.detected?.bank ?? null,
     currency: checks.currency,
     mask: checks.detected?.mask ?? null,
-    numbers: checks.detected?.mask ?? checks.detected?.numbers?.join("|") ?? null,
+    numbers: checks.detected?.numbers?.join("|") ?? checks.detected?.mask ?? null,
     start: dated ? bounds.start : null,
     end: dated ? bounds.end : null,
     opening: known ? bounds.opening : null,

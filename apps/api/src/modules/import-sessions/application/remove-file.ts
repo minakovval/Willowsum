@@ -8,6 +8,7 @@ import {
   type Handed,
   type Originals,
 } from "./batches.ts";
+import { releaseJoined } from "./decisions.ts";
 import { stateOfParses, type ParseBatchesTx } from "./parse.ts";
 
 /**
@@ -37,6 +38,8 @@ export async function removeImportFile(
     const read = (await tx.parses(batchId, batchFileId)).some(
       (p) => p.batchFileId === batchFileId && p.state === "parsed",
     );
+    // IMP-08@main-flows FR 21: before the file's decisions go — they say which row it was in.
+    await releaseJoined(tx, batchId, batchFileId);
     if (read) await tx.dropDecisions(batchId, batchFileId);
     await tx.removeFile(batchId, batchFileId);
     const rest = files.filter((f) => f.id !== batchFileId);

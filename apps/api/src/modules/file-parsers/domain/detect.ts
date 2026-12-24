@@ -18,7 +18,7 @@ export interface DetectedAccount {
   readonly currency?: string;
   /** «…» and the last 4 characters of the card or IBAN (`maskLast4`); never more. */
   readonly mask?: string;
-  /** IMP-08@main-flows FR 21: the numbers printed when `mask` is not told (`detectedNumbers`); never sent to the client. */
+  /** IMP-08@main-flows FR 21: the numbers printed when they are more than `mask` tells (`detectedNumbers`); never sent to the client. */
   readonly numbers?: readonly string[];
   /**
    * How the file's facts fit the space's accounts (import-sessions' `accountFor`, row 230b): `picked` — one account,
@@ -161,7 +161,9 @@ export function detectAccount(
   const bank = listed ?? printedBank(preamble);
   const one = [...new Set(currencies)];
   const mask = detectedMask(preamble);
-  const numbers = mask === null ? detectedNumbers(preamble) : [];
+  const printed = detectedNumbers(preamble);
+  // One number which `mask` already names says nothing more.
+  const numbers = mask !== null && printed.length < 2 ? [] : printed;
   return {
     ...(bank !== null ? { bank, bankInDirectory: listed !== null } : {}),
     ...(one.length === 1 ? { currency: one[0]! } : {}),

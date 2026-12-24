@@ -230,6 +230,15 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    table: "transactions.auto_join_blocks",
+    perHousehold: 1,
+    maxPerHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield { household_id: household.id, transaction_id: key(household.id, "transaction", 1) };
+    },
+  }),
+  defineSyntheticTable({
     table: "transactions.transfer_unpairs",
     perHousehold: 1,
     maxPerHousehold: 1,
