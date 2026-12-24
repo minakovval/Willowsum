@@ -119,6 +119,7 @@ import {
   createTransactionsWorkerQueue,
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
+  createAccountOperations,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
 import type { ModuleDatabases } from "./platform/db/module-db.ts";
@@ -949,6 +950,8 @@ export function workerQueues(
                 accounts: createAccountDirectory(databases.for("accounts")),
                 banks: bankDirectory,
                 candidates: createAccountCandidates(databases.for("accounts")),
+                // IMP-08@main-flows FR 7: which accounts already hold the file's operations.
+                operations: createAccountOperations(databases.for("transactions")),
                 // IMP-04@main-flows FR 3: a re-imported table's accounts — those its rows went to last time.
                 sheetAccounts: createSheetFingerprintAccounts(databases.for("transactions")),
                 // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.

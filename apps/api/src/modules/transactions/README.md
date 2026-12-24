@@ -581,6 +581,8 @@ IMP-04@main-flows (G5, частина 2): злиття з таблицею за�
 
 IMP-04@main-flows FR 3 (сценарій 5 `main-flows`): `createSheetFingerprintAccounts(db)` → `SheetFingerprintAccounts.accountsOf(householdId, fingerprints)` — на який рахунок лягли не відкочені транзакції простору з цими відбитками рядків таблиці (`sheet_fingerprint`), `Map<відбиток, accountId>`; до `SHEET_ACCOUNTS_MAX` = 5000 відбитків за раз (решта не шукається). Читає `adapters/db/sheet-accounts.ts` в межах простору (RLS); індексу на `sheet_fingerprint` немає (0024), запит обходить транзакції простору. Викликає воркер розбору import-sessions.
 
+IMP-08@main-flows FR 7: `createAccountOperations(db)` → `AccountOperations.matches(householdId, accountIds, operations)` — які з операцій файлу (дата банку, сума зі знаком, валюта) вже є в кожному рахунку, з першою й останньою датою рахунку (рахунки без транзакцій не повертаються). Один запит в межах простору на індексі `transactions_by_bank_date`, до 200 рахунків і 1000 операцій (більше — нічого не шукається); відкочені й злиті вручну дублікати не рахуються. Читає `adapters/db/operation-matches.ts`; викликає воркер розбору import-sessions.
+
 ## Розгортання і прапорці
 
 Прапорці `transactions.states`, `transactions.transfers` і `transactions.duplicates` тримати вимкненими, доки всі процеси
