@@ -196,6 +196,14 @@ describe("the strict judge", () => {
     expect(judge(truth(row, lost), reading([op(), { ...note, description: "Rent" }])).silent).toEqual([]);
   });
 
+  it("ENG-12@engine FR 13: an unread note is no lost operation in a file whose text alone is read", () => {
+    const lost = { ...row, date: "2026-03-02", amount: "-20.00", description: "Rent" };
+    const covers = coversOf(["issue:no-date-amount"]);
+    const unread = op({ date: null, amount: null, covers });
+    const note = { ...unread, description: "Closing balance" };
+    expect(judge(truth(row, lost), reading([unread, note])).silent).toEqual(["missing"]);
+  });
+
   it("ENG-12@engine FR 13: a row not read, with its text broken as in the whole file, is not a lost operation", () => {
     const next = { ...row, date: "2026-03-02", amount: "-20.00", description: "Rent" };
     const covers = coversOf(["issue:no-date-amount"]);

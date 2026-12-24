@@ -55,9 +55,9 @@ const agrees = (t: TruthOperation, r: ReadOperation): boolean =>
   (r.date !== null && r.date === t.date) ||
   (r.amount !== null && t.amount !== null && same(unsigned(r.amount), unsigned(t.amount)));
 
-/** The engine reads this file's text: some operation has both a key field and its description right. */
+/** The engine reads this file's text: some operation has its description right, whatever its date and amount. */
 const textReads = (rows: readonly TruthOperation[], ops: readonly ReadOperation[]): boolean =>
-  rows.some((t) => t.description !== undefined && ops.some((r) => agrees(t, r) && !textWrong(t, r)));
+  rows.some((t) => t.description !== undefined && ops.some((r) => !textWrong(t, r)));
 
 /**
  * Rows may be one operation when a key field agrees. A row that agrees in none but was not read in full is known by its
