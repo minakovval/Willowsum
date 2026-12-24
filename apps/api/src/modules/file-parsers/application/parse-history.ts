@@ -41,7 +41,7 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
-import { headerMatch, namesOperationCurrency } from "../domain/analysis.ts";
+import { headerMatch, namesOperationCurrency, purchaseBeside } from "../domain/analysis.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -202,14 +202,14 @@ export function parseHistory(
   const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
   const originalCode = columnOfRole(pairs, "original-currency");
   const currencyCode = columnOfRole(pairs, "currency");
-  // The only currency column named as the purchase's («Operation currency») is never the charge's.
-  const purchaseOnly =
-    purchaseColumn !== undefined &&
-    originalCode === undefined &&
-    currencyCode !== undefined &&
-    namesPurchaseCurrency(pairs.columns.find((c) => c.column === currencyCode)?.header ?? "");
-  const purchaseCode = purchaseOnly ? currencyCode : originalCode;
-  const chargeCode = purchaseOnly ? undefined : currencyCode;
+  // A currency column named as the purchase's («Operation currency») is never the charge's: the only one, or beside a
+  // column that is not named so («Account currency»), which then is the charge's.
+  const headerOf = (column: number | undefined) =>
+    pairs.columns.find((c) => c.column === column)?.header ?? "";
+  const saysPurchase = (column: number | undefined) => namesPurchaseCurrency(headerOf(column));
+  const swapped = purchaseColumn !== undefined && saysPurchase(currencyCode) && !saysPurchase(originalCode);
+  const purchaseCode = swapped ? currencyCode : originalCode;
+  const chargeCode = swapped ? originalCode : currencyCode;
   const historyCode = columnOfRole(analysis, "currency");
   // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
   // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
@@ -233,7 +233,10 @@ export function parseHistory(
   const purchaseStays =
     readCode !== undefined &&
     readCode === purchaseCode &&
-    (userRole(given, "currency") !== null || rowsOf(chargeColumn) < rowsOf(purchaseColumn));
+    (userRole(given, "currency") !== null ||
+      (rowsOf(chargeColumn) < rowsOf(purchaseColumn) &&
+        // «Amount» beside «Original amount», each with its currency: the gaps do not change the pair (AC 55).
+        !(chargeCode !== undefined && purchaseBeside(headerOf(chargeColumn), headerOf(purchaseColumn)))));
   if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseStays)
     amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;

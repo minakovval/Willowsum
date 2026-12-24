@@ -888,7 +888,7 @@ function fullerAmount(
 const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
 
 /** `charge` names the account's sum (a currency in it aside) and `other` the purchase's. */
-function purchaseBeside(charge: string | null, other: string): boolean {
+export function purchaseBeside(charge: string | null, other: string): boolean {
   const words = headerWords(charge ?? "").filter((w) => currenciesOf(w).length === 0);
   return (
     namesAccountAmount(words.join(" ")) &&
