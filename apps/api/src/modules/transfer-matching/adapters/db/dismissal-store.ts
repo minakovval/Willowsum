@@ -31,3 +31,17 @@ export async function insertDismissal(
   );
   return rowCount === 1;
 }
+
+/** «Відмінити» of a bulk «Не пара» (IMP-03 FR 33): the pair may be proposed again. */
+export async function deleteDismissal(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  kind: DismissalKind,
+  firstId: string,
+  secondId: string,
+): Promise<void> {
+  await q.query(
+    `DELETE FROM pair_dismissals WHERE household_id = $1 AND kind = $2 AND first_id = $3 AND second_id = $4`,
+    [householdId, kind, firstId, secondId],
+  );
+}
