@@ -50109,6 +50109,46 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
+                                    "const": "account-currency",
+                                    "x-extensible-enum": true
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "account": {
+                                    "type": "string"
+                                  },
+                                  "currency": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3,10}$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "multiCurrency": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId",
+                                  "account",
+                                  "currency",
+                                  "multiCurrency"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
                                     "const": "balance",
                                     "x-extensible-enum": true
                                   },
@@ -50702,6 +50742,45 @@
                           "properties": {
                             "kind": {
                               "type": "string",
+                              "const": "account-currency"
+                            },
+                            "fileId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "account": {
+                              "type": "string"
+                            },
+                            "currency": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3,10}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "multiCurrency": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "fileId",
+                            "account",
+                            "currency",
+                            "multiCurrency"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
                               "const": "balance"
                             },
                             "fileId": {
@@ -51161,6 +51240,46 @@
                                 "required": [
                                   "kind",
                                   "fileId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "account-currency",
+                                    "x-extensible-enum": true
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "account": {
+                                    "type": "string"
+                                  },
+                                  "currency": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3,10}$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "multiCurrency": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId",
+                                  "account",
+                                  "currency",
+                                  "multiCurrency"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54193,6 +54312,7 @@
                             "type": "string",
                             "enum": [
                               "file-account",
+                              "account-currency",
                               "file-accounts-confirm",
                               "account",
                               "balance",
@@ -54758,6 +54878,7 @@
                             "type": "string",
                             "enum": [
                               "file-account",
+                              "account-currency",
                               "file-accounts-confirm",
                               "account",
                               "balance",

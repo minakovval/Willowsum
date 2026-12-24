@@ -48,6 +48,7 @@
 або залишки є, але не перевірені, а заголовок мовчить, рядки з комісією отримують `fee-basis-unknown`; інакше комісія
 поза сумою (#2270).
 
+Колонки чисел, які не можна прийняти за інші (IMP-02@PoC FR 9, #2290, #2303; `domain/column-guards.ts`): «₹» — INR; коли колонка з назвою суми не прочиталася більш як на 1/5 («฿ 450»), числа під іншою назвою не стають ні сумою, ні залишком (крім пари дебет і кредит (обидві колонки) та файла історії) — рядки лишаються `amount-unreadable`; цілі з 9 і більше цифр або під назвою з «No»/«Number»/«№» без слова залишку є залишком, лише коли суми іншої колонки його складають; числовий код валюти читається лише під назвою валюти, а без назви чи з невідомою — коли коди — щонайменше 4/5 заповнених клітинок і їх більше одного (або рядок у файлі один); відхилені так коди не стають грошима; «CAD$» називає CAD, і поруч із такою колонкою номер чека не є сумою.
 Колонка, обрана сумою, що нульова в більшості рядків, поступається єдиній колонці з назвою суми, яка має ненульову
 суму в кожному рядку, де перша не нуль («Intl.Amount» поруч з «Amount(in Rs)», #2327; `domain/zero-amount.ts`); колонка з самих
 нулів без слова залишку не є залишком; «Reward Points» — не враховується, якщо назва не називає суму, дебет чи кредит.
@@ -188,7 +189,7 @@ BUD-01@poc (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   чи питати майстру (категорія, підкатегорія чи позначка переказу). `StatementOptions.userColumns: "ignore"` —
   «імпортувати як виписку»: ці колонки мають роль «ігнорувати» і не читаються.
 - `historyGap(previous, next)` → `HistoryGap`; `readingFits(value, currency)`; `CHECK_KINDS`, `SIGN_BASES`,
-  `FLAG_SEVERITY`; типи `ControlCheck`, `StatementBounds`, `BatchFlag`, `Clarification`, `SignReview` та інші з `index.ts`.
+  `FLAG_SEVERITY`; `headerCurrencies`, `namesOperationCurrency`, `namesAccountAmount`, `mayHoldUnreadAmount` (валюта й сума з назви колонки, IMP-08@main-flows FR 7); типи `ControlCheck`, `StatementBounds`, `BatchFlag`, `Clarification`, `SignReview` та інші з `index.ts`.
   `ReadOptions` — файлові правила рецепта (рядки з 0); `StatementOptions` — рахунок (`currencies`, `multiCurrency`,
   `kind` з `ACCOUNT_KINDS` для ознак картки), символи валют рецепта, країна IBAN; `EVENT_LIMITS`. Результат містить клітинки файлу: не логувати й не аудитувати; `READ_LIMITS`, `TABLE_LIMITS`, `ANALYSIS_LIMITS`, `ROLES`,
   `DATE_ORDERS`.

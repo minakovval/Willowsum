@@ -94,6 +94,29 @@ export function namedCurrency(header: string): string | null {
   return headerCurrency(header) ?? (beforeSum ? code(lead[1]!) : null);
 }
 
+/** A fee's word right after a code: «EUR Fee»; «ALL fees» names none. */
+const FEE_WORDS: ReadonlySet<string> = new Set(
+  ["fee", "commission", "комісія", "комиссия", "prowizja", "comisión"].map((w) => normalizeHeaderCell(w)),
+);
+const HEADER_SYMBOLS = /[$€£¥₴₹]|(?<!\p{L})(?:zł|грн|kr)(?!\p{L})/giu;
+
+/**
+ * The codes a header lets its sums be in: its code, current or not («Сума (UAH)», «CAD$ Amount», «EUR Fee», «Сума
+ * (BGN)»), else those its symbols all allow («Сума (€)»; «Amount ($)» — every dollar). Null — it says nothing.
+ */
+export function headerCurrencies(header: string): readonly string[] | null {
+  const plain = header.replace(/([A-Z]{3})\$/g, "$1");
+  const lead = /\p{Ll}/u.test(plain) ? /^\s*([A-Z]{3})\s+(\p{L}+)/u.exec(plain) : null;
+  const fee = lead && FEE_WORDS.has(normalizeHeaderCell(lead[2]!)) ? code(lead[1]!) : null;
+  const named = namedCurrency(plain) ?? fee ?? headerUnknownCurrency(plain);
+  if (named !== null) return [named];
+  const marks = (header.match(HEADER_SYMBOLS) ?? []).flatMap((m) => {
+    const seen = recognizeCurrency(m);
+    return seen?.status === "code" ? [[seen.code]] : seen?.status === "ambiguous" ? [seen.candidates] : [];
+  });
+  return marks[0]?.filter((c) => marks.every((codes) => codes.includes(c))) ?? null;
+}
+
 export interface ConvertedColumn {
   readonly header: string | null;
   readonly cells: readonly string[];

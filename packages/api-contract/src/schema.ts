@@ -22752,6 +22752,14 @@ export interface operations {
                                 /** @constant */
                                 kind: "account";
                             } | {
+                                account: string;
+                                currency: string | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "account-currency";
+                                multiCurrency: boolean;
+                            } | {
                                 /** @enum {string} */
                                 choice: "update" | "keep";
                                 /** Format: uuid */
@@ -22946,6 +22954,14 @@ export interface operations {
                         /** @constant */
                         kind: "account";
                     } | {
+                        account: string;
+                        currency: string | null;
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "account-currency";
+                        multiCurrency: boolean;
+                    } | {
                         /** @enum {string} */
                         choice: "update" | "keep";
                         /** Format: uuid */
@@ -23058,6 +23074,14 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "account";
+                            } | {
+                                account: string;
+                                currency: string | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "account-currency";
+                                multiCurrency: boolean;
                             } | {
                                 /** @enum {string} */
                                 choice: "update" | "keep";
@@ -24455,7 +24479,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -24633,7 +24657,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;

@@ -32,9 +32,12 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * printed again inside the table is no value of a column (#2293). "8": a header with «:» over dated rows opens the
  * table, also when a second table follows it (#2293). "9": the sum debited in the account's currency is the amount,
  * not the purchase or a converted sum (#2336, #2341). "10": a column that is nearly always zero is not the amount
- * beside the one column of sums, and a balance chain over zero amounts is not checked (#2327).
+ * beside the one column of sums, and a balance chain over zero amounts is not checked (#2327). "11": «₹» is the Indian
+ * rupee; an amount column that did not read gives its place to no other numbers; identifiers are no balance (#2290); a
+ * numeric currency code is read only in a currency column, «CAD$» names the dollar (#2303). "12": the codes printed in
+ * a row's own amount and fee cells are kept with the row (IMP-08@main-flows FR 7).
  */
-export const PARSE_ENGINE_VERSION = "10";
+export const PARSE_ENGINE_VERSION = "12";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
