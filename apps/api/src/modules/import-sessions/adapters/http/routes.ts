@@ -109,12 +109,14 @@ import {
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
 import { formKey, JOIN_REASONS } from "../../application/account-join.ts";
+import { namedAccounts, proposalOfRow, type SpaceAccounts } from "../../application/account-proposals.ts";
+import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
-import { handOffNow, importSessionsServices } from "./services.ts";
+import { handOffNow, importSessionsServices, type ParseServices } from "./services.ts";
 import { opener } from "./opener.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 
@@ -1297,6 +1299,29 @@ export const accountRowSchema = z.object({
    */
   previousAccountId: z.uuid().nullable(),
   /**
+   * IMP-08@main-flows FR 7: the space's account this row is offered and why; `sure` false — a guess to check. Null —
+   * none, or two reasons speak for different accounts. Never a closed account or one in another currency.
+   */
+  proposed: z
+    .object({
+      accountId: z.uuid(),
+      sure: z.boolean(),
+      /**
+       * «earlier-import» — the same table's rows went there before; «number» — the account's number; «operations» —
+       * `matched` of `checked` sampled operations are already there; «balance» — the statement of `date` ends with this
+       * file's opening balance; «only-bank» — the bank's one fitting account.
+       */
+      reasons: z.array(
+        z.object({
+          kind: z.enum(PROPOSAL_KINDS).meta({ "x-extensible-enum": true }),
+          matched: z.number().int().optional(),
+          checked: z.number().int().optional(),
+          date: z.string().optional(),
+        }),
+      ),
+    })
+    .nullable(),
+  /**
    * IMP-08@main-flows FR 7: how `currency` was read — with it, `multiCurrency` and the column the reading came from.
    * «unknown» — nothing names a currency: the person says it. All absent — the row's file has no stored rows.
    */
@@ -1344,6 +1369,28 @@ const accountCountsSchema = z.object({
   awaitingConfirmation: z.number().int(),
 });
 
+/** IMP-08@main-flows FR 7: the space's accounts the rows may be offered, with the currencies of those named. */
+async function spaceAccounts(
+  parse: ParseServices | undefined,
+  householdId: string,
+  reviews: readonly FileReview[],
+): Promise<SpaceAccounts> {
+  const candidates = (await parse?.candidates?.candidates(householdId)) ?? [];
+  const currencies = new Map<string, readonly string[]>();
+  for (const id of namedAccounts(reviews, candidates)) {
+    const account = await parse!.accounts.postingAccount(householdId, id);
+    if (account?.status === "active")
+      currencies.set(
+        id,
+        account.subaccounts.map((s) => s.currency),
+      );
+  }
+  return { candidates, currencies };
+}
+
+const proposedField = (p: ReturnType<typeof proposalOfRow>) =>
+  p && { ...p, reasons: p.reasons.map((x) => ({ ...x })) };
+
 export const listImportAccountsRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -1362,7 +1409,7 @@ export const listImportAccountsRoute = defineRoute({
   handler: async ({ params }, ctx) => {
     owner(ctx);
     const open = opener(ctx);
-    const { r, readings } = await guarded(() =>
+    const { r, reviews, decisions, readings } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
@@ -1374,13 +1421,16 @@ export const listImportAccountsRoute = defineRoute({
         );
         const decisions = await tx.decisions(params.batchId);
         const r = accountRows(reviews, decisions, forms);
-        return { r, readings: await currencyReadings(tx, open, params.batchId, r, decisions) };
+        const readings = await currencyReadings(tx, open, params.batchId, r, decisions);
+        return { r, reviews, decisions, readings };
       }),
     );
     const wallets = await walletsOf(
       ctx,
       r.map((a) => a.accountId),
     );
+    const { parse } = importSessionsServices(ctx);
+    const space = await spaceAccounts(parse, ctx.principal.householdId, reviews);
     return {
       accounts: r.map((a) => ({
         ...a,
@@ -1397,6 +1447,7 @@ export const listImportAccountsRoute = defineRoute({
           gaps: a.joined.gaps.map((g) => ({ ...g })),
         },
         offer: a.offer && { fileIds: [...a.offer.fileIds], reasons: [...a.offer.reasons] },
+        proposed: proposedField(proposalOfRow(a, reviews, decisions, space)),
       })),
       counts: accountRowCounts(r),
     };

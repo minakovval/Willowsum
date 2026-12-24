@@ -77,6 +77,7 @@ export type {
 export {
   amountCandidates,
   blankEmptyMarks,
+  withCutSums,
   dataRowIndexes,
   dateSources,
   inferDateOrder,
