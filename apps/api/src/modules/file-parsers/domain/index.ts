@@ -93,7 +93,14 @@ export type { DateOrder, DecimalSeparator, ThousandsSeparator } from "./values.t
 export { amountMark, headerCurrency, ISO_NUMERIC, recognizeCurrency } from "./currency.ts";
 export type { CurrencyHints, CurrencyRecognition } from "./currency.ts";
 export { EVENT_LIMITS, isReadRow, readEvents } from "./events.ts";
-export type { EventFlag, EventLeg, StatementEvent, StatementEvents, StatementOptions } from "./events.ts";
+export type {
+  EventFiller,
+  EventFlag,
+  EventLeg,
+  StatementEvent,
+  StatementEvents,
+  StatementOptions,
+} from "./events.ts";
 export {
   ACCOUNT_BINDINGS,
   detectedMask,
