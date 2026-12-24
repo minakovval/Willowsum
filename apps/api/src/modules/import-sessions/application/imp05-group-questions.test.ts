@@ -192,3 +192,53 @@ describe("IMP-05@poc FR 7, IMP-05@main-flows FR 6: a group decision closes its o
     expect(written.map((r) => r.amount.amount.toString())).toEqual(["13.3", "13.3", "13.3"]);
   });
 });
+
+describe("IMP-05@poc FR 6, FR 7: the flip of a card's file and the rows it covers (security review of #2392)", () => {
+  // The balance chain holds the signs as printed: no row is unconfirmed, the file has the flag «знак картки».
+  const card = {
+    ...review,
+    checks: {
+      ...review.checks,
+      signs: { ...review.checks.signs, unconfirmed: [] },
+      flags: [{ code: "card-sign" }],
+    },
+  } as unknown as FileReview;
+  const lookCard = (decisions: readonly Decided[], events = ROWS.map(event), of = card) => {
+    const plan = readiness([of], decisions).files[0]!;
+    return { plan, states: reviewRows(events, analysis, of, decisions, plan).map((r) => r.state) };
+  };
+
+  it("IMP-05@poc FR 6, FR 7: «перевернути знак» for the file flips every row and leaves the amount questions", () => {
+    const v = lookCard([group("review", "flip-sign")]);
+    expect(v.plan.flipped).toEqual(ROWS);
+    expect(v.plan.system!.reading).toBe(3);
+    expect(v.states).toEqual(ROWS.map(() => "needs-clarification"));
+  });
+
+  it("IMP-05@poc FR 6, FR 7: «виключити» of the review group leaves out every row and no question of it", () => {
+    const v = lookCard([group("review", "exclude")]);
+    expect(v.plan.excluded).toEqual(ROWS);
+    expect(v.plan.system!.reading).toBe(0);
+    expect(v.states).toEqual(ROWS.map(() => "excluded"));
+  });
+
+  it("IMP-05@poc FR 7: a row waiting for its account and accepted by its amount group is not «потребує перегляду»", () => {
+    const wide = {
+      ...card,
+      accountId: null,
+      checks: {
+        ...card.checks,
+        flags: [],
+        accounts: { source: "wide", accounts: [{ key: "a0", name: "Рахунок", currency: "EUR" }] },
+      },
+    } as unknown as FileReview;
+    const events = ROWS.map((r) => ({ ...event(r), account: "a0" }));
+    expect(lookCard([], events, wide).states).toEqual(ROWS.map(() => "needs-clarification"));
+    expect(lookCard([fileReading], events, wide).states).toEqual(ROWS.map(() => "needs-review"));
+    const accepted = lookCard([group("clarify", "accept")], events, wide);
+    expect(accepted.states).not.toContain("needs-review");
+    expect(readiness([wide], [group("clarify", "accept")]).refusals.map((r) => r.code)).toContain(
+      "file-accounts",
+    );
+  });
+});

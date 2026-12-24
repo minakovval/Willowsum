@@ -88,3 +88,26 @@ describe("IMP-05@poc FR 7: the question is about the cell the amount is read fro
     ]);
   });
 });
+
+describe("IMP-05@poc FR 7: what an operation-read row proves (security review of #2391)", () => {
+  it("IMP-05@poc FR 7: «-950» of one operation-read row settles the mark of another one, never of a card amount", () => {
+    const p = parse([
+      HEAD,
+      "2026-03-10;A;-13.300;-13.300;EUR",
+      "2026-03-11;B;;-950;EUR",
+      "2026-03-12;C;;-8.400;EUR",
+    ]);
+    expect(questions(p)).toEqual([[2, "-13.300"]]);
+  });
+
+  it("IMP-05@poc FR 7: a debit beside an empty card amount is asked by its own cell, not by the operation's", () => {
+    const p = parse([
+      "Date;Description;Card amount;Debit;Credit;Original amount;Original currency",
+      "2026-03-10;A;-13.300;13.300;;-13.300;EUR",
+      "2026-03-11;B;;8.400;;-950;EUR",
+      "2026-03-12;C;5.200;;5.200;5.200;EUR",
+    ]);
+    expect(amounts(p)).toEqual(["-13300", "-8400", "5200"]);
+    expect(questions(p)).toContainEqual([3, "8.400"]);
+  });
+});
