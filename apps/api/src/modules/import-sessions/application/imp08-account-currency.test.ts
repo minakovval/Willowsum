@@ -10,9 +10,11 @@ import {
   existingAccountOf,
   reviewUnderChoice,
 } from "./account-currency.ts";
+import { currencyReadings } from "./account-currency-service.ts";
+import type { AccountRow } from "./account-rows.ts";
 import { fileRows } from "./apply.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
-import type { SealedParse } from "./parse.ts";
+import type { ParseTx, SealedParse } from "./parse.ts";
 
 /** IMP-08@main-flows FR 7: the pure rule every reader of a file takes its rows through. Invented rows. */
 const event = (over: Record<string, unknown> = {}): StatementEvent =>
@@ -206,6 +208,37 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
   });
 });
 
+describe("IMP-08@main-flows FR 7: the work of reading the currencies of a batch", () => {
+  it("IMP-08@main-flows AC44: the rows of one file at a time are loaded and opened, each file once", async () => {
+    const ids = ["f1", "f2", "f3"];
+    const stored = { v: 1, analysis: PLAIN, events: { events: [event(), event({ account: "a1" })] } };
+    const steps: string[] = [];
+    const tx = {
+      parses: (_: string, rowsOf?: string) => {
+        steps.push(`load ${rowsOf}`);
+        return Promise.resolve(
+          ids.map((id) => ({
+            batchFileId: id,
+            parseId: id,
+            state: "parsed",
+            rowsSealed: rowsOf === "all" || rowsOf === id ? new Uint8Array(1) : null,
+          })),
+        );
+      },
+    } as unknown as ParseTx;
+    const open = () => {
+      steps.push("open");
+      return Promise.resolve(new TextEncoder().encode(JSON.stringify(stored)));
+    };
+    const rows = ids.flatMap((fileId) =>
+      [null, "a1"].map((key) => ({ parts: [{ fileId, key }], accountId: null, currency: "EUR" })),
+    ) as unknown as AccountRow[];
+    const readings = await currencyReadings(tx, open, "b", rows, []);
+    expect(steps).toEqual(ids.flatMap((id) => [`load ${id}`, "open"]));
+    expect(rows.map((r) => readings.get(r)?.currency)).toEqual(rows.map(() => "EUR"));
+  });
+});
+
 /** IMP-08@main-flows FR 7, AC47: whole files read by the real engine, the choice is UAH. Invented rows. */
 const readFile = async (headers: string, row: string) => {
   const lines = [`Date;Description;${headers}`, `17.03.2026;Kawa Test;${row}`, `18.03.2026;Pub Test;${row}`];
@@ -313,4 +346,38 @@ describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () =
   ])("IMP-08@main-flows AC47: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
     expect(await readFile(headers, row)).toEqual({ amount: "-2236.80", currency: "UAH" });
   });
+});
+
+describe("IMP-08@main-flows FR 7: the ground of the reading on whole files", () => {
+  it.each([
+    ["the amount cells print «€»", "Дата;Сума;Опис", "-5,00 €", "column", "Сума"],
+    ["the amount cells print the code", "Дата;Сума;Опис", "-5.00 EUR", "column", "Сума"],
+    ["the currency column is empty", "Дата;Сума;Валюта;Опис", "-5.00 EUR;", "column", "Сума"],
+    ["the currency column says it", "Дата;Сума;Валюта;Опис", "-5.00;EUR", "column", "Валюта"],
+    [
+      "only the balance's header names it",
+      "Дата;Сума;Залишок (EUR);Опис",
+      "-5.00;95.00",
+      "header",
+      "Залишок (EUR)",
+    ],
+    ["the debit's header names it", "Дата;Дебет (EUR);Кредит (EUR);Опис", "5.00;", "header", "Дебет (EUR)"],
+    ["the amount's header names it", "Дата;Сума (EUR);Опис", "-5.00", "header", "Сума (EUR)"],
+  ])(
+    "IMP-08@main-flows AC44: %s — the ground names the column that says so",
+    async (_, header, cells, currencyBasis, currencyBasisColumn) => {
+      const lines = [header, `17.03.2026;${cells};Kawa Test`, `18.03.2026;${cells};Pub Test`];
+      const p = await isolatedStatementParser().parse(
+        new TextEncoder().encode(lines.join("\n") + "\n"),
+        {},
+        {},
+      );
+      expect(currencyReadingOf(p, "own", null, null)).toEqual({
+        currency: "EUR",
+        multiCurrency: false,
+        currencyBasis,
+        currencyBasisColumn,
+      });
+    },
+  );
 });

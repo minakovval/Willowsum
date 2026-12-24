@@ -698,9 +698,9 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     const space = await newSpace();
     const other = text([CARD, "17.05.2026;Кава;-1.00;EUR", "18.05.2026;Сир;-2.00;EUR"]);
     const broken = statement(["05.02.2026;-1.00;EUR;78.90;Хліб", "06.02.2026;-1.00;EUR;70.00;Сир"]);
-    const checkOf = async (batchId: string, fileId: string) => {
+    const checkOf = async (batchId: string, fileId: string, currency = "EUR") => {
       const url = `/v1/import/batches/${batchId}/account-currency/preview`;
-      const body = { fileId, account: "own", currency: "EUR", multiCurrency: false };
+      const body = { fileId, account: "own", currency, multiCurrency: false };
       const res = await call(space, "POST", url, body);
       expect(res.statusCode, res.body).toBe(200);
       return res.json().balanceCheck as string;
@@ -716,6 +716,9 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
       expect(await checkOf(batchId, head)).toBe(expected);
       // The step asks for every file of the row: the file put into the first one tells its own balance.
       expect(await checkOf(batchId, next)).toBe(expected);
+      // Every row would become a question: no file's balance agrees with that choice.
+      expect(await checkOf(batchId, head, "UAH")).toBe("differs");
+      expect(await checkOf(batchId, next, "UAH")).toBe("differs");
     }
   });
 
@@ -748,6 +751,81 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
       [4, 0, "matches"],
       [0, 0, "matches"],
     ]);
+  });
+
+  // One upload for every file: the test app limits uploads.
+  it("IMP-08@main-flows AC46: the preview's balance and counts say what «Перевірка» then shows, file by file", async () => {
+    const space = await newSpace();
+    const made = await call(space, "POST", "/v1/accounts", {
+      kind: "current",
+      name: "Наявний",
+      balanceDate: "2026-01-01",
+      balance: { amount: "0", currency: "EUR" },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const silent = ["Дата;Сума;Залишок;Опис", "17.03.2026;-5.00;95.00;Кава", "18.03.2026;-7.50;87.50;Сир"];
+    const { batchId, fileIds } = await parsed(space, [
+      text(["Дата;Сума;Залишок;Опис", "17.03.2026;-5,00 €;95,00;Кава", "18.03.2026;-7,50 €;87,50;Сир"]),
+      text(silent),
+      text([...silent, "19.03.2026;-1.00;86.50;Чай"]),
+      text([
+        "Дата;Сума;Валюта;Статус;Опис",
+        "17.03.2026;-5.00;EUR;Невдала;Кава",
+        "18.03.2026;-7.50;EUR;Виконано;Сир",
+        "19.03.2026;-1.50;EUR;Виконано;Чай",
+      ]),
+      text([
+        "Дата;Рахунок;Опис;Сума;Валюта;Залишок",
+        "17.03.2026;Моно;Кава;-5.00;EUR;95.00",
+        "17.03.2026;Готівка;Хліб;-1.00;EUR;49.00",
+        "18.03.2026;Моно;Сир;-7.50;EUR;87.50",
+        "18.03.2026;Готівка;Сік;-2.00;EUR;47.00",
+      ]),
+    ]);
+    const [marked, bare, existing, refused, two] = fileIds as [string, string, string, string, string];
+    const saved = await decide(space, batchId, [
+      own(existing, { action: "existing", accountId: made.json().id }),
+      own(two, { account: "a0", action: "create", name: "Один", currency: "EUR" }),
+      own(two, { account: "a1", action: "merge", into: "a0" }),
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const choice = (fileId: string, currency: string | null, account = "own") => ({
+      fileId,
+      account,
+      currency,
+      multiCurrency: currency === null,
+    });
+    const answers: unknown[] = [];
+    for (const body of [
+      choice(marked, "UAH"),
+      choice(bare, "UAH"),
+      choice(bare, null),
+      choice(existing, "EUR"),
+      choice(refused, "UAH"),
+      choice(two, "EUR", "a0"),
+      choice(two, "UAH", "a0"),
+    ]) {
+      const res = await call(space, "POST", `/v1/import/batches/${batchId}/account-currency/preview`, body);
+      expect(res.statusCode, res.body).toBe(200);
+      const { rowsChanged, rowsToAsk, examples, balanceCheck } = res.json();
+      answers.push([rowsChanged, rowsToAsk, examples.length, balanceCheck]);
+    }
+    expect(answers).toEqual([
+      [2, 2, 2, "differs"],
+      [2, 0, 0, "matches"],
+      [0, 2, 0, "differs"],
+      [0, 0, 0, "matches"],
+      // The operation the bank refused neither changes nor asks.
+      [2, 2, 2, "unknown"],
+      // Accounts put together are each checked against their own balance.
+      [0, 0, 0, "matches"],
+      [4, 4, 3, "differs"],
+    ]);
+    const chosen = await decide(space, batchId, [{ kind: "account-currency", ...choice(refused, "UAH") }]);
+    expect(chosen.statusCode, chosen.body).toBe(200);
+    const rows = await call(space, "GET", `/v1/import/batches/${batchId}/files/${refused}/review/rows`);
+    const asked = (rows.json().items as { state: string }[]).filter((r) => r.state === "error");
+    expect(asked).toHaveLength(2);
   });
 
   it("IMP-08@main-flows FR 7, FR 21: a file asked again after its target is removed is read under its own stored choice", async () => {

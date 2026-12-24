@@ -603,6 +603,50 @@ describe("IMP-08@main-flows FR 7: the currency of an account as the person chose
     expect((await decide(up, [choose(up.fileId, null)])).statusCode).toBe(422);
     expect(await storedDecisions(up)).toEqual([]);
   });
+
+  // Digits made at run time: an invented IBAN and a test card number.
+  const NUMBERS = [
+    ["UA", "21", "3223130000026007233566001"].join(""),
+    ["4111", ...Array.from({ length: 3 }, () => "1111")].join(" "),
+  ];
+  it.each([
+    ["the currency column", (n: string) => [`Дата;Сума;Валюта ${n};Опис`, "17.03.2026;-5.00;EUR;Kawa Test"]],
+    ["the amount column", (n: string) => [`Дата;Сума (EUR) ${n};Опис`, "17.03.2026;-5.00;Kawa Test"]],
+  ])(
+    "IMP-08@main-flows AC44: an account or card number in the header of %s is answered with its last 4 only",
+    async (_, lines) => {
+      const up = await uploaded(lines(NUMBERS.join(" / ")));
+      const list = await call(up.space, "GET", `/v1/import/batches/${up.batchId}/accounts`);
+      const change = await preview(up, { currency: "UAH" });
+      expect([list.statusCode, change.statusCode]).toEqual([200, 200]);
+      const shown = [
+        list.json().accounts[0].currencyBasisColumn,
+        change.json().previous.currencyBasisColumn,
+      ] as string[];
+      for (const number of NUMBERS) {
+        const digits = number.replace(/\D/g, "");
+        for (const column of shown) {
+          expect(column).toContain(digits.slice(-4));
+          expect(column.replace(/\D/g, "")).not.toContain(digits.slice(0, -4));
+        }
+        for (const body of [list.body, change.body]) expect(body).not.toContain(number);
+      }
+    },
+  );
+
+  it("IMP-08@main-flows AC46: a currency the apply refuses on the rows' dates is counted as questions, as «Перевірка» then shows", async () => {
+    const up = await uploaded([
+      CARD_HEADER,
+      "17.03.2026;Kawa Test;-210.00;EUR",
+      "18.03.2026;Pub Test;-320.00;EUR",
+    ]);
+    const told = (await preview(up, { currency: "HRK" })).json();
+    expect(told).toMatchObject({ rowsChanged: 2, rowsToAsk: 2 });
+    expect(told.examples.map((x: { after: unknown }) => x.after)).toEqual([null, null]);
+    const saved = await decide(up, [choose(up.fileId, "HRK"), createOwn(up.fileId, "HRK")]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await reviewRows(up)).map((r) => r.state)).toEqual(["error", "error"]);
+  });
 });
 
 describe("IMP-08@main-flows FR 7: the chosen currency survives a file read again", () => {

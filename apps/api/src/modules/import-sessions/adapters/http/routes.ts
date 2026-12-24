@@ -44,7 +44,7 @@ import {
   accountRows,
   CURRENCY_BASES,
   currencyFieldsOf,
-  currencySources,
+  currencyReadings,
   existingAccountOf,
   ApplyUnsupported,
   BALANCE_CHOICES,
@@ -1362,7 +1362,7 @@ export const listImportAccountsRoute = defineRoute({
   handler: async ({ params }, ctx) => {
     owner(ctx);
     const open = opener(ctx);
-    const { r, sources, decisions } = await guarded(() =>
+    const { r, readings } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
@@ -1374,8 +1374,7 @@ export const listImportAccountsRoute = defineRoute({
         );
         const decisions = await tx.decisions(params.batchId);
         const r = accountRows(reviews, decisions, forms);
-        const files = r.map((a) => a.parts[0]!.fileId);
-        return { r, decisions, sources: await currencySources(tx, open, params.batchId, files) };
+        return { r, readings: await currencyReadings(tx, open, params.batchId, r, decisions) };
       }),
     );
     const wallets = await walletsOf(
@@ -1385,7 +1384,7 @@ export const listImportAccountsRoute = defineRoute({
     return {
       accounts: r.map((a) => ({
         ...a,
-        ...currencyFieldsOf(a, sources, decisions, wallets),
+        ...currencyFieldsOf(a, readings, wallets),
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),

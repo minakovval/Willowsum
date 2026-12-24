@@ -1,15 +1,16 @@
-import { maskNumbers } from "../domain/index.ts";
 import { Decimal } from "@willowsum/domain-kernel";
-import { cellText, type StatementEvent } from "../../file-parsers/index.ts";
-import { accountBalanceOf } from "./account-balances.ts";
+import type { StatementEvent } from "../../file-parsers/index.ts";
+import { accountBalanceOf, type AccountBalanceStatus } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import {
   accountKeyOf,
   currencyReadingOf,
   eventsInAccountCurrency,
   existingAccountOf,
+  heldReading,
   reviewUnderChoice,
   sameAsAccount,
+  shownText,
   decisionAt,
   targetOf,
   type CurrencyChoice,
@@ -17,7 +18,7 @@ import {
   NOT_READ,
 } from "./account-currency.ts";
 import type { AccountRow } from "./account-rows.ts";
-import { lentCurrency } from "./apply.ts";
+import { isCurrencyWritable, lentCurrency } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
@@ -30,20 +31,17 @@ import { checkDecision, DecisionRefused, type Decided, type DecisionInput } from
 type Open = (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>;
 type Wallets = ReadonlyMap<string, readonly string[]>;
 
-/** Each file's stored rows as the parse read them; a file with none is left out. */
-export async function currencySources(
+/** One file's stored rows as the parse read them; null — it has none. One file a call: up to 256 MiB each. */
+async function currencySource(
   tx: ParseTx,
   open: Open,
   batchId: string,
-  fileIds: readonly string[],
-): Promise<ReadonlyMap<string, SealedParse>> {
-  const out = new Map<string, SealedParse>();
-  for (const p of await tx.parses(batchId, "all")) {
-    if (!fileIds.includes(p.batchFileId) || p.state !== "parsed" || !p.rowsSealed) continue;
-    const plain = await open(parsePurpose(p.batchFileId, p.parseId), p.rowsSealed);
-    out.set(p.batchFileId, JSON.parse(new TextDecoder().decode(plain)) as SealedParse);
-  }
-  return out;
+  fileId: string,
+): Promise<SealedParse | null> {
+  const p = (await tx.parses(batchId, fileId)).find((x) => x.batchFileId === fileId);
+  if (p?.state !== "parsed" || !p.rowsSealed) return null;
+  const plain = await open(parsePurpose(p.batchFileId, p.parseId), p.rowsSealed);
+  return JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
 }
 
 const choiceAt = (decisions: readonly Decided[], fileId: string, key: string): CurrencyChoice | null => {
@@ -51,19 +49,41 @@ const choiceAt = (decisions: readonly Decided[], fileId: string, key: string): C
   return d?.kind === "account-currency" ? { currency: d.currency, multiCurrency: d.multiCurrency } : null;
 };
 
-/** The reading fields of one row of the step, by its first file; `{}` — the file's operations have no currency at all. */
+/**
+ * How the file itself (or the person's choice) reads the currency of each row of the step, by the row's first file; a row
+ * whose file has no stored rows is left out. The files are opened one after another and never kept: a batch holds up to
+ * 50 of them, and only the readings stay in memory.
+ */
+export async function currencyReadings(
+  tx: ParseTx,
+  open: Open,
+  batchId: string,
+  rows: readonly AccountRow[],
+  decisions: readonly Decided[],
+): Promise<ReadonlyMap<AccountRow, CurrencyReading | null>> {
+  const out = new Map<AccountRow, CurrencyReading | null>();
+  for (const fileId of new Set(rows.map((r) => r.parts[0]!.fileId))) {
+    const sealed = await currencySource(tx, open, batchId, fileId);
+    if (!sealed) continue;
+    for (const row of rows) {
+      if (row.parts[0]!.fileId !== fileId) continue;
+      const key = row.parts[0]!.key ?? OWN_ACCOUNT;
+      out.set(row, currencyReadingOf(sealed, key, choiceAt(decisions, fileId, key), null));
+    }
+  }
+  return out;
+}
+
+/** The reading fields of one row of the step; `{}` — the file's operations have no currency at all. */
 export function currencyFieldsOf(
   row: AccountRow,
-  sources: ReadonlyMap<string, SealedParse>,
-  decisions: readonly Decided[],
+  readings: ReadonlyMap<AccountRow, CurrencyReading | null>,
   wallets: Wallets,
 ): Partial<CurrencyReading> {
-  const { fileId, key: listed } = row.parts[0]!;
-  const sealed = sources.get(fileId);
-  if (!sealed) return {};
-  const key = listed ?? OWN_ACCOUNT;
+  const read = readings.get(row);
+  if (read === undefined) return {};
   const held = row.accountId === null ? undefined : wallets.get(row.accountId.toLowerCase());
-  const reading = currencyReadingOf(sealed, key, choiceAt(decisions, fileId, key), held ?? null);
+  const reading = held ? heldReading(held) : read;
   if (!reading) return {};
   // The file names its currency outside the rows (a statement's header).
   return reading.currencyBasis === "unknown" && row.currency !== null
@@ -72,13 +92,6 @@ export function currencyFieldsOf(
 }
 
 export const CURRENCY_PREVIEW_EXAMPLES = 3;
-const DESCRIPTION_CHARS = 200;
-
-function described(raw: string | null): string {
-  const clean = cellText(raw ?? "", Number.MAX_SAFE_INTEGER);
-  const text = maskNumbers(clean) ?? clean;
-  return text.length > DESCRIPTION_CHARS ? `${text.slice(0, DESCRIPTION_CHARS)}…` : text;
-}
 
 const money = (amount: string, currency: string) => ({ amount, currency });
 type Money = ReturnType<typeof money>;
@@ -86,6 +99,39 @@ type Money = ReturnType<typeof money>;
 type CurrencyExample = Record<"date" | "description", string> &
   Record<"before", Money> &
   Record<"after" | "purchase", Money | null>;
+
+/** The currency a row is written in, the file's account being in `account`; null — the row is a question. */
+const currencyUnder =
+  (account: string | null) =>
+  (e: StatementEvent): string | null => {
+    const currency = e.legs[0]?.currency ?? e.currency ?? lentCurrency(e, account);
+    // A currency the apply would refuse is a question on «Перевірка», so it is one here.
+    const refused = currency !== null && e.date !== null && !isCurrencyWritable(e, e.date, currency, account);
+    return refused ? null : currency;
+  };
+
+/**
+ * The printed balances against the rows as the choice reads them, each account of the file on its own (accounts put
+ * together keep their own balances). When every row became a question, a chain that holds between them proves nothing
+ * for the choice: the balance does not agree with it.
+ */
+function balancesOf(
+  rows: readonly StatementEvent[],
+  currencyOf: (e: StatementEvent) => string | null,
+): readonly AccountBalanceStatus[] {
+  const byAccount = new Map<string, StatementEvent[]>();
+  for (const e of rows) {
+    const own = byAccount.get(accountKeyOf(e));
+    if (own) own.push(e);
+    else byAccount.set(accountKeyOf(e), [e]);
+  }
+  if (byAccount.size === 0) return ["not-checked"];
+  return [...byAccount].map(([key, own]) => {
+    const { status } = accountBalanceOf(key, own);
+    const ops = own.filter((e) => e.bankStatus !== "failed" && e.legs.length > 0);
+    return status === "verified" && ops.every((e) => currencyOf(e) === null) ? "mismatch" : status;
+  });
+}
 
 /** What the choice would change; the space account's wallets come from `walletsOf` (it wins: another is refused). */
 export async function previewAccountCurrency(
@@ -107,9 +153,7 @@ export async function previewAccountCurrency(
   const files = reviews.filter(
     (r) => r === review || targetOf(now, r.batchFileId, OWN_ACCOUNT).fileId === input.fileId,
   );
-  const ids = files.map((r) => r.batchFileId);
-  const sources = await currencySources(tx, open, batchId, ids);
-  const sealed = sources.get(input.fileId);
+  const sealed = await currencySource(tx, open, batchId, input.fileId);
   if (!sealed) throw new BatchStateErrorFor(batch.state);
   const chosen = checkDecision(input, new Map(reviews.map((r) => [r.batchFileId, r])), 0);
   if (chosen.kind !== "account-currency") throw new Error("a currency choice expected");
@@ -127,9 +171,9 @@ export async function previewAccountCurrency(
   let rowsChanged = 0;
   let rowsToAsk = 0;
   const examples: CurrencyExample[] = [];
-  const balances: string[] = [];
+  const balances: AccountBalanceStatus[] = [];
   for (const file of files) {
-    const source = sources.get(file.batchFileId);
+    const source = file === review ? sealed : await currencySource(tx, open, batchId, file.batchFileId);
     if (!source) continue;
     const raw = source.events.events;
     const reading = (under: readonly Decided[]) => ({
@@ -138,17 +182,17 @@ export async function previewAccountCurrency(
     });
     const was = reading(decisions);
     const will = reading(next);
-    const currencyIn = (side: typeof was, i: number): string | null => {
-      const e = side.events[i]!;
-      return e.legs[0]?.currency ?? e.currency ?? lentCurrency(e, side.review.accountCurrency);
-    };
+    const currencyWas = currencyUnder(was.review.accountCurrency);
+    const currencyWill = currencyUnder(will.review.accountCurrency);
     const mine: StatementEvent[] = [];
     raw.forEach((e, i) => {
       const to = targetOf(now, file.batchFileId, accountKeyOf(e));
       if (to.fileId !== input.fileId || to.key !== key) return;
+      // An operation the bank refused is never written: it neither changes nor becomes a question.
+      if (e.bankStatus === "failed") return;
       mine.push(will.events[i]!);
-      const before = currencyIn(was, i);
-      const after = currencyIn(will, i);
+      const before = currencyWas(was.events[i]!);
+      const after = currencyWill(will.events[i]!);
       if (after === null) rowsToAsk += 1;
       if (before === after) return;
       rowsChanged += 1;
@@ -156,13 +200,13 @@ export async function previewAccountCurrency(
       if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || before === null || !amount || !e.date) return;
       examples.push({
         date: e.date,
-        description: described(e.description),
+        description: shownText(e.description ?? ""),
         before: money(new Decimal(amount).toFixed(), before),
         after: after === null ? null : money(new Decimal(amount).toFixed(), after),
         purchase: e.original?.currency ? money(e.original.amount, e.original.currency) : null,
       });
     });
-    balances.push(accountBalanceOf(key, mine).status);
+    balances.push(...balancesOf(mine, currencyWill));
   }
   // FR 21: the rows of a file put into another are counted with that one's; here only its own printed balance is told,
   // read as the choice made there would read it: the step asks for every file of a row and joins the answers.
@@ -175,7 +219,8 @@ export async function previewAccountCurrency(
       { slot: there, fileId: into.fileId, decision, decidedBy: "", decidedAt: new Date(0) },
     ];
     const rows = eventsInAccountCurrency(sealed.events.events, review, under, sealed.analysis);
-    balances.splice(0, balances.length, accountBalanceOf(key, rows).status);
+    const { accountCurrency } = reviewUnderChoice(review, under);
+    balances.splice(0, balances.length, ...balancesOf(rows, currencyUnder(accountCurrency)));
   }
   const earlier = choiceAt(decisions, input.fileId, key);
   return {

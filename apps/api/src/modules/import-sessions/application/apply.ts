@@ -400,6 +400,22 @@ export function lentCurrency(
   return e.currencyNamed === undefined || e.currencyNamed === accountCurrency ? accountCurrency : null;
 }
 
+/**
+ * The row's currency can be written into the account: a known code, accepted on the row's date (owner decision
+ * 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01), and never the operation's currency in an account of
+ * another one. One rule for the apply, «Перевірка» and the preview of a currency choice.
+ */
+export function isCurrencyWritable(
+  e: Pick<StatementEvent, "currencyOfOperation">,
+  date: string,
+  currency: string,
+  accountCurrency: string | null,
+): boolean {
+  if (e.currencyOfOperation === true && accountCurrency !== null && currency !== accountCurrency)
+    return false;
+  return isCurrencyCode(currency) && isCurrencyAcceptedOn(currency, date);
+}
+
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
 export function fileRows(
   events: readonly StatementEvent[],
@@ -467,19 +483,7 @@ export function fileRows(
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
     }
-    // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
-    // A row in its operation's currency, the account's not being known, is written only into an account of that
-    // currency: it never makes a wallet of another one.
-    const foreign =
-      e.currencyOfOperation === true &&
-      review.accountCurrency !== null &&
-      currency !== review.accountCurrency;
-    if (
-      foreign ||
-      currency === null ||
-      !isCurrencyCode(currency) ||
-      !isCurrencyAcceptedOn(currency, e.date)
-    ) {
+    if (currency === null || !isCurrencyWritable(e, e.date, currency, review.accountCurrency)) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }
