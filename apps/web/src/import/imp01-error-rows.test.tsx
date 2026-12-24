@@ -21,6 +21,7 @@ interface ErrorRow {
   row: number;
   issue: string | null;
   issueDetail?: string | null;
+  unread?: string | null;
   flags?: string[];
   account?: string | null;
   fileRow?: number | null;
@@ -46,6 +47,7 @@ function open(rows: readonly ErrorRow[], { accountId = ACCOUNT }: { accountId?: 
   };
   const reviewRow = (r: ErrorRow, state: string) => ({
     issueDetail: null,
+    unread: null,
     flags: [],
     account: null,
     fileRow: null,
@@ -114,9 +116,9 @@ function open(rows: readonly ErrorRow[], { accountId = ACCOUNT }: { accountId?: 
         page(
           rows.map((r) => ({
             row: r.row,
-            date: r.issueDetail === "no-date" ? null : "2025-03-07",
+            date: r.unread === "no-date" ? null : "2025-03-07",
             currency: "EUR",
-            legs: r.issueDetail === "no-amount" ? [] : [{ amount: `-${r.row}.50`, currency: "EUR" }],
+            legs: r.unread === "no-amount" ? [] : [{ amount: `-${r.row}.50`, currency: "EUR" }],
             counterparty: `Вигадана крамниця ${r.row}`,
             description: null,
           })),
@@ -176,7 +178,7 @@ describe("IMP-01@poc FR 11: the true reason", () => {
       fee(3),
       { row: 4, issue: "fee", flags: ["fee-unreadable"] },
       { row: 5, issue: "currency", flags: ["currency-missing"] },
-      { row: 6, issue: "unreadable", issueDetail: "no-amount" },
+      { row: 6, issue: "unreadable", unread: "no-amount" },
     ]);
     expect(await title()).toBe("5 рядків не можна імпортувати");
     const items = [...document.querySelectorAll(".imp-q-reasons li")].map((li) =>
@@ -222,8 +224,8 @@ describe("IMP-01@poc FR 11: all the rows of the question", () => {
 
   it("IMP-01@poc FR 11: a value that did not read is «—», the number is the file's row", async () => {
     open([
-      { row: 2, issue: "unreadable", issueDetail: "no-amount", fileRow: 41 },
-      { row: 3, issue: "unreadable", issueDetail: "no-date" },
+      { row: 2, issue: "unreadable", unread: "no-amount", fileRow: 41 },
+      { row: 3, issue: "unreadable", unread: "no-date" },
     ]);
     expect(await screen.findByText("Вигадана крамниця 2")).toBeTruthy();
     const cells = (i: number) =>

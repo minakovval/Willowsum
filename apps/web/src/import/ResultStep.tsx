@@ -30,17 +30,14 @@ import "./import.css";
 const ISSUE = {
   unreadable: "importReview.issue.unreadable",
   // What an unreadable row misses (the server names it instead of «unreadable»).
-  "no-date": "importReview.issue.unreadable",
-  "no-amount": "importReview.issue.unreadable",
-  "no-date-amount": "importReview.issue.unreadable",
+  "no-date": "importReview.issue.no-date",
+  "no-amount": "importReview.issue.no-amount",
+  "no-date-amount": "importReview.issue.no-date-amount",
   currency: "importReview.issue.currency",
   "too-precise": "importReview.issue.too-precise",
   fee: "importReview.issue.fee",
   account: "importReview.issue.account",
   text: "importReview.issue.text",
-  "no-date": "importReview.issue.no-date",
-  "no-amount": "importReview.issue.no-amount",
-  "no-date-amount": "importReview.issue.no-date-amount",
 } as const satisfies Record<string, MessageKey>;
 
 /** The text of each reason the server does not apply the batch; `accounts` is settled on «Рахунки», the rest on «Перевірка». */

@@ -205,6 +205,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         reading: null,
         issue: null,
         issueDetail: null,
+        unread: null,
         bankStatus: null,
         ...extra,
       });
@@ -225,9 +226,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
               }),
             )
           : f === "error"
-            ? errors.map((n) =>
-                mk(n, { state: "error", issue: "unreadable", issueDetail: m.errorDetail ?? null }),
-              )
+            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable", unread: m.errorDetail ?? null }))
             : f === "sign-unconfirmed" && m.signRows
               ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
               : [];

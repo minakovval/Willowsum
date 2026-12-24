@@ -75,14 +75,11 @@ export type ErrorReason =
   | "text"
   | "unknown";
 
-export function reasonOf(row: Pick<ReviewRow, "issue" | "issueDetail" | "flags">): ErrorReason {
+export function reasonOf(row: Pick<ReviewRow, "issue" | "issueDetail" | "unread" | "flags">): ErrorReason {
   const detail: string | null = row.issueDetail;
   switch (row.issue as string | null) {
     case "unreadable":
-      if (detail === null) return "unreadable";
-      return detail === "no-date" || detail === "no-amount" || detail === "no-date-amount"
-        ? detail
-        : "unknown";
+      return row.unread ?? (detail === null ? "unreadable" : "unknown");
     case "currency":
       // A currency that is there but does not suit the account is not «немає валюти».
       return row.flags.includes("currency-missing") ? "currency" : "currency-unfit";
