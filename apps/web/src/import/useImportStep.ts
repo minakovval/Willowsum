@@ -66,6 +66,8 @@ export function useImportStep(
   const batchId = useRef<string | null>(null);
   const alive = useRef(true);
   const polling = useRef(0);
+  /** The uploads and reopenings whose parse request is still on its way. */
+  const starting = useRef(0);
   const keys = useRef(0);
   /** The ids of the batch's rows the step holds: what an upload added is told from them. */
   const known = useRef<ReadonlySet<string>>(new Set());
@@ -106,7 +108,10 @@ export function useImportStep(
     setAccountsRound((n) => n + 1);
   }, []);
 
-  /** Reads the parse until no file is pending. */
+  /**
+   * Reads the parse until no file is pending. A never-read file with no request on its way (the request failed) is not
+   * waited for: nothing would read it, so the step shows its error and its retry asks again.
+   */
   const poll = useCallback(
     async (id: string) => {
       const mine = ++polling.current;
@@ -118,9 +123,10 @@ export function useImportStep(
           setRefreshFailed(true);
           return;
         }
-        setRefreshFailed(false);
+        const stuck = starting.current === 0 ? p.data.files.filter(neverRead).length : 0;
+        setRefreshFailed(stuck > 0);
         setParse(new Map(p.data.files.map((f) => [f.fileId, f])));
-        if (p.data.progress.pending === 0) break;
+        if (p.data.progress.pending === stuck) break;
         await sleep(POLLING.ms);
         if (!current()) return;
       }
@@ -128,7 +134,10 @@ export function useImportStep(
     [api],
   );
 
-  /** A batch opened by its address (or a retry): its files, then the parse — started when nobody started it. */
+  /**
+   * A batch opened by its address (or a retry): its files, then the parse — started for the files nobody started it
+   * for: all of an «uploaded» batch, else the accepted ones of a draft that were never read (IMP-01@main-flows FR 11).
+   */
   const resume = useCallback(
     async (id: string) => {
       const b = await loadBatch(api, id);
@@ -142,12 +151,26 @@ export function useImportStep(
       setBatch({ kind: "ready" });
       const accepted = b.data.fileList.filter((f) => f.status === "accepted");
       if (accepted.length === 0) return;
-      if (b.data.state === "uploaded") {
+      let wanted: readonly string[] = [];
+      if (b.data.state === "uploaded") wanted = accepted.map((f) => f.id);
+      else if (READ_DRAFT.has(b.data.state)) {
+        const p = await loadParse(api, id);
+        if (!alive.current || batchId.current !== id) return;
+        if (!p.ok) {
+          setRefreshFailed(true);
+          return;
+        }
+        setParse(new Map(p.data.files.map((f) => [f.fileId, f])));
+        wanted = p.data.files.filter(neverRead).map((f) => f.fileId);
+      }
+      if (wanted.length > 0) {
+        starting.current++;
         const s = await startParse(
           api,
           id,
-          accepted.map((f) => parseFor(f.id, preset.current)),
+          wanted.map((fileId) => parseFor(fileId, preset.current)),
         );
+        starting.current--;
         if (!alive.current || batchId.current !== id) return;
         if (!s.ok) {
           setRefreshFailed(true);
@@ -173,8 +196,9 @@ export function useImportStep(
     void resume(id);
   }, [resume]);
 
-  const send = useCallback(
-    async (sending: readonly Local[]) => {
+  /** Uploads the files and asks for their parse; the batch to read the parse of, or `null`. */
+  const deliver = useCallback(
+    async (sending: readonly Local[]): Promise<string | null> => {
       const sent = new Set(sending.map((l) => l.key));
       const mark = (phase: "network" | "rejected", code: string | null) =>
         setLocals((all) => all.map((l) => (sent.has(l.key) ? { ...l, phase, code, message: null } : l)));
@@ -182,16 +206,16 @@ export function useImportStep(
       let id = batchId.current;
       if (!id) {
         const c = await createBatch(api);
-        if (!alive.current) return;
+        if (!alive.current) return null;
         if (!c.ok && c.kind === "problem" && c.problem.code === "IMPORT_DRAFT_EXISTS") {
           // IMP-01@main-flows FR 9: the space has a draft — the same file again opens it (its 30 days start again),
           // and so does any other file: there is one draft per space and it is the user's own.
           const hashes = await Promise.all(sending.flatMap((l) => (l.file ? [sha256Hex(l.file)] : [])));
           const d = await openDraft(api, hashes);
-          if (!alive.current) return;
+          if (!alive.current) return null;
           if (d.ok) {
             window.location.replace(hrefFor(draftPath(d.data.draft.batch.id, d.data.draft.step)));
-            return;
+            return null;
           }
         }
         if (!c.ok) {
@@ -199,7 +223,7 @@ export function useImportStep(
             c.kind === "network" ? "network" : "rejected",
             c.kind === "problem" ? (c.problem.code ?? null) : null,
           );
-          return;
+          return null;
         }
         id = c.data.id;
         batchId.current = id;
@@ -211,7 +235,7 @@ export function useImportStep(
         id,
         sending.flatMap((l) => (l.file ? [l.file] : [])),
       );
-      if (!alive.current || batchId.current !== id) return;
+      if (!alive.current || batchId.current !== id) return null;
       if (!up.ok) {
         // Every file was refused: the server keeps them as refused rows of the batch, so those rows are shown — «Прибрати
         // файл» then takes each out of the draft too, not from the screen only (IMP-01@main-flows FR 10).
@@ -219,7 +243,7 @@ export function useImportStep(
         const reason = problemRejection(up)?.code;
         if (reason) {
           const b = await loadBatch(api, id);
-          if (!alive.current || batchId.current !== id) return;
+          if (!alive.current || batchId.current !== id) return null;
           if (b.ok) {
             // The server makes the rows in the upload's order and none past the batch's 50 files: a file without a
             // row stays on the screen.
@@ -233,7 +257,7 @@ export function useImportStep(
                 return unkept.has(l.key) ? [{ ...l, phase: "rejected" as const, code, message: null }] : [];
               }),
             );
-            return;
+            return null;
           }
           // The rows could not be read: «Прибрати файл» reads them first.
           setLocals((all) => all.map((l) => (sent.has(l.key) ? { ...l, unread: true } : l)));
@@ -242,7 +266,7 @@ export function useImportStep(
           up.kind === "network" ? "network" : "rejected",
           reason ?? (up.kind === "problem" ? (up.problem.code ?? null) : null),
         );
-        return;
+        return null;
       }
       const refused: Local[] = up.data.refused.map((r) => ({
         key: `l${++keys.current}`,
@@ -255,24 +279,38 @@ export function useImportStep(
       }));
       setLocals((all) => [...all.filter((l) => !sent.has(l.key)), ...refused]);
       const b = await loadBatch(api, id);
-      if (!alive.current || batchId.current !== id) return;
+      if (!alive.current || batchId.current !== id) return null;
       if (b.ok) setFiles(b.data.fileList);
       const accepted = up.data.files.filter((f) => f.status === "accepted");
-      if (accepted.length === 0) return;
+      if (accepted.length === 0) return null;
       const s = await startParse(
         api,
         id,
         accepted.map((f) => parseFor(f.id, preset.current)),
       );
-      if (!alive.current || batchId.current !== id) return;
+      if (!alive.current || batchId.current !== id) return null;
       if (!s.ok) {
         setRefreshFailed(true);
-        return;
+        return null;
       }
       setParse((old) => new Map([...old, ...accepted.map((f) => [f.id, pendingOf(f.id)] as const)]));
-      await poll(id);
+      return id;
     },
-    [api, openBatch, poll],
+    [api, openBatch],
+  );
+
+  const send = useCallback(
+    async (sending: readonly Local[]) => {
+      starting.current++;
+      let id: string | null;
+      try {
+        id = await deliver(sending);
+      } finally {
+        starting.current--;
+      }
+      if (id) await poll(id);
+    },
+    [deliver, poll],
   );
 
   /** The files the user picked or dropped: too large ones are refused here (FR 13), the rest go up together. */
@@ -402,8 +440,8 @@ export function useImportStep(
           dismiss(row.key);
           return "removed";
         }
-        // Every file of an upload was refused: the server's batch takes no more files, so it closes with its last row.
-        // The row goes only once that is known to have worked.
+        // Every file of an upload was refused: a batch left «не вдалося розібрати» still takes files, but with its last
+        // row gone it holds nothing, so it closes. The row goes only once that is known to have worked.
         const b = await loadBatch(api, id);
         if (!alive.current || batchId.current !== id) return "removed";
         const missing = !b.ok && b.kind === "problem" && b.problem.code === "NOT_FOUND";
@@ -465,6 +503,12 @@ export function useImportStep(
     removeRow,
   };
 }
+
+/** The states of a draft in which some files may be read already. */
+const READ_DRAFT: ReadonlySet<string> = new Set(["processing", "parsed", "needs-review", "failed"]);
+
+/** An accepted file with no parse at all: the server shows it pending, and no engine has touched it. */
+const neverRead = (f: FileParse): boolean => f.state === "pending" && f.engineVersion === "";
 
 /** The parse request of one file: with the account an account card put in, if any (FLW-17@PoC FR 3). */
 function parseFor(fileId: string, accountId: string | null): { fileId: string; accountId?: string } {

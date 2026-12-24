@@ -1492,9 +1492,15 @@ export const listImportAccountsRoute = defineRoute({
 
 const parseRequestSchema = z.strictObject({
   fileId: z.uuid(),
-  /** The recipe to parse the file with; omitted — the space's recipe made for the file's format, if any (IMP-06 FR 7). */
+  /**
+   * The recipe to parse the file with; omitted — the one asked for the file's previous parse; none — the space's recipe
+   * made for the file's format, if any (IMP-06 FR 7); null — clears the choice.
+   */
   recipeId: z.uuid().nullable().optional(),
-  /** The account the file is for (FR 1); omitted — chosen later («Підтвердіть рахунок»). */
+  /**
+   * The account the file is for (FR 1); omitted — that of the file's previous parse; none — chosen later («Підтвердіть
+   * рахунок»); null — clears it.
+   */
   accountId: z.uuid().nullable().optional(),
   /**
    * BUD-21 FR 2, IMP-08 FR 17 (row 243): «Імпортувати як виписку» for a file that looks like a history file — true: its
@@ -1510,7 +1516,7 @@ export const parseImportBatchRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/parse",
   operationId: "parseImportBatch",
   summary:
-    "«Розібрати» (FR 5, FR 21): every accepted file is parsed in the background with its chosen or matched recipe and its account; the batch is «в обробці» until the last file is done",
+    "«Розібрати» (FR 5, FR 21, IMP-01@main-flows FR 11): with files named, only those are read again (also while the batch is «в обробці»; the others keep their parse, checks and decisions); without, every accepted file. Each with its chosen or matched recipe and its account, in the background; the batch is «в обробці» until the last file is done",
   access: WRITE,
   // #624: each parse answers whether the file holds the recipe's sealed account value — bounded per space and hour
   // (PARSE_FILES_PER_HOUR, in requestParse) on top of the per-address limit of every route.

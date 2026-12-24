@@ -4173,7 +4173,7 @@ export const uk = {
   "importAccounts.joined.proven":
     "Залишок наприкінці кожного файлу дорівнює залишку на початку наступного, тож це один рахунок за різні періоди.",
   "importAccounts.joined.byYou": "Об’єднано вами. Без підтвердження не об’єднували: {reasons}.",
-  "importAccounts.joined.gap": "Немає операцій за {from} – {to}: жоден файл не покриває ці дні.",
+  "importAccounts.joined.gap": "Немає операцій за {days}: жоден файл не покриває ці дні.",
   "importAccounts.joined.moreGaps": "ще {count}",
   "importAccounts.joined.showFiles": "Показати файли",
   "importAccounts.joined.split": "Розділити",
@@ -4204,7 +4204,9 @@ export const uk = {
   "importAccounts.status.lacking": "Буде створено рахунків: {count} · без залишку: {lacking}",
   "importAccounts.card": "картка ··{tail}",
   "importAccounts.balance.label": "Залишок на сьогодні, {currency}, для рахунку {name}",
-  "importAccounts.balance.placeholder": "Залишок на сьогодні",
+  "importAccounts.balance.title": "Залишок на сьогодні",
+  "importAccounts.balance.titleCurrency": "Залишок на сьогодні, {currency}",
+  "importAccounts.count.unknown": "кількість невідома",
   "importAccounts.balance.fromFile": "З виписки, на {date}",
   "importAccounts.balance.multi":
     "Кілька валют: {currencies}. Буде створено один рахунок із залишком у кожній.",

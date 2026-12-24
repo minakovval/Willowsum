@@ -142,6 +142,8 @@ describe("DS-01@poc AC1, AC2: one main action per area, one raised card per scre
       ].join("\n"),
     )
       .filter((d) => /shadow-raised/.test(d.value))
+      // Design v2 raises every card on the page (DS-09@ds FR 5); this criterion is about v1.
+      .filter((d) => !d.selector.startsWith('[data-design="v2"]'))
       .map((d) => d.selector);
     // Two card selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»).
     expect(selectors.sort()).toEqual(

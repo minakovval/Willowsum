@@ -557,6 +557,40 @@ export async function releaseJoined(
 }
 
 /**
+ * IMP-08@main-flows FR 21: files one row held as proven, and the new reading does not prove any more, are not kept
+ * together silently — each file put into the other is asked again. Files the person joined from an offer stay.
+ */
+export async function splitDisproved(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  reviews: readonly FileReview[],
+  after: FileReview,
+  decisions: readonly Decided[],
+): Promise<void> {
+  const target = (d: Decided) => (d.decision.kind === "file-account" ? d.decision.intoFile : undefined);
+  const own = decisions.find((d) => d.fileId === after.batchFileId && target(d) !== undefined);
+  const headId = (own && target(own)) ?? after.batchFileId;
+  const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
+  if (joined.length === 0) return;
+  // The target now belongs to a space account: nothing can be put into it (`refuseChains`, `checkDecision`).
+  if (headId === after.batchFileId && after.accountId !== null) return dropIntoFile(tx, batchId, joined);
+  const status = (all: readonly FileReview[]) =>
+    judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
+  // A joined file now read for a space account left the row (`recordChecks`): the others are judged without it, as when
+  // a file leaves the batch (`releaseJoined`).
+  const now =
+    after.accountId !== null
+      ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
+      : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
+  if (status(reviews) !== "proven" || status(now) === "proven") return;
+  await dropIntoFile(
+    tx,
+    batchId,
+    after.accountId !== null ? joined.filter((id) => id !== after.batchFileId) : joined,
+  );
+}
+
+/**
  * IMP-08@main-flows FR 21: «into another file» is one step — the target is not itself put into a file and nothing is put
  * into this one. A target that is the space's own account is refused too: each file then says «Це мій наявний» itself, so
  * the rules of that account (a card or a loan read again, the currency, the IBAN) hold for every one of them.
