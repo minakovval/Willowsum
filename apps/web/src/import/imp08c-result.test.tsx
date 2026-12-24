@@ -670,7 +670,7 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
     }));
     const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => refused(missing) });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Партію не застосовано" });
+    await screen.findByRole("heading", { name: "Імпорт не застосовано" });
     const items = screen.getAllByRole("listitem").filter((li) => li.classList.contains("imp-result-issue"));
     expect(items.map((li) => plain(li.textContent))).toEqual([
       `${NAME1} · рядок 2Не вдалося прочитати дату.`,
