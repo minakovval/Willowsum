@@ -109,8 +109,13 @@ async function choose(card: Locator): Promise<void> {
  */
 export async function answerQuestions(page: Page): Promise<void> {
   await questionsLoaded(page);
-  const skip = page.getByRole("radio", { name: "Пропустити ці рядки" });
-  if (await skip.count()) await choose(skip.first());
+  const skip = page.getByRole("button", { name: "Пропустити ці рядки" });
+  if (await skip.count()) {
+    // The action asks first: the rows are skipped once confirmed.
+    await skip.first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Пропустити" }).click();
+    await expect(skip).toHaveCount(0, { timeout: 25_000 });
+  }
   for (const name of ["Застосувати й оновити залишок до виписки", "Підтвердити"]) {
     const options = page.getByRole("radio", { name });
     for (let i = 0; i < (await options.count()); i++) await choose(options.nth(i));

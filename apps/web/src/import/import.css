@@ -1302,6 +1302,31 @@
   margin-inline-start: calc(-1 * var(--ws-space-3));
 }
 
+/* IMP-01 FR 11: «виключити всі рядки з помилкою» — the buttons, and the accounts in its confirmation. */
+.imp-leave-out {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+}
+
+.imp-leave-out p {
+  margin: 0;
+}
+
+.imp-leave-out-accounts {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imp-leave-out-accounts span {
+  display: block;
+}
+
+.imp-leave-out:empty {
+  display: none;
+}
+
 /* IMP-01 FR 11: the reasons and all the rows with an error inside their question. */
 .imp-q-reasons {
   margin: 0;

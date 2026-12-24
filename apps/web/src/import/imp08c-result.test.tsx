@@ -123,6 +123,10 @@ function api(over: Handlers = {}, state = "needs-review") {
     [`GET /v1/import/batches/${BATCH}/created-categories`]: () => ({ status: 200, body: { categories: [] } }),
     "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
     "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
+    [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+      status: 200,
+      body: { rowCount: 0, files: [], accounts: [] },
+    }),
     ...over,
   });
 }
@@ -642,7 +646,7 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
   it("IMP-05@poc FR 11: IMPORT_ROWS_REFUSED lists the rows with the file, the number and the reason, nothing is shown as applied", async () => {
     const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => refused(rows) });
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Партію не застосовано" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Імпорт не застосовано" })).toBeTruthy();
     const banner = screen.getByRole("alert");
     expect(banner.textContent).toContain("не записано нічого");
     expect(banner.textContent).toContain(SUPPORT_ID);
@@ -682,13 +686,65 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
         ++n === 1 ? refused(rows) : { status: 200, body: applied() },
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Партію не застосовано" });
+    await screen.findByRole("heading", { name: "Імпорт не застосовано" });
     expect(screen.getByRole("link", { name: "Назад до перевірки" }).getAttribute("href")).toBe(
       `#/import/${BATCH}/review`,
     );
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
+  });
+
+  it("IMP-01@poc FR 11: a refusal of more rows than it names counts them all, says the first 20 and offers to leave them out", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      path: `${F1}:${i + 2}`,
+      issue: ["no-date", "no-amount", "no-date-amount"][i % 3]!,
+    }));
+    const reply = refused(rows);
+    let skipped = false;
+    const lines = Array.from({ length: 23 }, (_, i) => i + 2);
+    const { client, calls } = api({
+      [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+        skipped = (c.body as { decisions: { action: string }[] }).decisions[0]!.action === "exclude";
+        return { status: 200, body: { saved: 23 } };
+      },
+      [`POST /v1/import/batches/${BATCH}/apply`]: () => ({
+        ...(reply as { status: number }),
+        body: { ...((reply as { body: unknown }).body as Record<string, unknown>), refusedRows: 23 },
+      }),
+      [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+        status: 200,
+        body: {
+          rowCount: skipped ? 0 : 23,
+          files: [{ fileId: F1, rows: skipped ? [] : lines, leftOut: skipped ? lines : [] }],
+          accounts: [],
+        },
+      }),
+    });
+    renderAt(at, client);
+    const skip = await screen.findByRole("button", {
+      name: /Пропустити всі рядки з помилкою \(23\s+рядки\)/,
+    });
+    const list = () => screen.queryByRole("heading", { name: "Рядки з проблемами · 23" });
+    // The action is above the rows, never below a long list.
+    expect(skip.compareDocumentPosition(list()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const text = plain(document.body.textContent ?? "");
+    expect(text).toContain("Показано перші 20.");
+    expect(text).toContain("Не вдалося прочитати дату.");
+    expect(text).toContain("Не вдалося прочитати суму.");
+    expect(text).toContain("Не вдалося прочитати ні дату, ні суму.");
+    expect(text).toContain("застосуйте імпорт знову");
+    fireEvent.click(skip);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Пропустити" }));
+    expect(await screen.findByText(/Пропущено: 23\s+рядки/)).toBeTruthy();
+    expect(list()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Повернути пропущені рядки/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Повернути" }));
+    await waitFor(() => expect(list()).toBeTruthy());
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(posts(calls, "/decisions")).toHaveLength(2);
   });
 
   it("IMP-08@poc FR 16: a long list of refused rows is shown 50 at a time", async () => {
@@ -1398,7 +1454,7 @@ describe("DS-14@accounts FR 12 — every footer of «Результат» is the
 
   it("DS-14@accounts AC10, SCR-02 «Майстер»: a refused apply — back and retry", async () => {
     renderAt(at, api(withApply(refused([{ path: "batchId", issue: "currency" }]))).client);
-    await screen.findByRole("heading", { name: "Партію не застосовано" });
+    await screen.findByRole("heading", { name: "Імпорт не застосовано" });
     expect(inBar()).toEqual(["Назад до перевірки", "Спробувати ще раз"]);
   });
 
