@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T20:57:57.311Z",
-  "sha": "ea3df307ff2554b35212b40b386c86fad0972ae4",
+  "generatedAt": "2026-12-24T21:28:29.666Z",
+  "sha": "e6391d5cdbf45c3c36c13f5f3c82342d195fc6ef",
   "releases": [
     {
       "release": "PoC",
@@ -88,11 +88,11 @@
       "release": "engine",
       "slices": 20,
       "FR": {
-        "covered": 5,
+        "covered": 9,
         "total": 156
       },
       "AC": {
-        "covered": 5,
+        "covered": 9,
         "total": 174
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 1
       },
       "items": {
-        "covered": 10,
+        "covered": 18,
         "total": 331
       }
     },
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3659,
-    "mentions": 20647
+    "covered": 3666,
+    "mentions": 20696
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3021,16 +3021,23 @@
     "DS-24:db3186b4c9248233",
     "DS-24:e80720ae2b244959",
     "DS-24:eabb73be5394bdee",
+    "ENG-12:070e60146f9a757f",
+    "ENG-12:1b9d371af350acca",
     "ENG-12:2e63bfbacf53d00f",
     "ENG-12:43f529e105d62e48",
     "ENG-12:732804666d332114",
+    "ENG-12:85fda2a82d558301",
     "ENG-12:a836a02487d86df2",
+    "ENG-12:a85968d75629dfd2",
     "ENG-12:aab5d62eb4b735c7",
     "ENG-12:b6ad5a16f3e104d1",
+    "ENG-12:bef5dc7aaae32897",
+    "ENG-12:cfe0876998454169",
     "ENG-12:d00a4841c55e0995",
     "ENG-12:d756c49ce589d1f2",
     "ENG-12:dba12bb38dde8f67",
     "ENG-12:ddda62c846c8991e",
+    "ENG-12:dfeec7a2a37b2170",
     "FIN-01:019b9b200080a9f5",
     "FIN-01:022eb5caa2ed6e9d",
     "FIN-01:036d0f56cad4ce88",
@@ -3995,6 +4002,7 @@
     "IMP-08:395753bee938940d",
     "IMP-08:39c2f56db683b6f7",
     "IMP-08:3d09b3071d25afe2",
+    "IMP-08:3d1683e25153ffd5",
     "IMP-08:4097bab9a3506914",
     "IMP-08:41ae4cdd30f12c10",
     "IMP-08:4257cfe8783aff91",
@@ -4073,7 +4081,6 @@
     "IMP-08:e702def31e0ca28b",
     "IMP-08:e7990f672a44f19f",
     "IMP-08:ee304c1de7dfcf0e",
-    "IMP-08:ef07133355967863",
     "IMP-08:f485bfbb40b46308",
     "IMP-08:f658fc2eb34c9319",
     "IMP-08:f6abcf805e4884ea",
