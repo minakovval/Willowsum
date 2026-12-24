@@ -41,7 +41,7 @@ export interface LeaveOutSummary {
     readonly rows: readonly number[];
     /** The rows left out by their own decision that cannot be written. */
     readonly leftOut: readonly number[];
-    /** IMP-05@main-flows FR 14: the rows with fields typed by hand, each with what was read; absent — none. */
+    /** IMP-05@main-flows FR 7: the rows with fields typed by hand, each with what was read; absent — none. */
     readonly typed?: readonly { readonly row: number; readonly fields: readonly TypedView[] }[];
   }[];
   readonly accounts: readonly LeftOutAccount[];

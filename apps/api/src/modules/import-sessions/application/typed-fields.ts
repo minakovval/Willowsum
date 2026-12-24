@@ -4,7 +4,7 @@ import { counterpartyText, descriptionText, isCalendarDay } from "../../transact
 import { maskNumbers } from "../domain/index.ts";
 
 /**
- * IMP-05@main-flows FR 14: the fields of a row the person typed by hand before the write (decision `row-fields`). They are
+ * IMP-05@main-flows FR 7: the fields of a row the person typed by hand before the write (decision `row-fields`). They are
  * laid over the row once, after the account-currency reading (`eventsInAccountCurrency`), so the review, the apply, the
  * restore, the error rows, the error file and the re-read comparison read one row; the sealed parse keeps what was read.
  * Pure. No typed value goes into a log, an error or the audit.

@@ -60,11 +60,11 @@ export interface ImportedRowInput {
   readonly description: string | null;
   readonly counterparty: string | null;
   /**
-   * IMP-05@main-flows FR 14: the date, amount and text as the file gave them, when a person typed over one of them before
+   * IMP-05@main-flows FR 9: the date, amount and text as the file gave them, when a person typed over one of them before
    * the write; kept as the bank's (`bank_date`, `bank_amount`, `bank_description`), so a later import finds the row.
    */
   readonly asRead?: { readonly date: string; readonly amount: Money; readonly description: string | null };
-  /** IMP-05@main-flows FR 14: the fields typed by hand — kept as the person's changes (`manual_fields`). */
+  /** IMP-05@main-flows FR 9: the fields typed by hand — kept as the person's changes (`manual_fields`). */
   readonly typedFields?: readonly ("date" | "amount" | "description" | "counterparty")[];
   /** The balance after the operation as printed; null — none. */
   readonly balanceAfter: Money | null;
@@ -317,7 +317,7 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly importFileId: string;
   readonly importRow: number;
   readonly bankDescription: string | null;
-  /** IMP-05@main-flows FR 14: the file's date and amount of a typed row; absent — the row's own. */
+  /** IMP-05@main-flows FR 9: the file's date and amount of a typed row; absent — the row's own. */
   readonly bankDate?: string;
   readonly bankAmount?: Money;
   readonly balanceAfter: Money | null;
@@ -755,7 +755,7 @@ export async function writeImport(
             : [],
       );
       const kept = (field: ManualField) => replaced !== null && byHand.has(field);
-      // IMP-05@main-flows FR 14: what was typed for this write is the person's latest word, and the file's values are
+      // IMP-05@main-flows FR 9: what was typed for this write is the person's latest word, and the file's values are
       // kept beside it.
       const typed = new Set<ManualField>(r.typedFields ?? []);
       const asRead = r.asRead;

@@ -94,7 +94,7 @@ export interface IncomingRow {
    */
   readonly operationKey?: string | null;
   /**
-   * IMP-05@main-flows FR 14: the row's date, amount and description as the file gave them, when the person typed over one
+   * IMP-05@main-flows FR 9: the row's date, amount and description as the file gave them, when the person typed over one
    * of them. The duplicate rules compare these, as the transaction keeps them beside the typed values; the rules about
    * the person's own records (FR 5) take the row's values. Absent — the same.
    */

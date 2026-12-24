@@ -666,7 +666,7 @@ const decisionSchema = z.discriminatedUnion("kind", [
     applyToFile: z.boolean(),
   }),
   /**
-   * IMP-05@main-flows FR 14: fields of a row typed by hand before the write; sent again, they replace the ones before;
+   * IMP-05@main-flows FR 7: fields of a row typed by hand before the write; sent again, they replace the ones before;
    * `fields` null takes them back.
    */
   z.strictObject({

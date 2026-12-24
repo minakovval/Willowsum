@@ -184,7 +184,7 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           t.edited?.date ?? null,
           // IMP-18@import FR 4 (0030_operation_key.sql).
           t.operationKey,
-          // IMP-05@main-flows FR 14: the file's date and amount, when a person typed over them.
+          // IMP-05@main-flows FR 9: the file's date and amount, when a person typed over them.
           t.bankDate ?? t.date,
           (t.bankAmount ?? t.amount).toDecimalString(),
           (t.bankAmount ?? t.amount).currency,

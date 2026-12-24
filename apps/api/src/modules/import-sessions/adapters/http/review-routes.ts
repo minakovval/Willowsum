@@ -113,7 +113,7 @@ const reviewRowSchema = z.object({
   account: z.string().nullable(),
   /** IMP-15 FR 7: the file's row (from 1) of a row of the wide format, which `row` is the event's number of; null — `row` is the file's row. */
   fileRow: z.number().int().min(1).nullable(),
-  /** IMP-05@main-flows FR 14: the fields a person typed into the row (`row-fields`); absent — none. */
+  /** IMP-05@main-flows FR 7: the fields a person typed into the row (`row-fields`); absent — none. */
   typed: z.array(typedViewSchema).optional(),
 });
 
@@ -630,7 +630,7 @@ const leaveOutSchema = z.object({
       leftOut: z
         .array(z.number().int())
         .meta({ description: "The rows that cannot be written, left out by their own decision" }),
-      /** IMP-05@main-flows FR 14: the rows with fields typed by hand; absent — none. */
+      /** IMP-05@main-flows FR 7: the rows with fields typed by hand; absent — none. */
       typed: z.array(z.object({ row: z.number().int(), fields: z.array(typedViewSchema) })).optional(),
     }),
   ),

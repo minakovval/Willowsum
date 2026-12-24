@@ -37,7 +37,7 @@ export const DATE_ORDER_CHOICES = ["dmy", "mdy"] as const;
 
 /** A decision as the person sends it. `fileId` is the batch file's id; null in a group or flag decision — the batch. */
 export type DecisionInput =
-  /** IMP-05@main-flows FR 14: the fields of a row the person typed by hand; `fields: null` takes them back. */
+  /** IMP-05@main-flows FR 7: the fields of a row the person typed by hand; `fields: null` takes them back. */
   | {
       readonly kind: "row-fields";
       readonly fileId: string;
@@ -318,9 +318,9 @@ export type DecisionIssue =
   | "ADD_CURRENCY_INVALID"
   /** IMP-08@main-flows FR 9: «Створити категорію» with no value, a name or group name that is too long or empty, or with no group (or both). */
   | "CATEGORY_INVALID"
-  /** IMP-05@main-flows FR 14: a typed field that is not a value of its kind (a date, an amount, a text), or none at all. */
+  /** IMP-05@main-flows FR 7: a typed field that is not a value of its kind (a date, an amount, a text), or none at all. */
   | "FIELD_INVALID"
-  /** IMP-05@main-flows FR 14: a typed currency that is not known, or not accepted on the row's date. */
+  /** IMP-05@main-flows FR 7: a typed currency that is not known, or not accepted on the row's date. */
   | "FIELD_CURRENCY_INVALID";
 
 export class DecisionRefused extends Error {
@@ -927,7 +927,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
         suggestedAccountId: f.suggestedAccountId,
       });
 
-    // IMP-05@main-flows FR 14: a typed amount answers the row's reading and sign.
+    // IMP-05@main-flows FR 8: a typed amount answers the row's reading and sign.
     const typed = typedRows(id, decisions);
     const amountTyped = (row: number) => typed.get(row)?.amount !== undefined;
 

@@ -353,7 +353,7 @@ export interface ApplyRow extends IncomingRow {
   readonly sheetFingerprint?: string;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
-  /** IMP-05@main-flows FR 14: the fields of a typed row the person changed (`asRead` holds the read values). */
+  /** IMP-05@main-flows FR 9: the fields of a typed row the person changed (`asRead` holds the read values). */
   readonly typedFields?: readonly ("date" | "amount" | "description" | "counterparty")[];
 }
 
@@ -388,7 +388,7 @@ export function movementOf(
   flipped: boolean,
   chosen: string | undefined,
 ): Decimal {
-  // IMP-05@main-flows FR 14: a typed amount is what moves on the account — no reading, flip or fee is laid over it.
+  // IMP-05@main-flows FR 8: a typed amount is what moves on the account — no reading, flip or fee is laid over it.
   if (typedOf(e)?.fields.amount !== undefined) return new Decimal(read);
   const engine = new Decimal(read);
   // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
@@ -530,7 +530,7 @@ export function fileRows(
       continue;
     }
     if (amount.isZero()) {
-      // IMP-05@main-flows FR 14: a typed fee that takes the whole amount never drops the row unnoticed.
+      // IMP-05@main-flows FR 8: a typed fee that takes the whole amount never drops the row unnoticed.
       if (typedOf(e)) issues.push({ row: e.row, issue: "fee" });
       else zero += 1;
       continue;
@@ -623,7 +623,7 @@ export function fileRows(
 }
 
 /**
- * IMP-05@main-flows FR 14: what a typed row carries beside its values — the row as the bank read it (`asRead`: the
+ * IMP-05@main-flows FR 9: what a typed row carries beside its values — the row as the bank read it (`asRead`: the
  * duplicate rules compare it, so a repeated statement still finds the transaction) and the fields a person changed, as
  * the transaction marks them (`typedFields`). A value that was not read stays the typed one. Pure.
  */
@@ -682,7 +682,7 @@ function withSheetFingerprints(
   const prints = fingerprintRows(
     ordered.map((r) => {
       const e = byRow.get(r.row);
-      // IMP-05@main-flows FR 14: the table's row is what the table says, not what was typed over it.
+      // IMP-05@main-flows FR 9: the table's row is what the table says, not what was typed over it.
       const { date, amount, description } = r.asRead ?? r;
       const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
       return {

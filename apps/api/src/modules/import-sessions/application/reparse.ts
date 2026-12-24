@@ -307,7 +307,7 @@ export function carryDecisions(
   for (const d of decisions) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
-    // IMP-05@main-flows FR 14: taking typed fields back leaves nothing to carry, and nothing to lose.
+    // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     const row =
       stored.kind === "row" || stored.kind === "reading" || stored.kind === "row-fields"

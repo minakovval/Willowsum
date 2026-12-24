@@ -263,7 +263,7 @@ function oneReadingKeys(events: readonly StatementEvent[]): ReadonlySet<string> 
 
 /**
  * The rows of a file as every reader takes them: in the currency of their account under the batch's decisions, then with
- * the fields the person typed by hand (IMP-05@main-flows FR 14) over them. Stored rows only, once.
+ * the fields the person typed by hand (IMP-05@main-flows FR 7) over them. Stored rows only, once.
  */
 export function eventsInAccountCurrency(
   events: readonly StatementEvent[],

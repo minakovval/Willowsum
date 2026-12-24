@@ -197,7 +197,7 @@ export async function previewAccountCurrency(
       if (after === null) rowsToAsk += 1;
       if (before === after) return;
       rowsChanged += 1;
-      // IMP-05@main-flows FR 14: an example shows what was typed over the row.
+      // IMP-05@main-flows FR 7: an example shows what was typed over the row.
       const typed = typedOf(will.events[i]!)?.fields;
       const amount = typed?.amount ?? e.legs[0]?.amount;
       const date = typed?.date ?? e.date;

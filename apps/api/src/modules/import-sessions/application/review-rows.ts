@@ -60,7 +60,7 @@ export type BankStatus = (typeof BANK_STATUSES)[number];
 export const REVIEW_ROW_FILTERS = [...REVIEW_ROW_STATES, "sign-unconfirmed", "changed"] as const;
 export type ReviewRowFilter = (typeof REVIEW_ROW_FILTERS)[number];
 
-/** IMP-05@main-flows FR 14: a field a person typed — the value in the row now and the one that was read (null: none). */
+/** IMP-05@main-flows FR 7: a field a person typed — the value in the row now and the one that was read (null: none). */
 export interface TypedView {
   readonly field: TypedField;
   readonly value: string;
@@ -154,7 +154,7 @@ export interface ReviewRow {
    * The window of the original and the list of rows show this one.
    */
   readonly fileRow: number | null;
-  /** IMP-05@main-flows FR 14: the fields a person typed into the row; absent — none. */
+  /** IMP-05@main-flows FR 7: the fields a person typed into the row; absent — none. */
   readonly typed?: readonly TypedView[];
 }
 

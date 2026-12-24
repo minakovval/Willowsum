@@ -376,6 +376,14 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.
 
+Поля рядка, вписані вручну (IMP-05@main-flows FR 7–9, без міграції — рішення лежить у `decisions.decision`): рішення
+`row-fields` (`fileId`, `row`, `fields` — непорожня частина `date`, `amount`, `currency`, `description`, `counterparty`, `fee`,
+або `null`, щоб повернути прочитане; слот `row-fields:<файл>:<рядок>`). `application/typed-fields.ts` перевіряє значення й
+накладає їх на подію після читання валюти рахунку, в `eventsInAccountCurrency`; запечатаний розбір не переписується.
+Транзакція тримає значення файлу в `bank_date`, `bank_amount`, `bank_description`, а вписані поля — в `manual_fields`; пошук
+повторів порівнює значення банку. Самі вписані значення зберігаються в рішенні незапечатаними, як інші рішення.
+`review/rows` і `error-rows` віддають для таких рядків `typed[{field, value, original}]`.
+
 Валюта рахунку, обрана людиною (IMP-08@main-flows FR 7, AC43–AC50): рішення `account-currency` (`fileId`, `account` — ключ рахунку
 файлу або `own`, `currency` — код чи `null`, `multiCurrency`; слот `account-currency:<файл>:<ключ>`). Власна валюта наявного рахунку
 головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Збережені рядки не змінюються: `eventsInAccountCurrency`
