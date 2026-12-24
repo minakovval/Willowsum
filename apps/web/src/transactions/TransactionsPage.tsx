@@ -9,6 +9,7 @@ import {
   type Translate,
 } from "@willowsum/i18n";
 import {
+  Banner,
   Button,
   Field,
   Icon,
@@ -58,6 +59,7 @@ import {
 import { activeCount, filtersFromHash } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import { DraftBanner } from "../import/DraftBanner.tsx";
+import type { DraftGone } from "../import/CancelDraft.tsx";
 import { RemainingBanner } from "../import/RemainingBanner.tsx";
 import { useImportDraft, type Draft } from "../import/draft.ts";
 import { DeletedToast } from "./DeletedToast.tsx";
@@ -115,8 +117,23 @@ export function TransactionsPage({
   const counts = useTabCounts();
   // IMP-08@main-flows FR 1, AC21: with no transactions the two actions are in the middle of the page, the header has none.
   const [listEmpty, setListEmpty] = useState(false);
-  const { state: draftState } = useImportDraft();
+  const { state: draftState, retry: reloadDraft } = useImportDraft();
   const draft = draftState.kind === "ready" ? draftState.draft : null;
+  // IMP-01@main-flows FR 7: how the draft left the page; focus then goes to the entry, which is active again.
+  const [draftGone, setDraftGone] = useState<DraftGone | null>(null);
+  const focusEntry = useRef(false);
+  const onDraftGone = (how: DraftGone) => {
+    setDraftGone(how);
+    focusEntry.current = true;
+    // Applied elsewhere: the list and the banners of this page are out of date.
+    if (how === "applied") setCreated((n) => n + 1);
+    reloadDraft();
+  };
+  useEffect(() => {
+    if (!focusEntry.current || draft) return;
+    focusEntry.current = false;
+    document.querySelector<HTMLElement>(`main a[href="${hrefFor(IMPORT_WIZARD_PATH)}"]`)?.focus();
+  }, [draft]);
   // IMP-03@PoC AC17: the number of «Пари · N» follows the actions of the tab.
   const [pairsLive, setPairsLive] = useState<number | null>(null);
   const pairs = pairsLive ?? counts.pairs;
@@ -190,8 +207,17 @@ export function TransactionsPage({
         more={more}
         tabs={{ label: t("tx.tabs"), items: tabs, selected: tab, panelId: "tx-panel" }}
       >
-        {draft ? <DraftBanner draft={draft} /> : null}
-        <RemainingBanner />
+        {draftGone === "applied" || draftGone === "missing" ? (
+          <Banner
+            tone="info"
+            title={t(`import.draft.${draftGone}.title`)}
+            text={t(`import.draft.${draftGone}.text`)}
+            closeLabel={t("shell.close")}
+            onDismiss={() => setDraftGone(null)}
+          />
+        ) : null}
+        {draft ? <DraftBanner draft={draft} onGone={onDraftGone} /> : null}
+        <RemainingBanner key={`remaining-${created}`} />
         {tab === "list" ? (
           <TransactionsList
             key={created}

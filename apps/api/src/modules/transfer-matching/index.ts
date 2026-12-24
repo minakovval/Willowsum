@@ -5,7 +5,10 @@ import { defineModule } from "../../platform/modules/define.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 import {
   flagOneSidedTransfers,
+  joinObviousPairs,
   listProposals,
+  type ObviousDeps,
+  type ObviousPairs,
   markCardPayments,
   markTableTransfers,
   releaseRolledBackPairs,
@@ -19,6 +22,7 @@ import {
   eraseHouseholdTransferMatching,
   holdTx,
   pairReleaseTx,
+  refundTx,
   transferMatchingRoutes,
 } from "./adapters/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
@@ -35,6 +39,29 @@ export { CROSS_CURRENCY_MAX_SHARE, FEE_MAX_SHARE, MATCH_WINDOW_DAYS } from "./do
 export { ONE_SIDED_AFTER_DAYS } from "./domain/index.ts";
 export type { HoldDeps, OneSidedDeps, RefundDeps } from "./application/index.ts";
 export { HOLD_WINDOW_DAYS, REFUND_WINDOW_DAYS } from "./domain/index.ts";
+
+export type { ObviousPairs };
+
+/**
+ * IMP-03@PoC «Очевидна пара» (FR 25–29): the pair search's join by the system. `db` is the transfer-matching database;
+ * `candidates` and `marking` are module transactions' `TransferCandidates` and `TransferMarking`; `enabled` — the flag
+ * `transactions.obvious-pairs`.
+ */
+export function createObviousPairs(
+  options: Omit<ObviousDeps, "inRefunds"> & { readonly db: ModuleDatabase },
+): ObviousPairs {
+  const { db, ...ports } = options;
+  const inRefunds: ObviousDeps["inRefunds"] = (householdId, work) =>
+    db.inHousehold(householdId, (q) => work(refundTx(q)));
+  return {
+    enabled: ports.enabled,
+    join: (householdId, batchId) => joinObviousPairs({ ...ports, inRefunds }, householdId, batchId),
+    async joinedCount(householdId, batchId) {
+      const transfers = await ports.candidates.joinedCount(householdId, batchId);
+      return transfers + (await inRefunds(householdId, (tx) => tx.joinedCount(householdId, batchId)));
+    },
+  };
+}
 
 /** Erasure of a space's confirmed refund pairs (NFR-12@PoC FR 3): the owner's erasure script only (module data-erasure). */
 export interface TransferMatchingErasure {
@@ -73,11 +100,25 @@ export function createTransferProposalSides(deps: ProposalDeps): TransferProposa
  */
 export interface ImportBatchProposals {
   countFor(householdId: string, batchId: string): Promise<{ readonly count: number; readonly more: boolean }>;
+  /**
+   * IMP-03@PoC FR 17: how many pairs the system joined after the batch's import; absent — not wired; undefined — the
+   * space has «Очевидна пара» off (nothing is read).
+   */
+  joinedFor?(householdId: string, batchId: string): Promise<number | undefined>;
 }
 
 /** `deps` as for `createTransferMatchingServices`. */
-export function createImportBatchProposals(deps: ProposalDeps): ImportBatchProposals {
+export function createImportBatchProposals(
+  deps: ProposalDeps & { readonly obvious?: ObviousPairs },
+): ImportBatchProposals {
+  const { obvious } = deps;
   return {
+    ...(obvious
+      ? {
+          joinedFor: async (householdId: string, batchId: string) =>
+            (await obvious.enabled(householdId)) ? obvious.joinedCount(householdId, batchId) : undefined,
+        }
+      : {}),
     async countFor(householdId, batchId) {
       const { proposals, more } = await listProposals(deps, householdId);
       const count = proposals.filter(
@@ -182,8 +223,10 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
       const marked =
         (await tablePairs(householdId, actorAccountId, fresh)) +
         (await markCardPayments(deps, householdId, actorAccountId, fresh));
+      // IMP-03@PoC FR 28: then the obvious pairs, the earlier proposals too, before anything is called one-sided.
+      const joined = deps.obvious ? await deps.obvious.join(householdId, fresh.importBatchId) : 0;
       await flagAfter(householdId, actorAccountId, fresh);
-      return marked;
+      return marked + joined;
     },
   };
 }

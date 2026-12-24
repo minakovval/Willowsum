@@ -94,9 +94,10 @@ const idOf = (l) => {
 /**
  * Problems of a PR: it changes `AGENTS.md`, `.claude/` or `docs/process/` but adds no valid new event to the
  * log, or the lines it adds to the log are invalid. A PR that does not change the process is not asked.
+ * `requireEvent: false` checks only the log's own lines.
  * @returns {string[]}
  */
-export function processChangeProblems(files, { truncated = false } = {}) {
+export function processChangeProblems(files, { truncated = false, requireEvent = true } = {}) {
   const changed = processFiles(files);
   const problems = [];
   // The log is append-only: removing or renaming it, or changing or removing a line, would drop or rewrite an
@@ -124,7 +125,7 @@ export function processChangeProblems(files, { truncated = false } = {}) {
     }
   }
   // A truncated file list may hide a process file: without a new event it fails closed.
-  if (changed.length === 0 && !truncated) return problems;
+  if (!requireEvent || (changed.length === 0 && !truncated)) return problems;
   const hasEvent = logFile && addedLines(logFile).some((l) => {
     try {
       const o = JSON.parse(l);

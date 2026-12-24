@@ -14,7 +14,6 @@
     ".claude/skills/screen-from-canvas/SKILL.md",
     ".claude/skills/pr-pipeline/SKILL.md",
     ".claude/skills/pr-pipeline/references/merge-checklist.md",
-    ".claude/skills/pr-pipeline/references/restarts.md",
     ".claude/skills/pr-pipeline/references/token-economy.md"
   ],
   "rules": {

@@ -265,6 +265,9 @@ not_transfer`; закритий рахунок — 409; аудит списан�
     «Роз'єднати» її не повертає (операція рахувалася б двічі); відкат партії проведеного рядка повертає її разом зі
     злитими в неї. Сума й дата — банку. Якщо людина змінювала суму чи дату (`manual_fields`), а банк дав інші, рядок іде в
     «До розбору» з `bankConflict: { amount, date }` (її значення); «Підтвердити» конфлікт закриває.
+  - IMP-18@import FR 4 (`0030_operation_key.sql`): `operation_key` — SHA-256 ідентифікатора операції банку, лише в
+    імпортованих транзакцій; `ImportedWrites.save` приймає саме такий відбиток, скасування видалення його повертає,
+    `ImportCandidates` віддає його правилу дублів. Жоден зчитувач форматів його ще не заповнює.
   - `POST …/hide` (п. 18): ручна — лише «Можливий дубль» зараз за правилом `duplicate-matching` (`DuplicateCheck`: вікно і
     рішення; пошук — у транзакції зміни під блокуванням дублів простору, тож з двох ручних копій приховується лише одна),
     інакше 409 `TRANSACTION_NOT_HIDEABLE`; імпортована — технічний запис (FIN-03@accounts п. 18), приховується, проводка
@@ -357,7 +360,9 @@ jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`, `deleted_transa
   `countedInWindow(householdId, from, to)` — транзакції простору, які рахує період бюджету, за вікно дат (як
   `budgetRows`, без фільтра рахунків): показані, «Очікує» теж, без злитих дублів і сторін переказу; сума зі знаком, у
   розділених — частини (категорія, сума, місяць); `oneOff` — «Одноразова витрата» (BUD-06@poc п. 8; false, поки
-  `transactions.one-off` вимкнено, `createGoalTransactions(db, { oneOffEnabled })`); `spendCandidates(householdId,
+  `transactions.one-off` вимкнено, `createGoalTransactions(db, { oneOffEnabled })`);
+  `countedLastDate(householdId, until)` — дата останньої такої транзакції до `until` включно (за власною датою; null —
+  немає); `spendCandidates(householdId,
 { accountId, currency, excluded, search, after, limit })` — вихідні «Проведена» показані транзакції у валюті, не
   сторони переказу й не злиті, на рахунку (null — будь-якому), крім `excluded`, з пошуком (`%`, `_` — буквально);
   найновіші спершу (дата, час запису, id) після `after`, не більше `limit`, і `count` — усього без `after`.
@@ -393,7 +398,8 @@ ids)` — контрагент кожної наявної транзакції 
   `feeCategory` («Комісії банку» простору, main.ts) ще по рядку на кожен позначений переказ дат із комісією (рахунок
   списання) чи валютною різницею (рахунок зарахування) на цих рахунках: `id` переказу, одна частина в «Комісії банку»,
   дата переказу; самі сторони переказу не входять) і `firstDate(householdId, accountIds)` — дата першої транзакції, яку рахує бюджет
-  (BUD-06@poc п. 4, 5: початок історії), null — немає.
+  (BUD-06@poc п. 4, 5: початок історії), null — немає; `lastDate(householdId, accountIds, until)` — дата останньої
+  такої транзакції до `until` включно (BUD-02 п. 2: звідки майстер бюджету шукає назад), null — немає.
 - `createCashflowMovements(db)` → `CashflowMovements` для `cashflow` (BUD-08@poc п. 5–7), лише читання: `transfers(householdId,
 from, to)` — позначені перекази між власними рахунками, чия показана вихідна сторона датована в ці дати (обидві
   сторони: рахунок, сума зі знаком, дата); `operations(householdId, accountIds, from, to)` (з `fromAccountId` — рахунок-відправник, коли це вхідна сторона переказу; #656) — показані транзакції рахунків
@@ -406,7 +412,10 @@ accountIds, from, to)` — ті самі надходження (`accountId`, `t
   найновіших (індекс `transactions_by_account`).
 - `createTransactionHistory(db)` → `TransactionHistory` для `recurring` (BUD-07 a1), лише читання: `charges(householdId,
 { from, to, limit })` — показані транзакції простору з контрагентом за період (обидві дати включно), не сторони переказу
-  і не злиті, будь-якого стану, від новішої, не більше `limit`; сума зі знаком у валюті транзакції.
+  і не злиті, будь-якого стану, від новішої, не більше `limit`; сума зі знаком у валюті транзакції. Для серій «з історії»:
+  `breaks(householdId, { to, gapDays, limit })` — перерви в операціях кожного рахунку (усі незлиті, також приховані й
+  сторони переказів), `chargesInWindows(householdId, { windows, limit })` — те саме, що `charges`, у періодах окремих
+  рахунків, `hasTransactions(householdId, { from, to })` — чи є показані транзакції, не сторони переказу.
 - `createTransferCandidates(db)` → `TransferCandidates.candidatePairs(householdId, { windowDays, sameCurrencyMinShare,
 limit })` — пари-кандидати для `transfer-matching`: два рахунки або (IMP-03 п. 2, обмін валют) два гаманці одного
   рахунку у двох валютах (лише читання; правило вирішує той модуль). «Позначити як переказ» / «Підтвердити»
@@ -439,6 +448,12 @@ actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «По
   грошей рахунків, подія переказу в журналі, аудит кожної сторони від імені `actorAccountId`), передачі одразу; `true` —
   позначено, `false` — відмова (сторона змінилась, уже в переказі, інший простір, закритий рахунок, немає курсу), нічого
   не змінено.
+- IMP-03@poc п. 26–29 «Очевидна пара» (для transfer-matching; міграція `0031_obvious_pairs.sql`: `transfers.joined_by_system`,
+  `joined_batch_id`, таблиця `transfer_unpairs`): `TransferMarking.join(householdId, outflowId, inflowId, { batchId, allows })`
+  — та сама дія, що `markTransfer`, від імені системи, з `allows` під блокуванням рядків; `false` — нічого не змінено.
+  `TransferMarking.holding(householdId, ids, work)` тримає два рядки, поки `work` пише пару повернення. «Роз'єднати»
+  запам'ятовує пару. `TransferCandidates.obviousFacts`, `joinedCount`; `candidatePairs({ includeRefused })` віддає і відхилені
+  («Не пара», роз'єднані) з `refused: true`.
 - `createTransactionMergeTransactions(db, { accounts, ledger, audit })` → `MergeTransactions` (модуля accounts; FIN-12@poc
   п. 12, AC8, ГВ2): `move` — усі транзакції рахунку, що зливається, на субрахунок тієї самої валюти рахунку, що лишається,
   під замками обох рахунків і рядків; дубль (та сама дата, сума й опис) об'єднується в наявну (`merge`), переказ на

@@ -221,7 +221,10 @@ test("IMP-08@main-flows AC26: the row gained «Категорії» — «!» in
   );
   await page.goto(`/#/import/${BATCH}/accounts`);
   await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Категорії/ })).toHaveCount(0);
+  // CMP-14@main-flows: the row is always the same five; a step with nothing to choose says so and does not open.
+  const notNeeded = page.getByRole("button", { name: "Крок 3: Категорії — не потрібен" });
+  await expect(notNeeded).toBeDisabled();
+  await expect(notNeeded).toHaveAttribute("data-state", "unavailable");
   applicable = true;
   await page.reload();
   const marked = page.getByRole("button", { name: /Категорії — є нове/ });
@@ -255,4 +258,355 @@ test("IMP-02@main-flows AC2: «Винести в окремий рахунок»
   await expect(page.getByRole("button", { name: /Винести в окремий рахунок гаманець PLN/ })).toBeVisible();
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("wallets"), fullPage: true });
+});
+
+test("IMP-08@main-flows FR 7, AC43: a row whose account currency was not recognised is not sent; a refusal names the account; the focus ring is not clipped", async ({
+  page,
+}) => {
+  const several = (fileId: string, name: string, currencies: string[]) => ({
+    ...row("own", name, 0, "UAH"),
+    parts: [{ fileId, key: null }],
+    source: "statement",
+    currency: null,
+    currencies,
+    rowCount: null,
+  });
+  const ACCOUNT = {
+    id: "00000000-0000-4000-8000-0000000000a9",
+    kind: "current",
+    name: "Основна картка",
+    status: "active",
+    number: null,
+    currencies: [{ currency: "UAH" }],
+  };
+  await answer(
+    page,
+    false,
+    [
+      several(F1, "Мандрівна картка", ["EUR", "UAH", "USD"]),
+      several(F2, "Запасна картка", ["EUR", "USD"]),
+      row("a1", "Готівка", 61),
+      row("a2", "Скарбничка", 12),
+    ],
+    [ACCOUNT],
+  );
+  const sent: { account: string; action: string }[][] = [];
+  await page.route(`**/v1/import/batches/${BATCH}/decisions`, (route) => {
+    const list = (route.request().postDataJSON() as { decisions: (typeof sent)[number] }).decisions;
+    sent.push(list);
+    const i = list.findIndex((d) => d.action === "create" && d.account === "a2");
+    return route.fulfill(
+      i < 0
+        ? { status: 200, contentType: "application/json", body: JSON.stringify({ version: 4 }) }
+        : {
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "urn:willowsum:problem:import-decision-invalid",
+              title: "IMPORT_DECISION_INVALID",
+              status: 422,
+              code: "IMPORT_DECISION_INVALID",
+              errors: [{ in: "body", path: `decisions[${i}]`, issue: "ACCOUNT_NAME_REQUIRED" }],
+            }),
+          },
+    );
+  });
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByText(/Валюту цього рахунку не розпізнано/)).toHaveCount(2);
+  await expect.poll(() => sent.map((s) => s.map((d) => d.account))).toEqual([["a1", "a2"], ["a1"]]);
+  await expect(page.getByRole("alert")).toContainText("Скарбничка: немає назви для нового рахунку");
+  const next = page.getByRole("button", { name: /^Далі: / });
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  // The cell clips: the ring (2 px at 2 px) needs at least 4 px on every side of each control.
+  const gaps = await page.locator("td.ws-dtable-decision").evaluateAll((cells) =>
+    cells.flatMap((cell) => {
+      const c = cell.getBoundingClientRect();
+      return [...cell.querySelectorAll("select, input:not([type])")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.min(r.top - c.top, c.bottom - r.bottom, r.left - c.left, c.right - r.right);
+      });
+    }),
+  );
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts-unknown-currency"), fullPage: true });
+  await page
+    .getByRole("combobox", { name: /Що зробити з рахунком Мандрівна картка/ })
+    .selectOption("existing");
+  await page
+    .getByRole("combobox", { name: /Мандрівна картка/ })
+    .nth(1)
+    .selectOption(ACCOUNT.id);
+  await expect(page.getByText(/Валюту цього рахунку не розпізнано/)).toHaveCount(1);
+  await page.screenshot({ path: shot("accounts-unknown-currency-existing"), fullPage: true });
+  await page.getByRole("combobox", { name: /Що зробити з рахунком Запасна картка/ }).selectOption("skip");
+  await page.getByRole("combobox", { name: /Що зробити з рахунком Скарбничка/ }).selectOption("skip");
+  await expect(next).not.toHaveAttribute("aria-disabled", "true");
+});
+
+/** IMP-08@main-flows FR 7: the currency of each account, with the server's answers made here (the server is its own PR). */
+test.describe("account currency", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  const reading = (
+    currency: string | null,
+    multiCurrency: boolean,
+    currencyBasis: string,
+    currencyBasisColumn: string | null = null,
+  ) => ({ currency, multiCurrency, currencyBasis, currencyBasisColumn });
+  const travel = (r: ReturnType<typeof reading>) => ({
+    ...row("t1", "Картка для подорожей", 240),
+    ...r,
+    currencies: ["EUR", "PLN"],
+  });
+  const family = {
+    ...row("t2", "Родинна картка", 130),
+    ...reading(null, true, "column", "Валюта рахунку"),
+    currencies: ["UAH", "EUR"],
+  };
+  const savings = {
+    ...row("t3", "Заощадження", 24),
+    ...reading(null, false, "unknown"),
+    currencies: ["EUR"],
+  };
+  const wrong = reading("EUR", false, "header", "Валюта операції");
+  const chosen = reading("UAH", false, "chosen");
+  const money = (amount: string, currency = "UAH") => ({ amount, currency });
+  const effect = (balanceCheck: "matches" | "differs") => ({
+    previous: wrong,
+    next: chosen,
+    rowsChanged: 12,
+    rowsToAsk: 2,
+    balanceCheck,
+    examples: [
+      {
+        date: "2025-10-04",
+        description: "Квитки на потяг",
+        before: money("-48.00", "EUR"),
+        after: money("-2236.80"),
+        purchase: money("-48.00", "EUR"),
+      },
+      {
+        date: "2025-10-11",
+        description: "Кавʼярня біля вокзалу у місті з довгою назвою",
+        before: money("-27.00", "PLN"),
+        after: money("-305.10"),
+        purchase: money("-27.00", "PLN"),
+      },
+      {
+        date: "2025-10-19",
+        description: "Повернення за готель",
+        before: money("96.00", "EUR"),
+        after: null,
+        purchase: null,
+      },
+    ],
+  });
+
+  async function open(page: Page, balanceCheck: "matches" | "differs") {
+    const saved: unknown[] = [];
+    await answer(page, false);
+    await page.route("**/v1/import/batches/*/accounts", (route) =>
+      route.fulfill({
+        json: { accounts: [travel(saved.length > 0 ? chosen : wrong), family, savings] },
+      }),
+    );
+    await page.route("**/v1/import/batches/*/account-currency/preview", (route) =>
+      route.fulfill({ json: effect(balanceCheck) }),
+    );
+    await page.route("**/v1/import/batches/*/decisions", (route) => {
+      const body = route.request().postDataJSON() as { decisions: { kind: string }[] };
+      saved.push(...body.decisions.filter((d) => d.kind === "account-currency"));
+      return route.fulfill({ json: { version: 4 } });
+    });
+    await page.goto(`/#/import/${BATCH}/accounts`);
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+    return saved;
+  }
+
+  const chooseUah = async (page: Page) => {
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /В одній валюті/ }).click();
+    await dialog.getByRole("button", { name: /^Валюта рахунку/ }).click();
+    await page.getByRole("option", { name: /· UAH ·/ }).click();
+    await expect(dialog.getByText("Зміниться транзакцій: 12 з 240")).toBeVisible();
+  };
+
+  test("IMP-08@main-flows AC44: every account row says its currency and the ground, with «Змінити» or «Вказати»", async ({
+    page,
+  }) => {
+    await open(page, "matches");
+    await expect(page.getByText("EUR · одна валюта")).toBeVisible();
+    await expect(page.getByText("Припущення за заголовком колонки «Валюта операції»")).toBeVisible();
+    await expect(page.getByText("UAH, EUR · кілька валют", { exact: true })).toBeVisible();
+    await expect(page.getByText("Валюту рахунку не визначено")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Змінити валюту рахунку/ })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Вказати валюту рахунку Заощадження" })).toBeVisible();
+    expect(await noSideways(page)).toBe(0);
+    // In a tall row the name, the count and the choice start on one line: the cells are top-aligned.
+    for (const tr of await page.locator(".imp-accounts tbody tr").all()) {
+      const tops = await tr
+        .locator(".imp-acc-name, .imp-acc-count, .imp-acc-decision")
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+    }
+    await page.screenshot({ path: shot("currency-rows"), fullPage: true });
+  });
+
+  test("IMP-08@main-flows AC46, AC47: the dialog shows what changes, why and the balance; «Застосувати» saves and the row says «Вказали ви»", async ({
+    page,
+  }) => {
+    const saved = await open(page, "matches");
+    const change = page.getByRole("button", { name: "Змінити валюту рахунку Картка для подорожей" });
+    await change.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.screenshot({ path: shot("currency-dialog-open") });
+    await dialog.screenshot({ path: shot("currency-dialog-open-crop") });
+    await chooseUah(page);
+    await expect(dialog.getByText("Залишок із файлу сходиться з новим прочитанням.")).toBeVisible();
+    expect(saved).toHaveLength(0);
+    // Without scrolling: the count, why it was read otherwise and how it is read now.
+    for (const text of ["Зміниться транзакцій: 12 з 240", "Чому було інакше:", "Тепер:"])
+      await expect(dialog.getByText(text)).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: shot("currency-preview") });
+    await dialog.screenshot({ path: shot("currency-preview-crop") });
+    // The dialog's body scrolls: the rest of the preview (the reason, the balance, the questions).
+    await dialog.getByText("Залишок із файлу сходиться з новим прочитанням.").scrollIntoViewIfNeeded();
+    await dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }).focus();
+    await dialog.screenshot({ path: shot("currency-preview-end-crop") });
+    await dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("UAH · одна валюта")).toBeVisible();
+    await expect(page.getByText("Вказали ви")).toBeVisible();
+    await expect(change).toBeFocused();
+    expect(saved).toHaveLength(1);
+    await page.screenshot({ path: shot("currency-applied"), fullPage: true });
+  });
+
+  test("IMP-08@main-flows FR 7: «Спробувати ще раз» by the keyboard keeps focus in the dialog and Esc closes it", async ({
+    page,
+  }) => {
+    await open(page, "matches");
+    let n = 0;
+    await page.route("**/v1/import/batches/*/account-currency/preview", (route) =>
+      n++ === 0 ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: effect("matches") }),
+    );
+    await page.getByRole("button", { name: "Змінити валюту рахунку Картка для подорожей" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /У кількох валютах/ }).click();
+    await dialog.getByRole("button", { name: "Спробувати ще раз" }).press("Enter");
+    await expect(dialog.getByText("Зміниться транзакцій: 12 з 240")).toBeVisible();
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+
+  test("IMP-08@main-flows AC46: a balance that does not agree is a warning in the dialog", async ({
+    page,
+  }) => {
+    await open(page, "differs");
+    await page.getByRole("button", { name: "Змінити валюту рахунку Картка для подорожей" }).click();
+    await chooseUah(page);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/не сходиться з новим прочитанням/)).toBeVisible();
+    await page.screenshot({ path: shot("currency-differs") });
+    await dialog.screenshot({ path: shot("currency-differs-crop") });
+    await dialog.getByText(/не сходиться з новим прочитанням/).scrollIntoViewIfNeeded();
+    await dialog.screenshot({ path: shot("currency-differs-end-crop") });
+  });
+});
+
+test.describe("the currency line of a row, light theme, device scale 2", () => {
+  test.use({ deviceScaleFactor: 2, colorScheme: "light" });
+
+  test("IMP-08@main-flows FR 7: every variant of the currency line wraps a long column name (screenshot at 1280 px)", async ({
+    page,
+  }) => {
+    const EUR_ONLY = "00000000-0000-4000-8000-0000000000a4";
+    const TWO = "00000000-0000-4000-8000-0000000000a5";
+    const COLUMN = "Валюта операції за випискою БезЖодногоПропускуІБезПробілівУНазвіКолонки";
+    const read = (
+      key: string,
+      name: string,
+      currency: string | null,
+      currencyBasis: string,
+      currencyBasisColumn: string | null = null,
+      over: Record<string, unknown> = {},
+    ) => ({
+      ...row(key, name, 40),
+      currency,
+      currencies: [currency ?? "EUR"],
+      multiCurrency: false,
+      currencyBasis,
+      currencyBasisColumn,
+      ...over,
+    });
+    const account = (id: string, name: string, codes: string[]) => ({
+      id,
+      kind: "current",
+      name,
+      status: "active",
+      number: null,
+      currencies: codes.map((currency) => ({ currency })),
+    });
+    await answer(
+      page,
+      false,
+      [
+        read("c1", "За заголовком " + LONG, "EUR", "header", COLUMN),
+        read("c2", "Кілька валют", null, "column", COLUMN, {
+          multiCurrency: true,
+          currencies: ["UAH", "EUR"],
+        }),
+        read("c3", "Не визначено", null, "unknown"),
+        read("c4", "Рівні суми", "UAH", "equal-amounts"),
+        read("c5", "Вказана вами", "UAH", "chosen"),
+        read("c6", "За колонкою без назви", "UAH", "column"),
+        read("c7", "За заголовком без назви", "UAH", "header"),
+        read("c8", "Як наявний", "UAH", "account"),
+        read("c9", "Мій наявний в євро", "EUR", "header", COLUMN, {
+          currencies: ["EUR", "PLN"],
+          decision: "existing",
+          accountId: EUR_ONLY,
+        }),
+        read("c10", "Мій наявний у двох валютах", "UAH", "column", COLUMN, {
+          decision: "existing",
+          accountId: TWO,
+        }),
+      ],
+      [account(EUR_ONLY, "Євро " + LONG, ["EUR"]), account(TWO, "Дві валюти", ["UAH", "EUR"])],
+    );
+    await page.goto(`/#/import/${BATCH}/accounts`);
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+    for (const words of [
+      `Припущення за заголовком колонки «${COLUMN}»`,
+      `За колонкою «${COLUMN}»`,
+      "UAH, EUR · кілька валют",
+      "Валюту рахунку не визначено",
+      "Файл не називає валюту рахунку",
+      "Вкажіть валюту, щоб створити рахунок.",
+      "Припущення: суми в рядках збігаються",
+      "Вказали ви",
+      "За колонкою файлу",
+      "Припущення за заголовком колонки",
+      "Валюта наявного рахунку",
+      "Валюта наявного рахунку, замінити її не можна",
+    ])
+      await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "+ додати ще валюту PLN" })).toBeVisible();
+    expect(await noSideways(page)).toBe(0);
+    // No line of the account's cell is wider than the cell: the long column name wraps.
+    const overflow = await page
+      .locator(".imp-acc-currency .imp-note")
+      .evaluateAll((lines) =>
+        Math.max(
+          ...lines.map(
+            (l) => l.getBoundingClientRect().right - l.closest("td")!.getBoundingClientRect().right,
+          ),
+        ),
+      );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: shot("accounts-currency-line"), fullPage: true });
+  });
 });

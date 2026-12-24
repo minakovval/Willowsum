@@ -12,6 +12,7 @@ import {
   type FormDialogState,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
+import { shiftMonth } from "../budget/model.ts";
 import type { Goal } from "./model.ts";
 import type { ReduceOption } from "./shortfall.ts";
 import {
@@ -27,6 +28,7 @@ import {
   monthsOf,
   monthsValid,
   MONTHS_MAX,
+  monthsNamed,
   NAME_MAX,
   patchBody,
   PART_KINDS,
@@ -322,13 +324,23 @@ function GoalForm({
     return undefined;
   })();
 
-  const averageLine = (c: CushionAverage | "none") =>
-    c === "none" || c.average === null
-      ? t("planning.goals.new.cushion.none")
-      : t(c.approximate ? "planning.goals.new.cushion.approx" : "planning.goals.new.cushion.average", {
-          average: formatMoney(locale, c.average.amount, c.average.currency),
-          months: formatNumber(locale, String(c.months)),
-        });
+  const averageLine = (c: CushionAverage | "none") => {
+    if (c === "none" || c.average === null) return t("planning.goals.new.cushion.none");
+    const average = formatMoney(locale, c.average.amount, c.average.currency);
+    if (!c.outdated)
+      return t(c.approximate ? "planning.goals.new.cushion.approx" : "planning.goals.new.cushion.average", {
+        average,
+        months: formatNumber(locale, String(c.months)),
+      });
+    // An old history (#2306): the months the average is over are named, with the year, and where the data end.
+    const last = c.to.slice(0, 7);
+    return t(c.approximate ? "planning.goals.new.cushion.older.approx" : "planning.goals.new.cushion.older", {
+      average,
+      months: monthsNamed(t, locale, shiftMonth(last, 1 - c.months), last),
+      month: t(`planning.budget.month.${last.slice(5, 7)}.loc` as MessageKey),
+      year: last.slice(0, 4),
+    });
+  };
 
   // A render function, not a component: the input keeps its focus while the form re-renders.
   const cushionRow = (p: {
@@ -344,7 +356,10 @@ function GoalForm({
     const hintId = "goal-cushion-hint";
     const average = p.average.average!;
     return (
-      <div className="goal-cushion">
+      <div
+        className="goal-cushion"
+        data-long-hint={p.average.outdated && p.average.approximate ? true : undefined}
+      >
         <div className="goal-cushion-row">
           <div className="goal-cushion-months">
             <label className="ws-field-label" htmlFor="goal-cushion-months">

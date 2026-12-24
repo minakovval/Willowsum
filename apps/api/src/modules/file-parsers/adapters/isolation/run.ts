@@ -27,16 +27,21 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
 
 /**
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
- * the engine's output raises it.
+ * the engine's output raises it. "6": a sign its direction word denies and a «знак картки» without grounds are
+ * marked (IMP-05 FR 5); amounts with a trailing third decimal («13.300») are asked about (#2318). "7": a header
+ * printed again inside the table is no value of a column (#2293). "8": a header with «:» over dated rows opens the
+ * table, also when a second table follows it (#2293). "9": the sum debited in the account's currency is the amount,
+ * not the purchase or a converted sum (#2336, #2341). "11": the transfer mark of a history file is read past row 1000
+ * and among many values (#2296).
  */
-export const PARSE_ENGINE_VERSION = "3";
+export const PARSE_ENGINE_VERSION = "11";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
  * currency, the sign of a card's debt), kept with each parsed file beside the engine's version (IMP-01@PoC FR 9, AC6).
  * A change in what one of these readings gives for a file raises it.
  */
-export const PARSE_PROFILE_SET_VERSION = "1";
+export const PARSE_PROFILE_SET_VERSION = "3";
 
 export type StatementParseRefusal =
   | "FILE_TOO_LARGE"

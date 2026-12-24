@@ -24238,6 +24238,18 @@
             "budget.period"
           ]
         },
+        "parameters": [
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "FR 2: the last month (YYYY-MM) of the chosen base, one of `periods`; else 400 `to: not_available`. Without it — the newest",
+            "schema": {
+              "type": "string",
+              "maxLength": 7
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The wizard's figures; nothing is saved",
@@ -24460,6 +24472,87 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "base": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": "string"
+                                },
+                                "to": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outdated": {
+                          "type": "boolean"
+                        },
+                        "dataTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "periods": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "unavailable": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "no-transactions",
+                                    "uncategorized",
+                                    "too-few-months"
+                                  ]
+                                },
+                                "count": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "reason",
+                                "count"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -24468,7 +24561,12 @@
                         "incomePlan",
                         "incomeIrregular",
                         "incomes",
-                        "categories"
+                        "categories",
+                        "base",
+                        "outdated",
+                        "dataTo",
+                        "periods",
+                        "unavailable"
                       ],
                       "additionalProperties": false
                     }
@@ -43213,7 +43311,7 @@
     "/v1/goals/emergency-average": {
       "get": {
         "operationId": "getGoalEmergencyAverage",
-        "summary": "«Подушка безпеки»: the space's average monthly expenses over the last 6 full months, without transfers (FR 10, AC 3)",
+        "summary": "«Подушка безпеки»: the space's average monthly expenses over the latest 6 full months with data, without transfers (FR 10, AC 3)",
         "tags": [
           "goals"
         ],
@@ -43281,6 +43379,9 @@
                     "to": {
                       "type": "string"
                     },
+                    "outdated": {
+                      "type": "boolean"
+                    },
                     "approximate": {
                       "type": "boolean"
                     },
@@ -43296,6 +43397,7 @@
                     "months",
                     "from",
                     "to",
+                    "outdated",
                     "approximate",
                     "unavailableCount"
                   ],
@@ -47496,6 +47598,9 @@
                               "null"
                             ]
                           },
+                          "cancelAllowed": {
+                            "type": "boolean"
+                          },
                           "files": {
                             "type": "object",
                             "properties": {
@@ -47753,6 +47858,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "cancelAllowed": {
+                      "type": "boolean"
                     },
                     "files": {
                       "type": "object",
@@ -48117,6 +48225,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "cancelAllowed": {
+                      "type": "boolean"
                     },
                     "files": {
                       "type": "object",
@@ -48858,6 +48969,9 @@
                             "null"
                           ]
                         },
+                        "cancelAllowed": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -49119,6 +49233,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "cancelAllowed": {
+                      "type": "boolean"
                     },
                     "files": {
                       "type": "object",
@@ -51396,6 +51513,9 @@
                             "null"
                           ]
                         },
+                        "cancelAllowed": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -51739,6 +51859,236 @@
           },
           "429": {
             "description": "Too many requests from this client in the current minute (RATE_LIMITED; 30 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/import/batches/{batchId}/files/{fileId}": {
+      "delete": {
+        "operationId": "removeImportFile",
+        "summary": "«Прибрати файл» (IMP-01@main-flows FR 10): one file leaves the batch before apply, with its original; the other files keep what they have",
+        "tags": [
+          "import-sessions"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.write",
+          "feature": "data.import",
+          "flags": [
+            "data.import"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The batch without the file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "uploaded",
+                        "processing",
+                        "parsed",
+                        "needs-review",
+                        "failed",
+                        "applied",
+                        "rolled-back",
+                        "cancelled"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "lastActionAt": {
+                      "type": "string"
+                    },
+                    "applying": {
+                      "type": "boolean"
+                    },
+                    "rollbackUntil": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cancelAllowed": {
+                      "type": "boolean"
+                    },
+                    "files": {
+                      "type": "object",
+                      "properties": {
+                        "accepted": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "rejected": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "accepted",
+                        "rejected"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "state",
+                    "version",
+                    "createdAt",
+                    "lastActionAt",
+                    "applying",
+                    "rollbackUntil",
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The batch's state does not allow this (BATCH_STATE_CONFLICT)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -53274,6 +53624,9 @@
                             "null"
                           ]
                         },
+                        "cancelAllowed": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -53700,6 +54053,74 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "decisionsLost": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "file-account",
+                              "file-accounts-confirm",
+                              "account",
+                              "balance",
+                              "row",
+                              "reading",
+                              "date-order",
+                              "group",
+                              "flag",
+                              "file-category",
+                              "file-categories"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "count",
+                          "accounts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "errorsFixed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "errorsAfter": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "changes": {
                       "type": "array",
                       "items": {
@@ -53754,6 +54175,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -53764,6 +54191,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -53773,7 +54233,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -53822,6 +54285,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -53832,6 +54301,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -53841,7 +54343,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -53887,6 +54392,9 @@
                     "removed",
                     "decisionsCarried",
                     "decisionsAtRisk",
+                    "decisionsLost",
+                    "errorsFixed",
+                    "errorsAfter",
                     "changes",
                     "more",
                     "formatChanged",
@@ -54110,6 +54618,74 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "decisionsLost": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "file-account",
+                              "file-accounts-confirm",
+                              "account",
+                              "balance",
+                              "row",
+                              "reading",
+                              "date-order",
+                              "group",
+                              "flag",
+                              "file-category",
+                              "file-categories"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "count",
+                          "accounts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "errorsFixed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "errorsAfter": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "changes": {
                       "type": "array",
                       "items": {
@@ -54164,6 +54740,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54174,6 +54756,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -54183,7 +54798,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54232,6 +54850,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54242,6 +54866,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -54251,7 +54908,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54293,6 +54953,9 @@
                     "removed",
                     "decisionsCarried",
                     "decisionsAtRisk",
+                    "decisionsLost",
+                    "errorsFixed",
+                    "errorsAfter",
                     "changes",
                     "more",
                     "formatChanged",
@@ -57666,6 +58329,9 @@
                             "null"
                           ]
                         },
+                        "cancelAllowed": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -58606,6 +59272,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "cancelAllowed": {
+                      "type": "boolean"
                     },
                     "files": {
                       "type": "object",
@@ -59721,6 +60390,9 @@
                             "null"
                           ]
                         },
+                        "cancelAllowed": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -59805,6 +60477,11 @@
                                 "more"
                               ],
                               "additionalProperties": false
+                            },
+                            "joinedPairs": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             },
                             "uncategorized": {
                               "type": "integer",
@@ -60000,7 +60677,7 @@
     "/v1/import/batches/{batchId}/rollback": {
       "get": {
         "operationId": "getImportBatchRollback",
-        "summary": "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
+        "summary": "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 30 days or rolled back)",
         "tags": [
           "import-sessions"
         ],
@@ -60077,6 +60754,9 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "cancelAllowed": {
+                          "type": "boolean"
                         },
                         "files": {
                           "type": "object",
@@ -60694,7 +61374,7 @@
       },
       "post": {
         "operationId": "rollbackImportBatch",
-        "summary": "«Відкотити» (IMP-04 FR 8, IMP-16): within 7 days of the apply, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result",
+        "summary": "«Відкотити» (IMP-04 FR 8, IMP-16): within 30 days of the apply, by the Owner, an Admin or the batch's author, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result",
         "tags": [
           "import-sessions"
         ],
@@ -60790,6 +61470,9 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "cancelAllowed": {
+                          "type": "boolean"
                         },
                         "files": {
                           "type": "object",
@@ -61056,6 +61739,9 @@
                                     "null"
                                   ]
                                 },
+                                "cancelAllowed": {
+                                  "type": "boolean"
+                                },
                                 "files": {
                                   "type": "object",
                                   "properties": {
@@ -61313,6 +61999,9 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "cancelAllowed": {
+                              "type": "boolean"
                             },
                             "files": {
                               "type": "object",
@@ -61898,6 +62587,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "cancelAllowed": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -77476,11 +78168,13 @@
                           "data-erasure.clear-data",
                           "household.core",
                           "household.space-settings",
+                          "household.spaces",
                           "identity.sign-in",
                           "identity.profile",
                           "transactions.manual",
                           "transactions.states",
                           "transactions.transfers",
+                          "transactions.obvious-pairs",
                           "transactions.duplicates",
                           "transactions.attributes",
                           "transactions.one-off",
@@ -77666,6 +78360,7 @@
                           "billing.manage",
                           "household.transfer",
                           "household.rename",
+                          "household.create",
                           "household.clear-data",
                           "export.full",
                           "export.reports",
@@ -79013,6 +79708,208 @@
                   "required": [
                     "items",
                     "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pair-totals": {
+      "get": {
+        "operationId": "getPairSummary",
+        "summary": "«Загальна сума» of a part of «Пари» in the reporting currency, over all its open elements: a transfer or an exchange counts the sent amount, a refund the refunded one, a hold the charge; an operation counts once (IMP-03 FR 34)",
+        "tags": [
+          "transfer-matching"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.read",
+          "feature": "transactions.transfers",
+          "flags": [
+            "transactions.transfers"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "part",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "proposals",
+                "one-sided",
+                "confirmed"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "directions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "direction": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "out",
+                              "in"
+                            ]
+                          },
+                          "amount": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "string"
+                                  },
+                                  "currency": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "approximate": {
+                            "type": "boolean"
+                          },
+                          "withoutRateCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "direction",
+                          "amount",
+                          "approximate",
+                          "withoutRateCount",
+                          "count"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "directions"
                   ],
                   "additionalProperties": false
                 }
@@ -84517,7 +85414,7 @@
     "/v1/recurring/proposals": {
       "get": {
         "operationId": "listRecurringProposals",
-        "summary": "Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging (BUD-07 FR 1–4)",
+        "summary": "Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging, and older ones whose account's transactions broke off before the next charge was due (BUD-07 FR 1–4)",
         "tags": [
           "recurring"
         ],
@@ -84530,7 +85427,7 @@
         },
         "responses": {
           "200": {
-            "description": "The proposals by next date; analysed anew on every read, without the merchants that are payments and the rejected series",
+            "description": "The current proposals by next date, then those found in history by latest charge; analysed anew on every read, without the merchants that are payments and the rejected series",
             "content": {
               "application/json": {
                 "schema": {
@@ -84619,6 +85516,20 @@
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             }
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "current",
+                              "history"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "dataEndsOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -84632,18 +85543,24 @@
                           "anchorDate",
                           "lastDate",
                           "accountId",
-                          "transactionIds"
+                          "transactionIds",
+                          "origin",
+                          "dataEndsOn"
                         ],
                         "additionalProperties": false
                       }
                     },
                     "more": {
                       "type": "boolean"
+                    },
+                    "noCounterparty": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
-                    "more"
+                    "more",
+                    "noCounterparty"
                   ],
                   "additionalProperties": false
                 }
@@ -89712,7 +90629,7 @@
         },
         "responses": {
           "200": {
-            "description": "The request is recorded and the clearing runs in the background: the answer is «running». When it is done the account has a fresh empty space (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
+            "description": "The request is recorded and the clearing runs in the background: the answer is «running». When it is done that space is gone and an account with no other space has a fresh empty one (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
             "content": {
               "application/json": {
                 "schema": {
@@ -89921,6 +90838,395 @@
           },
           "429": {
             "description": "Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spaces": {
+      "get": {
+        "operationId": "listSpaces",
+        "summary": "Every space of the account, the earliest first (the space switcher)",
+        "tags": [
+          "household"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.read",
+          "feature": "household.core",
+          "flags": [
+            "household.core",
+            "household.spaces"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The account's spaces. To work in one of them send its id as the `Willowsum-Space` header on a request of the API: without the header the account's earliest space is used; an id of a space the account does not belong to, or of none, is 404 NOT_FOUND. A space holds at most its own data: no request returns another space's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "spaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "owner",
+                              "admin",
+                              "editor",
+                              "viewer",
+                              "advisor"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "current"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "spaces"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSpace",
+        "summary": "Create a new empty space of the account, its Owner (at most 10 owned spaces)",
+        "tags": [
+          "household"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.create",
+          "feature": "household.core",
+          "flags": [
+            "household.core",
+            "household.spaces"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Repeating a create with the same key and the same request returns the first response (kept 24 h); the same key with another request is 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7e]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when this is the stored response of an earlier request with the same key",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "dataRegion": {
+                      "type": "string",
+                      "enum": [
+                        "eu"
+                      ],
+                      "x-extensible-enum": true
+                    },
+                    "reportingCurrency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR"
+                      ],
+                      "x-extensible-enum": true
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "idleTimeoutMinutes": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 60
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "dataRegion",
+                    "reportingCurrency",
+                    "timeZone",
+                    "idleTimeoutMinutes",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The idempotency key was used for another request, or that request is still running",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A limit of the service was reached (LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -112397,6 +113703,18 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -112405,7 +113723,8 @@
                               "amount",
                               "date",
                               "counterparty",
-                              "description"
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },
@@ -112452,6 +113771,18 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -112460,9 +113791,13 @@
                               "amount",
                               "date",
                               "counterparty",
-                              "description"
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
+                          },
+                          "joinedBySystem": {
+                            "type": "boolean"
                           },
                           "date": {
                             "type": "string"
@@ -112568,6 +113903,7 @@
                           "pairKind",
                           "outflow",
                           "inflow",
+                          "joinedBySystem",
                           "date",
                           "kind",
                           "fee",
@@ -112968,7 +114304,7 @@
     "/v1/transfer-proposals": {
       "get": {
         "operationId": "listTransferProposals",
-        "summary": "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; the system never marks them itself",
+        "summary": "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; this read marks nothing — the search confirms the obvious ones itself (behind its flag, IMP-03 FR 8, FR 25, FR 28), and a confirmed pair is not listed here",
         "tags": [
           "transfer-matching"
         ],
@@ -113023,13 +114359,40 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "transactionId",
                               "accountId",
                               "amount",
-                              "date"
+                              "date",
+                              "counterparty",
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },
@@ -113064,13 +114427,40 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "transactionId",
                               "accountId",
                               "amount",
-                              "date"
+                              "date",
+                              "counterparty",
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },
@@ -113303,6 +114693,146 @@
                               "additionalProperties": false
                             }
                           },
+                          "purchases": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "transactionId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "accountId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "amount": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "date": {
+                                  "type": "string"
+                                },
+                                "counterparty": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "description": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "categoryId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "score": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                "confidence": {
+                                  "type": "string",
+                                  "enum": [
+                                    "high",
+                                    "medium",
+                                    "low"
+                                  ]
+                                },
+                                "evidence": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string",
+                                        "enum": [
+                                          "exact-amount",
+                                          "amount-less-fee",
+                                          "rate-within-1",
+                                          "rate-within-3",
+                                          "same-day",
+                                          "days-apart",
+                                          "same-wallet-group",
+                                          "same-merchant",
+                                          "partial-refund",
+                                          "refund-30-days",
+                                          "refund-after-30-days",
+                                          "hold-amount-close",
+                                          "hold-amount-differs",
+                                          "hold-within-3-days",
+                                          "hold-within-10-days",
+                                          "hold-marker"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      "points": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "days": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "points",
+                                      "days"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "transactionId",
+                                "accountId",
+                                "amount",
+                                "date",
+                                "counterparty",
+                                "description",
+                                "categoryId",
+                                "score",
+                                "confidence",
+                                "evidence"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "ambiguousWith": {
                             "type": "array",
                             "items": {
@@ -113462,7 +114992,7 @@
     "/v1/transfer-proposals/search": {
       "post": {
         "operationId": "searchTransferPairs",
-        "summary": "«Шукати пари знову»: the pairs are searched for again over every free transaction, and the one-sided transfers flagged; nothing is confirmed (IMP-03 FR 8, FR 14, FR 23)",
+        "summary": "«Шукати пари знову»: the pairs are searched for again over every free transaction, the obvious ones confirmed by the system (behind its flag) and the one-sided transfers flagged (IMP-03 FR 8, FR 14, FR 23, FR 28)",
         "tags": [
           "transfer-matching"
         ],
@@ -113490,6 +115020,11 @@
                       "type": "boolean"
                     },
                     "flagged": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "joined": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991

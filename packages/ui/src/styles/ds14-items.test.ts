@@ -10,7 +10,7 @@ import { asDesignV1, colors, contrastRatio, cssDeclarations, layout, space } fro
  */
 const read = (name: string) => readFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url)), "utf8");
 const base = cssDeclarations(read("base.css"));
-/** Design v1 (the default); design v2: DS-14@ds in button/Button.ds.css.test.ts. */
+/** Design v1 (asked for by name; the default is v2); design v2: DS-14@ds in button/Button.ds.css.test.ts. */
 const components = cssDeclarations(asDesignV1(read("components.css"), read("tokens.css")));
 const shell = cssDeclarations(read("shell.css"));
 const all = [...base, ...components, ...shell];
@@ -83,8 +83,14 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     expect(literals).toEqual([]);
   });
 
-  it("DS-14@poc FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and there is no sticky bar", () => {
-    expect(all.filter((d) => d.property === "position" && d.value === "sticky")).toEqual([]);
+  it("DS-14@poc FR 4, DS-14@accounts FR 12: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and the only sticky bar is the action bar, which the page keeps clear with a bottom scroll offset", () => {
+    const sticky = all
+      .filter((d) => d.property === "position" && d.value === "sticky")
+      .map((d) => d.selector);
+    expect(sticky).toEqual([".ws-action-bar"]);
+    expect(rule(components, "html")["scroll-padding-block-end"]).toBe("var(--ws-action-bar-height, 0px)");
+    // The default every other rule reads without a fallback; the hook's inline value on the root overrides it.
+    expect(rule(components, "html")["--ws-action-bar-height"]).toBe("0px");
     // The page content starts after the navigation (the sidebar or the rail), so the sidebar never overlaps it.
     expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);

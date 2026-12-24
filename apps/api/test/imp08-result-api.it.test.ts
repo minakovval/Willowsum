@@ -29,7 +29,7 @@ import {
   IMPORT_BATCH_TRANSACTIONS_SQL,
   importBatchTransactionsParams,
 } from "../src/modules/transactions/adapters/db/import-batch-reads.ts";
-import { createImportBatchProposals } from "../src/modules/transfer-matching/index.ts";
+import { createImportBatchProposals, type ObviousPairs } from "../src/modules/transfer-matching/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -183,6 +183,15 @@ async function parsedBatch(space: Space, parts: readonly { name: string; bytes: 
 }
 
 const apply = (space: Space, batchId: string) => call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+/** «Очевидна пара» as the result step sees it: its flag and the count of what it joined for the batch. */
+let obviousOn = false;
+let joinedReads = 0;
+const obvious: ObviousPairs = {
+  enabled: async () => obviousOn,
+  join: async () => 0,
+  joinedCount: async () => (joinedReads++, 2),
+};
+
 const result = (space: Space, batchId: string, scoped = false) =>
   call(space, "GET", `/v1/import/batches/${batchId}/result`, undefined, scoped);
 
@@ -272,6 +281,7 @@ beforeAll(async () => {
             const proposals = createImportBatchProposals({
               candidates: createTransferCandidates(db.databases.for("transactions")),
               rates: async (requests) => requests.map(() => null),
+              obvious,
             });
             // Every call of a module port is counted: a refused read reaches none (П-5).
             return {
@@ -280,7 +290,10 @@ beforeAll(async () => {
                 reversalsPending: (h, b) => (pendingCalls++, transactions.reversalsPending(h, b)),
               },
               categories: { categoriesOf: (h, ids) => (portCalls++, categories.categoriesOf(h, ids)) },
-              proposals: { countFor: (h, b) => (portCalls++, proposals.countFor(h, b)) },
+              proposals: {
+                countFor: (h, b) => (portCalls++, proposals.countFor(h, b)),
+                joinedFor: (h, b) => proposals.joinedFor!(h, b),
+              },
             };
           })(),
         }),
@@ -322,6 +335,20 @@ describe("IMP-08@poc FR 11: the step «Результат» reads the apply's re
     expect(leakText(res.body)).not.toContain("60.00");
     for (const t of await batchTransactions(space.householdId, batch.batchId))
       expect(leakText(res.body)).not.toContain(t.id);
+  });
+
+  it("IMP-03@poc FR 17 AC58: with «Очевидна пара» on the result says how many pairs it joined; off — no field and no count read", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const before = joinedReads;
+    expect((await result(space, batch.batchId)).json().followUp).not.toHaveProperty("joinedPairs");
+    expect(joinedReads).toBe(before);
+    obviousOn = true;
+    try {
+      expect((await result(space, batch.batchId)).json().followUp.joinedPairs).toBe(2);
+    } finally {
+      obviousOn = false;
+    }
   });
 
   it("IMP-08@poc FR 11: «без категорії» counts only the batch's transactions without one, as they are now; a confirmed transfer leaves both counts", async () => {

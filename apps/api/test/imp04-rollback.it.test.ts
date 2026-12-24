@@ -31,6 +31,7 @@ import {
   createTransferMarking,
   createTransactionsWorkerQueue,
 } from "../src/modules/transactions/index.ts";
+import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
@@ -342,6 +343,8 @@ beforeAll(async () => {
           },
         }),
         allowedOrigins: new Set([WEB]),
+        // The limiter counts real time: this file uploads more statements than one minute allows.
+        rateLimits: "off",
       }),
   });
   await app.ready();
@@ -475,11 +478,11 @@ describe("IMP-16@poc FR 4: transactions the person changed after the apply", () 
     expect((await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback).toBeNull();
   });
 
-  it("IMP-16@poc FR 4: the dialog's counts — none past the 7 days; another space's batch is 404 like a random id; a scoped member gets 404", async () => {
+  it("IMP-16@poc FR 4: the dialog's counts — none past the 30 days; another space's batch is 404 like a random id; a scoped member gets 404", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
-    nowMs = start + 8 * DAY;
+    nowMs = start + 31 * DAY;
     expect((await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback).toBeNull();
     nowMs = start + DAY;
     const other = await newSpace();
@@ -488,7 +491,7 @@ describe("IMP-16@poc FR 4: transactions the person changed after the apply", () 
     expect(foreign.statusCode).toBe(404);
     expect([foreign.statusCode, foreign.json().code]).toEqual([random.statusCode, random.json().code]);
     expect(leakText(foreign.body)).not.toContain(batchId);
-    // Any role of the space reads the counts (the rollback itself stays the Owner's); a scoped member gets 404.
+    // Any role of the space reads the counts (the rollback itself is checked by role and author); a scoped member gets 404.
     const as = (extra: { role?: string; scoped?: boolean }) =>
       app.inject({
         method: "GET",
@@ -512,7 +515,7 @@ describe("IMP-16@poc FR 4: transactions the person changed after the apply", () 
     expect(leakText(scoped.body)).not.toContain(batchId);
   });
 
-  it("IMP-04@poc AC7, EC4: applied 2 days ago, one transaction re-categorized — the others reversed in the journal, none deleted, the changed one kept and named", async () => {
+  it("IMP-04@poc AC7, EC4, IMP-04@import EC4: applied 2 days ago, one transaction re-categorized — the others reversed in the journal, none deleted, the changed one kept and named", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", [
@@ -788,6 +791,7 @@ describe("IMP-16@poc FR 6: a transfer whose other side is outside the batch is u
       (t) => t.import_batch_id === batchId && t.amount === "-30",
     )!;
     const marked = await createTransferMarking(db.databases.for("transactions"), {
+      inRefundPair: createRefundPairLookup(db.databases.for("transfer-matching")).inPair,
       accounts,
       ledger,
       audit,
@@ -832,14 +836,14 @@ describe("IMP-16@poc FR 6: a transfer whose other side is outside the batch is u
   });
 });
 
-describe("IMP-16@poc FR 1, FR 3: 7 days, once", () => {
-  it("IMP-04@poc AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@poc AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@poc AC5)", async () => {
+describe("IMP-16@poc FR 1, FR 3: 30 days, once", () => {
+  it("IMP-04@poc AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@poc AC4, IMP-16@import AC9, IMP-04@import FR 8, AC16, NFR-12@import FR 5 (рядок «Скасування імпорту»: 30 днів, далі імпорт остаточний): applied 31 days ago (the older slices say 8: the period is 30 days since release import) — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@poc AC5)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
     const read = await call(space, "GET", `/v1/import/batches/${batchId}`);
-    expect(read.json().rollbackUntil).toBe(new Date(start + 7 * DAY).toISOString());
-    nowMs = start + 8 * DAY;
+    expect(read.json().rollbackUntil).toBe(new Date(start + 30 * DAY).toISOString());
+    nowMs = start + 31 * DAY;
     // AC4: the batch says until when; past it the client shows no «Відкотити».
     expect(Date.parse(read.json().rollbackUntil)).toBeLessThan(nowMs);
     const res = await rollback(space, batchId);
@@ -848,6 +852,51 @@ describe("IMP-16@poc FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe("-60.00");
     expect(await journal(space.householdId)).toEqual({ entries: 2, reversals: 0 });
     expect((await call(space, "GET", `/v1/import/batches/${batchId}`)).json().state).toBe("applied");
+  });
+
+  it("IMP-16@import FR 1: a batch applied 10 days ago, past the old 7 days, is cancelled — the deadline is computed from the apply, never stored", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const batchId = await applied(space, "kviten.csv", purchases(2));
+    nowMs = start + 10 * DAY;
+    const res = await rollback(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await balance(space)).toBe("0.00");
+  });
+
+  it("IMP-16@import FR 1, AC7, AC10: the author who is an Editor and an Admin cancel; another Editor gets 403 and no action, and an unknown batch answers the same", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const author = await applied(space, "kviten.csv", purchases(3));
+    nowMs = start + 2 * DAY;
+    const as = (userId: string, role: string, method: "GET" | "POST", url: string) =>
+      app.inject({
+        method,
+        url,
+        headers: {
+          origin: WEB,
+          ...principalHeader({ userId, householdId: space.householdId, role }),
+          ...(method === "POST" ? { "content-type": "application/json" } : {}),
+        },
+        ...(method === "POST" ? { payload: "{}" } : {}),
+      });
+    const url = `/v1/import/batches/${author}`;
+    const stranger = randomUUID();
+    const seen = await as(stranger, "editor", "GET", url);
+    expect(seen.json().cancelAllowed).toBe(false);
+    const refused = await as(stranger, "editor", "POST", `${url}/rollback`);
+    const unknown = await as(stranger, "editor", "POST", `/v1/import/batches/${randomUUID()}/rollback`);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect([unknown.statusCode, unknown.json().code]).toEqual([403, refused.json().code]);
+    expect(await journal(space.householdId)).toEqual({ entries: 3, reversals: 0 });
+    expect((await as(space.accountId, "editor", "GET", url)).json().cancelAllowed).toBe(true);
+    const done = await as(space.accountId, "editor", "POST", `${url}/rollback`);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await journal(space.householdId)).toEqual({ entries: 6, reversals: 3 });
+    expect(await balance(space)).toBe("0.00");
+    const second = await applied(space, "traven.csv", purchases(2, "MAY"));
+    const byAdmin = await as(randomUUID(), "admin", "POST", `/v1/import/batches/${second}/rollback`);
+    expect(byAdmin.statusCode, byAdmin.body).toBe(200);
   });
 
   it("IMP-16@poc FR 3: rolled back again, and twice at once — the stored result, no second reversal", async () => {
@@ -865,7 +914,7 @@ describe("IMP-16@poc FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@poc FR 3: a crash after module transactions rolled the batch back — the next «Відкотити» finishes it, past the 7 days too, nothing reversed twice", async () => {
+  it("IMP-16@poc FR 3: a crash after module transactions rolled the batch back — the next «Відкотити» finishes it, past the 30 days too, nothing reversed twice", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -886,7 +935,7 @@ describe("IMP-16@poc FR 1, FR 3: 7 days, once", () => {
     });
     expect(done).toMatchObject({ first: true, counts: { rolledBack: 2 } });
     expect((await call(space, "GET", `/v1/import/batches/${batchId}`)).json().state).toBe("applied");
-    nowMs = start + 8 * DAY;
+    nowMs = start + 31 * DAY;
     const res = await rollback(space, batchId);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toMatchObject({
@@ -1052,6 +1101,37 @@ describe("IMP-16@poc FR 8: what the rollback keeps", () => {
     const fileId = (detail.json().fileList as { id: string }[])[0]!.id;
     const link = await call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/link`);
     expect(link.statusCode, link.body).toBe(200);
+  });
+
+  it("IMP-16@import FR 10: after the cancel the error file of the import remains too", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const bytes = Buffer.from(
+      [
+        "Вхідний залишок:;1000.00 EUR",
+        "Дата;Сума;Опис",
+        "15.04.2026;-10.5555;SHOP A",
+        "16.04.2026;-3.00;SHOP B",
+        "Кінцевий залишок:;986.4445 EUR",
+      ].join("\r\n") + "\r\n",
+      "utf8",
+    );
+    const batchId = await parsedBatch(space, "kviten.csv", bytes);
+    const fileId = (
+      (await call(space, "GET", `/v1/import/batches/${batchId}`)).json().fileList as { id: string }[]
+    )[0]!.id;
+    const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+      decisions: [{ kind: "row", fileId, row: 3, action: "exclude" }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const done = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+    expect(done.statusCode, done.body).toBe(200);
+    expect((await rollback(space, batchId)).statusCode).toBe(200);
+    const link = await call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/errors/link`);
+    expect(link.statusCode, link.body).toBe(200);
+    expect(link.json().rows).toBe(1);
+    const res = await call(space, "GET", `/v1/import/error-files/${link.json().token}`);
+    expect(res.statusCode, res.body).toBe(200);
   });
 });
 

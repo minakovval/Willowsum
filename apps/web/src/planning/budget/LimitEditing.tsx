@@ -434,7 +434,8 @@ export function AddRow({
 
 /**
  * The 3-month averages of the expense categories for the placeholder of the limit field (FR 7: «підказка середніх
- * витрат за 3 міс. у полі») — the same figures the wizard shows (`GET /v1/budget/wizard`); none without the history.
+ * витрат за 3 міс. у полі») — the same figures the wizard shows (`GET /v1/budget/wizard`); none without the history, and
+ * none from a base that does not end with the last month: a placeholder has no room to say how old it is.
  */
 function useAverages(): ReadonlyMap<string, Money> {
   const api = useAuthApi();
@@ -442,7 +443,7 @@ function useAverages(): ReadonlyMap<string, Money> {
   useEffect(() => {
     let live = true;
     void outcome(api.GET("/v1/budget/wizard")).then((o) => {
-      if (live && o.ok)
+      if (live && o.ok && !o.data.fromSpending.outdated)
         setAverages(new Map(o.data.fromSpending.categories.map((c) => [c.categoryId, c.average])));
     });
     return () => {

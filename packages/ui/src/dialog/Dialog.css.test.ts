@@ -23,7 +23,7 @@ const sheet = (name: string) =>
     /\/\*[\s\S]*?\*\//g,
     "",
   );
-/** Design v1 (the default); the danger action of design v2: button/Button.ds.css.test.ts. */
+/** Design v1 (asked for by name; the default is v2); the danger action of design v2: button/Button.ds.css.test.ts. */
 const components = asDesignV1(sheet("components.css"), sheet("tokens.css"));
 
 /** The declarations of the first rule whose selector is exactly `selector`. */
@@ -150,6 +150,13 @@ describe("CMP-21@poc Dialog styles", () => {
     expect(rule(".ws-dialog-close.ws-icon-button::after")).toContain(
       "inset: calc((var(--ws-space-6) + var(--ws-space-1) - var(--ws-touch-target)) / 2);",
     );
+  });
+
+  it("CMP-21@poc: «✕» has the ground of the dialog, so scrolled content does not show through it; hover keeps its own", () => {
+    expect(rule(".ws-dialog-close.ws-icon-button:where(:not(:hover))")).toContain(
+      "background: var(--ws-surface-200);",
+    );
+    expect(rule(".ws-dialog")).toContain("background: var(--ws-surface-200);");
   });
 
   it("CMP-21@poc AC25: 640 px for `split` and 900 px for `wide`", () => {

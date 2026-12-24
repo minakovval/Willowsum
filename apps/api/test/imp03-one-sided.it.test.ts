@@ -34,6 +34,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import {
+  createRefundPairLookup,
   createCardPaymentTransfers,
   createTransferMatchingServices,
   type OneSidedDeps,
@@ -238,6 +239,7 @@ beforeAll(async () => {
     enabled: (h) => isEnabled(h, "transactions.transfers"),
     mark: (h, actor, outflowId, inflowId) =>
       createTransferMarking(db.databases.for("transactions"), {
+        inRefundPair: createRefundPairLookup(db.databases.for("transfer-matching")).inPair,
         accounts,
         ledger,
         audit,

@@ -81,6 +81,14 @@ export const FLAGS = {
     description:
       "Налаштування простору (ACC-08@PoC): назва простору для профілю і перейменування Owner; маршрути /v1/space",
   },
+  "household.spaces": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-20",
+    requires: "household.core",
+    description:
+      "Кілька власних просторів (ACC-08@accounts): перелік і «Створити простір»; маршрути /v1/spaces",
+  },
   "identity.sign-in": {
     kind: "release",
     owner: "product-owner",
@@ -119,6 +127,14 @@ export const FLAGS = {
     requires: "transactions.manual",
     description:
       "Перекази між власними рахунками (FIN-03@PoC b, IMP-03@PoC): /v1/transactions/{id}/transfer, /not-transfer і /one-sided-transfer, пропозиції /v1/transfer-proposals, /v1/one-sided-transfers, /v1/transfer-pairs",
+  },
+  "transactions.obvious-pairs": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-15",
+    requires: "transactions.transfers",
+    description:
+      "«Очевидна пара» (IMP-03@PoC FR 25–30): пошук пар сам підтверджує очевидні пари, часткова чи неоднозначна пропозиція не «висока»; вмикати разом з екраном, що показує позначку і «Роз'єднати»",
   },
   "transactions.duplicates": {
     kind: "release",

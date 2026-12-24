@@ -8,6 +8,7 @@ import {
 } from "./scoring.ts";
 import { type TransferSide } from "./matching.ts";
 import { merchantKey } from "./refunds.ts";
+import { rivalsOf } from "./rivals.ts";
 
 /**
  * IMP-03@PoC FR 4, FR 5, FR 11, AC7 (the hold part): a «холд → списання» — a card hold (a pending debit) and the final
@@ -175,6 +176,7 @@ export function chooseHolds(candidates: readonly Scored[]): HoldProposal[] {
     taken.add(p.charge.transactionId);
     chosen.add(p);
   }
+  const rivals = rivalsOf(ranked, (c) => [c.hold.transactionId, c.charge.transactionId]);
   return candidates
     .filter((p) => chosen.has(p))
     .map((p) => ({
@@ -183,7 +185,7 @@ export function chooseHolds(candidates: readonly Scored[]): HoldProposal[] {
       pairKind: "hold" as const,
       kind: "hold" as const,
       confidence: confidenceOf(p.score),
-      ambiguousWith: ranked
+      ambiguousWith: rivals(p)
         .filter((q) => q !== p && Math.abs(p.score - q.score) <= AMBIGUITY_POINTS)
         .flatMap((q) =>
           q.hold.transactionId === p.hold.transactionId

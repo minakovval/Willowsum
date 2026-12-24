@@ -24,9 +24,9 @@ test('#1542: the FIN-03 details screen selects the specs that open a transaction
 });
 
 test('a screen of one area does not select the specs of another area', () => {
-  const sel = selectE2e(files('apps/web/src/planning/GoalsPage.tsx'), { root: ROOT });
+  const sel = selectE2e(files('apps/web/src/accounts/AccountsPage.tsx'), { root: ROOT });
   assert.equal(sel.all, false);
-  assert.ok(sel.specs.includes('goals-board.spec.ts'));
+  assert.ok(sel.specs.includes('new-account.spec.ts'));
   assert.ok(!sel.specs.includes('fin03e-edit-transaction.spec.ts'));
 });
 
@@ -50,9 +50,12 @@ test('a changed spec selects itself; a truncated or empty list selects all', () 
 });
 
 test('shell files, shared packages and unmapped web files select every spec (fail safe)', () => {
-  for (const f of ['apps/web/src/App.tsx', 'apps/web/src/main.tsx', 'apps/web/src/pages/AppLayout.tsx', 'packages/ui/src/index.ts',
-    'packages/i18n/src/uk.ts', 'apps/web/vite.config.ts', 'apps/web/src/does-not-exist-any-more.tsx']) {
+  for (const f of ['apps/web/src/auth/session.ts', 'packages/domain-kernel/src/index.ts', 'apps/web/vite.config.ts', 'apps/web/src/import/does-not-exist-any-more.tsx']) {
     assert.equal(selectE2e(files(f), { root: ROOT }).all, true, f);
+  }
+  // owner 2026-12-23: the shell outside sign-in, money entry and import, and ui and i18n alone, wait for main
+  for (const f of ['apps/web/src/App.tsx', 'apps/web/src/main.tsx', 'apps/web/src/pages/AppLayout.tsx', 'packages/ui/src/index.ts', 'packages/i18n/src/uk.ts']) {
+    assert.equal(selectE2e(files(f), { root: ROOT }).run, false, f);
   }
 });
 
@@ -71,16 +74,16 @@ function tree(spec) {
   const put = (rel, body) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), body); };
   put('apps/web/e2e/screens.json', JSON.stringify({
     shell: ['apps/web/src/main.tsx'],
-    areas: { a: { routes: ['/a'], entries: ['apps/web/src/a/A.tsx'] }, b: { routes: ['/b'], entries: ['apps/web/src/b/B.tsx'] } },
+    areas: { a: { routes: ['/a'], entries: ['apps/web/src/accounts/A.tsx'] }, b: { routes: ['/b'], entries: ['apps/web/src/auth/B.tsx'] } },
   }));
-  put('apps/web/src/main.tsx', 'import "./app.css";\n');
-  put('apps/web/src/app.css', '');
-  put('apps/web/src/a/A.tsx', 'import { x } from "./deep/x.ts";\nimport "./a.css";\n');
-  put('apps/web/src/a/deep/x.ts', '');
-  put('apps/web/src/a/a.css', '');
-  put('apps/web/src/b/B.tsx', 'import { y } from "../shared/y.ts";\n');
-  put('apps/web/src/shared/y.ts', '');
-  put('apps/web/src/orphan.ts', '');
+  put('apps/web/src/main.tsx', 'import "./import/app.css";\n');
+  put('apps/web/src/import/app.css', '');
+  put('apps/web/src/accounts/A.tsx', 'import { x } from "./deep/x.ts";\nimport "./a.css";\n');
+  put('apps/web/src/accounts/deep/x.ts', '');
+  put('apps/web/src/accounts/a.css', '');
+  put('apps/web/src/auth/B.tsx', 'import { y } from "../import/y.ts";\n');
+  put('apps/web/src/import/y.ts', '');
+  put('apps/web/src/import/orphan.ts', '');
   put('apps/web/e2e/one.spec.ts', 'await p.goto("/#/a/1");\n');
   put('apps/web/e2e/two.spec.ts', 'await p.goto(`/#/b/${id}`);\n');
   put('apps/web/e2e/dyn.spec.ts', 'await p.goto(`/#${somewhere}`);\n');
@@ -94,23 +97,23 @@ function tree(spec) {
 test('footprints: routes, helper imports, dynamic and unknown routes (wide specs run on any mapped change)', () => {
   const root = tree();
   const sel = (f) => selectE2e(files(f), { root });
-  assert.deepEqual(sel('apps/web/src/a/deep/x.ts'), { run: true, all: false, specs: ['dyn.spec.ts', 'one.spec.ts', 'unk.spec.ts'] });
-  assert.deepEqual(sel('apps/web/src/shared/y.ts'), { run: true, all: false, specs: ['dyn.spec.ts', 'two.spec.ts', 'unk.spec.ts', 'viahelp.spec.ts'] });
-  assert.equal(sel('apps/web/src/a/a.css').specs.includes('one.spec.ts'), true);
-  assert.equal(sel('apps/web/src/app.css').all, true); // shell
-  assert.equal(sel('apps/web/src/orphan.ts').all, true); // reachable from no screen: unmapped
+  assert.deepEqual(sel('apps/web/src/accounts/deep/x.ts'), { run: true, all: false, specs: ['dyn.spec.ts', 'one.spec.ts', 'unk.spec.ts'] });
+  assert.deepEqual(sel('apps/web/src/import/y.ts'), { run: true, all: false, specs: ['dyn.spec.ts', 'two.spec.ts', 'unk.spec.ts', 'viahelp.spec.ts'] });
+  assert.equal(sel('apps/web/src/accounts/a.css').specs.includes('one.spec.ts'), true);
+  assert.equal(sel('apps/web/src/import/app.css').all, true); // shell
+  assert.equal(sel('apps/web/src/import/orphan.ts').all, true); // reachable from no screen: unmapped
 });
 
 test('a missing or broken screens.json selects all', () => {
   const root = tree({ 'apps/web/e2e/screens.json': '{not json' });
-  assert.equal(selectE2e(files('apps/web/src/a/A.tsx'), { root }).all, true);
+  assert.equal(selectE2e(files('apps/web/src/accounts/A.tsx'), { root }).all, true);
   fs.rmSync(path.join(root, 'apps/web/e2e/screens.json'));
-  assert.equal(selectE2e(files('apps/web/src/a/A.tsx'), { root }).all, true);
+  assert.equal(selectE2e(files('apps/web/src/accounts/A.tsx'), { root }).all, true);
 });
 
 test('a spec file name that could be read as an option is never passed on: all', () => {
   const root = tree({ 'apps/web/e2e/--x.spec.ts': 'await p.goto("/#/a");\n' });
-  assert.equal(selectE2e(files('apps/web/src/a/A.tsx'), { root }).all, true);
+  assert.equal(selectE2e(files('apps/web/src/accounts/A.tsx'), { root }).all, true);
 });
 
 test('a changed spec whose name could be read as an option is not passed on: all', () => {
@@ -124,14 +127,15 @@ test('importsOf finds static, side-effect, re-export and dynamic imports, and ig
 });
 
 test('the real specs: every spec has a footprint and the selection of the PR job is one decision with jobsToRun', () => {
-  // The #1542 files alone: jobsToRun says no e2e (old rule), the selection says run — the `changes` job takes the union.
+  // The #1542 files alone (a money entry screen, owner 2026-12-23): both say run.
   const f = files('apps/web/src/transactions/TransactionDetailPage.tsx');
-  assert.equal(jobsToRun(f).e2e, false);
+  assert.equal(jobsToRun(f).e2e, true);
   assert.equal(selectE2e(f, { root: ROOT }).run, true);
 });
 
-test('every other workspace package the web app imports (api-contract, domain-kernel) selects every spec (fail safe)', () => {
-  for (const f of ['packages/api-contract/src/index.ts', 'packages/domain-kernel/src/index.ts', 'packages/new-package/src/x.ts']) {
+test('domain-kernel and an unknown workspace package select every spec (fail safe); api-contract alone none', () => {
+  for (const f of ['packages/domain-kernel/src/index.ts', 'packages/new-package/src/x.ts']) {
     assert.equal(selectE2e(files(f), { root: ROOT }).all, true, f);
   }
+  assert.equal(selectE2e(files('packages/api-contract/src/index.ts'), { root: ROOT }).run, false);
 });

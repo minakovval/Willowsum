@@ -139,7 +139,9 @@ test("U1: nothing of the app or the design system imports the garish override, s
 test.describe("U1: hard-coded values per page, light theme, 1280 px", () => {
   for (const path of routes) {
     test(`U1: ${path}`, async ({ page }) => {
-      await page.goto(`/#${path}`);
+      // The gallery's baseline was taken in design v1; its v2-only demos would need tokens the override does not swap.
+      const design = path === GALLERY_TOKENS_PATH ? "?design=v1" : "";
+      await page.goto(`/${design}#${path}`);
       await expect(h1(page).first()).toBeVisible();
       await expect(page).toHaveURL((url) => url.hash === `#${canonicalPath(path)}`);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));

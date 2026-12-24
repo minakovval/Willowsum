@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-description: Independent reviewer of one Willowsum PR — review-pr, security-review or a confirmation round, as the lead's brief says. Started by the lead (pr-pipeline steps 3 and 5), never in the author's session.
+description: Independent reviewer of one Willowsum PR — review-pr, security-review or a confirmation round, as the lead's brief says. Started by the lead (pr-pipeline steps 4 and 5), never in the author's session.
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill
 ---
 

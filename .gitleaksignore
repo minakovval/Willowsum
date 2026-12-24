@@ -35,3 +35,6 @@ e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:
 # PR #2243 (#2190): the env-file test held a synthetic base64 value of WS_FILE_LINK_KEY in the commit below; now built at run
 # time. Squashed on merge, so the commit never reaches main's history.
 1d1072faf32202896b255ef683d3ef57a6bc04f0:tools/infra-check/test/sec2190-env-files.test.mjs:generic-api-key:17
+# PR #2261: the first commit of the ACC-08 test held a made-up Idempotency-Key (a UUID in a variable named `key`); now built at
+# run time. Squashed on merge, so the commit never reaches main's history.
+1635867f715a335700714776e8ee1637393c3ff4:apps/api/test/acc08-several-spaces.it.test.ts:generic-api-key:255

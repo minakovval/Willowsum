@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
 import { armNewPairs } from "./newPairs.ts";
-import { loadBatch, type BatchDetail } from "./api.ts";
+import { loadBatch, loadReadiness, type BatchDetail } from "./api.ts";
+import type { Refusal } from "./readiness.ts";
 import {
   applyBatch,
   loadResult,
@@ -30,6 +31,8 @@ export type ResultView =
   | { readonly kind: "missing" }
   | { readonly kind: "cancelled" }
   | { readonly kind: "not-parsed" }
+  /** The server does not apply the batch yet (IMP-08@main-flows FR 13); `refusals` null — the reason cannot be read. */
+  | { readonly kind: "blocked"; readonly refusals: readonly Refusal[] | null }
   | { readonly kind: "error"; readonly where: "batch" | "apply" | "result"; readonly failure: Failure }
   | {
       readonly kind: "refused";
@@ -86,10 +89,14 @@ async function run(
   if (finished && b.data.applying) {
     // Applied but still reported as applying: the idempotent apply (IMP-04 FR 7) settles it and returns the stored result.
     const a = await applyBatch(api, batchId);
-    if (!a.ok) return refusal(a, b.data);
+    if (!a.ok) return refusal(api, a, b.data);
   }
   if (!finished) {
-    if (!intent) return { kind: "ready" };
+    if (!intent) {
+      // Opened by address: a batch the server would refuse says why at once, with no «Застосувати».
+      const r = await loadReadiness(api, batchId);
+      return r.ok && !r.data.ready ? { kind: "blocked", refusals: r.data.refusals } : { kind: "ready" };
+    }
     setView({ kind: "applying" });
     // IMP-04@main-flows FR 4 (scenario 5): a re-imported table's «Взяти» and «Прибрати» go first; the apply then writes
     // only the new rows.
@@ -100,7 +107,7 @@ async function run(
     );
     if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
     const a = await applyBatch(api, batchId);
-    if (!a.ok) return refusal(a, b.data);
+    if (!a.ok) return refusal(api, a, b.data);
     already = !a.data.first;
   }
   const r = await loadResult(api, batchId);
@@ -108,7 +115,7 @@ async function run(
   return { kind: "done", result: r.data, already };
 }
 
-function refusal(o: Failed, batch: BatchDetail): ResultView {
+async function refusal(api: Api, o: Failed, batch: BatchDetail): Promise<ResultView> {
   const failure = failureOf(o);
   const p = problemOf(o);
   if (p?.code === "IMPORT_ROWS_REFUSED")
@@ -128,6 +135,11 @@ function refusal(o: Failed, batch: BatchDetail): ResultView {
     return { kind: "new-pairs", rows: pairs, names: new Map(batch.fileList.map((f) => [f.id, f.fileName])) };
   }
   if (p?.code === "NOT_FOUND") return { kind: "missing" };
+  // The problem's text is the same for every refusal: the batch's readiness names the reason.
+  if (p?.code === "IMPORT_NOT_READY") {
+    const r = await loadReadiness(api, batch.id);
+    return { kind: "blocked", refusals: r.ok && !r.data.ready ? r.data.refusals : null };
+  }
   return { kind: "error", where: "apply", failure };
 }
 

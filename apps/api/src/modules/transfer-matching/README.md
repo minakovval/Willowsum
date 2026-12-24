@@ -1,6 +1,6 @@
 # Модуль transfer-matching
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -105,6 +105,22 @@ BUD-01@poc (#722 D, серверна частина): п. 7, виняток — 
 IMP-03 п. 7) і не з обмеженого читання (`more`). Далі: поріг високої впевненості IMP-03 п. 15 (питання власнику — AC4
 BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кроку «Результат» (IMP-08 п. 11).
 
+## Очевидна пара (IMP-03@poc п. 25–30)
+
+Прапорець `transactions.obvious-pairs` (вимкнений — нічого не поєднується і впевненість не обмежується). Правило — чисті
+функції `domain/obvious.ts`; поєднує `application/auto-join.ts` під час пошуку після імпорту і «Шукати пари знову»
+(`joined` у відповіді пошуку; `followUp.joinedPairs` на «Результат»). `createObviousPairs(…)` → `ObviousPairs` (`enabled`,
+`join`, `joinedCount`). Переказ поєднує `TransferMarking.join` модуля transactions, повернення — те саме «Підтвердити» від
+імені системи під блокуванням обох транзакцій; кожна умова перевіряється ще раз під блокуванням. Обрізане читання
+кандидатів будь-якого виду чи невідомий курс нічого не доводять. «Роз'єднати» пари повернення пишеться в `pair_unpairs`
+(переказу — `transactions.transfer_unpairs`): таку пару система не поєднує знову. Підтверджені пари віддають
+`joinedBySystem`. Міграція `0005_obvious_pairs.sql`.
+
+Перед кожним поєднанням система ще раз шукає інших кандидатів обох сторін (у вікні дат пар, яких вони торкаються).
+Між цією перевіркою і записом лишається вікно: транзакцію, якої ще немає, блокування рядків не тримає.
+Порядок пулів для системи, ручної позначки переказу і ручних «Підтвердити» / «Не пара» повернення один: спершу рядки
+transactions (`holding`), потім transfer-matching; сторони й `free` читаються під блокуванням.
+
 ## Публічний інтерфейс
 
 `index.ts`:
@@ -117,7 +133,10 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
   розширюваний, `points`, `days`), `ambiguousWith` (`transactionId` іншої сторони, `score`); `kind` — `same-currency` з `fee` (різниця, ≤ 0) або `cross-currency` з `rate` (довідковий: 1 одиниця
   валюти списання у валюті зарахування), `converted` і `difference` без округлення, `bankRate` (IMP-03 п. 21: зарахування ÷
   списання, 18 знаків) і `rateBand` (`within-1` / `within-3`, IMP-03 п. 4)), `count` (N «Пари · N»), `more` (пошук переглянув свої
-  `CANDIDATES_MAX` = 500 пар).
+  `CANDIDATES_MAX` = 500 пар). З прапорцем `transactions.obvious-pairs`
+  повернення, якому пасує кілька покупок, — одна пропозиція з `purchases` (IMP-03 п. 31: сторона, контрагент, опис,
+  категорія, `score`, `confidence`, `evidence`; за датою); «Підтвердити» і «Не пара» — тими самими маршрутами з обраним
+  `purchaseId`.
 - Маршрут `GET /v1/transactions/{transactionId}/transfer-candidates` (`listTransferCounterparts`, IMP-03 п. 24; дозвіл
   `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір — 404; той самий прапорець і ключ
   `transactions.transfers`): `transaction` (обрана, як сторона) і `items` — кандидати (`domain/counterparts.ts`:
@@ -136,9 +155,16 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
 - Маршрут `GET /v1/transfer-pairs` (`listConfirmedTransfers`, IMP-03 п. 18, 20, 21; ті самі права): `items` —
   підтверджені пари (`id` переказу, `outflow`, `inflow` з текстами, `date`, `kind`, `fee` або `currencyDifference`, `rate`,
   `feeCategoryId` — null: «Комісії банку»), новіші спочатку, до 200; `count`.
+- Маршрут `GET /v1/pair-totals?part=proposals|one-sided|confirmed` (`getPairSummary`, IMP-03 п. 34; ті самі права, що в
+  списків) → `{ currency, directions: [{ direction, amount, approximate, withoutRateCount, count }] }`: одна сума `all`, на
+  «Односторонні» — `out` і `in`. Рахує всі відкриті елементи частини (понад 500 кандидатів і 200 рядків списків).
+  Коли елементів більше, ніж бере одне читання (`TOTAL_MAX`), `amount` — null, а не часткова сума. Що бере
+  пара і сам підсумок — `application/pair-totals.ts` (`countedOfProposal`, `countedOfConfirmed`, `sumOfOperations`, його
+  ж бере сума вибраних пар); переведення у валюту звітності — `FxReporting.total` модуля fx-rates (порт `totals`).
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
-  пропозиції заново → `{ count, more, flagged }`. Нічого не підтверджує (п. 8).
+  відкриті пропозиції всіх видів заново — ті самі, що й у `GET /v1/transfer-proposals` → `{ count, more, flagged, joined? }`
+  (`joined` — скільки очевидних пар поєднала система, лише з прапорцем `transactions.obvious-pairs`).
 - Маршрут `GET /v1/transfer-pairs/manual-sides` (`listManualPairSides`, IMP-03@import п. 24, AC24, хвиля 6 рядок 9;
   дозвіл `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір не видно; прапорець і ключ
   `transactions.transfers`): половини для пари вручну — `direction` (`outflow` / `inflow`, обов'язковий), фільтри `from`,
@@ -198,6 +224,10 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
 - `GET /v1/transfer-pairs` («Підтверджені», п. 18) містить і підтверджені пари повернення та холду: кожен елемент має
   `pairKind` (`transfer`, `exchange`, `refund`, `hold`); `id` — те, що бере «Роз'єднати» (`DELETE /v1/refund-pairs/{id}`,
   `/v1/hold-pairs/{id}`); `fee`, `currencyDifference`, `rate`, `feeCategoryId` для них null; `count` — усі пари.
+- Сторони пар у `GET /v1/transfer-proposals` і `GET /v1/transfer-pairs` несуть `counterparty`, `description` (з текстом
+  банку імпортованої операції) і `categoryId` (IMP-03@PoC п. 35). Читає порт `createTransferMatchingServices({ …, sideFacts? })`
+  — `SideFacts`: `texts` (`pairingTexts` модуля transactions) і `categories` (`categoriesOf` модуля categorization), по
+  одному пакетному читанню на відповідь; тексти не логуються. Без порту — лише тексти самих списків пар, без категорії.
 - `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення і холду та їхніх «Не пара» (NFR-12@poc FR 3).
 - `MATCH_WINDOW_DAYS` (3), `FEE_MAX_SHARE` (0,02), `CROSS_CURRENCY_MAX_SHARE` (0,03) — правило п. 5 (`domain/matching.ts`);
   `RATE_CLOSE_SHARE` (0,01) — межа `within-1` (IMP-03 п. 4).

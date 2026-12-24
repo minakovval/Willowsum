@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { runAxe } from "./a11y-v2.ts";
 import { World, eur } from "./world.ts";
 
 /**
@@ -48,11 +49,24 @@ test("IMP-03@poc FR 14, FR 15, FR 22: «Односторонні» at 1280 px", 
         : items.filter((i) => i.transactionId !== id);
       return r.fulfill({ json: {} });
     });
+    // The total of the part (FR 34), answered for the same three operations.
+    const sum = (direction: "out" | "in", amount: string, count: number) => ({
+      direction,
+      amount: { amount, currency: "EUR" },
+      approximate: false,
+      withoutRateCount: 0,
+      count,
+    });
+    await p.route("**/v1/pair-totals*", (r) =>
+      r.fulfill({ json: { currency: "EUR", directions: [sum("out", "380.00", 2), sum("in", "600.00", 1)] } }),
+    );
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.goto("/#/money/transactions/pairs");
     await p.getByRole("radio", { name: "Односторонні · 3" }).check({ force: true });
     await expect(p.getByRole("heading", { name: "Односторонній переказ" })).toHaveCount(3);
     await expect(p.getByText("платіж на картку")).toBeVisible();
+    await expect(p.locator(".pairs-total")).toHaveText(/Списання380,00.€Надходження600,00.€/);
+    expect(await runAxe(p)).toEqual([]);
     await p.screenshot({
       path: process.env["WS_SHOT"] ?? "test-results/imp03-one-sided-1280.png",
       fullPage: true,

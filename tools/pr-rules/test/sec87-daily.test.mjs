@@ -39,6 +39,8 @@ const input = (over = {}) => ({
   branches: [],
   ...over,
 });
+// A full PR (lib/light.mjs): a light one needs no review verdict.
+const FULL = { labels: ['owner-decision'], body: 'Рішення власника (2026-11-12): «так»' };
 const findings = (i) => evaluate(i).findings;
 const security = (files) => ({ files, reviews: [review(1, 'Verdict: Ready'), review(2, 'Security verdict: Ready')] });
 
@@ -99,7 +101,7 @@ test('SEC87: reviews are ordered by time, not by API order (latest verdict decid
 
 test('SEC87: a pending (unsubmitted) review does not count', () => {
   const pending = { ...review(1, 'Verdict: Ready'), submitted_at: null, state: 'PENDING' };
-  assert.equal(findings(input({ pulls: [pr({ reviews: [pending] })] }))[0].severity, 'violation');
+  assert.equal(findings(input({ pulls: [pr({ ...FULL, reviews: [pending] })] }))[0].severity, 'violation');
 });
 
 test('SEC87: renamed out of a sensitive path still needs the security verdict in the daily check', () => {
