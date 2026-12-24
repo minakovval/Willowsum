@@ -41,6 +41,7 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
+import { headerMatch, namesOperationCurrency, purchaseBeside } from "../domain/analysis.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -99,6 +100,10 @@ function historyCurrency(view: StatementAnalysis, amount: AmountVariant | null):
 const columnOfRole = (view: StatementAnalysis, role: string): number | undefined =>
   view.columns.find((c) => c.role.chosen.value === role)?.column;
 
+/** The header of a currency column that says it is the purchase's, not the account's. */
+const namesPurchaseCurrency = (header: string): boolean =>
+  namesOperationCurrency(header) || headerMatch(header, ["purchase currency", "валюта покупки"]) !== null;
+
 /**
  * The view with the currency column of the chosen amount's side (#2408): `column` — that side's currency column, absent
  * when the table has none for it; then the other side's column is no currency of the sum.
@@ -150,6 +155,7 @@ export function parseHistory(
   const preamble = preambleRows(raw, firstRow, headerRow, above);
   const analysis = analyzeTable(rows, headerRow, firstRow, {
     history: true,
+    keepCharge: true,
     ...(upper ? { preamble: upper } : {}),
   });
   const given = withColumnRoles(
@@ -188,11 +194,22 @@ export function parseHistory(
   const decimal = corrections.decimalSeparator ?? analysis.numbers?.chosen.value.decimalSeparator ?? ",";
   const userAmount = corrections.amountColumn ?? userRole(given, "amount");
   // #2408: a purchase printed beside the charge, as the statement's reading tells the two apart (#2341).
-  const pairs = analyzeTable(rows, headerRow, firstRow, upper ? { preamble: upper } : {});
+  const pairs = analyzeTable(rows, headerRow, firstRow, {
+    keepCharge: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const purchaseColumn = columnOfRole(pairs, "original-amount");
   const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
-  const purchaseCode = columnOfRole(pairs, "original-currency");
-  const chargeCode = columnOfRole(pairs, "currency");
+  const originalCode = columnOfRole(pairs, "original-currency");
+  const currencyCode = columnOfRole(pairs, "currency");
+  // A currency column named as the purchase's («Operation currency») is never the charge's: the only one, or beside a
+  // column that is not named so («Account currency»), which then is the charge's.
+  const headerOf = (column: number | undefined) =>
+    pairs.columns.find((c) => c.column === column)?.header ?? "";
+  const saysPurchase = (column: number | undefined) => namesPurchaseCurrency(headerOf(column));
+  const swapped = purchaseColumn !== undefined && saysPurchase(currencyCode) && !saysPurchase(originalCode);
+  const purchaseCode = swapped ? currencyCode : originalCode;
+  const chargeCode = swapped ? originalCode : currencyCode;
   const historyCode = columnOfRole(analysis, "currency");
   // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
   // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
@@ -208,11 +225,19 @@ export function parseHistory(
     decimal,
     new Set(dates.flatMap((v) => v.columns)),
   ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
-  // The charge is the engine's choice where the sum and the currency read would be of two sides (owner, 2026-12-22);
-  // a purchase read beside its own currency stays.
+  // FR 28: of a pair the engine's choice is the charge, also where the history reads the purchase's currency. There the
+  // purchase's sum stays when the person named that currency column, or when the charge has gaps the purchase has not:
+  // the charge would leave those rows unread (IMP-06@main-flows FR 1: they are read by the operation's amount).
   const readCode = userRole(given, "currency") ?? historyCode;
-  const oneSide = readCode !== undefined && readCode === purchaseCode;
-  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !oneSide)
+  const rowsOf = (column: number | undefined) => amounts.find((v) => v.column === column)?.rows ?? 0;
+  const purchaseStays =
+    readCode !== undefined &&
+    readCode === purchaseCode &&
+    (userRole(given, "currency") !== null ||
+      (rowsOf(chargeColumn) < rowsOf(purchaseColumn) &&
+        // «Amount» beside «Original amount», each with its currency: the gaps do not change the pair (AC 55).
+        !(chargeCode !== undefined && purchaseBeside(headerOf(chargeColumn), headerOf(purchaseColumn)))));
+  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseStays)
     amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
   const amountChoice =
@@ -262,7 +287,11 @@ export function parseHistory(
   );
   const statement = statementView(analysis, columns, corrections);
   // The currency is the one of the chosen sum's side, whoever chose the column; a currency column the user named stays.
-  const bought = amount !== null && chargeColumn !== undefined && amount.column === purchaseColumn;
+  // A charge empty in every row read for the roles is no column of the pair, but its currency column is still its own.
+  const bought =
+    amount !== null &&
+    amount.column === purchaseColumn &&
+    (chargeColumn !== undefined || (purchaseCode !== undefined && chargeCode !== undefined));
   const charged = amount !== null && chargeColumn !== undefined && amount.column === chargeColumn;
   const code = bought ? purchaseCode : charged ? chargeCode : undefined;
   const otherCode = bought ? chargeCode : purchaseCode;
@@ -284,8 +313,12 @@ export function parseHistory(
       const flags = r.flags.filter((f) => f !== "date-unreadable");
       next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
     }
-    // FR 28: a currency only from the amount column's header gives way to a matched account's.
+    // FR 28 (#2477): where the charge is empty, the purchase's sum does not stand in for it in the charge's currency.
+    if (charged && next.amount !== null && (cells[amount.column - 1] ?? "").trim() === "")
+      next = { ...next, amount: null, flags: [...next.flags, "amount-unreadable" as const].sort() };
+    // FR 28: a currency only from the amount column's header gives way to a matched account's, but not a purchase's.
     if (
+      !bought &&
       fileCode !== null &&
       r.currency === fileCode &&
       amount !== null &&
