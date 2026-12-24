@@ -35,12 +35,12 @@ describe("DS-13@poc motion items (stylesheets)", () => {
     expect(find(base, "a", "transition")).toBe(`color ${t}`);
     expect(find(components, ".ws-button", "transition")).toBe(`background-color ${t}`);
     // Every transition in the product uses these two tokens only: no literal time, no other curve.
-    // DS-13@ds FR 10 adds one other time, on the card tabs' underline only (Tabs.motion.test.tsx).
+    // DS-13@ds FR 10 adds one other time, on the tabs' underline only (Tabs.motion.test.tsx).
     const transitions = all.filter(
       (d) =>
         d.property === "transition" &&
         d.value !== "none" &&
-        d.selector !== '[data-design="v2"] .ws-tabs[data-tab-moves]::after',
+        !/^\[data-design="v2"\] \.ws-(?:page-)?tabs\[data-tab-moves\]::after$/.test(d.selector),
     );
     expect(transitions.length).toBeGreaterThan(8);
     for (const d of transitions)
