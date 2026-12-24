@@ -315,15 +315,8 @@
   z-index: var(--ws-layer-sticky);
 }
 
-/* Two sums do not fit a narrow column: the bar takes more lines rather than widen the page. */
-.pairs-selection .ws-toolbar.ws-selection-bar,
-.pairs-selection .ws-toolbar-start,
-.pairs-selection .ws-selection-sum {
-  flex-wrap: wrap;
-}
-
+/* The lines of a wrapped bar (the wrapping itself is the shared CMP-73 rule) stand close. */
 .pairs-selection .ws-toolbar.ws-selection-bar {
-  padding-block: var(--ws-space-1);
   row-gap: var(--ws-space-1);
 }
 

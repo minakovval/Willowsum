@@ -78,7 +78,10 @@ export function SelectionBar({
         : t(approximate ? "selection.namedApprox" : "selection.named", { label, amount: money });
     return [{ ...each, text }];
   });
-  const announce = [counted, ...sums.map((each) => each.text)].join(" · ");
+  const announce = [
+    counted,
+    ...sums.map((each) => (each.note ? `${each.text}, ${each.note}` : each.text)),
+  ].join(" · ");
 
   const sumNodes = sums.map((each) => (
     <span

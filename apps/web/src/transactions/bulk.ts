@@ -157,9 +157,10 @@ export const issueText = (t: Translate, issue: string | null) =>
   t(issue === null ? "bulk.issue.other" : (ISSUE_KEY[issue] ?? "bulk.issue.other"));
 
 /**
- * The reasons of the skipped records in words, the validation's own instead of «невалідний»: «неоднозначна», or
- * «без змін — 2, вже відхилена — 1». `invalid` — the issues known: all of them in a report, up to three examples in a
- * summary; a count the examples cannot tell is not given.
+ * The reasons of the skipped records in words, the validation's own instead of «невалідний»: «прихована операція», or
+ * «без змін — 2, нульова сума — 1». `invalid` — the issues known: all of them in a report, up to three examples in a
+ * summary. When they are not all known, the invalid ones stay under the general reason: the three examples may share an
+ * issue the others do not have.
  */
 export function issueReasonsText(
   t: Translate,
@@ -168,21 +169,18 @@ export function issueReasonsText(
 ): string {
   const issues = new Map<string | null, number>();
   for (const issue of invalid) issues.set(issue, (issues.get(issue) ?? 0) + 1);
-  if (issues.size === 0) return reasonsText(t, skipped);
-  const known = invalid.length === skipped.invalid;
+  if (issues.size === 0 || invalid.length !== skipped.invalid) return reasonsText(t, skipped);
   const parts = (Object.keys(REASON_KEY) as SkipReason[])
     .filter((r) => skipped[r] > 0)
-    .flatMap((r): [string, number | null][] =>
+    .flatMap((r): [string, number][] =>
       r !== "invalid"
         ? [[reasonText(t, r), skipped[r]]]
         : issues.size === 1
           ? [[issueText(t, invalid[0]!), skipped[r]]]
-          : [...issues].map(([issue, count]) => [issueText(t, issue), known ? count : null]),
+          : [...issues].map(([issue, count]) => [issueText(t, issue), count]),
     );
   if (parts.length === 1) return parts[0]![0];
-  return parts
-    .map(([reason, count]) => (count === null ? reason : t("bulk.reason.count", { reason, count })))
-    .join(", ");
+  return parts.map(([reason, count]) => t("bulk.reason.count", { reason, count })).join(", ");
 }
 
 /** What a failed bulk request shows: the limit (AC10), another action running (AC7), or «Дію не виконано» with a code. */
