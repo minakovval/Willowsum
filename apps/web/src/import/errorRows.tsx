@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { formatDate, formatNumber, useI18n } from "@willowsum/i18n";
-import { Disclosure, Pagination, Table, type TableRow } from "@willowsum/ui";
-import { useAuthApi } from "../auth/api.ts";
+import { Button, Disclosure, Pagination, Table, type TableRow } from "@willowsum/ui";
 import { money } from "./leaveOut.tsx";
 import { reasonOf } from "./questionsModel.ts";
-import { loadFileRows, type FileRow, type ReviewRow } from "./reviewApi.ts";
-import { bounded } from "./useReviewStep.ts";
+import type { FileRow, ReviewRow } from "./reviewApi.ts";
+import { useFileRows } from "./useFileRows.ts";
 
 /** The rows shown before the list is opened. */
 const FIRST = 3;
@@ -20,55 +19,28 @@ export function ErrorRows({
   fileId,
   file,
   rows,
+  onType,
 }: {
   batchId: string;
   fileId: string;
   file: string;
   rows: readonly ReviewRow[];
+  /** IMP-05@main-flows FR 7: «Вписати» of a row. */
+  onType: (row: ReviewRow) => void;
 }) {
   const { t, locale } = useI18n();
-  const api = useAuthApi();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<25 | 50 | 100>(50);
-  const [round, setRound] = useState(0);
-  const [read, setRead] = useState<{ values: ReadonlyMap<number, FileRow>; all: boolean; failed: boolean }>({
-    values: new Map(),
-    all: false,
-    failed: false,
-  });
-  const values = useRef(new Map<number, FileRow>());
-  const next = useRef<string | null>(null);
-  const done = useRef(false);
-
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const at = Math.min(page, pages);
   const shown = open ? rows.slice((at - 1) * size, at * size) : rows.slice(0, FIRST);
-  const wanted = shown.map((r) => r.row).join(",");
+  const read = useFileRows(
+    batchId,
+    fileId,
+    shown.map((r) => r.row),
+  );
 
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const want = wanted.split(",").map(Number);
-      while (!done.current && !want.every((n) => values.current.has(n))) {
-        const o = await bounded(loadFileRows(api, batchId, fileId, next.current));
-        if (!live) return;
-        if (!o.ok) {
-          setRead({ values: new Map(values.current), all: false, failed: true });
-          return;
-        }
-        for (const r of o.data.items) values.current.set(r.row, r);
-        next.current = o.data.nextCursor;
-        done.current = o.data.nextCursor === null;
-      }
-      setRead({ values: new Map(values.current), all: done.current, failed: false });
-    })();
-    return () => {
-      live = false;
-    };
-  }, [api, batchId, fileId, wanted, round]);
-
-  const loading = !read.all && !shown.every((r) => read.values.has(r.row));
   const amount = (r: ReviewRow, v: FileRow | undefined) => {
     const legs = v?.legs ?? [];
     if (legs.length === 0) return r.reading?.cell || "—";
@@ -94,6 +66,14 @@ export function ErrorRows({
         amount: amount(r, v),
         // An element, not a string: the table cuts a string to one line, and the reason has to be read whole.
         reason: <span className="imp-q-errors-wrap">{t(`importQ.errors.reason.${reasonOf(r)}`)}</span>,
+        type: (
+          <Button
+            size="sm"
+            label={t("importQ.type.action")}
+            ariaLabel={t("importQ.type.of", { row: formatNumber(locale, String(r.fileRow ?? r.row)) })}
+            onClick={() => onType(r)}
+          />
+        ),
       },
     };
   });
@@ -107,19 +87,15 @@ export function ErrorRows({
       >
         <Table
           caption={t("importQ.errors.list", { file })}
-          state={read.failed ? "error" : loading ? "loading" : "ready"}
-          error={{
-            onRetry: () => {
-              setRead((x) => ({ ...x, failed: false }));
-              setRound((n) => n + 1);
-            },
-          }}
+          state={read.failed ? "error" : read.loading ? "loading" : "ready"}
+          error={{ onRetry: read.retry }}
           columns={[
             { key: "row", label: t("importQ.errors.row"), width: "10%" },
-            { key: "date", label: t("importQ.compare.date"), width: "17%" },
-            { key: "text", label: t("importQ.compare.text"), width: several ? "28%" : "53%" },
-            { key: "amount", label: t("importQ.compare.amount"), type: "amount", width: "20%" },
-            ...(several ? [{ key: "reason", label: t("importQ.errors.why"), width: "25%" } as const] : []),
+            { key: "date", label: t("importQ.compare.date"), width: "15%" },
+            { key: "text", label: t("importQ.compare.text"), width: several ? "22%" : "41%" },
+            { key: "amount", label: t("importQ.compare.amount"), type: "amount", width: "18%" },
+            ...(several ? [{ key: "reason", label: t("importQ.errors.why"), width: "22%" } as const] : []),
+            { key: "type", label: t("importQ.type.column"), width: several ? "13%" : "16%" },
           ]}
           rows={table}
         />
@@ -129,7 +105,7 @@ export function ErrorRows({
           page={at}
           pageSize={size}
           recordCount={rows.length}
-          loading={loading}
+          loading={read.loading}
           onChange={(n) => {
             setPage(n.page);
             setSize(n.pageSize as 25 | 50 | 100);

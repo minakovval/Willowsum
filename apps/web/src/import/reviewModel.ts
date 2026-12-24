@@ -18,6 +18,8 @@ export interface ReviewFile {
   readonly recipeChanged: boolean;
   /** IMP-14@import FR 5: the file is a corrected error file — its balance is not reconciled by design. */
   readonly corrected: boolean;
+  /** IMP-15@main-flows FR 7: several accounts in columns, so a row of the file holds several rows of the review. */
+  readonly wide?: boolean;
   readonly flags: NonNullable<NonNullable<FileParse["checks"]>["flags"]>;
 }
 
@@ -51,6 +53,7 @@ export function reviewFiles(
         currency: p.checks?.currency ?? null,
         recipeChanged: p.recipe?.format === "changed",
         corrected: p.correction !== undefined,
+        wide: (p.checks?.accounts as { source?: string } | undefined)?.source === "wide",
         flags: p.checks?.flags ?? [],
       },
     ];

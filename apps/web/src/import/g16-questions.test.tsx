@@ -569,7 +569,7 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     // IMP-08@main-flows FR 12: an option not applied is not «Вибір системи», and «Застосувати» is held.
     expect(within(group).queryByText("Вибір системи")).toBeNull();
     expect(document.body.textContent).not.toContain("можна застосувати й так");
-    expect(screen.getByText(/Є рядки з помилкою: пропустіть їх/)).toBeTruthy();
+    expect(screen.getByText(/Є рядки з помилкою: впишіть, чого бракує, або пропустіть їх/)).toBeTruthy();
     expect(isDisabled(applyButton())).toBe(true);
     expect(posted(calls)).toEqual([]);
   });
