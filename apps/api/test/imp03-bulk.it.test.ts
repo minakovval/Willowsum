@@ -936,4 +936,57 @@ describe("IMP-03@PoC FR 32, FR 33: the list of «Пропозиції»", () => 
       expect(leakText(res.body)).not.toContain(t.out);
     }
   });
+
+  it("IMP-03@PoC FR 32: a pair whose other candidate is past the list's limit is not unambiguous", async () => {
+    const s = await many(499);
+    const out = await add(s.space, s.current, "-33.00", "1999-12-01");
+    await add(s.space, s.savings, "33.00", "1999-12-01");
+    await add(s.space, s.savings, "33.00", "1999-12-01");
+    const list = await listed(s.space);
+    expect(list.more).toBe(true);
+    expect(list.unambiguousCount).toBe(499);
+    const doubted = list.items.find((p) => p.outflow.transactionId === out)!;
+    expect(doubted.unambiguous).toBe(false);
+  }, 180_000);
+
+  it("IMP-03@PoC FR 32: without «Очевидна пара» a refund several purchases fit has no list, and is not unambiguous either", async () => {
+    flagOn = false;
+    const s = await setup();
+    await add(s.space, s.current, "-40.00", "2026-09-01", "Магазин Ромашка");
+    await add(s.space, s.current, "-40.00", "2026-09-15", "Магазин Ромашка");
+    await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
+    const list = await listed(s.space);
+    expect(list).toMatchObject({ count: 1, unambiguousCount: 0, items: [{ unambiguous: false }] });
+    expect(list.items[0]!.purchases).toBeUndefined();
+  });
+
+  it("IMP-03@PoC FR 33: after «Не пара» the next proposal of the same debit has another id; the others keep theirs", async () => {
+    const t = await three();
+    const res = await call(t.space, "POST", `/v1/transactions/${t.out}/not-transfer`, {
+      counterpartId: t.doubted.inflow.transactionId,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const { items } = await listed(t.space);
+    const next = items.find((p) => p.outflow.transactionId === t.out)!;
+    expect(next.inflow.transactionId).not.toBe(t.doubted.inflow.transactionId);
+    expect(t.ids).not.toContain(next.id);
+    expect(items.filter((p) => t.ids.includes(p.id))).toHaveLength(2);
+    // Its other candidate was rejected, so nothing competes with it any more.
+    expect(next.unambiguous).toBe(true);
+  });
+
+  it("IMP-03@PoC FR 33: after «Не пара» the next proposal of the same credit has another id", async () => {
+    const s = await setup();
+    await add(s.space, s.current, "-33.00", "2026-05-10");
+    await add(s.space, s.current, "-33.00", "2026-05-10");
+    await add(s.space, s.savings, "33.00", "2026-05-10");
+    const [first] = (await listed(s.space)).items;
+    const res = await call(s.space, "POST", `/v1/transactions/${first!.outflow.transactionId}/not-transfer`, {
+      counterpartId: first!.inflow.transactionId,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const [next] = (await listed(s.space)).items;
+    expect(next!.inflow.transactionId).toBe(first!.inflow.transactionId);
+    expect(next!.id).not.toBe(first!.id);
+  });
 });

@@ -14,8 +14,9 @@ import {
   type HoldProposal,
   type RefundProposal,
 } from "../domain/index.ts";
+import { rivalsOf } from "../domain/rivals.ts";
 import { holdTx } from "./db/hold-store.ts";
-import type { PairFamily } from "./proposal-ids.ts";
+import { proposalId, type PairFamily } from "./proposal-ids.ts";
 import { refundTx } from "./db/refund-store.ts";
 
 type OpenProposal = ChosenProposal | RefundProposal | HoldProposal;
@@ -35,8 +36,14 @@ export const linkOfProposal = (p: OpenProposal) =>
     ? linkOf(p.hold, p.charge, p.score)
     : linkOf(p.outflow, p.inflow, p.score, p.kind === "refund");
 
-export const familyOf = (p: OpenProposal): PairFamily =>
+const familyOf = (p: OpenProposal): PairFamily =>
   p.kind === "hold" || p.kind === "refund" ? p.kind : "transfer";
+
+/** The id of a proposal's card (FR 33). */
+export function idOfProposal(p: OpenProposal): string {
+  const link = linkOfProposal(p);
+  return proposalId(familyOf(p), link.firstId, link.secondId);
+}
 
 /**
  * The open proposals of every kind, as the tab lists them — what «Пари · N» counts, after a read, after «Шукати пари
@@ -99,6 +106,8 @@ export async function openProposals(
     ...(found?.candidates ?? []).map((c) => linkOf(c.outflow, c.inflow, c.score, true)),
     ...(heldFound?.candidates ?? []).map((c) => linkOf(c.hold, c.charge, c.score)),
   ];
+  // By side: a whole space has thousands of proposals and candidates, too many to compare each with each.
+  const rivals = rivalsOf(links, (l) => [l.firstId, l.secondId]);
   return {
     candidates,
     found,
@@ -110,7 +119,7 @@ export async function openProposals(
     unambiguous: (p: OpenProposal) =>
       !(p.kind === "refund" && fitted.has(p.inflow.transactionId)) &&
       p.ambiguousWith.length === 0 &&
-      !isAmbiguousPair(linkOfProposal(p), links),
+      !isAmbiguousPair(linkOfProposal(p), rivals(linkOfProposal(p))),
     more: more || (found?.more ?? false) || (heldFound?.more ?? false),
   };
 }
