@@ -200,6 +200,13 @@ describe("DS-01@poc AC20: the details of a transaction as a side panel of the li
     expect(css).toMatch(/\.txd-panel \.txd-head \{\s*inset-block-start: 0;/);
   });
 
+  it("UX-09@ds FR 16, CMP-69@ds FR 5: the panel of the selected pairs sticks below the top menu, not under it", () => {
+    const pairs = readFileSync(join(dir, "pairs.css"), "utf8");
+    expect(pairs).toMatch(
+      /\.pairs-selection \{[^}]*top: calc\(var\(--ws-shell-sticky-top\) \+ var\(--ws-space-2\)\);/,
+    );
+  });
+
   it("UX-09@ds FR 17, AC14: beside the open panel the header closes its gaps and keeps «+ Додати» as an icon with its name, so the space block fits at 1280 px", () => {
     expect(css).toMatch(/\.ws-shell:has\(\.txd-panel\) \.ws-header \{[^}]*gap: var\(--ws-space-4\);/);
     expect(css).toMatch(/\.ws-shell:has\(\.txd-panel\) \.ws-nav-list \{\s*gap: var\(--ws-space-4\);/);
