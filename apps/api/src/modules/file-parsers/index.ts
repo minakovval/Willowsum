@@ -169,4 +169,9 @@ export type {
 // IMP-08@main-flows FR 7: what a column's header says about the currency of the amounts — two short header matches, no
 // file text is parsed.
 export { headerCurrencies } from "./domain/debited.ts";
-export { mayHoldUnreadAmount, namesAccountAmount, namesOperationCurrency } from "./domain/analysis.ts";
+export {
+  mayHoldUnreadAmount,
+  namesAccountAmount,
+  namesOperationCurrency,
+  namesOperationSide,
+} from "./domain/analysis.ts";

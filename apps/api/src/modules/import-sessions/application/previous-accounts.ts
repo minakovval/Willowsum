@@ -60,7 +60,10 @@ export async function previousAccounts(input: {
   );
   if (sample < 1) return [];
   // fingerprint asked → the file's account and the space account it stands for.
-  const asked = new Map<string, { readonly key: string; readonly accountId: string }>();
+  const asked = new Map<
+    string,
+    { readonly key: string; readonly accountId: string; readonly checked: number }
+  >();
   const currencies = [...new Set(candidates.map((c) => c.currency))];
   for (const a of accounts) {
     const plan: FilePlan = {
@@ -83,22 +86,31 @@ export async function previousAccounts(input: {
         for (const c of candidates) {
           if (c.currency !== currency) continue;
           const moved = fingerprintForAccount(fp, c.accountId);
-          if (moved !== null) asked.set(moved, { key: a.key, accountId: c.accountId });
+          if (moved !== null)
+            asked.set(moved, { key: a.key, accountId: c.accountId, checked: prints.length });
         }
     }
   }
   if (asked.size === 0) return [];
   const held = await lookup([...asked.keys()]);
   const found = new Map<string, Set<string>>();
+  const matched = new Map<string, number>();
+  const few = new Map<string, boolean>();
   for (const [fp, accountId] of held) {
     const at = asked.get(fp);
     if (!at || at.accountId !== accountId) continue;
     const set = found.get(at.key) ?? new Set<string>();
     set.add(accountId);
     found.set(at.key, set);
+    const n = (matched.get(at.key) ?? 0) + 1;
+    matched.set(at.key, n);
+    // Under half of the rows looked for: maybe another table with equal rows.
+    few.set(at.key, n * 2 < at.checked);
   }
   return accounts.flatMap((a) => {
     const set = found.get(a.key);
-    return set && set.size === 1 ? [{ key: a.key, accountId: [...set][0]! }] : [];
+    return set && set.size === 1
+      ? [{ key: a.key, accountId: [...set][0]!, ...(few.get(a.key) ? { few: true as const } : {}) }]
+      : [];
   });
 }

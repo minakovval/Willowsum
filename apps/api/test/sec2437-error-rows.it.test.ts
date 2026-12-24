@@ -18,6 +18,7 @@ import {
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -274,7 +275,7 @@ describe("sec #2437: who reads the rows to leave out", () => {
       expect(body).not.toContain("Таємна");
       expect(body).not.toContain(OTHER_IBAN);
     }
-    expect(refused.body).not.toContain("2.50");
+    expect(leakText(refused.body)).not.toContain("2.50");
     const rows = summary.json().files[0].rows as number[];
     expect(rows).toEqual([3, 4]);
     await decide(
