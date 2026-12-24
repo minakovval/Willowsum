@@ -55,21 +55,27 @@ export async function importBatchTransactions(
 /**
  * IMP-08@main-flows FR 14 («Готово», the tile «Транзакцій записано»): every transaction the batch wrote that is in the
  * space now — not rolled back, not hidden (merged into another), a deleted one is gone from the table; a transfer side
- * and a split one are among them.
+ * and a split one are among them. Every imported row names its file: said here too, so that the partial index
+ * `transactions_import_row` (household, batch, …) serves the read.
  */
 const WRITTEN = `FROM transactions t
-    WHERE t.household_id = $1 AND t.import_batch_id = $2 AND t.rolled_back_at IS NULL AND NOT t.hidden`;
+    WHERE t.household_id = $1 AND t.import_batch_id = $2 AND t.import_file_id IS NOT NULL
+      AND t.rolled_back_at IS NULL AND NOT t.hidden`;
+
+/** A transfer side's category is «Переказ» and a split one's are its parts': only a plain one has its own. */
+const KIND = `CASE WHEN t.transfer_id IS NOT NULL THEN 'transfer'
+                 WHEN t.split_mode IS NOT NULL THEN 'split' ELSE 'plain' END AS kind`;
 
 export interface ImportedWritten {
   readonly transactionId: string;
   readonly accountId: string;
   readonly date: string;
+  readonly kind: "plain" | "transfer" | "split";
 }
 
 export interface ImportedListed extends ImportedWritten {
   /** The description, or else the counterparty, or else the bank's description. */
   readonly description: string | null;
-  readonly kind: "plain" | "transfer" | "split";
   readonly amount: { readonly amount: string; readonly currency: string };
 }
 
@@ -80,17 +86,22 @@ export interface ImportedNewestQuery {
   readonly after?: { readonly date: string; readonly id: string };
 }
 
-/** All of them, ids, accounts and dates only: the total, the period and the counts per account and category. */
+/** The statement of all of them (exported for the test of its plan on the index). */
+export const IMPORT_WRITTEN_SQL = `SELECT t.id, t.account_id, t.occurred_on::text AS date, ${KIND} ${WRITTEN}`;
+
+/** All of them, ids, accounts, dates and kinds only: the total, the period and the counts per account and category. */
 export async function importWritten(
   q: ModuleQueryRunner,
   householdId: string,
   batchId: string,
 ): Promise<readonly ImportedWritten[]> {
-  const { rows } = await q.query<{ id: string; account_id: string; date: string }>(
-    `SELECT t.id, t.account_id, t.occurred_on::text AS date ${WRITTEN}`,
-    [householdId, batchId],
-  );
-  return rows.map((r) => ({ transactionId: r.id, accountId: r.account_id, date: r.date }));
+  const { rows } = await q.query<{
+    id: string;
+    account_id: string;
+    date: string;
+    kind: ImportedWritten["kind"];
+  }>(IMPORT_WRITTEN_SQL, [householdId, batchId]);
+  return rows.map((r) => ({ transactionId: r.id, accountId: r.account_id, date: r.date, kind: r.kind }));
 }
 
 /** One page, newest first. */
@@ -110,8 +121,7 @@ export async function importNewest(
   }>(
     `SELECT t.id, t.account_id, t.occurred_on::text AS date,
             COALESCE(NULLIF(t.description, ''), NULLIF(t.counterparty, ''), t.bank_description) AS description,
-            CASE WHEN t.transfer_id IS NOT NULL THEN 'transfer'
-                 WHEN t.split_mode IS NOT NULL THEN 'split' ELSE 'plain' END AS kind,
+            ${KIND},
             t.amount::text AS amount, t.currency
        ${WRITTEN}
         AND ($3::date IS NULL OR (t.occurred_on, t.id) < ($3::date, $4::uuid))

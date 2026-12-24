@@ -18,7 +18,7 @@ const MODULE = "import-sessions";
 const READ = { permission: "household.data.read", feature: "data.import" } as const;
 const batchParams = z.object({ batchId: z.uuid() });
 const money = z.object({ amount: z.string(), currency: z.string() });
-const position = z.object({ d: z.iso.date(), i: z.uuid() });
+const position = z.object({ d: z.iso.date().refine((v) => !v.startsWith("0000")), i: z.uuid() });
 
 async function found(ctx: ProtectedContext, batchId: string): Promise<ResultServices> {
   owner(ctx);
@@ -84,10 +84,11 @@ export const listImportTransactionsRoute = defineRoute({
     });
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
-    // The first page asks the categories of all of them (the counts), a later one of its own rows.
+    // The first page asks the categories of all of them (the counts), a later one of its own rows. Categorization keeps
+    // the row of a transaction that became a transfer or was split: only a plain one is asked.
     const categories = await services.categories.categoriesOf(
       householdId,
-      (after ? page : all).map((t) => t.transactionId),
+      (after ? page : all).filter((t) => t.kind === "plain").map((t) => t.transactionId),
     );
     const dates = all.map((t) => t.date).sort();
     return {

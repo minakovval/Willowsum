@@ -808,7 +808,7 @@ export interface ImportBatchTransactions {
   reversalsPending(householdId: string, batchId: string): Promise<number>;
   /** IMP-08@main-flows FR 14: a page of all the batch's transactions in the space now, newest first. Read only. */
   newest(householdId: string, query: ImportedNewestQuery): Promise<readonly ImportedListed[]>;
-  /** All of them — ids, accounts and dates — for the total, the period and the counts. Read only. */
+  /** All of them — ids, accounts, dates and kinds — for the total, the period and the counts. Read only. */
   written(householdId: string, batchId: string): Promise<readonly ImportedWritten[]>;
 }
 

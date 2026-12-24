@@ -429,6 +429,10 @@ sha256, біти версії 5; повтор або паралельне зас
 (окремі бази модулів, ARC-01): як і для рахунків — запис, потім ідемпотентне створення. Шлюз `CategoryCreationGate` (`categories.tree`: прапорець — 403, функція плану — 402)
 перевіряється при рішенні `create` і ще раз у `apply` (збережене рішення); `groupId` має бути не службовою групою цього простору (`FileCategoryCreation.groupUsable`).
 `GET /v1/import/batches/{batchId}/created-categories` — категорії, створені партією (до 500; чужий простір і обмежений учасник — 404).
+`GET /v1/import/batches/{batchId}/transactions` (`listImportTransactions`, `written-routes.ts`; IMP-08@main-flows п. 14) — транзакції партії, що є в просторі зараз,
+від найновіших, сторінками, з кількістю й періодом; перша сторінка рахує їх по рахунках і категоріях (сторона переказу й розділена — без категорії).
+`GET /v1/import/batches/{batchId}/pairs` (`listImportPairs`; п. 13) — пари партії, що чекають підтвердження (ті самі, що рахує `followUp.transferProposals`).
+Обидва лише читають (`household.data.read`); чужа чи невідома партія й учасник з областю — 404.
 Пропозиція наявного рахунку (IMP-08@main-flows FR 7, AC57–AC60): `proposed: {accountId, sure, reasons}` у рядку `GET .../accounts`,
 правило — `domain/account-proposal.ts`. Підстави «earlier-import» (`checks.previousAccounts`), «number» і «only-bank»
 (`domain/account-match.ts`, лише для файла з одним рахунком) рахуються під час віддачі. «operations» і «balance» шукає розбір і

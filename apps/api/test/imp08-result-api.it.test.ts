@@ -27,6 +27,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 import {
   IMPORT_BATCH_TRANSACTIONS_SQL,
+  IMPORT_WRITTEN_SQL,
   importBatchTransactionsParams,
 } from "../src/modules/transactions/adapters/db/import-batch-reads.ts";
 import { createImportBatchProposals, type ObviousPairs } from "../src/modules/transfer-matching/index.ts";
@@ -229,11 +230,12 @@ async function appliedPair(space: Space, a = space.eur[0], b = space.eur[1], mov
   return { ...batch, applied: applied.json() as { result: unknown; appliedAt: string } };
 }
 
+/** By date (each of the three has its own): the file ids are random. */
 const batchTransactions = async (householdId: string, batchId: string) =>
   (
     await db.owner.query<{ id: string; amount: string }>(
       `SELECT id, trim_scale(amount)::text AS amount FROM transactions.transactions
-        WHERE household_id = $1 AND import_batch_id = $2 ORDER BY import_file_id, import_row`,
+        WHERE household_id = $1 AND import_batch_id = $2 ORDER BY occurred_on`,
       [householdId, batchId],
     )
   ).rows;
@@ -255,6 +257,7 @@ beforeAll(async () => {
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
+        rateLimits: "off", // the suite sends more uploads a minute than one address may
         databases: db.databases,
         entitlements: "all-enabled",
         flags: fakeFlags(),
@@ -692,6 +695,104 @@ describe("IMP-08@main-flows FR 14: what «Готово» lists of this import �
     expect(body.items.map((i: { id: string }) => i.id)).not.toContain(salary!.id);
   });
 
+  it("IMP-08@main-flows FR 14: a transfer side and a split transaction keep their stored category, but are neither shown nor counted with it — on every page", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const [salary, out, inflow] = await batchTransactions(space.householdId, batch.batchId);
+    const food = randomUUID();
+    // «З файлу» for all three; afterwards two become a transfer and one is split: the rows of categorization stay.
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       SELECT $1, id, $2, 'file' FROM unnest($3::uuid[]) AS id`,
+      [space.householdId, food, [salary!.id, out!.id, inflow!.id]],
+    );
+    expect((await written(space, batch.batchId)).json().categories).toEqual([{ categoryId: food, count: 3 }]);
+    const transferId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transfers (household_id, id, outflow_id, inflow_id) VALUES ($1, $2, $3, $4)`,
+      [space.householdId, transferId, out!.id, inflow!.id],
+    );
+    await db.owner.query(
+      `UPDATE transactions.transactions SET transfer_id = $2 WHERE household_id = $1 AND id = ANY($3::uuid[])`,
+      [space.householdId, transferId, [out!.id, inflow!.id]],
+    );
+    let body = (await written(space, batch.batchId)).json();
+    expect(body).toMatchObject({ count: 3, categories: [{ categoryId: food, count: 1 }] });
+    expect(
+      body.items.map((i: { kind: string; categoryId: string | null }) => [i.kind, i.categoryId]),
+    ).toEqual([
+      ["transfer", null],
+      ["transfer", null],
+      ["plain", food],
+    ]);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET split_mode = 'categories' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, salary!.id],
+    );
+    body = (await written(space, batch.batchId, "?limit=1")).json();
+    expect(body).toMatchObject({ count: 3, categories: [], items: [{ kind: "transfer", categoryId: null }] });
+    const last = (await written(space, batch.batchId, `?limit=2&cursor=${body.nextCursor}`)).json();
+    expect(last.items).toMatchObject([
+      { kind: "transfer", categoryId: null },
+      { kind: "split", categoryId: null },
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 14: many transactions of equal dates — each listed once over the pages, exact amounts, only this batch's shown ones, read by the batch's index", async () => {
+    const space = await newSpace();
+    const { batchId } = await appliedPair(space);
+    const insert = (batch: string, n: number, extra = "") =>
+      db.owner.query(
+        `INSERT INTO transactions.transactions
+           (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, description, status, source,
+            import_batch_id, import_file_id, import_row${extra && ", " + extra.split("=")[0]})
+         SELECT $1, gen_random_uuid(), $2, $2, -12345678901234567890.123456789012345678, 'EUR',
+                DATE '2025-01-01' + (i / 100), 'SHOP', 'posted', 'imported', $3, $4, i + 1${extra && ", " + extra.split("=")[1]}
+           FROM generate_series(0, $5::int - 1) AS i`,
+        [space.householdId, space.eur[0], batch, randomUUID(), n],
+      );
+    await insert(batchId, 250);
+    await insert(batchId, 5, "hidden=true");
+    await insert(batchId, 5, "rolled_back_at=now()");
+    for (let b = 0; b < 10; b++) await insert(randomUUID(), 400);
+    await db.owner.query(`ANALYZE transactions.transactions`);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const body: {
+        items: { id: string; amount: unknown }[];
+        nextCursor: string | null;
+      } = (await written(space, batchId, `?limit=30${cursor ? `&cursor=${cursor}` : ""}`)).json();
+      expect(body).toMatchObject({ count: 253, from: "2025-01-01", to: "2026-03-21" });
+      seen.push(...body.items.map((i) => i.id));
+      if (body.nextCursor === null)
+        expect(body.items.at(-1)!.amount).toEqual({
+          amount: "-12345678901234567890.123456789012345678",
+          currency: "EUR",
+        });
+      cursor = body.nextCursor;
+    } while (cursor);
+    expect(seen).toHaveLength(253);
+    expect(new Set(seen).size).toBe(253);
+    const plan = await db.databases.for("transactions").inHousehold(space.householdId, async (q) => {
+      const { rows } = await q.query<{ "QUERY PLAN": unknown }>(
+        `EXPLAIN (FORMAT JSON) ${IMPORT_WRITTEN_SQL}`,
+        [space.householdId, batchId],
+      );
+      return JSON.stringify(rows[0]!["QUERY PLAN"]);
+    });
+    expect(plan).toMatch(/"Index Name":"transactions_import_row"/u);
+  });
+
+  it("IMP-08@main-flows FR 14: a cursor with a date the database does not have is INVALID_CURSOR, not a failure", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const cursor = Buffer.from(JSON.stringify({ d: "0000-01-01", i: randomUUID() })).toString("base64url");
+    const res = await written(space, batch.batchId, `?cursor=${cursor}`);
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  });
+
   it("IMP-08@main-flows FR 13: the pairs of this import still waiting — both sides with account, date and amount; another batch's pair is not among them", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
@@ -766,5 +867,97 @@ describe("IMP-08@main-flows FR 14: what «Готово» lists of this import �
       }
     }
     expect(portCalls).toBe(before);
+  });
+});
+
+describe("IMP-08@main-flows FR 13, FR 14: security of the lists of «Готово» (security review of #2495)", () => {
+  it("IMP-08@main-flows FR 13, FR 14: another member's draft is «not found», as on every route of a batch", async () => {
+    const space = await newSpace();
+    const draft = await parsedBatch(space, [
+      {
+        name: "potochnyi.csv",
+        account: space.eur[0],
+        bytes: statement("1000.00", [["15.03.2026", "500.00", "Зарплата"]], "1500.00"),
+      },
+    ]);
+    const before = portCalls;
+    for (const what of ["transactions", "pairs"]) {
+      const res = await app.inject({
+        method: "GET",
+        url: `/v1/import/batches/${draft.batchId}/${what}`,
+        headers: {
+          origin: WEB,
+          ...principalHeader({ userId: randomUUID(), householdId: space.householdId, role: "viewer" }),
+        },
+      });
+      expect(res.statusCode, res.body).toBe(404);
+    }
+    expect(portCalls).toBe(before);
+  });
+
+  it("IMP-08@main-flows FR 14: a hidden and a rolled-back transaction are neither listed nor counted", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const all = await batchTransactions(space.householdId, batch.batchId);
+    await db.owner.query(`UPDATE transactions.transactions SET hidden = true WHERE id = $1`, [all[0]!.id]);
+    await db.owner.query(`UPDATE transactions.transactions SET rolled_back_at = now() WHERE id = $1`, [
+      all[1]!.id,
+    ]);
+    const body = (await written(space, batch.batchId)).json();
+    expect(body.count).toBe(1);
+    expect(body.items.map((i: { id: string }) => i.id)).toEqual([all[2]!.id]);
+  });
+
+  it("IMP-08@main-flows FR 14: another import's transactions of the same space are neither listed nor counted", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const second = await appliedPair(space, space.eur[2], space.eur[3], 75);
+    for (const { batchId } of [batch, second]) {
+      const own = (await batchTransactions(space.householdId, batchId)).map((t) => t.id).sort();
+      const body = (await written(space, batchId)).json();
+      expect(body.count).toBe(3);
+      expect(body.items.map((i: { id: string }) => i.id).sort()).toEqual(own);
+    }
+  });
+
+  it("IMP-08@main-flows FR 14: a card number of the file shows only its last 4 digits", async () => {
+    const space = await newSpace();
+    const card = ["4111", "1111", "2222", "3334"].join("");
+    const batch = await parsedBatch(space, [
+      {
+        name: "potochnyi.csv",
+        account: space.eur[0],
+        bytes: statement("1000.00", [["15.03.2026", "500.00", `Картка ${card}`]], "1500.00"),
+      },
+    ]);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const res = await written(space, batch.batchId);
+    expect(res.json().items).toHaveLength(1);
+    expect(res.json().items[0].description).toContain("3334");
+    expect(leakText(res.body)).not.toContain(card.slice(0, 12));
+  });
+
+  it("IMP-08@main-flows FR 13, FR 14: the reads write nothing — no row of any module's table changes", async () => {
+    // `platform_context` holds the space binding every transaction sets, reads too.
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const writes = async () => {
+      const { rows } = await db.owner.query<{ t: string }>(
+        `SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables
+          WHERE schemaname NOT IN ('pg_catalog', 'information_schema', 'platform_context') ORDER BY 1`,
+      );
+      const seen: Record<string, string> = {};
+      for (const { t } of rows) {
+        const r = await db.owner.query<{ s: string }>(
+          `SELECT count(*) || '/' || coalesce(max(xmin::text::bigint), 0) AS s FROM ${t}`,
+        );
+        seen[t] = r.rows[0]!.s;
+      }
+      return seen;
+    };
+    const before = await writes();
+    expect((await written(space, batch.batchId)).statusCode).toBe(200);
+    expect((await pairs(space, batch.batchId)).statusCode).toBe(200);
+    expect(await writes()).toEqual(before);
   });
 });
