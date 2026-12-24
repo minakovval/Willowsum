@@ -54,10 +54,9 @@ describe("IMP-02@poc FR 5: an amount header that says «net» has the fee in it 
     expect(basis(p).slice(0, 2)).toEqual([true, true]);
   });
 
-  // Only the two sales are asserted: under these headers the role analysis reads the payout as a zero row (#2283),
-  // so this does not cover the payouts of the Mercado Pago shape.
-  it("IMP-02@poc AC11: the sales rows of «NET_CREDIT_AMOUNT» / «NET_DEBIT_AMOUNT» columns — no fee taken off; payouts not covered (#2283)", () => {
+  it("IMP-02@poc AC11: «NET_CREDIT_AMOUNT» / «NET_DEBIT_AMOUNT» columns — no fee taken off, the payout is an outflow (#2283)", () => {
     const p = parse(mercadoPago("NET_CREDIT_AMOUNT", "NET_DEBIT_AMOUNT"));
+    expect(p.events.events.map((e) => e.legs[0]?.amount)).toEqual(["1900.00", "3800.00", "-5000.00"]);
     expect(
       feeRows(p)
         .slice(0, 2)
@@ -147,9 +146,12 @@ describe("IMP-02@poc FR 5: balances that could not be checked leave the basis un
     expect(p.events.events[2]!.flags).toEqual([]);
   });
 
-  it("IMP-02@poc FR 5: a report shaped like Mercado Pago under headers that do not say net is flagged", () => {
+  // #2283: the payout reads as an outflow, so the balances of this shape are checked and tell the basis.
+  it("IMP-02@poc FR 5: a report shaped like Mercado Pago under headers that do not say net — the balances tell", () => {
     const p = parse(mercadoPago("CREDIT_AMOUNT", "DEBIT_AMOUNT"));
-    expect(flagged(p).slice(0, 2)).toEqual([true, true]);
+    expect(chain(p)).toBe("verified");
+    expect(basis(p)).toEqual([true, true]);
+    expect(flagged(p)).toEqual([false, false]);
   });
 
   it("IMP-02@poc FR 5: a declared closing balance alone is a balance that could not be checked", () => {
