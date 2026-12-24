@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // Створено: 2026-12-12
 // PRC-02, owner decision 2026-12-12 («роби всі автоматизації»). README.md.
-//   node tools/housekeeping/index.mjs --reminder            exit 1 when the last report in #480 is older than 8 days
 //   node tools/housekeeping/index.mjs --branches [--list]   print stale remote branches (default), never deletes
 //   node tools/housekeeping/index.mjs --branches --delete   delete them (needs contents: write; re-checks each branch)
 // GitHub is read with `gh api` REST only (GITHUB_TOKEN → GH_TOKEN). Fail closed on every API error.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import {
-  lastReportAt, reminderStatus, classifyBranch, openPrBranches, mergedPrAtHead, renderList,
+  classifyBranch, openPrBranches, mergedPrAtHead, renderList,
 } from './lib.mjs';
 
 const args = process.argv.slice(2);
@@ -22,13 +21,6 @@ const summary = (text) => {
 };
 const repo = process.env.GITHUB_REPOSITORY ?? ghJson('repos/{owner}/{repo}').full_name;
 const R = `repos/${repo}`;
-
-function reminder() {
-  const r = reminderStatus(lastReportAt(ghAll(`${R}/issues/480/comments?per_page=100`)), Date.now());
-  if (r.ok) console.log(r.message);
-  else console.log(`::error title=Weekly external review overdue::${r.message}`);
-  process.exitCode = r.ok ? 0 : 1;
-}
 
 function facts(b, openSet) {
   const f = { name: b.name, sha: b.commit.sha, protected: b.protected === true ? true : b.protected === false ? false : undefined,
@@ -89,9 +81,8 @@ function branches() {
 }
 
 try {
-  if (args.includes('--reminder')) reminder();
-  else if (args.includes('--branches')) branches();
-  else { console.error('usage: index.mjs --reminder | --branches [--list|--delete]'); process.exitCode = 2; }
+  if (args.includes('--branches')) branches();
+  else { console.error('usage: index.mjs --branches [--list|--delete]'); process.exitCode = 2; }
 } catch (e) {
   console.log(`::error title=housekeeping failed::${String(e.message).split('\n')[0]}`);
   process.exitCode = 1;

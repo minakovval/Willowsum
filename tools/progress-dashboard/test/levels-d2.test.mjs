@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../levels-lib.mjs';
 import { STR, viewModel } from '../levels-view.mjs';
-import { mainState, chatWaits, OWNER_WAITS } from '../state-lib.mjs';
+import { mainState, chatWaits } from '../state-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), DIR = join(HERE, '..');
 const RAW = readFileSync(join(DIR, 'thresholds.json'), 'utf8');
@@ -38,15 +38,23 @@ describe('Д-10: «Що потрібно від вас?»', () => {
     assert.deepEqual(b.prs, [11]);
     assert.deepEqual(b.parts, ['питань: 2, найдовше 5 дн', 'рішень без схвалення: 2, найдовше 1 дн', 'PR чекають власника: 1, найдовше 3 дн', 'картки в чаті: немає даних', 'розблокує: 38 SP']);
   });
-  it('Д-10: decision cards waiting in project threads come from the daily task block in #1669: count and age only, old block = no data', () => {
-    const body = (lines) => `Денний підсумок\n${OWNER_WAITS}\n${lines.join('\n')}\n<!-- /owner-waits -->`;
-    const c = (lines, at, assoc = 'OWNER') => ({ body: body(lines), updated_at: at, author_association: assoc });
+  it('Д-10: decision cards waiting in project threads come from the block in the body of #179: count and age only, stale or broken block = no data', () => {
+    const body = (date, lines) => `# Стан\n\n<!-- owner-waits ${date} -->\n${lines.join('\n')}\n<!-- /owner-waits -->\n- Поза блоком · з 2026-01-01`;
     const now = new Date('2026-12-20T12:00:00Z');
-    const fresh = [c(['- Старий заголовок · з 2026-12-01'], '2026-12-19T05:30:00Z'), c(['- Зробити <b>щось</b> · з 2026-12-18', '- Інше · з 2026-12-20', 'не рядок · з 2026-01-01'], '2026-12-20T05:30:00Z'),
-      c(['- Чужий · з 2026-11-01'], '2026-12-20T06:00:00Z', 'NONE')];
-    assert.deepEqual(chatWaits(fresh, now), { n: 2, maxDays: 2, at: '2026-12-20T05:30:00.000Z' });
-    assert.equal(chatWaits([c(['- А · з 2026-12-01'], '2026-12-17T05:30:00Z')], now), null);
-    assert.equal(chatWaits('x', now), null);
+    const lines = ['- Зробити <b>щось</b> · з 2026-12-18', '- Інше · з 2026-12-20', 'не рядок · з 2026-01-01', '- Немає такого дня · з 2026-02-30'];
+    assert.deepEqual(chatWaits(body('2026-12-19', lines), now), { n: 2, maxDays: 2, at: '2026-12-19T00:00:00.000Z' });
+    assert.deepEqual(chatWaits(body('2026-12-19', lines).replace(/\n/g, '\r\n'), now), { n: 2, maxDays: 2, at: '2026-12-19T00:00:00.000Z' });
+    assert.deepEqual(chatWaits(body('2026-12-20', []), now), { n: 0, maxDays: 0, at: '2026-12-20T00:00:00.000Z' });
+    assert.equal(chatWaits(body('2026-12-21', []), now).n, 0, 'less than a day ahead');
+    assert.equal(chatWaits(body('2026-12-18', []), new Date('2026-12-20T00:00:00Z')).n, 0, 'exactly 2 days old');
+    assert.equal(chatWaits(body('2026-12-18', lines), now), null, 'older than 2 days');
+    assert.equal(chatWaits(body('2026-12-22', lines), now), null, 'more than a day ahead');
+    assert.equal(chatWaits(body('2026-13-01', lines), now), null, 'not a date');
+    assert.equal(chatWaits(body('2026-11-31', lines), new Date('2026-12-01T12:00:00Z')), null, 'no such day');
+    assert.equal(chatWaits('# Стан\n- А · з 2026-12-20', now), null, 'no block');
+    assert.equal(chatWaits(body('2026-12-20', lines).replace('<!-- /owner-waits -->', ''), now), null, 'no closing marker');
+    assert.equal(chatWaits(body('2026-12-20', ['* А · з 2026-12-20']), now), null, 'no readable row');
+    for (const b of [null, undefined, 7, [body('2026-12-20', lines)]]) assert.equal(chatWaits(b, now), null, 'body is not a string');
     const b = by(blocks(withState({ chat: { n: 3, maxDays: 9 } })), 'd10-owner');
     assert.equal(b.value, 2 + 2 + 1 + 3);
     assert.equal(b.parts[3], 'картки в чаті: 3, найдовше 9 дн');
@@ -122,6 +130,13 @@ describe('Д-12: «Чи вистачить ліміту?»', () => {
     assert.equal(over.state, 'прогноз вище ліміту');
     const few = by(blocks(withState({ limit: { ...STATE.limit, weekSnapshots: 2 } })), 'd12-limit');
     assert.equal(few.state, 'знімків менше, ніж днів');
+  });
+  it('PRC-02 (owner, 2026-12-22): a running promotion adds its row with real and to-the-limit dollars, an ended one does not', () => {
+    const promo = { active: true, name: 'Акція', from: '2026-12-10T00:00:00Z', to: '2027-01-04T00:00:00Z', factor: 0.5, source: 's', usdReal: 40, usdLimit: 20 };
+    const on = by(blocks(withState({ limit: { ...STATE.limit, promo, recordedUntil: '2026-12-22T04:24:00Z' } })), 'd12-limit');
+    assert.ok(on.parts.includes('акція до 4 січня 01:00 (Мадрид): витрачено $40, у ліміт $20 — за записаними сесіями (до 22 грудня 05:24)'), on.parts.join(' | '));
+    assert.ok(L.promoPart({ ...promo, usdReal: 99999, usdLimit: 99999 }, '2026-12-22T04:24:00Z').length <= 120, 'the public files refuse longer texts');
+    for (const p of [null, { ...promo, active: false }]) assert.doesNotMatch(by(blocks(withState({ limit: { ...STATE.limit, promo: p } })), 'd12-limit').parts.join(), /акція/u);
   });
   it('Д-12: no capacity or no snapshot count is «немає даних»', () => {
     assert.equal(by(blocks(withState({ limit: {} })), 'd12-limit').value, null);

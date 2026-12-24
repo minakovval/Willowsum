@@ -29,14 +29,23 @@ describe("GRID-00@poc FR 11: skip links", () => {
             {
               id: "planning",
               label: "Планування",
-              pages: [{ id: "budget", label: "Бюджет", icon: "budget", href: "#/planning/budget" }],
+              href: "#/planning/budget",
+              pages: [{ id: "budget", label: "Бюджет", href: "#/planning/budget" }],
             },
           ]}
           currentSectionId="planning"
           currentPageId="budget"
           brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
-          add={{ label: "Додати", items: [] }}
-          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
+          add={{ label: "Додати", kicker: "Створити", items: [] }}
+          profile={{
+            name: null,
+            role: "власник",
+            space: "Мій простір",
+            ownerLine: "власник простору «Мій простір»",
+            menuLabel: "Меню профілю",
+            items: [],
+          }}
+          searchHref="#/money/transactions"
         >
           <h1>Бюджет</h1>
         </AppShell>

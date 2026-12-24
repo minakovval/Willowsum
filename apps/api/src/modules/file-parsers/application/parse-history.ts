@@ -1,8 +1,13 @@
 import {
+  alignSecondHeaders,
   amountCandidates,
   amountMark,
   analyzeHistoryColumns,
   analyzeTable,
+  type Role,
+  preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
   blankEmptyMarks,
   dataRowIndexes,
   dateSources,
@@ -14,6 +19,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  repeatsHeader,
   shownColumns,
   sourceDate,
   statementView,
@@ -35,7 +41,9 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
-import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
+import { purchaseBeside } from "../domain/analysis.ts";
+import { readStatementFile } from "./parse-statement.ts";
+import type { FileReading, ReadOptions } from "./read-file.ts";
 
 /**
  * A history file read (BUD-21@PoC FR 3–5): the reading of the file, the table, every column's role — the statement's
@@ -89,6 +97,25 @@ function historyCurrency(view: StatementAnalysis, amount: AmountVariant | null):
     : { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };
 }
 
+const columnOfRole = (view: StatementAnalysis, role: string): number | undefined =>
+  view.columns.find((c) => c.role.chosen.value === role)?.column;
+
+/**
+ * The view with the currency column of the chosen amount's side (#2408): `column` — that side's currency column, absent
+ * when the table has none for it; then the other side's column is no currency of the sum.
+ */
+function sideCurrency(view: StatementAnalysis, column: number | undefined): StatementAnalysis {
+  const columns = view.columns.map((c) => {
+    const role = c.role.chosen.value;
+    const next: Role | null = c.column === column ? "currency" : role === "currency" ? "ignore" : null;
+    if (next === null || next === role) return c;
+    return { ...c, role: { ...c.role, chosen: { ...c.role.chosen, value: next, label: next } } };
+  });
+  // `historyCurrency` asks the column or the chosen amount's header; the other column's evidence goes with its role.
+  const mode = column === undefined ? "unknown" : "column";
+  return { ...view, columns, currency: { mode, code: null, evidence: [] } };
+}
+
 export function parseHistory(
   bytes: Uint8Array,
   options: ReadOptions = {},
@@ -99,7 +126,7 @@ export function parseHistory(
     rows: raw,
     headerRow,
     ...reading
-  } = readDelimitedFile(bytes, {
+  } = readStatementFile(bytes, {
     ...options,
     ...(corrections.encoding ? { encoding: corrections.encoding } : {}),
     ...(corrections.delimiter ? { delimiter: corrections.delimiter } : {}),
@@ -107,13 +134,34 @@ export function parseHistory(
   });
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
-  const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
-  const analysis = analyzeTable(rows, headerRow, firstRow);
+  // The figure lines of a block above a second table's header are no operations either (`preambleFigures`), when the
+  // engine chose the header: a header the user or a recipe gave reads every row under it.
+  const given0 = options.headerRow !== undefined || Boolean(corrections.headerRow);
+  const above = given0 ? new Set<number>() : preambleFigures(raw, firstRow, headerRow);
+  const rows = alignSecondHeaders(
+    blankEmptyMarks(
+      raw.map((r, i) => (above.has(i) ? [] : r)),
+      headerRow === null ? firstRow : headerRow + 1,
+    ),
+    firstRow,
+    headerRow,
+  );
+  // The lines about the file, told from its own rows: the figure lines blanked above still name a currency.
+  const upper = given0 ? null : rowsAboveSecondHeader(raw, firstRow, headerRow);
+  const preamble = preambleRows(raw, firstRow, headerRow, above);
+  const analysis = analyzeTable(rows, headerRow, firstRow, {
+    history: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
   );
-  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1);
+  // A header repeated below holds no values of a column (`repeatsHeader`), here as in the statement's analysis.
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1).filter(
+    (i) => header === null || !repeatsHeader(rows[i]!, header),
+  );
 
   // FR 27: every source of the date; the user's (a source, or a column given the role «дата»), else the engine's.
   const order = corrections.dateOrder ?? analysis.dates?.chosen.value.order ?? inferDateOrder(rows, data);
@@ -140,6 +188,18 @@ export function parseHistory(
   // FR 28: every column that can be the amount; the user's, else the engine's.
   const decimal = corrections.decimalSeparator ?? analysis.numbers?.chosen.value.decimalSeparator ?? ",";
   const userAmount = corrections.amountColumn ?? userRole(given, "amount");
+  // #2408: a purchase printed beside the charge, as the statement's reading tells the two apart (#2341).
+  const pairs = analyzeTable(rows, headerRow, firstRow, {
+    ...(upper ? { preamble: upper } : {}),
+  });
+  const purchaseColumn = columnOfRole(pairs, "original-amount");
+  const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
+  // Whose currency a column holds, its name decides in that reading (`purchaseCurrency`).
+  const purchaseCode = columnOfRole(pairs, "original-currency");
+  const chargeCode = columnOfRole(pairs, "currency");
+  const historyCode = columnOfRole(analysis, "currency");
+  const headerOf = (column: number | undefined) =>
+    pairs.columns.find((c) => c.column === column)?.header ?? "";
   // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
   // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
   // same for a column whose header names a currency and that the reading leaves out.
@@ -153,7 +213,22 @@ export function parseHistory(
     given,
     decimal,
     new Set(dates.flatMap((v) => v.columns)),
+    chargeColumn,
   ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
+  // FR 28: of a pair the engine's choice is the charge, also where the history reads the purchase's currency. There the
+  // purchase's sum stays when the person named that currency column, or when the charge has gaps the purchase has not:
+  // the charge would leave those rows unread (IMP-06@main-flows FR 1: they are read by the operation's amount).
+  const readCode = userRole(given, "currency") ?? historyCode;
+  const rowsOf = (column: number | undefined) => amounts.find((v) => v.column === column)?.rows ?? 0;
+  const purchaseStays =
+    readCode !== undefined &&
+    readCode === purchaseCode &&
+    (userRole(given, "currency") !== null ||
+      (rowsOf(chargeColumn) < rowsOf(purchaseColumn) &&
+        // «Amount» beside «Original amount», each with its currency: the gaps do not change the pair (AC 55).
+        !(chargeCode !== undefined && purchaseBeside(headerOf(chargeColumn), headerOf(purchaseColumn)))));
+  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseStays)
+    amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
   const amountChoice =
     amount === null
@@ -201,9 +276,25 @@ export function parseHistory(
     false,
   );
   const statement = statementView(analysis, columns, corrections);
-  const view = { ...statement, currency: historyCurrency(statement, amount) };
+  // The currency is the one of the chosen sum's side, whoever chose the column; a currency column the user named stays.
+  // A charge empty in every row read for the roles is no column of the pair, but its currency column is still its own.
+  const bought =
+    amount !== null &&
+    amount.column === purchaseColumn &&
+    (chargeColumn !== undefined || (purchaseCode !== undefined && chargeCode !== undefined));
+  const charged = amount !== null && chargeColumn !== undefined && amount.column === chargeColumn;
+  const code = bought ? purchaseCode : charged ? chargeCode : undefined;
+  const otherCode = bought ? chargeCode : purchaseCode;
+  const mixed =
+    (bought || charged) &&
+    userRole(given, "currency") === null &&
+    historyCode !== code &&
+    historyCode === otherCode;
+  const sided = mixed ? sideCurrency(statement, code) : statement;
+  const view = { ...sided, currency: historyCurrency(sided, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
-  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view)).map((r) => {
+  const extracted = readEvents(rows, headerRow, firstRow, view, { history: true, preamble });
+  const read = historyRows(rows, columns, extracted).map((r) => {
     const cells = rows[r.row - 1] ?? [];
     let next = r;
     // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).
@@ -212,14 +303,20 @@ export function parseHistory(
       const flags = r.flags.filter((f) => f !== "date-unreadable");
       next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
     }
-    // FR 28: a currency only from the amount column's header gives way to a matched account's.
+    // FR 28 (#2477): where the charge is empty, the purchase's sum does not stand in for it in the charge's currency.
+    if (charged && next.amount !== null && (cells[amount.column - 1] ?? "").trim() === "")
+      next = { ...next, amount: null, flags: [...next.flags, "amount-unreadable" as const].sort() };
+    // FR 28: a currency only from the amount column's header gives way to a matched account's, but not a purchase's.
     if (
+      !bought &&
       fileCode !== null &&
       r.currency === fileCode &&
       amount !== null &&
       amountMark(cells[amount.column - 1] ?? "") === null
     )
       next = { ...next, currencyFromHeader: true };
+    // No side of the row says the purchase's currency: a matched account's is not lent to it.
+    if (bought && next.currency === null) next = { ...next, currencyUnknown: true };
     return next;
   });
   // FR 31: where no amount has a sign, an expense is read negative and an income positive.

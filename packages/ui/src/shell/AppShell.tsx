@@ -1,17 +1,16 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { WillowsumMark } from "../brand/Mark.tsx";
-import { Icon, type IconName } from "../icons/Icon.tsx";
+import { Icon } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
-import { readStorage, writeStorage } from "../storage.ts";
 import { Dialog } from "../dialog/Dialog.tsx";
 import { MenuButton, type MenuItem } from "./MenuButton.tsx";
+import { HeaderTools } from "./HeaderTools.tsx";
 
-/** An L2 page of a section (UX-09@PoC item 2). */
+/** An L2 page of a section (UX-09@ds FR 2): a label only, no icon. */
 export interface NavPage {
   id: string;
   label: string;
-  icon: IconName;
   href: string;
   /** A count (e.g. the «До розбору» queue); hidden at 0. `label` is read as part of the item name. */
   badge?: { count: number; label: string };
@@ -19,20 +18,18 @@ export interface NavPage {
   onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined;
 }
 
-/** CMP-69@PoC (П-4): the collapsed rail shows «99+» from 100; the full number goes into the tooltip. */
-export const NAV_BADGE_MAX = 99;
-
-/** An L1 section (UX-09@PoC item 1): a group label without an icon, not a link, never collapsed (CMP-69@PoC). */
+/** An L1 section (UX-09@ds FR 6): a link in the header to its first page. */
 export interface NavSection {
   id: string;
   label: string;
+  href: string;
   pages: readonly NavPage[];
 }
 
 export const MAIN_ID = "ws-main";
 export const NAV_ID = "ws-nav";
-/** CMP-69@PoC: the collapsed / expanded choice. On this device until the profile API exists. */
-export const NAV_COLLAPSED_STORAGE_KEY = "ws-nav-collapsed";
+/** CMP-71@ds: the mark in the header. */
+const MARK_SIZE = 26;
 
 /** Moves focus without changing the URL (the app routes on the hash). */
 const focusTarget = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -40,22 +37,22 @@ const focusTarget = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
   const el = document.getElementById(id);
   if (!el) return;
   const focusable = id === NAV_ID ? el.querySelector<HTMLElement>("a, button") : el;
+  // The main area draws a focus ring only when a person asked to go there by the skip link (shell.css).
+  if (focusable && id === MAIN_ID) {
+    focusable.dataset.skipTarget = "";
+    focusable.addEventListener("blur", () => delete focusable.dataset.skipTarget, { once: true });
+  }
   focusable?.focus();
 };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
+const initial = (name: string) => name.trim().charAt(0).toUpperCase();
 
 /**
- * The PoC application shell (CMP-69@PoC, UX-09@PoC items 4, 13–17, GRID-00@PoC items 10–11):
- * skip links, a 212 px sidebar (from 1280 px) that the user can collapse to a 64 px icon rail,
- * the brand link, «+ Додати», the L1 section labels with all their L2 pages (always shown), the profile
- * at the bottom, and the main area. No top row, bottom bar or width-driven rail.
+ * The application shell (CMP-69@ds, UX-09@ds FR 4, 16–17, 23–25, GRID-00@ds FR 10): skip links, a header with the
+ * brand, the L1 sections, search, «Приховати суми», notifications, «+ Додати» and the space block (profile menu),
+ * then a row with the L2 pages of the current section when it has more than one, and the main area. The header stays
+ * at the top while the window scrolls, with a shadow once it has scrolled; the row does not stay.
+ * No side panel, bottom bar or width-driven rail.
  */
 export function AppShell({
   sections,
@@ -64,27 +61,41 @@ export function AppShell({
   brand,
   add,
   profile,
+  searchHref,
   children,
 }: {
   sections: readonly NavSection[];
   currentSectionId: string | null;
   currentPageId: string | null;
-  /** CMP-71@PoC: the mark links here; `label` is the accessible name («Willowsum, Бюджет»). */
+  /** CMP-71@ds: the mark links here; `label` is the accessible name («Willowsum, Бюджет»). */
   brand: { href: string; label: string };
-  add: { label: string; items: readonly MenuItem[] };
-  profile: { name: string; space: string; menuLabel: string; items: readonly MenuItem[] };
+  add: { label: string; kicker: string; items: readonly MenuItem[] };
+  profile: {
+    /** `null` until the profile is loaded. */
+    name: string | null;
+    role: string;
+    space: string;
+    ownerLine: string;
+    menuLabel: string;
+    items: readonly MenuItem[];
+  };
+  /** Where search already exists, offered while the search of the header is not built. */
+  searchHref: string;
   children: ReactNode;
 }) {
   const t = useT();
-  const [collapsed, setCollapsedState] = useState(() => readStorage(NAV_COLLAPSED_STORAGE_KEY) === "1");
-  const setCollapsed = (value: boolean) => {
-    setCollapsedState(value);
-    writeStorage(NAV_COLLAPSED_STORAGE_KEY, value ? "1" : null);
-  };
-  const tip = (label: string) => (collapsed ? label : undefined);
+  const current = sections.find((s) => s.id === currentSectionId);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const who = profile.name ? `${profile.name} · ${profile.role}` : profile.role;
 
   return (
-    <div className="ws-shell" data-nav="sidebar" data-collapsed={collapsed}>
+    <div className="ws-shell" data-nav="top">
       <a className="ws-skip" href={`#${MAIN_ID}`} onClick={focusTarget(MAIN_ID)}>
         {t("shell.skipToContent")}
       </a>
@@ -92,139 +103,113 @@ export function AppShell({
         {t("shell.skipToNav")}
       </a>
 
-      <nav id={NAV_ID} className="ws-nav ws-nav-sidebar" aria-label={t("shell.mainNav")}>
-        <div className="ws-nav-top">
-          <div className="ws-nav-brand">
-            <a className="ws-nav-brand-link" href={brand.href} aria-label={brand.label}>
-              {collapsed ? (
-                <WillowsumMark size={24} decorative />
-              ) : (
-                <span className="ws-wordmark">
-                  <WillowsumMark size={24} decorative />
-                  <span className="ws-wordmark-name">{t("brand.name")}</span>
-                </span>
-              )}
-            </a>
-            {collapsed ? null : (
-              <IconButton
-                icon="collapse"
-                label={t("shell.nav.collapse")}
-                onClick={() => setCollapsed(true)}
-              />
-            )}
-          </div>
+      <header className="ws-header" data-scrolled={scrolled || undefined}>
+        <a className="ws-header-brand" href={brand.href} aria-label={brand.label}>
+          <span className="ws-wordmark">
+            <WillowsumMark size={MARK_SIZE} decorative />
+            <span className="ws-wordmark-name">{t("brand.name")}</span>
+          </span>
+        </a>
+
+        <nav id={NAV_ID} className="ws-nav" aria-label={t("shell.mainNav")}>
+          <ul className="ws-nav-list">
+            {sections.map((section) => (
+              <li key={section.id} className="ws-nav-section">
+                <a
+                  className="ws-nav-item ws-nav-top-item"
+                  href={section.href}
+                  aria-current={section.id === currentSectionId ? "true" : undefined}
+                >
+                  {section.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="ws-header-actions">
+          <HeaderTools searchHref={searchHref} />
           <MenuButton
             menuLabel={add.label}
+            kicker={add.kicker}
             items={add.items}
             placement="down"
-            className={
-              collapsed
-                ? "ws-icon-button ws-button-primary ws-nav-add"
-                : "ws-button ws-button-primary ws-nav-add"
-            }
-            ariaLabel={collapsed ? add.label : undefined}
-            title={tip(add.label)}
+            align="end"
+            menuClassName="ws-menu-add"
+            className="ws-button ws-button-primary ws-nav-add"
           >
             <Icon name="plus" size={16} inButton />
-            {collapsed ? null : <span>{add.label}</span>}
+            <span>{add.label}</span>
           </MenuButton>
-        </div>
-
-        <ul className="ws-nav-list">
-          {sections.map((section) => {
-            const labelId = `${NAV_ID}-group-${section.id}`;
-            return (
-              <li key={section.id} className="ws-nav-section" data-current={section.id === currentSectionId}>
-                <span id={labelId} className="ws-nav-group">
-                  {section.label}
-                </span>
-                <ul className="ws-nav-pages" aria-labelledby={labelId}>
-                  {section.pages.map((page) => {
-                    const badge = page.badge && page.badge.count > 0 ? page.badge : null;
-                    return (
-                      <li key={page.id} className="ws-nav-page">
-                        <a
-                          className="ws-nav-item ws-nav-subitem"
-                          href={page.href}
-                          aria-current={page.id === currentPageId ? "page" : undefined}
-                          onClick={page.onClick}
-                        >
-                          <Icon name={page.icon} size={16} />
-                          <span className="ws-nav-label">
-                            {page.label}
-                            {badge ? (
-                              <>
-                                <span className="ws-visually-hidden">, {badge.label}</span>
-                                <span className="ws-nav-tip-extra" aria-hidden="true">
-                                  {" · "}
-                                  {badge.label}
-                                </span>
-                              </>
-                            ) : null}
-                          </span>
-                          {badge ? (
-                            <>
-                              <span className="ws-nav-badge" aria-hidden="true">
-                                {badge.count}
-                              </span>
-                              <span className="ws-nav-badge-corner" aria-hidden="true">
-                                {badge.count > NAV_BADGE_MAX ? `${NAV_BADGE_MAX}+` : badge.count}
-                              </span>
-                            </>
-                          ) : null}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="ws-nav-bottom-area">
-          <MenuButton
-            menuLabel={profile.menuLabel}
-            items={profile.items}
-            placement="up"
-            className="ws-nav-profile"
-            ariaLabel={collapsed ? profile.menuLabel : undefined}
-            title={tip(profile.name)}
-          >
-            <span className="ws-avatar" aria-hidden="true">
-              {initials(profile.name)}
-            </span>
-            {collapsed ? null : (
-              <span className="ws-nav-profile-text">
-                <span className="ws-nav-profile-name">{profile.name}</span>
-                <span className="ws-visually-hidden">, </span>
-                <span className="ws-nav-profile-space">{profile.space}</span>
-                <span className="ws-visually-hidden">, {profile.menuLabel}</span>
-              </span>
-            )}
-          </MenuButton>
-        </div>
-
-        {collapsed ? (
-          <div className="ws-nav-edge">
-            <button
-              type="button"
-              className="ws-nav-expand"
-              aria-label={t("shell.nav.expand")}
-              title={t("shell.nav.expand")}
-              onClick={() => setCollapsed(false)}
+          <div className="ws-header-space">
+            <MenuButton
+              menuLabel={profile.menuLabel}
+              items={profile.items}
+              placement="down"
+              align="end"
+              ariaLabel={`${profile.space}, ${who}, ${profile.menuLabel}`}
+              className="ws-nav-profile"
+              menuClassName="ws-menu-profile"
+              header={
+                <>
+                  <span className="ws-avatar" aria-hidden="true">
+                    {initial(profile.name ?? profile.role)}
+                  </span>
+                  <span className="ws-nav-profile-text">
+                    <span className="ws-nav-profile-space">{profile.name ?? profile.role}</span>
+                    <span className="ws-nav-profile-name">{profile.ownerLine}</span>
+                  </span>
+                </>
+              }
             >
-              ›
-            </button>
+              <span className="ws-avatar" aria-hidden="true">
+                {initial(profile.space)}
+              </span>
+              <span className="ws-nav-profile-text">
+                <span className="ws-nav-profile-space">{profile.space}</span>
+                <span className="ws-nav-profile-name">{who}</span>
+              </span>
+              <span className="ws-nav-profile-chevron" aria-hidden="true">
+                <Icon name="chevron-down" size={16} />
+              </span>
+            </MenuButton>
           </div>
-        ) : null}
-      </nav>
+        </div>
+      </header>
 
-      <div className="ws-shell-body">
-        <main id={MAIN_ID} className="ws-main" tabIndex={-1}>
-          <div className="ws-main-inner">{children}</div>
-        </main>
-      </div>
+      {current && current.pages.length > 1 ? (
+        <nav className="ws-subnav" aria-label={current.label}>
+          <ul className="ws-nav-pages">
+            {current.pages.map((page) => {
+              const badge = page.badge && page.badge.count > 0 ? page.badge : null;
+              return (
+                <li key={page.id} className="ws-nav-page">
+                  <a
+                    className="ws-nav-item ws-nav-subitem"
+                    href={page.href}
+                    aria-current={page.id === currentPageId ? "page" : undefined}
+                    onClick={page.onClick}
+                  >
+                    <span className="ws-nav-label">
+                      {page.label}
+                      {badge ? <span className="ws-visually-hidden">, {badge.label}</span> : null}
+                    </span>
+                    {badge ? (
+                      <span className="ws-nav-badge" aria-hidden="true">
+                        {badge.count}
+                      </span>
+                    ) : null}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      ) : null}
+
+      <main id={MAIN_ID} className="ws-main" tabIndex={-1}>
+        <div className="ws-main-inner">{children}</div>
+      </main>
     </div>
   );
 }

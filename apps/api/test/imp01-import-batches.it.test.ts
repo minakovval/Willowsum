@@ -267,10 +267,13 @@ describe("IMP-01@poc: batches, uploads and originals", () => {
       "UNSUPPORTED_FORMAT",
     ]);
     expect(objectsOf(space.householdId)).toHaveLength(0);
-    // A failed batch takes no more files (FR 10): the step is refused (409).
-    expect((await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }])).json().code).toBe(
-      "BATCH_STATE_CONFLICT",
-    );
+    // IMP-01@main-flows FR 11: a failed draft takes another file («Завантажте інший файл»).
+    const more = await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }]);
+    expect(more.statusCode, more.body).toBe(201);
+    expect((await call(space, "GET", `/v1/import/batches/${batchId}`)).json()).toMatchObject({
+      state: "failed",
+      files: { accepted: 1, rejected: 2 },
+    });
   });
 
   it("IMP-19@poc AC1, FR 3, IMP-19@main-flows AC2, FR 3: a 101 MB file is refused with 413 — never 402 — naming the 100 MB ceiling, the file's size and advice to split; nothing is stored", async () => {

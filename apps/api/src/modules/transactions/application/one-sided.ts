@@ -18,7 +18,7 @@ import type { StoredTransaction } from "./stored.ts";
  * budget's view of it changes (FR 22).
  */
 
-async function writeOneSided(
+export async function writeOneSided(
   tx: TransactionsTx,
   actorAccountId: string | null,
   householdId: string,

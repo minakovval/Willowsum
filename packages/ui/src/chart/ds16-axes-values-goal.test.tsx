@@ -202,3 +202,31 @@ describe("DS-16@poc FR 15: the goal line and the progress line", () => {
     expect(goalProgressColour(180)).toBe("var(--ws-goal-100)");
   });
 });
+
+describe("DS-16@poc FR 3: value labels never overlap or leave the chart", () => {
+  const amounts = (width: number, value: string) =>
+    bars(6, { width, series: [{ id: "s", name: "Витрати", values: Array.from({ length: 6 }, () => value) }] })
+      .container;
+  const texts = (c: HTMLElement) =>
+    [...c.querySelectorAll(".ws-chart-value")].map((t) => norm(t.textContent));
+  const barName = (c: HTMLElement) => norm(c.querySelector(".ws-chart-bar")?.getAttribute("aria-label"));
+
+  it("DS-16@poc AC8: labels that fit keep the currency sign", () => {
+    expect(texts(amounts(900, "1234"))).toHaveLength(6);
+    for (const t of texts(document.body)) expect(t).toContain("€");
+  });
+
+  it("DS-16@poc AC8: when the labels with the currency do not fit, all are shown without the sign", () => {
+    const c = amounts(430, "1234");
+    expect(texts(c)).toHaveLength(6);
+    for (const t of texts(c)) expect(t).not.toContain("€");
+    expect(norm(c.textContent)).toContain("1 234,00 €");
+    expect(barName(c)).toContain("1 234,00 €");
+  });
+
+  it("DS-16@poc AC8: when they do not fit even without the sign, none is shown and the columns keep the full amount", () => {
+    const c = amounts(260, "1234");
+    expect(texts(c)).toHaveLength(0);
+    expect(barName(c)).toContain("1 234,00 €");
+  });
+});

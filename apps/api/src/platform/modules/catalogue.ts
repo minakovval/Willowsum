@@ -55,6 +55,7 @@ const SLICE_ORDER = [
   "poc",
   "main-flows",
   "cloud",
+  "engine",
   "accounts",
   "import",
   "ui-base",

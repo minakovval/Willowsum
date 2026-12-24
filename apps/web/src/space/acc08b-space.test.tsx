@@ -48,7 +48,7 @@ const nameField = async () => {
 const dialog = () => screen.getByRole("dialog", { name: "Змінити назву простору" });
 const save = () => within(dialog()).getByRole("button", { name: "Змінити назву" });
 const profile = () =>
-  within(screen.getByRole("navigation", { name: "Основна навігація" })).getByRole("button", {
+  within(screen.getByRole("banner")).getByRole("button", {
     name: /Меню профілю/,
   });
 
@@ -254,7 +254,7 @@ describe("ACC-08@poc S-200 «Простір»", () => {
 });
 
 describe("ACC-08@poc the space in the profile", () => {
-  it("ACC-08@poc FR 2: the profile at the bottom of the sidebar shows the space's name", async () => {
+  it("ACC-08@poc FR 2: the profile in the shell shows the space's name", async () => {
     renderAt("#/planning/budget", api().client);
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
   });
@@ -264,12 +264,21 @@ describe("ACC-08@poc the space in the profile", () => {
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
     act(() => profile().click());
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-    // The menu's PoC items: «Налаштування» and «Вийти» (ACC-04@poc AC3, #1123) — nothing about spaces.
+    // The current space is named under «Простори» (UX-09@ds FR 18); there is nothing to switch to or create.
     expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
-      "Налаштування",
+      "Профіль",
+      "Безпека",
+      "Мова",
+      "Учасники",
+      "Валюта",
+      "Доступ",
+      "Родина Коваль",
+      "Довідка і підтримка",
       "Вийти",
     ]);
-    expect(screen.queryByText(/Створити простір|Перемкнути простір|Простори/)).toBeNull();
+    const current = items.filter((i) => i.getAttribute("aria-current") === "true");
+    expect(current.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual(["Родина Коваль"]);
+    expect(screen.queryByText(/Створити простір|Перемкнути простір/)).toBeNull();
   });
 });
 

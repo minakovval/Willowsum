@@ -89,5 +89,15 @@
       "currency": "EUR",
       "description": "Lastschrift Müller Märkte Fiktiv"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "old-held-out",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

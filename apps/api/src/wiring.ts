@@ -110,6 +110,8 @@ import {
   createTransactionRuleInputs,
   createOneSidedFlagging,
   createTransactionRuleTags,
+  createTransactionOneSidedBulkActions,
+  createTransactionPairing,
   createTransactionReviewBulkActions,
   createTransactionTagBulkActions,
   createTransactionsHandOffRecovery,
@@ -117,6 +119,7 @@ import {
   createTransactionsWorkerQueue,
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
+  createAccountOperations,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
 import type { ModuleDatabases } from "./platform/db/module-db.ts";
@@ -131,7 +134,12 @@ import {
 import type { ReadinessCheck } from "./platform/process/server.ts";
 import { logEvent } from "./platform/telemetry/signals.ts";
 import { systemClock } from "./platform/adapters/index.ts";
-import { createPairRelease, type PairRelease } from "./modules/transfer-matching/index.ts";
+import {
+  createPairBulkActions,
+  createPairRelease,
+  createRefundPairLookup,
+  type PairRelease,
+} from "./modules/transfer-matching/index.ts";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -205,6 +213,59 @@ export function rollbackPairRelease(
 }
 
 /**
+ * IMP-03@PoC FR 32, FR 33: «Підтвердити» and «Не пара» of «Пари → Пропозиції», with the ports of the single actions. The
+ * action writes one group audit entry (module bulk-actions), so the pairs' own entries are not written.
+ */
+function proposalBulkActions(
+  audit: Pick<AuditLog, "record">,
+  databases: Pick<ModuleDatabases, "for">,
+  clock: { now(): number },
+  flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> },
+): ReturnType<typeof createPairBulkActions> {
+  const grouped: Pick<AuditLog, "record"> = { record: () => Promise.resolve(undefined as never) };
+  const accounts = createAccountDirectory(databases.for("accounts"));
+  const ledger = createLedger(databases.for("ledger"));
+  const fx = createFxRates({ db: databases.for("fx-rates"), now: () => clock.now() });
+  const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
+  const sides = createTransferCandidates(databases.for("transactions"));
+  const lookup = createRefundPairLookup(databases.for("transfer-matching"));
+  const enabled = async (householdId: string, flag: string) =>
+    flags !== undefined && (await flags.isEnabled(householdId, flag));
+  return createPairBulkActions({
+    db: databases.for("transfer-matching"),
+    proposals: { candidates: sides, rates, paired: lookup.pairedIds },
+    refunds: {
+      audit: grouped,
+      sides,
+      categories: createRefundCategories(
+        databases.for("categorization"),
+        createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+      ),
+    },
+    holds: {
+      audit: grouped,
+      sides,
+      settlement: createHoldSettlement(databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit: grouped,
+        grouped: true,
+      }),
+    },
+    pairing: createTransactionPairing(databases.for("transactions"), {
+      accounts,
+      ledger,
+      audit,
+      newId: randomUUID,
+      rates,
+      inRefundPair: lookup.inPair,
+    }),
+    listsPurchases: (householdId) => enabled(householdId, "transactions.obvious-pairs"),
+    enabled: (householdId) => enabled(householdId, "transactions.transfers"),
+  });
+}
+
+/**
  * The bulk actions of the selection panels (DAT-03@PoC FR 2), the same for the API (main.ts) and the worker: each
  * entity's target and each action come from the module that owns the fields, through its public interface.
  * «Змінити категорію» — categorization (BUD-01 b, wave 2 row 20; #272 item 1) on the target «transactions» (module
@@ -234,9 +295,30 @@ export function bulkActionsServicesFor(
     db: databases.for("transactions"),
     ...(flags ? { flags } : {}),
   });
+  // IMP-03@PoC FR 33: «Це переказ» and «Це не переказ» of «Пари → Односторонні».
+  const oneSided = createTransactionOneSidedBulkActions(databases.for("transactions"), {
+    accounts: createAccountDirectory(databases.for("accounts")),
+    ledger: createLedger(databases.for("ledger")),
+    audit,
+    enabled: async (householdId) =>
+      flags !== undefined && (await flags.isEnabled(householdId, "transactions.transfers")),
+  });
+  const proposals = proposalBulkActions(audit, databases, clock, flags);
   return createBulkActionsServices({
-    targets: [...categories.targets, ...tags.targets, ...review.targets],
-    actions: [...categories.actions, ...tags.actions, ...review.actions],
+    targets: [
+      ...categories.targets,
+      ...tags.targets,
+      ...review.targets,
+      ...oneSided.targets,
+      ...proposals.targets,
+    ],
+    actions: [
+      ...categories.actions,
+      ...tags.actions,
+      ...review.actions,
+      ...oneSided.actions,
+      ...proposals.actions,
+    ],
     audit,
     clock,
     newId: randomUUID,
@@ -868,6 +950,8 @@ export function workerQueues(
                 accounts: createAccountDirectory(databases.for("accounts")),
                 banks: bankDirectory,
                 candidates: createAccountCandidates(databases.for("accounts")),
+                // IMP-08@main-flows FR 7: which accounts already hold the file's operations.
+                operations: createAccountOperations(databases.for("transactions")),
                 // IMP-04@main-flows FR 3: a re-imported table's accounts — those its rows went to last time.
                 sheetAccounts: createSheetFingerprintAccounts(databases.for("transactions")),
                 // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.

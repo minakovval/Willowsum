@@ -714,7 +714,9 @@ describe("GRID-02@poc FR 16 «Картка рахунку»: the balance chart",
     // DS-04: the direction is also said in words, not by the arrow and colour alone.
     expect(plain(change.textContent)).toMatch(/зросл/);
     // The order of the canvas: the balance, its change, then the line.
-    const total = within(balance).getByText("5 200,00 €", { selector: ".accounts-total" });
+    // The sign is its own span (DS-08@ds: 0.55 em), so the total is read as a whole.
+    const total = balance.querySelector(".accounts-total")!;
+    expect(plain(total.textContent)).toBe("5 200,00 €");
     expect(total.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(change.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

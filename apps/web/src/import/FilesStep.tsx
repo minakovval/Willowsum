@@ -1,6 +1,16 @@
-import { useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Badge, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper, WizardBar } from "@willowsum/ui";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Skeleton,
+  Stepper,
+  WizardBar,
+} from "@willowsum/ui";
 import {
   importAccountOf,
   importForAccountPath,
@@ -78,23 +88,68 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const { accounts, batch, rows } = step;
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [removeFailed, setRemoveFailed] = useState(false);
+  /**
+   * IMP-01@main-flows FR 7: the action that waits for its confirmation; `busy` while its request runs. It is about the
+   * batch it was opened for: the dialog and its late answer do nothing to another one.
+   */
+  const [confirm, setConfirm] = useState<{
+    kind: "restart" | "delete";
+    of: string | null;
+    busy: boolean;
+    failed: boolean;
+  }>();
+  const confirming = useRef(false);
+  const shown = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    shown.current = batchId;
+    return () => {
+      shown.current = undefined;
+      confirming.current = false;
+    };
+  }, [batchId]);
+  /** The ready files and the passed «Рахунки» as they were when no file was pending. */
+  const [settled, setSettled] = useState<{ ids: readonly string[]; passed: boolean }>({
+    ids: [],
+    passed: false,
+  });
   const groupId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  // IMP-01@main-flows FR 10: the rows whose «Прибрати файл» runs or did not work, the announcement and the next focus.
+  const removing = useRef(new Set<string>());
+  const [busyRows, setBusyRows] = useState<ReadonlySet<string>>(new Set());
+  const [failedRows, setFailedRows] = useState<ReadonlySet<string>>(new Set());
+  const [announcement, setAnnouncement] = useState("");
+  const focusKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = focusKey.current;
+    if (key === null) return;
+    focusKey.current = null;
+    // Only a focus that went with the removed row is placed again.
+    if (document.activeElement === null || document.activeElement === document.body) {
+      const next = root.current?.querySelector<HTMLElement>(`[data-remove-key="${key}"]`);
+      (next ?? root.current?.querySelector<HTMLElement>(".imp-drop button"))?.focus();
+    }
+  });
 
   // CMP-14@main-flows «Крок, якого може не бути»: the row is built from the steps that exist. «Категорії» (IMP-08@main-flows
   // FR 5) is in it when one of the parsed files has the user's category column; it is asked once every file is parsed.
-  const parsed = rows.every((r) => r.phase !== "uploading" && r.phase !== "parsing")
-    ? rows
-        .filter((r) => r.fileId !== null && ["ready", "needs-rules"].includes(r.phase))
-        .map((r) => r.fileId!)
-    : [];
+  // While a file is pending, only the files that were ready before it count: a file read again changes no step of the
+  // header (FR 11).
+  const working = rows.some(isBusy);
+  const readyIds = rows
+    .filter((r) => r.fileId !== null && ["ready", "needs-rules"].includes(r.phase))
+    .map((r) => r.fileId!);
+  const parsed = working ? settled.ids.filter((id) => rows.some((r) => r.fileId === id)) : readyIds;
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
   // IMP-08@main-flows AC 29: one account that is already in the space — «Рахунки» is passed and «Далі» goes past it.
-  const accountsPassed = useAccountsPassed(batchId, parsed.length > 0 && parsed.length === rows.length);
+  const passed = useAccountsPassed(batchId, !working && parsed.length > 0 && parsed.length === rows.length);
+  if (!working && (passed !== settled.passed || readyIds.join() !== settled.ids.join()))
+    setSettled({ ids: readyIds, passed });
+  const accountsPassed = working ? settled.passed : passed;
   const steps = rowSteps.map((s, i) =>
     accountsPassed && row[i]?.id === "accounts" ? { ...s, state: "done" as const } : s,
   );
-  const afterFiles = accountsPassed ? row.filter((r) => r.id !== "accounts") : row;
+  const afterFiles = row.filter((r) => !r.skipped && !(accountsPassed && r.id === "accounts"));
   const nextStep = afterFiles[1]?.label ?? "";
   const head = (
     <Stepper
@@ -168,21 +223,61 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     setDragging(false);
     take(e.dataTransfer.files);
   };
+  /** The empty step: the account of the card it was opened from stays (FLW-17@PoC FR 3). */
+  const emptyStep = hrefFor(preset ? importForAccountPath(preset) : IMPORT_WIZARD_PATH);
   // IMP-01@main-flows FR 7: «Почати заново» closes the draft without writing anything (the batch is «скасовано») and
   // opens an empty step; «Видалити чернетку» removes the unapplied batch with its originals and leaves the wizard.
-  const restart = async () => {
-    await step.cancel();
-    window.location.replace(hrefFor(IMPORT_WIZARD_PATH));
+  // Both ask first.
+  const ask = (kind: "restart" | "delete") => setConfirm({ kind, of: batchId, busy: false, failed: false });
+  const confirmed = async (kind: "restart" | "delete") => {
+    if (confirming.current) return;
+    confirming.current = true;
+    setConfirm({ kind, of: batchId, busy: true, failed: false });
+    const done = kind === "restart" ? await step.cancel() : await step.remove();
+    if (shown.current !== batchId) return;
+    confirming.current = false;
+    if (!done) return setConfirm({ kind, of: batchId, busy: false, failed: true });
+    if (kind === "delete") return onClose();
+    setConfirm(undefined);
+    // The new address moves the focus to the main area (DS-14 item 8): the opener is gone with the draft.
+    window.location.replace(emptyStep);
   };
-  const remove = async () => {
-    setRemoveFailed(false);
-    if (await step.remove()) onClose();
-    else setRemoveFailed(true);
+  const firstName = rows[0]?.name;
+  const rest = rows.length - 1;
+  const form = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(rest);
+  const files =
+    firstName === undefined
+      ? t("import.draft.files", { count: rows.length })
+      : rest > 0
+        ? t(
+            `import.draft.more.${form === "one" || form === "few" || form === "many" ? form : "other"}` as MessageKey,
+            { name: firstName, count: rest },
+          )
+        : firstName;
+
+  const removeRow = async (row: FileRow) => {
+    if (removing.current.has(row.key)) return;
+    removing.current.add(row.key);
+    setBusyRows(new Set(removing.current));
+    setFailedRows((old) => new Set([...old].filter((k) => k !== row.key)));
+    setAnnouncement("");
+    const next = rows.slice(rows.indexOf(row) + 1).find(removable)?.key ?? "";
+    const result = await step.removeRow(row);
+    removing.current.delete(row.key);
+    if (result !== "failed") focusKey.current = typeof result === "string" ? next : result.reread;
+    setBusyRows(new Set(removing.current));
+    if (typeof result !== "string") return;
+    if (result === "failed") return setFailedRows((old) => new Set([...old, row.key]));
+    setAnnouncement(t("import.file.removed", { name: row.name }));
+    if (result === "emptied") window.location.replace(emptyStep);
   };
 
   return (
-    <div className="imp">
+    <div className="imp" ref={root}>
       {head}
+      <span className="ws-visually-hidden" data-testid="import-announcement" aria-live="polite">
+        {announcement}
+      </span>
       <h2 className="imp-title ws-text-heading-3">{t("import.files.title", { count: rows.length })}</h2>
       <p className="imp-intro ws-muted">{t("import.files.text")}</p>
 
@@ -271,27 +366,42 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
                   step.dismiss(row.key);
                   picker.current?.click();
                 }}
+                onRemove={() => void removeRow(row)}
+                removing={busyRows.has(row.key)}
+                removeFailed={failedRows.has(row.key)}
               />
             ))}
           </ul>
         </section>
       ) : null}
 
-      {batchId ? (
+      {batchId && batch.kind !== "none" ? (
         <div className="imp-draft-actions">
           <Button
             size="sm"
             variant="quiet"
             label={t("import.draft.restart")}
-            onClick={() => void restart()}
+            onClick={() => ask("restart")}
           />
-          <Button size="sm" variant="quiet" label={t("import.draft.delete")} onClick={() => void remove()} />
-          {removeFailed ? (
-            <span role="alert" className="ws-muted">
-              {t("import.draft.deleteFailed")}
-            </span>
-          ) : null}
+          <Button size="sm" variant="quiet" label={t("import.draft.delete")} onClick={() => ask("delete")} />
         </div>
+      ) : null}
+      {confirm && confirm.of === batchId ? (
+        <ConfirmDialog
+          open
+          onClose={() => setConfirm(undefined)}
+          tone={confirm.kind === "restart" ? "warning" : "danger"}
+          icon={confirm.kind === "restart" ? "warning" : "trash"}
+          alert
+          title={t(`import.${confirm.kind}Dialog.title`)}
+          text={t(`import.${confirm.kind}Dialog.text`, { files })}
+          cancelLabel={t(`import.${confirm.kind}Dialog.keep`)}
+          confirmLabel={t(`import.draft.${confirm.kind}`)}
+          busyLabel={t(`import.${confirm.kind}Dialog.busy`)}
+          busy={confirm.busy}
+          error={confirm.failed ? t(`import.${confirm.kind}Dialog.error`) : undefined}
+          onConfirm={() => void confirmed(confirm.kind)}
+        />
       ) : null}
 
       {/* IMP-08@main-flows FR 5, SCR-02: no «Назад» on the first step; the status line counts the files by state. */}
@@ -334,6 +444,19 @@ interface LineProps {
   onRetryUpload: () => void;
   onRetryParse: () => void;
   onAnother: () => void;
+  onRemove: () => void;
+  removing: boolean;
+  removeFailed: boolean;
+}
+
+/** A file being uploaded or parsed. */
+function isBusy(row: FileRow): boolean {
+  return row.phase === "uploading" || row.phase === "parsing";
+}
+
+/** IMP-01@main-flows FR 10: the rows that hold the import back or were refused have «Прибрати файл». */
+function removable(row: FileRow): boolean {
+  return ["failed", "rejected", "network", "needs-rules"].includes(row.phase);
 }
 
 /**
@@ -414,7 +537,7 @@ function FileLine(p: LineProps) {
     .filter((x): x is string => x !== null)
     .join(" · ");
   const refused = row.phase === "rejected" || row.phase === "failed" || row.phase === "network";
-  const busy = row.phase === "uploading" || row.phase === "parsing";
+  const busy = isBusy(row);
   const own = row.accountId ? p.byId.get(row.accountId) : undefined;
 
   return (
@@ -426,18 +549,28 @@ function FileLine(p: LineProps) {
         <span className="imp-file-head">
           <b className="imp-name">{row.name}</b>
           {busy ? (
-            <span className="imp-busy" role="status">
-              <span className="ws-progress-text">
-                {t(row.phase === "uploading" ? "import.state.uploading" : "import.state.parsing")}
-              </span>
+            // A wait of unknown length: a moving bar with no value and no percent, and the state in words (FR 11).
+            <span className="imp-busy">
               <span
-                className="ws-progress-track"
+                className="imp-bar"
                 role="progressbar"
                 aria-label={t(
                   row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing",
                   { name: row.name },
                 )}
-              />
+              >
+                <span className="imp-bar-fill" />
+              </span>
+              <span role="status">
+                <span aria-hidden="true">
+                  {t(row.phase === "uploading" ? "import.state.uploading" : "import.state.parsing")}
+                </span>
+                <span className="ws-visually-hidden">
+                  {t(row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing", {
+                    name: row.name,
+                  })}
+                </span>
+              </span>
             </span>
           ) : (
             <Badge
@@ -485,7 +618,7 @@ function FileLine(p: LineProps) {
         {refused ? (
           <span className="imp-reason">
             <span>{reasonText(t, locale, row)}</span>
-            {row.code ? (
+            {row.code && row.code !== "NO_TRANSACTIONS" ? (
               <span className="ws-muted">{t("import.refused.code", { code: row.code })}</span>
             ) : null}
           </span>
@@ -523,18 +656,32 @@ function FileLine(p: LineProps) {
             ) : null}
           </fieldset>
         ) : null}
-        {row.phase === "network" ? (
+        {removable(row) ? (
           <span className="imp-actions">
-            <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
+            {row.phase === "network" ? (
+              <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
+            ) : null}
+            {/* A file with no transactions reads the same every time: no retry. */}
+            {row.phase === "failed" && row.code !== "NO_TRANSACTIONS" ? (
+              <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryParse} />
+            ) : null}
+            {row.phase === "failed" || row.phase === "rejected" ? (
+              <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
+            ) : null}
+            <Button
+              size="sm"
+              variant="quiet"
+              label={t("import.file.remove")}
+              ariaLabel={`${t("import.file.remove")} ${row.name}`}
+              disabled={p.removing}
+              data-remove-key={row.key}
+              onClick={p.onRemove}
+            />
           </span>
-        ) : row.phase === "failed" ? (
-          <span className="imp-actions">
-            <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryParse} />
-            <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
-          </span>
-        ) : row.phase === "rejected" ? (
-          <span className="imp-actions">
-            <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
+        ) : null}
+        {p.removeFailed ? (
+          <span role="alert" className="imp-note imp-note-warn">
+            {t("import.file.removeFailed")}
           </span>
         ) : null}
       </span>

@@ -9,11 +9,12 @@ import {
   type SignMode,
   type StatementAnalysis,
 } from "./analysis.ts";
-import { normalizeHeaderCell } from "./format.ts";
+import { normalizeHeaderCell, preambleRows } from "./format.ts";
 import { compilePattern, type SafePattern } from "./safe-pattern.ts";
 import {
   dateCell,
   dateFormatLabel,
+  holdsNoSum,
   numberCell,
   numberFormatLabel,
   readNumber,
@@ -237,7 +238,10 @@ export function ruleRows(
   return { excluded, notes, warnings };
 }
 
-/** Rows of a zero amount (`filters.skipZeroAmounts`), 0-based, over the analysed table. */
+/**
+ * Rows of a zero amount (`filters.skipZeroAmounts`), 0-based, over the analysed table. A row with a sum that did not
+ * read is no zero row (#2287): it stays, unread.
+ */
 export function zeroAmountRows(
   rows: readonly (readonly string[])[],
   from: number,
@@ -253,8 +257,10 @@ export function zeroAmountRows(
   for (let i = from; i < rows.length; i++) {
     if (skip.has(i) || !filled(rows[i]!)) continue;
     const zero = columns.map((c) => {
-      const n = numberCell(rows[i]![c - 1] ?? "");
+      const cell = rows[i]![c - 1] ?? "";
+      const n = numberCell(cell);
       const r = n ? readNumber(n, decimal) : null;
+      if (r === null && !holdsNoSum(cell)) return false;
       return r === null ? null : /^-?0+(\.0*)?$/.test(r.value);
     });
     if (zero.some((v) => v !== null) && zero.every((v) => v === null || v)) out.add(i);
@@ -296,6 +302,7 @@ export function applyRules(
   headerRow: number | null,
   firstRow: number,
   rules: ParseRules,
+  about: readonly (readonly string[])[] = preambleRows(rows, firstRow, headerRow),
 ): {
   analysis: StatementAnalysis;
   changed: ReadonlySet<RuleGroup>;
@@ -433,6 +440,24 @@ export function applyRules(
 
   // Currency (FR 1 «валюта»).
   const cr = rules.currency;
+  // IMP-05@PoC FR 4: the person made the purchase's column the sum and named no currency: it keeps the purchase's
+  // currency column, never the charge's.
+  const roleOf = (column: number) => analysis.columns.find((c) => c.column === column)?.role.chosen.value;
+  const bought = given.some((r) => r.role === "amount" && roleOf(r.column) === "original-amount");
+  const code = analysis.columns.find((c) => c.role.chosen.value === "original-currency")?.column;
+  const named =
+    given.some((r) => r.role === "currency") || ["column", "fixed", "row"].includes(cr?.mode ?? "");
+  if (bought && code !== undefined && !named) {
+    const charge = roleColumn("currency");
+    if (charge > 0) setRole(charge, "ignore", "columns");
+    // The person took the purchase's currency column away («ignore»): the currency is asked, not the charge's lent.
+    if (given.some((r) => r.column === code && r.role !== "original-currency"))
+      currency = { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };
+    else {
+      setRole(code, "currency", "columns");
+      currency = { mode: "column", code: null, evidence: [{ code: "currency-column", column: code }] };
+    }
+  }
   if (cr?.mode === "column" && cr.column) {
     if (cr.column > width) warnings.push({ code: "column-out-of-range", path: "currency.column" });
     else {
@@ -448,7 +473,7 @@ export function applyRules(
     }
   } else if (cr?.mode === "row" && cr.pattern !== undefined) {
     const p = compiled(cr.pattern, "currency.pattern", warnings);
-    const preamble = rows.slice(firstRow, headerRow ?? firstRow).flat();
+    const preamble = about.flat();
     const hit = p ? preamble.map((c) => p.match(c)).find((m) => m !== null) : undefined;
     const code = (hit?.[1] ?? hit?.[0] ?? "").trim().toUpperCase();
     if (isCurrencyCode(code)) {

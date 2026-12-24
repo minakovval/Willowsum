@@ -19,6 +19,14 @@ export function takesParse(state: BatchState): boolean {
 }
 
 /**
+ * IMP-01@main-flows FR 11: a parse that names its files reads only those, so it is also taken while the batch is «в
+ * обробці» (the other files' parses go on).
+ */
+export function takesNamedParse(state: BatchState): boolean {
+  return state === "processing" || PARSES_FROM.has(state);
+}
+
+/**
  * The batch's state once no file is pending (FR 6, FR 10, IMP-19 FR 5): every accepted file refused — «не вдалося
  * розібрати»; any file refused, or any parsed file with something to review — «потребує перегляду»; else «розібрано».
  * Null while a file is still pending.

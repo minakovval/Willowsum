@@ -966,7 +966,6 @@ docs/requirements/ds/DS-09.md|64 px
 docs/requirements/ds/DS-10.md|1200 px
 docs/requirements/ds/DS-10.md|16 px
 docs/requirements/ds/DS-10.md|1600 px
-docs/requirements/ds/DS-10.md|212 px
 docs/requirements/ds/DS-10.md|24 px
 docs/requirements/ds/DS-10.md|290 px
 docs/requirements/ds/DS-10.md|32 px

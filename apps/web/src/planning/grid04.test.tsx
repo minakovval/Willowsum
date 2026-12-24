@@ -127,24 +127,30 @@ describe("GRID-04@poc page grids of «Планування»", () => {
     expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
   });
 
-  it("GRID-04@poc FR 4: there is no page «Чи можу я дозволити» in this release", () => {
+  it("UX-09@ds AC20: «Чи можу я дозволити» is not built — its address says «ще будується» and shows no plan page", () => {
     renderAt("#/planning/afford", fakeApi({}).client);
     expect(document.querySelector("[data-plan-page]")).toBeNull();
-    expect(screen.queryByRole("link", { name: "Чи можу я дозволити" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Чи можу я дозволити");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
   });
 
   const navLabels = () =>
     [...document.querySelectorAll(".ws-nav-page .ws-nav-label")].map((e) => e.firstChild?.textContent);
 
-  it("GRID-04@poc FR 6, AC2, AC5: «Бюджет» is the root of «Планування»; «Борги» is in the menu, «Звіти» is not", () => {
+  it("GRID-04@poc FR 6, AC2, AC5: «Бюджет» is the root of «Планування»; «Борги» is in the menu", () => {
     renderAt("#/planning", fakeApi({}).client);
     expect(window.location.hash).toBe("#/planning/budget");
-    const sections = [...document.querySelectorAll(".ws-nav-section > .ws-nav-group")].map(
-      (e) => e.textContent,
-    );
-    expect(sections).toEqual(["Гроші", "Планування"]);
-    expect(navLabels()).toEqual(["Транзакції", "Рахунки", "Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
-    expect(navLabels()).not.toContain("Звіти");
+    const sections = [...document.querySelectorAll(".ws-nav-top-item")].map((e) => e.textContent);
+    expect(sections).toEqual(["Головна", "Гроші", "Активи", "Планування", "Ще"]);
+    expect(navLabels()).toEqual([
+      "Бюджет",
+      "Цілі",
+      "Регулярні платежі",
+      "Чи можу я дозволити",
+      "Борги",
+      "Прогноз",
+      "Звіти",
+    ]);
   });
 
   it("GRID-04@poc AC5, EC3: without any debt «Борги» opens and shows its empty state", async () => {

@@ -57,7 +57,11 @@ describe("ACC-01@poc S-004 sign-in", () => {
         (c) =>
           !(
             c.method === "GET" &&
-            (c.path === "/v1/space" || c.path === "/v1/budget" || c.path === "/v1/transactions")
+            (c.path === "/v1/space" ||
+              // The space block shows the user's name (UX-09@ds FR 17).
+              c.path === "/v1/profile" ||
+              c.path === "/v1/budget" ||
+              c.path === "/v1/transactions")
           ),
       );
     await waitFor(() => expect(notSpace()).toHaveLength(2));

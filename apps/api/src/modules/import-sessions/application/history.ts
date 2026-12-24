@@ -35,6 +35,7 @@ import {
   type Originals,
   type UploadedFile,
 } from "./batches.ts";
+import { releaseJoined } from "./decisions.ts";
 import {
   ParseRateLimited,
   ParseRefused,
@@ -421,6 +422,8 @@ export async function moveToHistoryFile(
         throw new BatchNotFoundError();
       const opened = await openHistoryBatch(deps, history, caller, kept, batchId);
       handOffs.push(...opened.handOffs);
+      // IMP-08@main-flows FR 21: the files joined with this one are asked again, as when it is removed.
+      await releaseJoined(statement, batchId, batchFileId);
       // The batch's own decisions go too: they were taken over the files as they were.
       await statement.dropDecisions(batchId, batchFileId);
       await statement.removeFile(batchId, batchFileId);
@@ -987,7 +990,7 @@ export async function derivationRows(
     const accountId = r.account === null ? null : (accounts.get(r.account) ?? null);
     // FR 28: the matched account's currency comes before the code in the amount column's name.
     let currency = r.currency;
-    if ((currency === null || r.currencyFromHeader) && accountId !== null) {
+    if (((currency === null && !r.currencyUnknown) || r.currencyFromHeader) && accountId !== null) {
       if (!currencies.has(accountId)) currencies.set(accountId, await accountCurrency(accountId));
       currency = currencies.get(accountId) ?? currency;
     }

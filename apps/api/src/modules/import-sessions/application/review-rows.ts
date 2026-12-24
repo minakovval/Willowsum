@@ -1,3 +1,4 @@
+import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { Decimal, type Money } from "@willowsum/domain-kernel";
 import { wideSourceRow } from "../../file-parsers/index.ts";
 import type { RowOutcome, SheetComparison, SheetRowGroup } from "../../duplicate-matching/index.ts";
@@ -12,13 +13,17 @@ import type {
 } from "../../file-parsers/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
 import {
+  accountParts,
   fileRows,
+  lentCurrency,
+  movementOf,
   type ApplyPorts,
   type ApplyBatchesTx,
   type RowIssue,
   type RowIssueDetail,
 } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
+import { accountsToCreate } from "./created-accounts.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import {
@@ -31,6 +36,8 @@ import {
   type GroupAction,
   type RowAction,
 } from "./review.ts";
+import { filledOf, type Filled } from "./fill-amount.ts";
+import { TYPED_FIELDS, typedOf, type TypedField } from "./typed-fields.ts";
 
 /**
  * The review of one parsed file for the wizard's step «Перевірка розпізнавання» (IMP-08@PoC FR 5–7, FR 10, AC3–AC6,
@@ -53,6 +60,55 @@ export type BankStatus = (typeof BANK_STATUSES)[number];
 /** A filter of the review's rows (IMP-08 FR 5, FR 6). */
 export const REVIEW_ROW_FILTERS = [...REVIEW_ROW_STATES, "sign-unconfirmed", "changed"] as const;
 export type ReviewRowFilter = (typeof REVIEW_ROW_FILTERS)[number];
+
+/** IMP-05@main-flows FR 7: a field a person typed — the value in the row now and the one that was read (null: none). */
+export interface TypedView {
+  readonly field: TypedField;
+  readonly value: string;
+  readonly original: string | null;
+}
+
+/** The typed fields of each typed row of the file, in the order of the rows. `events` are the rows the file is read as. */
+export function typedViews(
+  events: readonly StatementEvent[],
+  plan: FilePlan,
+  accountCurrency: string | null,
+): readonly { readonly row: number; readonly fields: readonly TypedView[] }[] {
+  const flipped = new Set(plan.flipped);
+  const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
+  return events.flatMap((e) => {
+    const typed = typedOf(e);
+    if (!typed) return [];
+    const { read, fields } = typed;
+    const leg = read.legs.length === 1 ? read.legs[0]! : null;
+    const moved = () => {
+      if (!leg) return null;
+      try {
+        return movementOf(read, leg.amount, flipped.has(e.row), chosen.get(e.row)).toFixed();
+      } catch {
+        return maskText(leg.amount);
+      }
+    };
+    const text = (t: string | null) => (t === null ? null : maskText(t));
+    const original: Record<TypedField, () => string | null> = {
+      date: () => read.date,
+      amount: moved,
+      currency: () => leg?.currency ?? read.currency ?? lentCurrency(read, accountCurrency),
+      description: () => text(read.description),
+      counterparty: () => text(read.counterparty),
+      fee: () => read.fee?.amount ?? null,
+    };
+    return [
+      {
+        row: e.row,
+        fields: TYPED_FIELDS.flatMap((field) => {
+          const value = fields[field];
+          return value === undefined ? [] : [{ field, value, original: original[field]() }];
+        }),
+      },
+    ];
+  });
+}
 
 export interface ReviewRow {
   readonly row: number;
@@ -99,6 +155,10 @@ export interface ReviewRow {
    * The window of the original and the list of rows show this one.
    */
   readonly fileRow: number | null;
+  /** IMP-05@main-flows FR 7: the fields a person typed into the row; absent — none. */
+  readonly typed?: readonly TypedView[];
+  /** IMP-05@main-flows: the amount was empty and is taken from a column of no role; absent — it was read or typed. */
+  readonly filled?: Filled;
 }
 
 export interface FileReviewSummary {
@@ -123,6 +183,45 @@ export interface Guess {
   readonly reason?: string;
 }
 
+/** The currency of each account the batch's decisions make, as the apply takes it. Pure. */
+export const currenciesMade = (reviews: readonly FileReview[], decisions: readonly Decided[]) =>
+  new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
+
+/**
+ * IMP-08@main-flows FR 12: the rows the apply would refuse, judged as the apply judges them: each part of the file with
+ * the currency of the account it goes to (`accountParts`). The rows of a skipped account go nowhere, so none of them is
+ * refused. A file with no account decided yet is judged alone. The person's choice of currency comes after the parts, as
+ * in the apply: «у кількох валютах» is not undone by the currency «Створити рахунок» recorded.
+ */
+function refusedRows(
+  events: readonly StatementEvent[],
+  review: FileReview,
+  plan: FilePlan,
+  madeIn: ReadonlyMap<string, string>,
+  decisions: readonly Decided[],
+) {
+  const parts = accountParts(review, plan, madeIn) ?? [{ review, plan }];
+  return parts.flatMap((p) => fileRows(events, p.plan, reviewUnderChoice(p.review, decisions)).issues);
+}
+
+/**
+ * Every row of the file that cannot be written, in the order of the rows: the one judge of the review, the summary of the
+ * rows to leave out and the error file. Also a row that still waits for a sign or a reading (these do not hold the apply
+ * up, so it refuses the row) and a row of an account with no decision yet. Pure.
+ */
+export function rowIssues(
+  events: readonly StatementEvent[],
+  review: FileReview,
+  plan: FilePlan,
+  madeIn: ReadonlyMap<string, string>,
+  decisions: readonly Decided[],
+): ReturnType<typeof fileRows>["issues"] {
+  return [
+    ...refusedRows(events, review, plan, madeIn, decisions),
+    ...undecidedIssues(events, plan, review),
+  ].sort((a, b) => a.row - b.row);
+}
+
 /** Each row of the file under the batch's decisions. Pure. */
 export function reviewRows(
   events: readonly StatementEvent[],
@@ -130,6 +229,8 @@ export function reviewRows(
   review: FileReview,
   decisions: readonly Decided[],
   plan: FilePlan,
+  /** The accounts the whole batch makes: a row may be added to an account of another file. */
+  madeIn: ReadonlyMap<string, string> = currenciesMade([review], decisions),
 ): readonly ReviewRow[] {
   const { checks } = review;
   const d = dispositionsOf(review, decisions);
@@ -140,7 +241,7 @@ export function reviewRows(
   );
   const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
   const flipped = new Set(plan.flipped);
-  const found = fileRows(events, plan, review).issues;
+  const found = rowIssues(events, review, plan, madeIn, decisions);
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
@@ -151,18 +252,26 @@ export function reviewRows(
       (x) => x.decision.kind === "file-accounts-confirm" && x.decision.fileId === review.batchFileId,
     );
   const wideColumns = checks.accounts?.source === "wide" ? checks.accounts.accounts.length : null;
+  const typed = new Map(
+    typedViews(events, plan, review.accountCurrency).map((t) => [t.row, t.fields] as const),
+  );
   return events.map((e): ReviewRow => {
     const action = d.disposition(e.row);
     const accountPending = awaiting && e.account !== undefined;
     const own = d.own(e.row);
     const question = questions.get(e.row);
     const value = chosen.get(e.row) ?? null;
+    const typedFields = typed.get(e.row);
+    const filled = filledOf(e);
+    // A typed amount is the person's answer about the row's reading and sign.
+    const amountTyped = typedOf(e)?.fields.amount !== undefined;
+    const signOpen = unconfirmed.has(e.row) && !amountTyped;
     const state: ReviewRowState =
       action === "exclude"
         ? "excluded"
-        : question && value === null && !closesQuestion(action)
+        : question && value === null && !amountTyped && !closesQuestion(d.answer(e.row, "clarify"))
           ? "needs-clarification"
-          : (unconfirmed.has(e.row) || accountPending) && action === null
+          : (signOpen && d.answer(e.row, "review") === null) || (accountPending && action === null)
             ? "needs-review"
             : issues.has(e.row)
               ? "error"
@@ -172,8 +281,9 @@ export function reviewRows(
       row: e.row,
       state,
       decision: action === null ? null : { action, from: own === null ? "group" : "row" },
-      changed: state !== "excluded" && (flipped.has(e.row) || readsOtherwise(e, value)),
-      signUnconfirmed: unconfirmed.has(e.row),
+      changed:
+        state !== "excluded" && (typedFields !== undefined || flipped.has(e.row) || readsOtherwise(e, value)),
+      signUnconfirmed: signOpen,
       sign: sign ? { basis: sign.basis, confidence: sign.confidence, confirmed: sign.confirmed } : null,
       reading: question
         ? {
@@ -190,8 +300,33 @@ export function reviewRows(
       accountPending,
       account: e.account ?? null,
       fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
+      ...(typedFields ? { typed: typedFields } : {}),
+      ...(filled ? { filled: { ...filled, header: maskNumbers(filled.header)! } } : {}),
     };
   });
+}
+
+/** `fileRows` takes no row of an account without a decision: each is judged by its own fields (its account lends a currency). */
+function undecidedIssues(
+  events: readonly StatementEvent[],
+  plan: FilePlan,
+  review: FileReview,
+): ReturnType<typeof fileRows>["issues"] {
+  const decided = new Set(plan.accounts?.map((a) => a.key));
+  const open = plan.accounts ? (review.checks.accounts?.accounts ?? []) : [];
+  return open
+    .filter((a) => !decided.has(a.key))
+    .flatMap((a) => {
+      const own = events.filter((e) => e.account === a.key);
+      const bare = new Set(
+        own.filter((e) => !(e.legs[0]?.currency ?? e.currency ?? e.currencyAbsent)).map((e) => e.row),
+      );
+      const part = { ...plan, accounts: [{ key: a.key, accountId: null }] };
+      const accountCurrency = a.currency ?? review.accountCurrency;
+      return fileRows(own, part, { ...review, accountCurrency }).issues.filter(
+        (i) => !(i.issue === "currency" && bare.has(i.row)),
+      );
+    });
 }
 
 /** A chosen reading that is not what the engine read for the row (its size: the sign is the row's own). */
@@ -280,6 +415,8 @@ interface Opened {
   readonly plan: FilePlan;
   readonly parse: FileParse;
   readonly sealed: SealedParse;
+  /** See `reviewRows`. */
+  readonly madeIn: ReadonlyMap<string, string>;
 }
 
 /** The file's parse opened and its plan under the batch's decisions; 404 for a file not of the batch, 409 unparsed. */
@@ -293,13 +430,29 @@ export async function openFile(
   if (!batch) throw new BatchNotFoundError();
   const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
-  const review = (await tx.reviews(batchId)).find((r) => r.batchFileId === batchFileId);
+  const reviews = await tx.reviews(batchId);
+  const review = reviews.find((r) => r.batchFileId === batchFileId);
   if (parse.state !== "parsed" || !parse.rowsSealed || !review) throw new BatchStateErrorFor(batch.state);
   const decisions = await tx.decisions(batchId);
   const plan = readiness([review], decisions).files[0]!;
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  return { state: batch.state, review, decisions, plan, parse, sealed };
+  return {
+    state: batch.state,
+    review: reviewUnderChoice(review, decisions),
+    decisions,
+    plan,
+    parse,
+    // IMP-08@main-flows FR 7: every reader of the file takes its rows in their accounts' currencies.
+    sealed: {
+      ...sealed,
+      events: {
+        ...sealed.events,
+        events: eventsInAccountCurrency(sealed.events.events, review, decisions, sealed.analysis),
+      },
+    },
+    madeIn: currenciesMade(reviews, decisions),
+  };
 }
 
 /**
@@ -334,7 +487,7 @@ export async function reviewRowsOf(
   page: { readonly limit: number; readonly after: number; readonly filter?: ReviewRowFilter },
 ): Promise<{ readonly rows: readonly ReviewRow[]; readonly more: boolean }> {
   const f = await openFile(tx, open, batchId, batchFileId);
-  const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan);
+  const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan, f.madeIn);
   if (
     all.length > REVIEW_QUESTIONS_ONLY_ROWS &&
     !(page.filter && REVIEW_QUESTION_FILTERS.includes(page.filter))
@@ -352,7 +505,7 @@ export async function fileReviewOf(
   batchFileId: string,
 ): Promise<FileReviewSummary> {
   const f = await openFile(tx, open, batchId, batchFileId);
-  const rows = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan);
+  const rows = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan, f.madeIn);
   const { groupAction, ...counts } = summaryOf(rows, f.review, f.decisions);
   const { reading } = f.sealed;
   return {
@@ -556,6 +709,8 @@ export async function tableComparisonOf(
           {
             row: r.row,
             sheetFingerprint: r.sheetFingerprint,
+            // The fingerprint is the row's as read, so its earlier transaction is looked for around the date read.
+            readOn: r.asRead?.date ?? r.date,
             sheet: {
               date: r.date,
               amount: r.amount,
@@ -575,7 +730,7 @@ export async function tableComparisonOf(
     if (part.rows.length === 0) continue;
     const compared = await ports.compare(
       part.accountId,
-      part.rows.map((r) => ({ row: r.row, date: r.sheet.date, sheetFingerprint: r.sheetFingerprint })),
+      part.rows.map((r) => ({ row: r.row, date: r.readOn, sheetFingerprint: r.sheetFingerprint })),
     );
     known += compared.known;
     const of = new Map(part.rows.map((r) => [r.row, r]));

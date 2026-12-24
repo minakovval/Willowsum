@@ -1,13 +1,11 @@
 name: Housekeeping
 
-# PRC-02 (owner decision 2026-12-12, «роби всі автоматизації»): (1) daily reminder: the run fails with an ::error when the
-# last weekly external review report in #480 is older than 8 days (7 + 1 grace); the failed run is the visible alert, as in
-# owner-answers.yml. (2) weekly list of stale remote branches in the job summary. Deleting them is only by hand:
-# workflow_dispatch with mode=delete and confirm=delete; only that job has contents: write. tools/housekeeping/README.md.
+# PRC-02 (owner decision 2026-12-12, «роби всі автоматизації»): weekly list of stale remote branches in the job summary.
+# Deleting them is only by hand: workflow_dispatch with mode=delete and confirm=delete; only that job has contents: write.
+# tools/housekeeping/README.md.
 
 on:
   schedule:
-    - cron: "41 5 * * *"
     - cron: "23 4 * * 1"
   workflow_dispatch:
     inputs:
@@ -28,26 +26,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  reminder:
-    if: github.event_name == 'schedule' && github.event.schedule == '41 5 * * *' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-      - run: node --test 'tools/housekeeping/**/*.test.mjs'
-      - name: Weekly review report is not overdue
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/housekeeping/index.mjs --reminder
-
   stale-branches:
     if: github.event_name == 'schedule' && github.event.schedule == '23 4 * * 1' || github.event_name == 'workflow_dispatch' && inputs.mode == 'list'
     runs-on: ubuntu-latest

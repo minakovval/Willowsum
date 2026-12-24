@@ -71,16 +71,17 @@ test('readReleasePlan and --releases: read docs/plans/releases.md under the root
   }
 });
 
-test('the repository plan: docs/plans/releases.md parses, starts with poc, and has 37 releases', () => {
+test('the repository plan: docs/plans/releases.md parses, starts with poc, and has 38 releases', () => {
   const keys = readReleasePlan(path.resolve(import.meta.dirname, '../../..'));
-  assert.equal(keys.length, 37);
+  assert.equal(keys.length, 38);
   assert.equal(keys[0], 'poc');
   assert.ok(releaseIndex('billing', keys) < releaseIndex('vault', keys));
   assert.ok(releaseIndex('cloud', keys) < releaseIndex('analytics', keys) && releaseIndex('analytics', keys) < releaseIndex('beta', keys));
   // 2026-12-16: shop-orders after import and family; the releases of the open slices after mobile-apps
   assert.ok(releaseIndex('family', keys) < releaseIndex('shop-orders', keys) && releaseIndex('shop-orders', keys) < releaseIndex('mobile-apps', keys));
   assert.ok(releaseIndex('billing-2', keys) < releaseIndex('mobile-apps', keys));
-  // 2026-12-19 (owner): admin «Адмінка» right after cloud, before accounts and beta
-  assert.ok(releaseIndex('cloud', keys) + 1 === releaseIndex('admin', keys) && releaseIndex('admin', keys) + 1 === releaseIndex('accounts', keys));
+  // 2026-12-19 (owner): admin «Адмінка» right after cloud, before accounts and beta; 2026-12-24: engine between admin and accounts
+  assert.ok(releaseIndex('cloud', keys) + 1 === releaseIndex('admin', keys) && releaseIndex('admin', keys) + 1 === releaseIndex('engine', keys));
+  assert.ok(releaseIndex('engine', keys) + 1 === releaseIndex('accounts', keys));
   assert.equal(keys.at(-1), 'languages');
 });
