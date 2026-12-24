@@ -246,7 +246,8 @@ function inputOf(d: Decided, row: number | undefined, accounts: AccountMatch): D
       applyToFile: stored.applyToFile,
     };
   }
-  if (stored.kind === "row") return row === undefined ? null : { ...stored, row };
+  if (stored.kind === "row" || stored.kind === "row-fields")
+    return row === undefined ? null : { ...stored, row };
   if (stored.kind === "file-accounts-confirm") return accounts.all ? stored : null;
   if (stored.kind === "account-currency") {
     if (stored.account === OWN_ACCOUNT) return accounts.own ? stored : null;
@@ -305,7 +306,12 @@ export function carryDecisions(
   for (const d of decisions) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
-    const row = stored.kind === "row" || stored.kind === "reading" ? pairs.get(stored.row) : undefined;
+    // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
+    if (stored.kind === "row-fields" && stored.fields === null) continue;
+    const row =
+      stored.kind === "row" || stored.kind === "reading" || stored.kind === "row-fields"
+        ? pairs.get(stored.row)
+        : undefined;
     const input = inputOf(d, row, accounts);
     // The file's account came from this very decision: it is taken again as the one the file is bound to.
     const bound =
@@ -314,7 +320,17 @@ export function carryDecisions(
       stored.accountId === after?.accountId?.toLowerCase();
     try {
       if (input === null) throw new DecisionRefused("NOT_IN_CHECKS", 0);
-      const decision = checkDecision(input, files, 0, undefined, new Set(bound ? [fileId] : []), several);
+      // A paired row is in the new reading.
+      const eventRows = input.kind === "row-fields" ? new Map([[fileId, new Set([input.row])]]) : undefined;
+      const decision = checkDecision(
+        input,
+        files,
+        0,
+        undefined,
+        new Set(bound ? [fileId] : []),
+        several,
+        eventRows,
+      );
       carried.push({ ...d, slot: slotOf(input), decision });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;

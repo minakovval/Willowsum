@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { formatDate, formatMoney, formatNumber, speakMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState, Segmented, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
@@ -22,6 +22,7 @@ import {
   type Purchase,
   type TotalPart,
 } from "./pairs.ts";
+import { PairsBulk, PickBox, useBulkEnabled, usePairSelection, type Pickable } from "./pairsBulk.tsx";
 import "./pairs.css";
 
 /**
@@ -96,7 +97,25 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const oneSided = useOneSided();
   const confirmed = useConfirmed();
   const [part, setPartState] = useState<Part>(storedPart);
+  const bulk = useBulkEnabled();
+  const shown: Pickable | null =
+    part === "proposals" && state.kind === "ready"
+      ? { part, items: state.data.proposals.items }
+      : part === "oneWay" && oneSided.state.kind === "ready"
+        ? { part, items: oneSided.state.data.list.items }
+        : null;
+  const selection = usePairSelection(shown);
+  const pick = (item: Pickable["items"][number], kind: string) =>
+    bulk ? (
+      <PickBox
+        item={item}
+        kind={kind}
+        checked={selection.selected.has("pairKind" in item ? item.id : item.transactionId)}
+        onToggle={selection.toggle}
+      />
+    ) : null;
   const setPart = (next: Part) => {
+    selection.clear();
     window.history.replaceState({ ...window.history.state, pairsPart: next }, "");
     setPartState(next);
   };
@@ -110,11 +129,13 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
    * After an action every part is read again: a pair takes an operation out of «Односторонні» (AC 11), a confirmed or
    * unpaired one moves between «Пропозиції» and «Підтверджені» (GRID-02@PoC FR 20: each count in the switch is live).
    */
-  const reloadBoth = () => {
+  const reloadOneSided = oneSided.reload;
+  const reloadConfirmed = confirmed.reload;
+  const reloadBoth = useCallback(() => {
     reload();
-    oneSided.reload();
-    confirmed.reload();
-  };
+    reloadOneSided();
+    reloadConfirmed();
+  }, [reload, reloadOneSided, reloadConfirmed]);
   /** «Шукати пари знову» (FR 18, FR 23): the server searches over every free operation, then both lists are read again. */
   const rescan = async () => {
     if (searching) return;
@@ -171,10 +192,24 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       <p className="pairs-joined" role="status">
         {joined === null ? null : t("pairs.rescan.joined", { count: joined })}
       </p>
+      {bulk ? (
+        <PairsBulk
+          part={part}
+          shown={shown}
+          selection={selection}
+          more={
+            shown?.part === "oneWay"
+              ? oneWayCount !== null && oneWayCount > shown.items.length
+              : state.kind === "ready" && state.data.proposals.more
+          }
+          unambiguousCount={state.kind === "ready" ? state.data.proposals.unambiguousCount : 0}
+          onChanged={reloadBoth}
+        />
+      ) : null}
       {part === "confirmed" ? (
         <ConfirmedPart confirmed={confirmed} onChanged={reloadBoth} />
       ) : part === "oneWay" ? (
-        <OneSidedPart oneSided={oneSided} onRescan={() => void rescan()} />
+        <OneSidedPart oneSided={oneSided} onRescan={() => void rescan()} pick={pick} />
       ) : state.kind === "loading" ? (
         <div aria-busy="true" aria-label={t("pairs.loading")}>
           <Skeleton variant="block" lines={3} height={168} />
@@ -205,6 +240,7 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
               }
             >
               <ProposalCard
+                pick={pick(p, t(KIND[p.pairKind]))}
                 proposal={p}
                 names={state.data.names}
                 categories={state.data.categories}
@@ -219,11 +255,13 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
 }
 
 function ProposalCard({
+  pick,
   proposal: p,
   names,
   categories,
   onDone,
 }: {
+  pick: ReactNode;
   proposal: Proposal;
   names: ReadonlyMap<string, string>;
   categories: ReadonlyMap<string, string>;
@@ -267,6 +305,7 @@ function ProposalCard({
   return (
     <article className="ws-card pairs-card" aria-label={`${kind}: ${out.currency} → ${inn.currency}`}>
       <header className="pairs-head">
+        {pick}
         <h3 className="ws-text-heading-3">{kind}</h3>
         <Badge label={badge} tone={confidence === "high" ? "positive" : "attention"} />
         {!purchases && p.ambiguousWith.length > 0 ? (
@@ -705,7 +744,9 @@ const ONE_WAY_EVIDENCE: Readonly<Record<string, MessageKey>> = {
 };
 
 /** «Односторонні» (FR 14, FR 15, FR 18, FR 22): the flagged and the marked one-sided transfers with «Це переказ» / «Це не переказ». */
-function OneSidedPart(props: { oneSided: ReturnType<typeof useOneSided>; onRescan: () => void }) {
+type Pick = (item: OneSidedTransfer, kind: string) => ReactNode;
+
+function OneSidedPart(props: { oneSided: ReturnType<typeof useOneSided>; onRescan: () => void; pick: Pick }) {
   const { t } = useI18n();
   return (
     <>
@@ -720,9 +761,11 @@ function OneSidedPart(props: { oneSided: ReturnType<typeof useOneSided>; onResca
 function OneSidedBody({
   oneSided,
   onRescan,
+  pick,
 }: {
   oneSided: ReturnType<typeof useOneSided>;
   onRescan: () => void;
+  pick: Pick;
 }) {
   const { t } = useI18n();
   const { state, reload } = oneSided;
@@ -753,7 +796,12 @@ function OneSidedBody({
     <ul className="pairs-list">
       {state.data.list.items.map((item) => (
         <li key={item.transactionId}>
-          <OneSidedCard item={item} names={state.data.names} onDone={reload} />
+          <OneSidedCard
+            pick={pick(item, t("pairs.oneWay.kind"))}
+            item={item}
+            names={state.data.names}
+            onDone={reload}
+          />
         </li>
       ))}
     </ul>
@@ -761,10 +809,12 @@ function OneSidedBody({
 }
 
 function OneSidedCard({
+  pick,
   item,
   names,
   onDone,
 }: {
+  pick: ReactNode;
   item: OneSidedTransfer;
   names: ReadonlyMap<string, string>;
   onDone: () => void;
@@ -788,6 +838,7 @@ function OneSidedCard({
   return (
     <article className="ws-card pairs-card" aria-label={`${t("pairs.oneWay.kind")}: ${item.amount.currency}`}>
       <header className="pairs-head">
+        {pick}
         <h3 className="ws-text-heading-3">{t("pairs.oneWay.kind")}</h3>
         <Badge
           label={t(marked ? "pairs.oneWay.state.marked" : "pairs.oneWay.state.flagged")}
