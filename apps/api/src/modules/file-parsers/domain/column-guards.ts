@@ -25,7 +25,8 @@ const CURRENCY_NAME =
 const OTHER_CONTENT: ReadonlySet<string> = new Set(
   (
     "cheque check chq чек чека number no num nr номер numero account acc рахунок рахунку card картки mcc operation " +
-    "операції операціі ref reference id branch terminal atm phone tel телефон філії відділення"
+    "операції операціі ref reference id branch terminal atm phone tel телефон філії відділення " +
+    "country країна країни страна страны"
   )
     .split(" ")
     .map((w) => normalizeHeaderCell(w)),
@@ -61,6 +62,11 @@ export function unreadNumbers(column: Column, isNumber: (cell: string) => boolea
   const values = filledCells(column);
   return values.filter((c) => /\p{Nd}/u.test(c) && !isNumber(c)).length * 5 > values.length;
 }
+
+const ACCOUNT_CELL =
+  /^(?:[A-Z]{2}\d{2}[A-Z0-9 ]{11,}|.*[*•]+ ?\d{4}|(?:card|visa|mastercard|account|acct|iban|картка|картки|карта|рахунок|рах)(?![\p{L}]).*\d{4,})$/iu;
+/** «UA21…», «Card 1234», «Картка *1234»: a cell that names an account or a card is no sum that did not read. */
+export const accountCell = (cell: string): boolean => ACCOUNT_CELL.test(cell.trim().slice(0, 80));
 
 /** The columns' values and, for each row, how many columns hold each sum (its size, zeros left out). */
 interface Sums {
