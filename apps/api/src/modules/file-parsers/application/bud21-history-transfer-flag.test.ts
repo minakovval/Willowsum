@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyzeHistoryColumns, analyzeTable, userAnalysisColumns } from "../domain/index.ts";
 import { parseHistory } from "./parse-history.ts";
+import { parseStatement } from "./parse-statement.ts";
 
 /**
  * BUD-21@poc FR 31 (issue #2296): the operation-type column is read as the transfer mark wherever in the file the first
@@ -134,4 +135,42 @@ describe("BUD-21@poc FR 31: the transfer mark of an operation-type column anywhe
     expect(analyzeHistoryColumns(rows, 0, 0, analysis)[4]!.role.chosen.value).toBe("transfer-flag");
     expect(userAnalysisColumns(rows, 0, 0, analysis)).toContainEqual({ column: 5, role: "transfer-flag" });
   });
+
+  for (const at of [999, 1000])
+    it(`BUD-21@poc FR 31: the first «Transfer» in data row ${at + 1} — the row carries the mark`, () => {
+      const p = parseHistory(
+        file({ header: "Тип", rows: 1100, value: (i) => (i === at ? TRANSFER : "Operation A0") }),
+      );
+      expect(marked(p)).toEqual([at + 2]);
+    });
+
+  for (const distinct of [12, 13, 50, 51])
+    it(`BUD-21@poc FR 31: ${distinct} different values, one of them «Transfer» — every such row carries the mark`, () => {
+      const value = (i: number) => (i % distinct === distinct - 1 ? TRANSFER : OTHER[i % distinct]!);
+      const p = parseHistory(file({ header: "Type", rows: distinct * 2, value }));
+      expect(marked(p)).toEqual([distinct + 1, 2 * distinct + 1]);
+      expect(p.transfers.values.filter((v) => v.transfer).map((v) => v.value)).toEqual([TRANSFER]);
+    });
+
+  for (const header of ["Type", "Вид операції"])
+    for (const [name, rows, at] of [
+      ["many values", 40, 3],
+      ["a transfer past row 1000", 1200, 1100],
+    ] as const)
+      it(`BUD-21@poc FR 4, FR 31: «${header}», ${name}, is the file's only description — it stays the description`, () => {
+        const bytes = csv([
+          `Дата;Сума;Категорія;${header}`,
+          ...Array.from(
+            { length: rows },
+            (_, i) =>
+              `0${1 + (i % 9)}.03.2026;-${10 + (i % 90)},00;Продукти;${i === at ? "Transfer to Ivan" : OTHER[i % 20]}`,
+          ),
+        ]);
+        const p = parseHistory(bytes);
+        expect(p.missing).toEqual([]);
+        expect(p.rows[at]!.description).toBe("Transfer to Ivan");
+        expect(role(p, 4).alternatives.map((a) => a.value)).toContain("transfer-flag");
+        const statement = parseStatement(bytes, {}, { userColumns: "ignore" });
+        expect(statement.events.events[at]!.description).toBe("Transfer to Ivan");
+      });
 });

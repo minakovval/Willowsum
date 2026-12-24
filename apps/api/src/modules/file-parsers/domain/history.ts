@@ -174,6 +174,15 @@ export function isTransferMark(value: string, transferHeader: boolean): boolean 
   return TRANSFER_WORD.test(v) || (transferHeader && YES_MARKS.has(v));
 }
 
+/**
+ * Whether «1», «+», «x» in a transfer column of a statement mean «yes»: under a header that says «переказ», or in a
+ * column the person chose — but never under a header that names the kind of operation («Тип»), where they are codes.
+ */
+export function readsYesMarks(header: string | null, chosenByPerson: boolean): boolean {
+  if (header !== null && headerMatch(header, HEADER_WORDS["transfer-flag"]) !== null) return true;
+  return chosenByPerson && (header === null || headerMatch(header, TYPE_WORDS) === null);
+}
+
 export interface HistoryColumn {
   readonly column: number;
   readonly header: string | null;
@@ -300,8 +309,9 @@ function typeColumnTransfer(
   let count = 0;
   let of = 0;
   for (const r of rows) {
-    const cell = r[column - 1] ?? "";
-    if (cell.trim() === "") continue;
+    // As much of the cell as a row's mark keeps (`historyRows`): the work is bounded, and a mark counted is a mark read.
+    const cell = (r[column - 1] ?? "").trim().slice(0, HISTORY_LIMITS.valueChars);
+    if (cell === "") continue;
     of++;
     if (isTransferMark(cell, false)) count++;
   }
@@ -349,14 +359,21 @@ export function analyzeHistoryColumns(
   }
   // After the choice above, so that a column read as the transfer mark from the first rows keeps the role.
   if (!taken.has("transfer-flag")) {
+    // The only column the operation is described by stays its description: without one no rule is derived (FR 4), and a
+    // file imported as a statement would lose the text. The transfer mark is then an alternative.
+    const described = (i: number) =>
+      scored.some(
+        ({ c }, j) =>
+          j !== i && !assigned.has(j) && ["description", "counterparty"].includes(c.role.chosen.value),
+      );
     let best: { i: number; h: Scored } | null = null;
     for (const [i, s] of scored.entries()) {
       if (s.scores.some((h) => h.role === "transfer-flag")) continue;
       const h = typeColumnTransfer(s.c.header, data, s.c.column);
       if (!h) continue;
       s.scores.push(h);
-      if (!assigned.has(i) && h.score > s.c.role.chosen.score && (!best || h.score > best.h.score))
-        best = { i, h };
+      if (assigned.has(i) || h.score <= s.c.role.chosen.score || !described(i)) continue;
+      if (!best || h.score > best.h.score) best = { i, h };
     }
     if (best) assigned.set(best.i, best.h);
   }
