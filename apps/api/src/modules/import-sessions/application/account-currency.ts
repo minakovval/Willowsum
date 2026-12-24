@@ -151,7 +151,8 @@ function amountColumnOf(analysis: StatementAnalysis): { readonly code?: string; 
   if (codes.size > 0) return codes.size === 1 ? { code: [...codes][0]! } : {};
   const currency = columnOf(analysis, "currency")?.header;
   if (!currency || !namesOperationCurrency(currency)) return {};
-  if (amount?.header && !namesAccountAmount(amount.header)) return {};
+  if (amount ? !amount.header || !namesAccountAmount(amount.header) : read.some((c) => c && !c.header))
+    return {};
   return analysis.columns.some((c) => mayHoldUnreadAmount(c, amount !== undefined)) ? {} : { apart: true };
 }
 
@@ -189,17 +190,39 @@ function inSingle(
       currencyMark: null,
       flags: e.flags.filter((f) => f !== "currency-ambiguous" && f !== "currency-missing"),
     };
-  if (e.flags.includes("currency-unknown") || e.flags.includes("currency-ambiguous")) return e;
+  const byColumn = e.legs.length > 0 && (column.code === code || column.apart === true);
+  // The amount or the fee is printed with another currency's mark («-48.00 EUR»): it is not in `code`.
+  const printedOther = e.currencyPrinted !== undefined && !e.currencyPrinted.includes(code);
+  if (e.flags.includes("currency-unknown") || e.flags.includes("currency-ambiguous")) {
+    if (e.currency === code || (e.currency === null && e.currencyMark?.candidates.includes(code))) return e;
+    // The mark is of the operation's currency column; any other mark that cannot be `code` is a question.
+    return byColumn && !printedOther ? inCurrency(e, code) : asQuestion(e);
+  }
   if (e.currencyOfOperation) return e.currency === code ? inCurrency(e, code) : asQuestion(e);
   if (e.currency === code) return inCurrency(e, code);
+  if (printedOther) return asQuestion(e);
   // The row prints another amount in `code` beside its own: its own is not in `code`.
   if (e.currency !== null && e.original?.currency === code && !debitedIn(e, code)) return asQuestion(e);
-  if (e.legs.length > 0 && (column.code === code || column.apart)) return inCurrency(e, code);
+  if (byColumn) return inCurrency(e, code);
   if (column.code !== undefined) return asQuestion(e);
   if (oneReading && debitedIn(e, code)) return inCurrency(e, code);
   const silent =
     e.currency === null && e.original === null && !e.currencyAbsent && (e.currencyNamed ?? code) === code;
   return silent ? inCurrency(e, code) : asQuestion(e);
+}
+
+/**
+ * The row once read in another currency, its fee checked: a fee whose column names a currency other than the row's new
+ * one («Комісія (EUR)» of an account in UAH) is never relabelled and added to the amount — the row is a question.
+ */
+function feeChecked(
+  before: StatementEvent,
+  after: StatementEvent,
+  analysis: StatementAnalysis,
+): StatementEvent {
+  if (!after.fee || after.currency === null || before.fee?.currency === after.fee.currency) return after;
+  const named = namedCurrency(columnOf(analysis, "fee")?.header ?? "");
+  return named && named !== after.currency ? asQuestion(after) : after;
 }
 
 /** The keys whose rows are read in one currency (or none at all): their amount column is one account's. */
@@ -232,7 +255,11 @@ export function eventsInAccountCurrency(
     const choice = at.get(`account-currency:${into}:${key}`);
     if (choice?.kind === "account-currency") {
       if (!choice.multiCurrency)
-        return inSingle(e, choice.currency!, one.has(accountKeyOf(e)), (column ??= amountColumnOf(analysis)));
+        return feeChecked(
+          e,
+          inSingle(e, choice.currency!, one.has(accountKeyOf(e)), (column ??= amountColumnOf(analysis))),
+          analysis,
+        );
       // «У кількох валютах»: each row stays in its own; one without any is never lent the account's.
       return e.currency === null ? asQuestion(e) : e;
     }
@@ -246,6 +273,6 @@ export function eventsInAccountCurrency(
       (e.currencyNamed ?? code) === code &&
       !e.flags.includes("currency-unknown") &&
       !e.flags.includes("currency-ambiguous");
-    return lendable ? inCurrency(e, code) : e;
+    return lendable ? feeChecked(e, inCurrency(e, code), analysis) : e;
   });
 }

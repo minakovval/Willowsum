@@ -1055,11 +1055,18 @@ const namesRowAmount = (header: string): boolean =>
 
 /**
  * Whether a column may hold an amount of the row that nobody read: an ignored one (or a side beside an amount column)
- * whose header names one, or a figure taken for a balance, a fee or a rate by its cells only, its header not saying so.
+ * whose header names one, or a figure taken for a balance, a fee or a rate by its cells only, its header not saying so
+ * (or being blank).
  */
 export function mayHoldUnreadAmount(c: ColumnAnalysis, besideAmount: boolean): boolean {
   const role = c.role.chosen.value;
-  if (c.header === null) return false;
+  if (c.header === null || c.header.trim() === "") {
+    // No header says what its figures are; a column with none (a trailing separator) holds no amount.
+    const money = [c.role.chosen, ...c.role.alternatives].some((h) =>
+      (["amount", "debit", "credit", "balance", "fee", "exchange-rate"] as const).some((r) => r === h.value),
+    );
+    return money && ((role !== "debit" && role !== "credit") || besideAmount) && role !== "amount";
+  }
   if (role === "ignore") return namesRowAmount(c.header);
   if (role === "debit" || role === "credit") return besideAmount;
   if (role !== "balance" && role !== "fee" && role !== "exchange-rate") return false;

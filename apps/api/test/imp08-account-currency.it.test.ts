@@ -525,3 +525,89 @@ describe("IMP-08@main-flows FR 7: the currency of an account as the person chose
     expect(await storedDecisions(up)).toEqual([]);
   });
 });
+
+describe("IMP-08@main-flows FR 7: the chosen currency survives a file read again", () => {
+  const card = async (space: Space) => {
+    const res = await call(space, "POST", "/v1/accounts", {
+      kind: "credit-card",
+      name: "Тестова картка",
+      balanceDate: "2026-01-01",
+      balance: { amount: "0", currency: "EUR" },
+      creditLimit: "1000.00",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    return res.json().id as string;
+  };
+  const written = async (up: Up) => {
+    expect((await decide(up, [unchecked(up.fileId)])).statusCode).toBe(200);
+    const applied = await apply(up.space, up.batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    await work(up.space.householdId);
+    return transactionsOf(up.space.householdId);
+  };
+
+  it("IMP-08@main-flows AC47: the choice made with «Створити рахунок» after a card is what the apply writes", async () => {
+    const space = await newSpace();
+    const cardId = await card(space);
+    const up = await uploaded(CARD_EUR, space);
+    expect((await decide(up, [pickExisting(up.fileId, cardId)])).statusCode).toBe(200);
+    await work(space.householdId);
+    const both = await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")]);
+    expect(both.statusCode, both.body).toBe(200);
+    await work(space.householdId);
+    expect((await storedDecisions(up)).map((d) => d.decision.kind).sort()).toEqual([
+      "account-currency",
+      "file-account",
+    ]);
+    expect(await written(up)).toEqual([
+      ["UAH", "-210"],
+      ["UAH", "-320"],
+    ]);
+  });
+
+  it("IMP-08@main-flows AC47: the choice made before a card was tried is still the account's after it", async () => {
+    const space = await newSpace();
+    const cardId = await card(space);
+    const up = await uploaded(CARD_EUR, space);
+    expect((await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")])).statusCode).toBe(200);
+    const picked = await decide(up, [pickExisting(up.fileId, cardId)]);
+    expect(picked.statusCode, picked.body).toBe(200);
+    await work(space.householdId);
+    const again = await decide(up, [createOwn(up.fileId, "UAH")]);
+    expect(again.statusCode, again.body).toBe(200);
+    await work(space.householdId);
+    expect(await written(up)).toEqual([
+      ["UAH", "-210"],
+      ["UAH", "-320"],
+    ]);
+  });
+
+  it("IMP-08@main-flows AC49: the kept choice never changes the currency of the card the file is bound to", async () => {
+    const space = await newSpace();
+    const cardId = await card(space);
+    const up = await uploaded(CARD_EUR, space);
+    expect((await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")])).statusCode).toBe(200);
+    expect((await decide(up, [pickExisting(up.fileId, cardId)])).statusCode).toBe(200);
+    await work(space.householdId);
+    expect(await written(up)).toEqual([
+      ["EUR", "-210"],
+      ["EUR", "-320"],
+    ]);
+  });
+
+  it("IMP-08@main-flows AC47: a fee headed with another currency than the chosen one is asked, never added", async () => {
+    const up = await uploaded([
+      "Дата;Опис;Сума;Валюта операції;Комісія (EUR);Залишок",
+      "17.03.2026;Kawa Test;-210.00;EUR;1.20;1000.00",
+      "18.03.2026;Pub Test;-320.00;EUR;1.20;678.80",
+      "19.03.2026;Bub Test;-20.00;EUR;1.20;657.60",
+    ]);
+    const both = await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")]);
+    expect(both.statusCode, both.body).toBe(200);
+    expect((await reviewRows(up)).every((r) => r.flags.includes("currency-missing"))).toBe(true);
+    await decide(up, [unchecked(up.fileId)]);
+    await apply(up.space, up.batchId);
+    await work(up.space.householdId);
+    expect(await transactionsOf(up.space.householdId)).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ import {
   type StatementEvent,
 } from "../../file-parsers/index.ts";
 import { eventsInAccountCurrency, existingAccountOf, reviewUnderChoice } from "./account-currency.ts";
+import { fileRows } from "./apply.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /** IMP-08@main-flows FR 7: the pure rule every reader of a file takes its rows through. Invented rows. */
@@ -98,6 +99,15 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
     expect(read([silent("-5.00", "UAH")], [choice("UAH")])).toEqual([asked]);
   });
 
+  it("IMP-08@main-flows AC47: a fee headed with another currency than the chosen one makes the row a question", () => {
+    const headed = (fee: string) => analysis({ amount: "Сума", currency: "Валюта операції", fee });
+    const paid = event({ fee: { amount: "1.20", currency: "EUR" } });
+    expect(read([paid], [choice("UAH")], headed("Комісія (EUR)"))).toEqual([asked]);
+    expect(read([event()], [choice("UAH")], headed("Комісія (EUR)"))).toEqual([inUah]);
+    expect(read([paid], [choice("UAH")], headed("Комісія (UAH)"))).toEqual([inUah]);
+    expect(read([paid], [choice("UAH")], headed("Комісія"))).toEqual([inUah]);
+  });
+
   it("IMP-08@main-flows AC47: «у кількох валютах» keeps each row's own and never lends one", () => {
     expect(read([event(), event({ currency: null })], [choice(null, true)])).toEqual([
       ["EUR", "EUR", "-210.00"],
@@ -178,6 +188,13 @@ const readFile = async (headers: string, row: string) => {
     decidedAt: new Date(0),
   };
   const [event] = eventsInAccountCurrency(p.events.events, review, [choice], p.analysis);
+  const { rows } = fileRows(
+    [event!],
+    { fileId: "f", balance: null, excluded: [], flipped: [], forced: [], readings: [], dateOrder: null },
+    { ...review, accountCurrency: "UAH" },
+  );
+  // What the apply writes says the same as «Перевірка» shows: a question is never written.
+  expect(rows.map((r) => r.amount.currency)).toEqual(event!.currency === null ? [] : [event!.currency]);
   return { amount: event!.legs[0]?.amount, currency: event!.currency };
 };
 
@@ -197,6 +214,26 @@ describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () =
     ["Importe;Divisa origen;Importe en la cuenta", "-48.00;EUR;-2236.80"],
     ["Сума;Валюта операції;Залишок;Списано", "-48.00;EUR;900.00;-2236.80"],
     ["Сума;Валюта операції;Комісія;Курс;Залишок;Списано", "-48.00;EUR;0.00;46.60;900.00;-2236.80"],
+    // The amount cell prints its own currency: the choice never replaces it.
+    ["Сума;Валюта операції", "-48.00 EUR;EUR"],
+    ["Сума;Валюта операції", "-48.00 €;EUR"],
+    ["Сума;Валюта операції", "-48.00 EUR;USD"],
+    ["Сума (UAH)", "-48.00 EUR"],
+    ["Сума (UAH);Валюта", "-48.00 EUR;EUR"],
+    ["Сума (UAH);Валюта операції", "-48.00 EUR;EUR"],
+    ["Amount;Original amount", "-48.00 EUR;-5.00"],
+    ["Amount;Original amount;Original currency", "-48.00 EUR;-5.00;EUR"],
+    ["Сума;Сума операції;Валюта операції", "-48.00 EUR;-5.00;EUR"],
+    ["Сума;Валюта операції;Комісія", "-48.00;EUR;1.00 EUR"],
+    // A mark or a code that cannot be the chosen currency.
+    ["Сума;Валюта", "-48.00;$"],
+    ["Сума;Валюта", "-48.00;QQQ"],
+    ["Сума", "-48.00 $"],
+    // A figure under a blank header may be the debited one; a blank amount header does not say whose it is.
+    ["Сума;Валюта операції;", "-48.00;EUR;-2236.80"],
+    ["Сума;Валюта операції;Залишок;", "-48.00;EUR;900.00;-2236.80"],
+    ["Сума;Валюта операції;;", "-48.00;EUR;-2236.80;-7.00"],
+    [";Валюта операції", "-48.00;EUR"],
   ])("IMP-08@main-flows AC47: «%s» — the purchase is a question, never 48 UAH", async (headers, row) => {
     expect(await readFile(headers, row)).toEqual({ amount: "-48.00", currency: null });
   });
@@ -211,6 +248,11 @@ describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () =
     ["Сума;Валюта операції;MCC;Кешбек", "-2236.80;EUR;5411;1.20"],
     ["Kwota operacji;Waluta operacji;Kwota na rachunku", "-48.00;EUR;-2236.80"],
     ["Kwota operacji;Waluta operacji;Billed amount", "-48.00;EUR;-2236.80"],
+    ["Сума;Валюта операції", "-2236.80 UAH;EUR"],
+    ["Сума;Валюта операції", "-2236.80 ₴;EUR"],
+    ["Сума;Валюта операції;Комісія", "-2236.80;EUR;1.00 UAH"],
+    ["Сума;Валюта операції", "-2236.80;$"],
+    ["Сума;Валюта операції;Залишок;", "-2236.80;EUR;900.00;"],
   ])("IMP-08@main-flows AC46: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
     expect(await readFile(headers, row)).toEqual({ amount: "-2236.80", currency: "UAH" });
   });

@@ -119,13 +119,14 @@ export async function recordChecks(
   // IMP-08@main-flows FR 7: the file read again for the account «Рахунки» bound it to keeps that decision; read again
   // for none (the choice is a current account, «Створити рахунок» or «Пропустити» after a card or a loan) it keeps the
   // decision the same way, with the currency of that choice (FR 8): «Створити рахунок» — its own, «Це мій наявний» —
-  // the one `decide` gave the record before.
-  const slot = `file-account:${file.id}:${OWN_ACCOUNT}`;
+  // the one `decide` gave the record before. The currency the person chose for that account stays with it (AC47): the
+  // file read again is the same file, and a choice dropped here would be written in another currency unasked.
+  const slots = [`file-account:${file.id}:${OWN_ACCOUNT}`, `account-currency:${file.id}:${OWN_ACCOUNT}`];
   const unbound = input.account.id === null;
   const stored =
     unbound && (checks as FileChecks).accounts !== undefined
       ? []
-      : await tx.decisions(input.batchId, { limit: 1, slots: [slot] });
+      : await tx.decisions(input.batchId, { limit: slots.length, slots });
   const kept = stored.filter(
     (d) =>
       d.decision.kind === "file-account" &&
@@ -134,6 +135,10 @@ export async function recordChecks(
           d.decision.accountId?.toLowerCase() === input.account.id!.toLowerCase())),
   );
   const own = kept[0]?.decision;
+  const chosen =
+    (unbound || own !== undefined) && (checks as FileChecks).accounts === undefined
+      ? stored.filter((d) => d.decision.kind === "account-currency")
+      : [];
   const prior =
     unbound && own?.kind === "file-account"
       ? (await tx.reviews(input.batchId)).find((r) => r.batchFileId === file.id)
@@ -160,7 +165,7 @@ export async function recordChecks(
   };
   await tx.upsertReview(review);
   await tx.dropDecisions(input.batchId, file.id);
-  for (const d of kept) await tx.upsertDecision(input.batchId, d);
+  for (const d of [...kept, ...chosen]) await tx.upsertDecision(input.batchId, d);
   await tx.updateBatch(input.batchId, batch.state, deps.now());
   const h = await enqueue(tx, deps, {
     entityId: input.batchId,
