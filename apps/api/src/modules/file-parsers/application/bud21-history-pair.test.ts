@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PARSE_ENGINE_VERSION } from "../adapters/isolation/run.ts";
 import { parseHistory } from "./parse-history.ts";
 
 /**
@@ -144,5 +145,9 @@ describe("BUD-21@PoC FR 28: the sum and the currency of a history row come from 
       ["-8.34", "CAD"],
       ["-10.00", "CAD"],
     ]);
+  });
+
+  it("BUD-21@PoC FR 28: the reading's version is raised, so a stored history file is read again", () => {
+    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(18);
   });
 });
