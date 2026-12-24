@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T16:35:41.776Z",
-  "sha": "3e6f99f260e5a3d784094b9377e033b5bb729704",
+  "generatedAt": "2026-12-24T16:37:47.864Z",
+  "sha": "cd26a721f1db7e99530884e58179bdb9a8e2d2d9",
   "releases": [
     {
       "release": "PoC",
@@ -106,22 +106,22 @@
     },
     {
       "release": "accounts",
-      "slices": 66,
+      "slices": 69,
       "FR": {
-        "covered": 543,
-        "total": 649
+        "covered": 564,
+        "total": 699
       },
       "AC": {
-        "covered": 429,
-        "total": 531
+        "covered": 431,
+        "total": 558
       },
       "EC": {
-        "covered": 67,
-        "total": 79
+        "covered": 71,
+        "total": 83
       },
       "items": {
-        "covered": 1039,
-        "total": 1259
+        "covered": 1066,
+        "total": 1340
       }
     },
     {
@@ -166,33 +166,33 @@
     },
     {
       "release": "ds",
-      "slices": 37,
+      "slices": 41,
       "FR": {
-        "covered": 258,
-        "total": 329
+        "covered": 297,
+        "total": 399
       },
       "AC": {
-        "covered": 298,
-        "total": 358
+        "covered": 320,
+        "total": 405
       },
       "EC": {
-        "covered": 25,
-        "total": 30
+        "covered": 29,
+        "total": 34
       },
       "items": {
-        "covered": 581,
-        "total": 717
+        "covered": 646,
+        "total": 838
       }
     },
     {
       "release": "budget",
       "slices": 29,
       "FR": {
-        "covered": 152,
+        "covered": 149,
         "total": 334
       },
       "AC": {
-        "covered": 179,
+        "covered": 177,
         "total": 333
       },
       "EC": {
@@ -200,7 +200,7 @@
         "total": 122
       },
       "items": {
-        "covered": 397,
+        "covered": 392,
         "total": 789
       }
     },
@@ -208,11 +208,11 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 387,
+        "covered": 386,
         "total": 1240
       },
       "AC": {
-        "covered": 395,
+        "covered": 393,
         "total": 1281
       },
       "EC": {
@@ -220,7 +220,7 @@
         "total": 337
       },
       "items": {
-        "covered": 891,
+        "covered": 888,
         "total": 2858
       }
     },
@@ -248,20 +248,20 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 206,
-        "total": 377
+        "covered": 201,
+        "total": 376
       },
       "AC": {
-        "covered": 358,
-        "total": 563
+        "covered": 346,
+        "total": 557
       },
       "EC": {
         "covered": 19,
         "total": 43
       },
       "items": {
-        "covered": 583,
-        "total": 983
+        "covered": 566,
+        "total": 976
       }
     },
     {
@@ -388,7 +388,7 @@
       "release": "beta",
       "slices": 45,
       "FR": {
-        "covered": 151,
+        "covered": 149,
         "total": 450
       },
       "AC": {
@@ -400,7 +400,7 @@
         "total": 90
       },
       "items": {
-        "covered": 275,
+        "covered": 273,
         "total": 881
       }
     },
@@ -428,20 +428,20 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 164,
-        "total": 1073
+        "covered": 161,
+        "total": 1072
       },
       "AC": {
-        "covered": 185,
-        "total": 1031
+        "covered": 180,
+        "total": 1028
       },
       "EC": {
         "covered": 57,
         "total": 288
       },
       "items": {
-        "covered": 406,
-        "total": 2392
+        "covered": 398,
+        "total": 2388
       }
     },
     {
@@ -492,16 +492,16 @@
         "total": 988
       },
       "AC": {
-        "covered": 80,
-        "total": 914
+        "covered": 78,
+        "total": 913
       },
       "EC": {
         "covered": 43,
         "total": 290
       },
       "items": {
-        "covered": 221,
-        "total": 2192
+        "covered": 219,
+        "total": 2191
       }
     },
     {
@@ -2853,9 +2853,10 @@
     "DS-11:d6c9759a7f0c99a6",
     "DS-11:f802b7f1847b1b09",
     "DS-11:f8042cc3eb8c9427",
+    "DS-12:0862c50507450f77",
     "DS-12:215fa576f85f2b2e",
-    "DS-12:23bac0ec0bd21b5d",
     "DS-12:259f4f94942d6b8d",
+    "DS-12:2fce73da04c7da00",
     "DS-12:32c7d5979fbf3661",
     "DS-12:38ccc6f5214f42d6",
     "DS-12:3c8de096d20e303a",
@@ -2865,11 +2866,11 @@
     "DS-12:68369e0b64f6cddd",
     "DS-12:6b20165a1a003f93",
     "DS-12:7edac2b528dd157c",
-    "DS-12:8554766ad92f56e3",
     "DS-12:9506d04fffaf2507",
     "DS-12:a663d07bf19e677a",
     "DS-12:adedb7e836420983",
     "DS-12:b482d706ff0a5380",
+    "DS-12:b4c5d3a5687ad024",
     "DS-12:bc2f3caeb32d1f8c",
     "DS-12:bed78c2af123b6b3",
     "DS-12:ca0f53c6483e47b0",
@@ -2877,7 +2878,6 @@
     "DS-12:d751801507b423f2",
     "DS-12:d8e9cfe4fc2dff95",
     "DS-12:e982604554089837",
-    "DS-12:ef46d28398df5f83",
     "DS-12:f233d74580a1ba7b",
     "DS-13:02e133e2bfe29b3a",
     "DS-13:068dd3cd1a7aad35",
@@ -3680,12 +3680,12 @@
     "IMP-03:25bd832e76495788",
     "IMP-03:28d97ba2057796dc",
     "IMP-03:2acb529433842690",
-    "IMP-03:308dfe0e75513b88",
     "IMP-03:3196c6542f894736",
     "IMP-03:36892ef6d069fc43",
     "IMP-03:3b976eca458afe67",
     "IMP-03:3e4cac3fa7a1f053",
     "IMP-03:3fa15a1c7635409a",
+    "IMP-03:404ecf1e10c00f62",
     "IMP-03:4298e3d30b8c6c30",
     "IMP-03:43c3d3dace71c193",
     "IMP-03:4463f3afedf12aed",
@@ -8392,22 +8392,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "accounts",
-    "slices": 66,
+    "slices": 69,
     "FR": {
-      "covered": 543,
-      "total": 649
+      "covered": 564,
+      "total": 699
     },
     "AC": {
-      "covered": 429,
-      "total": 531
+      "covered": 431,
+      "total": 558
     },
     "EC": {
-      "covered": 67,
-      "total": 79
+      "covered": 71,
+      "total": 83
     },
     "items": {
-      "covered": 1039,
-      "total": 1259
+      "covered": 1066,
+      "total": 1340
     },
     "features": [
       {
@@ -8917,11 +8917,11 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 4,
+          "covered": 3,
           "total": 7
         },
         "AC": {
-          "covered": 5,
+          "covered": 4,
           "total": 6
         },
         "EC": {
@@ -8929,7 +8929,7 @@
           "total": 0
         },
         "items": {
-          "covered": 9,
+          "covered": 7,
           "total": 13
         },
         "fingerprintErrors": 0,
@@ -9117,11 +9117,11 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 5,
+          "covered": 2,
           "total": 7
         },
         "AC": {
-          "covered": 6,
+          "covered": 2,
           "total": 7
         },
         "EC": {
@@ -9129,8 +9129,33 @@
           "total": 0
         },
         "items": {
-          "covered": 11,
+          "covered": 4,
           "total": 14
+        },
+        "fingerprintErrors": 0,
+        "status": "у роботі"
+      },
+      {
+        "id": "CMP-71",
+        "title": "BrandMark — Знак і назва продукту",
+        "section": "CMP",
+        "sectionName": "Компоненти інтерфейсу",
+        "block": "screens",
+        "FR": {
+          "covered": 4,
+          "total": 5
+        },
+        "AC": {
+          "covered": 4,
+          "total": 5
+        },
+        "EC": {
+          "covered": 0,
+          "total": 0
+        },
+        "items": {
+          "covered": 8,
+          "total": 10
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -9192,11 +9217,11 @@
         "sectionName": "Дані",
         "block": "data",
         "FR": {
-          "covered": 8,
+          "covered": 7,
           "total": 10
         },
         "AC": {
-          "covered": 6,
+          "covered": 5,
           "total": 8
         },
         "EC": {
@@ -9204,7 +9229,7 @@
           "total": 2
         },
         "items": {
-          "covered": 15,
+          "covered": 13,
           "total": 20
         },
         "fingerprintErrors": 0,
@@ -9217,7 +9242,7 @@
         "sectionName": "Дизайн-система",
         "block": "screens",
         "FR": {
-          "covered": 21,
+          "covered": 20,
           "total": 23
         },
         "AC": {
@@ -9229,7 +9254,7 @@
           "total": 1
         },
         "items": {
-          "covered": 49,
+          "covered": 48,
           "total": 58
         },
         "fingerprintErrors": 0,
@@ -9246,7 +9271,7 @@
           "total": 11
         },
         "AC": {
-          "covered": 7,
+          "covered": 6,
           "total": 7
         },
         "EC": {
@@ -9254,7 +9279,7 @@
           "total": 1
         },
         "items": {
-          "covered": 17,
+          "covered": 16,
           "total": 19
         },
         "fingerprintErrors": 0,
@@ -9311,13 +9336,38 @@
         "status": "у роботі"
       },
       {
+        "id": "DS-09",
+        "title": "Відступи, радіуси, тіні, рівні і шари",
+        "section": "DS",
+        "sectionName": "Дизайн-система",
+        "block": "screens",
+        "FR": {
+          "covered": 7,
+          "total": 8
+        },
+        "AC": {
+          "covered": 6,
+          "total": 6
+        },
+        "EC": {
+          "covered": 2,
+          "total": 2
+        },
+        "items": {
+          "covered": 15,
+          "total": 16
+        },
+        "fingerprintErrors": 0,
+        "status": "у роботі"
+      },
+      {
         "id": "DS-12",
         "title": "Іконки і зображення",
         "section": "DS",
         "sectionName": "Дизайн-система",
         "block": "screens",
         "FR": {
-          "covered": 10,
+          "covered": 8,
           "total": 14
         },
         "AC": {
@@ -9329,7 +9379,7 @@
           "total": 2
         },
         "items": {
-          "covered": 15,
+          "covered": 13,
           "total": 23
         },
         "fingerprintErrors": 0,
@@ -9621,7 +9671,7 @@
           "total": 8
         },
         "AC": {
-          "covered": 4,
+          "covered": 3,
           "total": 5
         },
         "EC": {
@@ -9629,7 +9679,7 @@
           "total": 2
         },
         "items": {
-          "covered": 12,
+          "covered": 11,
           "total": 15
         },
         "fingerprintErrors": 0,
@@ -9659,6 +9709,31 @@
         },
         "fingerprintErrors": 0,
         "status": "готово"
+      },
+      {
+        "id": "GRID-00",
+        "title": "Основа сітки, оболонка навігації і загальні правила інтерфейсу",
+        "section": "GRID",
+        "sectionName": "Таблиці",
+        "block": "screens",
+        "FR": {
+          "covered": 28,
+          "total": 33
+        },
+        "AC": {
+          "covered": 9,
+          "total": 11
+        },
+        "EC": {
+          "covered": 2,
+          "total": 2
+        },
+        "items": {
+          "covered": 39,
+          "total": 46
+        },
+        "fingerprintErrors": 0,
+        "status": "у роботі"
       },
       {
         "id": "GRID-02",
@@ -9692,7 +9767,7 @@
         "sectionName": "Таблиці",
         "block": "screens",
         "FR": {
-          "covered": 3,
+          "covered": 2,
           "total": 4
         },
         "AC": {
@@ -9704,7 +9779,7 @@
           "total": 0
         },
         "items": {
-          "covered": 3,
+          "covered": 2,
           "total": 6
         },
         "fingerprintErrors": 0,
@@ -9817,11 +9892,11 @@
         "sectionName": "Нефункціональні вимоги",
         "block": "platform",
         "FR": {
-          "covered": 4,
+          "covered": 2,
           "total": 4
         },
         "AC": {
-          "covered": 1,
+          "covered": 0,
           "total": 1
         },
         "EC": {
@@ -9829,11 +9904,11 @@
           "total": 1
         },
         "items": {
-          "covered": 6,
+          "covered": 3,
           "total": 6
         },
         "fingerprintErrors": 0,
-        "status": "готово"
+        "status": "у роботі"
       },
       {
         "id": "NFR-08",
@@ -10017,20 +10092,20 @@
         "sectionName": "Взаємодія",
         "block": "screens",
         "FR": {
-          "covered": 16,
-          "total": 21
+          "covered": 9,
+          "total": 25
         },
         "AC": {
-          "covered": 16,
-          "total": 19
+          "covered": 8,
+          "total": 24
         },
         "EC": {
           "covered": 2,
           "total": 2
         },
         "items": {
-          "covered": 34,
-          "total": 42
+          "covered": 19,
+          "total": 51
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
