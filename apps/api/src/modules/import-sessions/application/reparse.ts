@@ -446,11 +446,15 @@ export function reparseDiff(
     before,
     currenciesMade([...files.values(), before.review], before.decisions),
   );
-  // A row may go to an account another file of the batch makes: its choice is not among the carried ones.
-  const others = before.decisions.filter((d) => d.fileId !== before.review.batchFileId);
+  // The carried decisions are this file's and the batch's. A row may go to an account another file of the batch makes
+  // (FR 21), so that file's decisions and currency choice are read too, as the apply reads them.
+  const kept = [
+    ...before.decisions.filter((d) => d.fileId !== null && d.fileId !== before.review.batchFileId),
+    ...carried,
+  ];
   const { sides: now, goesTo: goes } = appliedSides(
-    { ...after, decisions: carried },
-    currenciesMade([...files.values()], [...others, ...carried]),
+    { ...after, decisions: kept },
+    currenciesMade([...files.values()], kept),
   );
   const changes: ReparseChange[] = [];
   // Both readings have accounts: a row now in another one (or in none) goes elsewhere, and the person sees it.

@@ -662,6 +662,62 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     },
   );
 
+  it("IMP-08@main-flows FR 7, FR 21: the re-parse comparison reads a joined file under the choice made on its target", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsed(space, [
+      text([CARD, "17.03.2026;Кава;-210.00;EUR", "18.03.2026;Сир;-320.00;EUR"]),
+      text([CARD, "17.04.2026;Хліб;-45.00;USD", "18.04.2026;Чай;-55.00;USD", "19.04.2026;Сік;-65.00;USD"]),
+    ]);
+    const [head, next] = fileIds as [string, string];
+    const saved = await decide(space, batchId, [
+      own(head, { action: "create", name: "Один", currency: "UAH" }),
+      into(next, head),
+      { kind: "account-currency", fileId: head, account: "own", currency: "UAH", multiCurrency: false },
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const preview = (fileId: string, ignored: string) =>
+      call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/reparse/preview`, {
+        recipe: { schemaVersion: 1, file: { delimiter: ";" }, filters: { ignoreRows: [ignored] } },
+      });
+    for (const fileId of [head, next]) {
+      const same = await preview(fileId, "Нема такого");
+      expect(same.statusCode, same.body).toBe(200);
+      expect(same.json()).toMatchObject({ changed: 0, added: 0, removed: 0, changes: [] });
+    }
+    const less = await preview(next, "Сік");
+    expect(less.statusCode, less.body).toBe(200);
+    expect(less.json()).toMatchObject({
+      changed: 0,
+      removed: 1,
+      changes: [{ change: "removed", before: { amount: "-65.00", currency: "UAH" }, after: null }],
+    });
+  });
+
+  it("IMP-08@main-flows AC46, FR 21: the balance check of the preview covers every file put into the first one and no other file", async () => {
+    const space = await newSpace();
+    const other = text([CARD, "17.05.2026;Кава;-1.00;EUR", "18.05.2026;Сир;-2.00;EUR"]);
+    const broken = statement(["05.02.2026;-1.00;EUR;78.90;Хліб", "06.02.2026;-1.00;EUR;70.00;Сир"]);
+    const checkOf = async (batchId: string, fileId: string) => {
+      const url = `/v1/import/batches/${batchId}/account-currency/preview`;
+      const body = { fileId, account: "own", currency: "EUR", multiCurrency: false };
+      const res = await call(space, "POST", url, body);
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json().balanceCheck as string;
+    };
+    for (const [second, expected] of [
+      [SECOND, "matches"],
+      [broken, "differs"],
+    ] as const) {
+      const { batchId, fileIds } = await parsed(space, [FIRST, second, other]);
+      const [head, next] = fileIds as [string, string];
+      const saved = await decide(space, batchId, [create(head, "Один"), into(next, head)]);
+      expect(saved.statusCode, saved.body).toBe(200);
+      expect(await checkOf(batchId, head)).toBe(expected);
+      // The rows of a file put into another are the target's: a choice on the file itself reads none of them.
+      expect(await checkOf(batchId, next)).toBe("unknown");
+    }
+  });
+
   it("IMP-08@main-flows FR 21: removing the target file proposes the remaining files again", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);
