@@ -44,6 +44,8 @@ export interface TransactionHandOff {
   readonly transferId?: string | undefined;
   /** The audit entry's fields before and after; the counterparty and the description are masked already. */
   readonly audit: readonly TransactionAuditValue[];
+  /** A change of a bulk action (DAT-03 FR 11): the action's one group entry holds it, so no entry of its own. */
+  readonly grouped?: boolean | undefined;
 }
 
 export interface TransactionAuditValue {
@@ -449,6 +451,7 @@ export async function applyHandOff(
   await rows.whileLocked(householdId, handOff.transactionId, (row, find) =>
     matchJournal(deps, householdId, handOff, row, find),
   );
+  if (handOff.grouped) return;
   await deps.audit.changed(
     householdId,
     handOff.actorAccountId,
