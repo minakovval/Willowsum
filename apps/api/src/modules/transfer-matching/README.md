@@ -238,7 +238,8 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
   одному пакетному читанню на відповідь; тексти не логуються. Без порту — лише тексти самих списків пар, без категорії.
 - `createPairBulkActions({ db, proposals, refunds, holds, pairing, listsPurchases, enabled })` → `{ targets, actions }` для
   `createBulkActionsServices` (IMP-03 п. 32, 33): сутність `transfer-proposals`, дії `proposals.confirm` («Підтвердити»,
-  «Підтвердити всі» — фільтр `unambiguous.eq:true`) і `proposals.not-pair` («Не пара»).
+  «Підтвердити всі» — фільтр `unambiguous.eq:true`) і `proposals.not-pair` («Не пара»). Неоднозначність картки не
+  входить у її версію: «Підтвердити» перевіряє її в чергу запису (`stillHolds`).
 - `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення і холду та їхніх «Не пара» (NFR-12@poc FR 3).
 - `MATCH_WINDOW_DAYS` (3), `FEE_MAX_SHARE` (0,02), `CROSS_CURRENCY_MAX_SHARE` (0,03) — правило п. 5 (`domain/matching.ts`);
   `RATE_CLOSE_SHARE` (0,01) — межа `within-1` (IMP-03 п. 4).

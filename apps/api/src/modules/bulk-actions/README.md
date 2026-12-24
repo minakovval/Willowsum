@@ -52,7 +52,8 @@ DAT-03@poc a) (хвиля 2, рядок 17 — серверна частина):
   `{ ids, count }` або `{ invalid }`; `read(caller, ids)` — лише видимі; `write(caller, id, expectedVersion, values)` →
   `changed` / `conflict` / `unavailable` / `invalid` — правилами одиничного редагування, під блокуванням, без власного запису
   аудиту) і `BulkActionHandler` (`name` `<entity>.<action>`, `params` (zod), `sensitiveFields`, `plan(caller, records,
-params)` → для кожного запису `change` / `unchanged` / `invalid`); `bulkRegistry`, типи `BulkCaller`, `BulkRecord`,
+params)` → для кожного запису `change` / `unchanged` / `invalid`; необовʼязковий `stillHolds(record)` — те, на що спирався
+  план і чого не тримає версія: `false` у чергу запису — `conflict`); `bulkRegistry`, типи `BulkCaller`, `BulkRecord`,
   `BulkWrite`, `BulkValues`, `PlannedChange`; `BULK_ITEMS_MAX`, `FOREGROUND_MAX`, `UNDO_WINDOW_MS`.
 - `createBulkActionsWorkerQueue(db, services)` → черга воркера: `bulk-actions.run-part` (частина фонового прогону, 25
   записів), `bulk-actions.undo`, `bulk-actions.audit` (`RUN_PART_JOB`, `UNDO_JOB`, `AUDIT_JOB`).

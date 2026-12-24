@@ -454,8 +454,11 @@ export function useAccountsStep(batchId: string) {
     [rows, save, put],
   );
 
+  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
+  const typed = useRef(new Set<string>());
   /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
   const setBalance = useCallback((id: string, currency: string, amount: string | null) => {
+    typed.current.add(id);
     const old = current.current.get(id);
     if (old?.action !== "create") return;
     const rest = Object.fromEntries(Object.entries(old.balances ?? {}).filter(([c]) => c !== currency));
@@ -493,6 +496,8 @@ export function useAccountsStep(batchId: string) {
   );
   const commitBalance = useCallback(
     (id: string) => {
+      // A balance whose save failed is still sent when the field is left again.
+      if (!typed.current.delete(id) && !unsaved.current.has(id)) return;
       const c = current.current.get(id);
       const row = rows.find((x) => rowId(x) === id);
       if (row && c?.action === "create" && complete(c, row)) void save(rows, new Map([[id, c]]));
@@ -607,7 +612,8 @@ export function useAccountsStep(batchId: string) {
         return {
           fileId,
           name: detail?.mask ?? banks.get(fileId) ?? (fromFile || several.current(1)),
-          currency: currency ?? fallbackRef.current,
+          // A currency nobody knows is not sent: the server takes the file's own, or refuses.
+          currency,
         };
       });
       const chosen = current.current.get(id);
@@ -687,6 +693,13 @@ export function useAccountsStep(batchId: string) {
       // Nothing is on its way, nothing has failed and no default is held back: at once.
       if (waitingSaves.current === 0 && unsaved.current.size === 0 && held.current.size === 0) return go();
       leaving.current = true;
+      // IMP-08@main-flows FR 21: a held default the person never answered is saved as such, also on a later try.
+      const marked = new Map(current.current);
+      for (const id of held.current) {
+        const c = marked.get(id);
+        if (c?.action === "create") marked.set(id, { ...c, byDefault: true });
+      }
+      put(marked);
       if (unsaved.current.size > 0 || held.current.size > 0) {
         const again = [...new Set([...unsaved.current, ...held.current])].flatMap(
           (id): [string, Choice][] => {
@@ -707,7 +720,7 @@ export function useAccountsStep(batchId: string) {
       )
         go();
     },
-    [rows, save, saved],
+    [rows, save, saved, put],
   );
 
   /**
