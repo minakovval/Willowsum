@@ -8,6 +8,7 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { AUDIT_MASK, createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -259,6 +260,7 @@ beforeAll(async () => {
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
+        rateLimits: "off", // the suite sends more than 600 requests a minute from one address
         databases: db.databases,
         entitlements: "all-enabled",
         flags: { ...base, isEnabled },
@@ -1460,12 +1462,12 @@ describe("BUD-01@main-flows FR 3 (security review of #2422): `otherThan` is no o
     ]) {
       const res = await ask(space, query);
       expect(res.statusCode, query).toBe(400);
-      expect(res.body).not.toContain("synth-marker");
-      expect(res.body).not.toContain(id);
+      expect(leakText(res.body)).not.toContain("synth-marker");
+      expect(leakText(res.body)).not.toContain(id);
     }
     const scoped = await ask(space, `?otherThan=${id}`, { role: "viewer", scoped: true });
     expect(scoped.statusCode).toBe(404);
-    expect(scoped.body).not.toContain("applicable");
+    expect(leakText(scoped.body)).not.toContain("applicable");
     expect((await ask(space, `?otherThan=${id}`, { role: "viewer" })).statusCode).toBe(200);
   });
 
@@ -1507,8 +1509,8 @@ describe("BUD-01@main-flows FR 3 (security review of #2422): `otherThan` is no o
       );
     const plain = await ask(space, "");
     expect(plain.statusCode, plain.body).toBe(200);
-    expect(plain.body).not.toContain("SYNTH-TEXT");
-    expect(plain.body).not.toContain("categoryId");
+    expect(leakText(plain.body)).not.toContain("SYNTH-TEXT");
+    expect(leakText(plain.body)).not.toContain("categoryId");
 
     const res = await ask(space, `?otherThan=${self}`);
     expect(res.statusCode, res.body).toBe(200);
