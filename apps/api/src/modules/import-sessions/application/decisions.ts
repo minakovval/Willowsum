@@ -575,12 +575,18 @@ export async function splitDisproved(
   if (headId === after.batchFileId && after.accountId !== null) return dropIntoFile(tx, batchId, joined);
   const status = (all: readonly FileReview[]) =>
     judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
-  if (
-    status(reviews) !== "proven" ||
-    status(reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r))) === "proven"
-  )
-    return;
-  await dropIntoFile(tx, batchId, joined);
+  // A joined file now read for a space account left the row (`recordChecks`): the others are judged without it, as when
+  // a file leaves the batch (`releaseJoined`).
+  const now =
+    after.accountId !== null
+      ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
+      : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
+  if (status(reviews) !== "proven" || status(now) === "proven") return;
+  await dropIntoFile(
+    tx,
+    batchId,
+    after.accountId !== null ? joined.filter((id) => id !== after.batchFileId) : joined,
+  );
 }
 
 /**
