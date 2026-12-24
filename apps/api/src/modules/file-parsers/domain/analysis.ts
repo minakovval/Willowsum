@@ -858,6 +858,7 @@ function fullerAmount(
   scored: readonly Map<Role, { score: number; word?: string }>[],
   assigned: Map<number, Role>,
   taken: Map<Role, number>,
+  keepCharge: boolean,
 ): void {
   const a = taken.get("amount");
   if (a === undefined) return;
@@ -872,6 +873,7 @@ function fullerAmount(
     const own = headerMatch(f.header, named)?.score ?? 0;
     const other = Math.max(0, ...NOT_AMOUNT_ROLES.map((r) => roleHeaderWord(f.header!, r)?.score ?? 0));
     if (own === 0 || other >= own || fillOf(f) < fillOf(facts[a]!) + 0.2) continue;
+    if (keepCharge && purchaseBeside(facts[a]!.header, f.header)) continue;
     if (best === null || fillOf(f) > fillOf(facts[best]!)) best = j;
   }
   if (best === null) return;
@@ -884,6 +886,15 @@ function fullerAmount(
 }
 
 const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
+
+/** `charge` names the account's sum (a currency in it aside) and `other` the purchase's. */
+function purchaseBeside(charge: string | null, other: string): boolean {
+  const words = headerWords(charge ?? "").filter((w) => currenciesOf(w).length === 0);
+  return (
+    namesAccountAmount(words.join(" ")) &&
+    headerMatch(other, [...HEADER_WORDS["original-amount"], ...debited.PURCHASE_AMOUNT_WORDS]) !== null
+  );
+}
 
 /** The currencies a word of a header may name; none — it names no currency. */
 function currenciesOf(word: string): readonly string[] {
@@ -1642,6 +1653,7 @@ function decideColumns(
   facts: readonly ColumnFacts[],
   readCell: (role: Role, cell: string, compact?: boolean) => string | null,
   history: boolean,
+  keepCharge: boolean,
 ): ColumnAnalysis[] {
   // A history file keeps its reading (BUD-21): its amount is chosen apart, and the currency must stay that amount's.
   const purchase = hasAccountSide(facts);
@@ -1674,7 +1686,7 @@ function decideColumns(
   const paired = contentPair(facts, scored, assigned, taken, readCell);
   const cardBeside = !history && cardAndOperation(facts, scored, assigned, taken);
   if (!cardBeside) {
-    fullerAmount(facts, scored, assigned, taken);
+    fullerAmount(facts, scored, assigned, taken, keepCharge);
     if (!history) notZeros(facts, scored, assigned, taken, (c) => readCell("amount", c));
     const sides = !history && !taken.has("amount") && sideTitled(facts, taken);
     currencyOfRows(facts, scored, assigned, taken, titled || sides);
@@ -1886,6 +1898,11 @@ export interface AnalysisContext {
    * are not told apart for it (`cardAndOperation` is for a statement's rows).
    */
   readonly history?: boolean;
+  /**
+   * BUD-21@PoC FR 28 (#2477): a purchase's column never stands in for the charge however many of its cells are empty,
+   * so a history row's sum and currency stay on one side.
+   */
+  readonly keepCharge?: boolean;
   /** The rows whose currency codes tell a currency without fractions (FR 11); default `preambleRows` of the table. */
   readonly preamble?: readonly (readonly string[])[];
 }
@@ -1988,7 +2005,7 @@ export function analyzeTable(
     if (role === "currency" || role === "original-currency") return currencyOf(cell);
     return clip(cell);
   };
-  const columns = decideColumns(facts, readCell, context.history === true);
+  const columns = decideColumns(facts, readCell, context.history === true, context.keepCharge === true);
   const render = (cell: NumberCell, negate: boolean): string | null => {
     const value = readNumber({ ...cell, negative: false }, decimal)?.value;
     if (value === undefined) return null;

@@ -150,6 +150,7 @@ export function parseHistory(
   const preamble = preambleRows(raw, firstRow, headerRow, above);
   const analysis = analyzeTable(rows, headerRow, firstRow, {
     history: true,
+    keepCharge: true,
     ...(upper ? { preamble: upper } : {}),
   });
   const given = withColumnRoles(
@@ -188,7 +189,10 @@ export function parseHistory(
   const decimal = corrections.decimalSeparator ?? analysis.numbers?.chosen.value.decimalSeparator ?? ",";
   const userAmount = corrections.amountColumn ?? userRole(given, "amount");
   // #2408: a purchase printed beside the charge, as the statement's reading tells the two apart (#2341).
-  const pairs = analyzeTable(rows, headerRow, firstRow, upper ? { preamble: upper } : {});
+  const pairs = analyzeTable(rows, headerRow, firstRow, {
+    keepCharge: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const purchaseColumn = columnOfRole(pairs, "original-amount");
   const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
   const purchaseCode = columnOfRole(pairs, "original-currency");
@@ -289,6 +293,9 @@ export function parseHistory(
       const flags = r.flags.filter((f) => f !== "date-unreadable");
       next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
     }
+    // FR 28 (#2477): where the charge is empty, the purchase's sum does not stand in for it in the charge's currency.
+    if (charged && next.amount !== null && (cells[amount.column - 1] ?? "").trim() === "")
+      next = { ...next, amount: null, flags: [...next.flags, "amount-unreadable" as const].sort() };
     // FR 28: a currency only from the amount column's header gives way to a matched account's, but not a purchase's.
     if (
       !bought &&
