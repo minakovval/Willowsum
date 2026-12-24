@@ -54,6 +54,11 @@ import {
   importCandidates,
   sheetAccounts,
   SHEET_ACCOUNTS_MAX,
+  operationMatches,
+  OPERATION_ACCOUNTS_MAX,
+  OPERATION_ROWS_MAX,
+  type AccountOperationsHeld,
+  type AskedOperation,
   importRollbackTx,
   rolledBackAmong,
   rolledBackBatchIds,
@@ -749,6 +754,27 @@ export function createSheetFingerprintAccounts(db: ModuleDatabase): SheetFingerp
   };
 }
 export { SHEET_ACCOUNTS_MAX };
+
+/**
+ * IMP-08@main-flows FR 7: for module import-sessions, which of a file's operations each of the space's accounts already
+ * holds (at most `OPERATION_ACCOUNTS_MAX` accounts and `OPERATION_ROWS_MAX` operations a call). Read only.
+ */
+export interface AccountOperations {
+  matches(
+    householdId: string,
+    accountIds: readonly string[],
+    asked: readonly AskedOperation[],
+  ): Promise<readonly AccountOperationsHeld[]>;
+}
+
+/** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
+export function createAccountOperations(db: ModuleDatabase): AccountOperations {
+  return {
+    matches: (householdId, accountIds, asked) =>
+      db.inHousehold(householdId, (q) => operationMatches(q, householdId, accountIds, asked)),
+  };
+}
+export { OPERATION_ACCOUNTS_MAX, OPERATION_ROWS_MAX, type AccountOperationsHeld, type AskedOperation };
 
 /**
  * IMP-08@PoC FR 11, AC7 (the step «Результат»): the transactions an applied import batch wrote that a category is asked
