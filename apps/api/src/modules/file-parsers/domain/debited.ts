@@ -155,9 +155,10 @@ function codeAmongSumWords(header: string): string | null {
 /**
  * The currencies a sum's column name lets its sums be in (#2410): its current code, however it is written
  * («Amount_USD», «AMOUNT USD», «CAD$ Amount»), else those its symbols and names all allow («Amount ($)» — every
- * dollar; «Сума в гривнях»). Null — it says nothing.
+ * dollar; «Сума в гривнях»). Null — it says nothing. `alsoPrinted` — with the currencies that merely print the sign too
+ * (`ALSO_PRINTED`): enough not to contradict a row, not to put a row printed in USD into COP.
  */
-export function sumCurrencies(header: string): readonly string[] | null {
+export function sumCurrencies(header: string, alsoPrinted = true): readonly string[] | null {
   const plain = header
     .replace(/([A-Z]{3})\$/g, "$1")
     .replace(/(?<!\p{L})([A-Z]{1,2})\$/gu, (sign, letters: string) =>
@@ -169,7 +170,7 @@ export function sumCurrencies(header: string): readonly string[] | null {
   const marks: (readonly string[])[] = (header.match(HEADER_SYMBOLS) ?? []).flatMap((m) => {
     const seen = recognizeCurrency(m);
     const codes = seen?.status === "code" ? [seen.code] : seen?.status === "ambiguous" ? seen.candidates : [];
-    return codes.length > 0 ? [[...codes, ...(ALSO_PRINTED[m] ?? [])]] : [];
+    return codes.length > 0 ? [[...codes, ...((alsoPrinted && ALSO_PRINTED[m]) || [])]] : [];
   });
   for (const [name, codes] of HEADER_NAMES) if (name.test(plain)) marks.push(codes);
   return marks[0]?.filter((c) => marks.every((codes) => codes.includes(c))) ?? null;
@@ -185,7 +186,7 @@ export function headerCurrencies(header: string): readonly string[] | null {
   const fee = lead && FEE_WORDS.has(normalizeHeaderCell(lead[2]!)) ? code(lead[1]!) : null;
   if (fee !== null) return [fee];
   const unknown = headerUnknownCurrency(plain);
-  return unknown !== null ? [unknown] : sumCurrencies(header);
+  return unknown !== null ? [unknown] : sumCurrencies(header, false);
 }
 
 export interface ConvertedColumn {
