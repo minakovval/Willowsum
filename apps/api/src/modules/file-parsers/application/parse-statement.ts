@@ -28,6 +28,8 @@ import {
   type StatementOptions,
   ignoringColumns,
   userAnalysisColumns,
+  isTransferMark,
+  readsYesMarks,
   looksLikeHistory,
   EVENT_LIMITS,
   applyExtract,
@@ -233,7 +235,7 @@ export function parseStatement(
     options2,
     statement.userColumns === "ignore" ? [] : userColumns.filter((c) => !chosen.has(c.column)),
   );
-  const extracted = readEvents(
+  const raw = readEvents(
     summed,
     headerRow,
     firstRow,
@@ -242,6 +244,26 @@ export function parseStatement(
     new Set([...labelled, ...exclude, ...zero]),
     multi.byRow,
   );
+  // A code of the operation («1», «+») in a «Тип» column is no transfer: the apply would take it for «yes».
+  const flag = withCells.userCells?.find((c) => c.role === "transfer-flag");
+  const yes =
+    flag === undefined ||
+    readsYesMarks(
+      analysis.columns.find((c) => c.column === flag.column)?.header ?? null,
+      options2.userCells?.includes(flag) === true,
+    );
+  const extracted = yes
+    ? raw
+    : {
+        ...raw,
+        events: raw.events.map((e) =>
+          e.transferMark != null &&
+          isTransferMark(e.transferMark, true) &&
+          !isTransferMark(e.transferMark, false)
+            ? { ...e, transferMark: null }
+            : e,
+        ),
+      };
   const extract = rules?.extract
     ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
     : null;

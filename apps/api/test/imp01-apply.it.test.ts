@@ -1214,4 +1214,26 @@ describe("IMP-05@poc FR 7, IMP-02@import FR 13: three decimals from upload to th
       ["-13.3", "-156.96", "-8.4"].sort(),
     );
   });
+
+  it("IMP-05@poc FR 7: rows read from the operation amount are asked and one answer for the file writes them all (#2391)", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "operation.csv",
+        bytes: text([
+          "Date;Description;Card amount;Operation amount;Operation currency",
+          "2026-03-10;SAMPLE CAFE;-13.300;-13.300;EUR",
+          "2026-03-11;SAMPLE SHOP;;-8.400;EUR",
+          "2026-03-12;SAMPLE HOTEL;-156.960;-156.960;EUR",
+        ]),
+      },
+    ]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "reading", fileId: batch.fileIds[0], row: 3, value: "-8.40", applyToFile: true }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(["-13.3", "-8.4", "-156.96"]);
+  });
 });

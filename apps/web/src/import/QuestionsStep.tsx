@@ -37,6 +37,7 @@ import {
   type SignAction,
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
+import { ErrorRows } from "./errorRows.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -348,29 +349,40 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           />,
         );
       case "errors": {
-        const ex = q.example;
+        const count = rowsText(t, locale, q.rows);
+        const one = q.reasons.length === 1 ? q.reasons[0]!.reason : null;
         return frame(
           q.excluded
-            ? t("importQ.errors.titleDone", { rows: rowsText(t, locale, q.rows) })
-            : t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
-          ex
-            ? isolating(
-                t,
-                "importQ.errors.example",
-                {
-                  row: ex.row,
-                  text:
-                    [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
-                },
-                ["text"],
-              )
-            : t("importQ.errors.text"),
-          group(
-            t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
-            q.excluded ? "skip" : null,
-            [{ value: "skip", label: t("importQ.errors.skip"), system: true }],
-            () => void step.skipErrors(q.fileId),
-          ),
+            ? t("importQ.errors.titleDone", { rows: count })
+            : one && one !== "unknown"
+              ? t("importQ.errors.titleReason", { rows: count, reason: t(`importQ.errors.reason.${one}`) })
+              : t("importQ.errors.title", { rows: count }),
+          q.excluded ? t("importQ.errors.textDone") : t("importQ.errors.text"),
+          <>
+            {q.excluded ? null : (
+              <>
+                {q.reasons.length > 1 ? (
+                  <ul className="imp-q-reasons">
+                    {q.reasons.map((r) => (
+                      <li key={r.reason}>
+                        {t("importQ.errors.reasonCount", {
+                          reason: t(`importQ.errors.reason.${r.reason}`),
+                          rows: rowsText(t, locale, r.count),
+                        })}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <ErrorRows key={q.fileId} batchId={batchId} fileId={q.fileId} file={file} rows={q.errors} />
+              </>
+            )}
+            {group(
+              t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
+              q.excluded ? "skip" : null,
+              [{ value: "skip", label: t("importQ.errors.skip"), system: true }],
+              () => void step.skipErrors(q.fileId),
+            )}
+          </>,
           <Button
             key="dl"
             label={t("importQ.errors.download", { rows: rowsText(t, locale, q.rows) })}

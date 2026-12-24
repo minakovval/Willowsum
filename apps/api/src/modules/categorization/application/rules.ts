@@ -573,6 +573,8 @@ export interface Matches {
   /** The sum of the matching amounts per currency, signed (no conversion). */
   readonly totals: readonly Money[];
   readonly items: readonly RuleInputRow[];
+  /** Every matching transaction, newest first. */
+  readonly rows: readonly RuleInputRow[];
   /** Every matching transaction, newest first: what «Застосувати до N наявних…» changes. */
   readonly ids: readonly string[];
   /** The space has more transactions than `scanMax`: only the newest were matched. */
@@ -602,6 +604,7 @@ export async function matchingTransactions(
     count: matching.length,
     totals: [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
     items: matching.slice(0, MATCHES_LISTED),
+    rows: matching,
     ids: matching.map((r) => r.id),
     truncated: more,
   };

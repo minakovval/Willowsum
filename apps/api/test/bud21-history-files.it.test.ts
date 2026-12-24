@@ -584,6 +584,27 @@ describe("BUD-21@poc FR 6: corrections and the confirmation", () => {
     expect((await confirm({})).statusCode).toBe(409);
   });
 
+  it("BUD-21@poc FR 31: a «Тип» column of many values with its first «Transfer» past the 1000th row — the confirmed rows carry the transfer", async () => {
+    const space = await newSpace();
+    const lines = ["Дата;Сума;Опис;Категорія;Тип"];
+    for (let i = 0; i < 1100; i++)
+      lines.push(
+        `01.03.2026;-${10 + (i % 90)},00;Магазин ${i % 7};Продукти;${i >= 1097 ? "Transfer" : `Operation ${i % 20}`}`,
+      );
+    const { batchId, view } = await uploaded(space, csv(lines), "typy.csv");
+    expect(view.recognition.transfers.values).toContainEqual({
+      value: "Transfer",
+      count: 3,
+      suggested: true,
+      transfer: true,
+    });
+    const res = await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, {
+      parseId: view.parseId,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().recognition.summary).toMatchObject({ read: 1100, transfers: 3 });
+  });
+
   it("BUD-21@poc FR 1, AC10: a confirmed history file creates no transaction and is never applied — balances, budget and «До розбору» stay as they were", async () => {
     const space = await newSpace();
     const before = {

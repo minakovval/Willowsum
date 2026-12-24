@@ -31,9 +31,9 @@ const rule = (selector: string) =>
 describe("CMP-02@poc Field styles", () => {
   it("CMP-02@poc AC7: label 13 px weight 500 in normal case, no letter spacing", () => {
     const label = rule(".ws-field-label");
-    expect(label).toMatch(/font-size:\s*var\(--ws-text-label-size\)/);
-    expect(typeScale.label.size).toBe(13);
-    expect(typeScale.label.lineHeight).toBe(16);
+    expect(label).toMatch(/font-size:\s*var\(--ws-text-caption-size\)/);
+    expect(componentTypeScale.caption.size).toBe(13);
+    expect(componentTypeScale.caption.lineHeight).toBe(16);
     expect(label).toMatch(/font-weight:\s*500/);
     expect(label).toMatch(/text-transform:\s*none/);
     expect(label).toMatch(/letter-spacing:\s*normal/);

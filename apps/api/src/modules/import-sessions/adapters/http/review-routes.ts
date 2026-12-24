@@ -12,6 +12,7 @@ import {
   duplicatePreviewOf,
   previewAccountCurrency,
   fileReviewOf,
+  leaveOutSummaryOf,
   maskedOriginal,
   maskedTable,
   originalTarget,
@@ -22,7 +23,7 @@ import {
   tableComparisonOf,
   ROW_ACTIONS,
   ROW_ISSUES,
-  ROW_ISSUE_DETAILS,
+  ROW_UNREAD,
   type DuplicatePreview,
   type ReviewRow,
 } from "../../application/index.ts";
@@ -43,6 +44,7 @@ import { opener } from "./opener.ts";
 const MODULE = "import-sessions";
 const READ = { permission: "household.data.read", feature: "data.import" } as const;
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+const batchParams = z.object({ batchId: z.uuid() });
 const rowCursor = z.object({ r: z.number().int().min(0) });
 const extensible = { "x-extensible-enum": true } as const;
 
@@ -90,7 +92,9 @@ const reviewRowSchema = z.object({
   /** «помилка»: why the apply cannot write the row as it is (the apply's `IMPORT_ROWS_REFUSED` issue). */
   issue: z.enum(ROW_ISSUES).nullable().meta(extensible),
   /** #703: what more the issue says — `fee-basis`: the balances do not tell whether the amount includes the fee. */
-  issueDetail: z.enum(ROW_ISSUE_DETAILS).nullable().meta(extensible),
+  issueDetail: z.enum(["fee-basis"]).meta(extensible).nullable(),
+  /** What an «unreadable» row misses. Its own field: `issueDetail` was published without the extensible mark. */
+  unread: z.enum(ROW_UNREAD).meta(extensible).nullable(),
   /** FR 10, AC10: «В обробці» / «Невдала»; null until the parser reads the bank's status (IMP-01 FR 16). */
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@import FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
@@ -120,7 +124,8 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
         }
       : null,
     issue: r.issue,
-    issueDetail: r.issueDetail,
+    issueDetail: r.issueDetail === "fee-basis" ? r.issueDetail : null,
+    unread: r.issueDetail === "fee-basis" ? null : r.issueDetail,
     bankStatus: r.bankStatus,
     flags: [...r.flags],
     accountPending: r.accountPending,
@@ -602,8 +607,60 @@ export const previewImportAccountCurrencyRoute = defineRoute({
   },
 });
 
+const leaveOutSchema = z.object({
+  rowCount: z.number().int().meta({
+    description:
+      "The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading",
+  }),
+  files: z.array(
+    z.object({
+      fileId: z.uuid(),
+      rows: z.array(z.number().int()).meta({ description: "The rows that cannot be written" }),
+      leftOut: z
+        .array(z.number().int())
+        .meta({ description: "The rows that cannot be written, left out by their own decision" }),
+    }),
+  ),
+  accounts: z.array(
+    z.object({
+      fileId: z.uuid(),
+      accountId: z.uuid().nullable(),
+      name: z.string().nullable(),
+      rows: z.number().int(),
+      sums: z.array(z.object({ currency: z.string(), income: z.string(), expense: z.string() })),
+      unknownAmountRows: z
+        .number()
+        .int()
+        .meta({ description: "Rows with no readable amount: the sum is unknown" }),
+      unknownCurrencyRows: z.number().int(),
+    }),
+  ),
+});
+
+export const getImportErrorRowsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/error-rows",
+  operationId: "getImportErrorRows",
+  summary:
+    "The rows with an error of the whole batch, those already left out, and what leaving them out takes from each account (IMP-01 FR 11)",
+  access: READ,
+  request: { params: batchParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "Row numbers and sums by account", schema: leaveOutSchema },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const summary = await guarded(() =>
+      inSpace(ctx, (q) => leaveOutSummaryOf(batchesTx(q), open, params.batchId)),
+    );
+    return structuredClone(summary) as unknown as z.input<typeof leaveOutSchema>;
+  },
+});
+
 export const importReviewRoutes = [
   previewImportAccountCurrencyRoute,
+  getImportErrorRowsRoute,
   getImportFileOriginalRoute,
   getImportFileTableRoute,
   getImportFileReviewRoute,
