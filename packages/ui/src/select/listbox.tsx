@@ -78,7 +78,17 @@ export function useActiveInView(listId: string, active: number): void {
   useEffect(() => {
     if (active < 0) return;
     const el = document.getElementById(optionId(listId, active));
-    el?.scrollIntoView?.({ block: "nearest" });
+    if (!el) return;
+    // In a dialog only the list itself scrolls: `scrollIntoView` may move the dialog body too.
+    const list = el.closest("dialog") ? el.closest<HTMLElement>('[role="listbox"]') : null;
+    if (!list) {
+      el.scrollIntoView?.({ block: "nearest" });
+      return;
+    }
+    const row = el.getBoundingClientRect();
+    const view = list.getBoundingClientRect();
+    if (row.top < view.top) list.scrollTop -= view.top - row.top;
+    else if (row.bottom > view.bottom) list.scrollTop += row.bottom - view.bottom;
   }, [listId, active]);
 }
 

@@ -37,7 +37,7 @@
 - [web-mobile] Спільні правила: П-13, П-16, DS-06, DS-10, DS-11, DS-14
 - Сценарії: —
 - Модуль: —
-- [лише poc] Перевіряється: packages/ui/src/select/Select.test.tsx, packages/ui/src/select/Select.css.test.ts, apps/web/src/gallery.test.tsx
+- [лише poc] Перевіряється: packages/ui/src/select/Select.test.tsx, packages/ui/src/select/Select.css.test.ts, apps/web/src/gallery.test.tsx, packages/ui/src/select/usePanelLayer.test.tsx, apps/web/e2e/cmp03-list-in-dialog.spec.ts
 - [ds] Перевіряється: —
 
 **Мета.** Як користувач, я хочу вибрати одне значення з короткого переліку звичним системним способом, щоб це працювало з клавіатурою, читачем і нативним вибором на телефоні.
