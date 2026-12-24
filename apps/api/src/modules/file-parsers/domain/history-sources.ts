@@ -1,4 +1,11 @@
-import { ANALYSIS_LIMITS, isDateHeader, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
+import {
+  ANALYSIS_LIMITS,
+  isDateHeader,
+  notAmountHeader,
+  roleHeaderWord,
+  type Role,
+  holdsWordsOnly,
+} from "./analysis.ts";
 import { headerCurrency } from "./currency.ts";
 import { detectDateParts, partsDate } from "./date-parts.ts";
 import {
@@ -245,6 +252,8 @@ export function amountCandidates(
   columns: readonly SourceColumn[],
   decimal: DecimalSeparator,
   dateColumns: ReadonlySet<number>,
+  /** The charge beside a purchase (BUD-21@PoC FR 28): rows printing words there do not make it a column of words. */
+  charge?: number,
 ): AmountVariant[] {
   // A pair known by its headers or by its cells (`pairs.ts`).
   const named = (c: SourceColumn, role: "debit" | "credit") =>
@@ -265,7 +274,8 @@ export function amountCandidates(
       const n = numberCell(x);
       return n !== null && readNumber(n, decimal) !== null;
     }).length;
-    if (reads === 0 || reads * 2 < cells.length) continue;
+    const counted = c.column === charge ? cells.filter((x) => !holdsWordsOnly(x)).length : cells.length;
+    if (reads === 0 || reads * 2 < counted) continue;
     out.push({
       column: c.column,
       header: c.header,

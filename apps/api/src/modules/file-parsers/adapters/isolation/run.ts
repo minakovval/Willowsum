@@ -47,9 +47,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * «Transaction Currency» keep the printed currency (#2459); a column of numbers is no sum beside one side, and a side
  * beside an empty one is a pair (#2465). "18": a history file with a purchase beside the charge takes the charge, and a
  * chosen purchase column keeps the currency in its name; empty charge cells, however many, do not turn such a row to the
- * purchase (#2477).
+ * purchase (#2477). "19": nor do they in a statement, or words in the charged cells in either reading; a currency
+ * column named as the purchase's is not the charge's currency (#2491, #2494).
  */
-export const PARSE_ENGINE_VERSION = "18";
+export const PARSE_ENGINE_VERSION = "19";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
