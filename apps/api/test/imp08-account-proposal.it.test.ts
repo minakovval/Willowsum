@@ -400,6 +400,21 @@ describe("IMP-08@main-flows FR 7: the existing account a row is offered, and why
     ]);
   });
 
+  it("IMP-08@main-flows FR 7: a re-read of the file looks the operations up again, among the rows it reads now", async () => {
+    const space = await newSpace();
+    const account = await imported(space, statement(BANK, JANUARY), "79.00", "Основний");
+    const { batchId, fileIds } = await parsed(space, [statement(BANK, JANUARY)]);
+    const recipe = { schemaVersion: 1, file: { delimiter: ";" }, filters: { ignoreRows: ["Квиток"] } };
+    const reread = await call(space, "POST", `/v1/import/batches/${batchId}/files/${fileIds[0]}/reparse`, {
+      recipe,
+      confirmed: true,
+    });
+    expect(reread.statusCode, reread.body).toBe(200);
+    const [row] = await rowsOfStep(space, batchId);
+    expect(row!.proposed!.accountId).toBe(account);
+    expect(row!.proposed!.reasons).toContainEqual({ kind: "operations", matched: 5, checked: 5 });
+  });
+
   it("IMP-08@main-flows AC58: the end of the last applied statement of an account the apply created equals the opening balance: alone it is a guess", async () => {
     const space = await newSpace();
     const account = await imported(space, statement(BANK, JANUARY), "79.00", "Основний");
