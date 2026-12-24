@@ -5,9 +5,13 @@ import {
   OPERATIONS_SAMPLE,
   operationsEvidence,
   EVIDENCE_ACCOUNTS_MAX,
-  type OperationsHeld,
 } from "../domain/account-proposal.ts";
-import type { FoundEvidence } from "./account-evidence-of.ts";
+import type {
+  FoundEvidence,
+  OperationsLookup,
+  SampledOperation,
+  StatementEndsLookup,
+} from "./account-evidence-of.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { fileRows } from "./apply.ts";
 import type { FilePlan } from "./review.ts";
@@ -22,27 +26,6 @@ import type { FilePlan } from "./review.ts";
  */
 export const OPERATIONS_ROWS_MAX = 1000;
 export const OPERATIONS_ACCOUNTS_MAX = 200;
-
-export interface SampledOperation {
-  readonly date: string;
-  readonly amount: string;
-  readonly currency: string;
-}
-
-/** The space's accounts holding the operations asked (transactions' `AccountOperations`). */
-export type OperationsLookup = (
-  accountIds: readonly string[],
-  operations: readonly SampledOperation[],
-) => Promise<readonly OperationsHeld[]>;
-
-/** The end of each account's last applied statement. */
-export interface StatementEnd {
-  readonly accountId: string;
-  readonly end: string | null;
-  readonly closing: string | null;
-  readonly currency: string | null;
-}
-export type StatementEndsLookup = (accountIds: readonly string[]) => Promise<readonly StatementEnd[]>;
 
 function spread<T>(rows: readonly T[], n: number): readonly T[] {
   if (rows.length <= n) return rows;

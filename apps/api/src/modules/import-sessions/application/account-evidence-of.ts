@@ -1,4 +1,9 @@
-import { EVIDENCE_ACCOUNTS_MAX, OPERATIONS_MIN, OPERATIONS_SAMPLE } from "../domain/account-proposal.ts";
+import {
+  EVIDENCE_ACCOUNTS_MAX,
+  OPERATIONS_MIN,
+  OPERATIONS_SAMPLE,
+  type OperationsHeld,
+} from "../domain/account-proposal.ts";
 
 /**
  * IMP-08@main-flows FR 7: what the parse found out about the space's accounts for each account of a file, as the checks
@@ -13,6 +18,27 @@ export type FoundEvidence = {
   | { readonly kind: "operations"; readonly matched: number; readonly checked: number }
   | { readonly kind: "balance"; readonly date: string }
 );
+
+export interface SampledOperation {
+  readonly date: string;
+  readonly amount: string;
+  readonly currency: string;
+}
+
+/** The space's accounts holding the operations asked (transactions' `AccountOperations`). */
+export type OperationsLookup = (
+  accountIds: readonly string[],
+  operations: readonly SampledOperation[],
+) => Promise<readonly OperationsHeld[]>;
+
+/** The end of each account's last applied statement. */
+export interface StatementEnd {
+  readonly accountId: string;
+  readonly end: string | null;
+  readonly closing: string | null;
+  readonly currency: string | null;
+}
+export type StatementEndsLookup = (accountIds: readonly string[]) => Promise<readonly StatementEnd[]>;
 
 const KEY = /^(?:a\d{1,3}|own)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

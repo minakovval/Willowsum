@@ -39,7 +39,7 @@ import {
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
-import { accountEvidence, type OperationsLookup, type StatementEndsLookup } from "./account-evidence.ts";
+import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
@@ -409,14 +409,18 @@ export interface ParsePorts {
     },
   ): Promise<readonly PreviousAccount[]>;
   /**
-   * IMP-08@main-flows FR 7: which of the file's operations the space's accounts already hold (transactions'
-   * `AccountOperations`); absent — not looked up.
+   * IMP-08@main-flows FR 7: what the space's active accounts say about the file's account (`account-evidence.ts`, built
+   * in the adapter); absent — not looked up.
    */
-  operationMatches?(
+  accountEvidence?(
     householdId: string,
-    accountIds: readonly string[],
-    operations: Parameters<OperationsLookup>[1],
-  ): ReturnType<OperationsLookup>;
+    input: {
+      readonly events: readonly StatementEvent[];
+      readonly checks: StatementChecks;
+      readonly accountIds: readonly string[];
+      readonly statementEnds: StatementEndsLookup;
+    },
+  ): Promise<readonly FoundEvidence[]>;
   /**
    * The parse in the isolated worker; the binding's opener is taken only once the worker's turn has come (#624). A
    * refusal is a `ParseRefused` with the file's rejection code.
@@ -695,24 +699,20 @@ export async function withPreviousAccounts(
   return found.length > 0 ? { ...checks, previousAccounts: found } : checks;
 }
 
-/**
- * IMP-08@main-flows FR 7: the checks with what the space's active accounts say about the file's account
- * (`accountEvidence`): the operations they already hold and where their statements end.
- */
+/** IMP-08@main-flows FR 7: the checks with what the space's active accounts say about the file's account. */
 export async function withAccountEvidence(
-  ports: Pick<ParsePorts, "operationMatches">,
+  ports: Pick<ParsePorts, "accountEvidence">,
   householdId: string,
   checks: FileChecks,
   events: readonly StatementEvent[],
   candidates: readonly AccountCandidate[] | null,
   statementEnds: StatementEndsLookup,
 ): Promise<FileChecks> {
-  const matches = ports.operationMatches?.bind(ports);
-  const found = await accountEvidence({
+  if (!ports.accountEvidence || !candidates || candidates.length === 0) return checks;
+  const found = await ports.accountEvidence(householdId, {
     events,
     checks,
-    accountIds: (candidates ?? []).map((c) => c.accountId),
-    operations: matches && ((ids, operations) => matches(householdId, ids, operations)),
+    accountIds: candidates.map((c) => c.accountId),
     statementEnds,
   });
   return found.length > 0 ? { ...checks, accountEvidence: found } : checks;

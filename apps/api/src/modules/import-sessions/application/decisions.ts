@@ -37,8 +37,7 @@ import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import { accountEvidenceOf } from "./account-evidence-of.ts";
-import type { StatementEnd } from "./account-evidence.ts";
+import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
