@@ -1,5 +1,5 @@
 {
-  "/": ["button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"],
+  "/": [],
   "/gallery/tokens": [
     "div > div.ws-field > span.ws-field-counter-live.ws-visually-hidden|margin-*",
     "div > div.ws-period-picker > p.ws-visually-hidden|margin-*",
@@ -130,26 +130,12 @@
     "div > div.auth-page|padding-*",
     "div.auth-field > label.auth-label > span.ws-visually-hidden|margin-*"
   ],
-  "/money/accounts": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
-    "main.ws-main > div.ws-main-inner > section.accounts-error.ws-card|padding-*"
-  ],
-  "/money/accounts/new": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
-    "main.ws-main > div.ws-main-inner > section.accounts-error.ws-card|padding-*"
-  ],
-  "/money/transactions": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
-    "div.ws-page-template > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*"
-  ],
-  "/money/transactions/import": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
-  "/money/transactions/import/templates": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/money/accounts": ["main.ws-main > div.ws-main-inner > section.accounts-error.ws-card|padding-*"],
+  "/money/accounts/new": ["main.ws-main > div.ws-main-inner > section.accounts-error.ws-card|padding-*"],
+  "/money/transactions": ["div.ws-page-template > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*"],
+  "/money/transactions/import": [],
+  "/money/transactions/import/templates": [],
   "/money/transactions/new": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "dialog.ws-dialog|margin-*",
     "div.ws-field > label.ws-field-label > span.ws-visually-hidden|margin-*",
     "div.ws-form-step > fieldset.ws-segmented > legend.ws-visually-hidden|margin-*",
@@ -158,96 +144,66 @@
     "li.ws-stepper-item > span.ws-stepper-step > span.ws-visually-hidden|margin-*"
   ],
   "/money/transactions/pairs": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.pairs-bar > fieldset.ws-segmented > legend.ws-segmented-legend.ws-visually-hidden|margin-*"
   ],
   "/money/transactions/review": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.ws-page-template > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*"
   ],
-  "/money/transactions/rules": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
-  "/money/transactions/rules/suggestions": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/money/transactions/rules": [],
+  "/money/transactions/rules/suggestions": [],
   "/not-me": ["div > div.auth-page|column-gap", "div > div.auth-page|padding-*"],
   "/password/reset": [
     "div > div.auth-page|column-gap",
     "div > div.auth-page|padding-*",
     "div.auth-field > label.auth-label > span.ws-visually-hidden|margin-*"
   ],
-  "/planning/budget": ["button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"],
-  "/planning/budget/compare": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
-  "/planning/budget/money-flow": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/planning/budget": [],
+  "/planning/budget/compare": [],
+  "/planning/budget/money-flow": [],
   "/planning/budget/new": [
     "div.ws-focus.ws-shell > main.ws-main > div.ws-focus-inner|margin-*",
     "div.ws-focus.ws-shell > main.ws-main > div.ws-focus-inner|padding-*"
   ],
-  "/planning/budget/plan": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/planning/budget/plan": [],
   "/planning/budget/settings/accounts": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.ws-main-inner > div.ws-page-tabpanel > section.rec-card.rec-error.ws-card|padding-*"
   ],
   "/planning/budget/settings/general": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.ws-main-inner > div.ws-page-tabpanel > section.rec-card.rec-error.ws-card|padding-*"
   ],
-  "/planning/budget/trend": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/planning/budget/trend": [],
   "/planning/debts": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap"
   ],
   "/planning/debts/plan": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap"
   ],
   "/planning/debts/progress": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap"
   ],
   "/planning/debts/strategy": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
     "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap"
   ],
-  "/planning/goals": ["button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"],
-  "/planning/goals/new": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
-  "/planning/recurring": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/planning/goals": [],
+  "/planning/goals/new": [],
+  "/planning/recurring": [],
   "/planning/recurring/new": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "main.ws-main > div.ws-main-inner > section.rec-card.rec-form-card.ws-card|padding-*"
   ],
   "/settings": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "main.ws-main > div.ws-main-inner > div.settings-layout|column-gap",
     "main.ws-main > div.ws-main-inner > div.settings-layout|row-gap"
   ],
-  "/settings/household": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
-  "/settings/profile": [
-    "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*"
-  ],
+  "/settings/household": [],
+  "/settings/profile": [],
   "/signup": [
     "div > div.auth-page|column-gap",
     "div > div.auth-page|padding-*",

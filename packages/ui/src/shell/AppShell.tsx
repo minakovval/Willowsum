@@ -147,6 +147,7 @@ export function AppShell({
               items={profile.items}
               placement="down"
               align="end"
+              ariaLabel={`${profile.space}, ${who}, ${profile.menuLabel}`}
               className="ws-nav-profile"
               menuClassName="ws-menu-profile"
               header={
@@ -166,9 +167,7 @@ export function AppShell({
               </span>
               <span className="ws-nav-profile-text">
                 <span className="ws-nav-profile-space">{profile.space}</span>
-                <span className="ws-visually-hidden">, </span>
                 <span className="ws-nav-profile-name">{who}</span>
-                <span className="ws-visually-hidden">, {profile.menuLabel}</span>
               </span>
               <span className="ws-nav-profile-chevron" aria-hidden="true">
                 <Icon name="chevron-down" size={16} />

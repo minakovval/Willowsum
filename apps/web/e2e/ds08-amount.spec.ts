@@ -61,13 +61,16 @@ async function answer(page: Page, total: string) {
   );
 }
 
-async function measure(page: Page, width: number, total: string) {
+async function measure(page: Page, width: number, total: string, narrow: boolean) {
   await page.setViewportSize({ width, height: 900 });
   await answer(page, total);
   await page.goto("/?design=v2#/money/accounts");
   await page.reload();
   const amount = page.locator(".accounts-total .ws-amount-fit");
   await expect(amount).toBeVisible();
+  // The narrow card of the criterion (not wider than 16rem): the page's own card is wider at both widths.
+  if (narrow)
+    await page.addStyleTag({ content: ".ws-card:has(.accounts-total) { max-inline-size: 16rem; }" });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return page.evaluate(async () => {
     // Two frames: the fit is measured in a layout effect and by a ResizeObserver.
@@ -100,16 +103,18 @@ async function measure(page: Page, width: number, total: string) {
 }
 
 // The wide card draws `amount-xl`; the narrow one starts the ladder at `amount-l`.
-for (const [width, role] of [
-  [1280, "amount-xl"],
-  [390, "amount-l"],
+for (const [width, card, role] of [
+  [1280, "wide", "amount-xl"],
+  [1280, "narrow", "amount-l"],
+  [390, "wide", "amount-xl"],
+  [390, "narrow", "amount-l"],
 ] as const)
-  test(`DS-08@ds AC9: the main amount at ${width} px is weight 300 from ${role}, inside its card, and read in full`, async ({
+  test(`DS-08@ds AC9: the main amount of the ${card} card at ${width} px is weight 300 from ${role}, inside the card, and read in full`, async ({
     page,
   }) => {
-    const small = await measure(page, width, "1.00");
+    const small = await measure(page, width, "1.00", card === "narrow");
     await page.unrouteAll();
-    const long = await measure(page, width, "412380.55");
+    const long = await measure(page, width, "412380.55", card === "narrow");
     const size = await page.evaluate((name) => {
       const probe = document.body.appendChild(document.createElement("span"));
       probe.style.fontSize = `var(--ws-text-${name}-size)`;
@@ -117,6 +122,10 @@ for (const [width, role] of [
       probe.remove();
       return resolved;
     }, role);
+    const sixteenRem = await page.evaluate(
+      () => 16 * Number(getComputedStyle(document.documentElement).fontSize.replace("px", "")),
+    );
+    expect(long.cardWidth <= sixteenRem).toBe(card === "narrow");
     expect(long.base).toBe(size);
     expect(long.weight).toBe("300");
     expect(long.signRatio).toBeCloseTo(0.55, 2);
