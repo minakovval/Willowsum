@@ -282,10 +282,11 @@ const shiftDays = (date: string, days: number) =>
 
 /** The dates the plan needs of the account: the rows' dates widened by the replacement window (it is the widest). */
 export function planWindow(
-  rows: readonly Pick<IncomingRow, "date">[],
+  rows: readonly Pick<IncomingRow, "date" | "asRead">[],
 ): { readonly from: string; readonly to: string } | null {
   if (rows.length === 0) return null;
-  const dates = rows.map((r) => r.date).sort();
+  // IMP-05@main-flows FR 9: a typed date never hides the transaction the file's own date is kept with.
+  const dates = rows.flatMap((r) => (r.asRead ? [r.date, r.asRead.date] : [r.date])).sort();
   return {
     from: shiftDays(dates[0]!, -REPLACE_WINDOW_DAYS),
     to: shiftDays(dates[dates.length - 1]!, REPLACE_WINDOW_DAYS),

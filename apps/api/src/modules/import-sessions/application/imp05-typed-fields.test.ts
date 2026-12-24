@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { Money } from "@willowsum/domain-kernel";
 import {
   planBatch,
+  planWindow,
   type IncomingRow,
   type KnownTransaction,
-} from "../../duplicate-matching/domain/import-plan.ts";
+} from "../../duplicate-matching/index.ts";
 import type { StatementAnalysis, StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
 import { eventsInAccountCurrency } from "./account-currency.ts";
 import { fileRows, importedRowInput, type ApplyRow } from "./apply.ts";
@@ -361,6 +362,10 @@ describe("IMP-05@main-flows FR 9: what was typed stays apart from what was read"
   it("IMP-05@main-flows FR 9, AC7: the same statement again finds the transaction, typed again or not", () => {
     expect(plan(rows(fields))).toEqual(["duplicate"]);
     expect(plan(fileRows(events, PLAN, review()).rows)).toEqual(["duplicate"]);
+  });
+
+  it("IMP-05@main-flows FR 9: a row typed with a far date still looks for its transaction at the file's date", () => {
+    expect(planWindow(rows({ date: "2025-01-01" }))!.to >= "2026-03-10").toBe(true);
   });
 
   it("IMP-05@main-flows FR 9: a new reading carries the fields by the row's identity; a row that is gone is counted lost", () => {
