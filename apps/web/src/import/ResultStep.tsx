@@ -13,6 +13,7 @@ import {
 import type { IconName, StepperStep } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
@@ -247,19 +248,31 @@ function Refused({
 }) {
   const { t, locale } = useI18n();
   const [shown, setShown] = useState(PAGE);
-  const total = view.rows.length;
+  // IMP-01 FR 11: the refusal names at most 20 rows; the heading counts all of them.
+  const total = view.refusedRows;
+  const listed = view.rows.length;
   const code = codeOf(view.failure);
+  // Once the rows are skipped, the list and the call to skip them are no longer true.
+  const [skipped, setSkipped] = useState(false);
   return (
     <>
       <h2 className="imp-review-title">{t("importResult.refused.title")}</h2>
-      <p className="imp-banner imp-banner-error" role="alert">
-        <Icon name="warning" size={16} />
-        <span>
-          {t("importResult.refused.text")}
-          {code ? ` ${t("import.refused.code", { code })}` : ""}
-        </span>
-      </p>
-      {total > 0 ? (
+      {skipped ? null : (
+        <p className="imp-banner imp-banner-error" role="alert">
+          <Icon name="warning" size={16} />
+          <span>
+            {t("importResult.refused.text")}
+            {code ? ` ${t("import.refused.code", { code })}` : ""}
+          </span>
+        </p>
+      )}
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={view.names}
+        round={0}
+        onDone={(action) => setSkipped(action === "exclude")}
+      />
+      {total > 0 && !skipped ? (
         <section className="imp-list">
           <h3 className="imp-result-heading">
             {t("importResult.refused.list", { count: formatNumber(locale, String(total)) })}
@@ -273,12 +286,14 @@ function Refused({
           </ul>
           <div className="imp-result-more">
             <p className="imp-summary">
-              {t("importReview.shown", {
-                shown: formatNumber(locale, String(Math.min(shown, total))),
-                total: formatNumber(locale, String(total)),
-              })}
+              {total > listed
+                ? t("importResult.refused.first", { shown: formatNumber(locale, String(listed)) })
+                : t("importReview.shown", {
+                    shown: formatNumber(locale, String(Math.min(shown, listed))),
+                    total: formatNumber(locale, String(listed)),
+                  })}
             </p>
-            {shown < total ? (
+            {shown < listed ? (
               <Button label={t("importReview.more")} onClick={() => setShown((n) => n + PAGE)} />
             ) : null}
           </div>

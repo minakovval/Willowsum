@@ -2069,7 +2069,7 @@ export type paths = {
         /** The parse of each accepted file (FR 5, FR 9, FR 15; IMP-19 FR 4 progress): its state or refusal, recipe, account, engine version, row count, checks and history gap */
         get: operations["getImportBatchParse"];
         put?: never;
-        /** «Розібрати» (FR 5, FR 21): every accepted file is parsed in the background with its chosen or matched recipe and its account; the batch is «в обробці» until the last file is done */
+        /** «Розібрати» (FR 5, FR 21, IMP-01@main-flows FR 11): with files named, only those are read again (also while the batch is «в обробці»; the others keep their parse, checks and decisions); without, every accepted file. Each with its chosen or matched recipe and its account, in the background; the batch is «в обробці» until the last file is done */
         post: operations["parseImportBatch"];
         delete?: never;
         options?: never;
@@ -33323,7 +33323,7 @@ export interface operations {
                         /** Format: uuid */
                         inflowTransactionId: string;
                         /** @enum {string} */
-                        pairKind: "transfer" | "refund" | "hold";
+                        pairKind: "transfer" | "exchange" | "refund" | "hold";
                     }[];
                 } | {
                     ids: string[];

@@ -71,10 +71,12 @@ export function JoinedNote({
 }) {
   const { t, locale, reasons } = usePhrases();
   const joined = row.joined!;
-  const day = (d: string) => formatDate(locale, d);
+  // A period of one day is one date.
+  const days = (p: { from: string; to: string }) =>
+    [...new Set([p.from, p.to])].map((d) => formatDate(locale, d)).join(" – ");
   const gap = (g: { from: string; to: string }) => (
     <span key={g.from} className="imp-note">
-      {t("importAccounts.joined.gap", { from: day(g.from), to: day(g.to) })}
+      {t("importAccounts.joined.gap", { days: days(g) })}
     </span>
   );
   const rest = joined.gaps.slice(GAPS_SHOWN);
@@ -102,9 +104,7 @@ export function JoinedNote({
             panel={
               <ul className="imp-acc-files imp-note">
                 {known.map((f) => (
-                  <li key={f.id}>
-                    {f.period ? `${f.name} · ${day(f.period.from)} – ${day(f.period.to)}` : f.name}
-                  </li>
+                  <li key={f.id}>{f.period ? `${f.name} · ${days(f.period)}` : f.name}</li>
                 ))}
               </ul>
             }
