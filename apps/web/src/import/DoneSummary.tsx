@@ -8,6 +8,7 @@ import {
   categoryFigures,
   isOpenable,
   listedItems,
+  openItems,
   pairFigures,
   type ItemId,
   type OpenItemId,
@@ -191,7 +192,8 @@ export function DoneSummary({
               : downloadErrors(errorFiles)
           }
         />
-        <p className="imp-note">{t("importDone.list.hint")}</p>
+        {/* The order matters only while two or more items wait. */}
+        {openItems(counts).length >= 2 ? <p className="imp-note">{t("importDone.list.hint")}</p> : null}
       </div>
     </>
   );

@@ -512,7 +512,11 @@ function Done({
       )}
 
       <WizardBarFrame>
-        {gone ? null : <p className="ws-wizard-bar-status">{t("importDone.status")}</p>}
+        {gone ? null : (
+          <p className="ws-wizard-bar-status">
+            {t(done.data && left.length === 0 ? "importDone.status.done" : "importDone.status")}
+          </p>
+        )}
         <div className="ws-wizard-bar-actions">
           <Button label={t("importResult.again")} href={hrefFor("/import")} />
           <Button
@@ -523,12 +527,13 @@ function Done({
           {left[0] && !gone ? (
             <Button
               label={t("importDone.next", {
-                // The title of «Без категорії» carries its own count: the short form avoids «… · 9 · 9».
+                // Two titles carry their own count: the short forms name the number once.
                 item: t(
                   left[0] === "uncategorized"
                     ? "importDone.item.uncategorized.short"
-                    : ITEM_TITLE_KEY[left[0]],
-                  { count: num(done.counts[left[0]]) },
+                    : left[0] === "history"
+                      ? "importDone.item.history.short"
+                      : ITEM_TITLE_KEY[left[0]],
                 ).toLocaleLowerCase(locale),
                 count: pairCountText(t, num(done.counts[left[0]]), left[0] === "pairs" && morePairs),
               })}
@@ -737,14 +742,26 @@ function RollbackLine({
   }, [batch.state, batch.cancelAllowed, load]);
   const num = (n: number) => formatNumber(locale, String(n));
   // IMP-08@main-flows FR 14: the line says what disappears — the numbers of «Залишити змінені вручну» on (the default).
+  // A part with 0 is not named; the transactions always are.
   const gone =
     counts.view.kind === "ready" && counts.view.counts.removal
-      ? {
-          transactions: num(counts.view.counts.transactions),
-          accounts: num(counts.view.counts.removal.keepChanged.accounts.remove.length),
-          categories: num(counts.view.counts.removal.keepChanged.categories.remove.length),
-          groups: num(counts.view.counts.removal.keepChanged.groups.remove.length),
-        }
+      ? (
+          [
+            ["importDone.cancel.vanish.transactions", counts.view.counts.transactions],
+            [
+              "importDone.cancel.vanish.accounts",
+              counts.view.counts.removal.keepChanged.accounts.remove.length,
+            ],
+            [
+              "importDone.cancel.vanish.categories",
+              counts.view.counts.removal.keepChanged.categories.remove.length,
+            ],
+            ["importDone.cancel.vanish.groups", counts.view.counts.removal.keepChanged.groups.remove.length],
+          ] as const
+        )
+          .filter(([key, n]) => n > 0 || key === "importDone.cancel.vanish.transactions")
+          .map(([key, n]) => t(key, { count: num(n) }))
+          .join(", ")
       : null;
   if (batch.state !== "applied" || batch.cancelAllowed === false) return null;
   if (!canRollback(batch, now))
@@ -758,7 +775,7 @@ function RollbackLine({
       <Icon name="info" size={16} />
       <span>
         {t("importDone.cancel.until", { date: whenText(locale, batch.rollbackUntil!) })}{" "}
-        {gone ? t("importDone.cancel.vanish", gone) : null} {t("importDone.cancel.manual")}
+        {gone ? t("importDone.cancel.vanish", { list: gone }) : null} {t("importDone.cancel.manual")}
       </span>
       <Button
         label={t("importDone.cancel.action")}

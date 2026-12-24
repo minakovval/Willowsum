@@ -430,6 +430,28 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     expect(await screen.findByRole("dialog", { name: /^Скасувати імпорт від / })).toBeTruthy();
   });
 
+  it("IMP-16@main-flows FR 6: nothing but transactions to remove — neither the line nor «Що зникне» names a 0, and the dialog does not repeat the counts in a sentence", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () => rollbackReply({ pairs: 0 }),
+    });
+    renderAt(at, client);
+    await shown();
+    expect(plain((await screen.findByText(/Імпорт можна скасувати до/)).textContent)).toContain(
+      "Зникнуть: транзакцій — 170. Ваші ручні зміни",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    const dialog = await screen.findByRole("dialog");
+    const vanishBlock = (await within(dialog).findByRole("heading", { name: "Що зникне" })).closest(
+      "section",
+    )!;
+    expect(
+      within(vanishBlock)
+        .getAllByRole("listitem")
+        .map((li) => plain(li.textContent)),
+    ).toEqual(["Транзакцій з цих файлів: 170"]);
+    expect(within(dialog).queryByText(/Буде відкочено/)).toBeNull();
+  });
+
   it("IMP-16@main-flows FR 6: the dialog has the blocks «Що зникне» and «Що лишиться» — pairs, accounts and categories to remove; the used ones to keep with the reason; the rules stay; «Не скасовувати» closes it", async () => {
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
@@ -510,7 +532,9 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText("Рахунків, створених імпортом: 0");
+    await within(dialog).findByText("Транзакцій з цих файлів: 170");
+    // A line with 0 is not shown in «Що зникне».
+    expect(within(dialog).queryByText("Рахунків, створених імпортом: 0")).toBeNull();
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
     expect(within(dialog).getByText("Рахунків, створених імпортом: 3")).toBeTruthy();
     expect(within(dialog).getByText("Транзакцій з цих файлів: 172")).toBeTruthy();
@@ -699,6 +723,8 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
     expect(plain(rows[0]!.textContent)).toContain("50 правил");
     expect(screen.queryByText(/Наступний крок/)).toBeNull();
     expect(plain(rows[0]!.textContent)).toContain("Це пропозиції. Вони не діють, доки ви їх не приймете.");
+    // «Далі» names the number once.
+    expect(screen.getByRole("button", { name: "Далі: правила з вашої історії · 50" })).toBeTruthy();
     fireEvent.click(
       within(list()).getByRole("button", { name: "Переглянути й прийняти: Правила з вашої історії: 50" }),
     );
@@ -747,6 +773,26 @@ describe("IMP-03@main-flows AC5, IMP-08@main-flows FR 15 — what «Готово
     expect(plain(pairsItem.textContent)).not.toContain("5 пар");
     fireEvent.click(within(list()).getByRole("button", { name: "Підтвердити: Перекази на підтвердження" }));
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/pairs"));
+  });
+
+  it("IMP-08@main-flows FR 14: the recommended order is named only with two or more items waiting; with one the list still waits", async () => {
+    const { client } = api(
+      { "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }) },
+      followUp({ transferProposals: { count: 0, more: false }, uncategorized: 120 }),
+    );
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Без категорії: 120");
+    expect(screen.queryByText(/У рекомендованому порядку/)).toBeNull();
+    expect(screen.getByText(/список чекатиме/)).toBeTruthy();
+    expect(screen.queryByText("Усе вирішено. Можна виходити.")).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 14: with two items waiting the list names the recommended order", async () => {
+    renderAt(at, api().client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    expect(screen.getByText(/У рекомендованому порядку/)).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 15: for a file without user categories «Готово» shows only counts — pairs to confirm and transactions without a category — and each leads to its page; nothing is written there", async () => {
@@ -820,6 +866,10 @@ describe("IMP-14@main-flows AC1 — «Рядки, які не імпортова
     );
     expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 0\s+з\s+1$/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Далі:/ })).toBeNull();
+    // Nothing is left to decide: no order to recommend, and no list that would wait.
+    expect(screen.queryByText(/У рекомендованому порядку/)).toBeNull();
+    expect(screen.getByText("Усе вирішено. Можна виходити.")).toBeTruthy();
+    expect(screen.queryByText(/список чекатиме/)).toBeNull();
     fireEvent.click(
       within(list()).getByRole("button", { name: "Завантажити файл: Рядки, які не імпортовано · 12" }),
     );

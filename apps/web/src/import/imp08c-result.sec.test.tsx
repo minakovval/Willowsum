@@ -200,7 +200,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/rollback")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     const ok = within(dialog).getByRole("button", { name: "Скасувати імпорт" });
     fireEvent.click(ok);
     fireEvent.click(ok);
@@ -304,7 +304,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await screen.findByRole("heading", { name: "Імпорт скасовано" });
     const link = within(screen.getByRole("list", { name: "Залишені змінені транзакції" })).getByRole("link");

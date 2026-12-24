@@ -785,9 +785,8 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
     expect(within(dialog).getByText("Рахуємо, скільки транзакцій буде відкочено…")).toBeTruthy();
     expect(confirm(dialog).getAttribute("aria-disabled")).toBe("true");
     release(countsReply());
-    expect(
-      await within(dialog).findByText("Буде відкочено транзакцій: 78. Змінених вручну, що збережуться: 2."),
-    ).toBeTruthy();
+    expect(await within(dialog).findByText("Транзакцій з цих файлів: 78")).toBeTruthy();
+    expect(within(dialog).getByText("Лишаться змінені вами: 2")).toBeTruthy();
     expect(within(dialog).getByText("Сторони переказів (1) лишаються в обох випадках.")).toBeTruthy();
     expect(confirm(dialog).getAttribute("aria-disabled")).not.toBe("true");
     // One read for the line «Зникнуть: …» (IMP-16@main-flows FR 6) and one when the dialog opened.
@@ -799,12 +798,11 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
         countsReply({ transactions: 78, changed: 2, transfers: 0 }),
     });
-    await within(dialog).findByText("Буде відкочено транзакцій: 78. Змінених вручну, що збережуться: 2.");
+    await within(dialog).findByText("Транзакцій з цих файлів: 78");
     expect(within(dialog).queryByText(/Сторони переказів/)).toBeNull();
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
-    expect(
-      within(dialog).getByText("Буде відкочено транзакцій: 80, разом зі зміненими вручну (2)."),
-    ).toBeTruthy();
+    expect(within(dialog).getByText("Транзакцій з цих файлів: 80")).toBeTruthy();
+    expect(within(dialog).queryByText(/Лишаться змінені вами/)).toBeNull();
   });
 
   it("IMP-16@poc FR 7: when later batches skipped rows as duplicates the dialog warns with their number and that the rows are created after the rollback; none skipped — no warning", async () => {
@@ -822,7 +820,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
 
   it("IMP-16@poc FR 7: no later batch skipped a row — the dialog has no such line", async () => {
     const { dialog } = await openDialog();
-    await within(dialog).findByText(/Буде відкочено транзакцій: 78/);
+    await within(dialog).findByText("Транзакцій з цих файлів: 78");
     expect(within(dialog).queryByText(/Пізніші партії/)).toBeNull();
   });
 
@@ -837,7 +835,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
     expect(confirm(dialog).getAttribute("aria-disabled")).toBe("true");
     fail = false;
     fireEvent.click(within(dialog).getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await within(dialog).findByText(/Буде відкочено транзакцій: 78/)).toBeTruthy();
+    expect(await within(dialog).findByText("Транзакцій з цих файлів: 78")).toBeTruthy();
     expect(confirm(dialog).getAttribute("aria-disabled")).not.toBe("true");
   });
 
@@ -851,7 +849,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
 
   it("IMP-16@poc FR 4: the counts are read again each time the dialog is opened", async () => {
     const { dialog, calls } = await openDialog();
-    await within(dialog).findByText(/Буде відкочено транзакцій: 78/);
+    await within(dialog).findByText("Транзакцій з цих файлів: 78");
     fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
@@ -907,7 +905,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/rollback").map((c) => c.body)).toEqual([{ mode: "keep-changed" }]);
@@ -984,7 +982,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     expect(await within(dialog).findByText(/Помилка\. Строк скасування минув\./)).toBeTruthy();
     // The dialog stays open, the batch stays applied.
