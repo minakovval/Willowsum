@@ -121,6 +121,7 @@ describe("sec #2437: the sums of the rows to leave out", () => {
 });
 
 describe("sec #2437: a row brought back", () => {
+  // Fails until fix.patch of the review is applied; then `it`.
   it("IMP-05@poc FR 10: «повернути» after «виключити» keeps the sign flipped for its group", () => {
     const back = decided([FLIP, { kind: "row", fileId: FILE, row: 2, action: "include" }]);
     expect(readiness([review([2, 3], [2, 3])], back).files[0]).toMatchObject({
