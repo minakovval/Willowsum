@@ -33380,7 +33380,7 @@ export interface operations {
                         /** Format: uuid */
                         inflowTransactionId: string;
                         /** @enum {string} */
-                        pairKind: "transfer" | "refund" | "hold";
+                        pairKind: "transfer" | "exchange" | "refund" | "hold";
                     }[];
                 } | {
                     ids: string[];

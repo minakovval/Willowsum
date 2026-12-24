@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { problem, renderAt, resetAuthState } from "../auth/testing.tsx";
@@ -211,6 +211,11 @@ describe("IMP-08@main-flows FR 13: «Готово» after a refused apply, and a
 });
 
 describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are not offered to be skipped", () => {
+  const skipAndConfirm = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Пропустити ці рядки" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Пропустити" }));
+  };
   const NO_CURRENCY = { row: 2, state: "error", issue: "currency", flags: ["currency-missing"] };
   const UNREADABLE = { row: 9, state: "error", issue: "unreadable", flags: [] };
   /** `pages` — the pages of the file's error rows; `dates` — what the parse says about the order of day and month. */
@@ -270,6 +275,18 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
         }),
         [`GET ${base}/review`]: () => ({ status: 200, body: review }),
         [`GET ${base}/review/rows`]: rowsPage,
+        // The server counts every error row, also those that only wait for the currency.
+        [`GET /v1/import/batches/${BATCH}/error-rows`]: () => {
+          const all = pages.flat() as { row: number }[];
+          return {
+            status: 200,
+            body: {
+              rowCount: all.length,
+              files: [{ fileId: F1, rows: all.map((r) => r.row), leftOut: [] }],
+              accounts: [],
+            },
+          };
+        },
       },
     });
     renderAt(REVIEW_HREF, api.client);
@@ -279,7 +296,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
   it("IMP-08@main-flows FR 12: a file with several accounts and no currency column asks nothing about its rows and can be applied", async () => {
     open([]);
     await screen.findByText("Питань немає");
-    expect(screen.queryByRole("radio", { name: "Пропустити ці рядки" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Пропустити ці рядки" })).toBeNull();
     expect(screen.queryByText(/прочитано без сумнівів/)).toBeNull();
     expect(canApply()).toBe(true);
   });
@@ -327,7 +344,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
   it("IMP-08@main-flows FR 12: an unreadable row of such a file, also on a later page, is asked about; only it is skipped", async () => {
     const sent = open([], { pages: [[NO_CURRENCY], [{ ...NO_CURRENCY, row: 3 }, UNREADABLE]] });
     expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+    await skipAndConfirm();
     await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 9, action: "exclude" }]));
   });
 
@@ -361,7 +378,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
     );
     expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
     expect(canApply()).toBe(false);
-    fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+    await skipAndConfirm();
     const skip = (row: number) => ({ kind: "row", fileId: F1, row, action: "exclude" });
     await waitFor(() => expect(sent).toEqual([skip(3), skip(4), skip(5), skip(6)]));
   });
@@ -374,7 +391,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
       });
       expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
       expect(canApply()).toBe(false);
-      fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+      await skipAndConfirm();
       await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 5, action: "exclude" }]));
     },
   );

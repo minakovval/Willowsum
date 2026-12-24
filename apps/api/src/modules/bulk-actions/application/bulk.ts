@@ -3,6 +3,7 @@ import {
   BULK_ITEMS_MAX,
   AUDIT_ISSUE,
   decideTurn,
+  isBegun,
   distinctIds,
   fitsAuditEntry,
   runsInBackground,
@@ -233,18 +234,24 @@ export async function runPart(
     const pending = await store.pending(action.id, Number.POSITIVE_INFINITY);
     if (pending.length > 0) {
       const caller: BulkCaller = { householdId, actorId: action.actorId, scoped: false };
-      const current = await targetOf(deps, action).read(
+      const target = targetOf(deps, action);
+      const current = await target.read(
         caller,
         pending.map((i) => i.recordId),
       );
       for (const item of pending) {
-        const turn = decideTurn(
-          { versionBefore: item.versionBefore ?? 0, after: item.after ?? {} },
-          current.get(item.recordId),
-        );
-        if (turn.kind === "already")
+        const now = current.get(item.recordId);
+        const after = item.after ?? {};
+        const turn = decideTurn({ versionBefore: item.versionBefore ?? 0, after }, now);
+        let version = turn.kind === "already" ? turn.version : null;
+        // A record of several writes that the failed try began (IMP-03 FR 33, a card with a list) is finished first.
+        if (turn.kind === "write" && isBegun(item.before ?? {}, now)) {
+          const written = await target.write(caller, item.recordId, item.versionBefore ?? 0, after);
+          if (written.kind === "changed") version = written.version;
+        }
+        if (version !== null)
           await store.setOutcome(action.id, item.position, "changed", {
-            versionAfter: turn.version,
+            versionAfter: version,
             run: action.run,
           });
       }
