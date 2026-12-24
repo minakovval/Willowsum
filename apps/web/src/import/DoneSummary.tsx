@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { formatMoney, formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Button, DecisionList, KpiTileRow, Table, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
+import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { DecisionList, KpiTileRow, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
 import { ACCOUNTS, suggestionsPath, TRANSACTIONS } from "../routing/routes.ts";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -13,6 +13,7 @@ import {
   type ItemId,
   type OpenItemId,
 } from "./doneModel.ts";
+import { madeCategories, MadeAccountsTable, MadeCategoriesTable } from "./DoneTables.tsx";
 import type { DoneState } from "./useDone.ts";
 import type { ErrorFiles } from "./useErrorFiles.ts";
 import type { BatchResult } from "./resultApi.ts";
@@ -50,15 +51,6 @@ const COUNT_BASE = {
   balances: "importDone.accountsCount",
   uncategorized: "importDone.transactions",
 } as const;
-const KIND = {
-  current: "accounts.kind.current",
-  savings: "accounts.kind.savings",
-  deposit: "accounts.kind.deposit",
-  cash: "accounts.kind.cash",
-  "credit-card": "accounts.kind.creditCard",
-  loan: "accounts.kind.loan",
-} as const satisfies Record<string, MessageKey>;
-
 /**
  * IMP-08@main-flows FR 14 (G17; canvas «Готово» of the v2 board, Q-073): the row of four toggle tiles (CMP-70) and
  * the list «Лишилось вирішити» (the shared «Список рішень»). Every open item leads to its own page — nothing is confirmed
@@ -82,9 +74,15 @@ export function DoneSummary({
   const tiles = tilesOf(result.result.counts);
   const written = tiles.created + tiles.replaced;
   const made = data?.accounts ?? null;
-  const cats = data?.categories ? categoryFigures(data.categories) : null;
+  // The panel names the categories, so the tile is read only with their names (no names needed for none).
+  const groups = data?.categoryGroups ?? null;
+  const created = data?.categories && (data.categories.length === 0 || groups) ? data.categories : null;
+  const cats = created ? categoryFigures(created) : null;
   const pairs = data ? pairFigures(data.followUp, data.proposals) : null;
-  const error = { state: "error" as const, onRetry: done.reload };
+  const error = { state: "error" as const, onRetry: done.reload, errorText: t("importDone.tile.error") };
+
+  const groupsNote =
+    cats && cats.newGroups > 0 ? t("importDone.tile.categories.note", { count: num(cats.newGroups) }) : "";
 
   const rows = useMemo<KpiRowItem[]>(() => {
     const out: KpiRowItem[] = [
@@ -94,7 +92,8 @@ export function DoneSummary({
         icon: "transactions",
         value: num(written),
         name: `${t("importDone.tile.transactions")}: ${num(written)}`,
-        ...(written === 0 ? { state: "empty" as const } : {}),
+        // The API gives no period of what was written, and it cannot list the transactions of one import: no panel.
+        note: "",
       },
       made
         ? {
@@ -103,11 +102,9 @@ export function DoneSummary({
             icon: "accounts",
             value: num(made.length),
             name: `${t("importDone.tile.accounts")}: ${num(made.length)}`,
-            ...(made.length === 0
-              ? { state: "empty" as const }
-              : {
-                  detail: <MadeAccountsTable made={made} />,
-                }),
+            // «N без залишку» is not known (the API has no flag): no caption. With 0 the tile is not pressable.
+            note: "",
+            ...(made.length === 0 ? {} : { detail: <MadeAccountsTable made={made} /> }),
           }
         : {
             id: "accounts",
@@ -123,9 +120,11 @@ export function DoneSummary({
             label: t("importDone.tile.categories"),
             icon: "tag",
             value: num(cats.categories),
-            note: t("importDone.tile.categories.note", { count: num(cats.newGroups) }),
-            name: `${t("importDone.tile.categories")}: ${num(cats.categories)}, ${t("importDone.tile.categories.note", { count: num(cats.newGroups) })}`,
-            ...(cats.categories === 0 ? { state: "empty" as const } : {}),
+            note: groupsNote,
+            name: `${t("importDone.tile.categories")}: ${num(cats.categories)}${groupsNote ? `, ${groupsNote}` : ""}`,
+            ...(cats.categories === 0
+              ? {}
+              : { detail: <MadeCategoriesTable rows={madeCategories(created!, groups ?? [])} /> }),
           }
         : {
             id: "categories",
@@ -223,37 +222,4 @@ export function downloadErrors(errors: ErrorFiles): void {
   const [only, ...rest] = errors.files;
   if (only && rest.length === 0) void errors.open(only);
   else document.querySelector<HTMLElement>(".imp-result-errors button")?.focus();
-}
-
-/** «Рахунки» tile detail: the accounts this import made; the balance is always shown. */
-function MadeAccountsTable({ made }: { made: NonNullable<DoneState["data"]>["accounts"] & object }) {
-  const { t, locale } = useI18n();
-  return (
-    <>
-      <p className="imp-note">
-        <Button label={t("importDone.accounts.all")} variant="quiet" href={hrefFor(ACCOUNTS.path)} />
-      </p>
-      <Table
-        caption={t("importDone.accounts.label")}
-        columns={[
-          { key: "account", label: t("importDone.accounts.col.account"), width: "34%" },
-          { key: "kind", label: t("importDone.accounts.col.kind"), width: "22%" },
-          { key: "currency", label: t("importDone.accounts.col.currency"), width: "14%" },
-          { key: "balance", label: t("importDone.accounts.col.balance"), type: "amount", width: "30%" },
-        ]}
-        rows={made.map((m) => ({
-          id: m.id,
-          label: m.account.name,
-          cells: {
-            account: m.account.name || t("importDone.accounts.unnamed"),
-            kind: t(KIND[m.account.kind]),
-            currency: m.account.currencies.map((c) => c.currency).join(", "),
-            balance: m.account.currencies
-              .map((c) => formatMoney(locale, c.amount.amount, c.currency))
-              .join(" · "),
-          },
-        }))}
-      />
-    </>
-  );
 }

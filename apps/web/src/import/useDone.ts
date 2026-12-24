@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthApi } from "../auth/api.ts";
 import {
   loadBatchProposals,
+  loadCategoryGroups,
   loadCreatedAccounts,
   loadCreatedCategories,
   loadErrorRows,
   loadHistoryPending,
   loadSpaceAccounts,
   type CreatedAccounts,
+  type CategoryGroups,
   type CreatedCategories,
   type DoubtfulProposals,
   type SpaceAccounts,
@@ -20,6 +22,7 @@ import { loadResult, type FollowUp } from "./resultApi.ts";
 export interface DoneData {
   readonly accounts: readonly MadeAccount[] | null;
   readonly categories: CreatedCategories | null;
+  readonly categoryGroups: CategoryGroups | null;
   readonly proposals: DoubtfulProposals | null;
   readonly followUp: FollowUp;
   /** BUD-21@main-flows FR 8: rules from the import's history left to accept; `null` — the import has none, `undefined` — unread. */
@@ -69,13 +72,14 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
     if (!followUp) return;
     const mine = ++latest.current;
     void (async () => {
-      const [r, a, c, p, s, h, e] = await Promise.all([
+      const [r, a, c, p, s, g, h, e] = await Promise.all([
         // The result is read again too: «Пари» and «Без категорії» change on other pages (round 0 has it from the step).
         round === 0 ? Promise.resolve(null) : loadResult(api, batchId).catch(() => null),
         loadCreatedAccounts(api, batchId).catch(() => null),
         loadCreatedCategories(api, batchId).catch(() => null),
         loadBatchProposals(api, batchId).catch(() => null),
         loadSpaceAccounts(api).catch(() => null),
+        loadCategoryGroups(api).catch(() => null),
         loadHistoryPending(api, batchId).catch(() => undefined),
         loadErrorRows(api, batchId).catch(() => undefined),
       ]);
@@ -87,6 +91,7 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
       const next: DoneData = {
         accounts: made,
         categories: c?.ok ? c.data.categories : null,
+        categoryGroups: g?.ok ? g.data.groups : null,
         proposals: p?.ok ? p.data : null,
         followUp: (r?.ok ? r.data.followUp : null) ?? followUp,
         historyPending: h,

@@ -1027,6 +1027,29 @@
   margin-block-start: var(--ws-space-5);
 }
 
+/* A long table of a tile scrolls inside its panel (FR 14); the focus ring stays visible while scrolling by keys. */
+.imp-done-scroll {
+  max-block-size: max(20rem, 60vh);
+  overflow-y: auto;
+}
+
+.imp-done-search {
+  max-inline-size: 20rem;
+  margin-block-end: var(--ws-space-3);
+}
+
+/* Balances are never cut: each currency is one unbroken figure, several of them wrap. */
+.imp-done-balances {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--ws-space-4);
+}
+
+.imp-done-balance {
+  white-space: nowrap;
+}
+
 .imp-done-extra {
   margin-block-start: var(--ws-space-4);
   color: var(--ws-ink-muted);
