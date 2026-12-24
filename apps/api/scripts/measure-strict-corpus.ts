@@ -2,7 +2,7 @@
  * The strict measure of every engine of `lib/measure/engines.ts` on the corpus (ENG-12@engine FR 2–5, FR 10, FR 14–16):
  * prints each report and the engines beside each other, and checks them against `import-corpus/strict-baseline.json`
  * and the defect list `import-corpus/fixed-defects.json`; the vitest tests `lib/measure/gate.test.ts` and
- * `lib/measure/engines.test.ts` are the same check in CI.
+ * `lib/measure/defects.test.ts` are the same check in CI.
  * `node apps/api/scripts/measure-strict-corpus.ts [--write-baseline]` — the rewrite is refused when a file of the
  * baseline has a new silent error, when the working group's «no card» or «one tap» fell for another reason than lack
  * of proof, or when a rate of FR 10 fell.
