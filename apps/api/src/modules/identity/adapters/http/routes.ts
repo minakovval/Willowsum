@@ -234,7 +234,7 @@ export const signInRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "signed-in: the session cookie is set; a device (user agent) not in the account's sign-in history gets a security letter with «Це був не я» (not on the account's first sign-in). email-not-confirmed: no session; «Надіслати лист ще раз» uses registrationToken. 403 PASSWORD_RESET_REQUIRED: the right password, but «Це був не я» requires a new one first",
+      "signed-in: the session cookie is set; a device (user agent) not in the account's sign-in history gets a security letter with «Це був не я» (not on the account's first sign-in). email-not-confirmed: no session; «Надіслати лист ще раз» uses registrationToken. 403 PASSWORD_RESET_REQUIRED: the right password, but «Це був не я» requires a new one first. signed-in also ends the session of the cookie the request carried (signed out); any other answer leaves it alive",
     schema: z.object({
       status: z.enum(["signed-in", "email-not-confirmed"]),
       /** Only with email-not-confirmed. */
@@ -249,6 +249,7 @@ export const signInRoute = defineRoute({
       captchaToken: body.captchaToken,
       userAgent: ctx.http.userAgent,
       clientAddress: ctx.http.clientAddress,
+      previousToken: ctx.http.sessionCookie(SESSION_COOKIE),
     });
     switch (result.kind) {
       case "invalid":

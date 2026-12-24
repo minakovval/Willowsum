@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Створено: 2026-12-22 · Оновлено: 2026-12-22
+// Створено: 2026-12-22 · Оновлено: 2026-12-24
 // The live design system (owner 2026-12-22: «канва з актуальною дизайн системою, і щоб вона завжди була в актуальному
 // стані»). Builds the files of the artifact «Willowsum — дизайн-система v2» from the code: one bundle that draws the
-// real /gallery/ sections (tools/ds-live/entry.tsx), one card per section, tokens from packages/ui/src/tokens/*.ts
+// real /gallery/ sections (tools/ds-live/entry.tsx), one card per section (several for a tall one, PARTS), tokens from packages/ui/src/tokens/*.ts
 // (v2 = main version, v1 as the themes `v1-light` / `v1-dark` until v1 is removed), a brand book and a cover.
 //
 //   node tools/ds-live/index.mjs --out <dir>     write the artifact files under <dir>/project/
 //   node tools/ds-live/index.mjs --check         build into a temporary folder and check the limits (CI)
 //
 // Nothing it writes is committed: the daily task publishes <dir>/project/ to the artifact. Needs `pnpm install`
-// (Vite and React from apps/web) and, for card heights, Playwright's Chromium.
+// (Vite and React from apps/web) and, for card widths and heights, Playwright's Chromium.
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,78 @@ const WEB = path.join(ROOT, 'apps/web');
 const TITLE = 'Willowsum — дизайн-система v2';
 const NS = 'Willowsum';
 const LIMITS = { bundle: 6 * 1024 * 1024, css: 2 * 1024 * 1024, preview: 256 * 1024, font: 1024 * 1024 };
+/** A card is as wide as the narrowest of these at which nothing in it is cut off; 700 px is the canvas column. */
+export const WIDTHS = [700, 800, 960, 1200];
+/** The canvas lays a card out no taller than this: past it the card scrolls inside. */
+export const MAX_HEIGHT = 4000;
+
+// A section too tall for one card is drawn by several: each hides its `hide` selectors (inside the section). The first
+// keeps the section's card name, so comments on it stay. drawAll checks that together they show every block.
+const CHARTS_STATES = '.gallery-charts__grid:has([data-case="line-area"])';
+const STATUS_MORE = ['z2', 'i', 'yi', 'k'].map((f) => `[data-family="${f}"]`);
+const TABLES = ['table-template', 'table-template-states', 'layout-skeleton'].map((c) => `[data-case="${c}"]`);
+const CONTRAST_SPLIT = 36;
+const contrast = (suffix, title, panel, half) => ({
+  suffix,
+  title,
+  hide: [`.gallery-theme-panel:nth-child(${3 - panel})`, `tbody tr:nth-child(${half === 1 ? 'n+' + (CONTRAST_SPLIT + 1) : '-n+' + CONTRAST_SPLIT})`],
+});
+export const PARTS = {
+  'g-charts': [
+    { suffix: '', title: 'стовпчики', hide: ['[data-case^="line-"]', '[data-case="goal-projection"]', CHARTS_STATES] },
+    { suffix: 'Lines', title: 'лінії', hide: ['.gallery-charts > p', '[data-case="view-button"]', '[data-case^="bar-"]', '.gallery-charts__grid'] },
+    { suffix: 'LineStates', title: 'стани ліній', hide: [`.gallery-charts > :not(${CHARTS_STATES})`] },
+  ],
+  'g-status': [
+    { suffix: '', title: 'родини А–Ж', hide: [...STATUS_MORE, '.gallery-status__case'] },
+    { suffix: 'More', title: 'решта родин і приклади', hide: ['.gallery-status > p', `.gallery-status__family:not(${STATUS_MORE.join(', ')})`] },
+  ],
+  'g-templates': [
+    { suffix: '', title: 'заголовки, картки, списки', hide: TABLES },
+    { suffix: 'Tables', title: 'таблиці й каркас сторінки', hide: [`.gallery-templates > :not(${TABLES.join(', ')})`] },
+  ],
+  'g-contrast': [
+    contrast('', 'світла тема, 1', 1, 1),
+    contrast('Light2', 'світла тема, 2', 1, 2),
+    contrast('Dark', 'темна тема, 1', 2, 1),
+    contrast('Dark2', 'темна тема, 2', 2, 2),
+  ],
+};
+
+/** The cards of the sections: one each, or one per part. */
+export function cardsOf(sections, parts = PARTS) {
+  for (const id of Object.keys(parts)) {
+    if (!sections.some((s) => s.id === id)) throw new Error(`parts for an unknown section ${id}`);
+  }
+  const cards = sections.flatMap((s) =>
+    (parts[s.id] ?? [null]).map((p, i) =>
+      p ? { ...s, name: s.name + p.suffix, title: `${s.title}: ${p.title}`, part: i, hide: p.hide } : s,
+    ),
+  );
+  const names = new Set();
+  for (const c of cards) {
+    if (names.has(c.name)) throw new Error(`two cards are named ${c.name}`);
+    names.add(c.name);
+  }
+  return cards;
+}
+
+/** The narrowest width at which `overflows(width)` finds nothing cut off. */
+export async function fitWidth(name, overflows) {
+  let found = [];
+  for (const width of WIDTHS) {
+    found = await overflows(width);
+    if (!found.length) return width;
+  }
+  throw new Error(`card ${name} does not fit even at ${WIDTHS.at(-1)} px: ${found.slice(0, 4).join('; ')}`);
+}
+
+/** The card's height for its marker; a card the canvas would scroll inside stops the build. */
+export function cardHeight(name, drawn) {
+  const height = Math.max(120, drawn + 8);
+  if (height > MAX_HEIGHT) throw new Error(`card ${name} is ${height} px tall (limit ${MAX_HEIGHT}): split its section in PARTS`);
+  return height;
+}
 
 // ---------- sections of /gallery/ ----------
 
@@ -88,7 +160,7 @@ const woff2Only = {
   },
 };
 
-export async function buildBundle(sections, outDir) {
+export async function buildBundle(cards, outDir) {
   const req = createRequire(path.join(WEB, 'package.json'));
   const vite = await import(req.resolve('vite'));
   const react = (await import(req.resolve('@vitejs/plugin-react'))).default;
@@ -113,7 +185,7 @@ export async function buildBundle(sections, outDir) {
             return this.resolve(id, path.join(WEB, 'src/main.tsx'), { skipSelf: true });
           return null;
         },
-        load: (id) => (id === virtual ? `export const SECTIONS = ${JSON.stringify(sections.map(({ id, name }) => ({ id, name })))};` : null),
+        load: (id) => (id === virtual ? `export const SECTIONS = ${JSON.stringify(cards.map(({ id, name, part, hide }) => ({ id, name, part, hide })))};` : null),
       },
     ],
     resolve: {
@@ -140,7 +212,7 @@ export async function buildBundle(sections, outDir) {
   let js = readFileSync(path.join(tmp, 'bundle.js'), 'utf8');
   // The artifact inlines the bundle in a <script>: these two sequences would end or change it.
   js = js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-  const header = { format: 4, namespace: NS, components: sections.map((s) => ({ name: s.name })) };
+  const header = { format: 4, namespace: NS, components: cards.map((c) => ({ name: c.name })) };
   writeFileSync(path.join(outDir, 'components/bundle.js'), `/* @ds-bundle: ${JSON.stringify(header)} */\n${js}\nObject.assign(${NS}, ${NS}.cards);\n`);
   copyFileSync(path.join(tmp, css), path.join(outDir, 'components/bundle.css'));
   rmSync(tmp, { recursive: true, force: true });
@@ -307,10 +379,12 @@ function tokensMd(tj) {
 
 // ---------- cards, README, cover ----------
 
-function preview(section, height) {
-  return `<!-- @dsCard group="${groupOf(section)}" height=${height} -->
+export function preview(card, { height = 600, width = WIDTHS[0] } = {}) {
+  // Without `width` the canvas draws the card at its column width; with it, at that width and scaled down.
+  const wide = width > WIDTHS[0] ? ` width=${width}` : '';
+  return `<!-- @dsCard group="${groupOf(card)}"${wide} height=${height} -->
 <div id="root"></div>
-<script>${NS}.mount(document.getElementById("root"), ${JSON.stringify(section.id)});</script>
+<script>${NS}.mount(document.getElementById("root"), ${JSON.stringify(card.id)}${card.part ? `, ${card.part}` : ''});</script>
 `;
 }
 
@@ -451,7 +525,7 @@ function cover() {
 
 // ---------- heights ----------
 
-async function measure(outDir, sections) {
+async function measure(outDir, cards) {
   // apps/web depends on @playwright/test (pnpm does not hoist the bare `playwright` package);
   // a global `playwright` is the fallback for machines without the workspace install.
   let chromium = null;
@@ -466,38 +540,87 @@ async function measure(outDir, sections) {
   if (!chromium) return null;
   const browser = await chromium.launch();
   try {
-    return await drawAll(browser, outDir, sections);
+    return await drawAll(browser, outDir, cards);
   } finally {
     await browser.close();
   }
 }
 
-async function drawAll(browser, outDir, sections) {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+/** What is cut off in the drawn card: the page itself, or a box that clips or scrolls its content sideways. */
+export function cutOff() {
+  const out = [];
+  const page = document.documentElement;
+  if (page.scrollWidth > page.clientWidth) out.push(`page ${page.scrollWidth}/${page.clientWidth}`);
+  for (const el of document.querySelectorAll('.gallery-section *')) {
+    const style = getComputedStyle(el);
+    if (style.overflowX === 'visible' || style.textOverflow === 'ellipsis' || el.closest('.ws-visually-hidden')) continue;
+    // The field box hides its probe (the width test of a short amount) past its edge on purpose.
+    if (el.clientWidth <= 40 || el.scrollWidth <= el.clientWidth + 2 || el.querySelector('.ws-field-probe')) continue;
+    if (el.getClientRects().length) out.push(`${el.tagName.toLowerCase()}.${el.getAttribute('class')} ${el.scrollWidth}/${el.clientWidth}`);
+  }
+  // A demo of one container width («768 px») is honest only on a card that holds it.
+  for (const el of document.querySelectorAll('.gallery-section [data-ds-width]')) {
+    const want = Number(el.getAttribute('data-ds-width'));
+    const got = Math.round(el.getBoundingClientRect().width);
+    if (el.getClientRects().length && got + 1 < want) out.push(`container ${got}/${want}`);
+  }
+  return out;
+}
+
+/** The blocks of the section that are drawn (by document order), to see that the parts of a section lose none. */
+function shownBlocks() {
+  return [...document.querySelectorAll('.gallery-section > * > *, .gallery-section [data-case], .gallery-section [data-family], .gallery-section tbody tr')]
+    .map((el, i) => (el.getClientRects().length ? i : -1))
+    .filter((i) => i >= 0);
+}
+
+async function drawAll(browser, outDir, cards) {
+  const page = await browser.newPage({ viewport: { width: WIDTHS[0], height: 800 } });
   const css = readFileSync(path.join(outDir, 'tokens.css'), 'utf8') + readFileSync(path.join(outDir, 'components/bundle.css'), 'utf8');
   const js = readFileSync(path.join(outDir, 'components/bundle.js'), 'utf8');
-  const heights = {};
+  const sizes = {};
   const errors = [];
-  for (const theme of ['light', 'dark', 'v1-light', 'v1-dark']) {
-    for (const s of sections) {
-      const pageErrors = [];
-      page.removeAllListeners('pageerror');
-      page.on('pageerror', (e) => pageErrors.push(String(e)));
-      await page.setContent(`<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div></body></html>`);
-      await page.addScriptTag({ content: js });
-      await page.evaluate((id) => window.Willowsum.mount(document.getElementById('root'), id), s.id);
-      await page.waitForTimeout(50);
-      const h = await page.evaluate((id) => {
-        const sec = document.getElementById(id)?.closest('section');
-        if (!sec || sec.offsetHeight === 0) return 0;
-        return Math.ceil(document.getElementById('root').getBoundingClientRect().height);
-      }, s.id);
-      if (!h || pageErrors.length) errors.push(`${theme} ${s.id}: ${h ? '' : 'empty '}${pageErrors.join('; ')}`);
-      if (theme === 'light') heights[s.name] = Math.min(4000, Math.max(120, h + 8));
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  const draw = async (theme, id, part, width) => {
+    pageErrors.length = 0;
+    await page.setViewportSize({ width, height: 800 });
+    await page.setContent(`<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div></body></html>`);
+    await page.addScriptTag({ content: js });
+    await page.evaluate(([i, n]) => window.Willowsum.mount(document.getElementById('root'), i, n), [id, part]);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(50);
+    const h = await page.evaluate((i) => {
+      const sec = document.getElementById(i)?.closest('section');
+      if (!sec || sec.offsetHeight === 0) return 0;
+      return Math.ceil(document.getElementById('root').getBoundingClientRect().height);
+    }, id);
+    if (!h || pageErrors.length) errors.push(`${theme} ${id}: ${h ? '' : 'empty '}${pageErrors.join('; ')}`);
+    return h;
+  };
+  const shown = {};
+  for (const c of cards) {
+    try {
+      let height = 0;
+      const width = await fitWidth(c.name, async (w) => {
+        height = await draw('light', c.id, c.part, w);
+        return page.evaluate(cutOff);
+      });
+      if (c.hide) for (const i of await page.evaluate(shownBlocks)) (shown[c.id] ??= new Set()).add(i);
+      sizes[c.name] = { width, height: cardHeight(c.name, height) };
+      for (const theme of ['dark', 'v1-light', 'v1-dark']) await draw(theme, c.id, c.part, width);
+    } catch (e) {
+      errors.push(e.message);
     }
   }
+  // Every block of a split section is in one of its cards: drawn whole (no part), it shows the same ones.
+  for (const [id, union] of Object.entries(shown)) {
+    await draw('light', id, -1, WIDTHS[0]);
+    const lost = (await page.evaluate(shownBlocks)).filter((i) => !union.has(i));
+    if (lost.length) errors.push(`the parts of ${id} leave out ${lost.length} blocks: fix PARTS`);
+  }
   if (errors.length) throw new Error(`cards that do not draw:\n${errors.join('\n')}`);
-  return heights;
+  return sizes;
 }
 
 // ---------- main ----------
@@ -530,15 +653,16 @@ async function produce(outRoot) {
   const fit = await import(path.join(ROOT, 'packages/ui/src/amount/fit.ts'));
   writeFileSync(path.join(out, 'README.md'), brandBook(sections, sha.slice(0, 9), date, ordered, fit));
   writeFileSync(path.join(out, 'components/Cover/preview.html'), cover());
-  await buildBundle(sections, out);
-  const heights = (await measure(out, sections)) ?? {};
-  for (const s of sections) {
-    const dir = path.join(out, 'components', s.name);
+  const cards = cardsOf(sections);
+  await buildBundle(cards, out);
+  const sizes = (await measure(out, cards)) ?? {};
+  for (const c of cards) {
+    const dir = path.join(out, 'components', c.name);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, 'preview.html'), preview(s, heights[s.name] ?? 600));
-    writeFileSync(path.join(dir, 'README.md'), cardReadme(s));
+    writeFileSync(path.join(dir, 'preview.html'), preview(c, sizes[c.name]));
+    writeFileSync(path.join(dir, 'README.md'), cardReadme(c));
   }
-  check(out, sections);
+  check(out, cards);
   // The index goes last: the canvas reads the other files through it.
   const at = new Date().toISOString();
   const index = {
@@ -551,21 +675,21 @@ async function produce(outRoot) {
       by: process.env.DS_LIVE_BY || 'tools/ds-live',
       at,
       via: `${process.env.DS_LIVE_VIA || 'GitHub'} · minakovval/Willowsum@${sha.slice(0, 9)}`,
-      note: `Зібрано з коду main@${sha.slice(0, 9)}: ${sections.length} розділів, теми light, dark, v1-light, v1-dark`,
+      note: `Зібрано з коду main@${sha.slice(0, 9)}: ${sections.length} розділів у ${cards.length} картках, теми light, dark, v1-light, v1-dark`,
     },
   };
   writeFileSync(path.join(out, 'design-system.json'), JSON.stringify(index, null, 2) + '\n');
-  return { out, sha, sections, measured: Object.keys(heights).length > 0 };
+  return { out, sha, cards, measured: Object.keys(sizes).length > 0 };
 }
 
-function check(out, sections) {
+function check(out, cards) {
   const size = (f) => statSync(path.join(out, f)).size;
   const js = readFileSync(path.join(out, 'components/bundle.js'), 'utf8');
   const problems = [];
   if (size('components/bundle.js') > LIMITS.bundle) problems.push(`bundle.js ${size('components/bundle.js')} B > 6 MB`);
   if (size('components/bundle.css') > LIMITS.css) problems.push(`bundle.css ${size('components/bundle.css')} B > 2 MB`);
   if (/<\/script|<!--/i.test(js)) problems.push('bundle.js holds </script or <!--');
-  for (const s of sections) {
+  for (const s of cards) {
     const f = `components/${s.name}/preview.html`;
     if (size(f) > LIMITS.preview) problems.push(`${f} > 256 KB`);
   }
@@ -576,13 +700,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [mode, dir] = process.argv.slice(2);
   if (mode === '--out' && dir) {
     const r = await produce(path.resolve(dir));
-    console.log(`${r.out}: ${r.sections.length} cards from main@${r.sha.slice(0, 9)}${r.measured ? '' : ' (heights not measured: no Playwright)'}`);
+    console.log(`${r.out}: ${r.cards.length} cards from main@${r.sha.slice(0, 9)}${r.measured ? '' : ' (sizes not measured: no Playwright)'}`);
   } else if (mode === '--check') {
     const tmp = mkdtempSync(path.join(tmpdir(), 'ds-live-check-'));
     try {
       const r = await produce(tmp);
       if (!r.measured) throw new Error('Playwright is needed for --check (every card must draw in all four themes)');
-      console.log(`live design system: ${r.sections.length} cards build and draw in 4 themes`);
+      console.log(`live design system: ${r.cards.length} cards build, draw in 4 themes and fit their width and height`);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

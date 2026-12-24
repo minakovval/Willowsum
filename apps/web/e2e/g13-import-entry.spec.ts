@@ -163,7 +163,9 @@ test("IMP-08@main-flows AC24: the step «Файли» with long names wraps, cou
   await answer(page, null);
   await page.goto(`/#/import/${BATCH}`);
   // Scoped to the file list:
-  await expect(page.getByRole("region", { name: "Файли імпорту" }).getByText(LONG)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Файли імпорту" }).getByText(LONG, { exact: true }),
+  ).toBeVisible();
   await expect(
     page
       .getByText(

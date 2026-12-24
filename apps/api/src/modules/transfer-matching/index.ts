@@ -285,3 +285,9 @@ export function createPairRelease(options: {
       ),
   };
 }
+
+/**
+ * IMP-03@PoC FR 32, FR 33 (src/wiring.ts `bulkActionsServicesFor`): the bulk actions of «Пари → Пропозиції». `db`: the
+ * transfer-matching module's own database; `pairing`: module transactions' `createTransactionPairing`.
+ */
+export { createPairBulkActions } from "./adapters/bulk/pairs.ts";

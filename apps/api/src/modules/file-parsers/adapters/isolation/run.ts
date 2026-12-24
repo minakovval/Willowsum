@@ -41,8 +41,12 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * (#2391). "15": the transfer mark of a history file is read past row 1000 and among many values (#2296). "16": a
  * currency the amount column's name writes in any form is checked against the row's (#2410), a history row's sum and
  * currency come from one side (#2408), «Debit»/«Credit» beside «Transaction Currency» keep the printed currency (#2435).
- * "18" ("17" is PR #2467): a history file with a purchase beside the charge takes the charge, and a chosen purchase
- * column keeps the currency in its name.
+ * "17": an unread side, «Amount Paid» or «Amount» takes no identifier, tax or available balance in its place, and a
+ * «Country Code» is no currency (#2427); a row with money on both sides is marked and takes the pair from no other row
+ * (#2432); the operation column's decimal mark is proven by its own pairs (#2446); «Money out»/«Money in» beside
+ * «Transaction Currency» keep the printed currency (#2459); a column of numbers is no sum beside one side, and a side
+ * beside an empty one is a pair (#2465). "18": a history file with a purchase beside the charge takes the charge, and a
+ * chosen purchase column keeps the currency in its name.
  */
 export const PARSE_ENGINE_VERSION = "18";
 

@@ -16,7 +16,7 @@ const view = (ui: React.ReactElement, locale: Locale = "uk") =>
   render(<I18nProvider initialLocale={locale}>{ui}</I18nProvider>).container;
 
 describe("ChangedValue", () => {
-  it("is <del> or <ins> with no hidden words on a line that names its side", () => {
+  it("CMP-79@ds AC 1: is <del> or <ins> with no hidden words on a line that names its side", () => {
     const c = view(
       <>
         <ChangedValue side="before">Таксі</ChangedValue>
@@ -31,18 +31,21 @@ describe("ChangedValue", () => {
   it.each([
     ["uk", "було Таксі → стало Ринок"],
     ["en", "was Таксі → now Ринок"],
-  ] as const)("inline, in %s, puts an arrow between the two and says which is which", (locale, text) => {
-    const c = view(<ChangedValue before="Таксі" after="Ринок" />, locale);
-    expect(c.textContent).toBe(text);
-    expect(c.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe("→");
-  });
+  ] as const)(
+    "CMP-79@ds AC 2: inline, in %s, puts an arrow between the two and says which is which",
+    (locale, text) => {
+      const c = view(<ChangedValue before="Таксі" after="Ринок" />, locale);
+      expect(c.textContent).toBe(text);
+      expect(c.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe("→");
+    },
+  );
 
-  it("is not struck through, green or red", () => {
+  it("CMP-79@ds AC 3: is not struck through, green or red", () => {
     expect(rules).toContain("text-decoration: none");
     expect(rules).not.toMatch(/line-through|gain|loss|positive|negative/);
   });
 
-  it("keeps AA contrast of the new value on the tint and of the muted old one, in every theme", () => {
+  it("CMP-79@ds EC 1: keeps AA contrast of the new value on the tint and of the muted old one, in every theme", () => {
     for (const design of DESIGNS)
       for (const theme of THEMES) {
         const c = (name: string) => colorValue(designTokens(design), name, theme)!;
