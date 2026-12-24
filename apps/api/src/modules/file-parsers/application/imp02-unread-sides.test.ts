@@ -74,6 +74,27 @@ describe("IMP-02@PoC FR 9: an unread sum takes no other number (#2427)", () => {
     },
   );
 
+  it.each([
+    ["Кредит", "UA213223130000026007233566001"],
+    ["Дебет", "Картка *1234"],
+    ["Paid out", "Card 1234"],
+  ])("IMP-02@PoC FR 9: «%s» that holds accounts («%s») is no unread sum", (side, cell) => {
+    for (const header of ["Разом", "Payment", "Amount incl. fee", "Сума з ПДВ"]) {
+      const p = parse(
+        [`Date,Description,${side},${header}`, `2026-07-10,A,${cell},-450.00`, `2026-07-11,B,${cell},-12.00`],
+        "UAH",
+      );
+      expect(amounts(p)).toEqual(["-450.00", "-12.00"]);
+    }
+    unread(
+      parse([
+        `Date,Description,${side},UTR No`,
+        `2026-07-10,A,${cell},500000000001`,
+        `2026-07-11,B,${cell},500000000002`,
+      ]),
+    );
+  });
+
   it("IMP-02@PoC FR 9: «Tax Amount» as the only sum that reads stays as it was", () => {
     expect(amounts(parse(["Date,Description,Tax Amount", "2026-07-10,A,21.00"]))).toEqual(["21.00"]);
   });

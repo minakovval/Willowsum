@@ -63,6 +63,11 @@ export function unreadNumbers(column: Column, isNumber: (cell: string) => boolea
   return values.filter((c) => /\p{Nd}/u.test(c) && !isNumber(c)).length * 5 > values.length;
 }
 
+const ACCOUNT_CELL =
+  /^(?:[A-Z]{2}\d{2}[A-Z0-9 ]{11,}|.*[*•]+ ?\d{4}|(?:card|visa|mastercard|account|acct|iban|картка|картки|карта|рахунок|рах)(?![\p{L}]).*\d{4,})$/iu;
+/** «UA21…», «Card 1234», «Картка *1234»: a cell that names an account or a card is no sum that did not read. */
+export const accountCell = (cell: string): boolean => ACCOUNT_CELL.test(cell.trim().slice(0, 80));
+
 /** The columns' values and, for each row, how many columns hold each sum (its size, zeros left out). */
 interface Sums {
   readonly values: readonly (readonly (Decimal | null)[])[];
