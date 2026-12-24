@@ -323,11 +323,14 @@ describe("IMP-08@main-flows FR 7: the currency of an account as the person chose
     expect(await accountRow(await uploaded(TWO))).toMatchObject({ currency: null, multiCurrency: true });
   });
 
-  it("IMP-08@main-flows AC45: a file whose operations name no currency at all offers no choice", async () => {
+  it("IMP-08@main-flows AC45: a file whose operations name no currency at all reads as unknown, so the person can say it", async () => {
     const row = await accountRow(await uploaded(["Дата;Сума;Опис", "17.03.2026;-5.00;Kawa Test"]));
-    expect(row.currency).toBeNull();
-    expect(row).not.toHaveProperty("currencyBasis");
-    expect(row).not.toHaveProperty("multiCurrency");
+    expect(row).toMatchObject({
+      currency: null,
+      multiCurrency: false,
+      currencyBasis: "unknown",
+      currencyBasisColumn: null,
+    });
   });
 
   it("IMP-08@main-flows AC45: every operation is in EUR and nothing names the account's currency — it is unknown until the person says it", async () => {

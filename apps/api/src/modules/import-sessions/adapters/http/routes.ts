@@ -1298,7 +1298,7 @@ export const accountRowSchema = z.object({
   previousAccountId: z.uuid().nullable(),
   /**
    * IMP-08@main-flows FR 7: how `currency` was read — with it, `multiCurrency` and the column the reading came from.
-   * All absent — the file's operations have no currency at all: no choice is offered.
+   * «unknown» — nothing names a currency: the person says it. All absent — the row's file has no stored rows.
    */
   multiCurrency: z.boolean().optional(),
   currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),

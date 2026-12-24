@@ -311,7 +311,6 @@ const reading = (
   currencyBasis: CurrencyBasis,
   currencyBasisColumn: string | null = null,
 ): CurrencyReading => ({ currency, multiCurrency, currencyBasis, currencyBasisColumn });
-export const NOT_READ = reading(null, false, "unknown");
 
 /** The reading of an account the space has: its own currencies win over the file's. */
 export const heldReading = (wallets: readonly string[]): CurrencyReading =>
@@ -339,19 +338,18 @@ function groundOf(
 
 /**
  * How the currency of the key's rows is read with no choice (`choice` — with one). `wallets` — the currencies of the
- * existing account the rows go to. null — the file's operations have no currency at all: nothing is offered.
+ * existing account the rows go to. «unknown» — nothing in the file names a currency: the person says it.
  */
 export function currencyReadingOf(
   sealed: { readonly analysis: StatementAnalysis; readonly events: StatementEvents },
   key: string,
   choice: CurrencyChoice | null,
   wallets: readonly string[] | null,
-): CurrencyReading | null {
+): CurrencyReading {
   if (wallets) return heldReading(wallets);
   if (choice) return reading(choice.currency, choice.multiCurrency, "chosen");
   const own = sealed.events.events.filter((e) => accountKeyOf(e) === key);
   const codes = new Set(own.flatMap((e) => (e.currencyOfOperation ? [] : (e.currency ?? []))));
-  const column = columnOf(sealed.analysis, "currency");
   const [basis, printed] = groundOf(sealed.analysis, own, codes);
   const name = printed === null ? null : shownText(printed);
   if (codes.size > 1) return reading(null, true, basis, name);
@@ -361,9 +359,5 @@ export function currencyReadingOf(
       ? reading([...codes][0]!, false, "equal-amounts")
       : reading([...codes][0]!, false, basis, name);
   }
-  const named =
-    column !== undefined ||
-    columnOf(sealed.analysis, "original-currency") !== undefined ||
-    own.some((e) => e.original?.currency);
-  return named ? NOT_READ : null;
+  return reading(null, false, "unknown");
 }

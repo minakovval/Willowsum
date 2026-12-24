@@ -15,7 +15,6 @@ import {
   targetOf,
   type CurrencyChoice,
   type CurrencyReading,
-  NOT_READ,
 } from "./account-currency.ts";
 import type { AccountRow } from "./account-rows.ts";
 import { isCurrencyWritable, lentCurrency } from "./apply.ts";
@@ -60,8 +59,8 @@ export async function currencyReadings(
   batchId: string,
   rows: readonly AccountRow[],
   decisions: readonly Decided[],
-): Promise<ReadonlyMap<AccountRow, CurrencyReading | null>> {
-  const out = new Map<AccountRow, CurrencyReading | null>();
+): Promise<ReadonlyMap<AccountRow, CurrencyReading>> {
+  const out = new Map<AccountRow, CurrencyReading>();
   for (const fileId of new Set(rows.map((r) => r.parts[0]!.fileId))) {
     const sealed = await currencySource(tx, open, batchId, fileId);
     if (!sealed) continue;
@@ -74,17 +73,16 @@ export async function currencyReadings(
   return out;
 }
 
-/** The reading fields of one row of the step; `{}` — the file's operations have no currency at all. */
+/** The reading fields of one row of the step; `{}` — the row's file has no stored rows. */
 export function currencyFieldsOf(
   row: AccountRow,
-  readings: ReadonlyMap<AccountRow, CurrencyReading | null>,
+  readings: ReadonlyMap<AccountRow, CurrencyReading>,
   wallets: Wallets,
 ): Partial<CurrencyReading> {
   const read = readings.get(row);
   if (read === undefined) return {};
   const held = row.accountId === null ? undefined : wallets.get(row.accountId.toLowerCase());
   const reading = held ? heldReading(held) : read;
-  if (!reading) return {};
   // The file names its currency outside the rows (a statement's header).
   return reading.currencyBasis === "unknown" && row.currency !== null
     ? { ...reading, currency: row.currency, currencyBasis: "header" }
@@ -224,8 +222,8 @@ export async function previewAccountCurrency(
   }
   const earlier = choiceAt(decisions, input.fileId, key);
   return {
-    previous: currencyReadingOf(sealed, key, earlier, held ?? null) ?? NOT_READ,
-    next: currencyReadingOf(sealed, key, chosen, held ?? null)!,
+    previous: currencyReadingOf(sealed, key, earlier, held ?? null),
+    next: currencyReadingOf(sealed, key, chosen, held ?? null),
     rowsChanged,
     rowsToAsk,
     examples,
