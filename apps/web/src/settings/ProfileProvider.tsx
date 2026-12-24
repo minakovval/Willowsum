@@ -15,6 +15,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [load, setLoad] = useState<ProfileLoad>({ state: "loading" });
   /** The read on its way, if any: reads at the same time are one. */
   const pending = useRef<object | null>(null);
+  /** False once the provider is gone: a late answer then sets no state. */
+  const mounted = useRef(false);
 
   const refresh = useCallback(() => {
     if (pending.current) return;
@@ -22,7 +24,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     pending.current = mine;
     void outcome(api.GET("/v1/profile")).then((o) => {
       // A name saved meanwhile is newer than this answer.
-      if (pending.current !== mine) return;
+      if (!mounted.current || pending.current !== mine) return;
       pending.current = null;
       if (o.ok) setLoad({ state: "ready", profile: o.data });
       else
@@ -42,6 +44,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
     refresh();
     const again = () => {
       if (document.visibilityState !== "hidden") refresh();
@@ -51,8 +54,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener("focus", again);
       document.removeEventListener("visibilitychange", again);
-      // An answer still on its way is dropped above; a remount reads again.
-      pending.current = null;
+      // `pending` stays: a StrictMode remount shares the read on its way.
+      mounted.current = false;
     };
   }, [refresh]);
 

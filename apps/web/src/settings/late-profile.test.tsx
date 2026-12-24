@@ -54,12 +54,13 @@ describe("a late answer of GET /v1/profile", () => {
     }
   });
 
-  it("ACC-04@poc AC3: a remount during a held read reads again and shows the profile", async () => {
+  it("ACC-04@poc AC3: a remount during a held read shares that one read and shows its answer", async () => {
     const { held, tree } = heldProfile();
     // StrictMode mounts, cleans up and mounts again with the same refs.
     render(<StrictMode>{tree}</StrictMode>);
-    await vi.waitFor(() => expect(held).toHaveLength(2));
-    held[1]!(PROFILE);
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held[0]!(PROFILE);
     expect(await screen.findByText("Олена")).toBeTruthy();
+    expect(held).toHaveLength(1);
   });
 });
