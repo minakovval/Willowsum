@@ -88,5 +88,17 @@
       "currency": "GBP",
       "description": "CARD SUNNY BOOKS"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": {
+      "kind": "credit-card"
+    },
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }
