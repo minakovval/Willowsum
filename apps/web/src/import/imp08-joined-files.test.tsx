@@ -217,7 +217,9 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
       ),
     ).toBeTruthy();
     expect(table().getByText("Рахунок з 3 файлів")).toBeTruthy();
-    expect(table().getByText(/^Мостобанк · Залишок із виписки, на/)).toBeTruthy();
+    // The bank under the name; where the balance comes from, under its field.
+    expect(table().getByText("Мостобанк")).toBeTruthy();
+    expect(table().getByText(/^Залишок із виписки, на/).className).toBe("ws-field-hint");
     expect(screen.queryByText(/synthetic-export/)).toBeNull();
     expect(screen.getByText(/Рахунків у файлах: 1\./)).toBeTruthy();
     expect(screen.getByText("Буде створено рахунків: 1")).toBeTruthy();
@@ -247,8 +249,9 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     const named = server({ group: "proven", suggestedName: "Мостобанк ··0000 UAH" });
     await open(named);
     expect(table().getByText("Мостобанк ··0000 UAH")).toBeTruthy();
-    // The bank is in the name already: the line under it starts with the balance.
-    expect(table().getByText(/^Залишок із виписки, на/)).toBeTruthy();
+    // The bank is in the name already, so no line repeats it.
+    expect(table().queryByText("Мостобанк")).toBeNull();
+    expect(table().getByText(/^Залишок із виписки, на/).className).toBe("ws-field-hint");
     fireEvent.click(table().getByRole("button", { name: "Показати файли" }));
     expect(
       table().getByText(/synthetic-export-1\.csv · 2\sсіч\.\s2017\sр\. – 30\sгруд\.\s2019\sр\./),
@@ -267,6 +270,13 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     expect(table().queryByText(line(3))).toBeNull();
     fireEvent.click(table().getByRole("button", { name: "ще 2" }));
     expect(table().getByText(line(4))).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC56: a gap of one day is one date, not «X – X»", async () => {
+    await open(server({ group: "proven", gaps: [{ from: "2021-03-05", to: "2021-03-05" }] }));
+    const line = (await screen.findByText(/жоден файл не покриває ці дні/)).textContent ?? "";
+    expect(line).toMatch(/2021/);
+    expect(line).not.toContain("–");
   });
 
   it("IMP-08@main-flows AC55: «Розділити» gives every file its own «Створити рахунок», «Об’єднати назад» joins them again", async () => {

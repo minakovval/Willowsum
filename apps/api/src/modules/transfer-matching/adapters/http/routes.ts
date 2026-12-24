@@ -26,7 +26,13 @@ import {
   type ReportingTotals,
 } from "../../application/index.ts";
 import { confidenceOf, isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
-import { idOfProposal, linkOfProposal, openProposals } from "../open-proposals.ts";
+import {
+  idOfProposal,
+  linkOfProposal,
+  openProposals,
+  TOTAL_MAX,
+  unambiguousOfSpace,
+} from "../open-proposals.ts";
 import type {
   ChosenProposal,
   Counterpart,
@@ -317,10 +323,7 @@ export const listTransferProposalsRoute = defineRoute({
     // FR 32: «Підтвердити всі» takes every unambiguous proposal of the space, so they are counted past the list too.
     // The flags come from the same read: another candidate may be past the list's limit.
     const everything = more ? await proposalsOf(ctx, TOTAL_MAX) : opened;
-    // Past that read's own limit a competitor may be unread, so nothing is unambiguous (as FR 34: no part for the whole).
-    const unambiguous = new Set(
-      everything.more ? [] : everything.items.filter(everything.unambiguous).map(idOfProposal),
-    );
+    const unambiguous = unambiguousOfSpace(everything);
     const bare = items.map((p) =>
       capped
         ? {
@@ -961,13 +964,6 @@ export const listManualPairSidesRoute = defineRoute({
   },
 });
 
-/**
- * IMP-03 FR 34: «за всіма її елементами» — the most one read of a total takes (candidate pairs of a kind, or rows);
- * the lists stop at their own limits (500 candidate pairs, 200 rows). Years of data in different currencies can pass it:
- * then the total has no amount.
- */
-const TOTAL_MAX = 100_000;
-
 type Part = "proposals" | "one-sided" | "confirmed";
 
 /** The operations each sum of a part takes, within the caller's space; `incomplete` — a read stopped at TOTAL_MAX. */
@@ -1107,7 +1103,7 @@ export const sumPairSelectionRoute = defineRoute({
         proposals: z
           .array(
             z.strictObject({
-              pairKind: z.enum(["transfer", "refund", "hold"]),
+              pairKind: z.enum(["transfer", "exchange", "refund", "hold"]),
               inflowTransactionId: z.uuid(),
             }),
           )

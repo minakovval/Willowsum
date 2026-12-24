@@ -469,6 +469,41 @@ describe("ACC-04@poc: every session end is written with the IP address and the d
     expect((await browser.signIn(email)).json()).toEqual({ status: "signed-in" });
   });
 
+  it("ACC-04@poc FR 3: B's sign-in that fails on the journal leaves A's session in that browser alive", async () => {
+    const a = await signedIn("journal-down-a");
+    const emailB = await confirmedAccount("journal-down-b");
+    const cookie = a.browser.cookie;
+    failJournal = 1;
+    const res = await a.browser.signIn(emailB);
+    failJournal = 0;
+    expect(res.statusCode).toBe(500);
+    expect(a.browser.cookie).toBe(cookie);
+    expect((await a.browser.send("GET", "/v1/session")).json()).toMatchObject({ email: a.email });
+    expect((await journal(a.space, a.id)).map((r) => r["event"])).toEqual(["signed-in"]);
+  });
+
+  it("ACC-04@poc FR 3: B's sign-in in A's browser writes the end of A's session once, in A's space log only", async () => {
+    const a = await signedIn("switch-a", FIREFOX_LINUX, "203.0.113.60");
+    const b = await signedIn("switch-b");
+    expect((await a.browser.signIn(b.email)).json()).toEqual({ status: "signed-in" });
+    await flush();
+    const rows = await journal(a.space, a.id);
+    expect(rows.slice(1)).toEqual([
+      {
+        event: "session-ended",
+        session: rows[0]!["session"],
+        reason: "signed-out",
+        ip: "203.0.113.60",
+        device: "firefox/linux",
+        actor: "user",
+        channel: "web",
+      },
+    ]);
+    expect(await journal(b.space, a.id)).toEqual([]);
+    expect(await journal(a.space, b.id)).toEqual([]);
+    expect((await journal(b.space, b.id)).map((r) => r["event"])).toEqual(["signed-in", "signed-in"]);
+  });
+
   it("a session nobody came back to is ended by the daily task: written once, by the system, without an address", async () => {
     const { id, space } = await signedIn("swept");
     t += 13 * HOUR;
