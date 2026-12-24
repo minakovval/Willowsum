@@ -688,6 +688,11 @@ export interface FileDispositions {
   readonly group: (g: Group) => GroupAction | null;
   /** A row's own decision, else its groups' («виключити» over «перевернути знак» over «прийняти»). */
   readonly disposition: (row: number) => Disposition;
+  /**
+   * What answers one question of a row (#2392; `review` — the sign, `clarify` — the amount): the row's own decision,
+   * else «виключити» of any of its groups, else the decision of that question's group.
+   */
+  readonly answer: (row: number, question: Group) => Disposition;
   /** The row's own decision; null — none (its groups may still decide it). */
   readonly own: (row: number) => RowAction | null;
   /** The rows with an amount question (FR 7). */
@@ -726,20 +731,24 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
     at.get(`flag:${id}:card-sign`)?.kind !== "flag" &&
     at.get("flag:batch:card-sign")?.kind !== "flag";
   const amountRows = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
-  const disposition = (row: number): Disposition => {
-    const own = rowOwn(row);
-    if (own) return own;
-    const groups = [
+  const groupsOf = (row: number): GroupAction[] =>
+    [
       ...(unconfirmed.has(row) || cardFlip ? [group("review")] : []),
       ...(amountRows.has(row) ? [group("clarify")] : []),
     ].filter((g): g is GroupAction => g !== null);
+  const disposition = (row: number): Disposition => {
+    const own = rowOwn(row);
+    if (own) return own;
+    const groups = groupsOf(row);
     return groups.includes("exclude")
       ? "exclude"
       : groups.includes("flip-sign")
         ? "flip-sign"
         : (groups[0] ?? null);
   };
-  return { group, disposition, own: rowOwn, amountRows };
+  const answer = (row: number, question: Group): Disposition =>
+    rowOwn(row) ?? (groupsOf(row).includes("exclude") ? "exclude" : group(question));
+  return { group, disposition, answer, own: rowOwn, amountRows };
 }
 
 /**
@@ -855,7 +864,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       plans.push(skippedPlan(id));
       continue;
     }
-    const { group, disposition, amountRows } = dispositionsAt(f, at);
+    const { group, disposition, answer, amountRows } = dispositionsAt(f, at);
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
     const several = checks.accounts ? fileAccountPlan(f.batchId, id, checks.accounts, at) : null;
@@ -897,8 +906,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
           : c.readings.find((r) => r.decimal === decimal && readingFits(r.value, currencyOf(f)));
       if (reading) readings.push({ row: c.row, value: reading.value });
       else {
-        const d = disposition(c.row);
-        if (!closesQuestion(d)) unanswered.push(c.row);
+        if (!closesQuestion(answer(c.row, "clarify"))) unanswered.push(c.row);
       }
     }
     const order = at.get(`date-order:${id}`);
@@ -909,7 +917,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     // IMP-05@main-flows FR 6: not blocking; the engine's reading and order stand, and the history says so.
 
     // FR 5, AC4: every row of «потребує перегляду» has a decision.
-    const unreviewed = checks.signs.unconfirmed.filter((row) => disposition(row) === null);
+    const unreviewed = checks.signs.unconfirmed.filter((row) => answer(row, "review") === null);
 
     // FR 2, FR 6, FR 9: every flag but the account's is confirmed; a control-sum mismatch by its balance choice.
     const balanceDecision = at.get(`balance:${id}`);

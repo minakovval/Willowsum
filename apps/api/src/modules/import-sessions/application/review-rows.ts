@@ -185,9 +185,10 @@ export function reviewRows(
     const state: ReviewRowState =
       action === "exclude"
         ? "excluded"
-        : question && value === null && !closesQuestion(action)
+        : question && value === null && !closesQuestion(d.answer(e.row, "clarify"))
           ? "needs-clarification"
-          : (unconfirmed.has(e.row) || accountPending) && action === null
+          : (unconfirmed.has(e.row) && d.answer(e.row, "review") === null) ||
+              (accountPending && action === null)
             ? "needs-review"
             : issues.has(e.row)
               ? "error"
