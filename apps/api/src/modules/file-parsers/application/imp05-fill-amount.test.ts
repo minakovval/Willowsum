@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILL_COLUMN, fillStatement } from "./fill-amount.fixture.ts";
+import { FILL_COLUMN, fillStatement } from "../../../../test/fixtures/fill-amount.ts";
 import { parseStatement } from "./parse-statement.ts";
 import { userTableDmyBytes } from "./user-table-dmy.fixture.ts";
 
