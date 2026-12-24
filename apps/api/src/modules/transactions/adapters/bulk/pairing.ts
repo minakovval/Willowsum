@@ -105,6 +105,19 @@ export function createPairing(deps: {
       for (const id of [...ids].sort()) if (await tx.lock(householdId, id)) present.push(id);
       await insertBlocks(q, householdId, present);
     });
+  /** The confirmed and dismissed transfers of the space, or only those with this received side. */
+  const pairsOf = (householdId: string, inflowId: string | null): Promise<TransferPairState[]> =>
+    db.inHousehold(householdId, async (q) => {
+      const { rows } = await q.query<{ outflow_id: string; inflow_id: string; state: "pair" | "dismissed" }>(
+        `SELECT outflow_id::text, inflow_id::text, 'pair' AS state FROM transfers
+          WHERE household_id = $1 AND ($2::uuid IS NULL OR inflow_id = $2)
+         UNION ALL
+         SELECT outflow_id::text, inflow_id::text, 'dismissed' FROM transfer_dismissals
+          WHERE household_id = $1 AND ($2::uuid IS NULL OR inflow_id = $2)`,
+        [householdId, inflowId],
+      );
+      return rows.map((r) => ({ outflowId: r.outflow_id, inflowId: r.inflow_id, state: r.state }));
+    });
   return {
     block,
     async facts(householdId, ids) {
@@ -117,34 +130,10 @@ export function createPairing(deps: {
         return new Map(rows.map((r) => [r.id, { version: r.version, amount: r.amount, date: r.date }]));
       });
     },
-    async transferPairs(householdId) {
-      return db.inHousehold(householdId, async (q) => {
-        const { rows } = await q.query<{
-          outflow_id: string;
-          inflow_id: string;
-          state: "pair" | "dismissed";
-        }>(
-          `SELECT outflow_id::text, inflow_id::text, 'pair' AS state FROM transfers WHERE household_id = $1
-           UNION ALL
-           SELECT outflow_id::text, inflow_id::text, 'dismissed' FROM transfer_dismissals WHERE household_id = $1`,
-          [householdId],
-        );
-        return rows.map((r) => ({ outflowId: r.outflow_id, inflowId: r.inflow_id, state: r.state }));
-      });
-    },
+    transferPairs: (householdId) => pairsOf(householdId, null),
     async transferPair(householdId, outflowId, inflowId) {
-      return db.inHousehold(householdId, async (q) => {
-        const { rows } = await q.query<{ state: "pair" | "dismissed" }>(
-          `SELECT 'pair' AS state FROM transfers
-            WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3
-           UNION ALL
-           SELECT 'dismissed' FROM transfer_dismissals
-            WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3`,
-          [householdId, outflowId, inflowId],
-        );
-        const found = rows.find((r) => r.state === "pair") ?? rows[0];
-        return found ? { outflowId, inflowId, state: found.state } : null;
-      });
+      const found = (await pairsOf(householdId, inflowId)).filter((p) => p.outflowId === outflowId);
+      return found.find((p) => p.state === "pair") ?? found[0] ?? null;
     },
     async join(householdId, actorId, outflowId, inflowId) {
       try {

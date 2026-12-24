@@ -1774,4 +1774,61 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
       expect((await listed(t.space)).items[0]!.purchases).toHaveLength(2);
     },
   );
+
+  // The worker's first try of the part stops after the card's writes; its second try closes the action as «interrupted».
+  it.each([
+    ["transfer", "after its write"],
+    ["hold", "after its write"],
+    ["refund", "after its writes"],
+    ["refund", "in the middle of its list"],
+  ])(
+    "IMP-03@PoC FR 33: a background «Не пара» of an ambiguous %s card, stopped %s, is audited and undone",
+    async (kind, at) => {
+      const s = await many(50);
+      if (kind === "transfer") await add(s.space, s.savings, "11.00", "2000-01-09");
+      if (kind === "refund") {
+        for (const day of ["01", "15"])
+          await add(s.space, s.current, "-40.00", `2026-09-${day}`, "Магазин Ромашка");
+        await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
+      }
+      if (kind === "hold") {
+        await add(s.space, s.current, "-80.00", "2026-09-10", "Готель Тест", "pending");
+        for (const day of ["11", "12"])
+          await add(s.space, s.current, "-80.00", `2026-09-${day}`, "Готель Тест");
+      }
+      const { items } = await listed(s.space);
+      const card = items.find((p) => p.pairKind === kind && !p.unambiguous)!;
+      const others = items.filter((p) => p.id !== card.id && p.unambiguous).map((p) => p.id);
+      for (let i = others.length; i < 50; i++) others.push(randomUUID());
+      const started = await run(s.space, byIds(REJECT, [card.id, ...others]));
+      expect(started.status).toBe("running");
+      const older = card.purchases?.at(-1)?.transactionId;
+      const [table, on] = at.includes("middle")
+        ? ["transfer_matching.pair_dismissals", `INSERT|NEW.first_id = '${older}'`]
+        : ["bulk_actions.items", "UPDATE|NEW.outcome = 'changed'"];
+      const [event, when] = on!.split("|");
+      await db.owner.query(`CREATE SEQUENCE public.test_once;
+        GRANT USAGE ON SEQUENCE public.test_once TO PUBLIC;
+        CREATE FUNCTION public.test_crash_once() RETURNS trigger LANGUAGE plpgsql AS
+          $$ BEGIN IF nextval('public.test_once') = 1 THEN RAISE EXCEPTION 'test crash'; END IF; RETURN NEW; END $$;
+        CREATE TRIGGER test_crash_once BEFORE ${event} ON ${table} FOR EACH ROW
+          WHEN (${when}) EXECUTE FUNCTION public.test_crash_once()`);
+      try {
+        await drain(s.space);
+      } finally {
+        await db.owner.query(`DROP TRIGGER test_crash_once ON ${table};
+          DROP FUNCTION public.test_crash_once(); DROP SEQUENCE public.test_once`);
+      }
+      const left = (await listed(s.space)).items.map((p) => p.inflow.transactionId);
+      if (kind === "refund") expect(left).not.toContain(card.inflow.transactionId);
+      expect(await report(s.space, started.id)).toMatchObject({ status: "interrupted", changed: 1 });
+      const entry = JSON.stringify(await audited(s.space, "bulk-actions.action", started.id));
+      for (const id of [card.outflow.transactionId, older ?? ""]) expect(entry).toContain(id);
+      expect((await undo(s.space, started.id)).undo).toMatchObject({ restored: 1, notRestored: 0 });
+      const back = (await listed(s.space)).items.find((p) => p.id === card.id);
+      expect(back).toBeDefined();
+      expect(back!.purchases?.length).toBe(card.purchases?.length);
+    },
+    180_000,
+  );
 });

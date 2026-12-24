@@ -64,8 +64,8 @@ function cardOf(ref: string, state: State): Card {
   return { family: family as PairFamily, secondId: secondId!, firstIds: firsts!.split(","), state };
 }
 
-/** The confirmed refund and hold pairs of the space (`first_id` the purchase or the hold). */
-async function confirmedPairs(q: HouseholdQueryRunner, householdId: string) {
+/** The confirmed refund and hold pairs of the space (`first_id` the purchase or the hold), or only of one `second_id`. */
+async function confirmedPairs(q: HouseholdQueryRunner, householdId: string, secondId: string | null = null) {
   const { rows } = await q.query<{
     family: "refund" | "hold";
     first_id: string;
@@ -73,31 +73,13 @@ async function confirmedPairs(q: HouseholdQueryRunner, householdId: string) {
     since: string;
   }>(
     `SELECT 'refund' AS family, purchase_id::text AS first_id, refund_id::text AS second_id, created_at::text AS since
-       FROM refund_pairs WHERE household_id = $1
+       FROM refund_pairs WHERE household_id = $1 AND ($2::uuid IS NULL OR refund_id = $2)
      UNION ALL
-     SELECT 'hold', hold_id::text, charge_id::text, created_at::text FROM hold_pairs WHERE household_id = $1`,
-    [householdId],
+     SELECT 'hold', hold_id::text, charge_id::text, created_at::text
+       FROM hold_pairs WHERE household_id = $1 AND ($2::uuid IS NULL OR charge_id = $2)`,
+    [householdId, secondId],
   );
   return rows;
-}
-
-/** When this one refund or hold pair was confirmed; null — it is not (now). */
-async function confirmedSince(
-  q: HouseholdQueryRunner,
-  householdId: string,
-  family: "refund" | "hold",
-  firstId: string,
-  secondId: string,
-): Promise<string | null> {
-  const [table, first, second] =
-    family === "refund"
-      ? ["refund_pairs", "purchase_id", "refund_id"]
-      : ["hold_pairs", "hold_id", "charge_id"];
-  const { rows } = await q.query<{ since: string }>(
-    `SELECT created_at::text AS since FROM ${table} WHERE household_id = $1 AND ${first} = $2 AND ${second} = $3`,
-    [householdId, firstId, secondId],
-  );
-  return rows[0]?.since ?? null;
 }
 
 /**
@@ -204,8 +186,9 @@ export function createPairBulkActions(deps: {
     if (family === "transfer") return pairing.transferPair(householdId, firstId, secondId);
     return db.inHousehold(householdId, async (q) => {
       if (await isDismissed(q, householdId, family, firstId, secondId)) return { state: "dismissed" };
-      const since = await confirmedSince(q, householdId, family, firstId, secondId);
-      return since === null ? null : { state: "pair", since };
+      const pairs = await confirmedPairs(q, householdId, secondId);
+      const pair = pairs.find((p) => p.family === family && p.first_id === firstId);
+      return pair ? { state: "pair", since: pair.since } : null;
     });
   }
 
