@@ -35,10 +35,33 @@ export function actionOf(name: string): BulkAction | null {
   return BULK_ACTIONS.find((a) => ACTION_NAME[a] === name) ?? null;
 }
 
-/** IMP-03@PoC FR 33: the actions of «Пари → Односторонні»; the banner tells their progress and report. */
+/** IMP-03@PoC FR 32, FR 33: the actions of «Пари», on «Пропозиції» and on «Односторонні». */
 export const PAIR_ACTIONS = {
-  "transactions.mark-transfer": { progress: "pairs.bulk.progress.mark", report: "pairs.bulk.report.mark" },
+  "proposals.confirm": {
+    title: "pairs.bulk.title.confirm",
+    label: "pairs.confirm",
+    summary: "pairs.bulk.summary.confirm",
+    progress: "pairs.bulk.progress.confirm",
+    report: "pairs.bulk.report.confirm",
+  },
+  "proposals.not-pair": {
+    title: "pairs.bulk.title.dismiss",
+    label: "pairs.dismiss",
+    summary: "pairs.bulk.summary.dismiss",
+    progress: "pairs.bulk.progress.dismiss",
+    report: "pairs.bulk.report.dismiss",
+  },
+  "transactions.mark-transfer": {
+    title: "pairs.bulk.title.mark",
+    label: "pairs.oneWay.isTransfer",
+    summary: "pairs.bulk.summary.mark",
+    progress: "pairs.bulk.progress.mark",
+    report: "pairs.bulk.report.mark",
+  },
   "transactions.not-a-transfer": {
+    title: "pairs.bulk.title.unmark",
+    label: "pairs.oneWay.isNotTransfer",
+    summary: "pairs.bulk.summary.unmark",
     progress: "pairs.bulk.progress.unmark",
     report: "pairs.bulk.report.unmark",
   },
@@ -124,6 +147,10 @@ const ISSUE_KEY: Readonly<Record<string, MessageKey>> = {
   "transaction.pending": "bulk.issue.pending",
   "transaction.hidden": "bulk.issue.hidden",
   "transaction.zero": "bulk.issue.zero",
+  "proposal.ambiguous": "pairs.bulk.issue.ambiguous",
+  "proposal.confirmed": "pairs.bulk.issue.confirmed",
+  "proposal.rejected": "pairs.bulk.issue.rejected",
+  "proposal.refused": "pairs.bulk.issue.refused",
   audit_size: "bulk.issue.size",
 };
 export const issueText = (t: Translate, issue: string | null) =>
@@ -160,6 +187,7 @@ export function issueReasonsText(
 export type BulkFailure =
   | { readonly kind: "limit"; readonly limit: number }
   | { readonly kind: "running" }
+  | { readonly kind: "forbidden" }
   | { readonly kind: "failed"; readonly code?: string | undefined };
 export function bulkFailure(o: Exclude<Outcome<unknown>, { ok: true }>): BulkFailure {
   if (o.kind === "problem") {
@@ -168,6 +196,7 @@ export function bulkFailure(o: Exclude<Outcome<unknown>, { ok: true }>): BulkFai
       return { kind: "limit", limit: typeof limit === "number" ? limit : BULK_MAX };
     }
     if (o.problem.code === "BULK_ACTION_RUNNING") return { kind: "running" };
+    if (o.problem.code === "FORBIDDEN") return { kind: "forbidden" };
     return { kind: "failed", code: o.supportId };
   }
   return { kind: "failed" };
