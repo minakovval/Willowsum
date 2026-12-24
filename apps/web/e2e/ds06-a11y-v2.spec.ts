@@ -44,13 +44,16 @@ const BASELINE: Baseline = JSON.parse(
 const NOT_FOUND = "/no-such-page";
 /** The routes of a signed-in person, from the app's own table (a new route is checked without editing this file). */
 const SIGNED_IN: readonly string[] = [
-  "/",
-  ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
-  ...CHILDREN.map((c) => c.path),
-  SETTINGS_PATH,
-  PROFILE_PATH,
-  SPACE_SETTINGS_PATH,
-  IMPORT_WIZARD_PATH,
+  // «Ще» links to pages that live elsewhere («Імпорт», «Правила», «Налаштування»): one test per route.
+  ...new Set([
+    "/",
+    ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
+    ...CHILDREN.map((c) => c.path),
+    SETTINGS_PATH,
+    PROFILE_PATH,
+    SPACE_SETTINGS_PATH,
+    IMPORT_WIZARD_PATH,
+  ]),
 ];
 /** No session needed: the screens before sign-in, the gallery and «Сторінку не знайдено». */
 const SIGNED_OUT: readonly string[] = [

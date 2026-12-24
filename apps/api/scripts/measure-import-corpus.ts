@@ -44,6 +44,7 @@ import { fileRows } from "../src/modules/import-sessions/application/apply.ts";
 import { readsAsStatement } from "../src/modules/import-sessions/application/parse.ts";
 import type { FilePlan } from "../src/modules/import-sessions/application/review.ts";
 import { prettyJson } from "./lib/corpus/json.ts";
+import { negated, same, squash, unsigned } from "./lib/measure/compare.ts";
 
 interface TruthRow {
   readonly date: string | null;
@@ -265,18 +266,6 @@ function truths(): Truth[] {
 /** The date the engine must give: the booking date where the file prints it apart from the operation date. */
 const dateOf = (t: TruthRow): string | null => t.booked ?? t.date;
 
-const same = (a: string | null | undefined, b: string | null): boolean => {
-  if (a === null || a === undefined || b === null) return false;
-  try {
-    return new Decimal(a).equals(new Decimal(b));
-  } catch {
-    return false;
-  }
-};
-const negated = (a: string | null | undefined, b: string | null): boolean =>
-  a !== null && a !== undefined && same(a.startsWith("-") ? a.slice(1) : `-${a}`, b) && !same(a, b);
-
-const unsigned = (v: string): string => (v.startsWith("-") ? v.slice(1) : v);
 const nonZero = (v: string | null | undefined): boolean => !!v && !new Decimal(v).isZero();
 /** A fee outside the amount, as the truth says: the rows the product has to show a fee on. */
 const feeOutside = (t: TruthRow): boolean => t.feeInAmount === false && nonZero(t.fee);
@@ -465,17 +454,6 @@ async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> 
     };
     // Rows spread over more accounts than the file really holds (one, unless the truth says more) are wrong.
     const accounts = new Set(events.map((e) => e.account).filter((a) => a !== undefined));
-    // Quotes and dashes a legacy code page lacks are written as their ASCII look-alikes (corpus/encode.ts).
-    const squash = (t: string): string =>
-      t
-        .normalize("NFKC")
-        .replace(/[«»“”„]/g, '"')
-        .replace(/[‘’]/g, "'")
-        .replace(/[–—]/g, "-")
-        .replace(/№/g, "N")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
     type Event = (typeof events)[number];
     type Pair = readonly [Event | undefined, TruthRow | undefined];
     // An unread row stands for a broken row of the truth only when the field the truth can read agrees (day/month order,

@@ -42,7 +42,7 @@ export function CategoriesPage() {
   useDocumentTitle(title);
   const { state, reload } = useCategoryTree();
   return (
-    <AppLayout sectionId={null} pageId={null}>
+    <AppLayout sectionId="more" pageId="settings">
       <div className="cat-page">
         <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
           <ol>

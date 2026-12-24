@@ -311,7 +311,7 @@
 
 .pairs-selection {
   position: sticky;
-  top: var(--ws-space-2);
+  top: calc(var(--ws-shell-sticky-top) + var(--ws-space-2));
   z-index: var(--ws-layer-sticky);
 }
 
@@ -327,7 +327,7 @@
   row-gap: var(--ws-space-1);
 }
 
-/* On a phone only the start of the column is on the screen (the side navigation takes the rest): the actions stand
+/* On a phone only the start of the column is on the screen (design v1: the side navigation takes the rest): the actions stand
    there, one under another, so that no button needs a sideways scroll (owner: action buttons are always visible). */
 @media (max-width: 40rem) {
   /* A whole line for the count, also while its sum is not there yet: otherwise the actions stand beside it. */

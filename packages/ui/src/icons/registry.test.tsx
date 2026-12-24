@@ -37,8 +37,11 @@ const files = readdirSync(dir)
  * each file equals its cell of the approved DS11 snapshot is checked by `tools/req-check/test/ds-c2a-board-icons.test.mjs`:
  * a heavy job reads nothing under the design folder (`tools/pr-rules/test/ci-paths.test.mjs`).
  */
+/** DS-12@ds FR 1: the menu glyphs of the owner's canvas, drawn by the set's rules, not board DS11 cells. */
+const MENU_GLYPHS = ["person", "globe", "key", "receipt", "wallet"];
+
 const FROM_BOARD = (Object.values(ICON_GROUPS).flat() as string[]).filter(
-  (role) => !/^(insurance|investment-|mortgage)/.test(role),
+  (role) => !/^(insurance|investment-|mortgage)/.test(role) && !MENU_GLYPHS.includes(role),
 );
 
 /** The board's shield badge of the insurance kinds (DS11 cells `insurance-*`; Q-102). */
@@ -91,12 +94,12 @@ describe("icon registry by role (release ds, row B4)", () => {
     }
   });
 
-  it("DS-12@ds AC 9, FR 1: 97 roles — the 96 board glyphs (87 cells as is, 8 composed, plain «insurance») and the fallback «інше» outside the groups; no icon module imports a third-party set", () => {
+  it("DS-12@ds AC 9, FR 1: 102 roles — the 96 board glyphs (87 cells as is, 8 composed, plain «insurance»), the 5 menu glyphs and the fallback «інше» outside the groups; no icon module imports a third-party set", () => {
     expect(FROM_BOARD).toHaveLength(87);
-    expect([...FROM_BOARD, ...Object.keys(COMPOSED), "insurance", ICON_FALLBACK].sort()).toEqual([
-      ...SVG_ROLES,
-    ]);
-    expect(SVG_ROLES).toHaveLength(97);
+    expect(
+      [...FROM_BOARD, ...Object.keys(COMPOSED), "insurance", ...MENU_GLYPHS, ICON_FALLBACK].sort(),
+    ).toEqual([...SVG_ROLES]);
+    expect(SVG_ROLES).toHaveLength(102);
     for (const f of ["Icon.tsx", "registry.ts", "registry.generated.ts", "IconButton.tsx", "IconTile.tsx"]) {
       expect(readFileSync(resolve(here, f), "utf8"), f).not.toMatch(/from "lucide"|import\("lucide"\)/);
     }

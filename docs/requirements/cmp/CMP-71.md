@@ -38,7 +38,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише poc] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/brand/Mark.test.tsx
-- [лише accounts] Перевіряється: —
+- [лише accounts] Перевіряється: apps/web/src/shell.test.tsx
 - [лише ds] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/brand/Mark.test.tsx
 - [web-mobile] Перевіряється: —
 

@@ -93,9 +93,9 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
 
   it("DS-11@ds FR 12, AC6: the profile menu has no theme switch; «Вигляд» on «Профіль» has it", async () => {
     await openProfile();
-    const sidebar = screen.getByRole("navigation", { name: "Основна навігація" });
+    const header = screen.getByRole("banner");
     act(() =>
-      within(sidebar)
+      within(header)
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );
@@ -103,8 +103,18 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
     expect(
       within(menu)
         .getAllByRole("menuitem")
-        .map((i) => i.textContent),
-    ).toEqual(["Налаштування", "Вийти"]);
+        .map((i) => i.querySelector(".ws-menu-label")?.textContent),
+    ).toEqual([
+      "Профіль",
+      "Безпека",
+      "Мова",
+      "Учасники",
+      "Валюта",
+      "Доступ",
+      "Тестовий простір",
+      "Довідка і підтримка",
+      "Вийти",
+    ]);
     expect(within(menu).queryByRole("radio")).toBeNull();
     expect(within(menu).queryByText(/Тема|Світла|Темна|Як у системі/)).toBeNull();
     expect(within(appearance()).getByRole("radiogroup", { name: "Тема" })).toBeTruthy();

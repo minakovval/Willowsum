@@ -12,7 +12,7 @@ describe("CMP-33@ds, DS-12@ds: gallery icon section in design v2", () => {
     ).container;
   const codesIn = (el: Element) => [...el.querySelectorAll("code")].map((c) => c.textContent);
 
-  it("DS-12@ds AC 9, FR 4: the five board groups with 22, 12, 9, 47 and 6 glyphs, then «інше» outside them", () => {
+  it("DS-12@ds AC 9, FR 4: the five board groups with 22, 12, 9, 52 and 6 glyphs, then «інше» outside them", () => {
     const root = renderDemo();
     const groups = [...root.querySelectorAll(".gallery-icon-group")];
     expect(groups.map((g) => g.querySelector("h3")!.textContent)).toEqual([
@@ -25,7 +25,7 @@ describe("CMP-33@ds, DS-12@ds: gallery icon section in design v2", () => {
       "Страхування: п'ять видів і загальне",
     ]);
     const counts = groups.slice(0, 5).map((g) => g.querySelectorAll("li").length);
-    expect(counts).toEqual([22, 12, 9, 47, 6]);
+    expect(counts).toEqual([22, 12, 9, 52, 6]);
     expect(codesIn(groups[5]!)).toEqual(["other"]);
     for (const icon of root.querySelectorAll(".ws-icon"))
       expect(icon.getAttribute("aria-hidden")).toBe("true");

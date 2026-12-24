@@ -44,7 +44,7 @@
 - Модуль: —
 - [лише poc] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/shell/AppShell.test.tsx, packages/ui/src/shell/shell-css.test.ts
 - [лише accounts] Перевіряється: —
-- [лише ds] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/shell/AppShell.test.tsx, packages/ui/src/shell/shell-css.test.ts
+- [лише ds] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/shell/AppShell.test.tsx, packages/ui/src/shell/shell-css.test.ts, apps/web/e2e/ux09-shell-panel.spec.ts
 - [web-mobile] Перевіряється: —
 
 **Мета.** Як користувач на телефоні, планшеті чи комп'ютері, я хочу мати навігацію, зручну для ширини мого екрана, і завжди бачити, в якому розділі я перебуваю, щоб швидко переходити між головними розділами.

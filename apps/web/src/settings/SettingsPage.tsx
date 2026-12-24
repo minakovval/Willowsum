@@ -33,7 +33,7 @@ export function SettingsPage() {
   const clear = useClearData(useOpenEmptySpace());
   const locked = isClearing(clear.load);
   return (
-    <AppLayout sectionId={null} pageId={null}>
+    <AppLayout sectionId="more" pageId="settings">
       <h1>{title}</h1>
       <div className="settings-layout">
         <SettingsNav current={SETTINGS_PATH} />

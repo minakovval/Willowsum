@@ -47,6 +47,7 @@ describe("DS-01@poc FR 11: single-key shortcuts", () => {
     const rows = within(dialog).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
       "?Список скорочень",
+      "/Пошук",
       "NДодати",
       "GTПерейти до «Транзакції»",
       "GBПерейти до «Бюджет»",
@@ -184,7 +185,7 @@ describe("DS-01@poc FR 11: single-key shortcuts", () => {
   });
 
   it("DS-01@poc FR 11: the list is built from the same registry that handles the keys, in uk and en", () => {
-    expect(SHORTCUTS.map((s) => s.keys.join(" "))).toEqual(["?", "N", "G T", "G B", "G G", "G A"]);
+    expect(SHORTCUTS.map((s) => s.keys.join(" "))).toEqual(["?", "/", "N", "G T", "G B", "G G", "G A"]);
     render(
       <I18nProvider initialLocale="en">
         <ShortcutsDialog open onClose={() => undefined} />
@@ -197,6 +198,7 @@ describe("DS-01@poc FR 11: single-key shortcuts", () => {
         .map((r) => r.textContent),
     ).toEqual([
       "?Show shortcuts",
+      "/Search",
       "NAdd",
       "GTGo to “Transactions”",
       "GBGo to “Budget”",
