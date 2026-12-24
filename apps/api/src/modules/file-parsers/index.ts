@@ -133,6 +133,7 @@ export type {
   AccountMatch,
   CurrencyRecognition,
   EventFlag,
+  EventFiller,
   EventLeg,
   StatementEvent,
   StatementEvents,
@@ -166,3 +167,12 @@ export type {
   TableAnalysis,
   TableCeiling,
 } from "./domain/index.ts";
+// IMP-08@main-flows FR 7: what a column's header says about the currency of the amounts — two short header matches, no
+// file text is parsed.
+export { headerCurrencies } from "./domain/debited.ts";
+export {
+  mayHoldUnreadAmount,
+  namesAccountAmount,
+  namesOperationCurrency,
+  namesOperationSide,
+} from "./domain/analysis.ts";

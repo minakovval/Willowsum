@@ -9,9 +9,9 @@ import { byDesign, drawV1, glyphV1, strokeV1 } from "./design-v1.tsx";
  * The Willowsum icon set (DS-12@ds, CMP-33@ds): 24 px grid, round caps and joins, outline only, `currentColor`, so
  * icons follow the light and dark theme without separate files (DS-12@ds FR 2, AC 7).
  *
- * - **Glyphs.** 97 roles (DS-12@ds AC 9; owner, 2026-12-20, «Так, 97 з 'Інше'»): the 96 glyphs of the board DS11
+ * - **Glyphs.** 102 roles (DS-12@ds AC 9): 5 menu glyphs of the owner's canvas, «інше» (owner, 2026-12-20, «Так, 97 з 'Інше'») and the 96 glyphs of the board DS11
  *   «Основи» under the board's names, in its five groups (`ICON_GROUPS`: 22 sections, 12 asset types, 9 money and
- *   cover, 47 actions and views, 6 navigation and status), and `other`, the fallback outside the groups for a type
+ *   cover, 52 actions and views, 6 navigation and status), and `other`, the fallback outside the groups for a type
  *   without an icon of its own (`assetTypeIcon`, `productIcon`). No glyph comes from a third-party set at run time.
  * - **Registry** (release ds, row B4): every role is drawn from its file `svg/<role>.svg` through the generated
  *   `registry.generated.ts` (`svg(role)`). A board role's file is the board cell as is (`nodeFromBoard`, written by
@@ -128,6 +128,11 @@ export type IconName =
   | "options"
   | "columns"
   | "sign-out"
+  | "person"
+  | "globe"
+  | "key"
+  | "receipt"
+  | "wallet"
   | "other";
 
 /** A glyph's elements: a registry node, or a category glyph node (`NodeSvg`). */
@@ -307,6 +312,11 @@ const GLYPHS: Record<IconName, Glyph> = {
   options: svg("options"),
   columns: svg("columns"),
   "sign-out": svg("sign-out"),
+  person: svg("person"),
+  globe: svg("globe"),
+  key: svg("key"),
+  receipt: svg("receipt"),
+  wallet: svg("wallet"),
   // DS-12 business rule and EC 1: the generic «інше», outside the five groups (DS-12@ds AC 9, owner 2026-12-20).
   other: svg("other"),
 };
@@ -315,7 +325,7 @@ const GLYPHS: Record<IconName, Glyph> = {
 export const ICON_NAMES = Object.keys(GLYPHS) as IconName[];
 
 /**
- * DS-12@ds FR 4: the board DS11 groups, 96 glyphs (22, 12, 9, 47, 6); `other` is the fallback outside them
+ * DS-12@ds FR 4: the board DS11 groups and the 5 menu glyphs, 101 (22, 12, 9, 52, 6); `other` is the fallback outside them
  * (`ICON_FALLBACK`, DS-12@ds AC 9).
  */
 export const ICON_GROUPS = {
@@ -416,6 +426,11 @@ export const ICON_GROUPS = {
     "options",
     "columns",
     "sign-out",
+    "person",
+    "globe",
+    "key",
+    "receipt",
+    "wallet",
   ],
   /** The board's «навігація і стан» (6): L1 sections and L2 pages without a section glyph (UX-09), then the status. */
   navigation: ["money", "planning", "recurring", "afford"],

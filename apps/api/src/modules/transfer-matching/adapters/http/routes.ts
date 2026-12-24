@@ -1,25 +1,38 @@
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
+import { BULK_ITEMS_MAX } from "../../../bulk-actions/index.ts";
 import {
   confirmHold,
   confirmRefund,
+  countedOfConfirmed,
+  countedOfProposal,
   dismissHold,
   dismissRefund,
+  holdingSides,
   listConfirmedRefundAndHoldPairs,
-  listHoldProposals,
   unpairHold,
   listCounterparts,
-  listProposals,
-  listRefundProposals,
   listManualSides,
   MANUAL_SIDES_MAX,
   unpairRefund,
   PAIR_LIST_MAX,
   searchPairsAgain,
+  sumOfOperations,
+  withoutSharedOperations,
   type ConfirmedPair,
+  type CountedOperation,
   type OneSidedSide,
+  type ReportingTotals,
 } from "../../application/index.ts";
+import { confidenceOf, isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
+import {
+  idOfProposal,
+  linkOfProposal,
+  openProposals,
+  TOTAL_MAX,
+  unambiguousOfSpace,
+} from "../open-proposals.ts";
 import type {
   ChosenProposal,
   Counterpart,
@@ -29,7 +42,7 @@ import type {
 } from "../../domain/index.ts";
 import { refundTx } from "../db/refund-store.ts";
 import { holdTx } from "../db/hold-store.ts";
-import { transferMatchingServices } from "./services.ts";
+import { transferMatchingServices, type SideFacts } from "./services.ts";
 
 /**
  * «Пари · N» of the page «Транзакції» (FIN-03@PoC FR 5, FR 6, AC2, AC4; wave 2 row 16b): the proposals of transfers
@@ -49,9 +62,57 @@ const sideSchema = z.object({
   date: z.string(),
 });
 
+const pairSideSchema = sideSchema.extend({
+  /** IMP-03 FR 35: which operation this is — its counterparty (the merchant); null — none. */
+  counterparty: z.string().nullable(),
+  /** Its description as typed or imported, the bank's text of an imported row with it; null — none. */
+  description: z.string().nullable(),
+  /** Its category; null — none. */
+  categoryId: z.uuid().nullable(),
+});
+
+const evidenceSchema = z.array(
+  z.object({
+    code: z
+      .enum([
+        "exact-amount",
+        "amount-less-fee",
+        "rate-within-1",
+        "rate-within-3",
+        "same-day",
+        "days-apart",
+        "same-wallet-group",
+        "same-merchant",
+        "partial-refund",
+        "refund-30-days",
+        "refund-after-30-days",
+        "hold-amount-close",
+        "hold-amount-differs",
+        "hold-within-3-days",
+        "hold-within-10-days",
+        "hold-marker",
+      ])
+      .meta({ "x-extensible-enum": true }),
+    points: z.number().int(),
+    /** `days-apart`: the days between the sides; else null. */
+    days: z.number().int().nullable(),
+  }),
+);
+
+/** IMP-03@PoC FR 31: a purchase a refund proposal offers, with its own score, word and «чому ці операції». */
+const purchaseSchema = pairSideSchema.extend({
+  score: z.number().int().min(0).max(100),
+  confidence: z.enum(["high", "medium", "low"]),
+  evidence: evidenceSchema,
+});
+
 const proposalSchema = z.object({
-  outflow: sideSchema,
-  inflow: sideSchema,
+  /** The card for the bulk actions (IMP-03 FR 33); stable while its pair stays the same. */
+  id: z.uuid(),
+  /** «Підтвердити всі» takes it (FR 32): no other candidate within 5 points and no list of purchases. */
+  unambiguous: z.boolean(),
+  outflow: pairSideSchema,
+  inflow: pairSideSchema,
   /** Edge case 1: the earlier side's date. */
   date: z.string(),
   /**
@@ -87,39 +148,48 @@ const proposalSchema = z.object({
   /** IMP-03@PoC FR 3: high from 80, medium from 65, else low. */
   confidence: z.enum(["high", "medium", "low"]),
   /** IMP-03@PoC FR 4, FR 17: «чому ці операції» — the evidence and its points. */
-  evidence: z.array(
-    z.object({
-      code: z
-        .enum([
-          "exact-amount",
-          "amount-less-fee",
-          "rate-within-1",
-          "rate-within-3",
-          "same-day",
-          "days-apart",
-          "same-wallet-group",
-          "same-merchant",
-          "partial-refund",
-          "refund-30-days",
-          "refund-after-30-days",
-          "hold-amount-close",
-          "hold-amount-differs",
-          "hold-within-3-days",
-          "hold-within-10-days",
-          "hold-marker",
-        ])
-        .meta({ "x-extensible-enum": true }),
-      points: z.number().int(),
-      /** `days-apart`: the days between the sides; else null. */
-      days: z.number().int().nullable(),
-    }),
-  ),
+  evidence: evidenceSchema,
+  /**
+   * IMP-03@PoC FR 31: a refund that several purchases fit — all of them, `outflow` among them: the first is the suggested
+   * one (of the refund's exact amount if any, nearest before it), the rest from the nearest date to the oldest; the person
+   * chooses one. Absent: one purchase, or «Очевидна пара» is off.
+   */
+  purchases: z.array(purchaseSchema).optional(),
   /**
    * IMP-03@PoC FR 7: «неоднозначно з…» — other candidates within 5 points that share a side with this pair (the
    * transaction that would take the other side, and that pair's score), best first; empty when none.
    */
   ambiguousWith: z.array(z.object({ transactionId: z.uuid(), score: z.number().int() })),
 });
+
+type Texts = { readonly counterparty: string | null; readonly description: string | null };
+/** What a side of a pair says of its operation (IMP-03 FR 35). */
+type Facts = Texts & { readonly categoryId: string | null };
+
+/**
+ * The facts of the sides `ids`, read in one batch each whatever the number of cards. Without the port, or for a side it
+ * does not know, `own` (the texts the pair list itself read) stands and there is no category.
+ */
+async function sideFacts(
+  facts: SideFacts | null,
+  householdId: string,
+  ids: readonly string[],
+): Promise<(transactionId: string, own?: Texts) => Facts> {
+  const none: Texts = { counterparty: null, description: null };
+  const [texts, categories] =
+    facts && ids.length > 0
+      ? await Promise.all([facts.texts(householdId, ids), facts.categories(householdId, ids)])
+      : [[], new Map<string, string>()];
+  const byId = new Map(texts.map((t) => [t.transactionId, t]));
+  return (transactionId, own = none) => {
+    const found = byId.get(transactionId) ?? own;
+    return {
+      counterparty: found.counterparty,
+      description: found.description,
+      categoryId: categories.get(transactionId) ?? null,
+    };
+  };
+}
 
 const side = (s: TransferSide): z.input<typeof sideSchema> => ({
   transactionId: s.transactionId,
@@ -128,7 +198,28 @@ const side = (s: TransferSide): z.input<typeof sideSchema> => ({
   date: s.date,
 });
 
-function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typeof proposalSchema> {
+/** FR 30: the amounts of one currency are not equal — a fee, a part refunded, another amount charged. */
+function isPartial(p: ChosenProposal | RefundProposal | HoldProposal): boolean {
+  if (p.kind === "hold") return !p.hold.amount.equals(p.charge.amount);
+  if (p.kind === "refund") return !p.shortfall.isZero();
+  return (
+    p.outflow.amount.currency === p.inflow.amount.currency &&
+    !p.outflow.amount.equals(p.inflow.amount.negated())
+  );
+}
+
+type BareProposal = Omit<
+  z.input<typeof proposalSchema>,
+  "outflow" | "inflow" | "purchases" | "id" | "unambiguous"
+> & {
+  outflow: z.input<typeof sideSchema>;
+  inflow: z.input<typeof sideSchema>;
+};
+
+const evidence = (list: ChosenProposal["evidence"]) =>
+  list.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null }));
+
+function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposal {
   if (p.kind === "hold")
     return {
       outflow: side(p.hold),
@@ -145,7 +236,7 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typ
       rateBand: null,
       score: p.score,
       confidence: p.confidence,
-      evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+      evidence: evidence(p.evidence),
       ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
     };
   if (p.kind === "refund")
@@ -164,7 +255,7 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typ
       rateBand: null,
       score: p.score,
       confidence: p.confidence,
-      evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+      evidence: evidence(p.evidence),
       ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
     };
   const cross = p.kind === "cross-currency" ? p : null;
@@ -175,7 +266,8 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typ
     pairKind: p.pairKind,
     kind: p.kind,
     shortfall: null,
-    fee: p.kind === "same-currency" ? p.fee.toJSON() : null,
+    // IMP-03 FR 21: equal amounts are no fee — null, never "0".
+    fee: p.kind === "same-currency" && !p.fee.isZero() ? p.fee.toJSON() : null,
     rate: cross && { rate: cross.rate.rate.toString(), date: cross.rate.date, source: cross.rate.source },
     converted: cross?.converted.toJSON() ?? null,
     difference: cross?.difference.toJSON() ?? null,
@@ -183,9 +275,23 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typ
     rateBand: cross?.rateBand ?? null,
     score: p.score,
     confidence: p.confidence,
-    evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+    evidence: evidence(p.evidence),
     ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
   };
+}
+
+/** The open proposals of the space; `max` — the most candidate pairs of a kind to look at. */
+async function proposalsOf(ctx: Parameters<typeof transferMatchingServices>[0], max?: number) {
+  const services = transferMatchingServices(ctx);
+  const capped = services.obvious !== null && (await services.obvious.enabled(ctx.principal.householdId));
+  const opened = await openProposals(
+    services,
+    (work) => ctx.inHousehold(work),
+    ctx.principal.householdId,
+    capped,
+    max,
+  );
+  return { ...opened, capped };
 }
 
 export const listTransferProposalsRoute = defineRoute({
@@ -194,7 +300,7 @@ export const listTransferProposalsRoute = defineRoute({
   path: "/v1/transfer-proposals",
   operationId: "listTransferProposals",
   summary:
-    "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; the system never marks them itself",
+    "«Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; this read marks nothing — the search confirms the obvious ones itself (behind its flag, IMP-03 FR 8, FR 25, FR 28), and a confirmed pair is not listed here",
   access: { permission: "household.data.read", feature: FEATURE },
   response: {
     status: 200,
@@ -204,41 +310,67 @@ export const listTransferProposalsRoute = defineRoute({
       items: z.array(proposalSchema),
       /** N of «Пари · N». */
       count: z.number().int(),
+      /** What «Підтвердити всі» would confirm, in the whole space; 0 — the button is inactive (IMP-03 FR 32). */
+      unambiguousCount: z.number().int(),
       /** The search looked at its most candidate pairs; older ones come once these are decided. */
       more: z.boolean(),
     }),
   },
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = transferMatchingServices(ctx);
-    const { proposals, more } = await listProposals(deps, ctx.principal.householdId);
-    // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
-    // no side of a transfer proposal.
-    const { refunds } = transferMatchingServices(ctx);
-    const found = refunds
-      ? await ctx.inHousehold((q) => listRefundProposals(refunds, refundTx(q), ctx.principal.householdId))
-      : null;
-    const transfers = found
-      ? proposals.filter(
-          (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
-        )
-      : proposals;
-    // IMP-03@PoC FR 11: the hold pairs too; open proposals are one-to-one across the kinds (FR 12), so a hold pair that
-    // shares a transaction with a transfer or a refund proposal is left out (those kinds win).
-    const { holds } = transferMatchingServices(ctx);
-    const heldFound = holds
-      ? await ctx.inHousehold((q) => listHoldProposals(holds, holdTx(q), ctx.principal.householdId))
-      : null;
-    const others = [...transfers, ...(found?.proposals ?? [])];
-    const taken = new Set(others.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
-    const held = (heldFound?.proposals ?? []).filter(
-      (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
+    const opened = await proposalsOf(ctx);
+    const { capped, choices, items, more, links } = opened;
+    // FR 32: «Підтвердити всі» takes every unambiguous proposal of the space, so they are counted past the list too.
+    // The flags come from the same read: another candidate may be past the list's limit.
+    const everything = more ? await proposalsOf(ctx, TOTAL_MAX) : opened;
+    const unambiguous = unambiguousOfSpace(everything);
+    const bare = items.map((p) =>
+      capped
+        ? {
+            ...present(p),
+            confidence: shownConfidence(p.confidence, {
+              partial: isPartial(p),
+              ambiguous: isAmbiguousPair(linkOfProposal(p), links),
+            }),
+          }
+        : present(p),
     );
-    const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
+    const purchasesOf = (p: BareProposal) =>
+      p.pairKind === "refund" ? choices.get(p.inflow.transactionId) : undefined;
+    const facts = await sideFacts(
+      transferMatchingServices(ctx).sideFacts,
+      ctx.principal.householdId,
+      bare.flatMap((p) => [
+        p.outflow.transactionId,
+        p.inflow.transactionId,
+        ...(purchasesOf(p) ?? []).map((c) => c.outflow.transactionId),
+      ]),
+    );
     return {
-      items: items.map(present),
+      items: bare.map((p, i) => {
+        const id = idOfProposal(items[i]!);
+        const purchases = purchasesOf(p)?.map((c) => ({
+          ...side(c.outflow),
+          ...facts(c.outflow.transactionId),
+          score: c.score,
+          confidence: shownConfidence(confidenceOf(c.score), {
+            partial: !c.outflow.amount.plus(c.inflow.amount).isZero(),
+            ambiguous: true,
+          }),
+          evidence: evidence(c.evidence),
+        }));
+        return {
+          ...p,
+          id,
+          unambiguous: unambiguous.has(id),
+          outflow: { ...p.outflow, ...facts(p.outflow.transactionId) },
+          inflow: { ...p.inflow, ...facts(p.inflow.transactionId) },
+          ...(purchases ? { purchases } : {}),
+        };
+      }),
       count: items.length,
-      more: more || (found?.more ?? false) || (heldFound?.more ?? false),
+      unambiguousCount: unambiguous.size,
+      more,
     };
   },
 });
@@ -411,8 +543,10 @@ export const listConfirmedTransfersRoute = defineRoute({
            * and `feeCategoryId` are null for them.
            */
           pairKind: z.enum(["transfer", "exchange", "refund", "hold"]).meta({ "x-extensible-enum": true }),
-          outflow: listedSideSchema,
-          inflow: listedSideSchema,
+          outflow: pairSideSchema,
+          inflow: pairSideSchema,
+          /** IMP-03@PoC FR 29: the system joined the pair («Очевидна пара»). */
+          joinedBySystem: z.boolean(),
           /** Edge case 1: the earlier side's date. */
           date: z.string(),
           kind: z
@@ -447,14 +581,24 @@ export const listConfirmedTransfersRoute = defineRoute({
         PAIR_LIST_MAX,
       ),
     );
+    const facts = await sideFacts(
+      transferMatchingServices(ctx).sideFacts,
+      householdId,
+      [...items, ...more.items].flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+    );
+    const pairSide = (s: OneSidedSide | ConfirmedPair["outflow"]) => ({
+      ...side(s),
+      ...facts(s.transactionId, s),
+    });
     const transfers = items.map((p) => {
       const cross = p.outflow.amount.currency !== p.inflow.amount.currency;
       return {
         id: p.id,
         pairKind:
           cross && p.outflow.accountId === p.inflow.accountId ? ("exchange" as const) : ("transfer" as const),
-        outflow: listedSide(p.outflow),
-        inflow: listedSide(p.inflow),
+        outflow: pairSide(p.outflow),
+        inflow: pairSide(p.inflow),
+        joinedBySystem: p.joinedBySystem,
         date: p.date,
         kind: cross ? ("cross-currency" as const) : ("same-currency" as const),
         fee: !cross && p.difference ? p.difference.amount.toJSON() : null,
@@ -466,8 +610,9 @@ export const listConfirmedTransfersRoute = defineRoute({
     const added = more.items.map((p) => ({
       id: p.id,
       pairKind: p.pairKind,
-      outflow: listedSide(p.outflow),
-      inflow: listedSide(p.inflow),
+      outflow: pairSide(p.outflow),
+      inflow: pairSide(p.inflow),
+      joinedBySystem: p.joinedBySystem,
       date: p.date,
       kind: p.pairKind,
       fee: null,
@@ -485,8 +630,9 @@ export const listConfirmedTransfersRoute = defineRoute({
 /**
  * IMP-03@PoC FR 18, FR 23 (row 242) — «Шукати пари знову»: the search over every free transaction of the space runs
  * again — the proposals are found anew and the one-sided transfers that are one now get the flag (FR 14, FR 15; each
- * with its audit entry). Nothing is marked or confirmed (FR 8). A writer's action (it flags): a viewer, an advisor and a
- * scoped member — 403.
+ * with its audit entry). With its flag on, «Очевидна пара» is confirmed by the system (FR 25, FR 28, the audit's actor
+ * is the system); every other proposal waits for «Підтвердити» or «Не пара» (FR 8). A writer's action (it flags and
+ * confirms): a viewer, an advisor and a scoped member — 403.
  */
 export const searchTransferPairsRoute = defineRoute({
   module: MODULE,
@@ -494,7 +640,7 @@ export const searchTransferPairsRoute = defineRoute({
   path: "/v1/transfer-proposals/search",
   operationId: "searchTransferPairs",
   summary:
-    "«Шукати пари знову»: the pairs are searched for again over every free transaction, and the one-sided transfers flagged; nothing is confirmed (IMP-03 FR 8, FR 14, FR 23)",
+    "«Шукати пари знову»: the pairs are searched for again over every free transaction, the obvious ones confirmed by the system (behind its flag) and the one-sided transfers flagged (IMP-03 FR 8, FR 14, FR 23, FR 28)",
   access: { permission: "household.data.write", feature: FEATURE },
   response: {
     status: 200,
@@ -505,12 +651,23 @@ export const searchTransferPairsRoute = defineRoute({
       more: z.boolean(),
       /** Flagged «односторонній переказ» by this search. */
       flagged: z.number().int(),
+      /** IMP-03@PoC FR 28: the obvious pairs this search confirmed by itself; absent with its flag off. */
+      joined: z.number().int().optional(),
     }),
   },
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const { deps, oneSided } = oneSidedWiring(ctx);
-    return searchPairsAgain(deps, oneSided, ctx.principal.householdId, ctx.principal.userId);
+    const { obvious } = transferMatchingServices(ctx);
+    const searched = await searchPairsAgain(
+      deps,
+      oneSided,
+      ctx.principal.householdId,
+      ctx.principal.userId,
+      obvious,
+    );
+    const open = await proposalsOf(ctx);
+    return { ...searched, count: open.items.length, more: open.more };
   },
 });
 
@@ -553,7 +710,9 @@ export const confirmRefundPairRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const deps = refundWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
-    const result = await ctx.inHousehold((q) => confirmRefund(deps, refundTx(q), caller, body));
+    const result = await holdingSides(deps, caller.householdId, body, (held) =>
+      ctx.inHousehold((q) => confirmRefund(held, refundTx(q), caller, body)),
+    );
     if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (result.kind === "invalid")
       throw new ApiProblem("VALIDATION_FAILED", {
@@ -684,15 +843,17 @@ export const dismissRefundPairRoute = defineRoute({
     const deps = refundWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     // A refusal is thrown inside the transaction so nothing stays stored.
-    return ctx.inHousehold(async (q) => {
-      const r = await dismissRefund(deps, refundTx(q), caller, body);
-      if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
-      if (r.kind === "invalid")
-        throw new ApiProblem("VALIDATION_FAILED", {
-          errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
-        });
-      return { purchaseId: r.purchaseId, refundId: r.refundId };
-    });
+    return holdingSides(deps, caller.householdId, body, (held) =>
+      ctx.inHousehold(async (q) => {
+        const r = await dismissRefund(held, refundTx(q), caller, body);
+        if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+        if (r.kind === "invalid")
+          throw new ApiProblem("VALIDATION_FAILED", {
+            errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
+          });
+        return { purchaseId: r.purchaseId, refundId: r.refundId };
+      }),
+    );
   },
 });
 
@@ -803,6 +964,172 @@ export const listManualPairSidesRoute = defineRoute({
   },
 });
 
+type Part = "proposals" | "one-sided" | "confirmed";
+
+/** The operations each sum of a part takes, within the caller's space; `incomplete` — a read stopped at TOTAL_MAX. */
+async function countedOf(
+  ctx: Parameters<typeof transferMatchingServices>[0],
+  part: Part,
+  /** FR 34, AC50: the keys of a selection (`proposalKey`, or a one-sided transaction's id); absent — every element. */
+  only?: ReadonlySet<string>,
+): Promise<{
+  readonly sums: readonly (readonly ["all" | "out" | "in", readonly CountedOperation[]])[];
+  readonly incomplete: boolean;
+}> {
+  if (part === "proposals") {
+    const { items, more } = await proposalsOf(ctx, TOTAL_MAX);
+    const taken = only
+      ? items.filter((p) =>
+          only.has(proposalKey(p.pairKind, (p.kind === "hold" ? p.charge : p.inflow).transactionId)),
+        )
+      : items;
+    return {
+      sums: [["all", withoutSharedOperations(taken).map(countedOfProposal)]],
+      // A selection found whole is complete, however many proposals were not read.
+      incomplete: more && taken.length < (only?.size ?? Infinity),
+    };
+  }
+  const { oneSided } = oneSidedWiring(ctx);
+  const householdId = ctx.principal.householdId;
+  if (part === "one-sided") {
+    const all = await oneSided.oneSided(householdId, TOTAL_MAX);
+    const items = only ? all.items.filter((t) => only.has(t.transactionId)) : all.items;
+    return {
+      sums: [
+        ["out", items.filter((t) => t.amount.isNegative())],
+        ["in", items.filter((t) => !t.amount.isNegative())],
+      ],
+      incomplete: all.count > TOTAL_MAX && items.length < (only?.size ?? Infinity),
+    };
+  }
+  const transfers = await oneSided.confirmed(householdId, TOTAL_MAX);
+  const { refunds, holds } = transferMatchingServices(ctx);
+  const others = await ctx.inHousehold((q) =>
+    listConfirmedRefundAndHoldPairs(
+      { refunds, holds },
+      { refunds: refundTx(q), holds: holdTx(q) },
+      householdId,
+      TOTAL_MAX,
+    ),
+  );
+  return {
+    sums: [
+      [
+        "all",
+        [
+          ...transfers.items.map((p) => countedOfConfirmed({ ...p, pairKind: "transfer" })),
+          ...others.items.map(countedOfConfirmed),
+        ],
+      ],
+    ],
+    incomplete: transfers.count > TOTAL_MAX || others.count > TOTAL_MAX,
+  };
+}
+
+const summarySchema = z.object({
+  currency: z.string(),
+  directions: z.array(
+    z.object({
+      direction: z.enum(["all", "out", "in"]),
+      /** Null — no operation has a rate, or the elements are more than one read takes. */
+      amount: moneySchema.nullable(),
+      /** Some amount was converted at the rate of another date than the operation's. */
+      approximate: z.boolean(),
+      /** Operations left out of `amount`: their currency has no rate. */
+      withoutRateCount: z.number().int(),
+      /** Operations of this sum, the ones left out among them. */
+      count: z.number().int(),
+    }),
+  ),
+});
+
+async function summaryOf(totals: ReportingTotals, counted: Awaited<ReturnType<typeof countedOf>>) {
+  const directions = await Promise.all(
+    counted.sums.map(async ([direction, operations]) => ({
+      direction,
+      ...(await sumOfOperations(totals, operations, counted.incomplete)),
+    })),
+  );
+  return {
+    currency: directions[0]!.currency,
+    directions: directions.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
+      direction,
+      amount: amount?.toJSON() ?? null,
+      approximate,
+      withoutRateCount,
+      count,
+    })),
+  };
+}
+
+export const getPairSummaryRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/pair-totals",
+  operationId: "getPairSummary",
+  summary:
+    "«Загальна сума» of a part of «Пари» in the reporting currency, over all its open elements: a transfer or an exchange counts the sent amount, a refund the refunded one, a hold the charge; an operation counts once (IMP-03 FR 34)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: { query: z.object({ part: z.enum(["proposals", "one-sided", "confirmed"]) }) },
+  response: {
+    status: 200,
+    description:
+      "One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded",
+    schema: summarySchema,
+  },
+  handler: async ({ query }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const { totals } = transferMatchingServices(ctx);
+    if (totals === null) throw new ApiProblem("INTERNAL");
+    return summaryOf(totals, await countedOf(ctx, query.part));
+  },
+});
+
+/** A card of «Пропозиції»: its kind and second operation — a transfer and a refund may share that operation. */
+const proposalKey = (pairKind: string, inflowId: string) => `${pairKind}:${inflowId.toLowerCase()}`;
+
+export const sumPairSelectionRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/pair-totals/selection",
+  operationId: "sumPairSelection",
+  summary:
+    "The sum of the ticked elements of «Пропозиції» or «Односторонні» by the rules of the part's total (IMP-03 FR 34, AC50). A proposal is named by its `pairKind` and `inflow.transactionId`, a one-sided transfer by its `transactionId`; an unknown one adds nothing. Reads only",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: {
+    body: z.discriminatedUnion("part", [
+      z.strictObject({
+        part: z.literal("proposals"),
+        proposals: z
+          .array(
+            z.strictObject({
+              pairKind: z.enum(["transfer", "exchange", "refund", "hold"]),
+              inflowTransactionId: z.uuid(),
+            }),
+          )
+          .min(1)
+          .max(BULK_ITEMS_MAX),
+      }),
+      z.strictObject({
+        part: z.literal("one-sided"),
+        ids: z.array(z.uuid()).min(1).max(BULK_ITEMS_MAX),
+      }),
+    ]),
+  },
+  response: { status: 200, description: "The sums, as those of GET /v1/pair-totals", schema: summarySchema },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const { totals } = transferMatchingServices(ctx);
+    if (totals === null) throw new ApiProblem("INTERNAL");
+    const only = new Set(
+      body.part === "proposals"
+        ? body.proposals.map((p) => proposalKey(p.pairKind, p.inflowTransactionId))
+        : body.ids.map((id) => id.toLowerCase()),
+    );
+    return summaryOf(totals, await countedOf(ctx, body.part, only));
+  },
+});
+
 export const transferMatchingRoutes = [
   confirmRefundPairRoute,
   unpairRefundRoute,
@@ -814,6 +1141,8 @@ export const transferMatchingRoutes = [
   listTransferCounterpartsRoute,
   listOneSidedTransfersRoute,
   listConfirmedTransfersRoute,
+  getPairSummaryRoute,
+  sumPairSelectionRoute,
   searchTransferPairsRoute,
   listManualPairSidesRoute,
 ];

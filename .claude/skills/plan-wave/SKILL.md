@@ -1,11 +1,11 @@
 ---
 name: plan-wave
-description: Plan the next Willowsum delivery wave — take the PoC slices that tests do not cover yet (`node tools/req-check/index.mjs --coverage`) with their `*.poc.md` views, order them by dependency (modules and ARC rules first, components before screens), group them into PRs of a reviewable size, size each row in SP with P10/P50/P90, set a one-sentence wave goal, mark owner questions, and write `docs/plans/wave-N.md` in the format of `poc-wave-1.md`; also the wave's scope-change log, end-of-wave report and `wave-N` tag (release order and `release-<key>` tags: `plan-release`). Use when the lead plans the next wave (one weekly-limit week), the current wave is nearly done, or a wave ends.
+description: Plan the next Willowsum delivery wave (`docs/plans/wave-N.md`), its scope-change log, report and tag. Use when the next wave is planned or a wave ends.
 ---
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 A wave: AGENTS.md «Terms»; `wave-N`, numbered on from wave 3, independent of releases. Every release has at least one
 wave file (`plan-release`); a PR body names its row as «Рядок плану: wave-N.md …». A wave takes rows of the current
@@ -52,13 +52,13 @@ do not change requirements (`change-requirement`) or write code. Planning runs o
 
 ## 3. Group into PRs
 
-- One PR = one requirement ID or a small group in one module (AGENTS.md «Process», step 1), small enough for one review
+- One PR = one requirement ID or a small group (AGENTS.md «Process», step 1), small enough for one review
   round (step 5); a component with its states is one PR (`screen-from-canvas`). Split larger slices by criteria
   (backend / UI, or AC groups) into parts a), b), c).
 - Mark **Ч** a PR that touches auth, permissions, encryption, money, schema, pipeline or infrastructure
   (`tools/pr-rules/lib/paths.mjs`); it needs a security review.
 - Independent parts go into separate sections (A, B, C …) that run as parallel branches (limits and UI rows of merged
-  server parts in parallel: `pr-pipeline` §3); two PRs that change the same files go one after the other.
+  server parts in parallel: `pr-pipeline` §1); two PRs that change the same files go one after the other.
 - **Requirements sweep before each section** (item 3 of `plan-release` §4a): a section that builds a product area
   (money, import, planning, screens) starts with a row `<X>0` — one `change-requirement` PR that removes the
   contradictions between that area's PoC slices, their cards and the canvas boards (or turns them into owner questions)
@@ -68,7 +68,7 @@ do not change requirements (`change-requirement`) or write code. Planning runs o
   (size rule: AGENTS.md step 5).
 - **Old money and data follow-ups** #493, #582, #674, #683 (they block the PoC exit): the first rows of the next wave;
   check each issue's state before the row is written.
-- **Follow-up sweep**: a row `R` only when the lead proposes it and the owner agrees (`pr-pipeline` step 9); not
+- **Follow-up sweep**: a row `R` only when the lead proposes it and the owner agrees (`pr-pipeline` step 7); not
   scheduled by count.
 - **Count**: PRs per section and in total (with the sweeps and follow-up PRs) and the number of Ч PRs; SP: §3a.
 

@@ -1,25 +1,100 @@
 import type { MessageKey } from "@willowsum/i18n";
 import type { IconName } from "@willowsum/ui";
 
-export type SectionId = "money" | "planning";
+export type SectionId = "home" | "money" | "assets" | "planning" | "more";
 
-/** An L2 page (UX-09@PoC item 2). */
+/** An L2 page (UX-09@ds FR 2). */
 export interface PageDef {
   id: string;
   sectionId: SectionId;
   path: string;
   label: MessageKey;
   icon: IconName;
+  /** A link to a page that belongs to another route («Ще → Правила» opens a tab of «Транзакції»). */
+  alias?: true;
 }
 
-/** An L1 section; its first page is the root (UX-09@PoC items 1–2). */
+/** An L1 section; its link opens `root`, or its first page (UX-09@ds FR 6). */
 export interface SectionDef {
   id: SectionId;
   path: string;
   label: MessageKey;
   icon: IconName;
   pages: readonly PageDef[];
+  root?: string;
 }
+
+/**
+ * UX-09@ds FR 22: every item of the menu whose page is not built yet, each with its own address. `sectionId` is the
+ * section whose row names it; `null` for the items of «+ Додати» and of the profile menu.
+ */
+export interface UnbuiltDef {
+  id: UnbuiltId;
+  sectionId: SectionId | null;
+  path: string;
+  title: MessageKey;
+  body: MessageKey;
+}
+
+const unbuiltDef = (
+  id: UnbuiltId,
+  sectionId: SectionId | null,
+  path: string,
+  title: MessageKey,
+): UnbuiltDef => ({
+  id,
+  sectionId,
+  path,
+  title,
+  body: `unbuilt.${id}`,
+});
+
+export type UnbuiltId =
+  | "home"
+  | "assets"
+  | "liabilities"
+  | "portfolio"
+  | "locations"
+  | "documents"
+  | "insurance"
+  | "afford"
+  | "forecast"
+  | "reports"
+  | "vault"
+  | "help"
+  | "receipt"
+  | "asset"
+  | "liability"
+  | "document"
+  | "vaultDocument"
+  | "language"
+  | "members"
+  | "access";
+
+export const UNBUILT_PAGES: readonly UnbuiltDef[] = [
+  unbuiltDef("home", "home", "/home/overview", "shell.nav.home"),
+  unbuiltDef("assets", "assets", "/assets/overview", "shell.nav.assets"),
+  unbuiltDef("liabilities", "assets", "/assets/liabilities", "shell.nav.liabilities"),
+  unbuiltDef("portfolio", "assets", "/assets/portfolio", "shell.nav.portfolio"),
+  unbuiltDef("locations", "assets", "/assets/locations", "shell.nav.locations"),
+  unbuiltDef("documents", "assets", "/assets/documents", "shell.nav.documents"),
+  unbuiltDef("insurance", "assets", "/assets/insurance", "shell.nav.insurance"),
+  unbuiltDef("afford", "planning", "/planning/afford", "shell.nav.afford"),
+  unbuiltDef("forecast", "planning", "/planning/forecast", "shell.nav.forecast"),
+  unbuiltDef("reports", "planning", "/planning/reports", "shell.nav.reports"),
+  unbuiltDef("vault", "more", "/more/vault", "shell.nav.vault"),
+  unbuiltDef("help", "more", "/more/help", "shell.nav.help"),
+  unbuiltDef("receipt", null, "/new/receipt", "shell.add.receipt"),
+  unbuiltDef("asset", null, "/new/asset", "shell.add.asset"),
+  unbuiltDef("liability", null, "/new/liability", "shell.add.liability"),
+  unbuiltDef("document", null, "/new/document", "shell.add.document"),
+  unbuiltDef("vaultDocument", null, "/new/vault-document", "shell.add.vaultDocument"),
+  unbuiltDef("language", null, "/profile/language", "shell.profile.language"),
+  unbuiltDef("members", null, "/profile/members", "shell.profile.members"),
+  unbuiltDef("access", null, "/profile/access", "shell.profile.access"),
+];
+
+export const unbuiltOf = (id: UnbuiltId): UnbuiltDef => UNBUILT_PAGES.find((p) => p.id === id)!;
 
 const page = (sectionId: SectionId, id: string, icon: IconName, label: MessageKey): PageDef => ({
   id,
@@ -29,13 +104,26 @@ const page = (sectionId: SectionId, id: string, icon: IconName, label: MessageKe
   icon,
 });
 
+const unbuiltPage = (id: UnbuiltId, icon: IconName): PageDef => {
+  const p = unbuiltOf(id);
+  return { id, sectionId: p.sectionId!, path: p.path, label: p.title, icon };
+};
+
+const linkPage = (id: string, icon: IconName, label: MessageKey, path: string, alias?: true): PageDef => ({
+  id,
+  sectionId: "more",
+  path,
+  label,
+  icon,
+  ...(alias ? { alias } : {}),
+});
+
 /**
- * UX-09@PoC, CMP-69@PoC: L1 «Гроші» (root «Транзакції») and «Планування» (root «Бюджет»). No
- * «Головна», «Активи» or «Ще». «Борги» is always visible (its page shows the empty state).
- * «Чи можу я дозволити» (BUD-04, S-142) and the bank connection screens (S-060…S-062) are PoC v2:
- * not registered here (the `shell.nav.afford` text and the `afford` icon are kept for PoC v2).
+ * UX-09@ds FR 1–2, CMP-69@ds: the sections of the header and their pages, in the order of the owner's canvas. A page
+ * not built yet is listed all the same (`UNBUILT_PAGES`).
  */
 export const SECTIONS: readonly SectionDef[] = [
+  { id: "home", path: "/home", label: "shell.nav.home", icon: "home", pages: [unbuiltPage("home", "home")] },
   {
     id: "money",
     path: "/money",
@@ -47,6 +135,20 @@ export const SECTIONS: readonly SectionDef[] = [
     ],
   },
   {
+    id: "assets",
+    path: "/assets",
+    label: "shell.nav.assets",
+    icon: "assets",
+    pages: [
+      unbuiltPage("assets", "assets"),
+      unbuiltPage("liabilities", "debts"),
+      unbuiltPage("portfolio", "investments"),
+      unbuiltPage("locations", "locations"),
+      unbuiltPage("documents", "documents"),
+      unbuiltPage("insurance", "insurance"),
+    ],
+  },
+  {
     id: "planning",
     path: "/planning",
     label: "shell.nav.planning",
@@ -55,12 +157,31 @@ export const SECTIONS: readonly SectionDef[] = [
       page("planning", "budget", "budget", "shell.nav.budget"),
       page("planning", "goals", "goals", "shell.nav.goals"),
       page("planning", "recurring", "recurring", "shell.nav.recurring"),
+      unbuiltPage("afford", "afford"),
       page("planning", "debts", "debts", "shell.nav.debts"),
+      unbuiltPage("forecast", "trend"),
+      unbuiltPage("reports", "reports"),
+    ],
+  },
+  {
+    id: "more",
+    path: "/more",
+    label: "shell.nav.more",
+    icon: "more",
+    // «Налаштування» opens the section until «Сейф» is built.
+    root: "settings",
+    pages: [
+      unbuiltPage("vault", "vault"),
+      linkPage("settings", "settings", "shell.settings", "/settings"),
+      linkPage("import", "upload", "shell.nav.import", "/money/transactions/import", true),
+      linkPage("rules", "filter", "shell.nav.rules", "/money/transactions/rules", true),
+      unbuiltPage("help", "info"),
     ],
   },
 ];
 
-export const rootOf = (section: SectionDef): PageDef => section.pages[0]!;
+export const rootOf = (section: SectionDef): PageDef =>
+  section.pages.find((p) => p.id === section.root) ?? section.pages[0]!;
 
 const findPage = (sectionId: SectionId, id: string): PageDef =>
   SECTIONS.find((s) => s.id === sectionId)!.pages.find((p) => p.id === id)!;
@@ -99,8 +220,20 @@ const IMPORT_STEP_PATH = new RegExp(
  * IMP-09@PoC FR 1 (S-172): «Виправити правила» of the step «Перевірка розпізнавання» opens `/import/<batch>/rules/<file>`;
  * a third segment is the template the editor opens with (FR 9).
  */
-export const rulesPath = (batchId: string, fileId: string, templateId?: string | null): string =>
-  `${IMPORT_WIZARD_PATH}/${batchId}/rules/${fileId}${templateId ? `/${templateId}` : ""}`;
+export const rulesPath = (
+  batchId: string,
+  fileId: string,
+  templateId?: string | null,
+  from: RulesOrigin = "files",
+): string =>
+  `${IMPORT_WIZARD_PATH}/${batchId}/rules/${fileId}${templateId ? `/${templateId}` : ""}${from === "files" ? "" : `?from=${from}`}`;
+/** The step «Правила розбору» were opened from; kept in the address, so a reload still returns there. */
+export type RulesOrigin = "files" | "review";
+/** `?from=review` of the hash; any other address was opened from «Файли» or by hand and returns there. */
+export function rulesOriginOf(hash: string): RulesOrigin {
+  const at = hash.indexOf("?");
+  return at >= 0 && new URLSearchParams(hash.slice(at + 1)).get("from") === "review" ? "review" : "files";
+}
 export const importPath = (batchId: string, step: Exclude<ImportStep, "rules"> = "files"): string =>
   step === "files" ? `${IMPORT_WIZARD_PATH}/${batchId}` : `${IMPORT_WIZARD_PATH}/${batchId}/${step}`;
 
@@ -317,6 +450,7 @@ export const NO_ACCESS_PATH = "/no-access";
 export type Route =
   | { kind: "page"; section: SectionDef; page: PageDef }
   | { kind: "child"; section: SectionDef; child: ChildDef }
+  | { kind: "unbuilt"; unbuilt: UnbuiltDef }
   | { kind: "settings" }
   | { kind: "profile" }
   | { kind: "spaceSettings" }
@@ -377,8 +511,10 @@ export function resolveRoute(path: string): Route {
     };
   const auth = AUTH_PATHS[path];
   if (auth) return { kind: "auth", screen: auth };
+  const unbuilt = UNBUILT_PAGES.find((p) => p.path === path);
+  if (unbuilt) return { kind: "unbuilt", unbuilt };
   for (const section of SECTIONS) {
-    const p = section.pages.find((x) => x.path === path);
+    const p = section.pages.find((x) => x.path === path && !x.alias);
     if (p) return { kind: "page", section, page: p };
   }
   const child =

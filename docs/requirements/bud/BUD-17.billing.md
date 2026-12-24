@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-17@family
-- Залежить від: AST-11@family, BUD-02@billing, BUD-05@billing, BUD-19@billing, FIN-01@billing, SUB-07@billing
+- Залежить від: AST-11@family, BUD-02@billing, BUD-05@billing, BUD-19@billing, FIN-01@billing, SUB-07@billing, CMP-79@ds
 - Дизайн: S-126, S-288, S-289
 - Спільні правила: П-10, П-11, П-17, П-18, П-21, NFR-01
 - Сценарії: UC-BUD-92, UC-BUD-93, UC-BUD-94, UC-BUD-95, UC-BUD-96, UC-BUD-97, UC-BUD-98, UC-BUD-21

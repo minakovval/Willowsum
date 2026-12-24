@@ -124,3 +124,22 @@ describe("IMP-06@poc: a recipe applied through the parse worker", { timeout: 30_
     expect(withZone.recipe!.changed).toEqual([]);
   });
 });
+
+describe(
+  "IMP-06@poc FR 4, IMP-05@poc FR 7: amounts with their own decimal mark (#2278)",
+  { timeout: 30_000 },
+  () => {
+    it("IMP-06@poc AC1: a recipe made of the automatic result names no one number format and gives the same amounts again", async () => {
+      const file = [
+        "Date;Description;Amount;Balance",
+        "2026-11-13;Synthetic 0;-1,234;5598.766",
+        "2026-11-14;Synthetic 1;-203,343;5395.423",
+      ];
+      const auto = await run(file);
+      const recipe = valid(recipeFromAnalysis(auto.analysis, auto.reading));
+      expect(recipe.numbers).toBeUndefined();
+      const again = await run(file, recipe);
+      expect(again.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-1.234", "-203.343"]);
+    });
+  },
+);

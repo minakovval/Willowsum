@@ -17,10 +17,10 @@ const SIGNED_OUT: Reply = { status: 200, body: { status: "signed-out" } };
 const signOuts = (calls: readonly Call[]) =>
   calls.filter((c) => c.method === "DELETE" && c.path === "/v1/session").length;
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
-const sidebar = () => screen.getByRole("navigation", { name: "Основна навігація" });
+const header = () => document.querySelector<HTMLElement>(".ws-header")!;
 
-/** The shell is re-rendered as the page loads: the sidebar is looked up anew on every try. */
-const spaceShown = (name: string) => waitFor(() => within(sidebar()).getByText(name));
+/** The shell is re-rendered as the page loads: the header is looked up anew on every try. */
+const spaceShown = (name: string) => waitFor(() => within(header()).getByText(name));
 
 /**
  * Opens the profile menu once the page is ready: the planning pages show their frame until the space is known and then
@@ -29,7 +29,7 @@ const spaceShown = (name: string) => waitFor(() => within(sidebar()).getByText(n
 async function openProfileMenu(space: string = TEST_SPACE.name) {
   await spaceShown(space);
   act(() =>
-    within(sidebar())
+    within(header())
       .getByRole("button", { name: /Меню профілю/ })
       .click(),
   );
@@ -48,13 +48,16 @@ beforeEach(() => {
 });
 
 describe("ACC-04@poc sign-out (#1123)", () => {
-  it("ACC-04@poc AC3: the profile menu has «Вийти» last, after a separator, next to «Налаштування»", async () => {
+  it("ACC-04@poc AC3: the profile menu has «Вийти» last, after a separator, after the other items of the menu", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     const menu = await openProfileMenu();
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Налаштування", "Вийти"]);
-    const last = items[1]!;
+    expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent).slice(-2)).toEqual([
+      "Довідка і підтримка",
+      "Вийти",
+    ]);
+    const last = items.at(-1)!;
     // A button, not a link: the action needs the server, a link would only change the address.
     expect(last.tagName).toBe("BUTTON");
     expect(last.closest("li")?.previousElementSibling?.getAttribute("role")).toBe("separator");
@@ -120,21 +123,22 @@ describe("ACC-04@poc sign-out (#1123)", () => {
       window.location.hash = "#/planning/budget";
     });
     await spaceShown("Інший простір");
-    expect(within(sidebar()).queryByText("Родина Коваленків")).toBeNull();
+    expect(within(header()).queryByText("Родина Коваленків")).toBeNull();
   });
 
   it("ACC-04@poc AC3: «Вийти» works from the keyboard — arrows reach it in the profile menu, Enter (a native button) presses it", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/planning/budget", client);
     await spaceShown(TEST_SPACE.name);
-    const profile = within(sidebar()).getByRole("button", { name: /Меню профілю/ });
+    const profile = within(header()).getByRole("button", { name: /Меню профілю/ });
     profile.focus();
     act(() => {
       fireEvent.keyDown(profile, { key: "ArrowDown" });
     });
     const menu = screen.getByRole("menu", { name: "Меню профілю" });
-    expect(document.activeElement?.textContent).toBe("Налаштування");
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement?.textContent).toBe("Профіль");
+    // Up from the first item wraps to the last.
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
     const item = within(menu).getByRole("menuitem", { name: "Вийти" });
     expect(document.activeElement).toBe(item);
     // A native `<button type="button">` turns Enter and Space into a click in the browser; jsdom does not.

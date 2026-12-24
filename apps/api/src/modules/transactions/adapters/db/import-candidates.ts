@@ -84,7 +84,9 @@ interface Row {
 
 /** The statement of one page (exported for the test of its plan on the index). */
 export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.bank_amount::text AS bank_amount, t.bank_currency, t.currency, COALESCE(t.bank_date, t.occurred_on)::text AS occurred_on,
-          COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
+          -- IMP-05@main-flows FR 9: a text typed by hand over a file's empty one is no bank text.
+          CASE WHEN t.source = 'imported' AND 'description' = ANY(t.manual_fields) THEN t.bank_description
+               ELSE COALESCE(t.bank_description, t.description) END AS description, t.balance_after::text AS balance_after,
           t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields, t.created_at, t.operation_key,
           (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL
              OR EXISTS (SELECT 1 FROM transactions twin

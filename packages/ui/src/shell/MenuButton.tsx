@@ -13,7 +13,15 @@ import { useTooltip } from "../tooltip/Tooltip.tsx";
 export interface MenuItem {
   id: string;
   label: string;
+  /** One line under the label (CMP-69@ds «Меню «+ Додати»»); it describes the item, it is not part of its name. */
+  subtitle?: string;
   icon: IconName;
+  /** A caption over this item and the ones after it, with a line above («Особисте · лише для вас»). */
+  group?: string;
+  /** The name whose letter stands in place of the icon (a space in the profile menu). */
+  avatar?: string;
+  /** The item is where the user is (the current space): a check mark and `aria-current`. */
+  current?: boolean;
   /** A link (the app routes on the URL hash). */
   href?: string;
   /** An action instead of a link: the menu closes and focus returns to the button. */
@@ -51,6 +59,9 @@ export function MenuButton({
   title,
   tooltip,
   note,
+  kicker,
+  menuClassName,
+  header,
   children,
 }: {
   menuLabel: string;
@@ -70,6 +81,11 @@ export function MenuButton({
    * транзакціями… не можна видалити…»). It describes the menu (`aria-describedby`); it is not an item.
    */
   note?: string | undefined;
+  /** A small caption above the items («Створити»); the menu keeps its own accessible name. */
+  kicker?: string | undefined;
+  menuClassName?: string | undefined;
+  /** Content over the items (who is signed in); it is not an item. */
+  header?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -178,15 +194,51 @@ export function MenuButton({
           role="menu"
           aria-label={menuLabel}
           aria-describedby={note ? `${id}-note` : undefined}
-          className={`ws-menu ws-menu-${placement}${align === "end" ? " ws-menu-end" : ""}`}
+          className={`ws-menu ws-menu-${placement}${align === "end" ? " ws-menu-end" : ""}${
+            menuClassName ? ` ${menuClassName}` : ""
+          }`}
           onKeyDown={onMenuKeyDown}
         >
+          {header ? (
+            <li role="none" className="ws-menu-header">
+              {header}
+            </li>
+          ) : null}
+          {kicker ? (
+            <li role="none" className="ws-menu-kicker" aria-hidden="true">
+              {kicker}
+            </li>
+          ) : null}
           {items.map((item) => {
+            const named = item.subtitle
+              ? { "aria-labelledby": `${id}-${item.id}-label`, "aria-describedby": `${id}-${item.id}-sub` }
+              : {};
             const content = (
               <>
-                <Icon name={item.icon} size={16} />
-                <span className="ws-menu-label">{item.label}</span>
-                {item.checked || item.selected ? <Icon name="check" size={16} /> : null}
+                {item.subtitle ? (
+                  <span className="ws-menu-tile">
+                    <Icon name={item.icon} size={16} />
+                  </span>
+                ) : item.avatar ? (
+                  <span className="ws-menu-avatar" aria-hidden="true">
+                    {item.avatar.charAt(0).toUpperCase()}
+                  </span>
+                ) : (
+                  <Icon name={item.icon} size={16} />
+                )}
+                {item.subtitle ? (
+                  <span className="ws-menu-text">
+                    <span id={`${id}-${item.id}-label`} className="ws-menu-label">
+                      {item.label}
+                    </span>
+                    <span id={`${id}-${item.id}-sub`} className="ws-menu-subtitle">
+                      {item.subtitle}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="ws-menu-label">{item.label}</span>
+                )}
+                {item.checked || item.selected || item.current ? <Icon name="check" size={16} /> : null}
                 {item.shortcut ? (
                   <kbd className="ws-menu-shortcut" aria-hidden="true">
                     {item.shortcut.label}
@@ -202,16 +254,24 @@ export function MenuButton({
                   : "menuitemcheckbox";
             const ariaChecked = item.selected ?? item.checked;
             const separator =
-              item.danger || item.separator ? (
+              item.danger || item.separator || item.group ? (
                 <li role="separator" className="ws-menu-separator" key={`${item.id}-separator`} />
               ) : null;
+            const group = item.group ? (
+              <li role="none" className="ws-menu-kicker" key={`${item.id}-group`}>
+                {item.group}
+              </li>
+            ) : null;
             return [
               separator,
+              group,
               <li key={item.id} role="none">
                 {item.href !== undefined ? (
                   <a
+                    {...named}
                     role={role}
                     aria-checked={ariaChecked}
+                    aria-current={item.current ? "true" : undefined}
                     className="ws-menu-item"
                     data-tone={item.danger ? "danger" : undefined}
                     href={item.href}
@@ -222,6 +282,7 @@ export function MenuButton({
                   </a>
                 ) : (
                   <button
+                    {...named}
                     type="button"
                     role={role}
                     aria-checked={ariaChecked}

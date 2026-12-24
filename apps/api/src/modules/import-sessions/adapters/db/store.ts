@@ -396,11 +396,53 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
            -- An apply still «in progress» is not an applied statement yet.
            AND NOT EXISTS (SELECT 1 FROM batch_applications a
                             WHERE a.household_id = b.household_id AND a.batch_id = b.id AND a.in_progress)
+           -- A skipped file («Пропустити») was not imported: no statement of the account to compare with.
+           AND NOT EXISTS (SELECT 1 FROM decisions d
+                            WHERE d.household_id = c.household_id AND d.batch_id = c.batch_id
+                              AND d.slot = 'file-account:' || c.batch_file_id::text || ':own'
+                              AND d.decision ->> 'action' = 'skip')
          ORDER BY c.checks -> 'bounds' ->> 'end' DESC NULLS LAST, b.last_action_at DESC, c.batch_file_id
          LIMIT 1`,
         [h, accountId, batchId],
       );
       return rows[0] ? { fileId: rows[0].batch_file_id, bounds: rows[0].bounds } : null;
+    },
+    async statementEnds(accountIds, batchId) {
+      // The filters are `previousStatement`'s; an account the apply created is on `batch_created_accounts`, not on the
+      // file's checks.
+      const { rows } = await q.query<{
+        account_id: string;
+        end: string | null;
+        closing: string | null;
+        currency: string | null;
+      }>(
+        `SELECT DISTINCT ON (x.account_id) x.account_id, x.bounds ->> 'end' AS "end",
+                x.bounds ->> 'closing' AS closing, x.currency
+           FROM (SELECT COALESCE(n.account_id, (o.decision ->> 'accountId')::uuid, c.account_id) AS account_id, c.checks -> 'bounds' AS bounds,
+                        COALESCE(c.checks -> 'bounds' ->> 'currency', c.checks ->> 'currency') AS currency,
+                        b.last_action_at, c.batch_file_id
+                   FROM file_checks c
+                   JOIN batches b ON b.household_id = c.household_id AND b.id = c.batch_id
+                   LEFT JOIN decisions o ON o.household_id = c.household_id AND o.batch_id = c.batch_id
+                        AND o.slot = 'file-account:' || c.batch_file_id::text || ':own'
+                   LEFT JOIN batch_created_accounts n ON n.household_id = c.household_id
+                        AND n.batch_id = c.batch_id AND n.account_key = 'own'
+                        AND n.file_id = COALESCE((o.decision ->> 'intoFile')::uuid, c.batch_file_id)
+                  WHERE c.household_id = $1 AND c.batch_id <> $3
+                    AND b.state = 'applied' AND b.deleting_at IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM batch_applications a
+                                     WHERE a.household_id = b.household_id AND a.batch_id = b.id AND a.in_progress)
+                    AND o.decision ->> 'action' IS DISTINCT FROM 'skip') x
+          WHERE x.account_id = ANY($2::uuid[])
+          ORDER BY x.account_id, x.bounds ->> 'end' DESC NULLS LAST, x.last_action_at DESC, x.batch_file_id`,
+        [h, accountIds, batchId],
+      );
+      return rows.map((r) => ({
+        accountId: r.account_id,
+        end: r.end,
+        closing: r.closing,
+        currency: r.currency,
+      }));
     },
     async decisions(batchId, page) {
       const { rows } = await q.query<{
@@ -516,6 +558,16 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
     async dropReview(batchId) {
       await q.query(`DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
       await q.query(`DELETE FROM file_checks WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
+    },
+    async dropFileReview(batchId, fileId) {
+      await q.query(
+        `DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
+        [h, batchId, fileId],
+      );
+      await q.query(
+        `DELETE FROM file_checks WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
+        [h, batchId, fileId],
+      );
     },
     async dropDecisions(batchId, fileId) {
       await q.query(

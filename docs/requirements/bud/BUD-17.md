@@ -33,11 +33,11 @@
 - [лише poc] Залежить від: BUD-02@poc, BUD-05@poc, BUD-19@poc, FIN-01@poc
 - [лише poc] Дизайн: S-126, S-289
 - [лише budget] Розширює: BUD-17@poc
-- [лише budget] Залежить від: BUD-02@budget, BUD-05@budget, BUD-19@budget, FIN-01@accounts
+- [лише budget] Залежить від: BUD-02@budget, BUD-05@budget, BUD-19@budget, FIN-01@accounts, CMP-79@ds
 - [лише family] Розширює: BUD-17@budget
-- [лише family] Залежить від: AST-11@family, BUD-02@family, BUD-05@family, BUD-19@budget, FIN-01@family
+- [лише family] Залежить від: AST-11@family, BUD-02@family, BUD-05@family, BUD-19@budget, FIN-01@family, CMP-79@ds
 - [billing] Розширює: BUD-17@family
-- [billing] Залежить від: AST-11@family, BUD-02@billing, BUD-05@billing, BUD-19@billing, FIN-01@billing, SUB-07@billing
+- [billing] Залежить від: AST-11@family, BUD-02@billing, BUD-05@billing, BUD-19@billing, FIN-01@billing, SUB-07@billing, CMP-79@ds
 - [budget] Дизайн: S-126, S-288, S-289
 - [poc…budget] Спільні правила: П-10, П-11, П-17, П-18, П-24, П-25, П-26
 - [лише poc] Сценарії: UC-BUD-92

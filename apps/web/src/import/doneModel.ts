@@ -48,13 +48,24 @@ export const ITEM_ORDER = ["history", "pairs", "doubtful", "balances", "uncatego
 export type ItemId = (typeof ITEM_ORDER)[number];
 export type ItemCounts = Readonly<Record<ItemId, number>>;
 
+/**
+ * «Рядки, які не імпортовано» asks nothing: the apply refuses a batch while a row with an error is neither fixed nor
+ * skipped, so on «Готово» every such row was skipped by the person. It is shown as done and is never one of those left.
+ */
+export type OpenItemId = Exclude<ItemId, "errors">;
+export const isOpenable = (id: ItemId): id is OpenItemId => id !== "errors";
+
 /** Items the import gave: with a count now, or seen with one earlier on this visit (then they are «вирішено»). */
 export function listedItems(counts: ItemCounts, seen: ReadonlySet<ItemId>): { id: ItemId; done: boolean }[] {
   return ITEM_ORDER.filter((id) => counts[id] > 0 || seen.has(id)).map((id) => ({
     id,
-    done: counts[id] === 0,
+    done: !isOpenable(id) || counts[id] === 0,
   }));
 }
 
+/** The items that still wait for the person, in the order of the list. */
+export const openItems = (counts: ItemCounts): OpenItemId[] =>
+  ITEM_ORDER.filter(isOpenable).filter((id) => counts[id] > 0);
+
 /** How many items are left (the banner on «Транзакції» shows while this is above zero). */
-export const itemsLeft = (counts: ItemCounts): number => ITEM_ORDER.filter((id) => counts[id] > 0).length;
+export const itemsLeft = (counts: ItemCounts): number => openItems(counts).length;

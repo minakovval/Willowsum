@@ -180,3 +180,23 @@ export function detectedMask(preamble: readonly (readonly string[])[]): string |
   if (cards.length > 0) return one(cards);
   return one(cells.flatMap(ibans));
 }
+
+/** A card printed whole: 16 digits in fours, or in a row. */
+const FULL_CARD = /(?<!\p{L}|\d)\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?!\p{L}|\d)/gu;
+/** More numbers than this are cut: the list is only compared between files. */
+export const DETECTED_NUMBERS_MAX = 8;
+
+/**
+ * IMP-08@main-flows FR 21: the numbers a statement prints — also where `detectedMask` names none or one of them: several
+ * cards or IBANs, a card printed whole — as `maskLast4` gives them, sorted, each once. Files which print different ones are not proven
+ * one account. Empty — the file prints no number.
+ */
+export function detectedNumbers(preamble: readonly (readonly string[])[]): readonly string[] {
+  const cells = preamble.flat();
+  const cards = [
+    ...cells.map(withoutWordX).map(compact).flatMap(maskedIn),
+    ...cells.flatMap((c) => c.normalize("NFKC").match(FULL_CARD) ?? []),
+  ];
+  const found = cards.length > 0 ? cards : cells.flatMap(ibans);
+  return [...new Set(found.map(maskLast4))].sort().slice(0, DETECTED_NUMBERS_MAX);
+}

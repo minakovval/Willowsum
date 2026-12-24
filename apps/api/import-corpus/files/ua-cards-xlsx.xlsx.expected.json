@@ -42,5 +42,17 @@
   ],
   "format": "xlsx",
   "heldOut": false,
-  "multiCurrency": false
+  "multiCurrency": false,
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": {
+      "kind": "current"
+    },
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2026-12-04"
+  }
 }

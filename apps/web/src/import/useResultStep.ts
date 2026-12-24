@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
 import { armNewPairs } from "./newPairs.ts";
-import { loadBatch, type BatchDetail } from "./api.ts";
+import { loadBatch, loadReadiness, type BatchDetail } from "./api.ts";
+import type { Refusal } from "./readiness.ts";
 import {
   applyBatch,
   loadResult,
@@ -24,17 +25,22 @@ type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 /** What the step shows. «applying» is the apply in progress; «refused» the apply that could not write rows (all or nothing). */
 export type ResultView =
   | { readonly kind: "loading" }
-  | { readonly kind: "applying" }
+  /** `sent`: the apply request is on its way — from then on it runs to its end also when the window is closed. */
+  | { readonly kind: "applying"; readonly sent?: boolean }
   /** A reviewed batch, not applied yet, opened without a click on «Застосувати»: nothing is written until the button is pressed. */
   | { readonly kind: "ready" }
   | { readonly kind: "missing" }
   | { readonly kind: "cancelled" }
   | { readonly kind: "not-parsed" }
+  /** The server does not apply the batch yet (IMP-08@main-flows FR 13); `refusals` null — the reason cannot be read. */
+  | { readonly kind: "blocked"; readonly refusals: readonly Refusal[] | null }
   | { readonly kind: "error"; readonly where: "batch" | "apply" | "result"; readonly failure: Failure }
   | {
       readonly kind: "refused";
       readonly failure: Failure;
       readonly rows: readonly RefusedRow[];
+      /** All the rows the apply could not write; `rows` names at most 20 of them. */
+      readonly refusedRows: number;
       readonly names: ReadonlyMap<string, string>;
     }
   /** IMP-18@main-flows FR 3: the apply came back with 409 `new-pair` — nothing is written; the rows wait on «Перевірка». */
@@ -86,10 +92,14 @@ async function run(
   if (finished && b.data.applying) {
     // Applied but still reported as applying: the idempotent apply (IMP-04 FR 7) settles it and returns the stored result.
     const a = await applyBatch(api, batchId);
-    if (!a.ok) return refusal(a, b.data);
+    if (!a.ok) return refusal(api, a, b.data);
   }
   if (!finished) {
-    if (!intent) return { kind: "ready" };
+    if (!intent) {
+      // Opened by address: a batch the server would refuse says why at once, with no «Застосувати».
+      const r = await loadReadiness(api, batchId);
+      return r.ok && !r.data.ready ? { kind: "blocked", refusals: r.data.refusals } : { kind: "ready" };
+    }
     setView({ kind: "applying" });
     // IMP-04@main-flows FR 4 (scenario 5): a re-imported table's «Взяти» and «Прибрати» go first; the apply then writes
     // only the new rows.
@@ -99,8 +109,9 @@ async function run(
       b.data.fileList.flatMap((f) => (f.status === "accepted" ? [f.id] : [])),
     );
     if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
+    setView({ kind: "applying", sent: true });
     const a = await applyBatch(api, batchId);
-    if (!a.ok) return refusal(a, b.data);
+    if (!a.ok) return refusal(api, a, b.data);
     already = !a.data.first;
   }
   const r = await loadResult(api, batchId);
@@ -108,7 +119,7 @@ async function run(
   return { kind: "done", result: r.data, already };
 }
 
-function refusal(o: Failed, batch: BatchDetail): ResultView {
+async function refusal(api: Api, o: Failed, batch: BatchDetail): Promise<ResultView> {
   const failure = failureOf(o);
   const p = problemOf(o);
   if (p?.code === "IMPORT_ROWS_REFUSED")
@@ -116,6 +127,7 @@ function refusal(o: Failed, batch: BatchDetail): ResultView {
       kind: "refused",
       failure,
       rows: refusedRows(p.errors),
+      refusedRows: p.refusedRows ?? p.errors?.length ?? 0,
       names: new Map(batch.fileList.map((f) => [f.id, f.fileName])),
     };
   const pairs = p?.code === "BATCH_STATE_CONFLICT" ? newPairRows(p.errors) : [];
@@ -128,6 +140,11 @@ function refusal(o: Failed, batch: BatchDetail): ResultView {
     return { kind: "new-pairs", rows: pairs, names: new Map(batch.fileList.map((f) => [f.id, f.fileName])) };
   }
   if (p?.code === "NOT_FOUND") return { kind: "missing" };
+  // The problem's text is the same for every refusal: the batch's readiness names the reason.
+  if (p?.code === "IMPORT_NOT_READY") {
+    const r = await loadReadiness(api, batch.id);
+    return { kind: "blocked", refusals: r.ok && !r.data.ready ? r.data.refusals : null };
+  }
   return { kind: "error", where: "apply", failure };
 }
 

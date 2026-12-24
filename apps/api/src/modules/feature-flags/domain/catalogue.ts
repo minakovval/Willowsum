@@ -136,6 +136,14 @@ export const FLAGS = {
     description:
       "Перекази між власними рахунками (FIN-03@PoC b, IMP-03@PoC): /v1/transactions/{id}/transfer, /not-transfer і /one-sided-transfer, пропозиції /v1/transfer-proposals, /v1/one-sided-transfers, /v1/transfer-pairs",
   },
+  "transactions.obvious-pairs": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-15",
+    requires: "transactions.transfers",
+    description:
+      "«Очевидна пара» (IMP-03@PoC FR 25–30): пошук пар сам підтверджує очевидні пари, часткова чи неоднозначна пропозиція не «висока»; вмикати разом з екраном, що показує позначку і «Роз'єднати»",
+  },
   "transactions.duplicates": {
     kind: "release",
     owner: "product-owner",

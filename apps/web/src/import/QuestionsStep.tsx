@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   formatDate,
   formatMoney,
@@ -28,14 +28,20 @@ import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
+import { blockerOf } from "./readiness.ts";
 import {
   decisionOf,
   type DateOrder,
   type Decimal,
   type Question,
   type SignAction,
+  reasonOf,
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
+import { ErrorRows } from "./errorRows.tsx";
+import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
+import { TypedRowDialog, type TypingRow } from "./TypedRowDialog.tsx";
+import type { TypedRow } from "./typedFields.ts";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -83,10 +89,40 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   // IMP-18@main-flows FR 3: the pairs the apply sent back (409 `new-pair`); their file's comparison opens at once.
   const [fresh] = useState(() => peekNewPairs(batchId));
   const [compare, setCompare] = useState<string | null>(() => fresh[0]?.fileId ?? null);
+  const leaveOut = useRef<LeaveOutHandle>(null);
+  const [leftOut, setLeftOut] = useState<ReadonlyMap<string, number>>(new Map());
+  // A file with no account of its own: only the rows that do not wait for the account's currency may be skipped.
+  const only = useMemo(
+    () =>
+      view.kind === "ready"
+        ? new Map(
+            [...view.unbound.keys()].flatMap((id) => {
+              const d = view.data.get(id);
+              return d ? [[id, new Set(d.errorRows.map((r) => r.row))] as const] : [];
+            }),
+          )
+        : new Map<string, ReadonlySet<number>>(),
+    [view],
+  );
   // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
   const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
   const [opened, setOpened] = useState(0);
   const [done, setDone] = useState<{ changed: number; added: number; removed: number } | null>(null);
+  // IMP-05@main-flows FR 7: the rows typed by hand, the row open in «Вписати» and the row just saved there.
+  const [typed, setTyped] = useState<ReadonlyMap<string, readonly TypedRow[]>>(new Map());
+  const [typing, setTyping] = useState<TypingRow | null>(null);
+  const saved = useRef<{ fileId: string; row: number; from: typeof view } | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // A row whose error is gone takes its button with it: the focus lost that way goes to the question of the rows with
+  // an error, or to the heading of the step.
+  useEffect(() => {
+    const want = saved.current;
+    if (!want || view === want.from || view.kind !== "ready") return;
+    saved.current = null;
+    if (view.data.get(want.fileId)?.errorRows.some((r) => r.row === want.row)) return;
+    if (document.activeElement !== document.body) return;
+    (document.getElementById(`errors:${want.fileId}-h`) ?? title.current)?.focus();
+  }, [view]);
 
   const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
   const head = (
@@ -141,15 +177,50 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       </div>
     );
 
+  // IMP-08@main-flows FR 13: with no file read there is nothing to check and nothing to apply.
+  if (view.compared.length === 0)
+    return (
+      <div className="imp">
+        {head}
+        <EmptyState
+          icon="upload"
+          title={t("importQ.noFiles.title")}
+          text={t("importQ.noFiles.text")}
+          primary={{ label: t("importQ.noFiles.action"), href: stepHref(batchId, "files") }}
+        />
+      </div>
+    );
+
+  const blocked = blockerOf(view.readiness.refusals);
+  const noAccounts = blocked?.blocker === "accounts";
+  // A refusal no question below answers is named above, with a way on.
+  const unasked = blocked !== null && !noAccounts && !questions.some((q) => q.blocking);
+  // The rows of the duplicate preview that stand for an operation already recorded.
+  const recordedOf = (fileId: string): ReadonlySet<number> =>
+    new Set(
+      (view.data.get(fileId)?.duplicates ?? []).filter((d) => d.transactionIds.length > 0).map((d) => d.row),
+    );
+  const typingError = typing
+    ? view.data.get(typing.fileId)?.errorRows.find((r) => r.row === typing.row)
+    : undefined;
   const nameOf = (fileId: string) => view.files.find((f) => f.fileId === fileId)?.name ?? "";
   const open1 = questions.filter((q) => q.blocking);
   const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
+  // A skipped question is answered: the heading counts what still needs the person.
+  const asking = questions.filter((q) => !(q.kind === "errors" && q.excluded));
   const errorRows = questions.reduce((n, q) => n + (q.kind === "errors" && !q.excluded ? q.rows : 0), 0);
+  const typeable = questions.some(
+    (x) =>
+      x.kind === "errors" &&
+      !x.excluded &&
+      x.errors.some((r) => !["account", "unknown"].includes(reasonOf(r))),
+  );
   const refusal = view.readiness.refusals[0];
   const reason = refusal
     ? refusal.message[locale === "uk" ? "uk" : "en"]
     : errorRows > 0
-      ? t("importQ.apply.errors")
+      ? // «Впишіть» only when a row of the question has a field that typing settles.
+        t(typeable ? "importQ.apply.errors" : "importQ.apply.errorsSkip")
       : newStep
         ? // IMP-08@main-flows AC 26: the row gained a step that has not been opened.
           t("importQ.apply.newStep")
@@ -169,7 +240,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       <Button
         label={t("importQ.openFile")}
         onClick={() => setOpen({ fileId: q.fileId, row: q.row })}
-        aria-label={t("importQ.openFile.of", { file })}
+        ariaLabel={t("importQ.openFile.of", { file })}
       />
     );
     const frame = (title: ReactNode, text: ReactNode, body: ReactNode, extra?: ReactNode) => (
@@ -179,7 +250,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         aria-labelledby={`${q.id}-h`}
         data-blocking={q.blocking || undefined}
       >
-        <h3 id={`${q.id}-h`}>{title}</h3>
+        <h3 id={`${q.id}-h`} tabIndex={-1}>
+          {title}
+        </h3>
         <p className="imp-q-text">{text}</p>
         {body}
         <div className="imp-q-foot">
@@ -329,35 +402,54 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           />,
         );
       case "errors": {
-        const ex = q.example;
+        const count = rowsText(t, locale, q.rows);
+        const one = q.reasons.length === 1 ? q.reasons[0]!.reason : null;
         return frame(
           q.excluded
-            ? t("importQ.errors.titleDone", { rows: rowsText(t, locale, q.rows) })
-            : t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
-          ex
-            ? isolating(
-                t,
-                "importQ.errors.example",
-                {
-                  row: ex.row,
-                  text:
-                    [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
-                },
-                ["text"],
-              )
-            : t("importQ.errors.text"),
-          group(
-            t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
-            q.excluded ? "skip" : null,
-            [{ value: "skip", label: t("importQ.errors.skip"), system: true }],
-            () => void step.skipErrors(q.fileId),
+            ? t("importQ.errors.titleDone", { rows: count })
+            : one && one !== "unknown"
+              ? t("importQ.errors.titleReason", { rows: count, reason: t(`importQ.errors.reason.${one}`) })
+              : t("importQ.errors.title", { rows: count }),
+          q.excluded ? t("importQ.errors.textDone") : t("importQ.errors.text"),
+          q.excluded ? null : (
+            <>
+              {q.reasons.length > 1 ? (
+                <ul className="imp-q-reasons">
+                  {q.reasons.map((r) => (
+                    <li key={r.reason}>
+                      {t("importQ.errors.reasonCount", {
+                        reason: t(`importQ.errors.reason.${r.reason}`),
+                        rows: rowsText(t, locale, r.count),
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <ErrorRows
+                key={q.fileId}
+                batchId={batchId}
+                fileId={q.fileId}
+                file={file}
+                rows={q.errors}
+                onType={(r) => setTyping({ fileId: q.fileId, row: r.row, label: r.fileRow ?? r.row })}
+              />
+            </>
           ),
-          <Button
-            key="dl"
-            label={t("importQ.errors.download", { rows: rowsText(t, locale, q.rows) })}
-            disabled
-            disabledReason={t("importQ.errors.downloadWaits")}
-          />,
+          // IMP-01@PoC FR 11: one action, so a button, not a choice. Nothing is written here: the confirmation of this
+          // file's rows opens. The error file has no button before the apply: there is none yet.
+          // In the footer, beside «Відкрити файл»: the body is a grid and would stretch a lone button over the card.
+          <>
+            {q.excluded ? null : (
+              <Button label={t("importQ.errors.skip")} onClick={() => leaveOut.current?.skip(q.fileId)} />
+            )}
+            {leftOut.get(q.fileId) ? (
+              <Button
+                variant="quiet"
+                label={t("importReview.leaveOut.undo", { rows: rowsText(t, locale, leftOut.get(q.fileId)!) })}
+                onClick={() => leaveOut.current?.restore(q.fileId)}
+              />
+            ) : null}
+          </>,
         );
       }
       case "checksum":
@@ -442,16 +534,48 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   return (
     <div className="imp" aria-busy={step.deciding || undefined}>
       {head}
-      <h2 className="imp-q-title">
-        {questions.length > 0
-          ? t("importQ.title", { questions: questionsText(t, locale, questions.length) })
-          : t("importQ.none.title")}
-      </h2>
-      <p className="imp-note">
-        {questions.length > 0
-          ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
-          : t("importQ.none.text", { rows: rowsText(t, locale, step.clear) })}
-      </p>
+      {asking.length > 0 || !blocked ? (
+        <h2 className="imp-q-title" ref={title} tabIndex={-1}>
+          {asking.length > 0
+            ? t("importQ.title", { questions: questionsText(t, locale, asking.length) })
+            : t("importQ.none.title")}
+        </h2>
+      ) : null}
+      {/* Rows of accounts not decided yet are not all checked, and of a file with no currency column none are: no count
+          of rows «without a doubt» then. */}
+      {noAccounts || step.clear === 0 || (asking.length === 0 && (questions.length > 0 || blocked)) ? null : (
+        <p className="imp-note">
+          {asking.length > 0
+            ? // «Можна застосувати й так» only when «Застосувати» below really is available.
+              t(
+                reason === null && !questions.some((q) => q.kind === "errors")
+                  ? "importQ.summary"
+                  : "importQ.summary.held",
+                {
+                  rows: rowsText(t, locale, step.clear),
+                },
+              )
+            : // «Можна застосовувати» only when «Застосувати» below really is available.
+              t(reason === null ? "importQ.none.text" : "importQ.none.read", {
+                rows: rowsText(t, locale, step.clear),
+              })}
+        </p>
+      )}
+      {noAccounts ? (
+        <Banner
+          tone="warning"
+          title={t("importBlocked.accounts.title")}
+          text={t("importBlocked.accounts.text")}
+          action={{ label: t("importBlocked.accounts.action"), href: stepHref(batchId, "accounts") }}
+        />
+      ) : null}
+      {unasked ? (
+        <Banner
+          tone="warning"
+          title={blocked.refusal.message[locale === "uk" ? "uk" : "en"]}
+          action={{ label: t("importResult.toFiles"), href: stepHref(batchId, "files") }}
+        />
+      ) : null}
       <ul className="imp-q-files" aria-label={t("importQ.files.label")}>
         {view.files.map((f) => (
           <li key={f.fileId}>
@@ -465,7 +589,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 setReparse({ fileId: f.fileId, n: opened + 1 });
               }}
             />
-            <Button label={t("importRules.open")} href={hrefFor(rulesPath(batchId, f.fileId))} />
+            <Button
+              label={t("importRules.open")}
+              href={hrefFor(rulesPath(batchId, f.fileId, null, "review"))}
+            />
           </li>
         ))}
       </ul>
@@ -512,6 +639,18 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
+      {/* IMP-01@PoC FR 11: the rows with an error of all the files left out in one confirmed action. */}
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={new Map(view.files.map((f) => [f.fileId, f.name]))}
+        round={step.round}
+        onChanged={step.refresh}
+        ref={leaveOut}
+        inCards
+        onCounted={setLeftOut}
+        onTyped={setTyped}
+        only={only}
+      />
       <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
         <div className="imp-q-list">
           {questions.map((q) => (
@@ -528,14 +667,50 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               ) : null}
             </div>
           ))}
+          {/* A typed row may leave its file with no question: the file still opens, to type the row again. */}
+          {view.files.map((f) => {
+            const first = typed.get(f.fileId)?.[0];
+            return first && !questions.some((q) => q.fileId === f.fileId) ? (
+              <p key={f.fileId} className="imp-q-text">
+                <bdi>{f.name}</bdi>{" "}
+                <Button
+                  label={t("importQ.openFile")}
+                  onClick={() => setOpen({ fileId: f.fileId, row: first.row })}
+                />
+              </p>
+            ) : null;
+          })}
         </div>
         {open ? (
           <aside className="imp-q-original" aria-label={t("importQ.original.label")}>
             <Button label={t("importQ.original.close")} onClick={() => setOpen(null)} />
-            <OriginalPane batchId={batchId} fileId={open.fileId} selected={open.row} />
+            <OriginalPane
+              batchId={batchId}
+              fileId={open.fileId}
+              selected={open.row}
+              // Columns of several accounts hold several rows of the review in one row of the file: not offered there.
+              {...(view.files.find((f) => f.fileId === open.fileId)?.wide
+                ? {}
+                : { onType: (row: number) => setTyping({ fileId: open.fileId, row, label: row }) })}
+            />
           </aside>
         ) : null}
       </div>
+      {typing ? (
+        <TypedRowDialog
+          batchId={batchId}
+          target={typing}
+          error={typingError}
+          typed={typed.get(typing.fileId)?.find((r) => r.row === typing.row)}
+          recorded={recordedOf(typing.fileId).has(typing.row)}
+          onClose={() => setTyping(null)}
+          onSaved={() => {
+            saved.current = { fileId: typing.fileId, row: typing.row, from: view };
+            setTyping(null);
+            step.refresh();
+          }}
+        />
+      ) : null}
       <WizardBar
         onBack={back}
         status={status}

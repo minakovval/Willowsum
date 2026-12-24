@@ -134,6 +134,7 @@ import {
   createImportBatchTransactions,
   createImportCandidates,
   createSheetFingerprintAccounts,
+  createAccountOperations,
   createTransactionPendingPostings,
   createTransactionMergeTransactions,
   createTransactionWalletUsage,
@@ -146,6 +147,7 @@ import {
 import {
   createCardPaymentTransfers,
   createImportBatchProposals,
+  createObviousPairs,
   createTransferMatchingServices,
   createRefundPairLookup,
   type OneSidedDeps,
@@ -475,7 +477,36 @@ const oneSidedTransfers: OneSidedDeps = {
 // IMP-03 FR 12: the transactions of confirmed refund pairs are no side of a transfer (proposals, counterparts, the mark).
 const refundPairLookup = createRefundPairLookup(databases.for("transfer-matching"));
 
+// IMP-03@PoC FR 25–30 «Очевидна пара»: the pair search confirms the obvious pairs by itself, behind its flag.
+const transferMarking = createTransferMarking(databases.for("transactions"), {
+  inRefundPair: refundPairLookup.inPair,
+  accounts: createAccountDirectory(databases.for("accounts")),
+  ledger: createLedger(databases.for("ledger")),
+  audit,
+  newId: randomUUID,
+  rates: (requests) =>
+    createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
+});
+const obviousPairs = createObviousPairs({
+  db: databases.for("transfer-matching"),
+  enabled: (householdId) => flags.isEnabled(householdId, "transactions.obvious-pairs"),
+  candidates: createTransferCandidates(databases.for("transactions")),
+  marking: transferMarking,
+  rates: (requests) =>
+    createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
+  refunds: {
+    audit,
+    sides: createTransferCandidates(databases.for("transactions")),
+    categories: createRefundCategories(
+      databases.for("categorization"),
+      createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+    ),
+  },
+  holds: { sides: createTransferCandidates(databases.for("transactions")) },
+});
+
 const cardPaymentTransfers = createCardPaymentTransfers({
+  obvious: obviousPairs,
   paired: refundPairLookup.pairedIds,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
@@ -495,15 +526,7 @@ const cardPaymentTransfers = createCardPaymentTransfers({
     return cards;
   },
   enabled: (householdId) => flags.isEnabled(householdId, "transactions.transfers"),
-  mark: (householdId, actorAccountId, outflowId, inflowId) =>
-    createTransferMarking(databases.for("transactions"), {
-      accounts: createAccountDirectory(databases.for("accounts")),
-      ledger: createLedger(databases.for("ledger")),
-      audit,
-      newId: randomUUID,
-      rates: (requests) =>
-        createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
-    }).mark(householdId, actorAccountId, outflowId, inflowId),
+  mark: transferMarking.mark,
 });
 
 // BUD-06@PoC FR 8: «Одноразова витрата» acts (leaves the averages) only while its flag is on for the space.
@@ -813,6 +836,7 @@ const server = buildServer({
             ),
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
+              obvious: obviousPairs,
               paired: refundPairLookup.pairedIds,
               oneSided: oneSidedTransfers,
               // IMP-03 FR 10 (refund part): the refund reads of transactions and the refund's category (categorization).
@@ -834,10 +858,22 @@ const server = buildServer({
                   audit,
                 }),
               },
+              // IMP-03 FR 35: which operation each side is — its texts and its category.
+              sideFacts: {
+                texts: (householdId, ids) =>
+                  createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
+                categories: (householdId, ids) =>
+                  createTransactionCategories(databases.for("categorization")).categoriesOf(householdId, ids),
+              },
               candidates: createTransferCandidates(databases.for("transactions")),
               rates: (requests) =>
                 createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(
                   requests,
+                ),
+              // IMP-03 FR 34: «Загальна сума» in the reporting currency (VAL-04), one read of the rates a sum.
+              totals: (amounts) =>
+                createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }).total(
+                  amounts,
                 ),
             }),
             // DAT-03: bulk actions of the selection panels, with the same targets and actions as the worker's.
@@ -974,6 +1010,8 @@ const server = buildServer({
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
                       accounts: createAccountDirectory(databases.for("accounts")),
                       keys: createSpaceKeys(databases.for("household"), audit, kms),
+                      // IMP-08@main-flows FR 7: the accounts a row of «Рахунки» may be offered.
+                      candidates: createAccountCandidates(databases.for("accounts")),
                       // IMP-15@main-flows FR 4: the IBAN of an account of a file with several, against the account's own
                       // and the one pinned to its saved import setting (owner decision 2026-12-18, «5. в»).
                       ibanTails: createAccountIbanTails({
@@ -994,6 +1032,8 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
+                        // IMP-08@main-flows FR 7: which accounts already hold the file's operations.
+                        operations: createAccountOperations(databases.for("transactions")),
                         // IMP-04@main-flows FR 3: a re-imported table's accounts — those its rows went to last time.
                         sheetAccounts: createSheetFingerprintAccounts(databases.for("transactions")),
                         // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
@@ -1066,6 +1106,7 @@ const server = buildServer({
                       transactions: createImportBatchTransactions(databases.for("transactions")),
                       categories: createTransactionCategories(databases.for("categorization")),
                       proposals: createImportBatchProposals({
+                        obvious: obviousPairs,
                         paired: refundPairLookup.pairedIds,
                         candidates: createTransferCandidates(databases.for("transactions")),
                         rates: (requests) =>

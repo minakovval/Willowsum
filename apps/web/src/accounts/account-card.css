@@ -250,7 +250,7 @@
 /* The account line sits right under the title (board: 8 px below it, 13 px muted), not a body gap away. */
 .abal-subtitle {
   margin: calc(var(--ws-space-2) - var(--ws-space-5)) 0 0;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* S-055a «Оновити залишок» (canvas PocMoneyAccBalance): the difference in a dashed box, the import note below. */
@@ -328,7 +328,7 @@
 
 .abal-statement {
   margin: 0;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* GRID-02@PoC FR 16: the period switch and the inactive view button beside the heading of «Баланс». */

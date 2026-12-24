@@ -12,21 +12,23 @@ const bytes = (extra: readonly string[] = []) =>
   new TextEncoder().encode("\uFEFF" + [...USER_TABLE_DMY_LINES, ...extra].join("\r\n") + "\r\n");
 // A row with no date anywhere, a row whose date is no date and whose day/month/year are empty (the column is filled in
 // more than half of the rows, so it stays the date), both with an amount of the operation.
+// On the account whose currency is told: rows with equal amounts elsewhere would tell another account's.
 const NO_DATE =
-  "TX-0041,,,,,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Cash,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
+  "TX-0041,,,,,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Ira Testbank,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
 const BAD_DATE =
-  "TX-0042,,,,sometime,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Cash,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
+  "TX-0042,,,,sometime,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Ira Testbank,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
 const parse = (extra?: readonly string[]) => parseStatement(bytes(extra), {}, { rules: {} });
 const shown = (h: string | null) => h;
 
 describe("IMP-06@main-flows FR 1: the roles of the columns as the reading gives them", () => {
-  it("IMP-06@main-flows FR 1: Day, Month and Year are named as parts of the date, the amount, the currency of the operation and the source account have their roles, «SUM in EUR» is left out", () => {
+  it("IMP-06@main-flows FR 1: Day, Month and Year are named as parts of the date, the card's amount, the operation's amount and currency and the source account have their roles, «SUM in EUR» is left out", () => {
     const cols = readingColumns(parse().analysis, shown);
     const by = (h: string) => cols.find((c) => c.header === h)!;
     expect([by("Day").part, by("Month").part, by("Year").part]).toEqual(["day", "month", "year"]);
     expect(by("Day").role).toBe("ignore");
-    expect(by("Operation amount").role).toBe("amount");
-    expect(by("Валюта операції").role).toBe("currency");
+    expect(by("Сума в валюті картки").role).toBe("amount");
+    expect(by("Operation amount").role).toBe("original-amount");
+    expect(by("Валюта операції").role).toBe("original-currency");
     expect(by("Source").role).toBe("account");
     expect(by("SUM in EUR")).toMatchObject({ role: "ignore", part: null });
     expect(cols).toHaveLength(21);

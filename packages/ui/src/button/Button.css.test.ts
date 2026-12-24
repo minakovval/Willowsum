@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  componentTypeScale,
   accentUsageViolations,
   asDesignV1,
   colors,
@@ -186,8 +187,8 @@ describe("CMP-01@poc Button styles", () => {
   it("CMP-01@poc AC8: `sm` is 32 px visible, 13/20 px text, and its hit area reaches 44 px", () => {
     const sm = rule(components, ".ws-button-sm");
     expect(px(sm["min-height"]!)).toBe(32);
-    expect(sm["font-size"]).toBe("var(--ws-text-label-size)");
-    expect(typeScale.label.size).toBe(13);
+    expect(sm["font-size"]).toBe("var(--ws-text-caption-size)");
+    expect(componentTypeScale.caption.size).toBe(13);
     expect(typeScale["body-sm"].lineHeight).toBe(20);
     expect(hitArea()).toBe(44);
     // No size rule replaces the hit area.

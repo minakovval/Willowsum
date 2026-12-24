@@ -227,7 +227,7 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
     expect(reportsSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
     // Confirmed and undone pairs of transfer-matching (#2212).
     const transferMatchingSql = readFileSync(
-      `${apiDir}/src/modules/transfer-matching/adapters/db/migrations/0005_queue.sql`,
+      `${apiDir}/src/modules/transfer-matching/adapters/db/migrations/0006_queue.sql`,
       "utf8",
     );
     expect(transferMatchingSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);

@@ -29,6 +29,21 @@ import { withManualEdit } from "./manual-fields.ts";
 
 export type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
 
+/** IMP-03@PoC FR 25–27: a transaction as the obvious-pair rule reads it. An id outside the space is absent. */
+export interface ObviousFacts {
+  readonly transactionId: string;
+  readonly accountId: string;
+  readonly amount: Money;
+  readonly date: string;
+  readonly counterparty: string | null;
+  /** The description as typed or imported with the bank's own one. */
+  readonly description: string | null;
+  /** Posted, shown, not split, not merged, in no transfer, not rolled back, not marked «Це переказ». */
+  readonly free: boolean;
+  /** A person marked it «Це не переказ», or a bulk action of «Односторонні» changed it (FR 33). */
+  readonly notTransfer: boolean;
+}
+
 /**
  * DS-03@PoC AC10 (lead decision 2026-12-04, wave-4.md): how long after «Видалити» the toast's «Відмінити» can put a
  * transaction entered by hand back. The toast with an action closes after 10 s, later while the pointer or the focus
@@ -65,6 +80,16 @@ export interface TransactionsTx {
   remove(householdId: string, id: string): Promise<void>;
   /** FIN-03 FR 7: the pair of a transfer, written before its two rows point at it. */
   insertTransfer(householdId: string, link: TransferLink): Promise<void>;
+  /** The sides of a pair as the obvious-pair rule reads them, in this transaction (after `lock`: as they are). */
+  obviousFacts(householdId: string, ids: readonly string[]): Promise<readonly ObviousFacts[]>;
+  /** IMP-03@PoC FR 29: the mark that the system joined the pair `id`; `batchId` — the import batch whose search did. */
+  markJoinedBySystem(householdId: string, id: string, batchId: string | null): Promise<void>;
+  /** IMP-03@PoC FR 26: the system never joins this pair: «Не пара» said it, or a person took it apart. */
+  isPairRefused(householdId: string, outflowId: string, inflowId: string): Promise<boolean>;
+  /** IMP-03@PoC FR 33: a bulk action of «Односторонні» changed one of `ids`: only a person joins it. */
+  isJoinBlocked(householdId: string, ids: readonly string[]): Promise<boolean>;
+  /** «Роз'єднати» of a transfer: remembered, so the system does not join the pair again (it stays a proposal). */
+  insertTransferUnpair(householdId: string, outflowId: string, inflowId: string): Promise<void>;
   /** IMP-03 FR 21: the category the budget counts the pair's fee or difference in; null — «Комісії банку». */
   setTransferFeeCategory(householdId: string, id: string, categoryId: string | null): Promise<void>;
   /** FR 9: the pair removed, once neither row points at it. */

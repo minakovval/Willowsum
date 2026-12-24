@@ -26,7 +26,7 @@ export function SpaceSettingsPage() {
   const { state, retry } = useSpace();
 
   return (
-    <AppLayout sectionId={null} pageId={null}>
+    <AppLayout sectionId="more" pageId="settings">
       <div className="space-page">
         <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
           <ol>

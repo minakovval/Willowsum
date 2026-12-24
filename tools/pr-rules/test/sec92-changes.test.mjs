@@ -66,8 +66,8 @@ test('NFR-07 (owner 2026-12-12): a PR that changes the FIN-03 details screen get
   const r = await changes({ files: f, changedFiles: 1 });
   assert.match(r.out, /\ne2e=true\napi_integration=false\ne2e_specs=e2e\/[^\n]*\be2e\/fin03e-edit-transaction\.spec\.ts\b[^\n]*\be2e\/flw41-merchants\.spec\.ts\b/);
   assert.doesNotMatch(r.out, /e2e_specs=\n/);
-  // the shell: every spec (an empty list)
-  const g = await changes({ files: [{ filename: 'apps/web/src/App.tsx', status: 'modified' }], changedFiles: 1 });
+  // the shell (sign-in session): every spec (an empty list)
+  const g = await changes({ files: [{ filename: 'apps/web/src/auth/session.ts', status: 'modified' }], changedFiles: 1 });
   assert.match(g.out, /\ne2e=true\napi_integration=false\ne2e_specs=\ndeferred=false\n$/);
 });
 

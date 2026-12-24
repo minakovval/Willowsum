@@ -367,14 +367,23 @@ describe("DS-14@poc skip links", () => {
             {
               id: "planning",
               label: "Планування",
-              pages: [{ id: "budget", label: "Бюджет", icon: "budget", href: "#/planning/budget" }],
+              href: "#/planning/budget",
+              pages: [{ id: "budget", label: "Бюджет", href: "#/planning/budget" }],
             },
           ]}
           currentSectionId="planning"
           currentPageId="budget"
           brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
-          add={{ label: "Додати", items: [] }}
-          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
+          add={{ label: "Додати", kicker: "Створити", items: [] }}
+          profile={{
+            name: null,
+            role: "власник",
+            space: "Мій простір",
+            ownerLine: "власник простору «Мій простір»",
+            menuLabel: "Меню профілю",
+            items: [],
+          }}
+          searchHref="#/money/transactions"
         >
           <h1>Сторінка</h1>
           <button type="button">Дія сторінки</button>
@@ -382,7 +391,7 @@ describe("DS-14@poc skip links", () => {
       </I18nProvider>,
     );
 
-  it("DS-14@poc FR 8, AC4: the first Tab stop is «Перейти до вмісту», then «Перейти до навігації»; activating the first puts focus on the main area, the second on the navigation", () => {
+  it("DS-14@poc FR 8, AC4 / DS-14@ds FR 8, AC4: the first Tab stop is «Перейти до вмісту», then «Перейти до навігації»; activating the first puts focus on the main area, the second on the navigation", () => {
     renderShell();
     const stops = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)];
     expect(stops.slice(0, 2).map((s) => s.textContent)).toEqual([

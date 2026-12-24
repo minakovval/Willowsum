@@ -78,8 +78,8 @@ describe("IMP-01@poc FR 11: the rows the apply writes", () => {
       { accountCurrency: null, checks: review.checks },
     );
     expect(out.issues).toEqual([
-      { row: 1, issue: "unreadable" },
-      { row: 2, issue: "unreadable" },
+      { row: 1, issue: "unreadable", detail: "no-date" },
+      { row: 2, issue: "unreadable", detail: "no-amount" },
       { row: 3, issue: "currency" },
       { row: 4, issue: "fee" },
     ]);

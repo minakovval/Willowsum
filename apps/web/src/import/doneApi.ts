@@ -12,6 +12,7 @@ export type CreatedAccounts = Json<operations["listImportCreatedAccounts"]>["acc
 export type CreatedCategories = Json<operations["listImportCreatedCategories"]>["categories"];
 export type DoubtfulProposals = Json<operations["listDuplicateProposals"]>;
 export type SpaceAccounts = Json<operations["listAccounts"]>["items"];
+export type CategoryGroups = Json<operations["listCategories"]>["groups"];
 
 export const loadCreatedAccounts = (
   api: ApiClient,
@@ -39,6 +40,10 @@ export async function loadErrorRows(api: ApiClient, batchId: string): Promise<nu
   if (files.some((f) => f.rows === null)) return null;
   return files.reduce((n, f) => n + (f.rows ?? 0), 0);
 }
+
+/** The names of the categories and groups: `created-categories` gives ids only. */
+export const loadCategoryGroups = (api: ApiClient): Promise<Outcome<Json<operations["listCategories"]>>> =>
+  outcome(api.GET("/v1/categories"));
 
 export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operations["listAccounts"]>>> =>
   outcome(api.GET("/v1/accounts", { params: { query: { limit: 100 } } }));

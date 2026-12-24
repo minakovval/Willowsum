@@ -85,5 +85,15 @@
       "currency": "CNY",
       "description": "快捷支付 虚构咖啡馆"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

@@ -1,29 +1,54 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Banner, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
-import type { IconName } from "@willowsum/ui";
+import {
+  Banner,
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Skeleton,
+  Stepper,
+  Progress,
+  WizardBarFrame,
+} from "@willowsum/ui";
+import type { IconName, StepperStep } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
-import { DoneSummary, downloadErrors, ITEM_TITLE_KEY, nextPath } from "./DoneSummary.tsx";
-import { ITEM_ORDER } from "./doneModel.ts";
+import { DoneSummary, ITEM_TITLE_KEY, nextPath, pairCountText } from "./DoneSummary.tsx";
+import { isOpenable, openItems, pairFigures } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
+import { blockerOf, type Blocker, type Refusal } from "./readiness.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
 
 const ISSUE = {
   unreadable: "importReview.issue.unreadable",
+  // What an unreadable row misses (the server names it instead of «unreadable»).
+  "no-date": "importReview.issue.no-date",
+  "no-amount": "importReview.issue.no-amount",
+  "no-date-amount": "importReview.issue.no-date-amount",
   currency: "importReview.issue.currency",
   "too-precise": "importReview.issue.too-precise",
   fee: "importReview.issue.fee",
   account: "importReview.issue.account",
   text: "importReview.issue.text",
 } as const satisfies Record<string, MessageKey>;
+
+/** The text of each reason the server does not apply the batch; `accounts` is settled on «Рахунки», the rest on «Перевірка». */
+const BLOCKED_TEXT = {
+  accounts: "importBlocked.accounts.result",
+  account: "importBlocked.account.result",
+  totals: "importBlocked.totals.result",
+  rows: "importBlocked.rows.result",
+} as const satisfies Record<Blocker, MessageKey>;
 
 /** A refusal that a second try of the same apply does not change: the batch itself has to change first. */
 const DEFINITIVE = new Set([
@@ -32,6 +57,13 @@ const DEFINITIVE = new Set([
   "IMPORT_APPLY_UNSUPPORTED",
   "ACCOUNT_CLOSED",
 ]);
+
+/**
+ * CMP-14@main-flows «Поведінка»: during the write and after it the earlier steps are shown passed and are not pressed. The server has
+ * written the batch, so this does not wait for the row's own reads: a readiness asked during the apply answers 409.
+ */
+const passed = (s: StepperStep): StepperStep =>
+  s.state === "current" || s.notNeeded ? s : { label: s.label, state: "done", locked: true };
 
 /**
  * IMP-08@PoC c) (wave 2, row 138): S-174 «Результат» — canvas PocMoneyImport3 and its «Тексти» board PocMoneyImport3Texts.
@@ -45,16 +77,15 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const step = useResultStep(batchId);
   const { view } = step;
 
+  const { row, steps } = useWizardRow(t, batchId, "result");
   const head = (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "done" },
-        { label: t("import.step.result"), state: "current" },
-      ]}
+      size="page"
+      steps={view.kind === "done" || view.kind === "applying" ? steps.map(passed) : steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        window.location.assign(hrefFor(importPath(batchId, i === 0 ? "files" : "review")));
+        const r = row[i];
+        if (r && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
@@ -70,7 +101,6 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "loading":
       return shell(
         <>
-          {title(t("importResult.title"))}
           <p role="status" className="imp-intro">
             {t("importResult.loading")}
           </p>
@@ -82,10 +112,16 @@ export function ResultStep({ batchId }: { batchId: string }) {
       return shell(
         <>
           {title(t("importResult.applying.title"))}
+          {/* The server gives no number of rows to write and no progress: an empty track that claims no share. */}
+          <Progress
+            label={t("importResult.applying.progress")}
+            text={t("importResult.applying.progress")}
+            state="counting"
+            layout="stacked"
+          />
           <p role="status" className="imp-intro">
-            {t("importResult.applying.text")}
+            {view.sent ? t("importResult.applying.mayClose") : ""}
           </p>
-          <Skeleton variant="row" lines={4} />
         </>,
         true,
       );
@@ -94,11 +130,12 @@ export function ResultStep({ batchId }: { batchId: string }) {
         <>
           {title(t("importResult.ready.title"))}
           <p className="imp-intro">{t("importResult.ready.text")}</p>
-          <footer className="imp-footer">
+          <WizardBarFrame>
             <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
-            <span className="imp-spacer" />
-            <Button label={t("importReview.apply")} variant="primary" onClick={step.apply} />
-          </footer>
+            <div className="ws-wizard-bar-actions">
+              <Button label={t("importReview.apply")} variant="primary" onClick={step.apply} />
+            </div>
+          </WizardBarFrame>
         </>,
       );
     case "missing":
@@ -131,23 +168,20 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "error":
       return shell(
         <>
-          {title(t("importResult.title"))}
+          {view.where === "result" ? title(t("importResult.title")) : null}
           <ErrorState text={errorText(t, view)} code={codeOf(view.failure)} onRetry={step.retry} />
           {view.where === "apply" && !DEFINITIVE.has(view.failure.code ?? "") ? (
             <p className="imp-intro">{t("importResult.error.safe")}</p>
           ) : null}
-          {view.where === "apply" && view.failure.code === "IMPORT_NOT_READY" ? (
-            <div className="imp-footer">
-              <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
-            </div>
-          ) : null}
           {view.where === "apply" && view.failure.code === "ACCOUNT_CLOSED" ? (
-            <div className="imp-footer">
+            <WizardBarFrame>
               <Button label={t("importResult.toFiles")} href={hrefFor(importPath(batchId))} />
-            </div>
+            </WizardBarFrame>
           ) : null}
         </>,
       );
+    case "blocked":
+      return shell(<Blocked batchId={batchId} refusals={view.refusals} />);
     case "refused":
       return shell(<Refused batchId={batchId} view={view} onRetry={step.retry} />);
     case "new-pairs":
@@ -175,12 +209,37 @@ function errorText(t: Translate, v: Extract<ResultView, { kind: "error" }>): str
   if (v.where === "batch") return t("import.error.batch");
   if (v.where === "result") return t("importResult.error.result");
   if (v.failure.network) return t("importResult.error.applyNetwork");
-  if (c === "IMPORT_NOT_READY") return t("importResult.notReady");
   if (c === "IMPORT_PLAN_TOO_LARGE") return t("importResult.tooLarge");
   if (c === "IMPORT_APPLY_UNSUPPORTED") return t("importResult.unsupported");
   if (c === "ACCOUNT_CLOSED") return t("importResult.accountClosed");
   if (c === "BATCH_STATE_CONFLICT") return t("importResult.conflict");
   return t("importResult.error.apply");
+}
+
+// ——— The server does not apply the batch yet (IMP-08@main-flows FR 13): the reason and the one way to settle it ———
+
+function Blocked({ batchId, refusals }: { batchId: string; refusals: readonly Refusal[] | null }) {
+  const { t, locale } = useI18n();
+  const found = refusals ? blockerOf(refusals) : null;
+  const accounts = found?.blocker === "accounts";
+  return (
+    <EmptyState
+      icon="documents"
+      title={
+        !found
+          ? t("importBlocked.unknown.title")
+          : accounts
+            ? t("importBlocked.accounts.title")
+            : found.refusal.message[locale === "uk" ? "uk" : "en"]
+      }
+      text={t(found ? BLOCKED_TEXT[found.blocker] : "importBlocked.unknown.text")}
+      primary={
+        accounts
+          ? { label: t("importBlocked.accounts.action"), href: stepHref(batchId, "accounts") }
+          : { label: t("importResult.toReview"), href: stepHref(batchId, "review") }
+      }
+    />
+  );
 }
 
 // ——— A refused apply: all rows or none (IMP-05 FR 11), the rows with the API's issue codes ———
@@ -196,19 +255,31 @@ function Refused({
 }) {
   const { t, locale } = useI18n();
   const [shown, setShown] = useState(PAGE);
-  const total = view.rows.length;
+  // IMP-01 FR 11: the refusal names at most 20 rows; the heading counts all of them.
+  const total = view.refusedRows;
+  const listed = view.rows.length;
   const code = codeOf(view.failure);
+  // Once the rows are skipped, the list and the call to skip them are no longer true.
+  const [skipped, setSkipped] = useState(false);
   return (
     <>
       <h2 className="imp-review-title">{t("importResult.refused.title")}</h2>
-      <p className="imp-banner imp-banner-error" role="alert">
-        <Icon name="warning" size={16} />
-        <span>
-          {t("importResult.refused.text")}
-          {code ? ` ${t("import.refused.code", { code })}` : ""}
-        </span>
-      </p>
-      {total > 0 ? (
+      {skipped ? null : (
+        <p className="imp-banner imp-banner-error" role="alert">
+          <Icon name="warning" size={16} />
+          <span>
+            {t("importResult.refused.text")}
+            {code ? ` ${t("import.refused.code", { code })}` : ""}
+          </span>
+        </p>
+      )}
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={view.names}
+        round={0}
+        onDone={(action) => setSkipped(action === "exclude")}
+      />
+      {total > 0 && !skipped ? (
         <section className="imp-list">
           <h3 className="imp-result-heading">
             {t("importResult.refused.list", { count: formatNumber(locale, String(total)) })}
@@ -222,22 +293,25 @@ function Refused({
           </ul>
           <div className="imp-result-more">
             <p className="imp-summary">
-              {t("importReview.shown", {
-                shown: formatNumber(locale, String(Math.min(shown, total))),
-                total: formatNumber(locale, String(total)),
-              })}
+              {total > listed
+                ? t("importResult.refused.first", { shown: formatNumber(locale, String(listed)) })
+                : t("importReview.shown", {
+                    shown: formatNumber(locale, String(Math.min(shown, listed))),
+                    total: formatNumber(locale, String(listed)),
+                  })}
             </p>
-            {shown < total ? (
+            {shown < listed ? (
               <Button label={t("importReview.more")} onClick={() => setShown((n) => n + PAGE)} />
             ) : null}
           </div>
         </section>
       ) : null}
-      <footer className="imp-footer">
+      <WizardBarFrame>
         <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
-        <span className="imp-spacer" />
-        <Button label={t("importResult.retry")} variant="primary" onClick={onRetry} />
-      </footer>
+        <div className="ws-wizard-bar-actions">
+          <Button label={t("importResult.retry")} variant="primary" onClick={onRetry} />
+        </div>
+      </WizardBarFrame>
     </>
   );
 }
@@ -289,14 +363,15 @@ function NewPairs({ batchId, view }: { batchId: string; view: Extract<ResultView
           </div>
         ) : null}
       </section>
-      <footer className="imp-footer">
-        <span className="imp-spacer" />
-        <Button
-          label={t("importResult.newPairs.decide")}
-          variant="primary"
-          href={hrefFor(importPath(batchId, "review"))}
-        />
-      </footer>
+      <WizardBarFrame>
+        <div className="ws-wizard-bar-actions">
+          <Button
+            label={t("importResult.newPairs.decide")}
+            variant="primary"
+            href={hrefFor(importPath(batchId, "review"))}
+          />
+        </div>
+      </WizardBarFrame>
     </>
   );
 }
@@ -358,14 +433,17 @@ function Done({
   const files = plural(t, locale, "importResult.files", batch.files.accepted, num(batch.files.accepted));
   const done = useDone(batchId, gone ? null : followUp);
   const errorFiles = useErrorFiles(batchId, locale, !gone);
-  const left = ITEM_ORDER.filter((id) => done.counts[id] > 0);
-  // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address.
+  const left = openItems(done.counts);
+  const morePairs = !!done.data && pairFigures(done.data.followUp, done.data.proposals).more;
+  // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address —
+  // unless it has error files (or that is not known): their buttons stay here.
   const finished =
     already &&
     !gone &&
     !done.loading &&
     done.data !== null &&
-    done.seen.size === 0 &&
+    ![...done.seen].some(isOpenable) &&
+    done.data.errorRows === 0 &&
     !followUp?.pairingFailed;
   useEffect(() => {
     if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
@@ -396,21 +474,27 @@ function Done({
       ) : (
         <>
           <DoneSummary result={result} done={done} errorFiles={errorFiles} />
-          <ul className="imp-result-tiles imp-done-extra" aria-label={t("importResult.counts.label")}>
-            {(
-              [
-                ...(tiles.replaced > 0 ? ([["importResult.tile.replaced", tiles.replaced]] as const) : []),
-                ...(tiles.skipped > 0 ? ([["importResult.tile.skipped", tiles.skipped]] as const) : []),
-                ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
-                ...(tiles.reverted > 0 ? ([["importResult.tile.reverted", tiles.reverted]] as const) : []),
-              ] as const
-            ).map(([key, n]) => (
-              <li key={key} className="imp-result-tile">
-                <span className="imp-result-tile-label">{t(key)}</span>
-                <b className="imp-result-tile-n">{num(n)}</b>
-              </li>
-            ))}
-          </ul>
+          {tiles.replaced > 0 ? (
+            <p className="imp-note">
+              {plural(t, locale, "importResult.replaced", tiles.replaced, num(tiles.replaced))}
+            </p>
+          ) : null}
+          {tiles.skipped + tiles.failed + tiles.reverted > 0 ? (
+            <ul className="imp-result-tiles imp-done-extra" aria-label={t("importResult.counts.label")}>
+              {(
+                [
+                  ...(tiles.skipped > 0 ? ([["importResult.tile.skipped", tiles.skipped]] as const) : []),
+                  ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
+                  ...(tiles.reverted > 0 ? ([["importResult.tile.reverted", tiles.reverted]] as const) : []),
+                ] as const
+              ).map(([key, n]) => (
+                <li key={key} className="imp-result-tile">
+                  <span className="imp-result-tile-label">{t(key)}</span>
+                  <b className="imp-result-tile-n">{num(n)}</b>
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           <ErrorFiles errors={errorFiles} />
 
@@ -442,40 +526,31 @@ function Done({
         </>
       )}
 
-      <footer className="imp-footer">
-        {gone ? null : <p className="imp-note imp-done-status">{t("importDone.status")}</p>}
-        <span className="imp-spacer" />
-        <Button label={t("importResult.again")} href={hrefFor("/import")} />
-        <Button
-          label={t("importResult.toTransactions")}
-          variant={left.length > 0 && !gone ? "secondary" : "primary"}
-          href={hrefFor(TRANSACTIONS.path)}
-        />
-        {left[0] && !gone ? (
+      <WizardBarFrame>
+        {gone ? null : (
+          <p className="ws-wizard-bar-status">
+            {t(done.data && left.length === 0 ? "importDone.status.done" : "importDone.status")}
+          </p>
+        )}
+        <div className="ws-wizard-bar-actions">
+          <Button label={t("importResult.again")} href={hrefFor("/import")} />
           <Button
-            label={t("importDone.next", {
-              // The titles of «Без категорії» and «Рядки, які не імпортовано» carry their own count: the short form avoids «… · 9 · 9».
-              item: t(
-                left[0] === "uncategorized"
-                  ? "importDone.item.uncategorized.short"
-                  : left[0] === "errors"
-                    ? "importDone.item.errors.short"
-                    : ITEM_TITLE_KEY[left[0]],
-                {
-                  count: num(done.counts[left[0]]),
-                },
-              ).toLocaleLowerCase(locale),
-              count: num(done.counts[left[0]]),
-            })}
-            variant="primary"
-            onClick={() =>
-              left[0] === "errors"
-                ? downloadErrors(errorFiles)
-                : window.location.assign(hrefFor(nextPath(left[0]!, batchId)))
-            }
+            label={t("importResult.toTransactions")}
+            variant={left.length > 0 && !gone ? "secondary" : "primary"}
+            href={hrefFor(TRANSACTIONS.path)}
           />
-        ) : null}
-      </footer>
+          {left[0] && !gone ? (
+            <Button
+              label={t("importDone.next", {
+                item: t(ITEM_TITLE_KEY[left[0]]).toLocaleLowerCase(locale),
+                count: pairCountText(t, num(done.counts[left[0]]), left[0] === "pairs" && morePairs),
+              })}
+              variant="primary"
+              onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, batchId)))}
+            />
+          ) : null}
+        </div>
+      </WizardBarFrame>
     </>
   );
 }
@@ -675,14 +750,26 @@ function RollbackLine({
   }, [batch.state, batch.cancelAllowed, load]);
   const num = (n: number) => formatNumber(locale, String(n));
   // IMP-08@main-flows FR 14: the line says what disappears — the numbers of «Залишити змінені вручну» on (the default).
+  // A part with 0 is not named; the transactions always are.
   const gone =
     counts.view.kind === "ready" && counts.view.counts.removal
-      ? {
-          transactions: num(counts.view.counts.transactions),
-          accounts: num(counts.view.counts.removal.keepChanged.accounts.remove.length),
-          categories: num(counts.view.counts.removal.keepChanged.categories.remove.length),
-          groups: num(counts.view.counts.removal.keepChanged.groups.remove.length),
-        }
+      ? (
+          [
+            ["importDone.cancel.vanish.transactions", counts.view.counts.transactions],
+            [
+              "importDone.cancel.vanish.accounts",
+              counts.view.counts.removal.keepChanged.accounts.remove.length,
+            ],
+            [
+              "importDone.cancel.vanish.categories",
+              counts.view.counts.removal.keepChanged.categories.remove.length,
+            ],
+            ["importDone.cancel.vanish.groups", counts.view.counts.removal.keepChanged.groups.remove.length],
+          ] as const
+        )
+          .filter(([key, n]) => n > 0 || key === "importDone.cancel.vanish.transactions")
+          .map(([key, n]) => t(key, { count: num(n) }))
+          .join(", ")
       : null;
   if (batch.state !== "applied" || batch.cancelAllowed === false) return null;
   if (!canRollback(batch, now))
@@ -696,7 +783,7 @@ function RollbackLine({
       <Icon name="info" size={16} />
       <span>
         {t("importDone.cancel.until", { date: whenText(locale, batch.rollbackUntil!) })}{" "}
-        {gone ? t("importDone.cancel.vanish", gone) : null} {t("importDone.cancel.manual")}
+        {gone ? t("importDone.cancel.vanish", { list: gone }) : null} {t("importDone.cancel.manual")}
       </span>
       <Button
         label={t("importDone.cancel.action")}

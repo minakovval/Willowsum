@@ -1,7 +1,9 @@
 import type { ImportedRowInput, ImportPlanContext, ImportWriteInput } from "../../transactions/index.ts";
+import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { ADDED_WALLETS_MAX, walletsAdded, type AddedWallet, type AddedWalletsTx } from "./added-wallets.ts";
 import type { SkippedRow } from "./applications.ts";
 import {
+  accountParts,
   fileRows,
   importedRowInput,
   withFileCategories,
@@ -10,6 +12,7 @@ import {
   type ApplyRow,
 } from "./apply.ts";
 import type { BatchesDeps, BatchHandOff } from "./batches.ts";
+import { accountsToCreate } from "./created-accounts.ts";
 import { categoriesToCreate } from "./created-categories.ts";
 import { fileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
@@ -112,6 +115,7 @@ export async function restoreSkippedRows(
     const reviews = await tx.reviews(batchId);
     const decisions = await tx.decisions(batchId);
     const plans = readiness(reviews, decisions).files;
+    const madeIn = new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
     const toCreate = categoriesToCreate(reviews, decisions);
     const choices = fileCategoryChoices(reviews, decisions);
     const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
@@ -120,27 +124,48 @@ export async function restoreSkippedRows(
       const review = reviews.find((r) => r.batchFileId === fileId);
       const plan = plans.find((p) => p.fileId === fileId);
       const parse = parses.get(fileId);
-      if (!review || review.accountId === null || !plan || parse?.state !== "parsed" || !parse.rowsSealed)
-        throw new RestoreNotReady();
+      if (!review || !plan || parse?.state !== "parsed" || !parse.rowsSealed) throw new RestoreNotReady();
+      // #2347: the file's account(s) as the apply took them — bound, decided, made by the batch, or one for each part.
+      const parts = accountParts(review, plan, madeIn);
+      if (parts === null) throw new RestoreNotReady();
       const plain = await ports.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
       const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-      // #1724: the category the file names for each row, as the apply gave it before the rollback.
-      const written = await withFileCategories(
-        ports,
-        fileId,
-        fileRows(sealed.events.events, plan, review),
-        sealed.events.events,
-        toCreate,
-        choices,
-        true,
-      );
-      const want = new Set(rows.filter((r) => r.batchFileId === fileId).map((r) => r.row));
-      files.push({ fileId, accountId: review.accountId, rows: written.rows.filter((r) => want.has(r.row)) });
+      const events = eventsInAccountCurrency(sealed.events.events, review, decisions, sealed.analysis);
+      for (const part of parts) {
+        const accountId = part.review.accountId;
+        // Each skipped row is written into the account the apply bound it to, and no other.
+        const want = new Set(
+          rows
+            .filter((r) => r.batchFileId === fileId && r.accountId.toLowerCase() === accountId.toLowerCase())
+            .map((r) => r.row),
+        );
+        if (want.size === 0) continue;
+        // #1724: the category the file names for each row, as the apply gave it before the rollback.
+        const written = await withFileCategories(
+          ports,
+          fileId,
+          fileRows(events, part.plan, reviewUnderChoice(part.review, decisions)),
+          events,
+          toCreate,
+          choices,
+          true,
+        );
+        files.push({ fileId, accountId, rows: written.rows.filter((r) => want.has(r.row)) });
+      }
     }
     // The wallets the rolled-back batch added and that are not there now, for the rows about to be written (#1802).
     const gone = await missingWallets(tx, ports, job.batchId, files);
     if (gone.wallets.length > 0) await tx.recordAddedWallets(batchId, gone.wallets, deps.now());
-    const accountIds = [...new Set(reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])))];
+    // Every account written to and the bound accounts of those files (the lock a rollback of this batch takes); a closed
+    // account of a file nothing is written from must not refuse these rows.
+    const accountIds = [
+      ...new Set([
+        ...reviews.flatMap((r) =>
+          r.accountId !== null && files.some((f) => f.fileId === r.batchFileId) ? [r.accountId] : [],
+        ),
+        ...files.map((f) => f.accountId),
+      ]),
+    ];
     const fileIds = reviews.map((r) => r.batchFileId);
     // The rows now a duplicate of an imported transaction of another batch: skipped again (below).
     const again: { fileId: string; row: number; ofTransactionId: string; ofBatchId: string }[] = [];
@@ -214,10 +239,14 @@ export async function restoreSkippedRows(
     }
     for (const a of again) await tx.repointSkipped(batchId, a.fileId, a.row, a);
     const skippedAgain = new Set(again.map((a) => `${a.fileId}:${a.row}`));
+    // A row the parse does not give (any more) was not written: it stays recorded, never marked as restored.
+    const read = new Set(files.flatMap((f) => f.rows.map((r) => `${f.fileId}:${r.row}`)));
     await tx.markRestored(
       batchId,
       rows
-        .filter((r) => !skippedAgain.has(`${r.batchFileId}:${r.row}`))
+        .filter(
+          (r) => read.has(`${r.batchFileId}:${r.row}`) && !skippedAgain.has(`${r.batchFileId}:${r.row}`),
+        )
         .map((r) => ({ batchFileId: r.batchFileId, row: r.row })),
       deps.now(),
     );

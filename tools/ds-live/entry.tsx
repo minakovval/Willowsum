@@ -1,4 +1,4 @@
-// Створено: 2026-12-22 · Оновлено: 2026-12-22
+// Створено: 2026-12-22 · Оновлено: 2026-12-24
 // The live design system (owner 2026-12-22): one classic script for the artifact «Willowsum — дизайн-система v2».
 // It carries its own React and draws one /gallery/ section per card, the same code the app ships. The artifact's
 // theme switch names a theme (`light`, `dark`, `v1-light`, `v1-dark`); `mount` turns it into the app's two
@@ -12,7 +12,7 @@ import "@willowsum/ui/fonts.css";
 import "@willowsum/ui/styles.css";
 import "../../apps/web/src/app.css";
 import { GalleryTokensPage } from "../../apps/web/src/pages/GalleryTokensPage.tsx";
-// @ts-expect-error virtual module written by tools/ds-live/index.mjs: [{ id, name }] for every /gallery/ section
+// @ts-expect-error virtual module written by tools/ds-live/index.mjs: [{ id, name, part?, hide? }] for every card
 import { SECTIONS } from "virtual:ds-sections";
 
 type Design = "v1" | "v2";
@@ -81,13 +81,21 @@ function watch() {
   watching.observe(html, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
-/** Draws the gallery section `id` (`g-button`, …) into `el`. */
-export function mount(el: HTMLElement, id: string) {
-  if (!(SECTIONS as { id: string }[]).some((s) => s.id === id)) throw new Error(`unknown gallery section ${id}`);
+type Card = { id: string; name: string; part?: number; hide?: string[] };
+
+/**
+ * Draws the gallery section `id` (`g-button`, …) into `el`: the whole section, or for a split one its `part` (−1: the
+ * whole of it, for the build's own check).
+ */
+export function mount(el: HTMLElement, id: string, part = 0) {
+  const cards = (SECTIONS as Card[]).filter((s) => s.id === id);
+  if (!cards.length) throw new Error(`unknown gallery section ${id}`);
+  const hidden = cards.find((c) => c.part === part)?.hide ?? [];
   const style = document.createElement("style");
   // Only the card's own section shows; the rest of the page stays mounted but hidden, so the demos keep their state.
   style.textContent =
     `[data-ds-section="${id}"] .gallery > :not(.gallery-section:has(> h2#${id})) { display: none !important; }` +
+    hidden.map((h) => `[data-ds-section="${id}"] .gallery-section ${h} { display: none !important; }`).join("") +
     `[data-ds-section="${id}"] .gallery { padding: 16px; max-width: none; }` +
     `body { margin: 0; background: var(--ws-surface-100); color: var(--ws-ink); }`;
   document.head.appendChild(style);
@@ -103,5 +111,5 @@ export const themes = themeOf;
 
 /** One entry per card, named as in the bundle header (`Button`, `TableVariants`, …): `Willowsum.Button(el)`. */
 export const cards: Record<string, (el: HTMLElement) => void> = Object.fromEntries(
-  (SECTIONS as { id: string; name: string }[]).map((s) => [s.name, (el: HTMLElement) => mount(el, s.id)]),
+  (SECTIONS as Card[]).map((s) => [s.name, (el: HTMLElement) => mount(el, s.id, s.part)]),
 );

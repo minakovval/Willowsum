@@ -166,7 +166,7 @@ export function controlBorderViolations(css: string, controlSelectors: readonly 
 
 /**
  * DS-13 item 1 and AC3: every transition lasts `duration-interaction` (150 ms, within 120–200 ms). The one other time is
- * `duration-tab-slide` (200 ms) on the underline of the card tabs, `.ws-tabs` (DS-13@ds item 10).
+ * `duration-tab-slide` (200 ms) on the underline of the tabs, `.ws-tabs` and `.ws-page-tabs` (DS-13@ds item 10).
  */
 export function transitionDurationViolations(css: string): string[] {
   return cssDeclarations(css)
@@ -184,7 +184,7 @@ export function transitionDurationViolations(css: string): string[] {
             x !== "duration-reduced" &&
             !(
               x === "duration-tab-slide" &&
-              /^\[data-design="v2"\] \.ws-tabs\[data-tab-moves\]::after$/.test(d.selector)
+              /^\[data-design="v2"\] \.ws-(?:page-)?tabs\[data-tab-moves\]::after$/.test(d.selector)
             ),
         )
       );

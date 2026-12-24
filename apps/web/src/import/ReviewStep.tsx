@@ -19,6 +19,7 @@ import {
   Select,
   Skeleton,
   Stepper,
+  WizardBarFrame,
   type BadgeTone,
 } from "@willowsum/ui";
 import { importPath, rulesPath } from "../routing/routes.ts";
@@ -43,6 +44,7 @@ import {
 } from "./reviewModel.ts";
 import { rowsText } from "./model.ts";
 import { useReviewStep, type Failure } from "./useReviewStep.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { armApply } from "./applyIntent.ts";
 import "./import.css";
 
@@ -142,16 +144,15 @@ export function ReviewStep({ batchId }: { batchId: string }) {
   const [done, setDone] = useState<Reparsed | null>(null);
   const [opened, setOpened] = useState(0);
 
+  const { row: wizardRow, steps: rowSteps } = useWizardRow(t, batchId, "review");
   const head = (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "current" },
-        { label: t("import.step.result"), state: "unavailable" },
-      ]}
+      size="page"
+      steps={rowSteps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+        const r = wizardRow[i];
+        if (r && r.id !== "review" && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
@@ -261,7 +262,7 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         <Button
           label={t("importRules.open")}
           variant="secondary"
-          href={hrefFor(rulesPath(batchId, file.fileId))}
+          href={hrefFor(rulesPath(batchId, file.fileId, null, "review"))}
         />
       </div>
       {done ? (
@@ -330,23 +331,24 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         />
       </div>
 
-      <footer className="imp-footer">
+      <WizardBarFrame>
         <Button label={t("importReview.back")} href={hrefFor(importPath(batchId))} />
-        <span className="imp-spacer" />
-        {blocked === null ? (
-          <Button
-            label={t("importReview.apply")}
-            variant="primary"
-            href={hrefFor(importPath(batchId, "result"))}
-            onClick={(e) => {
-              // A modified or middle click opens the result in another tab or window: that is not a click here.
-              if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) armApply(batchId);
-            }}
-          />
-        ) : (
-          <Button label={t("importReview.apply")} variant="primary" disabled disabledReason={blocked} />
-        )}
-      </footer>
+        <div className="ws-wizard-bar-actions">
+          {blocked === null ? (
+            <Button
+              label={t("importReview.apply")}
+              variant="primary"
+              href={hrefFor(importPath(batchId, "result"))}
+              onClick={(e) => {
+                // A modified or middle click opens the result in another tab or window: that is not a click here.
+                if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) armApply(batchId);
+              }}
+            />
+          ) : (
+            <Button label={t("importReview.apply")} variant="primary" disabled disabledReason={blocked} />
+          )}
+        </div>
+      </WizardBarFrame>
     </div>
   );
 }

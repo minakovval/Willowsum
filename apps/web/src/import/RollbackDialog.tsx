@@ -99,7 +99,8 @@ function OpenRollbackDialog({
         <input type="checkbox" checked={keepManual} onChange={(e) => setKeepManual(e.target.checked)} />
         <span>{t("importResult.rollback.keepManual")}</span>
       </label>
-      <RollbackCountsNote view={counts.view} keepManual={keepManual} onRetry={load} />
+      {/* «Скасувати імпорт» names the numbers in its two blocks: the sentence of the PoC dialog is not repeated there. */}
+      <RollbackCountsNote view={counts.view} keepManual={keepManual} onRetry={load} sentence={!cancel} />
       {cancel && counts.view.kind === "ready" ? (
         <CancelBlocks counts={counts.view.counts} keepManual={keepManual} />
       ) : null}
@@ -112,10 +113,12 @@ function RollbackCountsNote({
   view,
   keepManual,
   onRetry,
+  sentence,
 }: {
   view: CountsView;
   keepManual: boolean;
   onRetry: () => void;
+  sentence: boolean;
 }) {
   const { t } = useI18n();
   if (view.kind === "loading")
@@ -145,14 +148,19 @@ function RollbackCountsNote({
   const { transactions, changed, transfers, skippedLater } = view.counts;
   return (
     <div className="imp-result-counts" role="status">
-      <p>
-        {keepManual
-          ? t("importResult.rollback.counts.keep", { count: String(transactions), changed: String(changed) })
-          : t("importResult.rollback.counts.all", {
-              count: String(transactions + changed),
-              changed: String(changed),
-            })}
-      </p>
+      {sentence ? (
+        <p>
+          {keepManual
+            ? t("importResult.rollback.counts.keep", {
+                count: String(transactions),
+                changed: String(changed),
+              })
+            : t("importResult.rollback.counts.all", {
+                count: String(transactions + changed),
+                changed: String(changed),
+              })}
+        </p>
+      ) : null}
       {transfers > 0 ? (
         <p>{t("importResult.rollback.counts.transfers", { count: String(transfers) })}</p>
       ) : null}
@@ -216,19 +224,20 @@ function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManu
               count: num(keepManual ? counts.transactions : counts.transactions + counts.changed),
             })}
           </li>
-          <li>{t("importDone.dialog.vanish.pairs", { count: num(counts.pairs) })}</li>
-          {removal ? (
-            <>
-              <li>
-                {t("importDone.dialog.vanish.accounts", { count: num(removal.accounts.remove.length) })}
-              </li>
-              <li>{t("importDone.dialog.vanish.wallets", { count: num(removal.wallets.remove.length) })}</li>
-              <li>
-                {t("importDone.dialog.vanish.categories", { count: num(removal.categories.remove.length) })}
-              </li>
-              <li>{t("importDone.dialog.vanish.groups", { count: num(removal.groups.remove.length) })}</li>
-            </>
-          ) : null}
+          {/* A line with 0 is not shown; the transactions always are. */}
+          {(
+            [
+              ["importDone.dialog.vanish.pairs", counts.pairs],
+              ["importDone.dialog.vanish.accounts", removal?.accounts.remove.length ?? 0],
+              ["importDone.dialog.vanish.wallets", removal?.wallets.remove.length ?? 0],
+              ["importDone.dialog.vanish.categories", removal?.categories.remove.length ?? 0],
+              ["importDone.dialog.vanish.groups", removal?.groups.remove.length ?? 0],
+            ] as const
+          )
+            .filter(([, n]) => n > 0)
+            .map(([key, n]) => (
+              <li key={key}>{t(key, { count: num(n) })}</li>
+            ))}
         </ul>
       </section>
       <section aria-labelledby="imp-cancel-keep">
@@ -237,7 +246,11 @@ function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManu
         </h3>
         <ul>
           {keepManual && counts.changed > 0 ? (
-            <li>{t("importDone.dialog.keep.changed", { count: num(counts.changed) })}</li>
+            <li>
+              {t("importDone.dialog.keep.changed", { count: num(counts.changed) })}
+              <br />
+              <span className="ws-muted">{t("importDone.dialog.keep.changed.reason")}</span>
+            </li>
           ) : null}
           {removal && removal.accounts.keep.length > 0 ? (
             <li>

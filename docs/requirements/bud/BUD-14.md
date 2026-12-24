@@ -67,8 +67,8 @@
 - [лише family] Залежить від: AST-01@family, BUD-01@family, FIN-03@family, NOT-01@family
 - [лише billing] Розширює: BUD-14@family
 - [mobile-apps] Розширює: BUD-14@billing
-- [лише billing] Залежить від: AST-01@family, BUD-01@family, FIN-03@billing, NOT-01@family
-- [mobile-apps] Залежить від: AST-01@mobile-apps, BUD-01@family, FIN-03@billing, NOT-01@mobile-apps
+- [лише billing] Залежить від: AST-01@family, BUD-01@family, FIN-03@billing, NOT-01@family, CMP-79@ds
+- [mobile-apps] Залежить від: AST-01@mobile-apps, BUD-01@family, FIN-03@billing, NOT-01@mobile-apps, CMP-79@ds
 - [family] Дизайн: S-047, S-069, S-197, S-198, S-285
 - [family] Спільні правила: П-10, П-12, П-14, П-17, NFR-01
 - [лише poc, budget…family] Сценарії: UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-81

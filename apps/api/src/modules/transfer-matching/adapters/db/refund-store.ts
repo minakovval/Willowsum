@@ -1,5 +1,5 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
-import type { RefundTx } from "../../application/index.ts";
+import { pairKey, type RefundTx } from "../../application/index.ts";
 import { lockPairing } from "./hold-store.ts";
 import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
 import { publishPairsChanged } from "./publish.ts";
@@ -41,15 +41,52 @@ export function refundTx(q: HouseholdQueryRunner): RefundTx {
       return insertDismissal(q, householdId, "refund", purchaseId, refundId);
     },
     async confirmed(householdId, limit) {
-      const { rows } = await q.query<{ refund_id: string; purchase_id: string; n: string }>(
-        `SELECT refund_id::text, purchase_id::text, count(*) OVER ()::text AS n FROM refund_pairs
+      const { rows } = await q.query<{
+        refund_id: string;
+        purchase_id: string;
+        joined_by_system: boolean;
+        n: string;
+      }>(
+        `SELECT refund_id::text, purchase_id::text, joined_by_system, count(*) OVER ()::text AS n FROM refund_pairs
           WHERE household_id = $1 ORDER BY created_at DESC, refund_id LIMIT $2`,
         [householdId, limit],
       );
       return {
-        pairs: rows.map((r) => ({ refundId: r.refund_id, purchaseId: r.purchase_id })),
+        pairs: rows.map((r) => ({
+          refundId: r.refund_id,
+          purchaseId: r.purchase_id,
+          joinedBySystem: r.joined_by_system,
+        })),
         count: Number(rows[0]?.n ?? 0),
       };
+    },
+    lock: (householdId) => lockPairing(q, householdId),
+    async unpaired(householdId) {
+      const { rows } = await q.query<{ purchase_id: string; refund_id: string }>(
+        `SELECT purchase_id::text, refund_id::text FROM pair_unpairs WHERE household_id = $1`,
+        [householdId],
+      );
+      return new Set(rows.map((r) => pairKey(r.purchase_id, r.refund_id)));
+    },
+    async recordUnpair(householdId, purchaseId, refundId) {
+      await q.query(
+        `INSERT INTO pair_unpairs (household_id, purchase_id, refund_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        [householdId, purchaseId, refundId],
+      );
+    },
+    async markJoined(householdId, refundId, batchId) {
+      await q.query(
+        `UPDATE refund_pairs SET joined_by_system = true, joined_batch_id = $3
+          WHERE household_id = $1 AND refund_id = $2`,
+        [householdId, refundId, batchId],
+      );
+    },
+    async joinedCount(householdId, batchId) {
+      const { rows } = await q.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM refund_pairs WHERE household_id = $1 AND joined_batch_id = $2`,
+        [householdId, batchId],
+      );
+      return Number(rows[0]?.n ?? 0);
     },
     async saveCarry(householdId, refundId, carry) {
       await q.query(

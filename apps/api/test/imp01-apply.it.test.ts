@@ -21,7 +21,10 @@ import {
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import {
+  createImportedTransactions,
+  createTransactionsWorkerQueue,
+} from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
@@ -343,7 +346,7 @@ describe("IMP-01@poc FR 11: «Застосувати» writes the batch's rows o
     expect(rows.flatMap((r) => r.changes)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ field: "state", before: "parsed", after: "applied" }),
-        expect.objectContaining({ field: "engine", after: "2" }),
+        expect.objectContaining({ field: "engine", after: PARSE_ENGINE_VERSION }),
         expect.objectContaining({ field: "rows.import", after: "2" }),
         expect.objectContaining({ field: "rows.duplicate", after: "0" }),
       ]),
@@ -856,6 +859,40 @@ describe("IMP-01@poc FR 16: a row the bank marked «Невдала» through the
   });
 });
 
+describe("IMP-02@PoC FR 9, IMP-05@PoC FR 7: amount columns named by their side reach the books (#2283, #2287)", () => {
+  beforeAll(() => {
+    uploadFrom = "203.0.113.11";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
+  it.each([
+    [
+      "net-credit-debit.csv",
+      "NET_CREDIT_AMOUNT,NET_DEBIT_AMOUNT",
+      ["1900.00,0.00", "3800.00,0.00", "0.00,5000.00"],
+      ["1900", "3800", "-5000"],
+    ],
+    [
+      "indian.csv",
+      "Deposit Amt.,Withdrawal Amt.",
+      ['"1,25,000.00",0.00', '"12,34,567.00",0.00', '0.00,"3,250.00"'],
+      ["125000", "1234567", "-3250"],
+    ],
+  ])("IMP-02@PoC FR 9: %s — every row is in the books with its sign", async (name, sides, cells, sums) => {
+    const space = await newSpace();
+    const bytes = text([
+      `RELEASE_DATE,DESCRIPTION,${sides}`,
+      ...cells.map((c, i) => `2026-04-0${i + 1},operation ${i + 1},${c}`),
+    ]);
+    const batch = await parsedBatch(space, [{ name, bytes }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 3, excluded: 0 });
+    expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(sums);
+  });
+});
+
 describe("IMP-01@poc FR 9: the record of an applied batch in the history of imports", () => {
   beforeAll(() => {
     uploadFrom = "203.0.113.9";
@@ -1041,5 +1078,162 @@ describe("IMP-05@main-flows AC1: the history of a batch applied with the system'
     expect(rows.flatMap((r) => r.changes)).toContainEqual(
       expect.objectContaining({ field: "answers.system", after: expect.stringMatching(/^flag:\d+/) }),
     );
+  });
+});
+
+describe("IMP-05@poc FR 7, IMP-02@import FR 13: three decimals from upload to the books (#2278)", () => {
+  // Its own client address: the per-address upload limit counts apart.
+  beforeAll(() => {
+    uploadFrom = "10.22.78.1";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
+
+  /** The space with a TND account as the account its files are parsed for. */
+  async function dinarSpace(): Promise<Space & { ledgerAccountId: string }> {
+    const space = await newSpace();
+    const dinar = randomUUID();
+    const ledgerAccountId = randomUUID();
+    accountsOf.set(`${space.householdId}/${dinar}`, {
+      accountId: dinar,
+      kind: "current",
+      status: "active",
+      subaccounts: [{ subaccountId: randomUUID(), currency: "TND", ledgerAccountId }],
+    });
+    const sub = accountsOf.get(`${space.householdId}/${dinar}`)!.subaccounts[0]!;
+    // The account's journal account exists (as module accounts opens it), so the rows' entries are posted.
+    await createLedger(db.databases.for("ledger")).openAccount(
+      space.householdId,
+      { module: "accounts", id: sub.subaccountId },
+      { type: "asset", currency: "TND", id: ledgerAccountId },
+    );
+    return { ...space, eur: dinar, ledgerAccountId };
+  }
+
+  /** What the ledger holds for the account: each posting signed as the account sees it (after the hand-off jobs). */
+  async function posted(space: Space & { ledgerAccountId: string }) {
+    const worker = createWorker({
+      queues: [
+        createTransactionsWorkerQueue(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
+          audit,
+        }),
+      ],
+      households: async () => [space.householdId],
+      retryDelayMs: () => 0,
+    });
+    try {
+      for (let i = 0; i < 8; i++) {
+        if ((await worker.tick()) === 0) break;
+        await worker.idle();
+      }
+    } finally {
+      await worker.stop();
+    }
+    const { rows } = await db.owner.query<{ amount: string; currency: string }>(
+      `SELECT trim_scale(CASE WHEN debit_account_id = $2 THEN amount ELSE -amount END)::text AS amount, currency
+         FROM ledger.postings WHERE household_id = $1 AND $2 IN (debit_account_id, credit_account_id)
+        ORDER BY 1`,
+      [space.householdId, space.ledgerAccountId],
+    );
+    expect(rows.every((r) => r.currency === "TND")).toBe(true);
+    return rows.map((r) => r.amount).sort();
+  }
+
+  it("IMP-05@poc FR 7, IMP-01@poc FR 11: amounts the balances settle are written as the balances agree with them", async () => {
+    const space = await dinarSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "dinar.csv",
+        bytes: text([
+          "Currency;TND",
+          "Date;Description;Amount;Balance",
+          "2026-11-13;Synthetic 0;-1,234;5598.766",
+          "2026-11-14;Synthetic 1;-203,343;5395.423",
+          "2026-11-15;Synthetic 2;633,942;6029.365",
+          "2026-11-16;Synthetic 3;-98,495;5930.870",
+          "2026-11-17;Synthetic 4;-1,500;5929.370",
+        ]),
+      },
+    ]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const read = ["-1.234", "-203.343", "633.942", "-98.495", "-1.5"];
+    expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(read);
+    expect(await posted(space)).toEqual([...read].sort());
+  });
+
+  it("IMP-05@poc FR 7, FR 10, IMP-01@poc FR 11: an amount nothing settles is asked about, and the chosen reading is written", async () => {
+    const space = await dinarSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "dinar.csv",
+        bytes: text([
+          "Date;Description;Amount;Exchange rate",
+          "2026-11-13;Synthetic 0;-1,234;3.3750",
+          "2026-11-14;Synthetic 1;-2,500;3.3750",
+        ]),
+      },
+    ]);
+    const parsed = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+    expect(parsed.statusCode, parsed.body).toBe(200);
+    expect(parsed.body).toContain('"-1.234"');
+    expect(parsed.body).toContain('"-1234"');
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "reading", fileId: batch.fileIds[0], row: 2, value: "-1.234", applyToFile: true }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(["-1.234", "-2.5"]);
+    expect(await posted(space)).toEqual(["-1.234", "-2.5"]);
+  });
+
+  it("IMP-05@poc FR 7, AC6, AC7: «-13.300» EUR answered 13,30 passes the decision and is written as 13,30 (#2318)", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "tail.csv",
+        bytes: text([
+          "Date;Merchant;Amount;Currency",
+          "2026-04-16;SAMPLE CAFE;-13.300;EUR",
+          "2026-05-08;SAMPLE SHOP;-8.400;EUR",
+          "2026-05-06;SAMPLE HOTEL;-156.960;EUR",
+        ]),
+      },
+    ]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "reading", fileId: batch.fileIds[0], row: 2, value: "-13.30", applyToFile: true }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await imported(space.householdId)).map((r) => r.amount).sort()).toEqual(
+      ["-13.3", "-156.96", "-8.4"].sort(),
+    );
+  });
+
+  it("IMP-05@poc FR 7: rows read from the operation amount are asked and one answer for the file writes them all (#2391)", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "operation.csv",
+        bytes: text([
+          "Date;Description;Card amount;Operation amount;Operation currency",
+          "2026-03-10;SAMPLE CAFE;-13.300;-13.300;EUR",
+          "2026-03-11;SAMPLE SHOP;;-8.400;EUR",
+          "2026-03-12;SAMPLE HOTEL;-156.960;-156.960;EUR",
+        ]),
+      },
+    ]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "reading", fileId: batch.fileIds[0], row: 3, value: "-8.40", applyToFile: true }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(["-13.3", "-8.4", "-156.96"]);
   });
 });
