@@ -22281,6 +22281,18 @@ export interface operations {
                                 to: string;
                             } | null;
                             previousAccountId: string | null;
+                            proposed: {
+                                /** Format: uuid */
+                                accountId: string;
+                                reasons: {
+                                    checked?: number;
+                                    date?: string;
+                                    /** @enum {string} */
+                                    kind: "earlier-import" | "number" | "operations" | "balance" | "only-bank";
+                                    matched?: number;
+                                }[];
+                                sure: boolean;
+                            } | null;
                             reissuedOf: string[];
                             rowCount: number | null;
                             /** @enum {string} */
