@@ -7,7 +7,7 @@ import {
   loadActiveAccounts,
   loadBatch,
   loadParse,
-  MAX_BATCH_FILES,
+  MAX_FILES,
   MAX_FILE_BYTES,
   problemRejection,
   removeFile,
@@ -271,7 +271,7 @@ export function useImportStep(
           if (b.ok) {
             const unkept = withoutRow(sending, b.data.fileList, known.current);
             // A full batch made no row for them; the server makes none past its 50 files.
-            const code = b.data.fileList.length >= MAX_BATCH_FILES ? "BATCH_TOO_MANY_FILES" : reason;
+            const code = b.data.fileList.length >= MAX_FILES ? "BATCH_TOO_MANY_FILES" : reason;
             setFiles(b.data.fileList);
             setLocals((all) =>
               all.flatMap((l) => {
@@ -431,11 +431,22 @@ export function useImportStep(
 
   /**
    * «Почати заново» (IMP-01@main-flows FR 7): the open batch closes without writing anything and the step is empty
-   * again. `false` when it stays open.
+   * again. `false` when it stays open. The server refuses to close a closed batch, so a press after a lost answer
+   * reads the batch: «скасовано» is done.
    */
   const cancel = useCallback(async (): Promise<boolean> => {
     const id = batchId.current;
-    if (id && !gone(await cancelBatch(api, id))) return false;
+    if (id) {
+      const answer = await cancelBatch(api, id);
+      if (!gone(answer)) {
+        if (answer.ok || answer.kind !== "problem" || answer.problem.code !== "BATCH_STATE_CONFLICT")
+          return false;
+        const now = await loadBatch(api, id);
+        if (now.ok ? now.data.state !== "cancelled" : !gone(now)) return false;
+      }
+    }
+    // The address opened another batch meanwhile: its rows stay.
+    if (batchId.current !== id) return true;
     forget();
     setLocals([]);
     return true;

@@ -14,6 +14,7 @@ import { POLLING } from "./useImportStep.ts";
  * Synthetic files only.
  */
 const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const OTHER = "00000000-0000-4000-8000-0000000000b2";
 const CURRENT = "00000000-0000-4000-8000-000000000001";
 const SAVINGS = "00000000-0000-4000-8000-000000000002";
 const CARD = "00000000-0000-4000-8000-000000000003";
@@ -117,7 +118,7 @@ function api(over: Record<string, Handler> = {}) {
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
-    const path = url.pathname.replace(BATCH, "{b}");
+    const path = url.pathname.replace(BATCH, "{b}").replace(OTHER, "{b}");
     const multipart = (request.headers.get("content-type") ?? "").startsWith("multipart/form-data");
     const text = request.method === "GET" ? "" : await request.text();
     const call: Sent = {
@@ -286,6 +287,31 @@ describe("IMP-01@main-flows FR 11, AC7: a file read again", () => {
     expect(steps()).toBe(header);
     expect(off(next())).toBe(true);
   });
+
+  it("IMP-01@main-flows FR 11: the answer about the bank's categories reads its file again and the steps of the header stay meanwhile", async () => {
+    const card = {
+      kind: "statement",
+      encoding: "utf-8",
+      delimiter: ";",
+      period: { from: "2026-10-01", to: "2026-10-31" },
+      rows: { parsed: 186, inTable: 186 },
+      sheets: [],
+      categoryQuestion: { default: "bank", choice: "bank" },
+    };
+    const server = draft((again) => [again ? pending(F1) : parsed(F1, { card }), parsed(F2)], {
+      [categoriesOf(F1)]: { status: 200, body: { applicable: true, labels: [] } },
+      [categoriesOf(F2)]: { status: 200, body: { applicable: false, labels: [] } },
+    });
+    open(server);
+    await screen.findByText("Чиї категорії в колонці файлу?");
+    await waitFor(() => expect(steps()).toContain("Категорії"));
+    await new Promise((r) => setTimeout(r, 60));
+    const header = steps();
+    fireEvent.click(within(rowOf("a.csv")).getByRole("radio", { name: /Ваш розбір/ }));
+    await waitFor(() => expect(within(rowOf("a.csv")).getByText("Розбираємо…")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 60));
+    expect(steps()).toBe(header);
+  });
 });
 
 describe("IMP-01@main-flows FR 7, AC8: «Почати заново» and «Видалити чернетку» ask first", () => {
@@ -393,5 +419,105 @@ describe("IMP-01@main-flows FR 7, AC8: «Почати заново» and «Ви�
     await waitFor(() => expect(document.activeElement?.id).toBe("ws-main"));
     pick([csv("next.csv")]);
     await waitFor(() => expect(server.of("POST", "/v1/import/batches")).toHaveLength(1));
+  });
+
+  it("IMP-01@main-flows FR 7: «Почати заново» takes a file that never reached the server off the screen too", async () => {
+    open(draft(two, { "POST /v1/import/batches/{b}/files": "network" }));
+    await screen.findByText("a.csv");
+    pick([csv("late.csv")]);
+    await screen.findByRole("button", { name: "Прибрати файл late.csv" });
+    press("Почати заново");
+    fireEvent.click(inDialog("Почати заново"));
+    await waitFor(() => expect(window.location.hash).toBe("#/import"));
+    await waitFor(() => expect(screen.queryByText("a.csv")).toBeNull());
+    expect(screen.queryByText("late.csv")).toBeNull();
+  });
+
+  it("IMP-01@main-flows FR 10: a refused file is matched only to one new row of its name, however the name is encoded", async () => {
+    const name = "виписка й.csv";
+    let sent = false;
+    const server = draft(two, {
+      "POST /v1/import/batches/{b}/files": () => {
+        sent = true;
+        return {
+          status: 422,
+          body: {
+            ...(problem(422, "UNSUPPORTED_FORMAT") as { body: object }).body,
+            rejection: { code: "UNSUPPORTED_FORMAT" },
+          },
+        };
+      },
+      "GET /v1/import/batches/{b}": () => ({
+        status: 200,
+        body: {
+          ...batch("parsed", 2, sent ? 1 : 0),
+          fileList: [
+            file(F1, name),
+            file(F2, "b.csv"),
+            ...(sent ? [file(F3, name, { status: "rejected", rejectionCode: "UNSUPPORTED_FORMAT" })] : []),
+          ],
+        },
+      }),
+    });
+    open(server);
+    await screen.findByText(name, { selector: ".imp-name" });
+    pick([csv(name.normalize("NFD")), csv(name.normalize("NFD"))]);
+    // The ready row, the server's refused row and the one sent file the server made no row for.
+    await waitFor(() => {
+      const names = [...document.querySelectorAll(".imp-name")].map((n) => n.textContent!.normalize("NFC"));
+      expect(names.filter((n) => n === name)).toHaveLength(3);
+      expect(screen.queryByRole("progressbar")).toBeNull();
+    });
+  });
+
+  for (const [name, now, leaves] of [
+    ["«скасовано»: the first answer was lost, so it counts as done", "cancelled", true],
+    ["still open: the dialog stays with an error", "parsed", false],
+  ] as const) {
+    it(`IMP-01@main-flows FR 7: «Почати заново» refused because of the batch's state reads the batch; ${name}`, async () => {
+      let asked = false;
+      const server = draft(two, {
+        [CANCEL]: () => {
+          asked = true;
+          return problem(409, "BATCH_STATE_CONFLICT");
+        },
+        "GET /v1/import/batches/{b}": () => ({
+          status: 200,
+          body: { ...batch(asked ? now : "parsed", 2), fileList: [file(F1, "a.csv"), file(F2, "b.csv")] },
+        }),
+      });
+      open(server);
+      await screen.findByText("a.csv");
+      press("Почати заново");
+      fireEvent.click(inDialog("Почати заново"));
+      if (leaves) return waitFor(() => expect(window.location.hash).toBe("#/import"));
+      await within(dialog()!).findByText(KINDS[0]!.error);
+      expect(window.location.hash).toBe(`#/import/${BATCH}`);
+    });
+  }
+
+  it("IMP-01@main-flows FR 7: another batch opened meanwhile closes the dialog, and the late answer leaves its rows and address", async () => {
+    let answer: (r: Reply) => void = () => undefined;
+    const server = draft(two, { [CANCEL]: () => new Promise<Reply>((r) => (answer = r)) });
+    open(server);
+    await screen.findByText("a.csv");
+    press("Почати заново");
+    fireEvent.click(inDialog("Почати заново"));
+    await waitFor(() => expect(sentOf(server)).toHaveLength(1));
+    window.location.hash = `#/import/${OTHER}`;
+    await waitFor(() => expect(dialog()).toBeNull());
+    await screen.findByText("a.csv");
+    answer({ status: 200, body: batch("cancelled") });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(window.location.hash).toBe(`#/import/${OTHER}`);
+    expect(screen.getByText("a.csv")).toBeTruthy();
+  });
+
+  it("FLW-17@PoC FR 3, IMP-01@main-flows FR 7: «Почати заново» keeps the account of the card in the address", async () => {
+    renderAt(`#/import/${BATCH}?account=${SAVINGS}`, draft(two).client);
+    await screen.findByText("a.csv");
+    press("Почати заново");
+    fireEvent.click(inDialog("Почати заново"));
+    await waitFor(() => expect(window.location.hash).toBe(`#/import?account=${SAVINGS}`));
   });
 });

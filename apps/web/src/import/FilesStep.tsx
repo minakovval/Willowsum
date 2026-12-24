@@ -88,9 +88,25 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const { accounts, batch, rows } = step;
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  /** IMP-01@main-flows FR 7: the action that waits for its confirmation; `busy` while its request runs. */
-  const [confirm, setConfirm] = useState<{ kind: "restart" | "delete"; busy: boolean; failed: boolean }>();
+  /**
+   * IMP-01@main-flows FR 7: the action that waits for its confirmation; `busy` while its request runs. It is about the
+   * batch it was opened for: the dialog and its late answer do nothing to another one.
+   */
+  const [confirm, setConfirm] = useState<{
+    kind: "restart" | "delete";
+    of: string | null;
+    busy: boolean;
+    failed: boolean;
+  }>();
   const confirming = useRef(false);
+  const shown = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    shown.current = batchId;
+    return () => {
+      shown.current = undefined;
+      confirming.current = false;
+    };
+  }, [batchId]);
   /** The ready files and the passed «Рахунки» as they were when no file was pending. */
   const [settled, setSettled] = useState<{ ids: readonly string[]; passed: boolean }>({
     ids: [],
@@ -123,7 +139,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const readyIds = rows
     .filter((r) => r.fileId !== null && ["ready", "needs-rules"].includes(r.phase))
     .map((r) => r.fileId!);
-  const parsed = working ? readyIds.filter((id) => settled.ids.includes(id)) : readyIds;
+  const parsed = working ? settled.ids.filter((id) => rows.some((r) => r.fileId === id)) : readyIds;
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
   // IMP-08@main-flows AC 29: one account that is already in the space — «Рахунки» is passed and «Далі» goes past it.
   const passed = useAccountsPassed(batchId, !working && parsed.length > 0 && parsed.length === rows.length);
@@ -207,21 +223,24 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     setDragging(false);
     take(e.dataTransfer.files);
   };
+  /** The empty step: the account of the card it was opened from stays (FLW-17@PoC FR 3). */
+  const emptyStep = hrefFor(preset ? importForAccountPath(preset) : IMPORT_WIZARD_PATH);
   // IMP-01@main-flows FR 7: «Почати заново» closes the draft without writing anything (the batch is «скасовано») and
   // opens an empty step; «Видалити чернетку» removes the unapplied batch with its originals and leaves the wizard.
   // Both ask first.
-  const ask = (kind: "restart" | "delete") => setConfirm({ kind, busy: false, failed: false });
+  const ask = (kind: "restart" | "delete") => setConfirm({ kind, of: batchId, busy: false, failed: false });
   const confirmed = async (kind: "restart" | "delete") => {
     if (confirming.current) return;
     confirming.current = true;
-    setConfirm({ kind, busy: true, failed: false });
+    setConfirm({ kind, of: batchId, busy: true, failed: false });
     const done = kind === "restart" ? await step.cancel() : await step.remove();
+    if (shown.current !== batchId) return;
     confirming.current = false;
-    if (!done) return setConfirm({ kind, busy: false, failed: true });
+    if (!done) return setConfirm({ kind, of: batchId, busy: false, failed: true });
     if (kind === "delete") return onClose();
     setConfirm(undefined);
     // The new address moves the focus to the main area (DS-14 item 8): the opener is gone with the draft.
-    window.location.replace(hrefFor(IMPORT_WIZARD_PATH));
+    window.location.replace(emptyStep);
   };
   const firstName = rows[0]?.name;
   const rest = rows.length - 1;
@@ -250,10 +269,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     if (typeof result !== "string") return;
     if (result === "failed") return setFailedRows((old) => new Set([...old, row.key]));
     setAnnouncement(t("import.file.removed", { name: row.name }));
-    if (result === "emptied") {
-      const preselected = preset ? importForAccountPath(preset) : IMPORT_WIZARD_PATH;
-      window.location.replace(hrefFor(preselected));
-    }
+    if (result === "emptied") window.location.replace(emptyStep);
   };
 
   return (
@@ -370,7 +386,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
           <Button size="sm" variant="quiet" label={t("import.draft.delete")} onClick={() => ask("delete")} />
         </div>
       ) : null}
-      {confirm ? (
+      {confirm && confirm.of === batchId ? (
         <ConfirmDialog
           open
           onClose={() => setConfirm(undefined)}
