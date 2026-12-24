@@ -18,6 +18,7 @@ const handOffSchema = z.strictObject({
   action: z.enum(HAND_OFF_ACTIONS),
   version: z.number().int().min(1),
   transferId: z.uuid().optional(),
+  grouped: z.boolean().optional(),
   audit: z
     .array(
       z.strictObject({

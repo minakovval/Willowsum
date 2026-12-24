@@ -201,6 +201,11 @@ export async function markTransfer(
    * under the rows' locks it is refused when «Не пара» or «Роз'єднати» refused it or `allows` no longer holds.
    */
   system: SystemJoin | null = null,
+  /**
+   * IMP-03@PoC FR 33: no person chose this pair (a card payment, the transfers of a table): refused under the rows' locks
+   * when a bulk action of «Односторонні» changed a side.
+   */
+  unattended = false,
 ): Promise<TransferResult> {
   const householdId = caller.householdId;
   if (fee && !(await fee.check(householdId, fee.categoryId)))
@@ -241,6 +246,8 @@ export async function markTransfer(
               issue: "in_transfer" as const,
             })),
         };
+      if ((system || unattended) && (await tx.isJoinBlocked(householdId, [id, counterpartId])))
+        return { kind: "conflict" };
       if (
         system &&
         ((await tx.isPairRefused(householdId, pair.outflow.id, pair.inflow.id)) ||

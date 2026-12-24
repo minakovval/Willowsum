@@ -163,6 +163,10 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   Коли елементів більше, ніж бере одне читання (`TOTAL_MAX`), `amount` — null, а не часткова сума. Що бере
   пара і сам підсумок — `application/pair-totals.ts` (`countedOfProposal`, `countedOfConfirmed`, `sumOfOperations`, його
   ж бере сума вибраних пар); переведення у валюту звітності — `FxReporting.total` модуля fx-rates (порт `totals`).
+- Маршрут `POST /v1/pair-totals/selection` (`sumPairSelection`, IMP-03 п. 34, AC50; читання, ті самі права й форма
+  відповіді): сума позначених елементів — `{ part: "proposals", proposals: [{ pairKind, inflowTransactionId }] }` або
+  `{ part: "one-sided", ids }`, до 500. Операція двох позначених пропозицій рахується один раз; невідомий елемент
+  нічого не додає.
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
   відкриті пропозиції всіх видів заново — ті самі, що й у `GET /v1/transfer-proposals` → `{ count, more, flagged, joined? }`
