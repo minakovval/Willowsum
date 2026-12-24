@@ -41,6 +41,7 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
+import { headerMatch, namesOperationCurrency } from "../domain/analysis.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -98,6 +99,10 @@ function historyCurrency(view: StatementAnalysis, amount: AmountVariant | null):
 
 const columnOfRole = (view: StatementAnalysis, role: string): number | undefined =>
   view.columns.find((c) => c.role.chosen.value === role)?.column;
+
+/** The header of a currency column that says it is the purchase's, not the account's. */
+const namesPurchaseCurrency = (header: string): boolean =>
+  namesOperationCurrency(header) || headerMatch(header, ["purchase currency", "валюта покупки"]) !== null;
 
 /**
  * The view with the currency column of the chosen amount's side (#2408): `column` — that side's currency column, absent
@@ -195,8 +200,16 @@ export function parseHistory(
   });
   const purchaseColumn = columnOfRole(pairs, "original-amount");
   const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
-  const purchaseCode = columnOfRole(pairs, "original-currency");
-  const chargeCode = columnOfRole(pairs, "currency");
+  const originalCode = columnOfRole(pairs, "original-currency");
+  const currencyCode = columnOfRole(pairs, "currency");
+  // The only currency column named as the purchase's («Operation currency») is never the charge's.
+  const purchaseOnly =
+    purchaseColumn !== undefined &&
+    originalCode === undefined &&
+    currencyCode !== undefined &&
+    namesPurchaseCurrency(pairs.columns.find((c) => c.column === currencyCode)?.header ?? "");
+  const purchaseCode = purchaseOnly ? currencyCode : originalCode;
+  const chargeCode = purchaseOnly ? undefined : currencyCode;
   const historyCode = columnOfRole(analysis, "currency");
   // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
   // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
@@ -271,7 +284,11 @@ export function parseHistory(
   );
   const statement = statementView(analysis, columns, corrections);
   // The currency is the one of the chosen sum's side, whoever chose the column; a currency column the user named stays.
-  const bought = amount !== null && chargeColumn !== undefined && amount.column === purchaseColumn;
+  // A charge empty in every row read for the roles is no column of the pair, but its currency column is still its own.
+  const bought =
+    amount !== null &&
+    amount.column === purchaseColumn &&
+    (chargeColumn !== undefined || (purchaseCode !== undefined && chargeCode !== undefined));
   const charged = amount !== null && chargeColumn !== undefined && amount.column === chargeColumn;
   const code = bought ? purchaseCode : charged ? chargeCode : undefined;
   const otherCode = bought ? chargeCode : purchaseCode;
