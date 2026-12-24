@@ -143,6 +143,16 @@ describe("IMP-02@PoC FR 9: a sum column that did not read (#2290)", () => {
     expect(amounts(p)).toEqual(["-450.00", "-20.00"]);
   });
 
+  it("IMP-02@PoC FR 9: a column headed by a currency's code is still the amount, in that currency", () => {
+    const p = parse([
+      "Date,Description,Amount,UAH",
+      "2026-07-10,SAMPLE A,US$ 20.00,-800.00",
+      "2026-07-11,SAMPLE B,US$ 5.00,-200.00",
+    ]);
+    expect(amounts(p)).toEqual(["-800.00", "-200.00"]);
+    expect(currencies(p)).toEqual(["UAH", "UAH"]);
+  });
+
   it("IMP-02@PoC FR 9: a history file keeps its reading", () => {
     const lines = ["Date,Amount,Count", "2026-07-10,฿ 450,3", "2026-07-11,฿ 20,4"];
     const h = parseHistory(new TextEncoder().encode(lines.join("\n") + "\n"), {});
@@ -242,6 +252,23 @@ describe("IMP-02@PoC FR 9: a number is a currency only in a currency column (#23
       expect(flags(parse(rows(header, "")))[0]).toContain("currency-missing");
     }
   });
+
+  it.each(["", "ISO", "Код"])(
+    "IMP-02@PoC FR 9: a column «%s» of codes with an empty cell keeps the rows out of an account in another currency",
+    (name) => {
+      const rows = [
+        `Date,Amount,${name}`,
+        "2026-10-14,-89.90,840",
+        "2026-10-15,500.00,",
+        "2026-10-16,-1.00,840",
+      ];
+      expect(currencies(parse(rows))).toEqual(["USD", "USD", "USD"]);
+      const p = parse(rows, "UAH");
+      expect(currencies(p)).toEqual(["USD", "USD", "USD"]);
+      expect(fileFlags(p)).toContain("foreign-account");
+      for (const f of flags(p)) expect(f).toContain("currency-not-in-account");
+    },
+  );
 
   it("IMP-02@PoC FR 9: codes under «Currency» and «Код валюти», and letter codes, are read as before", () => {
     for (const name of ["Currency", "Код валюти"]) {

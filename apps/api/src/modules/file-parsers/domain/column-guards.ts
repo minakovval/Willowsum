@@ -33,14 +33,17 @@ const OTHER_CONTENT: ReadonlySet<string> = new Set(
 
 /**
  * Whether a three-digit number of the column is a currency's numeric code: under a currency's name; under no name, or
- * one that says nothing, only when every cell is filled with a code. Under another name it never is: one cheque number
- * «203» is not the koruna. `namesRole` — the header names a role other than a currency.
+ * one that says nothing, only when at least 4/5 of the filled cells are codes, and more than one unless every cell is
+ * filled: an empty cell or a code the table does not hold never turns dollars into the account's currency. Under another
+ * name it never is: one cheque number «203» is not the koruna. `namesRole` — the header names a role other than a currency.
  */
 export function numericCodes(column: Column, namesRole: boolean): boolean {
   const words = headerTokens(column.header);
   if (words.some((w) => CURRENCY_NAME.test(w))) return true;
   if (namesRole || words.some((w) => OTHER_CONTENT.has(w))) return false;
-  return column.cells.length > 0 && column.cells.every((c) => c.trim() !== "" && isCurrencyCell(c));
+  const values = filledCells(column);
+  const codes = values.filter(isCurrencyCell).length;
+  return codes * 5 >= values.length * 4 && (codes > 1 || (codes === 1 && column.cells.length === 1));
 }
 
 /** Numbers that would pass for currency codes and are none here: not money either, unless the header says so. */
@@ -53,29 +56,53 @@ export function refusedCodes(column: Column, namesRole: boolean): boolean {
   );
 }
 
-/** Most filled cells of the column hold digits that do not read as a number («฿ 450»). */
+/** More than 1/5 of the filled cells hold digits that do not read as a number («฿ 450»): the column is no numbers' one. */
 export function unreadNumbers(column: Column, isNumber: (cell: string) => boolean): boolean {
   const values = filledCells(column);
-  return values.filter((c) => /\p{Nd}/u.test(c) && !isNumber(c)).length * 2 > values.length;
+  return values.filter((c) => /\p{Nd}/u.test(c) && !isNumber(c)).length * 5 > values.length;
 }
 
-/** Whether the other columns' sums make this one's running balance on at least half of its links. */
-function chains(balance: Column, others: readonly Column[], read: Read): boolean {
-  const value = (cell: string | undefined) => {
-    const v = cell === undefined ? null : read(cell);
-    return v === null ? null : new Decimal(v);
-  };
-  const held = balance.cells.map(value);
+/** The columns' values and, for each row, how many columns hold each sum (its size, zeros left out). */
+interface Sums {
+  readonly values: readonly (readonly (Decimal | null)[])[];
+  readonly rows: readonly ReadonlyMap<string, number>[];
+}
+
+function sumsOf(columns: readonly Column[], read: Read): Sums {
+  const rows: Map<string, number>[] = [];
+  const values = columns.map((column) =>
+    column.cells.map((cell, row) => {
+      const text = read(cell);
+      const value = text === null ? null : new Decimal(text);
+      const counts = (rows[row] ??= new Map<string, number>());
+      if (value && !value.isZero()) {
+        const size = value.abs().toString();
+        counts.set(size, (counts.get(size) ?? 0) + 1);
+      }
+      return value;
+    }),
+  );
+  return { values, rows };
+}
+
+/**
+ * Whether the other columns' sums make this one's running balance on at least half of its links. One look-up a link:
+ * the work grows with the cells of the table, not with the square of its columns.
+ */
+function chains(sums: Sums, own: number): boolean {
+  const held = sums.values[own]!;
+  // Another column of the row holds a sum of this size.
+  const moved = (row: number, size: string): boolean =>
+    (sums.rows[row]!.get(size) ?? 0) > (held[row]!.abs().toString() === size ? 1 : 0);
   let links = 0;
   let holding = 0;
   for (let i = 1; i < held.length; i++) {
     const [before, after] = [held[i - 1], held[i]];
     if (!before || !after) continue;
     links++;
-    const step = after.minus(before).abs();
+    const step = after.minus(before).abs().toString();
     // Either end's sum: the rows may run oldest or newest first; a debit and a credit share the links.
-    const is = (sum: Decimal | null) => !!sum && !sum.isZero() && sum.abs().eq(step);
-    if (others.some((o) => is(value(o.cells[i])) || is(value(o.cells[i - 1])))) holding++;
+    if (moved(i, step) || moved(i - 1, step)) holding++;
   }
   return holding > 0 && holding * 2 >= links;
 }
@@ -87,14 +114,19 @@ export const numberNamed = (header: string | null): boolean =>
   headerTokens(header).some((w) => NUMBER_NAMES.has(w));
 
 /**
- * Whole numbers of nine digits or more, or whole numbers under a number's name («UTR No», «Cheque Number»): no balance
- * unless the sums of another column add up to it. The caller has already seen that no header names it a balance.
+ * Of a table's number columns, those (by index) of whole numbers of nine digits or more, or of whole numbers under a
+ * number's name («UTR No», «Cheque Number»): no balance unless the sums of another column add up to it. The caller sees
+ * that no header names it a balance.
  */
-export function identifiers(column: Column, others: readonly Column[], read: Read): boolean {
-  const values = filledCells(column);
-  if (values.length === 0 || !values.every((c) => /^\d+$/.test(c))) return false;
-  if (!numberNamed(column.header) && !values.every((c) => c.length >= 9)) return false;
-  return !chains(column, others, read);
+export function identifiers(columns: readonly Column[], read: Read): ReadonlySet<number> {
+  const suspects = columns.flatMap((column, i) => {
+    const values = filledCells(column);
+    const whole = values.length > 0 && values.every((c) => /^\d+$/.test(c));
+    return whole && (numberNamed(column.header) || values.every((c) => c.length >= 9)) ? [i] : [];
+  });
+  if (suspects.length === 0) return new Set();
+  const sums = sumsOf(columns, read);
+  return new Set(suspects.filter((i) => !chains(sums, i)));
 }
 
 /** A header that is a currency's code and nothing more («CAD», «CAD$»): the sums of that currency. */

@@ -1384,15 +1384,13 @@ function noStandIn(facts: readonly ColumnFacts[], scored: readonly Scores[]): vo
       onlyAmount(f.header) !== null &&
       guards.unreadNumbers(f, (c) => numberCell(c) !== null),
   );
-  const sides = facts.some(
-    (f) =>
-      f.kind.kind === "number" &&
-      !!f.header &&
-      (namesSide(f.header, "debit") || namesSide(f.header, "credit")),
+  // Both sides: «Debit Card No» alone is no pair.
+  const sides = (["debit", "credit"] as const).every((side) =>
+    facts.some((f) => f.kind.kind === "number" && !!f.header && namesSide(f.header, side)),
   );
   if (!unread || sides) return;
   facts.forEach((f, i) => {
-    if (f.kind.kind !== "number" || namesSum(f.header)) return;
+    if (f.kind.kind !== "number" || namesSum(f.header) || guards.codeHeader(f.header) !== null) return;
     drop(scored[i]!, ["amount", "debit", "credit", "balance", "fee", "exchange-rate", "original-amount"]);
   });
 }
@@ -1403,10 +1401,13 @@ function noIdentifierBalance(
   scored: readonly Scores[],
   read: (cell: string) => string | null,
 ): void {
-  facts.forEach((f, i) => {
-    if (f.kind.kind !== "number" || scored[i]!.get("balance")?.word) return;
-    const others = facts.filter((o, j) => j !== i && o.kind.kind === "number");
-    if (guards.identifiers(f, others, read)) drop(scored[i]!, ["balance", "exchange-rate"]);
+  const numbers = facts.flatMap((f, i) => (f.kind.kind === "number" ? [{ f, i }] : []));
+  const found = guards.identifiers(
+    numbers.map(({ f }) => f),
+    read,
+  );
+  numbers.forEach(({ i }, k) => {
+    if (found.has(k) && !scored[i]!.get("balance")?.word) drop(scored[i]!, ["balance", "exchange-rate"]);
   });
 }
 
