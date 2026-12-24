@@ -451,6 +451,21 @@ describe("IMP-03@main-flows FR 1, FR 2, AC1: both sides of a transfer in the use
     expect(confirmed.count).toBe(1);
   });
 
+  it("IMP-03@main-flows FR 2 (sec2449): rows with the code «1» in a «Тип» column beside one «Transfer» are no confirmed transfer", async () => {
+    const codes = (name: string, sign: string) => [
+      ...Array.from({ length: 13 }, (_, i) => `05.10.2026;${name};Кава ${i};-${i + 3}.00;EUR;${i + 2}`),
+      `03.10.2026;${name};Оренда;${sign}50.00;EUR;1`,
+      `06.10.2026;${name};Інше;-${sign === "-" ? 71 : 72}.00;EUR;Transfer`,
+    ];
+    const b = await applied(
+      [...codes("Моно", "-"), ...codes("Готівка", "")],
+      undefined,
+      "Дата;Опис;Сума;Валюта;Тип",
+    );
+    expect(await transfersOf(b.space.householdId)).toBe(0);
+    expect((await written(b.space.householdId)).filter((r) => r.table_transfer)).toHaveLength(2);
+  });
+
   it("IMP-03@main-flows FR 2: a second pairing run («Шукати пари знову») marks nothing twice and keeps one transfer", async () => {
     const b = await applied(BOTH);
     const again = await call(b.space, "POST", `/v1/import/batches/${b.batchId}/pairing`, {});
