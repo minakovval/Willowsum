@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T16:16:41.873Z",
-  "sha": "d984e19fa8e4694b5b8c32d065d797a157d0b2fe",
+  "generatedAt": "2026-12-24T16:19:34.405Z",
+  "sha": "b120d74338997e588c98a42df0679c53129ca3b2",
   "releases": [
     {
       "release": "PoC",
@@ -166,22 +166,22 @@
     },
     {
       "release": "ds",
-      "slices": 36,
+      "slices": 37,
       "FR": {
-        "covered": 256,
-        "total": 327
+        "covered": 258,
+        "total": 329
       },
       "AC": {
-        "covered": 295,
-        "total": 355
+        "covered": 298,
+        "total": 358
       },
       "EC": {
-        "covered": 24,
-        "total": 29
+        "covered": 25,
+        "total": 30
       },
       "items": {
-        "covered": 575,
-        "total": 711
+        "covered": 581,
+        "total": 717
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3611,
-    "mentions": 20316
+    "covered": 3615,
+    "mentions": 20320
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2506,6 +2506,10 @@
     "CMP-78:c207d0c3f03a18d4",
     "CMP-78:c2d703a161cbcc29",
     "CMP-78:cb7181ead7882bea",
+    "CMP-79:1b9dab6b9e8454b4",
+    "CMP-79:5129e0b28404c0dc",
+    "CMP-79:53620ff6fdf8a83f",
+    "CMP-79:6df45ca959ac3abd",
     "DAT-01:08d7d969b3546eb5",
     "DAT-01:0d81de2437a82a64",
     "DAT-01:1b0ec71aaea41709",
