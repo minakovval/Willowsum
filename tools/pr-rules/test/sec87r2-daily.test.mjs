@@ -100,6 +100,8 @@ test('SEC87R2: a pending or dismissed «Changes requested» does not count, but 
   assert.equal(findings(input({ pulls: [pr({ files, reviews: bad })] })).length, 1);
 });
 
+// A full PR (lib/light.mjs): a light one needs no review verdict.
+const FULL = { labels: ['owner-decision'], body: 'Рішення власника (2026-11-12): «так»' };
 // ---- The 2026-11-12 cutoff.
 
 test('SEC87R2: the cutoff is exactly 2026-11-12T00:00Z — Ready on an older commit is a violation from then, «to check» before', () => {
@@ -107,7 +109,7 @@ test('SEC87R2: the cutoff is exactly 2026-11-12T00:00Z — Ready on an older com
   const at = (merged) => {
     const runs = green(new Date(Date.parse(merged) - 60_000).toISOString());
     const reviews = [review(1, 'Verdict: Ready', { commit: OLD, at: new Date(Date.parse(merged) - 30_000).toISOString() })];
-    const [f] = findings(input({ pulls: [pr({ merged_at: merged, head_date: '2026-11-10T00:00:00Z', checkRuns: runs, reviews })] }));
+    const [f] = findings(input({ pulls: [pr({ merged_at: merged, head_date: '2026-11-10T00:00:00Z', ...FULL, checkRuns: runs, reviews })] }));
     return f.severity;
   };
   assert.equal(at('2026-11-12T00:00:00Z'), 'violation');

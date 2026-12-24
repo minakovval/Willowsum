@@ -80,6 +80,7 @@ const side = (row: number) => ({
   currency: "UAH",
   description: `SILPO ${row}`,
   counterparty: null,
+  account: null,
   state: "ok",
 });
 const checkBody = (over: Record<string, unknown> = {}) => ({
@@ -90,6 +91,9 @@ const checkBody = (over: Record<string, unknown> = {}) => ({
   removed: 2,
   decisionsCarried: 3,
   decisionsAtRisk: 4,
+  decisionsLost: [{ kind: "row", count: 4, accounts: [] }],
+  errorsFixed: 0,
+  errorsAfter: 0,
   formatChanged: false,
   recipeFormat: "match",
   more: false,
@@ -328,8 +332,8 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     ]);
     pick("E", "ignore");
     expect(role("E").value).toBe("ignore");
-    expect(role("E").closest("th")!.hasAttribute("data-ignored")).toBe(true);
-    expect(role("A").closest("th")!.hasAttribute("data-ignored")).toBe(false);
+    expect(role("E").closest("td")!.hasAttribute("data-ignored")).toBe(true);
+    expect(role("A").closest("td")!.hasAttribute("data-ignored")).toBe(false);
   });
 
   it("IMP-09@poc AC1: a column read as the balance gets the role «Сума» and the live preview at once asks for and shows the right sums", async () => {
@@ -384,6 +388,46 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       true,
     );
   });
+});
+
+describe("IMP-09@poc FR 2 — the file's own name over each column", () => {
+  const namedBy = (names: string[]) =>
+    names.map((header, i) => ({ column: i + 1, header, role: "ignore", part: null }));
+  const rowsByHeader = (call: Call): Reply => ({
+    status: 200,
+    body: liveBody({
+      columns: namedBy(
+        bodyOf(call).recipe.file && (bodyOf(call).recipe.file as { headerRow?: number }).headerRow === 7
+          ? ["07.10.2026", "SILPO 7", "-7,50", "4993,00", "UAH"]
+          : ["Дата", "Опис", "Сума", "Залишок", "Валюта"],
+      ),
+    }),
+  });
+  // The header cell of a column by its letter; the role list is in the row below.
+  const head = (letter: string) =>
+    [...document.querySelectorAll<HTMLElement>(".imr-grid thead th")].find(
+      (th) => th.querySelector(".imr-col-letter")?.textContent === letter,
+    )!;
+
+  it("IMP-09@poc FR 2: the names stay over the columns on the next rows of the file", async () => {
+    const { client } = api({ rows: rowsByHeader });
+    await open(client);
+    await waitFor(() => expect(head("C").textContent).toContain("Сума"));
+    fireEvent.click(screen.getByRole("button", { name: "Наступні рядки" }));
+    await screen.findByRole("radio", { name: "Позначити рядок 51" });
+    expect(head("C").textContent).toContain("Сума");
+    expect(head("E").textContent).toContain("Валюта");
+  }, 20_000);
+
+  it("IMP-09@poc FR 2: another row marked as the header renames the columns", async () => {
+    const { client } = api({ rows: rowsByHeader });
+    await open(client);
+    await waitFor(() => expect(head("B").textContent).toContain("Опис"));
+    fireEvent.click(screen.getByRole("radio", { name: "Позначити рядок 7" }));
+    fireEvent.click(screen.getByRole("button", { name: "Це заголовок" }));
+    await waitFor(() => expect(head("B").textContent).toContain("SILPO 7"));
+    expect(head("B").textContent).not.toContain("Опис");
+  }, 20_000);
 });
 
 describe("IMP-09@poc FR 5, AC3 — the panels", () => {
@@ -528,10 +572,10 @@ describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
     expect(bodyOf(posts(calls, "reparse/preview")[0]!).recipe.columns).toEqual([
       { column: 3, role: "amount" },
     ]);
-    const apply = within(dialog).getByRole("button", { name: "Застосувати до партії" });
+    const apply = within(dialog).getByRole("button", { name: "Прочитати за новими правилами" });
     expect(isOff(apply)).toBe(true);
     expect(posts(calls, "reparse")).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Так, прочитати/ }));
     expect(isOff(apply)).toBe(false);
     fireEvent.click(apply);
     await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
@@ -541,11 +585,11 @@ describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
     });
   });
 
-  it("IMP-09@poc EC3: a change of rows with decisions shows them as «Рішень під загрозою»", async () => {
+  it("IMP-09@poc EC3: a change of rows with decisions says how many are to be chosen again", async () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
-    await within(dialog).findByText("Рішень під загрозою: 4");
+    await within(dialog).findByText("Доведеться вибрати заново: 4");
   });
 
   it("IMP-09@poc FR 7 states: the check is loading, then fails with a retry, and Esc closes it without applying", async () => {
@@ -718,10 +762,10 @@ describe("IMP-09@poc FR 9, AC6 — «Формат змінився»", () => {
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
     await within(dialog).findByText("Змінено: 12");
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
-    expect(isOff(within(dialog).getByRole("button", { name: "Застосувати до партії" }))).toBe(true);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Так, прочитати/ }));
+    expect(isOff(within(dialog).getByRole("button", { name: "Прочитати за новими правилами" }))).toBe(true);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Я переглянув зміну формату" }));
-    expect(isOff(within(dialog).getByRole("button", { name: "Застосувати до партії" }))).toBe(false);
+    expect(isOff(within(dialog).getByRole("button", { name: "Прочитати за новими правилами" }))).toBe(false);
   });
 
   it("IMP-09@poc FR 9: a file in the format of its template has no warning", async () => {
@@ -838,8 +882,8 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
     // Nothing is written before the confirmation (IMP-09 FR 7), and the wizard is still open.
     expect(posts(calls, "reparse")).toHaveLength(0);
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
-    fireEvent.click(within(check).getByRole("checkbox", { name: /Підтверджую/ }));
-    fireEvent.click(within(check).getByRole("button", { name: "Застосувати до партії" }));
+    fireEvent.click(within(check).getByRole("checkbox", { name: /Так, прочитати/ }));
+    fireEvent.click(within(check).getByRole("button", { name: "Прочитати за новими правилами" }));
     await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
     expect(posts(calls, "reparse")[0]!.body).toMatchObject({
       recipe: { columns: [{ column: 3, role: "amount" }] },
@@ -1048,8 +1092,8 @@ describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
     await within(dialog).findByText("Змінено: 12");
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати до партії" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Так, прочитати/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Прочитати за новими правилами" }));
     await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
     expect(posts(calls, "reparse")[0]!.body).toMatchObject({
       confirmed: true,

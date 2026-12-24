@@ -15,6 +15,13 @@ export {
 } from "./db/import-candidates.ts";
 export { sheetAccounts, SHEET_ACCOUNTS_MAX } from "./db/sheet-accounts.ts";
 export {
+  operationMatches,
+  OPERATION_ACCOUNTS_MAX,
+  OPERATION_ROWS_MAX,
+  type AccountOperationsHeld,
+  type AskedOperation,
+} from "./db/operation-matches.ts";
+export {
   importBatchTransactions,
   reversalsPending,
   type ImportBatchTransaction,
@@ -43,6 +50,7 @@ export {
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
+  budgetLastDate,
   transfersDatedIn,
   budgetRows,
   duplicateCandidates,
@@ -51,7 +59,10 @@ export {
   categorizableFacts,
   counterpartiesOf,
   counterpartyCounts,
+  recurringBreaks,
+  recurringHasTransactions,
   recurringHistory,
+  recurringWindowHistory,
   recurringMatching,
   subaccountsInUse,
   subaccountsInLiveUse,

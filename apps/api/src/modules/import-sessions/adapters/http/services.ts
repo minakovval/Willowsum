@@ -3,6 +3,7 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type {
+  AccountCandidates,
   AccountDirectory,
   FileAccountCreation,
   ImportedAccountRollback,
@@ -170,6 +171,11 @@ export interface ParseServices {
   readonly accounts: Pick<AccountDirectory, "postingAccount">;
   readonly keys: Pick<SpaceKeys, "openBytes">;
   /**
+   * IMP-08@main-flows FR 7: the space's active accounts a row of «Рахунки» may be offered (accounts'
+   * `AccountCandidates`); omitted: none is offered.
+   */
+  readonly candidates?: AccountCandidates;
+  /**
    * IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of an account's IBAN and of the IBAN
    * pinned to its saved import setting. Omitted: the IBAN of a file with several accounts is not compared.
    */
@@ -279,6 +285,7 @@ export interface ResultServices {
       householdId: string,
       batchId: string,
     ): Promise<{ readonly count: number; readonly more: boolean }>;
+    joinedFor?(householdId: string, batchId: string): Promise<number | undefined>;
   };
 }
 

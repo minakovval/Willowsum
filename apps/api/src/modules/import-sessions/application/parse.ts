@@ -40,8 +40,9 @@ import {
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
+import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
-import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
+import { recordChecks, releaseJoined, splitDisproved, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { DecisionInput, FileReview } from "./review.ts";
 
@@ -300,8 +301,9 @@ export async function requestParse(
 
 /**
  * IMP-01@main-flows FR 11: before files are read again, the decisions their new rows make stale go — each file's, and the
- * batch's when the file had been read — with its checks. An `own` account decision stays for `recordChecks` to keep or
- * drop; then its checks stay too, as they give that decision its currency until the new ones are recorded.
+ * batch's when the file had been read — with its checks. The file's own account and its currency stay for `recordChecks`
+ * to keep or drop. Its checks stay with them, and while another file is put into this one (IMP-08 FR 21): they give the
+ * decision its currency, and the proof of the joined files, until the new ones are recorded.
  */
 async function dropStaleDecisions(
   tx: ParseBatchesTx,
@@ -309,14 +311,17 @@ async function dropStaleDecisions(
   fileIds: readonly string[],
 ): Promise<void> {
   const read = new Set((await tx.reviews(batchId)).map((r) => r.batchFileId));
+  const joined = new Set(
+    (await tx.decisions(batchId)).flatMap(({ decision: d }) =>
+      d.kind === "file-account" && d.intoFile !== undefined ? [d.intoFile] : [],
+    ),
+  );
   for (const fileId of fileIds) {
     if (!read.has(fileId)) continue;
-    const own = await tx.decisions(batchId, {
-      limit: 1,
-      slots: [`file-account:${fileId}:${OWN_ACCOUNT}`],
-    });
+    const slots = [`file-account:${fileId}:${OWN_ACCOUNT}`, `account-currency:${fileId}:${OWN_ACCOUNT}`];
+    const own = await tx.decisions(batchId, { limit: slots.length, slots });
     await tx.dropDecisions(batchId, fileId);
-    if (own.length === 0) await tx.dropFileReview(batchId, fileId);
+    if (own.length === 0 && !joined.has(fileId)) await tx.dropFileReview(batchId, fileId);
     for (const d of own) await tx.upsertDecision(batchId, d);
   }
 }
@@ -470,6 +475,19 @@ export interface ParsePorts {
     },
   ): Promise<readonly PreviousAccount[]>;
   /**
+   * IMP-08@main-flows FR 7: what the space's active accounts say about the file's account (`account-evidence.ts`, built
+   * in the adapter); absent — not looked up.
+   */
+  accountEvidence?(
+    householdId: string,
+    input: {
+      readonly events: readonly StatementEvent[];
+      readonly checks: StatementChecks;
+      readonly accountIds: readonly string[];
+      readonly statementEnds: StatementEndsLookup;
+    },
+  ): Promise<readonly FoundEvidence[]>;
+  /**
    * The parse in the isolated worker; the binding's opener is taken only once the worker's turn has come (#624). A
    * refusal is a `ParseRefused` with the file's rejection code.
    */
@@ -601,7 +619,8 @@ export async function runParse(
   };
   const refuse = async (code: string) => {
     // IMP-01@main-flows FR 11: a file read again and refused keeps no checks or decisions of the earlier read — the
-    // apply takes a batch's checks, and this file has no rows now.
+    // apply takes a batch's checks, and this file has no rows now. The files joined with it are judged without it.
+    await releaseJoined(tx, job.batchId, job.batchFileId);
     await tx.dropFileReview(job.batchId, job.batchFileId);
     return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
   };
@@ -696,6 +715,11 @@ export async function runParse(
   });
   // IMP-07 FR 12: the template's usage, in import-recipes' own transaction; a retried job counts once.
   if (recipe) await ports.recordUse(householdId, recipe.id, parse.parseId, deps.now());
+  // IMP-08@main-flows FR 21: a file read before may be one row with others; its new reading must still prove that.
+  const reviews = await tx.reviews(job.batchId);
+  const joined = reviews.some((r) => r.batchFileId === job.batchFileId)
+    ? await tx.decisions(job.batchId)
+    : [];
   const recorded = await recordChecks(deps, tx, {
     actorId: parse.requestedBy,
     batchId: job.batchId,
@@ -705,14 +729,22 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    checks: await withPreviousAccounts(
+    checks: await withAccountEvidence(
       ports,
       householdId,
-      withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
+      await withPreviousAccounts(
+        ports,
+        householdId,
+        withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
+        parsed.events.events,
+        spaceCandidates,
+      ),
       parsed.events.events,
       spaceCandidates,
+      (ids) => tx.statementEnds(ids, job.batchId),
     ),
   });
+  await splitDisproved(tx, job.batchId, reviews, recorded.result, joined);
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
@@ -743,6 +775,25 @@ export async function withPreviousAccounts(
   );
   const found = await ports.previousAccounts(householdId, { events, checks, candidates: withCurrency });
   return found.length > 0 ? { ...checks, previousAccounts: found } : checks;
+}
+
+/** IMP-08@main-flows FR 7: the checks with what the space's active accounts say about the file's account. */
+export async function withAccountEvidence(
+  ports: Pick<ParsePorts, "accountEvidence">,
+  householdId: string,
+  checks: FileChecks,
+  events: readonly StatementEvent[],
+  candidates: readonly AccountCandidate[] | null,
+  statementEnds: StatementEndsLookup,
+): Promise<FileChecks> {
+  if (!ports.accountEvidence || !candidates || candidates.length === 0) return checks;
+  const found = await ports.accountEvidence(householdId, {
+    events,
+    checks,
+    accountIds: candidates.map((c) => c.accountId),
+    statementEnds,
+  });
+  return found.length > 0 ? { ...checks, accountEvidence: found } : checks;
 }
 
 const BALANCE_CHECKS: ReadonlySet<string> = new Set([
@@ -903,6 +954,7 @@ export function checkedDetected(
     ...(bank !== null ? { bank, bankInDirectory: institutions.some((i) => i.name === bank) } : {}),
     ...(d.currency !== undefined ? { currency: d.currency } : {}),
     ...(d.mask !== undefined ? { mask: d.mask } : {}),
+    ...(d.numbers !== undefined ? { numbers: d.numbers } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, createdCategoryId, createdGroupId } from "./category-ids.ts";
 import type { Decided, FileReview } from "./review.ts";
 
@@ -35,9 +36,15 @@ export function categoriesToCreate(
 ): readonly CategoryToCreate[] {
   const out: CategoryToCreate[] = [];
   // G15 part 1: «Імпортувати без категорій» — nothing of the file is made, whatever its labels were decided.
+  // And of a skipped file («Пропустити» on its own account): none of its rows are written.
   const off = new Set(
     decisions.flatMap((d) =>
-      d.decision.kind === "file-categories" && d.decision.mode === "none" ? [d.decision.fileId] : [],
+      (d.decision.kind === "file-categories" && d.decision.mode === "none") ||
+      (d.decision.kind === "file-account" &&
+        d.decision.account === OWN_ACCOUNT &&
+        d.decision.action === "skip")
+        ? [d.decision.fileId]
+        : [],
     ),
   );
   for (const f of reviews) {

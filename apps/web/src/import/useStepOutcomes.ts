@@ -49,9 +49,10 @@ export function useAccountsPassed(batchId: string | null, enabled: boolean): boo
 
 /**
  * IMP-08@main-flows AC 6: whether «Перевірка» has no question (the wizard then skips it). Taken from the model the step
- * itself shows, so the two cannot drift. `false` while it is read and when a read fails: the step keeps «Далі».
+ * itself shows, so the two cannot drift. `false` while it is read and when a read fails: the step keeps «Далі». It is
+ * `false` too while the server refuses the apply or no file is read: «Перевірка» then says why (FR 13).
  */
 export function useReviewQuiet(batchId: string): boolean {
   const { view, questions } = useQuestionsStep(batchId);
-  return view.kind === "ready" && questions.length === 0;
+  return view.kind === "ready" && view.compared.length > 0 && view.readiness.ready && questions.length === 0;
 }

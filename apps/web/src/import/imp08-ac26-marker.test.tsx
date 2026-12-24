@@ -36,6 +36,15 @@ function server(applicable: boolean, accounts: string[] = ["a0"], accountsDelayM
       return { status: 200, body: { accounts: accounts.map(acc) } };
     },
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
+    // CMP-14@main-flows: an earlier step is marked done only by the server's readiness.
+    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
+      status: 200,
+      body: { files: [{ fileId: F1, state: "parsed" }] },
+    }),
+    [`GET /v1/import/batches/${BATCH}/readiness`]: () => ({
+      status: 200,
+      body: { ready: true, refusals: [] },
+    }),
     [`GET /v1/import/batches/${BATCH}/files/${F1}/categories`]: () => ({
       status: 200,
       body: { applicable, categories: [], mode: "carry" },
@@ -52,7 +61,12 @@ function Probe({ at, files }: { at: WizardStep; files?: string[] }) {
       <button type="button" disabled={blocked}>
         apply
       </button>
-      <output data-testid="ids">{row.map((r) => r.id).join(",")}</output>
+      <output data-testid="ids">
+        {row
+          .filter((r) => !r.skipped)
+          .map((r) => r.id)
+          .join(",")}
+      </output>
     </>
   );
 }

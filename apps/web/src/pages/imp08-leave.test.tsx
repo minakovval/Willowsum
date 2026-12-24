@@ -65,7 +65,11 @@ describe("IMP-08@main-flows FR 2 — «×» leads to the page the wizard was ope
 
 describe("IMP-08@main-flows AC22, AC25, AC26 — the step row and the step the draft is kept on", () => {
   const t = (key: string) => key;
-  const ids = (categories: boolean) => stepRow(t, categories).map((r) => r.id as string);
+  // The steps with something to do; the row itself is always the five (CMP-14@main-flows «Крок, якого може не бути»).
+  const ids = (categories: boolean) =>
+    stepRow(t, categories)
+      .filter((r) => !r.skipped)
+      .map((r) => r.id as string);
 
   it("IMP-08@main-flows AC22: moving to a step saves it on the server, and «×» leaves the draft on that step", async () => {
     recordVisit("/money/accounts");

@@ -529,6 +529,55 @@ describe("IMP-08@main-flows AC 17 — the step «Рахунки» from the keybo
   });
 });
 
+describe("IMP-08@main-flows FR 21: one row of several files of one account", () => {
+  const joined = (over: Record<string, unknown> = {}) => ({
+    ...row(null, "··4417", 5, { source: "statement", currency: "EUR", ...over }),
+    parts: [
+      { fileId: F1, key: null },
+      { fileId: F2, key: null },
+    ],
+    joined: { status: "proven", reasons: [], gaps: [] },
+  });
+
+  it("IMP-08@main-flows AC51: «Створити рахунок» makes one account — the first file creates it with the balance, the other goes into that file", async () => {
+    const suggestedBalance = { amount: "90.00", currency: "EUR", source: "statement", date: "2026-03-31" };
+    const { client, calls } = api([joined({ suggestedBalance })]);
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual([
+        {
+          kind: "file-account",
+          fileId: F1,
+          account: "own",
+          action: "create",
+          name: "··4417",
+          currency: "EUR",
+          balances: [{ currency: "EUR", amount: "90.00" }],
+        },
+        { kind: "file-account", fileId: F2, account: "own", action: "merge", intoFile: F1 },
+      ]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 21: «Це мій наявний» is said for each file of the row", async () => {
+    const { client, calls } = api([joined()], {}, [account(ACC1, "Моно чорна", "4417")]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual(
+        [F1, F2].map((fileId) => ({
+          kind: "file-account",
+          fileId,
+          account: "own",
+          action: "existing",
+          accountId: ACC1,
+        })),
+      ),
+    );
+  });
+});
+
 describe("IMP-08@main-flows G14: an account currency that was not recognised and a refused decision", () => {
   const several = (key: string | null, name: string, currencies: string[], over = {}) =>
     row(key, name, null, { source: "statement", currency: null, currencies, ...over });
@@ -618,7 +667,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     },
   });
 
-  it("IMP-08@main-flows FR 8: a refused decision names the account and the reason, the others are saved, and a new choice clears it", async () => {
+  it("IMP-08@main-flows FR 8, AC43: a refused decision names the account and the reason, the others are saved, and a new choice clears it", async () => {
     const { client, calls } = api(THREE, refuses({ a1: "ACCOUNT_NAME_REQUIRED" }));
     renderAt(at, client);
     const alert = await screen.findByRole("alert");
@@ -648,7 +697,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     ["ADD_CURRENCY_INVALID", "вибрану валюту не можна додати до цього рахунку"],
     ["ACCOUNT_BALANCE_INVALID", "залишок на сьогодні записано неправильно — перевірте суму"],
     ["NOT_IN_CHECKS", "це рішення не підходить до файлу — виберіть інше"],
-  ])("IMP-08@main-flows FR 8: the refusal %s is said in plain words", async (issue, words) => {
+  ])("IMP-08@main-flows FR 8, AC43: the refusal %s is said in plain words", async (issue, words) => {
     const { client } = api(THREE, refuses({ a0: issue }));
     renderAt(at, client);
     expect((await screen.findByRole("alert")).textContent).toContain(`Перша: ${words}`);

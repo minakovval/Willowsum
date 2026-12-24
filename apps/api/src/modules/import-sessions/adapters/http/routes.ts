@@ -42,6 +42,10 @@ import {
   ReviewFilterRefused,
   accountRowCounts,
   accountRows,
+  CURRENCY_BASES,
+  currencyFieldsOf,
+  currencyReadings,
+  existingAccountOf,
   ApplyUnsupported,
   BALANCE_CHOICES,
   decide,
@@ -104,12 +108,16 @@ import {
   BatchStateError,
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
+import { formKey, JOIN_REASONS } from "../../application/account-join.ts";
+import { namedAccounts, proposalOfRow, type SpaceAccounts } from "../../application/account-proposals.ts";
+import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
-import { handOffNow, importSessionsServices } from "./services.ts";
+import { handOffNow, importSessionsServices, type ParseServices } from "./services.ts";
+import { opener } from "./opener.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 
 /**
@@ -663,6 +671,20 @@ const decisionSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("flag"), fileId: fileId.nullable(), code: z.enum(FLAG_CODES) }),
   z.strictObject({ kind: z.literal("account"), fileId }),
+  /**
+   * IMP-08@main-flows FR 7: the currency of an account of a file as the person chose it; `currency` null only with
+   * `multiCurrency`. Its rows are read in it; refused for an existing account in another currency.
+   */
+  z.strictObject({
+    kind: z.literal("account-currency"),
+    fileId,
+    account: z.string().refine((v) => ACCOUNT_KEY.test(v), "Not an account key"),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3,10}$/)
+      .nullable(),
+    multiCurrency: z.boolean(),
+  }),
   z.strictObject({ kind: z.literal("balance"), fileId, choice: z.enum(BALANCE_CHOICES) }),
   // IMP-15 FR 3: `account` is a key of the file's accounts (`a0`, `a1`…) or `own` (the only account of a file with no list); `accountId` only with «existing», `into` with «merge», `name`/`currency` with «create».
   z.strictObject({
@@ -676,6 +698,11 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .string()
       .regex(/^a\d{1,3}$/)
       .optional(),
+    /**
+     * IMP-08@main-flows FR 21, the file's own account (`own`) with `merge`: the batch file whose own account this one
+     * goes to — files of one account over different periods.
+     */
+    intoFile: z.uuid().optional(),
     /**
      * FR 7: the new name of a column of the wide format (at most 80 characters); IMP-08@main-flows FR 8: with
      * «create», the name the account is made under (required for a file's own account, `own`).
@@ -864,6 +891,8 @@ export const decideImportBatchRoute = defineRoute({
       );
       for (const m of mapped) if (!own.has(m.id)) throw refusal(new DecisionRefused("CATEGORY_INVALID", m.i));
     }
+    // IMP-08@main-flows FR 7: the currencies of the existing accounts a currency choice goes to — theirs win.
+    const wallets = await walletsOfTargets(ctx, params.batchId, body.decisions as DecisionInput[]);
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
@@ -877,6 +906,7 @@ export const decideImportBatchRoute = defineRoute({
           body.decisions as DecisionInput[],
           tails,
           currencies,
+          wallets,
         );
         // IMP-08@main-flows FR 7: a file bound to a card or a loan here is read again for it (the debt's sign).
         const again = await rereadForKind(
@@ -1179,6 +1209,48 @@ export const importBatchReadinessRoute = defineRoute({
   },
 });
 
+/** The currencies of each account of the space by lower-case id; an unknown or another space's one has none. */
+export async function walletsOf(
+  ctx: ProtectedContext,
+  accountIds: readonly (string | null)[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const out = new Map<string, readonly string[]>();
+  const ids = [...new Set(accountIds.flatMap((id) => (id === null ? [] : [id.toLowerCase()])))];
+  if (ids.length === 0) return out;
+  const { parse } = importSessionsServices(ctx);
+  if (!parse) throw new ApiProblem("INTERNAL");
+  for (const id of ids) {
+    const account = await parse.accounts.postingAccount(ctx.principal.householdId, id);
+    if (account) out.set(id, [...new Set(account.subaccounts.map((s) => s.currency))]);
+  }
+  return out;
+}
+
+async function walletsOfTargets(
+  ctx: ProtectedContext,
+  batchId: string,
+  inputs: readonly DecisionInput[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  if (!inputs.some((d) => d.kind === "account-currency")) return new Map();
+  const ids = await guarded(() =>
+    inSpace(ctx, async (q) => {
+      const tx = batchesTx(q);
+      if (!(await tx.findBatch(batchId))) throw new BatchNotFoundError();
+      const reviews = await tx.reviews(batchId);
+      const all = [
+        ...(await tx.decisions(batchId)).map((d) => d.decision),
+        ...(inputs as Decided["decision"][]),
+      ];
+      return inputs.flatMap((d) => {
+        if (d.kind !== "account-currency") return [];
+        const review = reviews.find((r) => r.batchFileId === d.fileId);
+        return review ? [existingAccountOf(all, review, d.account)] : [];
+      });
+    }),
+  );
+  return walletsOf(ctx, ids);
+}
+
 /** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
 export const accountRowSchema = z.object({
   parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
@@ -1226,6 +1298,60 @@ export const accountRowSchema = z.object({
    * by the rows' fingerprints); the step's default «Це мій наявний». Null — a new table, or none found.
    */
   previousAccountId: z.uuid().nullable(),
+  /**
+   * IMP-08@main-flows FR 7: the space's account this row is offered and why; `sure` false — a guess to check. Null —
+   * none, or two reasons speak for different accounts. Never a closed account or one in another currency.
+   */
+  proposed: z
+    .object({
+      accountId: z.uuid(),
+      sure: z.boolean(),
+      /**
+       * «earlier-import» — the same table's rows went there before; «number» — the account's number; «operations» —
+       * `matched` of `checked` sampled operations are already there; «balance» — the statement of `date` ends with this
+       * file's opening balance; «only-bank» — the bank's one fitting account.
+       */
+      reasons: z.array(
+        z.object({
+          kind: z.enum(PROPOSAL_KINDS).meta({ "x-extensible-enum": true }),
+          matched: z.number().int().optional(),
+          checked: z.number().int().optional(),
+          date: z.string().optional(),
+        }),
+      ),
+    })
+    .nullable(),
+  /**
+   * IMP-08@main-flows FR 7: how `currency` was read — with it, `multiCurrency` and the column the reading came from.
+   * All absent — the file's operations have no currency at all: no choice is offered.
+   */
+  multiCurrency: z.boolean().optional(),
+  currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),
+  currencyBasisColumn: z.string().nullable().optional(),
+  /**
+   * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
+   * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between
+   * the files' periods which none of them covers.
+   */
+  joined: z
+    .object({
+      status: z.enum(["proven", "offered"]),
+      reasons: z.array(z.enum(JOIN_REASONS)).meta({ "x-extensible-enum": true }),
+      gaps: z.array(z.object({ from: z.string(), to: z.string() })),
+    })
+    .nullable(),
+  /**
+   * IMP-08@main-flows FR 21: these files (in the order of their periods) look like one account but are not joined by
+   * themselves, for `reasons`; on every row of them; null — no offer.
+   */
+  offer: z
+    .object({
+      fileIds: z.array(z.uuid()),
+      reasons: z.array(z.enum(JOIN_REASONS)).meta({ "x-extensible-enum": true }),
+    })
+    .nullable(),
+  /** IMP-08@main-flows FR 21: a name for the account to be made, from the file's bank, number and currency; or null. */
+  suggestedName: z.string().nullable(),
 });
 
 const accountCountsSchema = z.object({
@@ -1242,6 +1368,28 @@ const accountCountsSchema = z.object({
   /** Rows of the step's accounts that wait for «Підтвердити рахунки» (the wide format). */
   awaitingConfirmation: z.number().int(),
 });
+
+/** IMP-08@main-flows FR 7: the space's accounts the rows may be offered, with the currencies of those named. */
+async function spaceAccounts(
+  parse: ParseServices | undefined,
+  householdId: string,
+  reviews: readonly FileReview[],
+): Promise<SpaceAccounts> {
+  const candidates = (await parse?.candidates?.candidates(householdId)) ?? [];
+  const currencies = new Map<string, readonly string[]>();
+  for (const id of namedAccounts(reviews, candidates)) {
+    const account = await parse!.accounts.postingAccount(householdId, id);
+    if (account?.status === "active")
+      currencies.set(
+        id,
+        account.subaccounts.map((s) => s.currency),
+      );
+  }
+  return { candidates, currencies };
+}
+
+const proposedField = (p: ReturnType<typeof proposalOfRow>) =>
+  p && { ...p, reasons: p.reasons.map((x) => ({ ...x })) };
 
 export const listImportAccountsRoute = defineRoute({
   module: MODULE,
@@ -1260,23 +1408,46 @@ export const listImportAccountsRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    importSessionsServices(ctx);
-    const r = await guarded(() =>
+    const open = opener(ctx);
+    const { r, reviews, decisions, readings } = await guarded(() =>
       inSpace(ctx, async (q) => {
-        const tx = batchesTx(q);
+        const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
-        return accountRows(reviews, await tx.decisions(params.batchId));
+        // FR 21: the form of each file, as its parse recorded it (no file's rows are read).
+        const forms = new Map(
+          (await tx.parses(params.batchId)).flatMap((p) =>
+            p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [],
+          ),
+        );
+        const decisions = await tx.decisions(params.batchId);
+        const r = accountRows(reviews, decisions, forms);
+        const readings = await currencyReadings(tx, open, params.batchId, r, decisions);
+        return { r, reviews, decisions, readings };
       }),
     );
+    const wallets = await walletsOf(
+      ctx,
+      r.map((a) => a.accountId),
+    );
+    const { parse } = importSessionsServices(ctx);
+    const space = await spaceAccounts(parse, ctx.principal.householdId, reviews);
     return {
       accounts: r.map((a) => ({
         ...a,
+        ...currencyFieldsOf(a, readings, wallets),
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
         addCurrencies: [...a.addCurrencies],
         mergedFrom: [...a.mergedFrom],
         reissuedOf: [...a.reissuedOf],
+        joined: a.joined && {
+          status: a.joined.status,
+          reasons: [...a.joined.reasons],
+          gaps: a.joined.gaps.map((g) => ({ ...g })),
+        },
+        offer: a.offer && { fileIds: [...a.offer.fileIds], reasons: [...a.offer.reasons] },
+        proposed: proposedField(proposalOfRow(a, reviews, decisions, space)),
       })),
       counts: accountRowCounts(r),
     };
@@ -1522,11 +1693,19 @@ function presentCard(
   };
 }
 
-/** The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). */
-function checksWithout(checks: FileReview["checks"]): unknown {
-  return Object.fromEntries(
-    Object.entries(checks).filter(([key]) => key !== "detected" && key !== "userColumns" && key !== "card"),
-  );
+/**
+ * The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). The border-day
+ * figures of `bounds` (IMP-08@main-flows FR 21) are the server's own: the schema is loose and would send them.
+ */
+export function checksWithout(checks: FileReview["checks"]): unknown {
+  const without = (of: object, keys: readonly string[]) =>
+    Object.fromEntries(Object.entries(of).filter(([key]) => !keys.includes(key)));
+  return {
+    ...without(checks, ["detected", "userColumns", "card"]),
+    ...(checks.bounds
+      ? { bounds: without(checks.bounds, ["beforeLastDay", "firstDayAmounts", "lastDayAmounts"]) }
+      : {}),
+  };
 }
 
 function presentParse(
@@ -1989,6 +2168,8 @@ export const getImportBatchResultRoute = defineRoute({
           cardPaymentTransfers: z.number().int(),
           /** «N пар переказів», «Пари · N»: proposals with a side of this batch; `more` — the read was capped. */
           transferProposals: z.object({ count: z.number().int(), more: z.boolean() }),
+          /** IMP-03 FR 17: how many pairs the system joined by itself after this batch's import. */
+          joinedPairs: z.number().int().optional(),
           /** «N без категорії» (the queue «До розбору»): shown, not split, no side of a transfer. */
           uncategorized: z.number().int(),
           /**
@@ -2036,6 +2217,9 @@ export const getImportBatchResultRoute = defineRoute({
             transactions: (query) => services.transactions.page(householdId, query),
             categoriesOf: (ids) => services.categories.categoriesOf(householdId, ids),
             proposals: (batchId) => services.proposals.countFor(householdId, batchId),
+            ...(services.proposals.joinedFor
+              ? { joined: (batchId: string) => services.proposals.joinedFor!(householdId, batchId) }
+              : {}),
           },
           batch.id,
         )
@@ -2047,6 +2231,7 @@ export const getImportBatchResultRoute = defineRoute({
       followUp: followUp && {
         cardPaymentTransfers: followUp.cardPaymentTransfers,
         transferProposals: { ...followUp.transferProposals },
+        ...(followUp.joinedPairs !== undefined ? { joinedPairs: followUp.joinedPairs } : {}),
         uncategorized: followUp.uncategorized,
         pairingFailed: Boolean(application.pairingFailedAt),
       },
