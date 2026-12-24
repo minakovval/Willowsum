@@ -41,7 +41,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише poc] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/grid00-components.test.tsx, packages/ui/src/styles/grid00-rules-css.test.ts, packages/ui/src/grid00-rules.test.tsx, apps/web/src/browser/grid00-browsers.test.ts, apps/web/src/accounts/fin01c-accounts.test.tsx, apps/web/src/grid00-page-templates.test.ts
-- [лише accounts] Перевіряється: —
+- [лише accounts] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/styles/grid00-rules-css.test.ts
 - [лише ds] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/grid00-components.test.tsx, packages/ui/src/styles/grid00-rules-css.test.ts, packages/ui/src/grid00-rules.test.tsx, apps/web/src/browser/grid00-browsers.test.ts, apps/web/src/accounts/fin01c-accounts.test.tsx, apps/web/src/grid00-page-templates.test.ts
 - [web-mobile] Перевіряється: —
 

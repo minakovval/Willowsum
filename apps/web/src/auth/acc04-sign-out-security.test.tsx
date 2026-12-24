@@ -17,7 +17,7 @@ const SESSION_OK: Reply = { status: 200, body: { name: "Олена", email: "ole
 const SIGNED_OUT: Reply = { status: 200, body: { status: "signed-out" } };
 const REPORT = { id: "b1", status: "done", count: 12, changed: 9 } as unknown as BulkReport;
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
-const sidebar = () => screen.getByRole("navigation", { name: "Основна навігація" });
+const header = () => document.querySelector<HTMLElement>(".ws-header")!;
 
 function seedSession() {
   setReviewCount(7);
@@ -44,10 +44,10 @@ describe("ACC-04@poc sign-out keeps no data of the ended session (security revie
   it("ACC-04@poc AC3: after «Вийти» this tab keeps no review count, pending undo or bulk-action report", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/planning/budget", client);
-    await waitFor(() => within(sidebar()).getByText(TEST_SPACE.name));
+    await waitFor(() => within(header()).getByText(TEST_SPACE.name));
     seedSession();
     act(() =>
-      within(sidebar())
+      within(header())
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );
@@ -59,7 +59,7 @@ describe("ACC-04@poc sign-out keeps no data of the ended session (security revie
   it("ACC-04@poc FR 3: a sign-out in another tab makes this tab forget the review count, pending undo and bulk-action report", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
-    await waitFor(() => within(sidebar()).getByText(TEST_SPACE.name));
+    await waitFor(() => within(header()).getByText(TEST_SPACE.name));
     seedSession();
     const newValue = JSON.stringify({ reason: "signed-out", at: Date.now() });
     act(() => {
@@ -72,7 +72,7 @@ describe("ACC-04@poc sign-out keeps no data of the ended session (security revie
   it("ACC-04@poc FR 3: a forged storage event with an unknown reason ends nothing", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
-    await waitFor(() => within(sidebar()).getByText(TEST_SPACE.name));
+    await waitFor(() => within(header()).getByText(TEST_SPACE.name));
     act(() => {
       window.dispatchEvent(
         new StorageEvent("storage", { key: SESSION_END_KEY, newValue: '{"reason":"<img src=x>"}' }),

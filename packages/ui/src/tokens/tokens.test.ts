@@ -188,12 +188,32 @@ describe("exact DS values", () => {
     expect(buildTokensCss()).toContain("--ws-focus-ring-offset: 2px;");
   });
 
-  it("DS-09@poc FR 8: the navigation rail is 64 px and the sidebar 212 px wide", () => {
+  it("DS-09@ds FR 8: the content and the shell sizes are tokens", () => {
+    expect(layout["content-max"]).toBe(1200);
     expect(layout["rail-width"]).toBe(64);
-    expect(layout["sidebar-width"]).toBe(212);
     const css = buildTokensCss();
-    expect(css).toContain("--ws-rail-width: 64px;");
-    expect(css).toContain("--ws-sidebar-width: 212px;");
+    for (const [name, value] of [
+      ["shell-header-height", 68],
+      ["shell-row-height", 48],
+      ["shell-inset", 40],
+      ["shell-row-inset", 34],
+      ["shell-main-top", 26],
+      ["shell-mark", 26],
+      ["shell-avatar", 36],
+      ["shell-pill-height", 32],
+      ["shell-menu-width", 300],
+      ["shell-menu-tile", 30],
+      ["shell-header-gap", 36],
+      ["shell-nav-gap", 30],
+      ["shell-name", 20],
+      ["shell-search-width", 300],
+      ["shell-panel-width", 400],
+      ["shell-menu-pad", 6],
+    ] as const) {
+      expect(layout[name], name).toBe(value);
+      expect(css).toContain(`--ws-${name}: ${value}px;`);
+    }
+    expect(css).not.toContain("--ws-sidebar-width");
   });
 
   it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05) (DS-07@poc FR 15)", () => {
@@ -350,7 +370,7 @@ describe("exact DS values", () => {
     expect(navFormOf(599)).toBe("bottom");
     expect(navFormOf(600)).toBe("rail");
     expect(navFormOf(1279)).toBe("rail");
-    expect(navFormOf(1280)).toBe("sidebar");
+    expect(navFormOf(1280)).toBe("top");
     expect(widthClasses.narrow.cardPadding).toBe(16);
     expect(widthClasses.medium.cardPadding).toBe(24);
     expect(widthClasses.narrow.gutter).toBe(16);

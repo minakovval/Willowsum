@@ -43,7 +43,7 @@ export {
   Percent,
   useHideAmounts,
 } from "./privacy/HideAmounts.tsx";
-export { AppShell, FocusShell, MAIN_ID, NAV_COLLAPSED_STORAGE_KEY, NAV_ID } from "./shell/AppShell.tsx";
+export { AppShell, FocusShell, MAIN_ID, NAV_ID } from "./shell/AppShell.tsx";
 export type { NavPage, NavSection } from "./shell/AppShell.tsx";
 export { MenuButton } from "./shell/MenuButton.tsx";
 export type { MenuItem } from "./shell/MenuButton.tsx";

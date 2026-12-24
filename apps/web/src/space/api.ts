@@ -6,7 +6,7 @@ import { isUnavailable, outcome, useAuthApi, type Outcome } from "../auth/api.ts
 export type Space = paths["/v1/space"]["get"]["responses"]["200"]["content"]["application/json"];
 
 /**
- * The space as one store per API client, so the profile at the bottom of the sidebar (FR 2) and «Налаштування →
+ * The space as one store per API client, so the space block of the header (FR 2) and «Налаштування →
  * Простір» (FR 5) show the same name and a rename shows in both at once. The space is asked for once per client;
  * a failed answer leaves the profile with its placeholder.
  */

@@ -19,7 +19,9 @@
   display: grid;
   gap: var(--ws-space-1);
   position: sticky;
-  inset-block-start: 0;
+  /* Above the positioned text actions of the rows that scroll under it. */
+  z-index: var(--ws-layer-local-1);
+  inset-block-start: var(--ws-shell-sticky-top);
   padding-block: var(--ws-space-3);
   background: var(--ws-surface-200);
   border-block-end: 1px solid var(--ws-line);
@@ -503,11 +505,28 @@
   position: fixed;
   inset-block: 0;
   inset-inline-end: 0;
+  z-index: var(--ws-layer-drawer);
   inline-size: 28rem;
   max-inline-size: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--ws-surface-200);
+}
+
+/* The panel covers the top menu at the right: the header's actions move to its left, so none is hidden under it. */
+.ws-shell:has(.txd-panel) .ws-header {
+  padding-inline-end: calc(28rem + var(--ws-space-2));
+  gap: var(--ws-space-4);
+}
+
+.ws-shell:has(.txd-panel) .ws-nav-list {
+  gap: var(--ws-space-4);
+}
+
+/* At 1280 px the label of «+ Додати» has no room beside the panel: it stays the accessible name. */
+.ws-shell:has(.txd-panel) .ws-nav-add span:last-child {
+  position: absolute;
+  clip-path: inset(50%);
 }
 
 .txd-panel:focus-visible {
@@ -517,6 +536,11 @@
 
 .txd-panel .txd {
   margin-block-start: 0;
+}
+
+/* The panel scrolls by itself, from the top edge of the window. */
+.txd-panel .txd-head {
+  inset-block-start: 0;
 }
 
 /*

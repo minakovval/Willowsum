@@ -5797,7 +5797,7 @@ button.ws-calendar-title:focus-visible,
 .ws-toast {
   position: fixed;
   inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));
-  inset-inline-start: calc(var(--ws-nav-width, 0px) + var(--ws-space-6));
+  inset-inline-start: var(--ws-space-6);
   z-index: var(--ws-layer-toast);
   display: flex;
   align-items: center;
@@ -5817,7 +5817,7 @@ button.ws-calendar-title:focus-visible,
 .ws-toast-stack {
   position: fixed;
   inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));
-  inset-inline-start: calc(var(--ws-nav-width, 0px) + var(--ws-space-6));
+  inset-inline-start: var(--ws-space-6);
   z-index: var(--ws-layer-toast);
   display: flex;
   flex-direction: column;
