@@ -19,6 +19,8 @@ export type ProposalReason =
 export interface AccountEvidence {
   readonly accountId: string;
   readonly reason: ProposalReason;
+  /** The reason is there, but too thin to be sure by itself (a few equal rows of a table). */
+  readonly weak?: true;
 }
 
 export interface Proposal {
@@ -58,21 +60,25 @@ export function proposeAccount(evidence: readonly AccountEvidence[]): ProposalOu
   const withOperations = new Set(
     evidence.filter((e) => e.reason.kind === "operations").map((e) => e.accountId),
   );
-  const sureOf = (reasons: readonly ProposalReason[]): boolean =>
+  const weak = new Set(evidence.filter((e) => e.weak).map((e) => e.reason));
+  const sureOf = (accountId: string, reasons: readonly ProposalReason[]): boolean =>
     reasons.some(
       (r) =>
-        r.kind === "earlier-import" ||
+        (r.kind === "earlier-import" && !weak.has(r)) ||
         r.kind === "number" ||
         (r.kind === "operations" &&
           withOperations.size === 1 &&
           r.matched >= OPERATIONS_SURE &&
           r.matched * 100 >= r.checked * OPERATIONS_SURE_SHARE),
     ) ||
-    // A balance alone is not sure; with another reason of the same account it is.
-    (reasons.some((r) => r.kind === "balance") && reasons.some((r) => r.kind !== "balance"));
+    // A balance alone is not sure; with another reason of the same account it is, unless another account holds the
+    // file's operations.
+    (reasons.some((r) => r.kind === "balance") &&
+      reasons.some((r) => r.kind !== "balance") &&
+      [...withOperations].every((id) => id === accountId));
   const all = [...accounts].map(([accountId, reasons]) => ({
     accountId,
-    sure: sureOf(reasons),
+    sure: sureOf(accountId, reasons),
     reasons: [...reasons].sort(order),
   }));
   const sure = all.filter((p) => p.sure);

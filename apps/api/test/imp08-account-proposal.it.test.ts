@@ -32,6 +32,7 @@ import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import {
   createAccountOperations,
+  createSheetFingerprintAccounts,
   createImportedTransactions,
   createTransactionPendingPostings,
   createTransactionWalletUsage,
@@ -139,6 +140,7 @@ async function work(householdId: string): Promise<void> {
             accounts: createAccountDirectory(db.databases.for("accounts")),
             candidates: createAccountCandidates(db.databases.for("accounts")),
             operations: createAccountOperations(db.databases.for("transactions")),
+            sheetAccounts: createSheetFingerprintAccounts(db.databases.for("transactions")),
             parser: isolatedStatementParser(),
           },
           now: clock.now,
@@ -477,5 +479,67 @@ describe("IMP-08@main-flows FR 7: the existing account a row is offered, and why
       "only-bank",
       "operations",
     ]);
+  });
+
+  /** Continues JANUARY (opening 79.00, closing 68.50), and MARCH continues it. */
+  const FEBRUARY = ["11.01.2026;-9.00;EUR;70.00;Книга", "12.01.2026;-1.50;EUR;68.50;Пошта"];
+  const MARCH = ["13.01.2026;-2.50;EUR;66.00;Кіно", "14.01.2026;-1.00;EUR;65.00;Вода"];
+  const own = (fileId: string, more: Record<string, unknown>) => ({
+    kind: "file-account",
+    fileId,
+    account: "own",
+    ...more,
+  });
+  async function decideAndApply(space: Space, batchId: string, decisions: readonly unknown[]) {
+    const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    await work(space.householdId);
+  }
+  const continues = { sure: false, reasons: [{ kind: "balance", date: "2026-01-12" }] };
+
+  it("IMP-08@main-flows AC58: the last statement is also one put into the account by «Це мій наявний»", async () => {
+    const space = await newSpace();
+    const accountId = await imported(space, statement(BANK, JANUARY), "79.00", "Основний");
+    const { batchId, fileIds } = await parsed(space, [statement("Інший Банк", FEBRUARY)]);
+    await decideAndApply(space, batchId, [own(fileIds[0]!, { action: "existing", accountId })]);
+    expect(await proposedFor(space, statement("Інший Банк", MARCH))).toEqual([{ accountId, ...continues }]);
+  });
+
+  it("IMP-08@main-flows AC58, FR 21: the last statement is the latest of the files joined into one new account", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsed(space, [statement(BANK, JANUARY), statement(BANK, FEBRUARY)]);
+    const [head, next] = fileIds as [string, string];
+    const balances = [{ currency: "EUR", amount: "68.50" }];
+    await decideAndApply(space, batchId, [
+      own(head, { action: "create", name: "Основний", balances }),
+      own(next, { action: "merge", intoFile: head }),
+    ]);
+    const [accountId] = await accountIds(space.householdId);
+    expect(await proposedFor(space, statement("Інший Банк", MARCH))).toEqual([{ accountId, ...continues }]);
+  });
+
+  it("IMP-08@main-flows FR 7: another table with one equal row is not «already imported» for sure", async () => {
+    const space = await newSpace();
+    const table = (rows: readonly string[]) => text(["Дата;Сума;Валюта;Опис;Категорія", ...rows]);
+    const fee = "31.01.2026;-10.00;EUR;Комісія;Банк";
+    const first = table([
+      "05.01.2026;-1.00;EUR;Ринок;Їжа",
+      "06.01.2026;-2.00;EUR;Аптека;Ліки",
+      "07.01.2026;-3.00;EUR;Кава;Їжа",
+      fee,
+    ]);
+    const other = table([
+      "08.01.2026;-14.00;EUR;Хліб;Їжа",
+      "09.01.2026;-15.00;EUR;Сир;Їжа",
+      "10.01.2026;-16.00;EUR;Квиток;Дорога",
+      fee,
+    ]);
+    const accountId = await imported(space, first, "79.00", "Перша таблиця");
+    expect(await proposedFor(space, other)).toEqual([
+      { accountId, sure: false, reasons: [{ kind: "earlier-import" }] },
+    ]);
+    expect((await proposedFor(space, first))[0]).toMatchObject({ accountId, sure: true });
   });
 });

@@ -31,7 +31,12 @@ function evidenceOf(
   const own = key ?? OWN_ACCOUNT;
   const out: AccountEvidence[] = [];
   for (const p of checks.previousAccounts ?? [])
-    if (p.key === own) out.push({ accountId: p.accountId, reason: { kind: "earlier-import" } });
+    if (p.key === own)
+      out.push({
+        accountId: p.accountId,
+        reason: { kind: "earlier-import" },
+        ...(p.few ? { weak: true as const } : {}),
+      });
   for (const e of checks.accountEvidence ?? []) {
     if (e.key !== own) continue;
     out.push({

@@ -28,8 +28,8 @@ export interface AccountOperationsHeld {
 const BOOKED = `t.household_id = $1 AND t.account_id = a.id AND t.rolled_back_at IS NULL
           AND (t.merged_into IS NULL OR t.source = 'imported')`;
 
-/** Exported for the test of its plan on the index. */
-export const OPERATION_MATCHES_SQL = `SELECT a.id AS account_id, p.first_date::text AS from_date, p.last_date::text AS to_date,
+/** Per account: which of the sampled operations it already holds. */
+const OPERATION_MATCHES_SQL = `SELECT a.id AS account_id, p.first_date::text AS from_date, p.last_date::text AS to_date,
        ARRAY(
          SELECT (o.n - 1)::int FROM unnest($3::date[], $4::numeric[], $5::text[]) WITH ORDINALITY AS o(day, amount, currency, n)
           WHERE EXISTS (SELECT 1 FROM transactions t

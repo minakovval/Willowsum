@@ -54,6 +54,15 @@ describe("IMP-08@main-flows AC58: what is only a guess", () => {
     expect(proposed([balance(A), ops(A, 3)])).toMatchObject({ sure: true });
   });
 
+  it("IMP-08@main-flows FR 7: a balance is not made sure while another account holds the file's operations", () => {
+    expect(proposed([balance(A), ops(A, 3, 20), ops(B, 20)])).toBeNull();
+    expect(proposed([balance(A), onlyBank(A), ops(B, 4)])).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 7: a few equal rows of a table are a guess", () => {
+    expect(proposed([{ ...imported, weak: true }])).toMatchObject({ accountId: A, sure: false });
+  });
+
   it("IMP-08@main-flows FR 7: the imported table and the number are sure by themselves", () => {
     expect(proposed([imported])?.sure).toBe(true);
     expect(proposed([number(A)])?.sure).toBe(true);
