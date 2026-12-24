@@ -247,6 +247,7 @@ beforeAll(async () => {
               parser: isolatedStatementParser(),
             }),
           },
+          history: { keys, accounts: directory },
           apply: {
             accounts: createFileAccountCreation(db.databases.for("accounts"), accounts),
             cleanup: {
@@ -608,6 +609,99 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     const rows = await rowsOfStep(space, batchId);
     expect(rows.map((r) => [r.parts.map((p) => p.fileId), r.decision, r.joined?.status])).toEqual([
       [[feb, mar], null, "proven"],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: files joined as proven are asked again once the file between them is removed and their balances no longer meet", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const removed = await call(space, "DELETE", `/v1/import/batches/${batchId}/files/${feb}`);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const rows = await rowsOfStep(space, batchId);
+    expect(rows.map((r) => [r.parts.map((p) => p.fileId), r.decision])).toEqual([
+      [[mar], null],
+      [[jan], "create"],
+    ]);
+    expect((await apply(space, batchId)).statusCode).toBe(409);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 21: files joined as proven stay joined when the last of them is removed", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const removed = await call(space, "DELETE", `/v1/import/batches/${batchId}/files/${mar}`);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts.length, r.decision])).toEqual([
+      [2, "create"],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: files joined as proven are asked again once the file between them moves to the history files", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const moved = await call(space, "POST", `/v1/import/batches/${batchId}/files/${feb}/history-file`);
+    expect(moved.statusCode, moved.body).toBeLessThan(300);
+    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts.map((p) => p.fileId), r.decision])).toEqual(
+      [
+        [[mar], null],
+        [[jan], "create"],
+      ],
+    );
+    expect((await apply(space, batchId)).statusCode).toBe(409);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 21: «Пропустити» on a joined row stays one skipped row on reload", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const first = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(first.statusCode, first.body).toBe(200);
+    const skipped = await decide(
+      space,
+      batchId,
+      [jan, feb, mar].map((id) => own(id, { action: "skip" })),
+    );
+    expect(skipped.statusCode, skipped.body).toBe(200);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([
+      {
+        parts: [{ fileId: jan }, { fileId: feb }, { fileId: mar }],
+        decision: "skip",
+        joined: { status: "proven", reasons: [] },
+      },
+    ]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 21: a joined row put into one existing account keeps why it is one on reload", async () => {
+    const space = await newSpace();
+    const earlier = await parsed(space, [statement(["01.12.2025;100.00;EUR;100.00;Старт"])]);
+    const made = await decide(space, earlier.batchId, [create(earlier.fileIds[0]!, "Наявний")]);
+    expect(made.statusCode, made.body).toBe(200);
+    expect((await apply(space, earlier.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const [account] = await accountsOfSpace(space.householdId);
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(
+      space,
+      batchId,
+      [jan, feb, mar].map((id) => own(id, { action: "existing", accountId: account!.id })),
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([
+      {
+        parts: [{ fileId: jan }, { fileId: feb }, { fileId: mar }],
+        decision: "existing",
+        joined: { status: "proven", reasons: [], gaps: [{ from: "2026-02-16", to: "2026-02-28" }] },
+      },
     ]);
   });
 });

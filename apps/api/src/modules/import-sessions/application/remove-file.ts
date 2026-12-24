@@ -8,7 +8,7 @@ import {
   type Handed,
   type Originals,
 } from "./batches.ts";
-import { dropIntoFile } from "./decisions.ts";
+import { releaseJoined } from "./decisions.ts";
 import { stateOfParses, type ParseBatchesTx } from "./parse.ts";
 
 /**
@@ -38,12 +38,9 @@ export async function removeImportFile(
     const read = (await tx.parses(batchId, batchFileId)).some(
       (p) => p.batchFileId === batchFileId && p.state === "parsed",
     );
+    // IMP-08@main-flows FR 21: before the file's decisions go — they say which row it was in.
+    await releaseJoined(tx, batchId, batchFileId);
     if (read) await tx.dropDecisions(batchId, batchFileId);
-    // IMP-08@main-flows FR 21: a file put into the removed one has nowhere to go — it is asked (and proposed) again.
-    const orphaned = (await tx.decisions(batchId)).flatMap((d) =>
-      d.decision.kind === "file-account" && d.decision.intoFile === batchFileId ? [d.decision.fileId] : [],
-    );
-    await dropIntoFile(tx, batchId, orphaned);
     await tx.removeFile(batchId, batchFileId);
     const rest = files.filter((f) => f.id !== batchFileId);
     const left = rest.filter((f) => f.fileId !== null).length;
