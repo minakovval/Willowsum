@@ -7,7 +7,7 @@ import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import { currenciesMade, rowIssues, typedViews, type TypedView } from "./review-rows.ts";
 import { dispositionsOf, readiness, slotOf, type DecisionInput, type EventRows } from "./review.ts";
-import type { RowFacts } from "./typed-fields.ts";
+import { rowFacts, type RowFacts } from "./typed-fields.ts";
 
 /**
  * IMP-01@PoC FR 11: «виключити всі рядки з помилкою» in one action. Read only, over the whole batch: which rows cannot
@@ -166,20 +166,19 @@ export async function eventRowsOf(
   const out = new Map<string, ReadonlyMap<number, RowFacts>>();
   const wanted = inputs.filter(
     (d) =>
-      d.kind === "row-fields" || (d.kind === "row" && (d.action === "exclude" || d.action === "include")),
-  ) as Extract<DecisionInput, { kind: "row" | "row-fields" }>[];
+      d.kind === "row-fields" ||
+      d.kind === "fill-amount" ||
+      (d.kind === "row" && (d.action === "exclude" || d.action === "include")),
+  ) as Extract<DecisionInput, { kind: "row" | "row-fields" | "fill-amount" }>[];
   if (wanted.length === 0 || !(await tx.findBatch(batchId))) return out;
   for (const review of await tx.reviews(batchId)) {
     const id = review.batchFileId;
     const listed = new Set(review.checks.signs.rows.map((r) => r.row));
-    if (!wanted.some((d) => d.fileId === id && (d.kind === "row-fields" || !listed.has(d.row)))) continue;
+    if (!wanted.some((d) => d.fileId === id && (d.kind !== "row" || !listed.has(d.row)))) continue;
     const parse = (await tx.parses(batchId, id)).find((p) => p.batchFileId === id);
     if (parse?.state !== "parsed" || !parse.rowsSealed) continue;
     const { events } = (await opened(open, parse)).events;
-    out.set(
-      id,
-      new Map(events.map((e) => [e.row, { date: e.date, currency: e.legs[0]?.currency ?? e.currency }])),
-    );
+    out.set(id, new Map(events.map((e) => [e.row, rowFacts(e)])));
   }
   return out;
 }

@@ -9,6 +9,8 @@ import {
   BANK_STATUSES,
   CURRENCY_BASES,
   CURRENCY_PREVIEW_EXAMPLES,
+  FILL_PREVIEW_EXAMPLES,
+  previewFillAmount,
   duplicatePreviewOf,
   previewAccountCurrency,
   fileReviewOf,
@@ -115,6 +117,10 @@ const reviewRowSchema = z.object({
   fileRow: z.number().int().min(1).nullable(),
   /** IMP-05@main-flows FR 7: the fields a person typed into the row (`row-fields`); absent — none. */
   typed: z.array(typedViewSchema).optional(),
+  /** IMP-05@main-flows: the row's amount was empty and is taken from this column (`fill-amount`); absent — it was not. */
+  filled: z
+    .object({ column: z.number().int(), header: z.string(), amount: z.string(), currency: z.string() })
+    .optional(),
 });
 
 function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
@@ -142,6 +148,7 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     account: r.account,
     fileRow: r.fileRow,
     ...(r.typed ? { typed: r.typed.map((t) => ({ ...t })) } : {}),
+    ...(r.filled ? { filled: { ...r.filled } } : {}),
   };
 }
 
@@ -618,6 +625,75 @@ export const previewImportAccountCurrencyRoute = defineRoute({
   },
 });
 
+const fillPreviewSchema = z.object({
+  columns: z
+    .array(z.object({ column: z.number().int(), header: z.string(), rows: z.number().int() }))
+    .meta({ description: "Columns of no role that hold a number on a row with an empty amount" }),
+  preview: z
+    .object({
+      rows: z.number().int().meta({ description: "The rows the choice fills" }),
+      stillEmpty: z.number().int().meta({ description: "The rows that stay without an amount" }),
+      unsureSign: z.number().int().meta({ description: "Filled rows whose direction is not confirmed" }),
+      examples: z
+        .array(
+          z.object({
+            row: z.number().int(),
+            date: z.string().nullable(),
+            description: z.string(),
+            amount: z.string(),
+            currency: z.string(),
+          }),
+        )
+        .max(FILL_PREVIEW_EXAMPLES),
+    })
+    .nullable()
+    .meta({ description: "Null without `column` and `currency`" }),
+});
+
+export const previewImportFillChoiceRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/review/fill-amount/preview",
+  operationId: "previewImportFillChoice",
+  summary:
+    "IMP-05@main-flows: the columns that may fill the empty amounts of a file and, with `column` and `currency`, how many rows the choice fills, up to 3 of them and how many stay without an amount. Stores nothing; the choice is the decision «fill-amount»",
+  access: { permission: "household.data.write", feature: "data.import" },
+  bodyLimitBytes: 4 * 1024,
+  request: {
+    params: fileParams,
+    body: z.strictObject({
+      column: z.number().int().min(1).max(1000).optional(),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3,10}$/)
+        .optional(),
+    }),
+  },
+  problems: ["BATCH_STATE_CONFLICT", "IMPORT_DECISION_INVALID"],
+  response: {
+    status: 200,
+    description: "The columns that may be offered and the effect of the choice",
+    schema: fillPreviewSchema,
+  },
+  handler: async ({ params, body }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const { column, currency } = body;
+    const out = await guarded(() =>
+      inSpace(ctx, (q) =>
+        previewFillAmount(
+          applyTx(q),
+          open,
+          params.batchId,
+          params.fileId,
+          column !== undefined && currency !== undefined ? { column, currency } : null,
+        ),
+      ),
+    );
+    return structuredClone(out) as z.input<typeof fillPreviewSchema>;
+  },
+});
+
 const leaveOutSchema = z.object({
   rowCount: z.number().int().meta({
     description:
@@ -673,6 +749,7 @@ export const getImportErrorRowsRoute = defineRoute({
 
 export const importReviewRoutes = [
   previewImportAccountCurrencyRoute,
+  previewImportFillChoiceRoute,
   getImportErrorRowsRoute,
   getImportFileOriginalRoute,
   getImportFileTableRoute,

@@ -57,6 +57,12 @@ describe("CMP-70@main-flows KpiTile", () => {
     expect(rule(".ws-kpi-row")).toMatch(/grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
   });
 
+  it("CMP-70@main-flows: an error tile with `errorText` says what happened in place of «Помилка»", () => {
+    render(wrap(<KpiTile {...NET} state="error" errorText="Не вдалося прочитати" name="Net worth" />));
+    expect(screen.getByRole("alert").textContent).toContain("Не вдалося прочитати");
+    expect(screen.getByRole("alert").textContent).not.toContain("Помилка");
+  });
+
   it("CMP-70@main-flows AC4: an error tile shows «✕ Помилка» with a retry button; the other tile still works", () => {
     const retry = vi.fn();
     render(

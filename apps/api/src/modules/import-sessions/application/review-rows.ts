@@ -36,6 +36,7 @@ import {
   type GroupAction,
   type RowAction,
 } from "./review.ts";
+import { filledOf, type Filled } from "./fill-amount.ts";
 import { TYPED_FIELDS, typedOf, type TypedField } from "./typed-fields.ts";
 
 /**
@@ -156,6 +157,8 @@ export interface ReviewRow {
   readonly fileRow: number | null;
   /** IMP-05@main-flows FR 7: the fields a person typed into the row; absent — none. */
   readonly typed?: readonly TypedView[];
+  /** IMP-05@main-flows: the amount was empty and is taken from a column of no role; absent — it was read or typed. */
+  readonly filled?: Filled;
 }
 
 export interface FileReviewSummary {
@@ -259,6 +262,7 @@ export function reviewRows(
     const question = questions.get(e.row);
     const value = chosen.get(e.row) ?? null;
     const typedFields = typed.get(e.row);
+    const filled = filledOf(e);
     // A typed amount is the person's answer about the row's reading and sign.
     const amountTyped = typedOf(e)?.fields.amount !== undefined;
     const signOpen = unconfirmed.has(e.row) && !amountTyped;
@@ -297,6 +301,7 @@ export function reviewRows(
       account: e.account ?? null,
       fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
       ...(typedFields ? { typed: typedFields } : {}),
+      ...(filled ? { filled: { ...filled, header: maskNumbers(filled.header)! } } : {}),
     };
   });
 }
