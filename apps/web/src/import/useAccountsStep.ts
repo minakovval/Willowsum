@@ -454,8 +454,11 @@ export function useAccountsStep(batchId: string) {
     [rows, save, put],
   );
 
+  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
+  const typed = useRef(new Set<string>());
   /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
   const setBalance = useCallback((id: string, currency: string, amount: string | null) => {
+    typed.current.add(id);
     const old = current.current.get(id);
     if (old?.action !== "create") return;
     const rest = Object.fromEntries(Object.entries(old.balances ?? {}).filter(([c]) => c !== currency));
@@ -493,6 +496,8 @@ export function useAccountsStep(batchId: string) {
   );
   const commitBalance = useCallback(
     (id: string) => {
+      // A balance whose save failed is still sent when the field is left again.
+      if (!typed.current.delete(id) && !unsaved.current.has(id)) return;
       const c = current.current.get(id);
       const row = rows.find((x) => rowId(x) === id);
       if (row && c?.action === "create" && complete(c, row)) void save(rows, new Map([[id, c]]));
@@ -607,7 +612,7 @@ export function useAccountsStep(batchId: string) {
         return {
           fileId,
           name: detail?.mask ?? banks.get(fileId) ?? (fromFile || several.current(1)),
-          // A currency nobody knows is not sent: the server takes the file's or the chosen one, or refuses.
+          // A currency nobody knows is not sent: the server takes the file's own, or refuses.
           currency,
         };
       });

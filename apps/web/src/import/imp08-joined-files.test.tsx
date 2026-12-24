@@ -402,6 +402,34 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
   });
 
+  it("IMP-08@main-flows FR 21: passing through a balance field without a change is no answer", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    await open(s);
+    const field = table().getAllByRole("textbox", { name: /^Залишок на сьогодні, UAH/ })[0]!;
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(s.own.size).toBe(3));
+    expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
+  });
+
+  it("IMP-08@main-flows FR 21: a typed balance whose save failed is sent again when the field is left again", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    const path = `POST /v1/import/batches/${BATCH}/decisions`;
+    const accept = s.routes[path]!;
+    let failures = 1;
+    s.routes[path] = (c) => (failures-- > 0 ? { status: 500, body: {} } : accept(c));
+    await open(s);
+    const field = table().getAllByRole("textbox", { name: /^Залишок на сьогодні, UAH/ })[0]!;
+    fireEvent.change(field, { target: { value: "5,00" } });
+    fireEvent.blur(field);
+    await screen.findByRole("alert");
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+    await waitFor(() => expect(s.own.size).toBe(1));
+    expect(s.own.get(s.ids[0]!)!.balances).toEqual([{ currency: "UAH", amount: "5.00" }]);
+  });
+
   it("IMP-08@main-flows FR 21: «Розділити» sends no currency for files whose currency nobody knows", async () => {
     const s = server({ group: "proven", currency: null });
     await open(s);
