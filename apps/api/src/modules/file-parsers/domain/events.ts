@@ -496,7 +496,7 @@ export function readEvents(
   // A card amount's header speaks for the card whatever one currency the operations are in; a sign several currencies
   // print («($)») names none of them, one a single currency prints («(€)») is that currency's.
   const amountHeader = (headerCells[column("amount") - 1] ?? "").trim();
-  const symbol = cardPair ? (/[([]\s*([$€£¥₴])\s*[)\]]/.exec(amountHeader)?.[1] ?? null) : null;
+  const symbol = cardPair ? (/[([]\s*([$€£¥₴₹])\s*[)\]]/.exec(amountHeader)?.[1] ?? null) : null;
   const symbolled = symbol === null ? null : recognizeCurrency(symbol, hints);
   const headerCode = symbolled?.status === "code" ? symbolled.code : headerCurrency(amountHeader);
   const headerMark = cardPair
