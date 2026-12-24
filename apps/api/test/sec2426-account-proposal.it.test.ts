@@ -47,6 +47,7 @@ import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { OPERATION_ACCOUNTS_MAX, OPERATION_ROWS_MAX } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -493,7 +494,7 @@ describe("sec2426: what the proposal may read and tell", () => {
     for (const role of ["editor", "viewer"] as const) {
       const scoped = await call(space, "GET", url, undefined, { role, scoped: true });
       expect(scoped.statusCode).toBe(404);
-      expect(scoped.body).not.toContain(account);
+      expect(leakText(scoped.body)).not.toContain(account);
     }
     expect((await call(await newSpace(), "GET", url)).statusCode).toBe(404);
   });
