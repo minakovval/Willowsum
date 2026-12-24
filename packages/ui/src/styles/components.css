@@ -5006,6 +5006,17 @@ button.ws-calendar-title:focus-visible,
   white-space: nowrap;
 }
 
+/* Several named sums do not fit a narrow column: the bar takes more lines rather than widen the page. */
+.ws-toolbar.ws-selection-bar:has(.ws-selection-sum ~ .ws-selection-sum),
+.ws-selection-bar:has(.ws-selection-sum ~ .ws-selection-sum) :is(.ws-toolbar-start, .ws-selection-sum) {
+  flex-wrap: wrap;
+}
+
+/* Wrapped lines keep off the edges; one line stays 52 px. */
+.ws-toolbar.ws-selection-bar:has(.ws-selection-sum ~ .ws-selection-sum) {
+  padding-block: var(--ws-space-1);
+}
+
 .ws-selection-sum-updating .ws-tabular {
   color: color-mix(in srgb, var(--ws-on-brand) 60%, var(--ws-brand));
 }
