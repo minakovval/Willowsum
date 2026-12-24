@@ -326,6 +326,10 @@ not_transfer`; закритий рахунок — 409; аудит списан�
   `createBulkActionsServices` (IMP-03 п. 33): сутність `one-sided-transfers`, дії `transactions.mark-transfer`
   («Це переказ») і `transactions.not-a-transfer` («Це не переказ»), лише за id. Правила — ті самі, що в
   `decideOneSided`; власних записів журналу дія не пише (один груповий запис, DAT-03 п. 11 — `grouped` у передачі).
+- `createTransactionPairing(db, { accounts, ledger, audit, newId, rates, inRefundPair })` → `TransactionPairing` (масові дії
+  «Пропозицій», IMP-03 п. 32, 33): `facts`, `transferPairs` (підтверджені й «Не пара»), `transferPair` (те саме про одну пару), `join` (кидає, якщо пару тим часом
+  відхилили), `unjoin`, `dismiss`, `undismiss`, `block` (щоб система сама не з'єднувала після «Відмінити»). Власних
+  записів журналу передача не пише (`grouped`, DAT-03 п. 11).
 - `createTransactionReviewBulkActions({ db, flags? })` → `{ targets, actions }` для `createBulkActionsServices`
   (`src/wiring.ts`; BUD-12 п. 12, 14): ціль `transaction-review` (вибір за фільтром списку від найстаріших; поле
   `review`; версія — версія транзакції; запис — правилами однієї зміни, без власного аудиту) і дія

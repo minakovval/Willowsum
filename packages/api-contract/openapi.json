@@ -81125,6 +81125,7 @@
                               "type": "string",
                               "enum": [
                                 "transfer",
+                                "exchange",
                                 "refund",
                                 "hold"
                               ]

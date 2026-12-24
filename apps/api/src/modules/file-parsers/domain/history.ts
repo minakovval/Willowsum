@@ -240,6 +240,11 @@ export interface HistoryRow {
    * its amount cell; a matched account's currency comes before it. Absent — not so.
    */
   readonly currencyFromHeader?: true;
+  /**
+   * #2408: the sum is a purchase's, printed beside the charge, and nothing says its currency: a matched account's is
+   * not lent to it. Absent — not so.
+   */
+  readonly currencyUnknown?: true;
 }
 
 export interface TransferValue {

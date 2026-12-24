@@ -4,6 +4,7 @@ import {
   amountMark,
   analyzeHistoryColumns,
   analyzeTable,
+  type Role,
   preambleFigures,
   preambleRows,
   rowsAboveSecondHeader,
@@ -95,6 +96,25 @@ function historyCurrency(view: StatementAnalysis, amount: AmountVariant | null):
     : { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };
 }
 
+const columnOfRole = (view: StatementAnalysis, role: string): number | undefined =>
+  view.columns.find((c) => c.role.chosen.value === role)?.column;
+
+/**
+ * The view with the currency column of the chosen amount's side (#2408): `column` — that side's currency column, absent
+ * when the table has none for it; then the other side's column is no currency of the sum.
+ */
+function sideCurrency(view: StatementAnalysis, column: number | undefined): StatementAnalysis {
+  const columns = view.columns.map((c) => {
+    const role = c.role.chosen.value;
+    const next: Role | null = c.column === column ? "currency" : role === "currency" ? "ignore" : null;
+    if (next === null || next === role) return c;
+    return { ...c, role: { ...c.role, chosen: { ...c.role.chosen, value: next, label: next } } };
+  });
+  // `historyCurrency` asks the column or the chosen amount's header; the other column's evidence goes with its role.
+  const mode = column === undefined ? "unknown" : "column";
+  return { ...view, columns, currency: { mode, code: null, evidence: [] } };
+}
+
 export function parseHistory(
   bytes: Uint8Array,
   options: ReadOptions = {},
@@ -167,6 +187,13 @@ export function parseHistory(
   // FR 28: every column that can be the amount; the user's, else the engine's.
   const decimal = corrections.decimalSeparator ?? analysis.numbers?.chosen.value.decimalSeparator ?? ",";
   const userAmount = corrections.amountColumn ?? userRole(given, "amount");
+  // #2408: a purchase printed beside the charge, as the statement's reading tells the two apart (#2341).
+  const pairs = analyzeTable(rows, headerRow, firstRow, upper ? { preamble: upper } : {});
+  const purchaseColumn = columnOfRole(pairs, "original-amount");
+  const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
+  const purchaseCode = columnOfRole(pairs, "original-currency");
+  const chargeCode = columnOfRole(pairs, "currency");
+  const historyCode = columnOfRole(analysis, "currency");
   // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
   // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
   // same for a column whose header names a currency and that the reading leaves out.
@@ -181,6 +208,12 @@ export function parseHistory(
     decimal,
     new Set(dates.flatMap((v) => v.columns)),
   ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
+  // The charge is the engine's choice where the sum and the currency read would be of two sides (owner, 2026-12-22);
+  // a purchase read beside its own currency stays.
+  const readCode = userRole(given, "currency") ?? historyCode;
+  const oneSide = readCode !== undefined && readCode === purchaseCode;
+  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !oneSide)
+    amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
   const amountChoice =
     amount === null
@@ -228,7 +261,18 @@ export function parseHistory(
     false,
   );
   const statement = statementView(analysis, columns, corrections);
-  const view = { ...statement, currency: historyCurrency(statement, amount) };
+  // The currency is the one of the chosen sum's side, whoever chose the column; a currency column the user named stays.
+  const bought = amount !== null && chargeColumn !== undefined && amount.column === purchaseColumn;
+  const charged = amount !== null && chargeColumn !== undefined && amount.column === chargeColumn;
+  const code = bought ? purchaseCode : charged ? chargeCode : undefined;
+  const otherCode = bought ? chargeCode : purchaseCode;
+  const mixed =
+    (bought || charged) &&
+    userRole(given, "currency") === null &&
+    historyCode !== code &&
+    historyCode === otherCode;
+  const sided = mixed ? sideCurrency(statement, code) : statement;
+  const view = { ...sided, currency: historyCurrency(sided, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
   const extracted = readEvents(rows, headerRow, firstRow, view, { history: true, preamble });
   const read = historyRows(rows, columns, extracted).map((r) => {
@@ -248,6 +292,8 @@ export function parseHistory(
       amountMark(cells[amount.column - 1] ?? "") === null
     )
       next = { ...next, currencyFromHeader: true };
+    // No side of the row says the purchase's currency: a matched account's is not lent to it.
+    if (bought && next.currency === null) next = { ...next, currencyUnknown: true };
     return next;
   });
   // FR 31: where no amount has a sign, an expense is read negative and an income positive.

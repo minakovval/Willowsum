@@ -97,9 +97,9 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     ]);
     renderAt(at, client);
     await ready();
-    const field = (await screen.findByRole("textbox", {
-      name: "Залишок на сьогодні, UAH, для рахунку Моно чорна",
-    })) as HTMLInputElement;
+    const field = within(
+      await screen.findByRole("group", { name: "Залишок на сьогодні, UAH, для рахунку Моно чорна" }),
+    ).getByRole("textbox") as HTMLInputElement;
     expect(field.value).toMatch(/^1\s500,00$/);
     expect(screen.getByText(/З виписки, на/)).toBeTruthy();
     await screen.findByText("Буде створено рахунків: 1");
@@ -123,7 +123,9 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     renderAt(at, client);
     await screen.findByText("Буде створено рахунків: 2 · без залишку: 2");
     await waitFor(() => expect(decisions(calls)).toHaveLength(2));
-    const field = body().getByRole("textbox", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" });
+    const field = within(
+      body().getByRole("group", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" }),
+    ).getByRole("textbox");
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "250,5" } });
     fireEvent.blur(field);
@@ -146,7 +148,9 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     renderAt(at, client);
     await screen.findByText("Буде створено рахунків: 1 · без залишку: 1");
     await waitFor(() => expect(decisions(calls)).toHaveLength(1));
-    const field = body().getByRole("textbox", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" });
+    const field = within(
+      body().getByRole("group", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" }),
+    ).getByRole("textbox");
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "abc" } });
     fireEvent.blur(field);
@@ -181,7 +185,9 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     });
     renderAt(at, client);
     await screen.findByText("Буде створено рахунків: 1 · без залишку: 1");
-    const field = body().getByRole("textbox", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" });
+    const field = within(
+      body().getByRole("group", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" }),
+    ).getByRole("textbox");
     const type = (v: string) => {
       fireEvent.focus(field);
       fireEvent.change(field, { target: { value: v } });
@@ -200,9 +206,9 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     ]);
     renderAt(at, client);
     await screen.findByText("Буде створено рахунків: 1");
-    const field = (await body().findByRole("textbox", {
-      name: "Залишок на сьогодні, UAH, для рахунку Готівка",
-    })) as HTMLInputElement;
+    const field = within(
+      await body().findByRole("group", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" }),
+    ).getByRole("textbox") as HTMLInputElement;
     expect(field.value).toBe("42,00");
   });
 
@@ -221,7 +227,9 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     });
     await screen.findByText("Буде створено рахунків: 1 · без залишку: 1");
     expect(screen.getByText(/Кілька валют: UAH, EUR/)).toBeTruthy();
-    const eur = body().getByRole("textbox", { name: "Залишок на сьогодні, EUR, для рахунку Моно" });
+    const eur = within(
+      body().getByRole("group", { name: "Залишок на сьогодні, EUR, для рахунку Моно" }),
+    ).getByRole("textbox");
     fireEvent.focus(eur);
     fireEvent.change(eur, { target: { value: "5" } });
     fireEvent.blur(eur);
