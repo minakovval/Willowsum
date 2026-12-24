@@ -38,6 +38,9 @@ const ISSUE = {
   fee: "importReview.issue.fee",
   account: "importReview.issue.account",
   text: "importReview.issue.text",
+  "no-date": "importReview.issue.no-date",
+  "no-amount": "importReview.issue.no-amount",
+  "no-date-amount": "importReview.issue.no-date-amount",
 } as const satisfies Record<string, MessageKey>;
 
 /** The text of each reason the server does not apply the batch; `accounts` is settled on «Рахунки», the rest on «Перевірка». */
