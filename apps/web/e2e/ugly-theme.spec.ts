@@ -33,15 +33,18 @@ const BASELINE: Record<string, string[]> = JSON.parse(
 );
 
 const routes: readonly string[] = [
-  "/",
-  ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
-  ...CHILDREN.map((c) => c.path),
-  SETTINGS_PATH,
-  PROFILE_PATH,
-  SPACE_SETTINGS_PATH,
-  IMPORT_WIZARD_PATH,
-  GALLERY_TOKENS_PATH,
-  ...Object.keys(AUTH_PATHS).filter((p) => p !== "/signup/check-email"),
+  // «Ще» links to pages that live elsewhere («Імпорт», «Правила», «Налаштування»): one test per route.
+  ...new Set([
+    "/",
+    ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
+    ...CHILDREN.map((c) => c.path),
+    SETTINGS_PATH,
+    PROFILE_PATH,
+    SPACE_SETTINGS_PATH,
+    IMPORT_WIZARD_PATH,
+    GALLERY_TOKENS_PATH,
+    ...Object.keys(AUTH_PATHS).filter((p) => p !== "/signup/check-email"),
+  ]),
 ];
 
 test("U1: the check finds a hard-coded colour, spacing and radius and passes the same values drawn from tokens", async ({
