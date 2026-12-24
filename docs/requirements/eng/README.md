@@ -23,4 +23,9 @@ Scope: Statement recognition engine: file text, table structure, numbers, dates,
 | [ENG-03](ENG-03.md) | Числа і знаки | engine | M |
 | [ENG-04](ENG-04.md) | Дати | engine | M |
 | [ENG-05](ENG-05.md) | Валюти й рахунки | engine | M |
+| [ENG-06](ENG-06.md) | Ролі колонок | engine | M |
+| [ENG-07](ENG-07.md) | Докази і статус перевірки | engine | M |
+| [ENG-08](ENG-08.md) | Картка підтвердження | engine | M |
+| [ENG-09](ENG-09.md) | Пам'ять рахунку | engine | M |
+| [ENG-12](ENG-12.md) | Вимірювання якості розпізнавання | engine | M |
 | [ENG-13](ENG-13.md) | Файли Excel | engine | M |
