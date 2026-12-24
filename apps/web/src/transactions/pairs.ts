@@ -20,6 +20,39 @@ export type Counterparts =
   paths["/v1/transactions/{transactionId}/transfer-candidates"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Counterpart = Counterparts["items"][number];
 
+export type PairTotals = paths["/v1/pair-totals"]["get"]["responses"]["200"]["content"]["application/json"];
+export type TotalPart = paths["/v1/pair-totals"]["get"]["parameters"]["query"]["part"];
+
+/**
+ * «Загальна сума» (IMP-03 FR 34) of a part, worked out by the server over all its elements. Read again whenever `list` —
+ * the state of the part's own list — is new (an action, «Шукати пари знову»); the sum shown stays while it is read.
+ */
+export function usePairTotal(
+  part: TotalPart,
+  list: Loaded<unknown>,
+): { state: Loaded<PairTotals>; reload: () => void } {
+  const api = useAuthApi();
+  const [read, setRead] = useState<{ part: TotalPart; state: Loaded<PairTotals> } | null>(null);
+  const [version, setVersion] = useState(0);
+  const listed = list.kind === "loading" ? null : list;
+  useEffect(() => {
+    if (listed === null) return;
+    let live = true;
+    void (async () => {
+      const o = await outcome(api.GET("/v1/pair-totals", { params: { query: { part } } }));
+      if (live) setRead({ part, state: o.ok ? { kind: "ready", data: o.data } : failed(o) });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, part, listed, version]);
+  const reload = useCallback(() => {
+    setRead(null);
+    setVersion((v) => v + 1);
+  }, []);
+  return { state: read?.part === part ? read.state : { kind: "loading" }, reload };
+}
+
 export interface PairsData {
   readonly proposals: Proposals;
   /** Account label («Поточний ··4417») by id; a failed read leaves the id without a name. */
@@ -78,6 +111,20 @@ export function confirmPair(api: ApiClient, p: Proposal): Promise<Outcome<unknow
   return markPair(api, out, inn);
 }
 
+/** A purchase a refund proposal offers when several fit one refund (IMP-03 FR 31). */
+export type Purchase = NonNullable<Proposal["purchases"]>[number];
+
+/** «Не пара» of a refund with a list of purchases (IMP-03 FR 31): the refund with each of them, one after another. */
+export async function dismissPurchases(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
+  let last: Outcome<unknown> = await dismissProposal(api, p);
+  for (const purchase of p.purchases ?? []) {
+    if (!last.ok) break;
+    if (purchase.transactionId !== p.outflow.transactionId)
+      last = await dismissProposal(api, { ...p, outflow: purchase });
+  }
+  return last;
+}
+
 /** «Не пара» by `pairKind`: never proposed again (IMP-03 FR 12). */
 export function dismissProposal(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
   const out = p.outflow.transactionId;
@@ -89,14 +136,16 @@ export function dismissProposal(api: ApiClient, p: Proposal): Promise<Outcome<un
   return dismissPair(api, out, inn);
 }
 
-/** «Роз'єднати» by `pairKind`: for a refund and a hold the item `id` is the refund's or the hold's, not a transfer's. */
+/** «Роз'єднати» by `pairKind`: for a refund and a hold the item `id` is the refund's or the hold's. */
 export function unpair(api: ApiClient, p: ConfirmedPair): Promise<Outcome<unknown>> {
   if (p.pairKind === "refund")
     return outcome(api.DELETE("/v1/refund-pairs/{refundId}", { params: { path: { refundId: p.id } } }));
   if (p.pairKind === "hold")
     return outcome(api.DELETE("/v1/hold-pairs/{holdId}", { params: { path: { holdId: p.id } } }));
+  // A transfer's `id` is the pair's own: the mark is removed through one of its operations (FIN-03 FR 9).
+  const transactionId = p.outflow.transactionId;
   return outcome(
-    api.DELETE("/v1/transactions/{transactionId}/transfer", { params: { path: { transactionId: p.id } } }),
+    api.DELETE("/v1/transactions/{transactionId}/transfer", { params: { path: { transactionId } } }),
   );
 }
 

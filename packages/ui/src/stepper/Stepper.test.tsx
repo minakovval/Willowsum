@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
 import { colors, space } from "../tokens/index.ts";
 import { Stepper, type StepperStep, type StepState } from "./Stepper.tsx";
@@ -153,5 +153,27 @@ describe("CMP-14@poc Stepper", () => {
       expect(el.getAttribute("aria-hidden")).toBe("true");
     }
     expect(container.querySelector("ol")!.getAttribute("aria-label")).toBe("Кроки форми");
+  });
+});
+
+describe("CMP-14@main-flows «Крок, якого може не бути»: a step with nothing to choose", () => {
+  it("CMP-14@main-flows AC3: stays in the row with a visible note and says in its name that it is not needed; it does not open", () => {
+    const onSelect = vi.fn();
+    render(
+      <I18nProvider initialLocale="uk">
+        <Stepper
+          steps={[
+            { label: "Рахунки", state: "done" },
+            { label: "Категорії", state: "unavailable", notNeeded: true },
+            { label: "Перевірка", state: "current" },
+          ]}
+          onSelect={onSelect}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("не потрібен")).toBeTruthy();
+    const step = screen.getByRole("button", { name: "Крок 2: Категорії — не потрібен" });
+    fireEvent.click(step);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

@@ -16,6 +16,53 @@
   gap: var(--ws-space-3);
 }
 
+.pairs-joined {
+  margin: 0;
+}
+
+/* Empty it stays in the accessibility tree (a live region) and takes no row of the grid. */
+.pairs-joined:empty {
+  position: absolute;
+}
+
+/* «Загальна сума» (FR 34): one row of label and number; the two sums of «Односторонні» stand side by side. */
+.pairs-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-5);
+  margin: 0;
+}
+
+.pairs-total > p {
+  margin: 0;
+}
+
+.pairs-total > .ws-skeleton-region {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.pairs-total-sum,
+.pairs-total-sum dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-1) var(--ws-space-2);
+}
+
+.pairs-total-sum dt {
+  color: var(--ws-ink-muted);
+}
+
+.pairs-total-sum dd {
+  margin: 0;
+}
+
+.pairs-total-amount {
+  font-weight: 600;
+}
+
 .pairs-list {
   display: grid;
   gap: var(--ws-space-4);
@@ -218,7 +265,7 @@
   overflow-wrap: anywhere;
 }
 
-.pair-candidate-text span {
+.pair-candidate-text > span {
   display: block;
 }
 
@@ -235,4 +282,20 @@
 .pair-candidate input:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* FR 31: the purchases that fit one refund; the link of each stands under its label. */
+.pairs-choice {
+  min-width: 0;
+}
+
+/* A narrow window: the amount goes under the text, so a date is not broken over three lines. */
+@media (max-width: 40rem) {
+  .pairs-choice .pair-candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pairs-choice .pair-candidate-amount {
+    grid-column: 2;
+  }
 }

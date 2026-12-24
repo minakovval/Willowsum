@@ -396,6 +396,11 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
            -- An apply still «in progress» is not an applied statement yet.
            AND NOT EXISTS (SELECT 1 FROM batch_applications a
                             WHERE a.household_id = b.household_id AND a.batch_id = b.id AND a.in_progress)
+           -- A skipped file («Пропустити») was not imported: no statement of the account to compare with.
+           AND NOT EXISTS (SELECT 1 FROM decisions d
+                            WHERE d.household_id = c.household_id AND d.batch_id = c.batch_id
+                              AND d.slot = 'file-account:' || c.batch_file_id::text || ':own'
+                              AND d.decision ->> 'action' = 'skip')
          ORDER BY c.checks -> 'bounds' ->> 'end' DESC NULLS LAST, b.last_action_at DESC, c.batch_file_id
          LIMIT 1`,
         [h, accountId, batchId],

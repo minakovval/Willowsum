@@ -128,6 +128,7 @@ export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx
 export { StepMarker } from "./stepper/StepMarker.tsx";
 export type { StepMarkerProps, StepMarkerState } from "./stepper/StepMarker.tsx";
 export { WizardBar } from "./wizard/WizardBar.tsx";
+export { WizardBarFrame } from "./wizard/WizardBarFrame.tsx";
 export type { WizardBarAction, WizardBarProps } from "./wizard/WizardBar.tsx";
 export {
   buildStepRow,
@@ -152,6 +153,8 @@ export { Button, ButtonRow, primaryButtonViolations } from "./button/Button.tsx"
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./button/Button.tsx";
 export { Badge } from "./badge/Badge.tsx";
 export type { BadgeTone } from "./badge/Badge.tsx";
+export { ChangedValue } from "./changed/ChangedValue.tsx";
+export type { ChangedValueProps } from "./changed/ChangedValue.tsx";
 export { ListRow } from "./list/ListRow.tsx";
 export type { ListRowProps } from "./list/ListRow.tsx";
 export {

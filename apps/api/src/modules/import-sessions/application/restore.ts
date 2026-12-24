@@ -1,4 +1,5 @@
 import type { ImportedRowInput, ImportPlanContext, ImportWriteInput } from "../../transactions/index.ts";
+import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { ADDED_WALLETS_MAX, walletsAdded, type AddedWallet, type AddedWalletsTx } from "./added-wallets.ts";
 import type { SkippedRow } from "./applications.ts";
 import {
@@ -129,6 +130,7 @@ export async function restoreSkippedRows(
       if (parts === null) throw new RestoreNotReady();
       const plain = await ports.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
       const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+      const events = eventsInAccountCurrency(sealed.events.events, review, decisions, sealed.analysis);
       for (const part of parts) {
         const accountId = part.review.accountId;
         // Each skipped row is written into the account the apply bound it to, and no other.
@@ -142,8 +144,8 @@ export async function restoreSkippedRows(
         const written = await withFileCategories(
           ports,
           fileId,
-          fileRows(sealed.events.events, part.plan, part.review),
-          sealed.events.events,
+          fileRows(events, part.plan, reviewUnderChoice(part.review, decisions)),
+          events,
           toCreate,
           choices,
           true,

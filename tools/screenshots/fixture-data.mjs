@@ -730,12 +730,17 @@ export const TRANSFER_PAIRS = {
     {
       id: uid("a5", 1), pairKind: "transfer", outflow: pairLeg(21, ACC.main, "-300.00", "2026-11-30", "Скарбничка"),
       inflow: pairLeg(22, ACC.savings, "300.00", "2026-11-30", "Щоденна картка"), date: "2026-11-30", kind: "same-currency",
-      fee: null, currencyDifference: null, rate: null, feeCategoryId: null,
+      fee: null, currencyDifference: null, rate: null, feeCategoryId: null, joinedBySystem: false,
     },
   ],
   count: 1,
 };
 export const ONE_SIDED = { items: [], count: 0 };
+// The total of «Пропозиції» (the part the page opens on): the one invented proposal above.
+export const PAIR_TOTALS = {
+  currency: "EUR",
+  directions: [{ direction: "all", amount: { amount: "120.00", currency: "EUR" }, approximate: false, withoutRateCount: 0, count: 1 }],
+};
 export const DUPLICATE_PROPOSALS = { items: [], count: 0, more: false };
 
 // ── Rules, import, recurring proposals and the other small lists ──────────────────────────────────────────────────────

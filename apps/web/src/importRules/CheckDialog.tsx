@@ -10,8 +10,8 @@ import { settled } from "./useRulesData.ts";
 
 /**
  * IMP-09@PoC FR 7, AC4, EC3 (S-172): «Перевірити на всьому файлі». The whole file is read with the unsaved recipe through
- * IMP-07's preview — the counts of changed, added and removed rows, the decisions at risk and up to 200 row changes —
- * and nothing is written: the batch changes only after the confirmation and «Застосувати до партії». Opened only while
+ * IMP-07's preview — the counts of changed, added and removed rows, the decisions to be made again and up to 200 row changes —
+ * and nothing is written: the batch changes only after the confirmation and «Прочитати за новими правилами». Opened only while
  * the check is wanted, so each opening starts a new check.
  */
 export function CheckDialog(props: {

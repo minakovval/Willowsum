@@ -1,8 +1,12 @@
 import {
+  alignSecondHeaders,
   amountCandidates,
   amountMark,
   analyzeHistoryColumns,
   analyzeTable,
+  preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
   blankEmptyMarks,
   dataRowIndexes,
   dateSources,
@@ -14,6 +18,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  repeatsHeader,
   shownColumns,
   sourceDate,
   statementView,
@@ -35,7 +40,8 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
-import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
+import { readStatementFile } from "./parse-statement.ts";
+import type { FileReading, ReadOptions } from "./read-file.ts";
 
 /**
  * A history file read (BUD-21@PoC FR 3–5): the reading of the file, the table, every column's role — the statement's
@@ -99,7 +105,7 @@ export function parseHistory(
     rows: raw,
     headerRow,
     ...reading
-  } = readDelimitedFile(bytes, {
+  } = readStatementFile(bytes, {
     ...options,
     ...(corrections.encoding ? { encoding: corrections.encoding } : {}),
     ...(corrections.delimiter ? { delimiter: corrections.delimiter } : {}),
@@ -107,13 +113,34 @@ export function parseHistory(
   });
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
-  const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
-  const analysis = analyzeTable(rows, headerRow, firstRow, { history: true });
+  // The figure lines of a block above a second table's header are no operations either (`preambleFigures`), when the
+  // engine chose the header: a header the user or a recipe gave reads every row under it.
+  const given0 = options.headerRow !== undefined || Boolean(corrections.headerRow);
+  const above = given0 ? new Set<number>() : preambleFigures(raw, firstRow, headerRow);
+  const rows = alignSecondHeaders(
+    blankEmptyMarks(
+      raw.map((r, i) => (above.has(i) ? [] : r)),
+      headerRow === null ? firstRow : headerRow + 1,
+    ),
+    firstRow,
+    headerRow,
+  );
+  // The lines about the file, told from its own rows: the figure lines blanked above still name a currency.
+  const upper = given0 ? null : rowsAboveSecondHeader(raw, firstRow, headerRow);
+  const preamble = preambleRows(raw, firstRow, headerRow, above);
+  const analysis = analyzeTable(rows, headerRow, firstRow, {
+    history: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
   );
-  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1);
+  // A header repeated below holds no values of a column (`repeatsHeader`), here as in the statement's analysis.
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1).filter(
+    (i) => header === null || !repeatsHeader(rows[i]!, header),
+  );
 
   // FR 27: every source of the date; the user's (a source, or a column given the role «дата»), else the engine's.
   const order = corrections.dateOrder ?? analysis.dates?.chosen.value.order ?? inferDateOrder(rows, data);
@@ -203,7 +230,8 @@ export function parseHistory(
   const statement = statementView(analysis, columns, corrections);
   const view = { ...statement, currency: historyCurrency(statement, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
-  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view)).map((r) => {
+  const extracted = readEvents(rows, headerRow, firstRow, view, { history: true, preamble });
+  const read = historyRows(rows, columns, extracted).map((r) => {
     const cells = rows[r.row - 1] ?? [];
     let next = r;
     // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).

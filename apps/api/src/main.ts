@@ -146,6 +146,7 @@ import {
 import {
   createCardPaymentTransfers,
   createImportBatchProposals,
+  createObviousPairs,
   createTransferMatchingServices,
   createRefundPairLookup,
   type OneSidedDeps,
@@ -475,7 +476,36 @@ const oneSidedTransfers: OneSidedDeps = {
 // IMP-03 FR 12: the transactions of confirmed refund pairs are no side of a transfer (proposals, counterparts, the mark).
 const refundPairLookup = createRefundPairLookup(databases.for("transfer-matching"));
 
+// IMP-03@PoC FR 25–30 «Очевидна пара»: the pair search confirms the obvious pairs by itself, behind its flag.
+const transferMarking = createTransferMarking(databases.for("transactions"), {
+  inRefundPair: refundPairLookup.inPair,
+  accounts: createAccountDirectory(databases.for("accounts")),
+  ledger: createLedger(databases.for("ledger")),
+  audit,
+  newId: randomUUID,
+  rates: (requests) =>
+    createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
+});
+const obviousPairs = createObviousPairs({
+  db: databases.for("transfer-matching"),
+  enabled: (householdId) => flags.isEnabled(householdId, "transactions.obvious-pairs"),
+  candidates: createTransferCandidates(databases.for("transactions")),
+  marking: transferMarking,
+  rates: (requests) =>
+    createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
+  refunds: {
+    audit,
+    sides: createTransferCandidates(databases.for("transactions")),
+    categories: createRefundCategories(
+      databases.for("categorization"),
+      createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+    ),
+  },
+  holds: { sides: createTransferCandidates(databases.for("transactions")) },
+});
+
 const cardPaymentTransfers = createCardPaymentTransfers({
+  obvious: obviousPairs,
   paired: refundPairLookup.pairedIds,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
@@ -495,15 +525,7 @@ const cardPaymentTransfers = createCardPaymentTransfers({
     return cards;
   },
   enabled: (householdId) => flags.isEnabled(householdId, "transactions.transfers"),
-  mark: (householdId, actorAccountId, outflowId, inflowId) =>
-    createTransferMarking(databases.for("transactions"), {
-      accounts: createAccountDirectory(databases.for("accounts")),
-      ledger: createLedger(databases.for("ledger")),
-      audit,
-      newId: randomUUID,
-      rates: (requests) =>
-        createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
-    }).mark(householdId, actorAccountId, outflowId, inflowId),
+  mark: transferMarking.mark,
 });
 
 // BUD-06@PoC FR 8: «Одноразова витрата» acts (leaves the averages) only while its flag is on for the space.
@@ -813,6 +835,7 @@ const server = buildServer({
             ),
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
+              obvious: obviousPairs,
               paired: refundPairLookup.pairedIds,
               oneSided: oneSidedTransfers,
               // IMP-03 FR 10 (refund part): the refund reads of transactions and the refund's category (categorization).
@@ -845,6 +868,11 @@ const server = buildServer({
               rates: (requests) =>
                 createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(
                   requests,
+                ),
+              // IMP-03 FR 34: «Загальна сума» in the reporting currency (VAL-04), one read of the rates a sum.
+              totals: (amounts) =>
+                createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }).total(
+                  amounts,
                 ),
             }),
             // DAT-03: bulk actions of the selection panels, with the same targets and actions as the worker's.
@@ -1071,6 +1099,7 @@ const server = buildServer({
                       transactions: createImportBatchTransactions(databases.for("transactions")),
                       categories: createTransactionCategories(databases.for("categorization")),
                       proposals: createImportBatchProposals({
+                        obvious: obviousPairs,
                         paired: refundPairLookup.pairedIds,
                         candidates: createTransferCandidates(databases.for("transactions")),
                         rates: (requests) =>

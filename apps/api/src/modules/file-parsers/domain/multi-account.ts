@@ -13,7 +13,7 @@
  */
 import { isDateHeader, namesSide } from "./analysis.ts";
 import { headerCurrency, isCurrencyCell } from "./currency.ts";
-import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
+import { findHeaderRow, normalizeHeaderCell, repeatsHeader } from "./format.ts";
 import { ACCOUNT_HEADER_WORDS } from "./pairs.ts";
 import { TABLE_LIMITS } from "./table.ts";
 import {
@@ -156,11 +156,14 @@ function periodOf(
 /** The column most of whose data cells are dates, or null (at least half of the non-empty cells). */
 export function dateColumnOf(rows: Rows, headerRow: number | null, hints: ReadHints): number | null {
   const start = headerRow === null ? 0 : headerRow + 1;
-  const data = rows.slice(start, start + MULTI_ACCOUNT_LIMITS.sampleRows);
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const data = rows
+    .slice(start, start + MULTI_ACCOUNT_LIMITS.sampleRows)
+    .filter((r) => header === null || !repeatsHeader(r, header));
   const width = Math.min(TABLE_LIMITS.maxColumns, Math.max(0, ...data.map((r) => r.length)));
   let best: number | null = null;
   let bestShare = 0;
-  const short = shortDateColumns(data, headerRow === null ? [] : rows[headerRow]);
+  const short = shortDateColumns(data, header ?? []);
   for (let c = 0; c < width; c++) {
     let dates = 0;
     let filled = 0;
@@ -196,7 +199,9 @@ export function findAccountColumn(
 ): AccountColumn | null {
   if (headerRow === null) return null;
   const header = rows[headerRow] ?? [];
-  const data = rows.slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows);
+  const data = rows
+    .slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows)
+    .filter((r) => !repeatsHeader(r, header));
   let best: AccountColumn | null = null;
   const short = shortDateColumns(data, header);
   for (let c = 0; c < Math.min(header.length, TABLE_LIMITS.maxColumns); c++) {
@@ -238,7 +243,7 @@ export function splitByAccountColumn(
   const unassigned: number[] = [];
   for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i]!;
-    if (row.every((c) => c.trim() === "")) continue;
+    if (row.every((c) => c.trim() === "") || repeatsHeader(row, rows[headerRow]!)) continue;
     const t = cellAt(row, column);
     if (t === "") {
       unassigned.push(i);
@@ -367,7 +372,9 @@ export function detectWide(rows: Rows, headerRow: number | null, hints: ReadHint
   const dateColumn = dateColumnOf(rows, headerRow, hints);
   if (dateColumn === null) return null;
   const header = rows[headerRow] ?? [];
-  const data = rows.slice(headerRow + 1);
+  const data = rows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r, i }) => i > headerRow && !repeatsHeader(r, header));
   const slices: AccountSlice[] = [];
   for (let c = 0; c < Math.min(header.length, TABLE_LIMITS.maxColumns); c++) {
     const name = cellAt(header, c);
@@ -381,13 +388,13 @@ export function detectWide(rows: Rows, headerRow: number | null, hints: ReadHint
     const withValue: number[] = [];
     let filled = 0;
     let numbers = 0;
-    data.forEach((r, n) => {
+    data.forEach(({ r, i }) => {
       const t = cellAt(r, c);
       if (t === "") return;
       filled++;
       if (normalizeAmount(t, hints) !== null) {
         numbers++;
-        withValue.push(headerRow + 1 + n);
+        withValue.push(i);
       }
     });
     if (filled === 0 || numbers * 10 < filled * 9) continue; // a column of text is not an account

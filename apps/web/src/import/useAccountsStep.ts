@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
+import type { FileInfo } from "./AccountJoin.tsx";
 import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./api.ts";
 import {
   loadAccountRows,
@@ -11,10 +13,22 @@ import {
   type AccountRow,
 } from "./accountsApi.ts";
 import {
+  currencyDecisions,
+  previewAccountCurrency,
+  type CurrencyChoiceInput,
+  type CurrencyPreview,
+  type FileAccountKey,
+} from "./accountCurrencyApi.ts";
+import {
   complete,
+  currencyUnknown,
   decisionsOf,
   defaultChoice,
+  joinedOffer,
   namedFromFile,
+  pluralForm,
+  splitDecisions,
+  reoffered,
   maskTail,
   offeredBalance,
   rowId,
@@ -62,6 +76,50 @@ export interface Undo {
   readonly target: string;
 }
 
+/** The file accounts one row stands for. */
+const keysOf = (r: AccountRow): readonly FileAccountKey[] =>
+  r.parts.map((p) => ({ fileId: p.fileId, account: p.key ?? "own" }));
+
+/** One preview of a row that several files make: the counts add up, one file that disagrees is enough. */
+function joined(list: readonly CurrencyPreview[]): CurrencyPreview {
+  const sum = (pick: (p: CurrencyPreview) => number) => list.reduce((n, p) => n + pick(p), 0);
+  return {
+    ...list[0]!,
+    rowsChanged: sum((p) => p.rowsChanged),
+    rowsToAsk: sum((p) => p.rowsToAsk),
+    examples: list.flatMap((p) => p.examples).slice(0, 3),
+    balanceCheck: list.some((p) => p.balanceCheck === "differs")
+      ? "differs"
+      : list.some((p) => p.balanceCheck === "unknown")
+        ? "unknown"
+        : "matches",
+  };
+}
+
+/** What names a file's account that the file does not name, and what one file of a joined row is made with. */
+interface Naming {
+  readonly files: ReadonlyMap<string, string>;
+  readonly banks: ReadonlyMap<string, string>;
+  readonly details: ReadonlyMap<string, FileDetail>;
+  several(files: number): string;
+}
+
+interface FileDetail {
+  readonly mask: string | null;
+  readonly currency: string | null;
+  readonly period: FileInfo["period"];
+}
+
+const stemOf = (fileName: string): string => fileName.replace(/\.[^.]+$/, "").trim();
+
+/** The rows as shown: by the number of transactions, the file's one unnamed account named from the file. */
+const arranged = (rows: readonly AccountRow[], naming: Naming) =>
+  sortRows(namedFromFile(rows, naming.files, naming.banks, naming.several));
+
+/** The row of every file account, by «file|key», for a saved «Додати до іншого…». */
+const idsOf = (rows: readonly AccountRow[]): ReadonlyMap<string, string> =>
+  new Map(rows.flatMap((r) => r.parts.map((p) => [`${p.fileId}|${p.key ?? "own"}`, rowId(r)] as const)));
+
 /**
  * IMP-08@main-flows FR 6–8 (G14 part 1): the state of the step «Рахунки». The rows come from the server; a row without
  * a decision gets the default and it is saved at once (decisions are the draft's: nothing is made before «Застосувати»,
@@ -69,6 +127,26 @@ export interface Undo {
  */
 export function useAccountsStep(batchId: string) {
   const api = useAuthApi();
+  const { t, locale } = useI18n();
+  /** IMP-08@main-flows FR 21: the neutral name of an account of several files; read when the rows are read. */
+  const several = useRef<(count: number) => string>(() => "");
+  // A name goes to the server as typed text: without the no-break spaces the screen's texts carry.
+  several.current = (count) =>
+    t(`importAccounts.joined.name.${pluralForm(locale, count)}` as MessageKey, { count }).replace(
+      /\u00a0/g,
+      " ",
+    );
+  const [files, setFiles] = useState<ReadonlyMap<string, FileInfo>>(new Map());
+  /** The split that «Об’єднати назад» takes back: how many files, and the decisions of the row before it. */
+  const [split, setSplit] = useState<{
+    readonly id: string;
+    readonly count: number;
+    readonly back: readonly FileAccountDecision[];
+  } | null>(null);
+  const [regrouping, setRegrouping] = useState(false);
+  const busy = useRef(false);
+  /** The rows with an offer to join: their defaults are saved on leaving only, so the offer stays after a reload. */
+  const held = useRef(new Set<string>());
   const [view, setView] = useState<AccountsView>({ kind: "loading" });
   const [rows, setRows] = useState<readonly AccountRow[]>([]);
   const [existing, setExisting] = useState<readonly AccountItem[]>([]);
@@ -90,6 +168,13 @@ export function useAccountsStep(batchId: string) {
   const fallbackRef = useRef<string | null>(null);
   const alive = useRef(true);
   const current = useRef(choices);
+  /** What names a file's one account that the file does not name, kept for reading the rows again. */
+  const naming = useRef<Naming>({
+    files: new Map(),
+    banks: new Map(),
+    details: new Map(),
+    several: () => "",
+  });
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
   const before = useRef(new Map<string, Choice>());
   /** The choice a column had before «Прибрати колонку», for «Повернути колонку» (FR 7). */
@@ -210,6 +295,7 @@ export function useAccountsStep(batchId: string) {
   const waitingSaves = useRef(0);
   const save = useCallback(
     (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
+      for (const id of changed.keys()) held.current.delete(id);
       waitingSaves.current += 1;
       const out = queue.current
         .then(() => saveNow(all, changed))
@@ -258,12 +344,28 @@ export function useAccountsStep(batchId: string) {
       // FR 7, FR 8: the file's one account that the file does not name is named from the file (its bank or its name).
       const banks = new Map<string, string>();
       if (p.ok) for (const f of p.data.files) if (f.detected?.bank) banks.set(f.fileId, f.detected.bank);
-      const sorted = sortRows(
-        namedFromFile(r.data.accounts, new Map(b.data.fileList.map((f) => [f.id, f.fileName])), banks),
+      const details = new Map<string, FileDetail>();
+      for (const f of p.ok ? p.data.files : []) {
+        const checks = f.checks as {
+          currency?: string | null;
+          bounds?: Record<string, string | null>;
+        } | null;
+        const { start, end } = checks?.bounds ?? {};
+        details.set(f.fileId, {
+          mask: f.detected?.mask ?? null,
+          currency: checks?.currency ?? f.detected?.currency ?? null,
+          period: start && end ? { from: start, to: end } : null,
+        });
+      }
+      const names = new Map(b.data.fileList.map((f) => [f.id, f.fileName]));
+      naming.current = { files: names, banks, details, several: (n) => several.current(n) };
+      setFiles(
+        new Map([...names].map(([id, name]) => [id, { name, period: details.get(id)?.period ?? null }])),
       );
-      const ids = new Map<string, string>();
-      for (const row of sorted)
-        for (const p of row.parts) ids.set(`${p.fileId}|${p.key ?? "own"}`, rowId(row));
+      const sorted = arranged(r.data.accounts, naming.current);
+      const ids = idsOf(sorted);
+      held.current.clear();
+      setSplit(null);
       const initial = new Map<string, Choice>();
       const fresh = new Map<string, Choice>();
       for (const row of sorted) {
@@ -276,7 +378,9 @@ export function useAccountsStep(batchId: string) {
           const d = defaultChoice(row, a.data);
           initial.set(rowId(row), d);
           // A choice that still needs an answer (the account, its currency) is not sent: it would refuse the others.
-          if (complete(d, row)) fresh.set(rowId(row), d);
+          if (!complete(d, row)) continue;
+          if (row.offer) held.current.add(rowId(row));
+          else fresh.set(rowId(row), d);
         }
       }
       // FR 8 (owner, 2026-12-17): without `accounts.create` no row is offered «Створити рахунок»; its rows wait for a choice.
@@ -284,6 +388,7 @@ export function useAccountsStep(batchId: string) {
       if (!may) {
         for (const [id, c] of initial) if (c.action === "create") initial.set(id, { action: "existing" });
         for (const [id, c] of fresh) if (c.action === "create") fresh.delete(id);
+        for (const id of held.current) if (initial.get(id)?.action === "existing") held.current.delete(id);
         setBlock("member");
       }
       // AC30: the bank and the card the statement names. Only a help: when the read fails the rows show without them.
@@ -327,6 +432,7 @@ export function useAccountsStep(batchId: string) {
       put(next);
       choice = next.get(id)!;
       setUndo(remember ?? null);
+      setSplit(null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
       if (row && complete(choice, row)) void save(rows, new Map([[id, choice]]));
     },
@@ -379,10 +485,159 @@ export function useAccountsStep(batchId: string) {
     [rows, save],
   );
 
+  /** FR 7: what another currency of the row's account would change; nothing is stored. */
+  const previewCurrency = useCallback(
+    async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<CurrencyPreview>> => {
+      const row = rows.find((x) => rowId(x) === id)!;
+      const all = await Promise.all(
+        keysOf(row).map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
+      );
+      const bad = all.find((o) => !o.ok);
+      if (bad) return bad;
+      return { ok: true, data: joined(all.flatMap((o) => (o.ok ? [o.data] : []))) };
+    },
+    [api, batchId, rows],
+  );
+  /**
+   * FR 7: saves the choice after the saves before it, then reads the rows again (the file is read with the choice). The
+   * choices of the other rows stay; the row's own decision is sent when its currency is now known.
+   */
+  const applyCurrency = useCallback(
+    async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<unknown>> => {
+      const row = rows.find((x) => rowId(x) === id)!;
+      await saved();
+      const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
+      if (!out.ok || !alive.current) return out;
+      const read = await loadAccountRows(api, batchId);
+      if (!alive.current) return out;
+      if (!read.ok) {
+        setView({ kind: "error", failure: failureOf(read), where: "rows" });
+        return out;
+      }
+      const next = arranged(read.data.accounts, naming.current);
+      setRows(next);
+      const again = next.find((x) => rowId(x) === id);
+      const had = current.current.get(id);
+      const mine = again && had ? reoffered(had, row, again) : had;
+      if (mine && mine !== had) put(new Map(current.current).set(id, mine));
+      if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
+      return out;
+    },
+    [api, batchId, rows, save, saved, put],
+  );
+
+  /**
+   * IMP-08@main-flows FR 21: saves decisions which change which files make a row («Розділити», «Об’єднати»), then reads
+   * the rows again. A new account of a row takes the file's closing balance unless one is in the decisions.
+   */
+  const regroup = useCallback(
+    async (decisions: readonly FileAccountDecision[], offerBalances: boolean): Promise<boolean> => {
+      if (busy.current) return false;
+      busy.current = true;
+      setRegrouping(true);
+      try {
+        await saved();
+        const out = await bounded(saveAccountDecisions(api, batchId, decisions));
+        if (!alive.current) return false;
+        if (!out.ok) {
+          setSaveFailed(saveFailureOf(out));
+          return false;
+        }
+        const read = await loadAccountRows(api, batchId);
+        if (!alive.current) return false;
+        if (!read.ok) {
+          setView({ kind: "error", failure: failureOf(read), where: "rows" });
+          return false;
+        }
+        const changed = new Set(decisions.map((d) => d.fileId));
+        const next = arranged(read.data.accounts, naming.current);
+        const ids = idsOf(next);
+        const choices = new Map(current.current);
+        const fresh = new Map<string, Choice>();
+        for (const r of next) {
+          if (!r.parts.some((p) => changed.has(p.fileId))) continue;
+          const id = rowId(r);
+          held.current.delete(id);
+          let c = savedChoice(r, ids) ?? defaultChoice(r, existing);
+          const offered = offeredBalance(r);
+          if (offerBalances && c.action === "create" && !c.balances && offered) {
+            c = { ...c, balances: offered };
+            fresh.set(id, c);
+          }
+          choices.set(id, c);
+        }
+        setRows(next);
+        put(choices);
+        setUndo(null);
+        if (fresh.size > 0) void save(next, fresh);
+        return true;
+      } finally {
+        busy.current = false;
+        setRegrouping(false);
+      }
+    },
+    [api, batchId, existing, put, save, saved],
+  );
+
+  /** «Розділити»: every file of the row gets its own account. True when the rows are apart. */
+  const splitRow = useCallback(
+    async (id: string): Promise<boolean> => {
+      const row = rows.find((x) => rowId(x) === id)!;
+      const { files: names, banks, details } = naming.current;
+      const own = row.parts.map(({ fileId }) => {
+        const detail = details.get(fileId);
+        const stem = stemOf(names.get(fileId) ?? "");
+        return {
+          fileId,
+          name: detail?.mask ?? banks.get(fileId) ?? (stem || several.current(1)),
+          currency: detail?.currency ?? row.currency ?? fallbackRef.current,
+        };
+      });
+      const chosen = current.current.get(id);
+      const back = decisionsOf(
+        row,
+        chosen && complete(chosen, row) ? chosen : { action: "create" },
+        rows,
+        fallbackRef.current,
+      );
+      if (!(await regroup(splitDecisions(own), true))) return false;
+      setSplit({ id, count: own.length, back });
+      return true;
+    },
+    [rows, regroup],
+  );
+  /** «Об’єднати назад»: the row as it was before «Розділити». */
+  const joinBack = useCallback(async (): Promise<string | null> => {
+    if (!split || !(await regroup(split.back, false))) return null;
+    setSplit(null);
+    return split.id;
+  }, [split, regroup]);
+  /** «Об’єднати»: the offered files become one row; its id, or null when it was not done. */
+  const join = useCallback(
+    async (fileIds: readonly string[]): Promise<string | null> => {
+      const members = fileIds.flatMap((f) => rows.filter((r) => r.parts[0]!.fileId === f));
+      const head = members.find((r) => !currencyUnknown(r));
+      if (!head) return null;
+      const { details } = naming.current;
+      const name =
+        details.get(head.parts[0]!.fileId)?.mask ?? head.suggestedName ?? several.current(members.length);
+      const one = joinedOffer(head, members, name, current.current);
+      const decisions = decisionsOf(one.row, one.choice, rows, fallbackRef.current);
+      if (!(await regroup(decisions, true))) return null;
+      setSplit(null);
+      return rowId(head);
+    },
+    [rows, regroup],
+  );
+
   const shown = useMemo(() => shownRows(rows, choices, fallback), [rows, choices, fallback]);
-  const unresolved = shown.filter(
-    (s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation,
-  ).length;
+  const open = shown.filter((s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation);
+  const unresolved = open.length;
+  /** The names of the rows left open only for their account's currency; empty while anything else is open too. */
+  const needCurrency =
+    open.length > 0 && open.every((s) => choices.get(s.id)?.action === "create" && currencyUnknown(s.row))
+      ? open.map((s) => s.row.name)
+      : [];
   const waiting = useMemo(
     () => [...new Set(rows.filter((r) => r.awaitsConfirmation).flatMap((r) => r.parts.map((p) => p.fileId)))],
     [rows],
@@ -412,15 +667,17 @@ export function useAccountsStep(batchId: string) {
   const leave = useCallback(
     async (go: () => void) => {
       if (leaving.current) return;
-      // Nothing is on its way and nothing has failed: at once.
-      if (waitingSaves.current === 0 && unsaved.current.size === 0) return go();
+      // Nothing is on its way, nothing has failed and no default is held back: at once.
+      if (waitingSaves.current === 0 && unsaved.current.size === 0 && held.current.size === 0) return go();
       leaving.current = true;
-      if (unsaved.current.size > 0) {
-        const again = [...unsaved.current].flatMap((id): [string, Choice][] => {
-          const c = current.current.get(id);
-          const row = rows.find((x) => rowId(x) === id);
-          return c && row && complete(c, row) ? [[id, c]] : [];
-        });
+      if (unsaved.current.size > 0 || held.current.size > 0) {
+        const again = [...new Set([...unsaved.current, ...held.current])].flatMap(
+          (id): [string, Choice][] => {
+            const c = current.current.get(id);
+            const row = rows.find((x) => rowId(x) === id);
+            return c && row && complete(c, row) ? [[id, c]] : [];
+          },
+        );
         void save(rows, new Map(again));
       }
       await saved();
@@ -455,6 +712,12 @@ export function useAccountsStep(batchId: string) {
 
   return {
     view,
+    files,
+    split,
+    regrouping,
+    splitRow,
+    joinBack,
+    join,
     refreshExisting,
     mayCreate,
     rows,
@@ -466,6 +729,10 @@ export function useAccountsStep(batchId: string) {
     refused,
     undo,
     unresolved,
+    needCurrency,
+    spaceCurrency: fallback,
+    previewCurrency,
+    applyCurrency,
     waiting,
     facts,
     choose,

@@ -65,7 +65,14 @@ export function balancesToSet(
             ? d.accountId
             : undefined;
       if (!accountId) continue;
+      // IMP-08@main-flows FR 7: a figure typed in another currency before the person chose the account's is not set.
+      const choice = at.get(`account-currency:${id}:${key}`);
+      const only =
+        d.action === "create" && choice?.kind === "account-currency" && !choice.multiCurrency
+          ? choice.currency
+          : null;
       for (const b of d.balances) {
+        if (only !== null && b.currency !== only) continue;
         const k = `${accountId}:${b.currency}`;
         if (!out.has(k)) out.set(k, { accountId, currency: b.currency, amount: b.amount });
       }
