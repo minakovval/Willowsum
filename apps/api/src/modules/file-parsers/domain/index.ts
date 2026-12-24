@@ -50,6 +50,7 @@ export {
   historyRows,
   ignoringColumns,
   isTransferMark,
+  readsYesMarks,
   looksLikeHistory,
   OPERATION_KINDS,
   operationKind,
