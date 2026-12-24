@@ -6,6 +6,15 @@
 /** What can be wrong in a reading; a mark covers only the properties it is about. */
 export type Property = "date" | "amount" | "sign" | "currency" | "account" | "missing" | "extra" | "text";
 
+/**
+ * What the person meets after the upload (FR 3): no card, one tap, several fields on one screen, or «Правила розбору»
+ * opened. A file not read is `read: false`.
+ */
+export type Outcome = "none" | "one-tap" | "several" | "rules";
+
+/** «no-balances» — the engine saw no balance in the file; «unverified» — it saw one and did not prove it. */
+export type BalanceState = "verified" | "unverified" | "no-balances";
+
 export interface ReadOperation {
   /** ISO date; null — not read. */
   readonly date: string | null;
@@ -20,6 +29,8 @@ export interface ReadOperation {
   readonly declined: boolean;
   /** The properties the marks and questions on this row are about. */
   readonly covers: readonly Property[];
+  /** Of `covers`: open only for lack of proof (FR 4, EC1); absent — none. */
+  readonly unproven?: readonly Property[];
 }
 
 export interface Reading {
@@ -28,6 +39,9 @@ export interface Reading {
   readonly operations: readonly ReadOperation[];
   /** The properties the marks and questions about the whole file are about. */
   readonly covers: readonly Property[];
+  readonly unproven?: readonly Property[];
+  readonly outcome: Outcome;
+  readonly balance: BalanceState;
 }
 
 /**

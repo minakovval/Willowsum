@@ -33,7 +33,8 @@ const STATE_KEY = {
 } as const;
 
 /**
- * DS-14@main-flows FR 2 «Список рішень»: a heading with the counter («Лишилось вирішити · 4 з 5»), then rows — the status
+ * DS-14@main-flows FR 2 «Список рішень»: a heading with the counter («Лишилось вирішити · 4 з 5»; «Усе вирішено» once
+ * nothing is left), then rows — the status
  * marker, the title with its explanation, the count on the right and one quiet action. The current row is on
  * `tint-info`; done rows stay on top with «Змінити». The state is also in the row's hidden text, so colour is not the
  * only sign. The flags a person sets are plain checkboxes (CMP-04), never this marker.
@@ -48,10 +49,12 @@ export function DecisionList({ items, onAction, loading = false }: DecisionListP
       <h3 id={headingId} className="ws-decision-heading">
         {loading || items.length === 0
           ? t("decisions.heading")
-          : t("decisions.title", {
-              left: formatNumber(locale, String(left)),
-              total: formatNumber(locale, String(items.length)),
-            })}
+          : left === 0
+            ? t("decisions.allDone")
+            : t("decisions.title", {
+                left: formatNumber(locale, String(left)),
+                total: formatNumber(locale, String(items.length)),
+              })}
       </h3>
       {loading ? (
         <Skeleton variant="row" lines={3} />

@@ -188,7 +188,8 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   `OneSidedFlagging` модуля transactions, `today`); без нього три маршрути вище — 500.
 - `createImportBatchProposals({ candidates, rates })` → `ImportBatchProposals.countFor(householdId, batchId)` (IMP-08@poc
   п. 11, AC7; для import-sessions) — скільки пропозицій «Пари · N» (те саме читання, що й маршрут) мають сторону, записану
-  цією партією імпорту (`importBatchId` сторони); `more` — як у маршруту.
+  цією партією імпорту (`importBatchId` сторони); `more` — як у маршруту. `listFor(householdId, batchId)` (IMP-08@main-flows
+  п. 13) — ті самі пропозиції, обидві сторони; `countFor` рахує саме їх.
 - `createTransferProposalSides({ candidates, rates })` → `TransferProposalSides.pendingSides(householdId)` — ідентифікатори
   транзакцій, що є стороною запропонованої, ще не підтвердженої пари (те саме читання, що й маршрут; до
   `CANDIDATES_MAX` пар) — для «Перекази без пари» модуля cashflow (BUD-08@poc п. 8).

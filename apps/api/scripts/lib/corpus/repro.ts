@@ -13,6 +13,8 @@ export interface Reproduction {
   readonly extension: "csv" | "xlsx";
   readonly bytes: Uint8Array;
   readonly expected: Expected;
+  /** A spreadsheet with the same content and its columns in another order (ENG-12@engine FR 5). */
+  readonly reordered?: Uint8Array;
 }
 
 type Truth = Expected["rows"][number];
@@ -226,6 +228,8 @@ const privatRows: readonly (readonly XlsxCell[])[] = [
     text("UAH"),
   ]),
 ];
+/** The table's columns turned by one; the merged title row stays. */
+const privatReordered = privatRows.map((r, i) => (i === 0 ? r : [...r.slice(1), r[0]!]));
 const fixed2 = (amount: string): string => {
   const [whole, frac = ""] = amount.split(".");
   return `${whole}.${frac.padEnd(2, "0")}`;
@@ -238,7 +242,7 @@ const booked = (date: string, amount: string, currency: string, description: str
   description,
 });
 
-export const REPRODUCTIONS: readonly Reproduction[] = [
+const LIST: readonly Reproduction[] = [
   reproduction(
     "br-card-sign",
     "csv",
@@ -330,3 +334,7 @@ export const REPRODUCTIONS: readonly Reproduction[] = [
     ),
   }),
 ];
+
+export const REPRODUCTIONS: readonly Reproduction[] = LIST.map((r) =>
+  r.id === "ua-cards-xlsx" ? { ...r, reordered: xlsx("Виписки", privatReordered, ["A1:J1"]) } : r,
+);

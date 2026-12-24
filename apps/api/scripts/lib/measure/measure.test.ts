@@ -47,6 +47,8 @@ const reading = (operations: ReadOperation[], covers: Reading["covers"] = []): R
   read: true,
   operations,
   covers,
+  outcome: "none",
+  balance: "no-balances",
 });
 const truth = (...rows: Truth["rows"][number][]): Truth => ({ rows });
 const engineOf = (answer: Reading): Engine => ({ read: () => Promise.resolve(answer) });

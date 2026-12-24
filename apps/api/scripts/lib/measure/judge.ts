@@ -29,6 +29,11 @@ export interface Judgement {
   readonly silentText: number;
   /** An operation was read with no currency. */
   readonly currencyOpen: boolean;
+  /** Errors that a mark or question is about. */
+  readonly marked: number;
+  /** Operations read right in money and facts, and those of them that carry a mark all the same. */
+  readonly right: number;
+  readonly rightMarked: number;
 }
 
 /** The content errors of one paired row, whatever the marks. */
@@ -122,10 +127,25 @@ const UNPAIRED = 4;
 const NEVER = 1_000 * WRONG;
 
 export function judge(truth: Truth, reading: Reading): Judgement {
-  if (!reading.read) return { read: false, silent: [], silentText: 0, currencyOpen: false };
+  if (!reading.read)
+    return {
+      read: false,
+      silent: [],
+      silentText: 0,
+      currencyOpen: false,
+      marked: 0,
+      right: 0,
+      rightMarked: 0,
+    };
   const rows = truth.rows;
   const ops = reading.operations;
   const fileCovers = new Set(reading.covers);
+  let marked = 0;
+  const report = (errors: readonly Property[], r: ReadOperation | undefined): Property[] => {
+    const left = uncovered(errors, r);
+    marked += errors.length - left.length;
+    return left;
+  };
   const uncovered = (errors: readonly Property[], r: ReadOperation | undefined): Property[] =>
     errors.filter((p) => !fileCovers.has(p) && !r?.covers.includes(p));
   // A declined row of the truth that is not read, or a declined row read that the truth lacks, is no error.
@@ -158,16 +178,16 @@ export function judge(truth: Truth, reading: Reading): Judgement {
   const used = new Set<number>();
   rows.forEach((t, i) => {
     const r = ops[column[i]!];
-    if (!r) silent.push(...uncovered(lost(t), undefined));
+    if (!r) silent.push(...report(lost(t), undefined));
     else {
       used.add(column[i]!);
       paired.push([t, r]);
-      silent.push(...uncovered(errorsOf(t, r), r));
+      silent.push(...report(errorsOf(t, r), r));
       if (textWrong(t, r) && !r.covers.includes("text")) silentText++;
     }
   });
   ops.forEach((r, j) => {
-    if (!used.has(j)) silent.push(...uncovered(invented(r), r));
+    if (!used.has(j)) silent.push(...report(invented(r), r));
   });
 
   // Accounts: more or fewer than the file holds puts rows into a wrong account; where the truth names the rows'
@@ -175,11 +195,17 @@ export function judge(truth: Truth, reading: Reading): Judgement {
   const read = new Set(ops.map((r) => r.account));
   const miscounted = ops.length > 0 && read.size !== (truth.accounts ?? 1);
   const named = new Map<string | null, string>();
+  let right = 0;
+  let rightMarked = 0;
   for (const [t, r] of paired) {
     const taken = named.get(r.account);
     if (t.account !== undefined && taken === undefined) named.set(r.account, t.account);
     const wrong = miscounted || (t.account !== undefined && named.get(r.account) !== t.account);
-    if (wrong) silent.push(...uncovered(["account"], r));
+    if (wrong) silent.push(...report(["account"], r));
+    if (!wrong && t.status !== "failed" && errorsOf(t, r).length === 0) {
+      right++;
+      if (r.covers.length > 0) rightMarked++;
+    }
   }
 
   return {
@@ -187,5 +213,8 @@ export function judge(truth: Truth, reading: Reading): Judgement {
     silent,
     silentText,
     currencyOpen: ops.some((r) => r.currency === null),
+    marked,
+    right,
+    rightMarked,
   };
 }

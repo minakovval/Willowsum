@@ -1197,7 +1197,7 @@ describe("IMP-08@poc FR 16 — refusals and retry per file", () => {
               rejection: {
                 code: "BATCH_TOO_MANY_FILES",
                 message: {
-                  uk: "У партії може бути до 50 файлів. Розділіть завантаження на кілька партій.",
+                  uk: "В одному імпорті може бути до 50 файлів. Розділіть завантаження на кілька імпортів.",
                   en: "x",
                 },
               },
@@ -1214,7 +1214,7 @@ describe("IMP-08@poc FR 16 — refusals and retry per file", () => {
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
     pick([csv("ok.csv"), csv("fifty-first.csv")]);
-    await screen.findByText(/У партії може бути до 50 файлів/);
+    await screen.findByText(/В одному імпорті може бути до 50 файлів/);
     const row = screen.getByText("fifty-first.csv").closest("li")!;
     expect(within(row).getByText("Код: BATCH_TOO_MANY_FILES")).toBeTruthy();
   });

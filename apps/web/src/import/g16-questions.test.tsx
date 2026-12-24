@@ -569,7 +569,7 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     // IMP-08@main-flows FR 12: an option not applied is not «Вибір системи», and «Застосувати» is held.
     expect(within(group).queryByText("Вибір системи")).toBeNull();
     expect(document.body.textContent).not.toContain("можна застосувати й так");
-    expect(screen.getByText(/Є рядки з помилкою: пропустіть їх/)).toBeTruthy();
+    expect(screen.getByText(/Є рядки з помилкою: впишіть, чого бракує, або пропустіть їх/)).toBeTruthy();
     expect(isDisabled(applyButton())).toBe(true);
     expect(posted(calls)).toEqual([]);
   });
@@ -730,7 +730,7 @@ describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and am
     expect(within(list).getByText(arabic).tagName).toBe("BDI");
     const sum = paragraph(/відрізнятиметься від виписки/);
     expect(sum.querySelector("bdi")?.textContent).toMatch(/12[,.]50/);
-    const files = screen.getByRole("list", { name: "Файли партії" });
+    const files = screen.getByRole("list", { name: "Файли імпорту" });
     expect(files.querySelector("b > bdi")?.textContent).toContain("privat-oct-2026");
   });
 
