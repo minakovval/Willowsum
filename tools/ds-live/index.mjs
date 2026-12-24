@@ -325,7 +325,75 @@ ${s.title}: розділ \`${s.id}\` галереї \`/gallery/\`, намаль�
 `;
 }
 
-function brandBook(sections, sha, date) {
+/** «Правила вживання» for what the tokens cannot say by themselves: DS-08@ds, DS-09@ds, CMP-11@ds, CMP-26@ds. */
+function lookRules(tj, fit) {
+  const styles = new Map(tj.type.groups.flatMap((g) => g.styles).map((s) => [s.name, s]));
+  const px = (rem) => Math.round(parseFloat(rem) * 160) / 10;
+  const uk = (n) => String(n).replace('.', ',');
+  const size = (n) => `${uk(px(styles.get(n).fontSize))}/${uk(px(styles.get(n).lineHeight))}`;
+  const weight = (n) => styles.get(n).fontWeight;
+  const row = (what, n) => `| ${what} | \`${n}\` | ${size(n)} | ${weight(n)} |`;
+  const shadow = (n) => `\`${n}\` (${tj.shadow.tokens.find((t) => t.name === n).value.light})`;
+  const radius = (n) => `\`${n}\` (${tj.radius.tokens.find((t) => t.name === n).value.replace('px', ' px')})`;
+  const percent = (x) => `${Math.round(x * 100)} %`;
+  return `### Шрифт і стилі тексту
+
+Увесь текст — Onest (лише словесний знак — Inter Tight). Розмір / інтерліньяж у px:
+
+| Для чого | Стиль | Розмір | Вага |
+|---|---|---|---|
+${[
+  row('Заголовок сторінки, один на сторінку', 'heading-1'),
+  row('Заголовок секції і діалогу', 'heading-2'),
+  row('Заголовок картки, малий заголовок над списком', 'heading-3'),
+  row('Суцільний текст, пункти меню, рядки списків', 'body'),
+  row('Основний текст застосунку, поля введення, клітинки таблиць', 'body-sm'),
+  row('Підписи груп і надзаголовки, лише ВЕЛИКИМИ літерами', 'label'),
+  row('Підписи, підказки під полем, уточнення', 'caption'),
+  row('Заголовки колонок таблиць', 'table-head'),
+  row('Вкладки сторінки (обрана — 600)', 'page-tab'),
+  row('Значення плитки показника', 'kpi-value'),
+  row('Головна сума сторінки, «€» — 0,55 кегля', 'amount-xl'),
+  row('Підсумок блоку чи деталі; ключова сума картки, не більше однієї', 'amount-l'),
+  row('Суми поруч з іншими підсумками в картці', 'amount-m'),
+  row('Суми в рядках і клітинках (підсумковий рядок — 600)', 'amount-s'),
+].join('\n')}
+
+- \`label\` — не для заголовків колонок і не для підписів полів. Підпис над полем — \`caption\` вагою 500, звичайними літерами.
+- Рядок уточнення під заголовком картки (лічильник, період, дата) — \`caption\`, \`ink-muted\`, окремим рядком.
+- Великі суми — вагою ${weight('amount-xl')}; суми завжди з табличними цифрами.
+
+### Довга сума у вузькій картці
+
+Сума ніколи не переноситься, не обрізається і не розширює картку (компонент \`FitAmount\`). Спершу вона зменшується до
+${percent(fit.FIT_FULL_MIN)} кегля, потім скорочується («412,4 тис. €»), далі зменшується до ${percent(fit.FIT_MIN)}. Екранний читач завжди отримує
+повну суму, а скорочена показує її в підказці. У картці не ширшій за 16rem головна сума починає з кегля \`amount-l\`.
+
+### Тіні (значення світлої теми)
+
+- Картка на тлі сторінки: ${shadow('shadow-raised')}, рамка 1 px \`line\` лишається. Так само вибраний сегмент перемикача.
+- Картка всередині картки чи діалогу: без тіні.
+- Меню, поповер, список вибору, підказка: ${shadow('shadow-popover')}.
+- Тост: ${shadow('shadow-toast')}.
+- Діалог: ${shadow('shadow-dialog')} над затемненням \`scrim\`; радіус ${radius('radius-xl')}.
+- Банер повідомлення: без тіні; радіус ${radius('radius-lg')}.
+- Інших рівнів тіней немає; для декору тінь не вживається.
+
+### Вкладки сторінки
+
+- Підкреслення, не пігулки: ряд під заголовком сторінки над лінією 1 px \`line\`; під обраною — риска \`ink\` удвічі товща,
+  рівно на ширину вкладки.
+- Стиль \`page-tab\`: обрана — \`ink\`, 600; інші — \`ink-muted\`, ${weight('page-tab')}, без тла. Проміжок \`space-5\` + \`space-1\`,
+  висота не менше \`touch-target\`. Кількість — у підписі («До розбору · 12»), нуль не показується.
+- Сегментований перемикач (радіус \`radius-md\`) — інший компонент, не вкладки; швидкі фільтри списку — пігулки.
+
+### Заголовок таблиці
+
+\`table-head\`: ${uk(px(styles.get('table-head').fontSize))} px, вага ${weight('table-head')}, звичайними літерами (регістр речення), без розрядки; текст
+\`table-head-ink\` на \`table-head-bg\`, відступи \`space-3\` × \`space-4\`, знизу лінія 1 px \`line\`.`;
+}
+
+export function brandBook(sections, sha, date, tj, fit) {
   const groups = {};
   for (const s of sections) (groups[groupOf(s)] ??= []).push(s);
   return `# ${TITLE}
@@ -337,6 +405,8 @@ function brandBook(sections, sha, date) {
 
 Цю канву не редагують руками. Щодня о 08:00 (Мадрид) її перезбирає \`tools/ds-live/index.mjs\` з \`main\`, і правка
 на канві зникне. Змінюйте код (\`packages/ui\`, \`apps/web/src/pages/GalleryTokensPage.tsx\`) або вимоги.
+Це єдине джерело правди дизайн-системи: воно показує те, що вже побудовано, і оновлюється щодня та після злиття, яке
+змінює вигляд.
 
 ## Що перемагає
 
@@ -349,7 +419,8 @@ function brandBook(sections, sha, date) {
 - Головна дія — кнопка на \`brand\`; одна головна дія на екран.
 - Суми: зростання — \`gain\`, витрата — \`loss\`; цифри завжди табличні (\`tnum\`).
 - Відступи лише з \`space-*\`, радіуси з \`radius-*\`, тіні з \`shadow-*\`, шари з \`layer-*\`.
-- Діалог: радіус \`radius-lg\` (16 px), затемнення тла за \`scrim\` (36 %).
+
+${lookRules(tj, fit)}
 
 ## Розділи
 
@@ -456,7 +527,8 @@ async function produce(outRoot) {
   writeFileSync(path.join(out, 'tokens.json'), JSON.stringify(ordered, null, 2) + '\n');
   writeFileSync(path.join(out, 'tokens.css'), tokensCss(ordered));
   writeFileSync(path.join(out, 'api/tokens.md'), tokensMd(ordered));
-  writeFileSync(path.join(out, 'README.md'), brandBook(sections, sha.slice(0, 9), date));
+  const fit = await import(path.join(ROOT, 'packages/ui/src/amount/fit.ts'));
+  writeFileSync(path.join(out, 'README.md'), brandBook(sections, sha.slice(0, 9), date, ordered, fit));
   writeFileSync(path.join(out, 'components/Cover/preview.html'), cover());
   await buildBundle(sections, out);
   const heights = (await measure(out, sections)) ?? {};

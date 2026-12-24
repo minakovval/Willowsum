@@ -3574,8 +3574,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-stepper-note {
   display: block;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   text-align: start;
 }
 

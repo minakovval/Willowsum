@@ -223,6 +223,13 @@
   background: var(--ws-surface-300);
 }
 
+/* CMP-26@ds FR 2: the column headers by `table-head` (design v2). */
+[data-design="v2"] .imr-grid thead th {
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+}
+
 .imr-grid thead [data-ignored] {
   background: var(--ws-disabled-bg);
 }
