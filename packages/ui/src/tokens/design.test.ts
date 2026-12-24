@@ -97,7 +97,7 @@ describe("B2 criterion «з одного джерела»", () => {
     });
   });
 
-  it("C1, C3a, C5a: v2 differs from v1 only in the @ds tokens of rows C1, C3a and C5a (dark-panel roles, the toast shadow, two durations) — the disabled field, the asset colours, the danger button fills, three new radii, the Onest font and the `label`, `action` and `amount-s` styles; the other shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts, button/Button.ds.test.ts)", () => {
+  it("C1, C3a, C5a: v2 differs from v1 only in the @ds tokens of rows C1, C3a and C5a (dark-panel roles, the toast shadow, two durations) — the disabled field, the asset colours, the danger button fills, three new radii, the Onest font and the text styles of DS-08@ds, the card and popover shadows of DS-09@ds and the table-head colours; the dialog shadow, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts, button/Button.ds.test.ts)", () => {
     expect(designOverrides.v1).toEqual({});
     expect(designDifferences()).toEqual({
       colors: ["disabled-bg", "disabled-ink", "chart-cat-1", "chart-cat-5", "chart-cat-6"],
@@ -109,14 +109,32 @@ describe("B2 criterion «з одного джерела»", () => {
         "inverse-loss",
         "inverse-link",
         "skeleton-highlight",
+        "table-head-ink",
+        "table-head-bg",
       ],
-      shadows: [],
+      shadows: ["shadow-raised", "shadow-popover"],
       addedShadows: ["shadow-toast"],
       motion: ["duration-skeleton-delay", "duration-toast"],
       radii: [],
       addedRadii: ["radius-control", "radius-card", "radius-banner"],
       fontFamilies: ["display", "sans"],
-      typeStyles: ["label", "action", "amount-s"],
+      typeStyles: [
+        "heading-1",
+        "heading-2",
+        "heading-3",
+        "body",
+        "label",
+        "action",
+        "amount-xl",
+        "amount-l",
+        "amount-m",
+        "amount-s",
+        "caption",
+        "table-head",
+        "page-tab",
+        "kpi-value",
+        "subline",
+      ],
     });
     expect(designTokens("v1").addedColors).toEqual({});
     expect(designTokens("v1").addedRadii).toEqual({});
@@ -166,6 +184,7 @@ describe("B2 criterion «tokens.css для обох»", () => {
           ...diff.addedColors,
           ...diff.addedRadii,
           ...diff.addedShadows,
+          ...diff.shadows,
           ...diff.motion,
         ].map((n) => `--ws-${n}`),
         ...diff.fontFamilies.map((f) => `--ws-font-${f}`),

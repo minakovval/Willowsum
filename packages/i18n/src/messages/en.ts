@@ -4200,7 +4200,7 @@ export const en: Messages = {
   "importAccounts.joined.proven":
     "Each file ends with the balance the next one starts with, so this is one account over different periods.",
   "importAccounts.joined.byYou": "Joined by you. We did not join them without asking: {reasons}.",
-  "importAccounts.joined.gap": "No transactions for {from} – {to}: no file covers these days.",
+  "importAccounts.joined.gap": "No transactions for {days}: no file covers these days.",
   "importAccounts.joined.moreGaps": "{count} more",
   "importAccounts.joined.showFiles": "Show files",
   "importAccounts.joined.split": "Split",
@@ -4232,7 +4232,9 @@ export const en: Messages = {
   "importAccounts.status.lacking": "Accounts to be created: {count} · no balance: {lacking}",
   "importAccounts.card": "card ··{tail}",
   "importAccounts.balance.label": "Balance for today, {currency}, for account {name}",
-  "importAccounts.balance.placeholder": "Balance for today",
+  "importAccounts.balance.title": "Balance for today",
+  "importAccounts.balance.titleCurrency": "Balance for today, {currency}",
+  "importAccounts.count.unknown": "count unknown",
   "importAccounts.balance.fromFile": "From the statement, as of {date}",
   "importAccounts.balance.multi":
     "Several currencies: {currencies}. One account will be created with a balance in each.",

@@ -559,6 +559,16 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
       await q.query(`DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
       await q.query(`DELETE FROM file_checks WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
     },
+    async dropFileReview(batchId, fileId) {
+      await q.query(
+        `DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
+        [h, batchId, fileId],
+      );
+      await q.query(
+        `DELETE FROM file_checks WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
+        [h, batchId, fileId],
+      );
+    },
     async dropDecisions(batchId, fileId) {
       await q.query(
         `DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2

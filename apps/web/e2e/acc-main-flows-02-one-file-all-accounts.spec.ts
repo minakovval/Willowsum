@@ -109,9 +109,11 @@ test("IMP-15@main-flows AC7, AC8: a wide table gives a row per account column, n
     // AC8: before the confirmation no account exists and the way to «Перевірка» is closed.
     const accounts = async () => (await world.api<{ items: unknown[] }>("GET", "/v1/accounts")).items;
     expect(await accounts()).toHaveLength(0);
-    await expect(page.getByRole("button", { name: /^Далі: перевірка/ })).toBeDisabled();
-    await page.getByRole("button", { name: "Підтвердити рахунки" }).click();
+    // The currencies are said first, so only the missing confirmation still keeps «Далі» closed.
     await chooseCurrencies(page, data.entry(file).accounts.length);
+    await expect(page.getByRole("button", { name: /^Далі: перевірка/ })).toBeDisabled();
+    expect(await accounts()).toHaveLength(0);
+    await page.getByRole("button", { name: "Підтвердити рахунки" }).click();
     await expect(page.getByRole("button", { name: /^Далі: перевірка/ })).toBeEnabled();
   } finally {
     await world.close();

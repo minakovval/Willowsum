@@ -209,8 +209,8 @@ button.app-quiet-link {
 }
 
 .debts-small {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .debts-paid {
@@ -225,8 +225,8 @@ button.app-quiet-link {
   display: inline-block;
   padding: 0 var(--ws-space-2);
   border-radius: var(--ws-radius-sm);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
 }
 
@@ -258,7 +258,7 @@ button.app-quiet-link {
   gap: var(--ws-space-2);
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 [data-design="v2"] .debts-saving {
@@ -744,8 +744,8 @@ code {
 }
 
 .auth-label {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
 }
 
@@ -1332,7 +1332,7 @@ code {
 }
 
 .rec-code {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .rec-empty-body {
@@ -1376,8 +1376,8 @@ code {
 .rec-hint,
 .rec-meta {
   margin: 0;
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .rec-proposal-list {
@@ -1416,7 +1416,7 @@ code {
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
 }
 
@@ -1606,8 +1606,8 @@ code {
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-inset);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .rec-form-row {
@@ -1935,7 +1935,7 @@ code {
 
 .tx-dialog-explain,
 .tx-hint {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -1982,7 +1982,7 @@ code {
   padding: 0 var(--ws-space-3);
   border-radius: calc(var(--ws-radius-md) - 2px);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 500;
   cursor: pointer;
 }
@@ -2029,7 +2029,7 @@ code {
 .tx-part-index {
   width: calc(var(--ws-space-5) - var(--ws-space-1));
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .tx-part-category {
@@ -2061,7 +2061,7 @@ code {
   display: flex;
   align-items: center;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   pointer-events: none;
 }
 
@@ -2080,7 +2080,7 @@ code {
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-inset);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -2141,7 +2141,7 @@ code {
   min-height: calc(var(--ws-space-6) + var(--ws-space-1));
   padding: var(--ws-space-1) var(--ws-space-3);
   border-block-end: 1px solid var(--ws-surface-300);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -2388,7 +2388,7 @@ code {
   background: var(--ws-surface-inset);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   text-align: center;
 }
 
@@ -2563,4 +2563,11 @@ code {
     clip-path: polygon(22% 40.5%, 28% 34.5%, 50% 56.5%, 72% 34.5%, 78% 40.5%, 50% 68.5%);
     pointer-events: none;
   }
+}
+
+/* CMP-70@ds, DS-08@ds FR 3 (design v2): several figures stand side by side in this card, so each is `amount-m`. */
+[data-design="v2"] .debts-summary .debts-figure {
+  font-size: var(--ws-text-amount-m-size);
+  line-height: var(--ws-text-amount-m-line);
+  font-weight: var(--ws-text-amount-m-weight);
 }
