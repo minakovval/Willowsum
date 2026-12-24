@@ -6,7 +6,7 @@ import { Table } from "./Table.tsx";
  * CMP-26@PoC «Адаптивність»: the columns are measured, and a table that does not fit becomes cards. jsdom has no
  * layout, so the geometry is set here: the container's width, the width of a cell and what its content needs.
  */
-const sizes = { container: 700, cell: 80, amount: 80, text: 80, lines: 1, word: 60 };
+const sizes = { container: 700, cell: 80, amount: 80, text: 80, lines: 1, word: 60, padding: 0 };
 const widthOf = (el: Element) => (el.classList.contains("ws-dtable-wrap") ? sizes.container : sizes.cell);
 
 beforeEach(() => {
@@ -15,7 +15,7 @@ beforeEach(() => {
     "beforeend",
     "<style>.ws-truncate { overflow: hidden; overflow-x: hidden }</style>",
   );
-  Object.assign(sizes, { container: 700, cell: 80, amount: 80, text: 80, lines: 1, word: 60 });
+  Object.assign(sizes, { container: 700, cell: 80, amount: 80, text: 80, lines: 1, word: 60, padding: 0 });
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
     configurable: true,
     get(this: HTMLElement) {
@@ -111,7 +111,8 @@ describe("CMP-26@poc AC10: cards when the columns do not fit", () => {
   });
 
   it("CMP-26@poc AC10: an amount that only enters its cell's padding is not a cut one", () => {
-    document.head.insertAdjacentHTML("beforeend", "<style>td { padding-right: 14px }</style>");
+    sizes.padding = 14;
+    document.head.insertAdjacentHTML("beforeend", `<style>td { padding-right: ${sizes.padding}px }</style>`);
     sizes.amount = 90;
     expect(cards(table())).toBe(false);
     cleanup();
