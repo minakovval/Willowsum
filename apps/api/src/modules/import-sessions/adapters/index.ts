@@ -8,9 +8,11 @@ import { importErrorFileRoutes } from "./http/error-file-routes.ts";
 import { importHistoryRoutes } from "./http/record-routes.ts";
 import { importReparseRoutes } from "./http/reparse-routes.ts";
 import { importReviewRoutes } from "./http/review-routes.ts";
+import { importWrittenRoutes } from "./http/written-routes.ts";
 
 export const importSessionsRoutes = [
   ...batchRoutes,
+  ...importWrittenRoutes,
   ...importDraftRoutes,
   ...importReviewRoutes,
   ...importReparseRoutes,

@@ -1,5 +1,6 @@
 // Public interface of the transfer-matching module (ARC-01 FR 2). Other modules import only this file.
 import type { Money } from "@willowsum/domain-kernel";
+import type { PairCandidate } from "./domain/index.ts";
 import { lineKey, namesOwnAccount } from "./domain/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
@@ -100,6 +101,11 @@ export function createTransferProposalSides(deps: ProposalDeps): TransferProposa
  */
 export interface ImportBatchProposals {
   countFor(householdId: string, batchId: string): Promise<{ readonly count: number; readonly more: boolean }>;
+  /** IMP-08@main-flows FR 13: the same proposals as `countFor` counts, their two sides. Read only. */
+  listFor(
+    householdId: string,
+    batchId: string,
+  ): Promise<{ readonly items: readonly PairCandidate[]; readonly more: boolean }>;
   /**
    * IMP-03@PoC FR 17: how many pairs the system joined after the batch's import; absent — not wired; undefined — the
    * space has «Очевидна пара» off (nothing is read).
@@ -112,7 +118,15 @@ export function createImportBatchProposals(
   deps: ProposalDeps & { readonly obvious?: ObviousPairs },
 ): ImportBatchProposals {
   const { obvious } = deps;
+  const listFor: ImportBatchProposals["listFor"] = async (householdId, batchId) => {
+    const { proposals, more } = await listProposals(deps, householdId);
+    const items = proposals.filter(
+      (p) => p.outflow.importBatchId === batchId || p.inflow.importBatchId === batchId,
+    );
+    return { items, more };
+  };
   return {
+    listFor,
     ...(obvious
       ? {
           joinedFor: async (householdId: string, batchId: string) =>
@@ -120,11 +134,8 @@ export function createImportBatchProposals(
         }
       : {}),
     async countFor(householdId, batchId) {
-      const { proposals, more } = await listProposals(deps, householdId);
-      const count = proposals.filter(
-        (p) => p.outflow.importBatchId === batchId || p.inflow.importBatchId === batchId,
-      ).length;
-      return { count, more };
+      const { items, more } = await listFor(householdId, batchId);
+      return { count: items.length, more };
     },
   };
 }

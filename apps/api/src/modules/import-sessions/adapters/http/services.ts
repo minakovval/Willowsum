@@ -270,6 +270,18 @@ export interface PreviewServices {
   readonly candidates: ImportCandidates;
 }
 
+/** A side of a proposed transfer as «Готово» shows it (IMP-08@main-flows FR 13). */
+export interface WaitingPairSide {
+  readonly transactionId: string;
+  readonly accountId: string;
+  readonly date: string;
+  readonly amount: Money;
+}
+export interface WaitingPair {
+  readonly outflow: WaitingPairSide;
+  readonly inflow: WaitingPairSide;
+}
+
 /**
  * The step «Результат» (IMP-08 FR 11, AC7): module transactions' `ImportBatchTransactions`, module categorization's
  * `TransactionCategories` and module transfer-matching's `ImportBatchProposals` (wired in main.ts). Omitted: the result
@@ -286,6 +298,10 @@ export interface ResultServices {
       batchId: string,
     ): Promise<{ readonly count: number; readonly more: boolean }>;
     joinedFor?(householdId: string, batchId: string): Promise<number | undefined>;
+    listFor(
+      householdId: string,
+      batchId: string,
+    ): Promise<{ readonly items: readonly WaitingPair[]; readonly more: boolean }>;
   };
 }
 
