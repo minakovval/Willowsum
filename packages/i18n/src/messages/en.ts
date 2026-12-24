@@ -4200,7 +4200,7 @@ export const en: Messages = {
   "importAccounts.joined.proven":
     "Each file ends with the balance the next one starts with, so this is one account over different periods.",
   "importAccounts.joined.byYou": "Joined by you. We did not join them without asking: {reasons}.",
-  "importAccounts.joined.gap": "No transactions for {from} – {to}: no file covers these days.",
+  "importAccounts.joined.gap": "No transactions for {days}: no file covers these days.",
   "importAccounts.joined.moreGaps": "{count} more",
   "importAccounts.joined.showFiles": "Show files",
   "importAccounts.joined.split": "Split",

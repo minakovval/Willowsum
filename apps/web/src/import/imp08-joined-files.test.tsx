@@ -272,6 +272,13 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     expect(table().getByText(line(4))).toBeTruthy();
   });
 
+  it("IMP-08@main-flows AC56: a gap of one day is one date, not «X – X»", async () => {
+    await open(server({ group: "proven", gaps: [{ from: "2021-03-05", to: "2021-03-05" }] }));
+    const line = (await screen.findByText(/жоден файл не покриває ці дні/)).textContent ?? "";
+    expect(line).toMatch(/2021/);
+    expect(line).not.toContain("–");
+  });
+
   it("IMP-08@main-flows AC55: «Розділити» gives every file its own «Створити рахунок», «Об’єднати назад» joins them again", async () => {
     const s = server({ group: "proven" });
     await open(s);
