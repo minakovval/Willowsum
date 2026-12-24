@@ -10,7 +10,7 @@ import type { FileRow } from "./reviewApi.ts";
  */
 type Summary = operations["getImportErrorRows"]["responses"][200]["content"]["application/json"];
 export type TypedRow = NonNullable<Summary["files"][number]["typed"]>[number];
-export type TypedView = TypedRow["fields"][number];
+type TypedView = TypedRow["fields"][number];
 export type TypedName = TypedView["field"];
 export type Fields = Partial<Record<TypedName, string>>;
 export type Sign = "expense" | "income";
