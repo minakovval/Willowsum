@@ -442,7 +442,7 @@ describe("IMP-03@poc AC13: another space sees and confirms nothing", () => {
   it("IMP-03@poc AC13: a user of another space gets none of the exchange's proposals, and confirming its sides answers not found; nothing written", async () => {
     const { space, out, into } = await ac2();
     const other = await newSpace();
-    expect(await proposals(other)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(other)).toEqual({ items: [], count: 0, more: false, unambiguousCount: 0 });
     const res = await mark(other, out.id, into.id);
     expect(res.statusCode).toBe(404);
     expect(leakText(res.body)).not.toContain(into.id);

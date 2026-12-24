@@ -7,7 +7,10 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import {
   actionOf,
   bulkFailure,
+  issueReasonsText,
   issueText,
+  PAIR_ACTIONS,
+  pairActionOf,
   plural,
   reasonsText,
   reasonText,
@@ -68,6 +71,7 @@ export function BulkBanner({
     );
   if (report === null) return null;
   const action = actionOf(report.action) ?? "setCategory";
+  const pair = pairActionOf(report.action);
   const close = () => setTracked(null);
   const act = (path: "undo" | "resume") => {
     setBusy(true);
@@ -97,7 +101,9 @@ export function BulkBanner({
         <Banner
           tone="info"
           label={t("bulk.progress.label")}
-          title={action === "setCategory" ? title : t(PROGRESS[action])}
+          title={
+            pair ? t(PAIR_ACTIONS[pair].progress) : action === "setCategory" ? title : t(PROGRESS[action])
+          }
           text={t("bulk.progress.count", { processed: report.processed, count: report.count })}
         >
           <span className="ws-muted">{t("bulk.progress.keepWorking")}</span>
@@ -117,9 +123,14 @@ export function BulkBanner({
     title = t("bulk.report.interrupted");
     body = [t("bulk.progress.count", { processed: report.processed, count: report.count })];
   } else {
-    title = t(REPORT[action], { changed: report.changed, target });
-    if (skipped > 0)
-      body.push(t("bulk.report.skipped", { count: skipped, reasons: reasonsText(t, report.skipped) }));
+    title = pair
+      ? t(PAIR_ACTIONS[pair].report, { changed: report.changed, count: report.count })
+      : t(REPORT[action], { changed: report.changed, target });
+    if (skipped > 0) {
+      const invalid = report.skippedRecords.filter((r) => r.reason === "invalid").map((r) => r.issue);
+      const reasons = pair ? issueReasonsText(t, report.skipped, invalid) : reasonsText(t, report.skipped);
+      body.push(t("bulk.report.skipped", { count: skipped, reasons }));
+    }
   }
   const left = report.undo.until ? Date.parse(report.undo.until) - now() : 0;
   const canUndo = report.status !== "undone" && report.undo.available && left > 0;
@@ -182,7 +193,10 @@ export function BulkBanner({
   );
 }
 
-/** «Деталі»: each skipped record with its reason; an unavailable one is never named (AC5). */
+/**
+ * «Деталі»: each skipped record with its reason; an unavailable one is never named (AC5). A proposal's id is its card's,
+ * not an operation's, so it has no link.
+ */
 function Details({ report, onClose }: { report: BulkReport; onClose: () => void }) {
   const t = useI18n().t;
   return (
@@ -199,6 +213,8 @@ function Details({ report, onClose }: { report: BulkReport; onClose: () => void 
           <li key={r.id}>
             {r.reason === "unavailable" ? (
               <span>{t("bulk.details.unavailable")}</span>
+            ) : report.action.startsWith("proposals.") ? (
+              <span>{t("pairs.bulk.details.proposal")}</span>
             ) : (
               <a href={hrefFor(transactionPath(r.id))}>{t("bulk.details.open")}</a>
             )}{" "}

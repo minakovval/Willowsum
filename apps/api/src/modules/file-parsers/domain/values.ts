@@ -13,7 +13,7 @@ import {
   yearCalendar,
   type CalendarName,
 } from "./calendars.ts";
-import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
 import { monthNumber } from "./month-names.ts";
 
 export const DATE_ORDERS = ["dmy", "mdy", "ymd"] as const;
@@ -71,13 +71,16 @@ const CLOCK =
 /** «р.», the Ukrainian «year» after a date. */
 const YEAR_MARK = "(?:\\s*р\\.?)?";
 const DATE = new RegExp(`^(\\d{1,4})([./-])(\\d{1,2})\\2(\\d{1,4})${YEAR_MARK}${CLOCK}$`, "iu");
-/** «01 Mar 2026», «1 бер. 2026 р.», «01-Mar-2026». */
+/** «01 Mar 2026», «1 бер. 2026 р.», «01-Mar-2026», «14-Oct-26». */
 const DAY_MONTH = new RegExp(
-  `^(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(\\p{L}+)\\.?[\\s,-]+(\\d{4})${YEAR_MARK}${CLOCK}$`,
+  `^(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(\\p{L}+)\\.?[\\s,-]+(\\d{4}|\\d{2})${YEAR_MARK}${CLOCK}$`,
   "iu",
 );
-/** «Mar 1, 2026». */
-const MONTH_DAY = new RegExp(`^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})${CLOCK}$`, "iu");
+/** «Mar 1, 2026»; a two-digit year only after a comma («Oct 14, 26»: «May 5 10» is text). */
+const MONTH_DAY = new RegExp(
+  `^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(?=\\d{4})|,\\s*(?=\\d{2}(?!\\d)))(\\d{4}|\\d{2})${CLOCK}$`,
+  "iu",
+);
 /** «20260301»: a date only where the whole column is one (`isCompactDateColumn`). */
 const COMPACT = /^((?:19[7-9]|20\d)\d)(\d{2})(\d{2})$/;
 
@@ -154,6 +157,30 @@ export function dateCell(cell: string, options: { readonly compact?: boolean } =
   if (compact)
     return { parts: [compact[1]!, compact[2]!, compact[3]!], separator: "", time: null, compact: true };
   return namedCell(text) ?? notationCell(text);
+}
+
+/** A month by name beside a two-digit year («14-Oct-26»): text such as «5 May 10» reads so too. */
+export const isShortNamedDate = (cell: DateCell): boolean =>
+  cell.named === true && cell.parts[2].length === 2;
+
+/**
+ * The date test for the cells of one column, the empty ones included: a month name with a two-digit year is a date under
+ * a date's header (`dateHeader`); under any other or none only where at least half of the cells are filled and dates are
+ * at least 4/5 of the filled, so «5 May 10» in descriptions or a rare note makes no date column (IMP-06@PoC FR 10).
+ */
+export function columnDateTest(
+  cells: readonly string[],
+  options: { readonly compact?: boolean; readonly dateHeader?: boolean } = {},
+): (cell: string) => boolean {
+  const filled = cells.filter((c) => c.trim() !== "");
+  const mostly =
+    options.dateHeader === true ||
+    (filled.length * 2 >= cells.length &&
+      filled.filter((c) => dateCell(c, options) !== null).length * 5 >= filled.length * 4);
+  return (cell) => {
+    const d = dateCell(cell, options);
+    return d !== null && (mostly || !isShortNamedDate(d));
+  };
 }
 
 /**
@@ -265,7 +292,7 @@ export interface NumberCell {
 }
 
 const CURRENCY_MARK =
-  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/giu;
+  /^([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)$/giu;
 
 /** Codes read in any case: no one of them is a word. Any other code is a mark only as printed, in capitals. */
 const ANY_CASE_CODES: ReadonlySet<string> = new Set(["UAH", "USD", "EUR", "GBP", "PLN", "CHF"]);
@@ -290,13 +317,32 @@ const NUMBER = /^([-+−–]?)\s*(\(?)\s*(\d[\d\s\u00a0\u202f.,'’]*\d|\d)\s*(\
 export function numberCell(cell: string): NumberCell | null {
   const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
-  const m = NUMBER.exec(unmarked(text));
+  // #2290: «-₹450.00» prints the sign before the rupee's own.
+  const m = NUMBER.exec(unmarked(text.replace(/^([-+−–])\s*₹\s*/u, "$1")));
   if (!m) return null;
   if ((m[2] === "(") !== (m[4] === ")")) return null;
   return {
     negative: m[1] === "-" || m[1] === "−" || m[1] === "–" || m[2] === "(" || m[5] === "-",
     body: m[3]!.replace(/[\u00a0\u202f]/g, " ").replace(/’/g, "'"),
   };
+}
+
+/**
+ * #2287: Indian grouping («1,25,000», «12,34,567.00»): one or two digits, groups of two, the last of three, commas only.
+ */
+const INDIAN_GROUPS = /^\d{1,2}(?:,\d{2})+,\d{3}$/;
+
+/**
+ * #2287: whether a cell of a debit or credit side holds no sum: empty, a zero, «nil», or signs alone («$ -»). The empty
+ * marks of BUD-21 FR 29 («-», «—», «N/A») are blanked before the rows are read. Any other cell that does not read is a
+ * sum that was not understood, never a zero: also a long run of «#» (a value the sheet cut) and a cell too long for a
+ * number (`CURRENCY_MARK` is not run on it: a long run of spaces costs it quadratic time).
+ */
+export function holdsNoSum(cell: string): boolean {
+  const text = cell.trim();
+  if (text.length > VALUE_CELL_CHARS) return false;
+  const rest = unmarked(latinDigits(text)).trim();
+  return /^nil$/i.test(rest) || /^(?:[^\p{L}\p{N}#]|0)*$/u.test(rest);
 }
 
 export type DecimalSeparator = "." | ",";
@@ -318,7 +364,10 @@ export function readNumber(cell: NumberCell, decimal: DecimalSeparator): NumberR
   if (fraction !== undefined && !/^\d{1,18}$/.test(fraction)) return null;
   let thousands: ThousandsSeparator = "none";
   let digits = whole;
-  if (!/^\d+$/.test(whole)) {
+  if (decimal === "." && INDIAN_GROUPS.test(whole)) {
+    thousands = ",";
+    digits = whole.replace(/,/g, "");
+  } else if (!/^\d+$/.test(whole)) {
     const groups = whole.split(/[ ,.']/);
     const seps = new Set(whole.replace(/\d/g, ""));
     if (seps.size !== 1) return null;
@@ -336,6 +385,19 @@ export function readNumber(cell: NumberCell, decimal: DecimalSeparator): NumberR
 /** «1,234» — a cell both decimal separators read, as an integer under one and with three decimals under the other. */
 export function isAmbiguousInteger(cell: NumberCell): boolean {
   return /^\d{1,3}[.,]\d{3}$/.test(cell.body);
+}
+
+/** A currency an amount «1,234» can be a fraction in: three decimals or more, or not known. */
+export function takesThreeDecimals(currency: string | null): boolean {
+  if (currency === null || !isCurrencyCode(currency)) return true;
+  const info = currencyInfo(currency);
+  return info.kind === "crypto" || info.minorUnits >= 3;
+}
+
+/** A cell that reads as thousands with one mark and as three decimals with `mark`; «0,000» is zero with either. */
+export function couldBeFraction(cell: string, mark: DecimalSeparator): boolean {
+  const n = numberCell(cell);
+  return n !== null && isAmbiguousInteger(n) && n.body.includes(mark) && /[1-9]/.test(n.body);
 }
 
 /** The recipe-facing label of a number format, e.g. «1 234,56». */

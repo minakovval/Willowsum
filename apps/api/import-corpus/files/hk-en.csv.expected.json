@@ -85,5 +85,15 @@
       "currency": "HKD",
       "description": "刷卡 虛構咖啡館"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

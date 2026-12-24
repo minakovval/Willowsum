@@ -177,7 +177,11 @@ describe("ACC-06@poc FR 1, FR 2: the reporting currency is an attribute of the s
       .flatMap((ops) => Object.values(ops))
       .map((op) => JSON.stringify(op.requestBody ?? null));
     expect(writes.filter((b) => b.includes("reportingCurrency"))).toEqual([]);
-    expect(apiRoutes.filter((r) => /currenc/i.test(r.path))).toEqual([]);
+    // The only route about a currency shows how the rows of an import would read in another ACCOUNT currency
+    // (IMP-08@main-flows FR 7): it writes nothing and knows no reporting currency.
+    expect(apiRoutes.filter((r) => /currenc/i.test(r.path)).map((r) => `${r.method} ${r.path}`)).toEqual([
+      "POST /v1/import/batches/{batchId}/account-currency/preview",
+    ]);
   });
 
   it("ACC-06@poc FR 2: the database keeps every space in EUR — the default for older spaces, and no other value", async () => {

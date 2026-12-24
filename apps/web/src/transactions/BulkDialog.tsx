@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n } from "@willowsum/i18n";
 import { Button, Dialog, Field, SearchSelect, type SearchGroup } from "@willowsum/ui";
@@ -97,12 +97,8 @@ export function BulkDialog({
   onStarted: (report: BulkReport) => void;
 }) {
   const { t, locale } = useI18n();
-  const api = useAuthApi();
   const [categoryId, setCategoryId] = useState("");
   const [tagsText, setTagsText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<BulkFailure | null>(null);
-  const key = useRef<{ body: string; key: string } | null>(null);
   const groups = useCategoryGroups(action === "setCategory");
 
   const tags = action === "addTags" ? parseTags(tagsText) : null;
@@ -118,9 +114,76 @@ export function BulkDialog({
         : action === "confirmCategory"
           ? {}
           : null;
-  const body: BulkBody | null = action && params ? { action: ACTION_NAME[action], selection, params } : null;
-  const bodyKey = body ? JSON.stringify(body) : "";
 
+  if (action === null) return null;
+  const categoryName =
+    groups?.flatMap((g) => g.options).find((o) => o.value === categoryId)?.label ?? undefined;
+
+  return (
+    <BulkRunDialog
+      title={t(TITLE[action], { target: plural(t, locale, "bulk.tx", count) })}
+      confirmLabel={t(LABEL[action])}
+      body={params ? { action: ACTION_NAME[action], selection, params } : null}
+      trackedLabel={categoryName}
+      summary={(preview) => <Summary preview={preview} names={names} />}
+      onClose={onClose}
+      onStarted={onStarted}
+    >
+      {action === "setCategory" ? (
+        <SearchSelect
+          label={t("bulk.field.category")}
+          required
+          value={categoryId}
+          onChange={setCategoryId}
+          groups={groups ?? []}
+          loading={groups === null}
+        />
+      ) : action === "addTags" ? (
+        <Field
+          label={t("bulk.field.tags")}
+          required
+          value={tagsText}
+          onChange={setTagsText}
+          hint={t("bulk.field.tagsHint")}
+          error={tagsText.trim() !== "" && tags === null ? t("bulk.field.tagsError") : undefined}
+        />
+      ) : null}
+    </BulkRunDialog>
+  );
+}
+
+/**
+ * The dialog of any bulk action: «Що станеться» read without writing, the run with its idempotency key, the failures.
+ * `body` — null while the action's value is not chosen; `children` — the field of that value.
+ */
+export function BulkRunDialog({
+  title,
+  confirmLabel,
+  body,
+  trackedLabel,
+  summary,
+  limitText,
+  children,
+  onClose,
+  onStarted,
+}: {
+  title: string;
+  confirmLabel: string;
+  body: BulkBody | null;
+  trackedLabel?: string | undefined;
+  summary: (preview: BulkPreview) => ReactNode;
+  /** The message of 422 LIMIT_REACHED, when the list has no filter to narrow. */
+  limitText?: ((limit: number) => string) | undefined;
+  children?: ReactNode;
+  onClose: () => void;
+  onStarted: (report: BulkReport) => void;
+}) {
+  const { t } = useI18n();
+  const api = useAuthApi();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<BulkFailure | null>(null);
+  const key = useRef<{ body: string; key: string } | null>(null);
+  const bodyKey = body ? JSON.stringify(body) : "";
   // «Що станеться» is read again whenever the value changes; nothing is written (FR 3). The answer remembers what it
   // answers: while it is not the current value's, the summary is on its way.
   const [answer, setAnswer] = useState<{ key: string; preview: Preview }>({
@@ -148,10 +211,6 @@ export function BulkDialog({
       ? answer.preview
       : { kind: "loading" };
 
-  if (action === null) return null;
-  const categoryName =
-    groups?.flatMap((g) => g.options).find((o) => o.value === categoryId)?.label ?? undefined;
-
   const start = () => {
     if (!body) return;
     // The same request keeps its key on «Спробувати ще раз» (ARC-07 FR 4); a changed one takes a new key.
@@ -164,21 +223,22 @@ export function BulkDialog({
         setFailure(bulkFailure(o));
         return;
       }
-      setTracked({ id: o.data.id, label: categoryName, report: o.data });
+      setTracked({ id: o.data.id, label: trackedLabel, report: o.data });
       onStarted(o.data);
     });
   };
 
   const shown = failure ?? (preview.kind === "error" ? preview.failure : null);
   const ready = preview.kind === "ready" ? preview.data : null;
-  const error = shown ? <BulkError failure={shown} onRetry={failure ? start : undefined} /> : undefined;
-  const target = plural(t, locale, "bulk.tx", count);
+  const error = shown ? (
+    <BulkError failure={shown} limitText={limitText} onRetry={failure ? start : undefined} />
+  ) : undefined;
 
   return (
     <Dialog
       open
       onClose={onClose}
-      title={t(TITLE[action], { target })}
+      title={title}
       closeLabel={t("bulk.close")}
       align="start"
       bar="form"
@@ -186,34 +246,16 @@ export function BulkDialog({
       error={error}
       actions={[
         { label: t("bulk.cancel"), onClick: onClose, variant: "secondary" },
-        { label: t(LABEL[action]), onClick: start, variant: "primary", disabled: ready === null || busy },
+        { label: confirmLabel, onClick: start, variant: "primary", disabled: ready === null || busy },
       ]}
     >
-      {action === "setCategory" ? (
-        <SearchSelect
-          label={t("bulk.field.category")}
-          required
-          value={categoryId}
-          onChange={setCategoryId}
-          groups={groups ?? []}
-          loading={groups === null}
-        />
-      ) : action === "addTags" ? (
-        <Field
-          label={t("bulk.field.tags")}
-          required
-          value={tagsText}
-          onChange={setTagsText}
-          hint={t("bulk.field.tagsHint")}
-          error={tagsText.trim() !== "" && tags === null ? t("bulk.field.tagsError") : undefined}
-        />
-      ) : null}
+      {children}
       {preview.kind === "loading" ? (
         <p className="bulk-summary ws-muted" role="status">
           {t("bulk.summary.loading")}
         </p>
       ) : ready ? (
-        <Summary preview={ready} names={names} />
+        summary(ready)
       ) : null}
     </Dialog>
   );
@@ -223,6 +265,34 @@ export function BulkDialog({
 function Summary({ preview, names }: { preview: BulkPreview; names: ReadonlyMap<string, string> }) {
   const { t } = useI18n();
   const skipped = skippedCount(preview.skipped);
+  return (
+    <SummaryBox
+      preview={preview}
+      names={names}
+      line={
+        skipped > 0
+          ? t("bulk.summary.changesSkipped", {
+              changes: preview.changes,
+              skipped,
+              reasons: reasonsText(t, preview.skipped),
+            })
+          : t("bulk.summary.changes", { changes: preview.changes })
+      }
+    />
+  );
+}
+
+/** «Що станеться»: the line of the action, examples of the skipped records by name, how the action runs. */
+export function SummaryBox({
+  preview,
+  names,
+  line,
+}: {
+  preview: BulkPreview;
+  names: ReadonlyMap<string, string>;
+  line: string;
+}) {
+  const { t } = useI18n();
   const examples = preview.examples
     .map((e) => {
       const name = names.get(e.id);
@@ -236,15 +306,7 @@ function Summary({ preview, names }: { preview: BulkPreview; names: ReadonlyMap<
       <h3 id="bulk-summary-title" className="bulk-summary-title">
         {t("bulk.summary.title")}
       </h3>
-      <p>
-        {skipped > 0
-          ? t("bulk.summary.changesSkipped", {
-              changes: preview.changes,
-              skipped,
-              reasons: reasonsText(t, preview.skipped),
-            })
-          : t("bulk.summary.changes", { changes: preview.changes })}
-      </p>
+      <p>{line}</p>
       {examples.length > 0 ? <p>{t("bulk.summary.examples", { examples: examples.join("; ") })}</p> : null}
       <p className="ws-muted">
         {t(preview.background ? "bulk.summary.background" : "bulk.summary.foreground")}
@@ -258,13 +320,20 @@ function Summary({ preview, names }: { preview: BulkPreview; names: ReadonlyMap<
 export function BulkError({
   failure,
   onRetry,
+  limitText,
 }: {
   failure: BulkFailure;
   onRetry?: (() => void) | undefined;
+  limitText?: ((limit: number) => string) | undefined;
 }) {
   const t = useI18n().t;
   if (failure.kind === "limit")
-    return <p className="bulk-error">{t("bulk.error.limit", { limit: failure.limit })}</p>;
+    return (
+      <p className="bulk-error">
+        {limitText ? limitText(failure.limit) : t("bulk.error.limit", { limit: failure.limit })}
+      </p>
+    );
+  if (failure.kind === "forbidden") return <p className="bulk-error">{t("pairs.error.forbidden")}</p>;
   if (failure.kind === "running") return <p className="bulk-error">{t("selection.busy")}</p>;
   return (
     <div className="bulk-error">

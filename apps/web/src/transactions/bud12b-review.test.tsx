@@ -543,7 +543,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       join(dirname(fileURLToPath(import.meta.url)), "transactions.css"),
       "utf8",
     ).replace(/\s+/g, " ");
-    const tail = css.slice(css.indexOf(".review-picker"));
+    const tail = css.slice(css.indexOf(".review-done-icon"));
     expect(tail).toContain("@container (width < 32.5rem) { .review-group-columns { display: none; }");
     // «По одній»: the progress stays.
     act(() => screen.getByRole("radio", { name: "По одній" }).click());
@@ -1004,27 +1004,28 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     expect(link.querySelector(".ws-nav-badge")!.textContent).toBe("7");
   });
 
-  it("BUD-12@poc FR 1: no card «До розбору» on the first screen — with 7 in the queue the root opens «Бюджет», there is no «Головна», and the queue is only the tab of «Транзакції» and the menu counter", async () => {
+  it("BUD-12@poc FR 1: no card «До розбору» on the first screen — with 7 in the queue the root opens «Бюджет», «Головна» is not a page with cards yet, and the queue is only the tab of «Транзакції» and the menu counter", async () => {
     const seven = space({
       queue: Array.from({ length: 7 }, (_, i) => tx(i + 1, "Starbucks", "-1.00")),
       groups: [group("g-star", "Starbucks", 7, "-7.00")],
     });
     renderAt("#/", seven.api.client);
     await screen.findByRole("heading", { name: "Бюджет" });
-    expect(screen.queryByRole("link", { name: "Головна" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Розібрати" })).toBeNull();
     expect(document.body.textContent).not.toContain("До розбору");
     expect(document.body.textContent).not.toContain("Усе розібрано");
   });
 
-  it("BUD-12@poc FR 11: no notification «Є що розібрати» — no bell in the shell, no text in the page, with 7 in the queue", async () => {
+  it("BUD-12@poc FR 11: no notification «Є що розібрати» — the bell has no counter and no such message, nor has the page, with 7 in the queue", async () => {
     const seven = space({
       queue: Array.from({ length: 7 }, (_, i) => tx(i + 1, "Starbucks", "-1.00")),
       groups: [group("g-star", "Starbucks", 7, "-7.00")],
     });
     open(seven.api);
     await screen.findByRole("tab", { name: nm("До розбору · 7") });
-    expect(screen.queryByRole("button", { name: /сповіщення/i })).toBeNull();
+    const bell = screen.getByRole("button", { name: "Сповіщення" });
+    expect(bell.textContent).toBe("");
+    act(() => bell.click());
     expect(document.body.textContent).not.toContain("Є що розібрати");
   });
 

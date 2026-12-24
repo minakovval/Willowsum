@@ -30,6 +30,13 @@ describe("CMP-73@poc SelectionBar styles", () => {
     for (const theme of ["light", "dark"] as const)
       expect(contrastRatio(colors.focus[theme], colors["surface-200"][theme])).toBeGreaterThanOrEqual(3);
   });
+
+  it("CMP-73@poc: several sums wrap onto more lines; a bar with one sum stays on one", () => {
+    const several = ":has(.ws-selection-sum ~ .ws-selection-sum)";
+    expect(css).toContain(
+      `.ws-toolbar.ws-selection-bar${several},\n.ws-selection-bar${several} :is(.ws-toolbar-start, .ws-selection-sum) {\n  flex-wrap: wrap;`,
+    );
+  });
 });
 
 /**

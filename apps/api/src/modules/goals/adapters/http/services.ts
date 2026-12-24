@@ -117,6 +117,7 @@ export interface CushionPorts {
 export function goalReads(ports: CushionPorts): GoalReads {
   const { transactions, fx } = ports;
   return {
+    lastOperationDate: (householdId, until) => transactions.countedLastDate(householdId, until),
     async expenses(householdId, window, currency) {
       try {
         const rows = await transactions.countedInWindow(householdId, window.from, window.to);

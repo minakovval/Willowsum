@@ -19,7 +19,9 @@
   display: grid;
   gap: var(--ws-space-1);
   position: sticky;
-  inset-block-start: 0;
+  /* Above the positioned text actions of the rows that scroll under it. */
+  z-index: var(--ws-layer-local-1);
+  inset-block-start: var(--ws-shell-sticky-top);
   padding-block: var(--ws-space-3);
   background: var(--ws-surface-200);
   border-block-end: 1px solid var(--ws-line);
@@ -298,6 +300,80 @@
   overflow-wrap: anywhere;
 }
 
+/* BUD-01@main-flows FR 3: what the N already sorted transactions are, under their checkbox. */
+.txd-past {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+  min-inline-size: 0;
+  margin-block-start: var(--ws-space-2);
+  padding-inline-start: var(--ws-space-6);
+}
+
+.txd-past p {
+  margin: 0;
+}
+
+.txd-past-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-1) var(--ws-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* The same 24 px target as a line of text needs (WCAG 2.5.8). */
+.txd-past-more {
+  min-block-size: var(--ws-space-5);
+  text-decoration: underline;
+}
+
+.txd-past .ws-disclosure-panel {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+/* Bounded, so the list scrolls by itself and the dialog's buttons stay in reach on a low window. */
+.txd-past-scroll {
+  max-block-size: min(18rem, 30dvh);
+  overflow-y: auto;
+}
+
+.txd-past-rows {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.txd-past-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--ws-space-3);
+  padding-inline: var(--ws-space-1);
+  overflow-wrap: anywhere;
+}
+
+.txd-past-amount {
+  text-align: end;
+}
+
+.txd-past-text,
+.txd-past-meta {
+  grid-column: 1 / -1;
+}
+
+.txd-past-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ws-space-2);
+}
+
 /* IMP-02@PoC FR 4: the bank's text as printed — wrapped at any character, never clamped (GRID-00 FR 33). */
 .txd-bank-text {
   min-inline-size: 0;
@@ -429,11 +505,28 @@
   position: fixed;
   inset-block: 0;
   inset-inline-end: 0;
+  z-index: var(--ws-layer-drawer);
   inline-size: 28rem;
   max-inline-size: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--ws-surface-200);
+}
+
+/* The panel covers the top menu at the right: the header's actions move to its left, so none is hidden under it. */
+.ws-shell:has(.txd-panel) .ws-header {
+  padding-inline-end: calc(28rem + var(--ws-space-2));
+  gap: var(--ws-space-4);
+}
+
+.ws-shell:has(.txd-panel) .ws-nav-list {
+  gap: var(--ws-space-4);
+}
+
+/* At 1280 px the label of «+ Додати» has no room beside the panel: it stays the accessible name. */
+.ws-shell:has(.txd-panel) .ws-nav-add span:last-child {
+  position: absolute;
+  clip-path: inset(50%);
 }
 
 .txd-panel:focus-visible {
@@ -443,6 +536,11 @@
 
 .txd-panel .txd {
   margin-block-start: 0;
+}
+
+/* The panel scrolls by itself, from the top edge of the window. */
+.txd-panel .txd-head {
+  inset-block-start: 0;
 }
 
 /*

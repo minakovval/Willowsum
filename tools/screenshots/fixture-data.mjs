@@ -710,30 +710,39 @@ export function transactionMerchant(transactionId) {
 
 // ── «Пропозиції» (S-059): one proposed pair, one confirmed pair, no duplicates ────────────────────────────────────────
 const leg = (n, accountId, amount, date) => ({ transactionId: uid("b1", n), accountId, amount: eur(amount), date });
+const pairLeg = (n, accountId, amount, date, counterparty, description = null) =>
+  ({ ...leg(n, accountId, amount, date), counterparty, description, categoryId: null });
 export const TRANSFER_PROPOSALS = {
   items: [
     {
-      outflow: leg(12, ACC.main, "-120.00", "2026-11-05"), inflow: leg(20, ACC.cash, "120.00", "2026-11-05"), date: "2026-11-05",
+      id: uid("b9", 1), unambiguous: true,
+      outflow: pairLeg(12, ACC.main, "-120.00", "2026-11-05", "Готівка", "Зняття готівки"),
+      inflow: pairLeg(20, ACC.cash, "120.00", "2026-11-05", null, "Поповнення готівки"), date: "2026-11-05",
       pairKind: "transfer", kind: "same-currency", shortfall: null, fee: null, rate: null, converted: null, difference: null, bankRate: null,
       rateBand: null, score: 90, confidence: "high",
       evidence: [{ code: "exact-amount", points: 60, days: null }, { code: "same-day", points: 30, days: 0 }], ambiguousWith: [],
     },
   ],
   count: 1,
+  unambiguousCount: 1,
   more: false,
 };
-const pairLeg = (n, accountId, amount, date, counterparty) => ({ ...leg(n, accountId, amount, date), counterparty, description: null });
 export const TRANSFER_PAIRS = {
   items: [
     {
       id: uid("a5", 1), pairKind: "transfer", outflow: pairLeg(21, ACC.main, "-300.00", "2026-11-30", "Скарбничка"),
       inflow: pairLeg(22, ACC.savings, "300.00", "2026-11-30", "Щоденна картка"), date: "2026-11-30", kind: "same-currency",
-      fee: null, currencyDifference: null, rate: null, feeCategoryId: null,
+      fee: null, currencyDifference: null, rate: null, feeCategoryId: null, joinedBySystem: false,
     },
   ],
   count: 1,
 };
 export const ONE_SIDED = { items: [], count: 0 };
+// The total of «Пропозиції» (the part the page opens on): the one invented proposal above.
+export const PAIR_TOTALS = {
+  currency: "EUR",
+  directions: [{ direction: "all", amount: { amount: "120.00", currency: "EUR" }, approximate: false, withoutRateCount: 0, count: 1 }],
+};
 export const DUPLICATE_PROPOSALS = { items: [], count: 0, more: false };
 
 // ── Rules, import, recurring proposals and the other small lists ──────────────────────────────────────────────────────
@@ -767,7 +776,7 @@ const template = (n, name, accountId, useCount) => ({
   accountId, version: 1, updatedAt: "2026-11-01T09:00:00.000Z", stale: false, useCount, lastUsedAt: "2026-12-01T10:15:00.000Z",
 });
 export const IMPORT_RECIPES = { items: [template(1, "Зразок-банк: CSV", ACC.main, 3), template(2, "Тест-банк: виписка", null, 1)], nextCursor: null };
-export const RECURRING_PROPOSALS = { items: [], more: false };
+export const RECURRING_PROPOSALS = { items: [], more: false, noCounterparty: false };
 export const CLEAR_DATA = { state: "idle", failed: false };
 export const SAVED_VIEWS = { views: [] };
 export const LIST_COLUMNS = { list: "liabilities", columns: null, version: 0 };

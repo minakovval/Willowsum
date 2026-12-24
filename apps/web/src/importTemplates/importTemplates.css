@@ -36,7 +36,7 @@
 }
 
 .imt-sub {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imt-hint {
@@ -64,6 +64,12 @@
 .rep-warn,
 .rep-note {
   margin: 0;
+}
+
+.rep-lost {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+  overflow-wrap: anywhere;
 }
 
 .rep-changes {

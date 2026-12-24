@@ -189,7 +189,30 @@ describe("DS-01@poc AC20: the details of a transaction as a side panel of the li
     expect(css).toMatch(/\.txd-panel \{[^}]*overflow-y: auto;/);
     expect(css).toMatch(/\.txd-panel \{[^}]*position: fixed;/);
     expect(css).toMatch(/\.txd-panel \{[^}]*inset-block: 0;/);
+    // Above the sticky top menu, whose actions move left of the panel.
+    expect(css).toMatch(/\.txd-panel \{[^}]*z-index: var\(--ws-layer-drawer\);/);
+    expect(css).toMatch(/\.ws-shell:has\(\.txd-panel\) \.ws-header \{\s*padding-inline-end: calc\(28rem/);
     expect(css).toMatch(/\.tx-split\[data-panel\] \{\s*grid-template-columns: minmax\(0, 1fr\) 28rem;/);
+  });
+
+  it("UX-09@ds FR 16, CMP-69@ds FR 5: the heading of the detail page sticks below the top menu; in the panel, which scrolls by itself, at its top", () => {
+    expect(css).toMatch(/\.txd-head \{[^}]*inset-block-start: var\(--ws-shell-sticky-top\);/);
+    expect(css).toMatch(/\.txd-panel \.txd-head \{\s*inset-block-start: 0;/);
+  });
+
+  it("UX-09@ds FR 16, CMP-69@ds FR 5: the panel of the selected pairs sticks below the top menu, not under it", () => {
+    const pairs = readFileSync(join(dir, "pairs.css"), "utf8");
+    expect(pairs).toMatch(
+      /\.pairs-selection \{[^}]*top: calc\(var\(--ws-shell-sticky-top\) \+ var\(--ws-space-2\)\);/,
+    );
+  });
+
+  it("UX-09@ds FR 17, AC14: beside the open panel the header closes its gaps and keeps «+ Додати» as an icon with its name, so the space block fits at 1280 px", () => {
+    expect(css).toMatch(/\.ws-shell:has\(\.txd-panel\) \.ws-header \{[^}]*gap: var\(--ws-space-4\);/);
+    expect(css).toMatch(/\.ws-shell:has\(\.txd-panel\) \.ws-nav-list \{\s*gap: var\(--ws-space-4\);/);
+    expect(css).toMatch(
+      /\.ws-shell:has\(\.txd-panel\) \.ws-nav-add span:last-child \{[^}]*clip-path: inset\(50%\);/,
+    );
   });
 
   it("DS-01@poc AC20: «×» closes the panel and the focus returns to the row that was opened", async () => {

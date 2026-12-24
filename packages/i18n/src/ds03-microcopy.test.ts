@@ -117,7 +117,7 @@ const UK_VERB = /^[\p{L}’'-]*(ти|тись|тися|ть|йте|іть|ьте
 const EN_VERBS = new Set(
   (
     "Accept Add Apply Cancel Change Check Choose Clear Close Collapse Confirm Continue Contribute Create Delete Dismiss Edit " +
-    "Expand Export Fill Find Fix Hide Import Keep Merge Mark Move Open Re-read Read Remove Rename Reset Retry Review Save " +
+    "Expand Export Fill Find Fix Hide Import Join Keep Merge Mark Move Open Re-read Read Remove Rename Reset Retry Review Save " +
     "Search Select Send Show Sign Skip Split Start Submit Try Undo Update Upload Write"
   ).split(" "),
 );

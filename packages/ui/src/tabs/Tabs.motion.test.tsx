@@ -232,7 +232,7 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
     expect(value(".ws-tab", "flex")).toBe("none");
   });
 
-  it("CMP-11@ds AC6: the page tabs «Транзакції», «До розбору · 12», «Пари» are pills that lead only to sub-pages of the page; «Пари» has no number", () => {
+  it("CMP-11@ds AC6: the page tabs «Транзакції», «До розбору · 12», «Пари» are underline tabs that lead only to sub-pages of the page; «Пари» has no number", () => {
     render(
       <PageTabs
         label="Транзакції"
@@ -253,6 +253,9 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
       expect(tab.className).toBe("ws-page-tab");
       expect(tab.getAttribute("href")).toMatch(/^#\/money\/transactions/);
     }
-    expect(value(".ws-page-tab", "border-radius")).toBe("var(--ws-radius-pill)");
+    expect(value(`${V2} .ws-page-tab`, "border-radius")).toBe("0");
+    expect(value(`${V2} .ws-page-tabs[data-tab-moves]::after`, "transition")).toContain(
+      "var(--ws-duration-tab-slide)",
+    );
   });
 });

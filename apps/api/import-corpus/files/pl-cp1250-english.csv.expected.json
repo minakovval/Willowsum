@@ -87,5 +87,15 @@
       "currency": "PLN",
       "description": "BLIK SKLEP ŻABKA-TEST"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

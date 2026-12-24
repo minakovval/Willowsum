@@ -19,7 +19,7 @@ export interface RefundCategoryCarry {
 async function handOff(
   tx: CategorizationTx,
   householdId: string,
-  actorAccountId: string,
+  actorAccountId: string | null,
   transactionId: string,
   version: number,
   before: { categoryId: string | null; source: CategorySource },
@@ -29,18 +29,26 @@ async function handOff(
   await tx.enqueueHandOff(householdId, entry);
 }
 
-/** The refund takes the purchase's category; null — nothing changed (the purchase has none, or the refund keeps its own). */
+/**
+ * The refund takes the purchase's category; null — nothing changed (the purchase has none, or the refund keeps its own).
+ * With no actor (the system joins the pair, IMP-03 FR 28) both rows are locked first, and `"manual"` — nothing written —
+ * when either category was set by hand or by the user's file (FR 27).
+ */
 export async function carryRefundCategory(
   tx: CategorizationTx,
   categories: CategoryFactsPort,
   input: {
     readonly householdId: string;
-    readonly actorAccountId: string;
+    readonly actorAccountId: string | null;
     readonly purchaseId: string;
     readonly refundId: string;
   },
-): Promise<RefundCategoryCarry | null> {
+): Promise<RefundCategoryCarry | "manual" | null> {
   const { householdId, purchaseId, refundId } = input;
+  if (input.actorAccountId === null) {
+    for (const id of [purchaseId, refundId].sort()) await tx.lock(householdId, id);
+    if ((await tx.manualAmong(householdId, [purchaseId, refundId])).length > 0) return "manual";
+  }
   const read = await tx.read(householdId, [purchaseId, refundId]);
   const purchase = read.get(purchaseId);
   const own = read.get(refundId);

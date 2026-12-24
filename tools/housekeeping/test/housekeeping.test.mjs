@@ -1,32 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lastReportAt, reminderStatus, classifyBranch, openPrBranches, mergedPrAtHead, isProtectedName, renderList, DAY,
+  classifyBranch, openPrBranches, mergedPrAtHead, isProtectedName, renderList, DAY,
 } from '../lib.mjs';
 
 const now = Date.parse('2026-12-12T12:00:00Z');
 const iso = (daysAgo) => new Date(now - daysAgo * DAY).toISOString();
-
-test('lastReportAt picks the newest report-looking comment and ignores others', () => {
-  const comments = [
-    { body: "# Об'єднане рев'ю 56: процес", created_at: '2026-12-03T09:00:00Z' },
-    { body: 'відповідь ведучого', created_at: '2026-12-11T09:00:00Z' },
-    { body: '**Сесія рев\'ю** старт', created_at: '2026-12-10T09:00:00Z' },
-    { body: "  # Об'єднане рев'ю 99", created_at: '2026-12-12T09:00:00Z' },
-  ];
-  assert.equal(lastReportAt(comments), '2026-12-10T09:00:00Z');
-  assert.equal(lastReportAt([]), null);
-  assert.equal(lastReportAt(null), null);
-});
-
-test('reminderStatus: 8 days passes, older fails, none or garbage fails', () => {
-  assert.equal(reminderStatus(iso(7), now).ok, true);
-  assert.equal(reminderStatus(iso(8), now).ok, true);
-  assert.equal(reminderStatus(iso(8.1), now).ok, false);
-  assert.equal(reminderStatus(null, now).ok, false);
-  assert.equal(reminderStatus('not a date', now).ok, false);
-  assert.match(reminderStatus(iso(10), now).message, /10 days old/);
-});
 
 const base = { name: 'claude/x', sha: 'a1', protected: false, hasOpenPr: false, aheadBy: 0, mergedPrSameHead: false, committedAt: iso(10) };
 

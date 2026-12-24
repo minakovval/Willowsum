@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useT } from "@willowsum/i18n";
 import { Button } from "../button/Button.tsx";
+import { WizardBarFrame } from "./WizardBarFrame.tsx";
 
 export interface WizardBarAction {
   label: string;
@@ -25,13 +26,13 @@ export interface WizardBarProps {
 /**
  * SCR-02 «Майстер»: the bottom bar of a wizard page — «Назад» on the left, then the status line (what happens
  * after this step), on the right at most two buttons: a quiet action if there is one and one primary action. The
- * status line is a polite live region.
+ * status line is a polite live region. It stands in the shared pinned `ActionBar`.
  */
 export function WizardBar({ onBack, status, quiet, primary }: WizardBarProps) {
   const t = useT();
   const reasonId = useId();
   return (
-    <div className="ws-wizard-bar" role="group" aria-label={t("wizard.bar")}>
+    <WizardBarFrame>
       {onBack ? <Button label={t("wizard.back")} variant="secondary" onClick={onBack} /> : null}
       <p className="ws-wizard-bar-status" role="status">
         {status}
@@ -60,6 +61,6 @@ export function WizardBar({ onBack, status, quiet, primary }: WizardBarProps) {
           describedBy={primary.disabled && primary.reason ? reasonId : undefined}
         />
       </div>
-    </div>
+    </WizardBarFrame>
   );
 }

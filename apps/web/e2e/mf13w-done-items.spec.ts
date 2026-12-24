@@ -130,8 +130,10 @@ test("main-flows PR 13w: «Готово» lists «Рядки, які не імп
   });
   await page.goto(`/#/import/${BATCH}/result`);
   const list = page.getByRole("region", { name: /^Лишилось вирішити/ });
-  await expect(list).toContainText("Рядки, які не імпортовано · 12");
-  await expect(list).toContainText("Без категорії: 164");
+  await expect(list).toContainText("Рядки, які не імпортовано");
+  await expect(list).toContainText("Без категорії");
+  await expect(list).toContainText("164 транзакції");
+  await expect(list).toContainText("12 рядків");
   await expect(page.getByRole("button", { name: /^Далі:/ })).toHaveText("Далі: без категорії · 164");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
@@ -140,7 +142,7 @@ test("main-flows PR 13w: «Готово» lists «Рядки, які не імп
     path: process.env["WS_SHOT"] ?? "test-results/mf13w-done-1280.png",
     fullPage: true,
   });
-  await list.getByRole("button", { name: "Показати: Без категорії: 164" }).click();
+  await list.getByRole("button", { name: "Показати: Без категорії" }).click();
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   await expect.poll(() => seen.at(-1)).toBe("category.eq:none");
   await expect(page.locator(".ws-filter-chip")).toContainText("Стан: без категорії");

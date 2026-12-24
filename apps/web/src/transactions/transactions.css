@@ -18,6 +18,11 @@
   }
 }
 
+/* Cards in a wider container too, when the columns do not fit (CMP-26 Table's `data-cards`). */
+.tx-list:has(.ws-dtable-frame[data-cards="true"]) .tx-sort {
+  display: contents;
+}
+
 .tx-totals {
   display: flex;
   flex-wrap: wrap;
@@ -170,7 +175,7 @@
   min-block-size: var(--ws-space-7);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
 }
 
@@ -421,11 +426,6 @@
   color: var(--ws-brand);
 }
 
-/* The picker of the pencil: the field and its open list (at most 320 px) fit in the dialog body. */
-.review-picker {
-  min-block-size: calc(var(--ws-space-8) * 6 + var(--ws-space-2));
-}
-
 /*
  * Narrow: the table of groups becomes cards — the columns stack, the header row goes (GRID-02@PoC FR 9). The same width
  * as the rule above (520 px) in rem, so it follows the text size and is not a second px literal of the page.
@@ -531,15 +531,22 @@
   }
 }
 
+/* CMP-26@ds FR 2, DS-08@ds: column headings are `table-head` in sentence case, as in the v2 tables. */
 [data-design="v2"] .review-group-columns {
-  background: var(--ws-surface-100);
-  color: var(--ws-ink-muted);
-  line-height: var(--ws-text-label-line);
-  font-weight: var(--ws-text-label-weight);
-  letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
+  background: var(--ws-table-head-bg);
+  color: var(--ws-table-head-ink);
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+  letter-spacing: var(--ws-text-table-head-tracking);
+  text-transform: none;
 }
 
 [data-design="v2"] .review-group-name > .ws-muted {
   padding-inline-start: calc(var(--ws-space-6) + var(--ws-space-1) + var(--ws-space-2));
+}
+
+/* The banners above a tab of «Транзакції» (the draft, «Лишилось вирішити») keep a gap from what stands under them. */
+#tx-panel > .ws-banner {
+  margin-block-end: var(--ws-space-4);
 }

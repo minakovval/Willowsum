@@ -50,9 +50,12 @@ export function move(from: BatchState, to: BatchState): BatchState {
   return to;
 }
 
-/** Files are added only while the batch is «завантажено» (lead decision: a parsed or failed batch takes no more). */
+/**
+ * IMP-01@main-flows FR 11 (Рішення ведучого 2026-12-22): files are added while the batch is a draft — also after a parse
+ * and while one is running («Додати ще файли»); never to an applied, rolled-back or cancelled one.
+ */
 export function takesFiles(state: BatchState): boolean {
-  return state === "uploaded";
+  return isDraftState(state);
 }
 
 /**

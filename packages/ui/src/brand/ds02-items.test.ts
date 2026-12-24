@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CATALOGUES } from "@willowsum/i18n";
-import { brandColors, colors, space } from "../tokens/index.ts";
+import { brandColors, colors, layout, space } from "../tokens/index.ts";
 
 const { uk, en } = CATALOGUES;
 
@@ -121,18 +121,23 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
     expect(mark).toMatch(/export function WillowsumMark/);
   });
 
-  it("DS-02@poc FR 8: the sidebar shows the 24 px mark and the name in 18/24 px; the clear space around the logo is a third of the mark (the gap of 8 px = 24 / 3)", () => {
+  it("DS-02@ds FR 8: the header shows the 26 px mark and the name in 20 px; a third of the mark stays clear around the logo (the gap of 10 px)", () => {
     const shell = read("../styles/shell.css");
     expect(
-      /\.ws-nav-brand-link \.ws-wordmark-name\s*\{[^}]*font-size: var\(--ws-text-heading-3-size\);[^}]*line-height: var\(--ws-text-heading-3-line\)/.test(
-        shell,
-      ),
+      /\.ws-header-brand \.ws-wordmark-name\s*\{[^}]*font-size: var\(--ws-shell-name\);/.test(shell),
     ).toBe(true);
-    expect(tokens).toMatch(/--ws-text-heading-3-size: 1.125rem;/);
-    expect(tokens).toMatch(/--ws-text-heading-3-line: 1.5rem;/);
-    expect(read("../shell/AppShell.tsx")).toContain("<WillowsumMark size={24} decorative />");
-    expect(varOf(tokens, "space-2")).toBe(`${space["space-2"]}px`); // 8: tokens/tokens.test.ts
-    expect(Number.parseInt(varOf(tokens, "space-2")!, 10) * 3).toBe(24);
+    expect(tokens).toContain(`--ws-shell-name: ${layout["shell-name"]}px;`);
+    expect(tokens).toContain(`--ws-shell-mark: ${layout["shell-mark"]}px;`);
+    expect(read("../shell/AppShell.tsx")).toContain(`const MARK_SIZE = ${layout["shell-mark"]};`);
+    expect(shell).toContain("gap: calc(var(--ws-space-2) + var(--ws-space-1) / 2);");
+    const gap = space["space-2"] + space["space-1"] / 2;
+    expect(gap).toBeGreaterThanOrEqual(layout["shell-mark"] / 3);
+    // The header leaves more than that above, below and beside the logo.
+    const around = Math.min(
+      (layout["shell-header-height"] - layout["shell-mark"]) / 2,
+      layout["shell-inset"],
+    );
+    expect(around).toBeGreaterThanOrEqual(layout["shell-mark"] / 3);
   });
 
   it("DS-02@poc FR 10: the mark and the name are never stretched, recoloured, rotated, shadowed or outlined by the stylesheets", () => {
@@ -178,6 +183,13 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
       varOf(lightBlock, "mark-middle"),
       varOf(lightBlock, "mark-small"),
     ]).toEqual(["var(--ws-brand)", "var(--ws-brand-2)", "var(--ws-accent)"]);
+  });
+
+  it("DS-02@accounts AC1: the mark in the application header is the same themed mark, so it takes the light leaves", () => {
+    const shell = read("../shell/AppShell.tsx");
+    expect(shell).toMatch(/className="ws-header"[\s\S]*?<WillowsumMark/);
+    // No colours of its own in the shell: the leaves stay the ones pinned above.
+    expect(read("../styles/shell.css")).not.toMatch(/ws-mark-(?:large|middle|small)/);
   });
 
   it("DS-02@poc AC2: the space around the mark and the logo is at least a third of the mark width (the small leaf, 16 of 48 units)", () => {

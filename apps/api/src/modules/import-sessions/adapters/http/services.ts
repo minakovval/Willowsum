@@ -3,6 +3,7 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type {
+  AccountCandidates,
   AccountDirectory,
   FileAccountCreation,
   ImportedAccountRollback,
@@ -170,6 +171,11 @@ export interface ParseServices {
   readonly accounts: Pick<AccountDirectory, "postingAccount">;
   readonly keys: Pick<SpaceKeys, "openBytes">;
   /**
+   * IMP-08@main-flows FR 7: the space's active accounts a row of «Рахунки» may be offered (accounts'
+   * `AccountCandidates`); omitted: none is offered.
+   */
+  readonly candidates?: AccountCandidates;
+  /**
    * IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of an account's IBAN and of the IBAN
    * pinned to its saved import setting. Omitted: the IBAN of a file with several accounts is not compared.
    */
@@ -264,6 +270,18 @@ export interface PreviewServices {
   readonly candidates: ImportCandidates;
 }
 
+/** A side of a proposed transfer as «Готово» shows it (IMP-08@main-flows FR 13). */
+export interface WaitingPairSide {
+  readonly transactionId: string;
+  readonly accountId: string;
+  readonly date: string;
+  readonly amount: Money;
+}
+export interface WaitingPair {
+  readonly outflow: WaitingPairSide;
+  readonly inflow: WaitingPairSide;
+}
+
 /**
  * The step «Результат» (IMP-08 FR 11, AC7): module transactions' `ImportBatchTransactions`, module categorization's
  * `TransactionCategories` and module transfer-matching's `ImportBatchProposals` (wired in main.ts). Omitted: the result
@@ -279,6 +297,11 @@ export interface ResultServices {
       householdId: string,
       batchId: string,
     ): Promise<{ readonly count: number; readonly more: boolean }>;
+    joinedFor?(householdId: string, batchId: string): Promise<number | undefined>;
+    listFor(
+      householdId: string,
+      batchId: string,
+    ): Promise<{ readonly items: readonly WaitingPair[]; readonly more: boolean }>;
   };
 }
 

@@ -1,8 +1,8 @@
 name: Merge gate
 
 # PRC-02, automation 5 (owner decision 2026-12-12: «роби всі автоматизації»). The merge-ready rules that need no
-# write access, as a GitHub check named `merge-gate`: the latest «Verdict: Ready» names the exact head, a
-# `sensitive` PR also has «Security verdict: Ready» on it, the owner-decision line, size, model and review-round
+# write access, as a GitHub check named `merge-gate`: the latest «Verdict: Ready» names the exact head (a light PR:
+# any of its own commits), a `sensitive` PR also has «Security verdict: Ready» on the head, the owner-decision line, size, model and review-round
 # limits. CI of the other checks is NOT part of it (the gate would wait on itself). A draft PR is pending (exit 0
 # with a notice). Making it a required check on `main` is the owner's step: docs/ops/browser-tasks/11-merge-gate-required-check.md.
 # Trusted code: the checkout is the PR's merge ref (same trust as pr-checks; same-repo PRs only, no secrets here).

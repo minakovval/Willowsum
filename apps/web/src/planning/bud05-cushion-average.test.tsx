@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { I18nProvider } from "@willowsum/i18n";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { GoalDialog } from "./goals/GoalDialog.tsx";
@@ -19,6 +20,7 @@ const AVERAGE = {
   months: 6,
   from: "2026-05-01",
   to: "2026-10-31",
+  outdated: false,
   approximate: false,
   unavailableCount: 0,
 };
@@ -37,20 +39,22 @@ function api(average: Reply = { status: 200, body: AVERAGE }) {
   });
 }
 
-function open(fake: ReturnType<typeof api>, goal?: Goal) {
+function open(fake: ReturnType<typeof api>, goal?: Goal, locale: "uk" | "en" = "uk") {
   const saved = vi.fn();
   render(
-    <AuthApiProvider value={fake.client}>
-      <GoalDialog
-        goal={goal}
-        goals={[]}
-        today="2026-11-15"
-        template="emergency"
-        fallbackCurrency="EUR"
-        onClose={() => undefined}
-        onSaved={saved}
-      />
-    </AuthApiProvider>,
+    <I18nProvider initialLocale={locale}>
+      <AuthApiProvider value={fake.client}>
+        <GoalDialog
+          goal={goal}
+          goals={[]}
+          today="2026-11-15"
+          template="emergency"
+          fallbackCurrency="EUR"
+          onClose={() => undefined}
+          onSaved={saved}
+        />
+      </AuthApiProvider>
+    </I18nProvider>,
   );
   return saved;
 }
@@ -139,5 +143,34 @@ describe("BUD-05@poc FR 10: «Подушка безпеки» shows the average 
     expect(cushionTarget({ ...AVERAGE, average: eur("0.1") }, "3")).toBe("0.3");
     expect(cushionTarget({ ...AVERAGE, average: null }, "3")).toBeNull();
     expect(cushionTarget(AVERAGE, "121")).toBeNull();
+  });
+});
+
+describe("BUD-05@poc FR 10: an old history is named under the months (#2306)", () => {
+  const OLD = { ...AVERAGE, from: "2025-07-01", to: "2025-12-31", outdated: true };
+  const hint = async (start: RegExp) => plain((await screen.findByText(start)).textContent);
+
+  it("BUD-05@poc AC16: uk — the months with the year and where the data end", async () => {
+    open(api({ status: 200, body: OLD }));
+    expect(await hint(/^середні витрати/)).toBe(
+      "середні витрати — 4 200,00 € / міс. за липень–грудень 2025, без одноразових. Дані закінчуються в грудні 2025",
+    );
+    cleanup();
+    open(api({ status: 200, body: { ...OLD, months: 1, approximate: true } }));
+    expect(await hint(/^середні витрати/)).toBe(
+      "середні витрати — приблизно 4 200,00 € / міс. за грудень 2025, без одноразових: частину сум перераховано за найближчим курсом або без курсу. Дані закінчуються в грудні 2025",
+    );
+    cleanup();
+    open(api({ status: 200, body: { ...OLD, from: "2025-09-01", to: "2026-02-28" } }));
+    expect(await hint(/^середні витрати/)).toContain(
+      "за вересень 2025 – лютий 2026, без одноразових. Дані закінчуються в лютому 2026",
+    );
+  });
+
+  it("BUD-05@poc AC16: en — the same", async () => {
+    open(api({ status: 200, body: OLD }), undefined, "en");
+    expect(await hint(/^average expenses/)).toBe(
+      "average expenses — €4,200.00 / mo. over July–December 2025, without one-off expenses. The data ends in December 2025",
+    );
   });
 });

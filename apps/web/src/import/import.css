@@ -10,7 +10,8 @@
 }
 
 /* IMP-01 defect #1636: the row of steps keeps a gap under the page title (the title's box ended where the chips began). */
-.imp > .ws-stepper {
+.imp > .ws-stepper,
+.imr > .ws-stepper {
   margin-block-start: var(--ws-space-3);
 }
 
@@ -62,7 +63,7 @@
 }
 
 .imp-drop-formats {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-banner {
@@ -136,7 +137,7 @@
 
 .imp-note,
 .imp-tech {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-note-warn {
@@ -160,45 +161,61 @@
   gap: var(--ws-space-2);
 }
 
-.imp-footer {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ws-space-3);
-  padding-block-start: var(--ws-space-4);
-  border-block-start: 1px solid var(--ws-line);
-}
-
 .imp-spacer {
   flex: 1;
 }
 
 .imp-summary {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
-/* A file being uploaded or parsed: the state in words above an empty track (the API reports no progress by rows). */
+/*
+ * A file being uploaded or parsed: a moving bar of unknown length beside the state in words (IMP-01@main-flows FR 11) —
+ * a 6 px `surface-300` pill with a `link` segment. With reduced motion the segment stands still.
+ */
 .imp-busy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-1);
-  inline-size: 100%;
-  font-size: var(--ws-text-label-size);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+  font-size: var(--ws-text-caption-size);
 }
 
-/* On the card the state stands beside the name: the track keeps a fixed width there. */
-.imp-file-head .imp-busy {
-  inline-size: calc(var(--ws-space-8) * 4);
-  max-inline-size: 100%;
-}
-
-.imp-busy .ws-progress-track {
+.imp-bar {
   flex: none;
   display: block;
-  inline-size: 100%;
-  block-size: var(--ws-space-2);
+  overflow: hidden;
+  inline-size: calc(var(--ws-space-8) * 5 / 2);
+  max-inline-size: 100%;
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
   border-radius: var(--ws-radius-pill);
   background: var(--ws-surface-300);
+}
+
+.imp-bar-fill {
+  display: block;
+  inline-size: 40%;
+  block-size: 100%;
+  margin-inline-start: 30%;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-link);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .imp-bar-fill {
+    animation: imp-bar-move var(--ws-duration-skeleton) var(--ws-easing-in-out) infinite;
+  }
+}
+
+/* From past the start of the track to past its end: the segment rests at 30% and is 40% wide. */
+@keyframes imp-bar-move {
+  from {
+    translate: -175% 0;
+  }
+
+  to {
+    translate: 175% 0;
+  }
 }
 
 /*
@@ -617,7 +634,7 @@
 
 .imp-result-tile-label {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-result-tile-n {
@@ -697,7 +714,7 @@
   gap: var(--ws-space-2);
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* IMP-04@PoC FR 8, IMP-16@PoC FR 4: «Залишити змінені вручну» in the rollback dialog; a 44 px target, the long label wraps. */
@@ -783,7 +800,7 @@
 /* BUD-21@PoC FR 2 (S-300 on S-170): the question about a history file and the rows it leaves behind. */
 .imp-q-counter {
   margin: 0 0 var(--ws-space-3);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-q-options {
@@ -868,6 +885,68 @@
   overflow-wrap: anywhere;
 }
 
+/* A decision column of several controls: a gap the focus ring (2 px at 2 px) does not cross. */
+.imp-acc-decision {
+  gap: var(--ws-space-2);
+}
+
+/* A tall row reads from one line: every cell starts at the top, the text at the height of the choice's own text. */
+.imp-accounts .ws-dtable td {
+  padding-block: var(--ws-space-2);
+  vertical-align: top;
+}
+
+.imp-accounts .imp-acc-name,
+.imp-accounts .imp-acc-count {
+  padding-block-start: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+}
+
+/* IMP-08@main-flows FR 21: what a row of several files says, its file list and its quiet actions. */
+.imp-acc-join {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+}
+
+/* «Показати файли» and «Розділити» on one line, flush with the text; the opened list takes its own line. */
+.imp-acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: stretch;
+  column-gap: var(--ws-space-4);
+}
+
+.imp-acc-actions > .ws-disclosure-panel {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.imp-acc-actions > .ws-button {
+  margin-inline-start: calc(var(--ws-space-3) * -1);
+}
+
+.imp-acc-actions > .ws-disclosure ~ .ws-button {
+  margin-inline: 0;
+}
+
+.imp-acc-files {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+  overflow-wrap: anywhere;
+}
+
+.imp-acc-refused {
+  color: var(--ws-loss);
+}
+
+.imp-acc-refusals {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+  overflow-wrap: anywhere;
+}
+
 /*
  * IMP-08@main-flows FR 12 (G16): the step «Перевірка» — cards of questions. A card is a block of one question: the title,
  * the ground, the variants (CMP-78 cards) and the actions; «Відкрити файл» opens the original in a column beside the cards.
@@ -921,12 +1000,12 @@
 }
 .imp-q-original {
   position: sticky;
-  top: var(--ws-space-4);
+  top: calc(var(--ws-shell-sticky-top) + var(--ws-space-4));
   display: flex;
   flex-direction: column;
   gap: var(--ws-space-2);
   min-width: 0;
-  max-height: 100vh;
+  max-height: calc(100vh - var(--ws-shell-sticky-top) - var(--ws-space-4) - var(--ws-action-bar-height));
   overflow: auto;
 }
 .imp-q-compare {
@@ -973,6 +1052,29 @@
   margin-block-start: var(--ws-space-5);
 }
 
+/* A long table of a tile scrolls inside its panel (FR 14); the focus ring stays visible while scrolling by keys. */
+.imp-done-scroll {
+  max-block-size: max(20rem, 60vh);
+  overflow-y: auto;
+}
+
+.imp-done-search {
+  max-inline-size: 20rem;
+  margin-block-end: var(--ws-space-3);
+}
+
+/* Balances are never cut: each currency is one unbroken figure, several of them wrap. */
+.imp-done-balances {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--ws-space-4);
+}
+
+.imp-done-balance {
+  white-space: nowrap;
+}
+
 .imp-done-extra {
   margin-block-start: var(--ws-space-4);
   color: var(--ws-ink-muted);
@@ -990,12 +1092,6 @@
 .imp-done-extra .imp-result-tile-n {
   font-family: inherit;
   font-size: inherit;
-}
-
-.imp-done-status {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .imp-cancel-blocks {
@@ -1112,6 +1208,22 @@
   font-size: var(--ws-font-sm, 0.875rem);
 }
 
+.imp-acc-wallets input {
+  accent-color: var(--ws-brand-2);
+}
+
+.imp-acc-wallets input[type="radio"] {
+  flex: none;
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  margin: 0;
+}
+
+.imp-acc-wallets label:has(input:disabled) {
+  color: var(--ws-ink-muted);
+  cursor: default;
+}
+
 /* IMP-02@main-flows FR 2: split, join and undo of a wallet, under the table of the step «Рахунки». */
 .imp-wallets {
   display: flex;
@@ -1145,4 +1257,193 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+/* IMP-08@main-flows FR 7: the currency of an account in its row and the dialog that changes it. */
+.imp-acc-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-acc-currency {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.imp-acc-currency-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--ws-space-2);
+}
+
+/* The quiet action does not make the line of the fact taller: the ground stands right under it. */
+.imp-acc-currency-fact .ws-button {
+  margin-block: calc(-1 * var(--ws-space-2));
+}
+
+.imp-acc-ground {
+  color: var(--ws-ink-muted);
+}
+
+/* IMP-08@main-flows FR 7: the offered account and why, under the row's choice; the marker stays beside the first line. */
+.imp-acc-proposal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+}
+
+/* The quiet action starts where the marker does. */
+.imp-acc-proposal > .ws-button {
+  margin-inline-start: calc(var(--ws-space-3) * -1);
+}
+
+.imp-acc-proposal-text {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+}
+
+.imp-cur {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+}
+
+.imp-cur .ws-choice-card {
+  padding-inline-end: var(--ws-space-6);
+}
+
+.imp-cur-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+}
+
+.imp-cur-preview:empty {
+  display: none;
+}
+
+.imp-cur-preview p {
+  margin: 0;
+}
+
+.imp-cur-preview .imp-cur-why {
+  display: flex;
+  gap: var(--ws-space-2);
+  border-radius: var(--ws-radius-md);
+  padding: var(--ws-space-3);
+  background: var(--ws-surface-300);
+}
+
+.imp-cur-examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imp-cur-examples li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--ws-space-3);
+  overflow-wrap: anywhere;
+}
+
+.imp-cur-amounts {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-cur-purchase {
+  grid-column: 2;
+  text-align: end;
+}
+
+/* The draft banner's quiet «Скасувати імпорт»: its words start on the banner text's line, not at the button's padding. */
+.imp-draft-cancel {
+  margin-inline-start: calc(-1 * var(--ws-space-3));
+}
+
+/* IMP-01 FR 11: «виключити всі рядки з помилкою» — the buttons, and the accounts in its confirmation. */
+.imp-leave-out {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+}
+
+.imp-leave-out p {
+  margin: 0;
+}
+
+.imp-leave-out-accounts {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imp-leave-out-accounts span {
+  display: block;
+}
+
+.imp-leave-out:empty {
+  display: none;
+}
+
+/* IMP-01 FR 11: the reasons and all the rows with an error inside their question. */
+.imp-q-reasons {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imp-q-errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.imp-q-errors > .ws-disclosure-toggle {
+  align-self: flex-start;
+}
+
+.imp-q-errors-scroll {
+  max-block-size: calc(var(--ws-space-1) * 96);
+  overflow: auto;
+}
+
+/* The frame's clipping would make it the scrolling box of its own sticky header. */
+.imp-q-errors-scroll .ws-dtable-frame {
+  overflow: visible;
+}
+
+.imp-q-errors-scroll .ws-dtable thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--ws-layer-local-1);
+  background: var(--ws-surface-300);
+}
+
+.imp-q-errors-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* IMP-05@main-flows FR 7: the dialog of a row typed by hand. */
+.imp-type {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--ws-space-1) * 56)), 1fr));
+  align-items: start;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imp-type-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
 }

@@ -104,7 +104,7 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
   });
 
   await test.step("FR 19: на сторінці «Бюджет» картка «Регулярні платежі» — «сплачено 1 з 1»", async () => {
-    await page.getByRole("link", { name: "Бюджет", exact: true }).click();
+    await openPlanningPage(page, "Бюджет");
     await page.getByRole("link", { name: "Почати з нуля" }).click();
     await createBudgetFromScratch(page);
     const card = page.getByRole("region", { name: "Регулярні платежі" });

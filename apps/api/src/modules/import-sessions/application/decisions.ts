@@ -1,3 +1,6 @@
+import { Decimal } from "@willowsum/domain-kernel";
+import { sameFill, underFill } from "./fill-amount.ts";
+import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
   accountDisplayName,
@@ -22,6 +25,8 @@ import {
 import {
   ADD_CURRENCIES_MAX,
   checkDecision,
+  type EventRows,
+  DecisionRefused,
   historyOf,
   readiness,
   slotOf,
@@ -29,11 +34,14 @@ import {
   type DecisionInput,
   type FileReview,
   type Readiness,
+  type StoredDecision,
 } from "./review.ts";
+import { existingAccountOf, sameAsAccount, severalOf, suggestedBalanceOf } from "./account-currency.ts";
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -61,6 +69,11 @@ export interface ReviewTx {
     accountId: string,
     batchId: string,
   ): Promise<{ readonly fileId: string; readonly bounds: StatementBounds } | null>;
+  /**
+   * IMP-08@main-flows FR 7: the end of each of these accounts' last applied statement in this space (as
+   * `previousStatement` picks it, the accounts the apply created included), outside `batchId`.
+   */
+  statementEnds(accountIds: readonly string[], batchId: string): Promise<readonly StatementEnd[]>;
   /** All the batch's decisions (the readiness); `page` — at most `limit` after the slot `after`, by slot. */
   decisions(
     batchId: string,
@@ -115,13 +128,14 @@ export async function recordChecks(
   // IMP-08@main-flows FR 7: the file read again for the account «Рахунки» bound it to keeps that decision; read again
   // for none (the choice is a current account, «Створити рахунок» or «Пропустити» after a card or a loan) it keeps the
   // decision the same way, with the currency of that choice (FR 8): «Створити рахунок» — its own, «Це мій наявний» —
-  // the one `decide` gave the record before.
-  const slot = `file-account:${file.id}:${OWN_ACCOUNT}`;
+  // the one `decide` gave the record before. The currency the person chose for that account stays with it (AC47): the
+  // file read again is the same file, and a choice dropped here would be written in another currency unasked.
+  const slots = [`file-account:${file.id}:${OWN_ACCOUNT}`, `account-currency:${file.id}:${OWN_ACCOUNT}`];
   const unbound = input.account.id === null;
   const stored =
     unbound && (checks as FileChecks).accounts !== undefined
       ? []
-      : await tx.decisions(input.batchId, { limit: 1, slots: [slot] });
+      : await tx.decisions(input.batchId, { limit: slots.length, slots });
   const kept = stored.filter(
     (d) =>
       d.decision.kind === "file-account" &&
@@ -130,6 +144,10 @@ export async function recordChecks(
           d.decision.accountId?.toLowerCase() === input.account.id!.toLowerCase())),
   );
   const own = kept[0]?.decision;
+  const chosen =
+    (unbound || own !== undefined) && (checks as FileChecks).accounts === undefined
+      ? stored.filter((d) => d.decision.kind === "account-currency")
+      : [];
   const prior =
     unbound && own?.kind === "file-account"
       ? (await tx.reviews(input.batchId)).find((r) => r.batchFileId === file.id)
@@ -139,7 +157,8 @@ export async function recordChecks(
       ? input.account.currency
       : own.action === "create"
         ? (own.currency ?? null)
-        : own.action === "existing"
+        : // «Це мій наявний», or put into another file (FR 21): as `decide` gave the record before.
+          own.action === "existing" || own.intoFile !== undefined
           ? (prior?.accountCurrency ?? null)
           : null;
   const review: FileReview = {
@@ -155,7 +174,7 @@ export async function recordChecks(
   };
   await tx.upsertReview(review);
   await tx.dropDecisions(input.batchId, file.id);
-  for (const d of kept) await tx.upsertDecision(input.batchId, d);
+  for (const d of [...kept, ...chosen]) await tx.upsertDecision(input.batchId, d);
   await tx.updateBatch(input.batchId, batch.state, deps.now());
   const h = await enqueue(tx, deps, {
     entityId: input.batchId,
@@ -192,8 +211,9 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...rest } =
+  const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...found } =
     checks as FileChecks;
+  const { accountEvidence, ...rest } = found;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
@@ -206,6 +226,11 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // A table without an account column has its one account (`own`).
     ...previousAccountsOf(
       previousAccounts,
+      new Set(own.accounts ? own.accounts.accounts.map((a) => a.key) : [OWN_ACCOUNT]),
+    ),
+    // IMP-08@main-flows FR 7: ids, kinds, counts and dates only, for the accounts the file really has.
+    ...accountEvidenceOf(
+      accountEvidence,
       new Set(own.accounts ? own.accounts.accounts.map((a) => a.key) : [OWN_ACCOUNT]),
     ),
     account: {
@@ -234,6 +259,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
               ? { currency: checks.detected.currency }
               : {}),
             ...(checks.detected.mask !== undefined ? { mask: masked(checks.detected.mask) } : {}),
+            ...numbersOf(checks.detected.numbers, masked),
             ...(checks.detected.accountMatch !== undefined &&
             (ACCOUNT_MATCHES as readonly string[]).includes(checks.detected.accountMatch)
               ? { accountMatch: checks.detected.accountMatch }
@@ -251,6 +277,19 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // FLW-10 AC1, IMP-08 FR 4, AC27: the card's facts, each checked again.
     ...cardOf(card),
   };
+}
+
+/** IMP-08@main-flows FR 21: the worker's numbers of the file, masked again and at most 8; anything else — none. */
+function numbersOf(
+  given: unknown,
+  masked: (value: string) => string,
+): { readonly numbers: readonly string[] } | Record<string, never> {
+  if (!Array.isArray(given)) return {};
+  const numbers = given
+    .filter((n): n is string => typeof n === "string")
+    .slice(0, 8)
+    .map(masked);
+  return numbers.length > 0 ? { numbers } : {};
 }
 
 const CARD_DELIMITERS: readonly string[] = [",", ";", "\t", "|"];
@@ -329,6 +368,7 @@ function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | R
       name: accountDisplayName(a.name),
       source: a.source!,
       currency: typeof a.currency === "string" && /^[A-Z]{3,10}$/.test(a.currency) ? a.currency : null,
+      ...(a.currencyDerived === true ? { currencyDerived: true as const } : {}),
       period: p && DATE.test(p.from) && DATE.test(p.to) ? { from: p.from, to: p.to } : null,
       rowCount: Number.isInteger(a.rowCount) && a.rowCount! >= 0 ? a.rowCount! : 0,
     });
@@ -391,6 +431,33 @@ async function checkedFiles(tx: ReviewBatchesTx, batchId: string): Promise<FileR
 }
 
 /**
+ * IMP-05@main-flows FR 11: another column or currency (or none) gives the rows other amounts, so what the person said of
+ * the sign or the repeat of the old one («перевернути знак», «прийняти», «імпортувати все одно») is taken back: it would
+ * turn an amount nobody was asked about. «Виключити» stays.
+ */
+function answersOfOldFill(
+  decided: readonly Decided[],
+  stored: readonly Decided[],
+  eventRows: EventRows | undefined,
+): readonly Decided[] {
+  const changed = new Set(
+    decided.flatMap((d) =>
+      d.decision.kind === "fill-amount" && !sameFill(d.decision.fileId, [d], stored)
+        ? [d.decision.fileId]
+        : [],
+    ),
+  );
+  return stored.flatMap((d) => {
+    const { decision } = d;
+    if (decision.kind !== "row" || !changed.has(decision.fileId)) return [];
+    if (decision.action === "exclude" || decision.action === "include") return [];
+    const rows = eventRows?.get(decision.fileId);
+    const filled = rows && "get" in rows && (rows.get(decision.row)?.fillers?.length ?? 0) > 0;
+    return filled ? [{ ...d, decision: { ...decision, action: "include" as const } }] : [];
+  });
+}
+
+/**
  * FR 10: the person's decisions on rows, groups, files and the batch, all or none. A decision replaces the one in its
  * slot, so each can be repeated until the batch is applied. AC7: a reading with more decimals than the currency allows
  * is refused (DecisionRefused).
@@ -403,6 +470,9 @@ export async function decide(
   inputs: readonly DecisionInput[],
   tails?: ReadonlyMap<string, AccountIbanTails>,
   currencies?: ReadonlyMap<string, string | null>,
+  wallets?: ReadonlyMap<string, readonly string[]>,
+  /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
+  eventRows?: EventRows,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -411,15 +481,44 @@ export async function decide(
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);
   const at = deps.now();
-  const decided = inputs.map((d, i): Decided => ({
-    slot: slotOf(d),
-    fileId: d.fileId,
-    decision: checkDecision(d, files, i, tails, bound),
-    decidedBy: actorId,
-    decidedAt: at,
-  }));
+  const stored = inputs.some((d) =>
+    ["account-currency", "file-account", "row", "fill-amount"].includes(d.kind),
+  )
+    ? await tx.decisions(batchId)
+    : [];
+  const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
+  // A filled row whose direction is unconfirmed takes «прийняти» and «перевернути знак» as any other, and the chosen
+  // currency «+ додати ще валюту»; this request's choice counts before the stored one. Its rows are not known yet:
+  // «перевернути знак» of a row it fills is refused in the same request and is sent after it.
+  const filled = [...inputs.map((decision) => ({ decision })), ...stored];
+  const checked = new Map([...files].map(([id, r]) => [id, underFill(r, filled)]));
+  const decided = inputs.map((d, i): Decided => {
+    const decision = checkDecision(d, checked, i, tails, bound, several, eventRows);
+    if (decision.kind === "account-currency") {
+      // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
+      const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
+      const id = existingAccountOf(all, files.get(decision.fileId)!, decision.account);
+      const held = id === null ? undefined : wallets?.get(id);
+      if (held && !sameAsAccount(decision, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", i);
+    }
+    // The same choice of a column again keeps its time: the group's decision made after it still answers its rows.
+    const kept =
+      d.kind === "fill-amount" && sameFill(d.fileId, [{ decision }], stored)
+        ? stored.find((s) => s.slot === slotOf(d))?.decidedAt
+        : undefined;
+    return { slot: slotOf(d), fileId: d.fileId, decision, decidedBy: actorId, decidedAt: kept ?? at };
+  });
+  // IMP-08@main-flows FR 21: the files' own decisions as they stand after this request.
+  const own = inputs.some((d) => d.kind === "file-account" && d.account === OWN_ACCOUNT)
+    ? await ownDecisionsAfter(tx, batchId, reviews, decided)
+    : new Map<string, StoredDecision>();
+  refuseChains(decided, own);
+  for (const d of answersOfOldFill(decided, stored, eventRows))
+    await tx.upsertDecision(batchId, { ...d, decidedBy: actorId, decidedAt: at });
   for (const d of decided) await tx.upsertDecision(batchId, d);
-  for (const review of ownCurrencies(files, decided, currencies, bound)) await tx.upsertReview(review);
+  const changed = new Map(ownCurrencies(files, decided, currencies, bound).map((r) => [r.batchFileId, r]));
+  for (const r of mergedCurrencies(files, own)) changed.set(r.batchFileId, r);
+  for (const review of changed.values()) await tx.upsertReview(review);
   await tx.updateBatch(batchId, batch.state, at);
   const kinds = [...new Set(inputs.map((d) => d.kind))].sort().join(",");
   const h = await enqueue(tx, deps, {
@@ -434,6 +533,214 @@ export async function decide(
   // The answer is this request's decisions as stored (≤ DECISIONS_PER_REQUEST), never the whole batch's.
   const slots = [...new Set(decided.map((d) => d.slot))];
   return { result: await tx.decisions(batchId, { limit: slots.length, slots }), handOffs: [h] };
+}
+
+/** The `own` decision of each file of the batch (by file id), this request's over the stored ones. */
+async function ownDecisionsAfter(
+  tx: Pick<ReviewBatchesTx, "decisions">,
+  batchId: string,
+  reviews: readonly FileReview[],
+  decided: readonly Decided[],
+): Promise<ReadonlyMap<string, StoredDecision>> {
+  const slots = reviews.map((r) => `file-account:${r.batchFileId}:${OWN_ACCOUNT}`);
+  const stored = await tx.decisions(batchId, { limit: slots.length, slots });
+  const out = new Map<string, StoredDecision>();
+  for (const { decision: d } of [...stored, ...decided])
+    if (d.kind === "file-account" && d.account === OWN_ACCOUNT) out.set(d.fileId, d);
+  return out;
+}
+
+const intoFileOf = (d: StoredDecision | undefined): string | undefined =>
+  d?.kind === "file-account" ? d.intoFile : undefined;
+
+/**
+ * IMP-08@main-flows FR 21: the files put into another file are asked again. Only `intoFile` goes: the files' other
+ * decisions and the batch's own stay (`dropDecisions` takes the batch's own with the file's).
+ */
+export async function dropIntoFile(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  fileIds: readonly string[],
+): Promise<void> {
+  if (fileIds.length === 0) return;
+  const now = await tx.decisions(batchId);
+  for (const fileId of fileIds) {
+    await tx.dropDecisions(batchId, fileId);
+    for (const d of now)
+      if ((d.fileId === fileId || d.fileId === null) && intoFileOf(d.decision) === undefined)
+        await tx.upsertDecision(batchId, d);
+  }
+}
+
+/**
+ * IMP-08@main-flows FR 21: a file is about to leave the batch. The files put into it have nowhere to go and are asked
+ * again; so are the files of a proven row whose balances no longer meet without it. Files joined from an offer stay.
+ */
+export async function releaseJoined(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "reviews" | "upsertDecision">,
+  batchId: string,
+  leaving: string,
+): Promise<void> {
+  const decisions = await tx.decisions(batchId);
+  const put = (into: string) =>
+    decisions.flatMap((d) => (d.fileId !== null && intoFileOf(d.decision) === into ? [d.fileId] : []));
+  const head = decisions
+    .map((d) => (d.fileId === leaving ? intoFileOf(d.decision) : undefined))
+    .find((x) => x);
+  if (head === undefined) return dropIntoFile(tx, batchId, put(leaving));
+  const group = new Set([head, ...put(head)]);
+  const files = (await tx.reviews(batchId)).filter((r) => group.has(r.batchFileId));
+  const rest = files.filter((r) => r.batchFileId !== leaving);
+  const released =
+    judgeFiles(files).status === "proven" && judgeFiles(rest).status !== "proven"
+      ? put(head).filter((id) => id !== leaving)
+      : [];
+  await releaseFromHead(tx, batchId, head, released);
+  const row = released.length > 0 ? rest.filter((r) => r.batchFileId === head) : rest;
+  await followRow(tx, batchId, head, files, row, decisions);
+}
+
+/**
+ * IMP-08@main-flows FR 21: asks the files put into `headId` again, and lets the head be offered with them: its
+ * «Створити рахунок» stays as written but becomes a default (`byDefault`), which `joinFiles` does not count as an answer.
+ * Another answer of the head («Це мій наявний», «Пропустити») stays.
+ * If the files are later proven one account again, the head's typed name and balance give way to suggestions and the
+ * row is asked again.
+ */
+async function releaseFromHead(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  headId: string,
+  released: readonly string[],
+): Promise<void> {
+  if (released.length === 0) return;
+  await dropIntoFile(tx, batchId, released);
+  const head = (await tx.decisions(batchId)).find((d) => d.slot === `file-account:${headId}:${OWN_ACCOUNT}`);
+  const d = head?.decision;
+  if (d?.kind !== "file-account" || d.action !== "create" || d.intoFile !== undefined) return;
+  await tx.upsertDecision(batchId, { ...head!, decision: { ...d, byDefault: true } });
+}
+
+/** What the row of these files offers (`joinRows`): the figure of the file which ends latest, in the head's currency. */
+function rowOffer(files: readonly FileReview[], headId: string, decisions: readonly Decided[]) {
+  const end = ({ checks: { bounds } }: FileReview) => (bounds.start && bounds.end) || "";
+  const last = files.map(end).sort().at(-1);
+  const offer = [...files]
+    .sort((a, b) => Number(b.batchFileId === headId) - Number(a.batchFileId === headId))
+    .filter((f) => end(f) === last)
+    .map((f) => suggestedBalanceOf(f, decisions))
+    .find((x) => x !== null);
+  const choice = decisions.find((d) => d.slot === `account-currency:${headId}:${OWN_ACCOUNT}`)?.decision;
+  const only = choice?.kind === "account-currency" ? choice.currency : null;
+  return offer && (only === null || offer.currency === only) ? offer : null;
+}
+
+/**
+ * IMP-08@main-flows FR 21: the row of `headId` changed, so the balance its «Створити рахунок» took from the row's offer
+ * follows the offer — the new figure, or none when nothing is offered. Any other figure is the person's and stays.
+ */
+async function followRow(
+  tx: Pick<ReviewBatchesTx, "decisions" | "upsertDecision">,
+  batchId: string,
+  headId: string,
+  before: readonly FileReview[],
+  after: readonly FileReview[],
+  /** The decisions before the change. */
+  was: readonly Decided[],
+): Promise<void> {
+  const now = await tx.decisions(batchId);
+  const head = now.find((d) => d.slot === `file-account:${headId}:${OWN_ACCOUNT}`);
+  const d = head?.decision;
+  if (d?.kind !== "file-account" || d.action !== "create" || d.intoFile !== undefined || !d.balances) return;
+  const old = rowOffer(before, headId, was);
+  if (!old) return;
+  const offer = rowOffer(after, headId, now);
+  const taken = (b: { currency: string; amount: string }) =>
+    b.currency === old.currency && new Decimal(b.amount).equals(old.amount);
+  const same = offer?.currency === old.currency && new Decimal(offer.amount).equals(old.amount);
+  if (same || !d.balances.some(taken)) return;
+  const balances = d.balances.flatMap((b) => {
+    if (!taken(b)) return [b];
+    return offer?.currency === b.currency ? [{ ...b, amount: offer.amount }] : [];
+  });
+  const decision = { ...d, balances };
+  if (balances.length === 0) Reflect.deleteProperty(decision, "balances");
+  await tx.upsertDecision(batchId, { ...head!, decision });
+}
+
+/**
+ * IMP-08@main-flows FR 21: files one row held as proven, and the new reading does not prove any more, are not kept
+ * together silently — each file put into the other is asked again. Files the person joined from an offer stay.
+ */
+export async function splitDisproved(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  reviews: readonly FileReview[],
+  after: FileReview,
+  decisions: readonly Decided[],
+): Promise<void> {
+  const target = (d: Decided) => (d.decision.kind === "file-account" ? d.decision.intoFile : undefined);
+  const own = decisions.find((d) => d.fileId === after.batchFileId && target(d) !== undefined);
+  const headId = (own && target(own)) ?? after.batchFileId;
+  const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
+  if (joined.length === 0) return;
+  const group = (all: readonly FileReview[]) =>
+    all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId));
+  const left = after.accountId !== null || after.checks.accounts !== undefined;
+  // The target now belongs to a space account or has several: nothing can be put into it (`refuseChains`, `checkDecision`).
+  if (headId === after.batchFileId && left) {
+    await dropIntoFile(tx, batchId, joined);
+    return followRow(tx, batchId, headId, group(reviews), [after], decisions);
+  }
+  const status = (all: readonly FileReview[]) => judgeFiles(group(all)).status;
+  // A joined file now read for a space account, or as several accounts, left the row (`recordChecks`): the others are
+  // judged without it, as when a file leaves the batch (`releaseJoined`).
+  const now = left
+    ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
+    : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
+  const released =
+    status(reviews) === "proven" && status(now) !== "proven"
+      ? joined.filter((id) => !left || id !== after.batchFileId)
+      : [];
+  await releaseFromHead(tx, batchId, headId, released);
+  const row = released.length > 0 ? now.filter((r) => r.batchFileId === headId) : group(now);
+  await followRow(tx, batchId, headId, group(reviews), row, decisions);
+}
+
+/**
+ * IMP-08@main-flows FR 21: «into another file» is one step — the target is not itself put into a file and nothing is put
+ * into this one. A target that is the space's own account is refused too: each file then says «Це мій наявний» itself, so
+ * the rules of that account (a card or a loan read again, the currency, the IBAN) hold for every one of them.
+ */
+function refuseChains(decided: readonly Decided[], own: ReadonlyMap<string, StoredDecision>): void {
+  decided.forEach(({ decision: d }, index) => {
+    const intoFile = intoFileOf(d);
+    // Overwritten by a later decision of the same request: nothing to check.
+    if (intoFile === undefined || d.fileId === null || own.get(d.fileId) !== d) return;
+    const target = own.get(intoFile);
+    const chained =
+      intoFileOf(target) !== undefined || [...own.values()].some((o) => intoFileOf(o) === d.fileId);
+    if (chained || (target?.kind === "file-account" && target.action === "existing"))
+      throw new DecisionRefused("NOT_IN_CHECKS", index);
+  });
+}
+
+/** IMP-08@main-flows FR 21: a file put into another reads its rows without a currency in the currency made for that one. */
+function mergedCurrencies(
+  files: ReadonlyMap<string, FileReview>,
+  own: ReadonlyMap<string, StoredDecision>,
+): FileReview[] {
+  const out: FileReview[] = [];
+  for (const [fileId, d] of own) {
+    const intoFile = intoFileOf(d);
+    const review = files.get(fileId);
+    if (intoFile === undefined || !review || review.accountId !== null) continue;
+    const target = own.get(intoFile);
+    const currency =
+      target?.kind === "file-account" && target.action === "create" ? (target.currency ?? null) : null;
+    if (currency !== review.accountCurrency) out.push({ ...review, accountCurrency: currency });
+  }
+  return out;
 }
 
 /**
@@ -451,7 +758,8 @@ export function ownCurrencies(
 ): FileReview[] {
   const out: FileReview[] = [];
   for (const { decision: d } of decided) {
-    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    // Put into another file (FR 21): `mergedCurrencies` gives its currency.
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.intoFile !== undefined) continue;
     const review = files.get(d.fileId);
     if (!review || (review.accountId !== null && !ownBound.has(review.batchFileId))) continue;
     const currency =
@@ -506,10 +814,15 @@ export interface BatchReadiness extends Readiness {
  * FR 11, AC3, AC8, AC9: whether the batch may be applied, with each refusal's explanation, and what the apply does with
  * each file. The batch must be «розібрано» or «потребує перегляду» with every accepted file checked.
  */
-export async function readinessOf(tx: ReviewBatchesTx, batchId: string): Promise<BatchReadiness> {
+export async function readinessOf(
+  tx: ReviewBatchesTx & { parses(batchId: string): Promise<readonly FormedParse[]> },
+  batchId: string,
+): Promise<BatchReadiness> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (!DECIDING.has(batch.state)) throw new BatchStateErrorFor(batch.state);
   const reviews = await checkedFiles(tx, batchId);
-  return { ...readiness(reviews, await tx.decisions(batchId)), reviews };
+  const decisions = await tx.decisions(batchId);
+  const groups = joinFiles(reviews, decisions, formsOf(await tx.parses(batchId)));
+  return { ...readiness(reviews, decisions, overtakenDefaults(decisions, groups)), reviews };
 }

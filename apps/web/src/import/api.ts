@@ -128,3 +128,9 @@ export const moveToHistory = (
 /** «Видалити чернетку» (IMP-01@main-flows FR 7): the unapplied batch with its originals. */
 export const deleteBatch = (api: ApiClient, batchId: string): Promise<Outcome<unknown>> =>
   outcome(api.DELETE("/v1/import/batches/{batchId}", { params: { path: { batchId } } }));
+
+/** «Прибрати файл» (IMP-01@main-flows FR 10): one file leaves the batch with its original; the others stay. */
+export const removeFile = (api: ApiClient, batchId: string, fileId: string): Promise<Outcome<Batch>> =>
+  outcome(
+    api.DELETE("/v1/import/batches/{batchId}/files/{fileId}", { params: { path: { batchId, fileId } } }),
+  );

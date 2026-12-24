@@ -300,30 +300,34 @@ const monthStart = (index: number) =>
   `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}-01`;
 
 /**
- * FR 10: the window of the average — the 6 full calendar months before this month (the current month is not over):
- * from the first day of the sixth month back to the last day of the previous month.
+ * FR 10: the window of the average — the 6 full calendar months ending with the month of `lastDate`, the last
+ * operation dated before this month (#2306); without one, with the previous month (the current month is not over).
  */
-export function cushionWindow(today: string): { readonly from: string; readonly to: string } {
-  const current = monthIndex(today);
-  return { from: monthStart(current - CUSHION_HISTORY_MONTHS), to: addDays(monthStart(current), -1) };
+export function cushionWindow(
+  today: string,
+  lastDate: string | null = null,
+): { readonly from: string; readonly to: string } {
+  const end = lastDate === null ? monthIndex(today) : monthIndex(lastDate) + 1;
+  return { from: monthStart(end - CUSHION_HISTORY_MONTHS), to: addDays(monthStart(end), -1) };
 }
 
 /**
  * FR 10, AC 3: the average monthly expenses — the window's expenses (already in the goal's currency) over the months
- * of history: from the month of the first expense in the window to the previous month, at most 6 («за 6 міс.»).
+ * of history: from the month of the first expense in the window to the window's last month, at most 6 («за 6 міс.»);
+ * `end` is a day of the month after the window.
  * Rounded half to even to the currency's minor units (owner decision 2026-11-16: half-to-even for calculation).
  * Null without a single expense in the window: there is nothing to average.
  */
 export function averageMonthlyExpenses(
   total: Money,
   firstExpenseDate: string | null,
-  today: string,
+  end: string,
 ): { readonly average: Money | null; readonly months: number } {
   // No net spending (refunds cover the window's outflows): nothing to average — the target is then typed (#592).
   if (firstExpenseDate === null || total.isZero() || total.isNegative()) return { average: null, months: 0 };
   const months = Math.min(
     CUSHION_HISTORY_MONTHS,
-    Math.max(1, monthIndex(today) - monthIndex(firstExpenseDate)),
+    Math.max(1, monthIndex(end) - monthIndex(firstExpenseDate)),
   );
   const minor = currencyInfo(total.currency).minorUnits;
   return {

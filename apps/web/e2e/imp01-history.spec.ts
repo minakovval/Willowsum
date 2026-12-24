@@ -89,7 +89,7 @@ test("IMP-01@poc FR 9: the history of imports shows a batch's record with long n
     await expect(table).toContainText("Розбіжність, залишок без змін");
     await expect(table).toContainText("Імпорт скасовано");
     // The expandable row opens from the keyboard (Enter, then Space closes it) and shows the extra fields.
-    const toggle = table.getByRole("button", { name: /^Подробиці партії від / }).first();
+    const toggle = table.getByRole("button", { name: /^Подробиці імпорту від / }).first();
     await toggle.focus();
     await p.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");

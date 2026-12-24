@@ -4,7 +4,7 @@
 import type { GlyphNode } from "./registry.ts";
 
 /** Every role with an SVG file, sorted. */
-export const SVG_ROLES = ["accounts","afford","art","assets","assistant","bag","bars","boat","budget","calendar","camera","card","cash","chart-stacked","chart-view","chart-waterfall","check","chevron-down","chevron-left","chevron-right","chevron-up","chevrons-up-down","close","collapse","collectable","columns","company","crypto","debts","documents","download","edit","expand","external","eye","eye-off","filter","goals","grid","home","household","image","info","insurance","insurance-health","insurance-home","insurance-life","insurance-travel","insurance-vehicle","integrations","investment-private","investment-public","investments","laptop","list","locations","lock","map","metals","minus","money","more","mortgage","note","notifications","options","other","pension","pie","plane","planning","plans","play","plus","property","recurring","reports","search","settings","share","shield","sign-out","sort","star","table","tag","target","transactions","trash","trend","upload","vault","vehicle","warning","watch","wine","wishlist"] as const;
+export const SVG_ROLES = ["accounts","afford","art","assets","assistant","bag","bars","boat","budget","calendar","camera","card","cash","chart-stacked","chart-view","chart-waterfall","check","chevron-down","chevron-left","chevron-right","chevron-up","chevrons-up-down","close","collapse","collectable","columns","company","crypto","debts","documents","download","edit","expand","external","eye","eye-off","filter","globe","goals","grid","home","household","image","info","insurance","insurance-health","insurance-home","insurance-life","insurance-travel","insurance-vehicle","integrations","investment-private","investment-public","investments","key","laptop","list","locations","lock","map","metals","minus","money","more","mortgage","note","notifications","options","other","pension","person","pie","plane","planning","plans","play","plus","property","receipt","recurring","reports","search","settings","share","shield","sign-out","sort","star","table","tag","target","transactions","trash","trend","upload","vault","vehicle","wallet","warning","watch","wine","wishlist"] as const;
 
 export type SvgRole = (typeof SVG_ROLES)[number];
 
@@ -47,6 +47,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "eye": [["path",{"d":"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
   "eye-off": [["path",{"d":"M3 3l18 18"}],["path",{"d":"M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.1 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"}],["path",{"d":"M9.9 9.9a3 3 0 0 0 4.2 4.2"}]],
   "filter": [["path",{"d":"M4 5h16l-6 8v5l-4 2v-7Z"}]],
+  "globe": [["circle",{"cx":"12","cy":"12","r":"9"}],["path",{"d":"M3 12h18"}],["path",{"d":"M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9Z"}]],
   "goals": [["path",{"d":"M5 21V4"}],["path",{"d":"M5 4h12l-2 4 2 4H5"}]],
   "grid": [["rect",{"x":"3","y":"3","width":"7","height":"7","rx":"2"}],["rect",{"x":"14","y":"3","width":"7","height":"7","rx":"2"}],["rect",{"x":"3","y":"14","width":"7","height":"7","rx":"2"}],["rect",{"x":"14","y":"14","width":"7","height":"7","rx":"2"}]],
   "home": [["path",{"d":"M3 10.5 12 3l9 7.5"}],["path",{"d":"M5.5 9v12h13V9"}]],
@@ -63,6 +64,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "investment-private": [["path",{"d":"M3 3v18h18"}],["path",{"d":"m7 15 4-4 3 3 5-6"}],["rect",{"x":"14","y":"17.5","width":"8","height":"4.5","rx":"1","data-part":"badge"}],["path",{"d":"M16 17.5V16a2 2 0 0 1 4 0v1.5","data-part":"badge"}]],
   "investment-public": [["path",{"d":"M3 3v18h18"}],["path",{"d":"m7 15 4-4 3 3 5-6"}],["circle",{"cx":"18","cy":"18","r":"4","data-part":"badge"}],["path",{"d":"M14 18h8","data-part":"badge"}],["path",{"d":"M18 14c1.2 1.2 1.7 2.5 1.7 4s-.5 2.8-1.7 4c-1.2-1.2-1.7-2.5-1.7-4s.5-2.8 1.7-4Z","data-part":"badge"}]],
   "investments": [["path",{"d":"M3 3v18h18"}],["path",{"d":"m7 15 4-4 3 3 5-6"}]],
+  "key": [["circle",{"cx":"8","cy":"15","r":"4"}],["path",{"d":"M11 12l9-9M17 6l3 3"}]],
   "laptop": [["rect",{"x":"4.5","y":"5","width":"15","height":"10","rx":"1.5"}],["path",{"d":"M2.5 19h19"}]],
   "list": [["path",{"d":"M8 6h13M8 12h13M8 18h13"}],["path",{"d":"M3.5 6h.01M3.5 12h.01M3.5 18h.01"}]],
   "locations": [["path",{"d":"M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21Z"}],["circle",{"cx":"12","cy":"9.5","r":"2.5"}]],
@@ -78,6 +80,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "options": [["path",{"d":"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"}],["circle",{"cx":"16","cy":"6","r":"2"}],["circle",{"cx":"10","cy":"12","r":"2"}],["circle",{"cx":"18","cy":"18","r":"2"}]],
   "other": [["path",{"d":"M12 3 16.5 10h-9Z"}],["rect",{"x":"3","y":"14","width":"7","height":"7","rx":"2"}],["circle",{"cx":"17.5","cy":"17.5","r":"3.5"}]],
   "pension": [["path",{"d":"M7 3h10M7 21h10M8 3v3l4 6-4 6v3M16 3v3l-4 6 4 6v3"}]],
+  "person": [["circle",{"cx":"12","cy":"8","r":"3.5"}],["path",{"d":"M5.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"}]],
   "pie": [["path",{"d":"M12 3v9h9a9 9 0 1 1-9-9Z"}],["path",{"d":"M15 3.5A9 9 0 0 1 20.5 9H15Z"}]],
   "plane": [["path",{"d":"M21 15.5 13.5 11V5.5a1.5 1.5 0 0 0-3 0V11L3 15.5V17l7.5-2.5v4L8.5 20v1l3.5-1 3.5 1v-1l-2-1.5v-4L21 17Z"}]],
   "planning": [["rect",{"x":"3.5","y":"5","width":"17","height":"15","rx":"2"}],["path",{"d":"M3.5 10h17M8 3v4M16 3v4"}],["path",{"d":"m9 15 2 2 4-4"}]],
@@ -85,6 +88,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "play": [["path",{"d":"M7 4.5v15l12-7.5Z"}]],
   "plus": [["path",{"d":"M12 5v14M5 12h14"}]],
   "property": [["path",{"d":"M2.5 11.5 12 3.5l9.5 8"}],["path",{"d":"M16.5 7.2V4.5h2.5v4.8"}],["path",{"d":"M5 9.6V20.5h14V9.6"}],["path",{"d":"M10 20.5v-6h4v6"}]],
+  "receipt": [["path",{"d":"M6 3h12v18l-3-2-3 2-3-2-3 2Z"}],["path",{"d":"M9 8h6M9 12h6"}]],
   "recurring": [["path",{"d":"M17 2l3 3-3 3"}],["path",{"d":"M4 11V9a4 4 0 0 1 4-4h12"}],["path",{"d":"m7 22-3-3 3-3"}],["path",{"d":"M20 13v2a4 4 0 0 1-4 4H4"}]],
   "reports": [["path",{"d":"M6 3h8l5 5v13H6Z"}],["path",{"d":"M14 3v5h5"}],["path",{"d":"M9.5 17v-3M12.5 17v-5M15.5 17v-2"}]],
   "search": [["circle",{"cx":"11","cy":"11","r":"7"}],["path",{"d":"m20 20-3.5-3.5"}]],
@@ -103,6 +107,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "upload": [["path",{"d":"M12 16V4M7 9l5-5 5 5"}],["path",{"d":"M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"}]],
   "vault": [["rect",{"x":"3","y":"4","width":"18","height":"15","rx":"2"}],["circle",{"cx":"12","cy":"11.5","r":"3.5"}],["path",{"d":"M12 8v1M7 19v2M17 19v2"}]],
   "vehicle": [["path",{"d":"M3 16.5v-3.2c0-.6.4-1.1 1-1.3l2.6-.8 2.2-3.2c.4-.6 1-.9 1.7-.9h4.4c.6 0 1.2.3 1.6.8l2.6 3.3 1.4.4c.6.2 1 .7 1 1.3v3.6h-1.8"}],["path",{"d":"M5.2 16.5H3M15.2 16.5H8.8"}],["circle",{"cx":"7","cy":"16.5","r":"1.9"}],["circle",{"cx":"17","cy":"16.5","r":"1.9"}],["path",{"d":"M6.6 11.8h12.2M12 8.1v3.7"}]],
+  "wallet": [["path",{"d":"M3 7a2 2 0 0 1 2-2h13v4"}],["rect",{"x":"3","y":"7","width":"18","height":"13","rx":"2"}],["path",{"d":"M16 13.5h.01"}]],
   "warning": [["path",{"d":"M12 3 2 20h20Z"}],["path",{"d":"M12 10v4"}],["path",{"d":"M12 17h.01"}]],
   "watch": [["circle",{"cx":"12","cy":"12","r":"5.5"}],["path",{"d":"M12 9.8V12l1.5 1.5"}],["path",{"d":"M9 6.8 9.5 3h5l.5 3.8M9 17.2l.5 3.8h5l.5-3.8"}]],
   "wine": [["path",{"d":"M8 3h8l-.5 5a3.5 3.5 0 0 1-7 0Z"}],["path",{"d":"M12 11.5V20M8.5 20h7"}]],
