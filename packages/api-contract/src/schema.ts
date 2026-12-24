@@ -23477,10 +23477,10 @@ export interface operations {
                             fileId: string;
                             /** @description The rows that cannot be written, left out by their own decision */
                             leftOut: number[];
-                            /** @description The rows in the state «помилка» */
+                            /** @description The rows that cannot be written */
                             rows: number[];
                         }[];
-                        /** @description The rows in the state «помилка» in the whole batch */
+                        /** @description The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading */
                         rowCount: number;
                     };
                 };

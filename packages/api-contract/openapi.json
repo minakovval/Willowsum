@@ -52104,7 +52104,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The rows in the state «помилка» in the whole batch"
+                      "description": "The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading"
                     },
                     "files": {
                       "type": "array",
@@ -52123,7 +52123,7 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
-                            "description": "The rows in the state «помилка»"
+                            "description": "The rows that cannot be written"
                           },
                           "leftOut": {
                             "type": "array",

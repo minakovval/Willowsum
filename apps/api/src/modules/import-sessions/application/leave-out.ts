@@ -5,12 +5,12 @@ import { lentCurrency, movementOf } from "./apply.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
-import { currenciesMade, refusedRows, reviewRows } from "./review-rows.ts";
+import { currenciesMade, rowIssues } from "./review-rows.ts";
 import { dispositionsOf, readiness, slotOf, type DecisionInput } from "./review.ts";
 
 /**
- * IMP-01@PoC FR 11: «виключити всі рядки з помилкою» in one action. Read only, over the whole batch: which rows are in
- * the state «помилка» (the review's own rule), which were left out although they cannot be written (to bring them back),
+ * IMP-01@PoC FR 11: «виключити всі рядки з помилкою» in one action. Read only, over the whole batch: which rows cannot
+ * be written (`rowIssues`, the apply's rule, also a row that still waits for a sign or a reading), which were left out although they cannot be written (to bring them back),
  * and what leaving them out takes from each account. The exclusion itself is the existing row decision.
  */
 
@@ -80,13 +80,14 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
     // IMP-08@main-flows FR 7: the rows in their accounts' currencies, as the review and the apply read them.
     const events = eventsInAccountCurrency(sealed.events.events, stored, decisions, sealed.analysis);
     const review = reviewUnderChoice(stored, decisions);
-    const inError = new Set(
-      reviewRows(events, sealed.analysis, review, decisions, plan, madeIn)
-        .filter((r) => r.state === "error")
-        .map((r) => r.row),
-    );
+    const inError = new Set(rowIssues(events, review, plan, madeIn, decisions).map((i) => i.row));
     const own = dispositionsOf(review, decisions).own;
-    const leftOut = refusedRows(events, review, { ...plan, excluded: [] }, madeIn)
+    const lent = (accountId: string | null) =>
+      reviewUnderChoice(
+        { ...stored, accountCurrency: madeIn.get(accountId ?? "") ?? stored.accountCurrency },
+        decisions,
+      ).accountCurrency;
+    const leftOut = rowIssues(events, review, { ...plan, excluded: [] }, madeIn, decisions)
       .map((i) => i.row)
       .filter((row) => own(row) === "exclude");
     files.push({ fileId: id, rows: [...inError], leftOut });
@@ -124,10 +125,7 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
       } catch {
         // An amount that does not read is unknown, never zero.
       }
-      const currency =
-        leg?.currency ??
-        e.currency ??
-        lentCurrency(e, madeIn.get(tally.accountId ?? "") ?? review.accountCurrency);
+      const currency = leg?.currency ?? e.currency ?? lentCurrency(e, lent(tally.accountId));
       if (amount === null) tally.unknownAmountRows += 1;
       else if (currency === null || !isCurrencyCode(currency)) tally.unknownCurrencyRows += 1;
       else {

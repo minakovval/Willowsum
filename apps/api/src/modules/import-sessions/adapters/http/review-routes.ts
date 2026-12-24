@@ -608,11 +608,14 @@ export const previewImportAccountCurrencyRoute = defineRoute({
 });
 
 const leaveOutSchema = z.object({
-  rowCount: z.number().int().meta({ description: "The rows in the state «помилка» in the whole batch" }),
+  rowCount: z.number().int().meta({
+    description:
+      "The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading",
+  }),
   files: z.array(
     z.object({
       fileId: z.uuid(),
-      rows: z.array(z.number().int()).meta({ description: "The rows in the state «помилка»" }),
+      rows: z.array(z.number().int()).meta({ description: "The rows that cannot be written" }),
       leftOut: z
         .array(z.number().int())
         .meta({ description: "The rows that cannot be written, left out by their own decision" }),
