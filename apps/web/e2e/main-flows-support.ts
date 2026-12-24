@@ -33,6 +33,28 @@ export async function toAccountsStep(page: Page): Promise<void> {
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
 }
 
+/**
+ * IMP-08@main-flows FR 7: a file that names no currency asks for the currency of each account; the person says `code`,
+ * one currency, in `count` rows, and each row then shows it as «Вказали ви».
+ */
+export async function chooseCurrencies(page: Page, count: number, code = "UAH"): Promise<void> {
+  const unknown = page.getByRole("button", { name: /^Вказати валюту рахунку/ });
+  await expect(unknown).toHaveCount(count);
+  for (let left = count; left > 0; left--) {
+    await unknown.first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /В одній валюті/ }).click();
+    await dialog.getByRole("button", { name: /^Валюта рахунку/ }).click();
+    await page.getByRole("option", { name: new RegExp(`· ${code} ·`) }).click();
+    const reread = dialog.getByRole("button", { name: "Перечитати файл з цим вибором" });
+    await expect(reread).toBeEnabled({ timeout: 25_000 });
+    await reread.click();
+    await expect(dialog).toBeHidden({ timeout: 25_000 });
+    await expect(unknown).toHaveCount(left - 1);
+  }
+  await expect(page.getByText("Вказали ви")).toHaveCount(count);
+}
+
 /** Every row of «Рахунки» gets «Створити рахунок»; `count` rows are expected; goes on to «Перевірка». */
 export async function createAccounts(page: Page, count: number): Promise<void> {
   const decisions = page.getByRole("combobox", { name: /Що зробити з рахунком/ });
