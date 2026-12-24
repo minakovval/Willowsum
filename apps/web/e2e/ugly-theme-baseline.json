@@ -84,7 +84,6 @@
     "main.gallery > section.gallery-section > div.ws-card|padding-*",
     "main.gallery > section.gallery-section > dl.gallery-amounts|column-gap",
     "main.gallery > section.gallery-section > dl.gallery-amounts|row-gap",
-    "p.ws-text-body > span.ws-amount-fit.ws-text-amount-s > span.ws-visually-hidden|margin-*",
     "section.gallery-section > div.gallery-banner > div.gallery-banner__dialog.ws-card|padding-*",
     "section.gallery-section > div.gallery-header-chip > div.gallery-header-chip__narrow.ws-card|padding-*",
     "section.gallery-section > div.gallery-header-chip > div.ws-card|padding-*",

@@ -20,6 +20,7 @@ import {
   type FileAccountKey,
 } from "./accountCurrencyApi.ts";
 import {
+  codeName,
   complete,
   currencyUnknown,
   decisionsOf,
@@ -35,6 +36,7 @@ import {
   savedChoice,
   shownRows,
   sortRows,
+  stemOf,
   type Choice,
   type Facts,
 } from "./accountsModel.ts";
@@ -102,6 +104,8 @@ interface Naming {
   readonly banks: ReadonlyMap<string, string>;
   readonly details: ReadonlyMap<string, FileDetail>;
   several(files: number): string;
+  /** The name of an account of a file whose own name is only a code. */
+  neutral(currency: string | null): string;
 }
 
 interface FileDetail {
@@ -110,11 +114,9 @@ interface FileDetail {
   readonly period: FileInfo["period"];
 }
 
-const stemOf = (fileName: string): string => fileName.replace(/\.[^.]+$/, "").trim();
-
 /** The rows as shown: by the number of transactions, the file's one unnamed account named from the file. */
 const arranged = (rows: readonly AccountRow[], naming: Naming) =>
-  sortRows(namedFromFile(rows, naming.files, naming.banks, naming.several));
+  sortRows(namedFromFile(rows, naming.files, naming.banks, naming.several, naming.neutral));
 
 /** The row of every file account, by «file|key», for a saved «Додати до іншого…». */
 const idsOf = (rows: readonly AccountRow[]): ReadonlyMap<string, string> =>
@@ -133,6 +135,12 @@ export function useAccountsStep(batchId: string) {
   // A name goes to the server as typed text: without the no-break spaces the screen's texts carry.
   several.current = (count) =>
     t(`importAccounts.joined.name.${pluralForm(locale, count)}` as MessageKey, { count }).replace(
+      /\u00a0/g,
+      " ",
+    );
+  const neutral = useRef<(currency: string | null) => string>(() => "");
+  neutral.current = (currency) =>
+    (currency ? t("importAccounts.name.currency", { currency }) : t("importAccounts.name.file")).replace(
       /\u00a0/g,
       " ",
     );
@@ -174,6 +182,7 @@ export function useAccountsStep(batchId: string) {
     banks: new Map(),
     details: new Map(),
     several: () => "",
+    neutral: () => "",
   });
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
   const before = useRef(new Map<string, Choice>());
@@ -358,7 +367,13 @@ export function useAccountsStep(batchId: string) {
         });
       }
       const names = new Map(b.data.fileList.map((f) => [f.id, f.fileName]));
-      naming.current = { files: names, banks, details, several: (n) => several.current(n) };
+      naming.current = {
+        files: names,
+        banks,
+        details,
+        several: (n) => several.current(n),
+        neutral: (c) => neutral.current(c),
+      };
       setFiles(
         new Map([...names].map(([id, name]) => [id, { name, period: details.get(id)?.period ?? null }])),
       );
@@ -587,10 +602,12 @@ export function useAccountsStep(batchId: string) {
       const own = row.parts.map(({ fileId }) => {
         const detail = details.get(fileId);
         const stem = stemOf(names.get(fileId) ?? "");
+        const currency = detail?.currency ?? row.currency;
+        const fromFile = stem && (codeName(stem) ? neutral.current(currency) : stem);
         return {
           fileId,
-          name: detail?.mask ?? banks.get(fileId) ?? (stem || several.current(1)),
-          currency: detail?.currency ?? row.currency ?? fallbackRef.current,
+          name: detail?.mask ?? banks.get(fileId) ?? (fromFile || several.current(1)),
+          currency: currency ?? fallbackRef.current,
         };
       });
       const chosen = current.current.get(id);
