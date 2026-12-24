@@ -731,11 +731,13 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
   const amountRows = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
   const disposition = (row: number): Disposition => {
     const own = rowOwn(row);
-    if (own) return own;
+    if (own && own !== "include") return own;
     const groups = [
       ...(unconfirmed.has(row) || cardFlip ? [group("review")] : []),
       ...(amountRows.has(row) ? [group("clarify")] : []),
     ].filter((g): g is GroupAction => g !== null);
+    // «Повернути» takes back the exclusion only: a sign flipped for the group stays flipped on the row.
+    if (own === "include") return groups.includes("flip-sign") ? "flip-sign" : own;
     return groups.includes("exclude")
       ? "exclude"
       : groups.includes("flip-sign")
