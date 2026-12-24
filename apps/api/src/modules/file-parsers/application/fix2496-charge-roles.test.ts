@@ -39,12 +39,26 @@ describe("IMP-05@PoC AC 9: the purchase's currency column named as such beside t
   });
 });
 
+describe("IMP-05@PoC AC 9: the purchase's currency column taken away beside the chosen purchase", () => {
+  for (const header of [
+    "Original amount,Operation currency,Amount,Account currency",
+    "Original amount,Currency,Amount,Account currency",
+    "Original amount,Original currency,Amount,Currency",
+  ])
+    it(`IMP-05@PoC AC 9: «${header}»: the currency is asked, not the charge's lent`, () => {
+      const columns = [
+        { column: 3, role: "amount" },
+        { column: 4, role: "ignore" },
+      ];
+      expect(read(header, "-8.34,CAD,-6.16,USD", columns)).toEqual(Array(20).fill(["-8.34", null]));
+    });
+});
+
 describe("IMP-05@PoC AC 9: a name of the charge itself keeps the pair beside words", () => {
   for (const name of ["Amount", "Billing amount", "Amount (USD)", "Sum", "Kwota w walucie karty"])
     it(`IMP-05@PoC AC 9: «${name}» with words in every row is not replaced by the purchase`, () => {
       expect(read(`Original amount,Original currency,${name},Currency`, "-8.34,CAD,pending,USD")).toEqual(
-        // A card's name for the charge leaves the bare «Currency» in question: it is asked, never the purchase's.
-        Array(20).fill([null, name === "Billing amount" ? null : "USD"]),
+        Array(20).fill([null, "USD"]),
       );
     });
 });

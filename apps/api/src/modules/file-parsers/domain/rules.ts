@@ -446,13 +446,17 @@ export function applyRules(
   const bought = given.some((r) => r.role === "amount" && roleOf(r.column) === "original-amount");
   const code = analysis.columns.find((c) => c.role.chosen.value === "original-currency")?.column;
   const named =
-    given.some((r) => r.role === "currency" || (r.column === code && r.role !== "original-currency")) ||
-    ["column", "fixed", "row"].includes(cr?.mode ?? "");
+    given.some((r) => r.role === "currency") || ["column", "fixed", "row"].includes(cr?.mode ?? "");
   if (bought && code !== undefined && !named) {
     const charge = roleColumn("currency");
     if (charge > 0) setRole(charge, "ignore", "columns");
-    setRole(code, "currency", "columns");
-    currency = { mode: "column", code: null, evidence: [{ code: "currency-column", column: code }] };
+    // The person took the purchase's currency column away («ignore»): the currency is asked, not the charge's lent.
+    if (given.some((r) => r.column === code && r.role !== "original-currency"))
+      currency = { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };
+    else {
+      setRole(code, "currency", "columns");
+      currency = { mode: "column", code: null, evidence: [{ code: "currency-column", column: code }] };
+    }
   }
   if (cr?.mode === "column" && cr.column) {
     if (cr.column > width) warnings.push({ code: "column-out-of-range", path: "currency.column" });
