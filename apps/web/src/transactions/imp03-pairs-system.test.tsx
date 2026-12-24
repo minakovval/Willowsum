@@ -189,13 +189,13 @@ describe("IMP-03@poc FR 30: the confidence word is the server's", () => {
     expect(await card(score, c)).toContain(label);
   });
 
-  it("IMP-03@poc FR 30, FR 31: a list card shows the word alone, before and after the choice", async () => {
+  it("IMP-03@poc FR 30, FR 31: a list card shows the word alone, also after another choice", async () => {
     const purchases = REFUND_LIST.purchases.map((p) => ({ ...p, score: 70 }));
     page([{ ...REFUND_LIST, score: 70, purchases }], []);
     const c = await screen.findByRole("article");
     expect(plain(c.textContent)).toContain("Середня упевненість");
     expect(plain(c.textContent)).not.toContain("Середня упевненість · ");
-    fireEvent.click(within(c).getAllByRole("radio")[0]!);
+    fireEvent.click(within(c).getAllByRole("radio")[1]!);
     expect(plain(c.textContent)).not.toContain("Середня упевненість · ");
   });
 });
@@ -232,21 +232,31 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
   const refundCard = async () => screen.findByRole("article", { name: /Повернення/ });
   const confirm = (c: HTMLElement) => within(c).getByRole("button", { name: "Підтвердити" });
 
-  it("IMP-03@poc AC35 FR 31: one card lists the purchases, none chosen, «Підтвердити» inactive", async () => {
+  const LIKELY = "Найімовірніша";
+  const radiosOf = (c: HTMLElement) => within(c).getAllByRole("radio") as HTMLInputElement[];
+  const checked = (c: HTMLElement) => radiosOf(c).map((r) => r.checked);
+  const sentBy = async (api: ReturnType<typeof page>) => {
+    await waitFor(() => expect(api.calls.some((r) => r.method === "POST")).toBe(true));
+    return api.calls.find((r) => r.method === "POST")!.body;
+  };
+
+  it("IMP-03@poc AC35 FR 31: one card lists the purchases, the first chosen and marked, «Підтвердити» sends it", async () => {
     const api = page([REFUND_LIST], [], { "POST /v1/refund-pairs": ok({}) });
     const c = await refundCard();
     expect(screen.getAllByRole("article")).toHaveLength(1);
-    const group = within(c).getByRole("group", { name: /Покупка/ });
-    const radios = within(group).getAllByRole("radio");
-    expect(radios).toHaveLength(2);
-    expect(radios.some((r) => (r as HTMLInputElement).checked)).toBe(false);
-    expect(confirm(c).getAttribute("aria-disabled")).toBe("true");
+    expect(within(c).getByRole("group", { name: /Покупка/ })).toBeTruthy();
+    expect(radiosOf(c)).toHaveLength(2);
+    expect(checked(c)).toEqual([true, false]);
+    // The mark is part of the radio's accessible name, on the first purchase alone.
+    expect(within(c).getByRole("radio", { name: new RegExp(LIKELY) })).toBe(radiosOf(c)[0]);
+    expect(within(c).getAllByText(LIKELY)).toHaveLength(1);
+    expect(confirm(c).getAttribute("aria-disabled")).not.toBe("true");
     expect(within(c).getAllByRole("link", { name: /^Відкрити операцію/ })).toHaveLength(3);
+    // «Чому ці операції» says the chosen purchase's own evidence.
+    expect(within(c).getByText("однакова сума")).toBeTruthy();
     fireEvent.click(confirm(c));
-    expect(api.calls.some((r) => r.method === "POST")).toBe(false);
-    // Only what holds for every purchase is said before the choice.
-    expect(within(c).getByText("той самий продавець")).toBeTruthy();
-    expect(within(c).queryByText("однакова сума")).toBeNull();
+    // The suggested one is the list's first, whatever `outflow` the proposal names.
+    expect(await sentBy(api)).toMatchObject({ purchaseId: EARLY, refundId: REFUND });
   });
 
   it("IMP-03@poc FR 31: the refund stands first, then the list of purchases", async () => {
@@ -257,16 +267,39 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
     expect(amount.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("IMP-03@poc AC35 FR 31: the chosen purchase is the one confirmed, with its evidence shown", async () => {
+  it("IMP-03@poc AC35 FR 31: another purchase chosen is the one confirmed, with its evidence; the mark stays", async () => {
     const api = page([REFUND_LIST], [], { "POST /v1/refund-pairs": ok({}) });
     const c = await refundCard();
-    fireEvent.click(within(c).getAllByRole("radio")[0]!);
-    expect(within(c).getByText("однакова сума")).toBeTruthy();
-    expect(confirm(c).getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(radiosOf(c)[1]!);
+    expect(checked(c)).toEqual([false, true]);
+    expect(within(c).queryByText("однакова сума")).toBeNull();
+    expect(within(c).getByRole("radio", { name: new RegExp(LIKELY) })).toBe(radiosOf(c)[0]);
     fireEvent.click(confirm(c));
-    await waitFor(() => expect(api.calls.some((r) => r.method === "POST")).toBe(true));
-    const sent = api.calls.find((r) => r.method === "POST")!;
-    expect(sent.body).toMatchObject({ purchaseId: EARLY, refundId: REFUND });
+    expect(await sentBy(api)).toMatchObject({ purchaseId: LATE, refundId: REFUND });
+  });
+
+  it("IMP-03@poc FR 31: a chosen purchase that left the list after a re-read gives way to the suggested one", async () => {
+    const third = option("0d000000-0000-4000-8000-0000000000f3", "2026-10-01", ["same-merchant"]);
+    const [early, late] = REFUND_LIST.purchases;
+    let reads = 0;
+    const api = page([REFUND_LIST], [], {
+      "GET /v1/transfer-proposals": () =>
+        ok({
+          count: 1,
+          items: [{ ...REFUND_LIST, purchases: reads++ ? [early, third] : [early, late] }],
+          more: false,
+        }),
+      "POST /v1/transfer-proposals/search": ok({ count: 1, more: false, flagged: 0 }),
+      "POST /v1/refund-pairs": ok({}),
+    });
+    const c = await refundCard();
+    fireEvent.click(radiosOf(c)[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Шукати пари знову" }));
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+    await waitFor(() => expect(checked(c)).toEqual([true, false]));
+    fireEvent.click(confirm(c));
+    await waitFor(() => expect(api.calls.some((r) => r.path === "/v1/refund-pairs")).toBe(true));
+    expect(api.calls.find((r) => r.path === "/v1/refund-pairs")!.body).toMatchObject({ purchaseId: EARLY });
   });
 
   it("IMP-03@poc AC60 FR 31: «Не пара» rejects the refund with every purchase of the list", async () => {

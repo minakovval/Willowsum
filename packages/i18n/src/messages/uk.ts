@@ -5000,7 +5000,7 @@ export const uk = {
   "pairs.rescan.joined": "Пар поєднано системою: {count}",
   "pairs.confirmed.bySystem": "Поєднала система",
   "pairs.choice.legend": "Покупка: оберіть одну",
-  "pairs.choice.first": "Спочатку оберіть покупку",
+  "pairs.choice.likely": "Найімовірніша",
   "pairs.kind.transfer": "Переказ",
   "pairs.kind.exchange": "Обмін валют",
   "pairs.kind.refund": "Повернення",

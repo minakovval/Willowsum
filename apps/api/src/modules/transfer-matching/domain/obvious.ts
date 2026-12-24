@@ -62,7 +62,7 @@ export function isObviousPair(kind: ObviousKind, outflow: ObviousSide, inflow: O
 /**
  * FR 26, FR 27: of the `eligible` proposals (scored from the threshold) the ones to join. `links` — every candidate pair
  * of every kind, the proposals among them, whatever its score, rejected ones too: each side of a joined pair is in exactly
- * one. The caller guarantees that an eligible pair is itself in `links`; only the sides' counts are checked. `truncated` — a read of some kind hit its cap, so no uniqueness is proven. `blocked` — rejected or unpaired by a
+ * one. For a refund pair a `partialRefund` link (a refund candidate of unequal amounts) does not count. The caller guarantees that an eligible pair is itself in `links`; only the sides' counts are checked. `truncated` — a read of some kind hit its cap, so no uniqueness is proven. `blocked` — rejected or unpaired by a
  * person, a category set by hand, or «Це не переказ».
  */
 export function obviousPairs<
@@ -74,20 +74,30 @@ export function obviousPairs<
   },
 >(input: {
   readonly eligible: readonly P[];
-  readonly links: readonly { readonly firstId: string; readonly secondId: string }[];
+  readonly links: readonly {
+    readonly firstId: string;
+    readonly secondId: string;
+    readonly partialRefund?: boolean;
+  }[];
   readonly truncated: boolean;
 }): readonly P[] {
   if (input.truncated) return [];
-  const uses = new Map<string, number>();
-  for (const l of input.links)
-    for (const id of [l.firstId, l.secondId]) uses.set(id, (uses.get(id) ?? 0) + 1);
-  return input.eligible.filter(
-    (p) =>
+  const count = (links: typeof input.links) => {
+    const uses = new Map<string, number>();
+    for (const l of links) for (const id of [l.firstId, l.secondId]) uses.set(id, (uses.get(id) ?? 0) + 1);
+    return uses;
+  };
+  const all = count(input.links);
+  const forRefund = count(input.links.filter((l) => !l.partialRefund));
+  return input.eligible.filter((p) => {
+    const uses = p.kind === "refund" ? forRefund : all;
+    return (
       !p.blocked &&
       uses.get(p.outflow.transactionId) === 1 &&
       uses.get(p.inflow.transactionId) === 1 &&
-      isObviousPair(p.kind, p.outflow, p.inflow),
-  );
+      isObviousPair(p.kind, p.outflow, p.inflow)
+    );
+  });
 }
 
 /** FR 30: a partial (unequal amounts in one currency) or ambiguous pair is at most «середня»; the score stays. */
