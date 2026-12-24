@@ -208,11 +208,11 @@ export function parseHistory(
     decimal,
     new Set(dates.flatMap((v) => v.columns)),
   ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
-  // The charge is the engine's choice where the sum and the currency read would be of two sides (owner, 2026-12-22);
-  // a purchase read beside its own currency stays.
-  const readCode = userRole(given, "currency") ?? historyCode;
-  const oneSide = readCode !== undefined && readCode === purchaseCode;
-  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !oneSide)
+  // FR 28: of a pair the engine's choice is the charge, also where the history reads the purchase's currency; only a
+  // currency column the person named as the purchase's keeps the purchase's sum.
+  const namedCode = userRole(given, "currency");
+  const purchaseNamed = namedCode !== null && namedCode === purchaseCode;
+  if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseNamed)
     amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
   const amountChoice =
@@ -284,8 +284,9 @@ export function parseHistory(
       const flags = r.flags.filter((f) => f !== "date-unreadable");
       next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
     }
-    // FR 28: a currency only from the amount column's header gives way to a matched account's.
+    // FR 28: a currency only from the amount column's header gives way to a matched account's, but not a purchase's.
     if (
+      !bought &&
       fileCode !== null &&
       r.currency === fileCode &&
       amount !== null &&
