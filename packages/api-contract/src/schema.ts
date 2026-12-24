@@ -46810,6 +46810,8 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            /** Format: uuid */
+                            id: string;
                             inflow: {
                                 /** Format: uuid */
                                 accountId: string;
@@ -46876,8 +46878,10 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            unambiguous: boolean;
                         }[];
                         more: boolean;
+                        unambiguousCount: number;
                     };
                 };
             };

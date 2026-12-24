@@ -115952,6 +115952,14 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "unambiguous": {
+                            "type": "boolean"
+                          },
                           "outflow": {
                             "type": "object",
                             "properties": {
@@ -116482,6 +116490,8 @@
                           }
                         },
                         "required": [
+                          "id",
+                          "unambiguous",
                           "outflow",
                           "inflow",
                           "date",
@@ -116507,6 +116517,11 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "unambiguousCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "more": {
                       "type": "boolean"
                     }
@@ -116514,6 +116529,7 @@
                   "required": [
                     "items",
                     "count",
+                    "unambiguousCount",
                     "more"
                   ],
                   "additionalProperties": false

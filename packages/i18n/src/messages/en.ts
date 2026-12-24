@@ -4167,6 +4167,26 @@ export const en: Messages = {
   "importAccounts.merge.placeholder": "Choose a row",
   "importAccounts.mark.creditCard": "credit card",
   "importAccounts.mark.loan": "loan",
+  "importAccounts.name.currency": "{currency} account",
+  "importAccounts.name.file": "Account from a file",
+  "importAccounts.proposal.sure": "This is your account “{name}”: {reasons}.",
+  "importAccounts.proposal.maybe": "This may be your account “{name}”: {reasons}. Please check.",
+  "importAccounts.proposal.check": "{reasons}. Check that this is the right account.",
+  "importAccounts.proposal.choose": "Choose this account",
+  "importAccounts.proposal.choose.label": "Choose this account for {name}",
+  "importAccounts.proposal.reason.earlier-import": "you have imported this table into it before",
+  "importAccounts.proposal.reason.number": "the card or account number matches",
+  "importAccounts.proposal.reason.operations.one":
+    "{matched} of {checked} checked transaction is already in it",
+  "importAccounts.proposal.reason.operations.few":
+    "{matched} of {checked} checked transactions are already in it",
+  "importAccounts.proposal.reason.operations.many":
+    "{matched} of {checked} checked transactions are already in it",
+  "importAccounts.proposal.reason.operations.other":
+    "{matched} of {checked} checked transactions are already in it",
+  "importAccounts.proposal.reason.balance":
+    "its balance on {date} equals the balance at the start of the file",
+  "importAccounts.proposal.reason.only-bank": "it is your only account at this bank",
   "importAccounts.joined.one": "One account",
   "importAccounts.joined.files.one": "{count} file",
   "importAccounts.joined.files.few": "{count} files",
