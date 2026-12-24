@@ -543,7 +543,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       join(dirname(fileURLToPath(import.meta.url)), "transactions.css"),
       "utf8",
     ).replace(/\s+/g, " ");
-    const tail = css.slice(css.indexOf(".review-picker"));
+    const tail = css.slice(css.indexOf(".review-done-icon"));
     expect(tail).toContain("@container (width < 32.5rem) { .review-group-columns { display: none; }");
     // «По одній»: the progress stays.
     act(() => screen.getByRole("radio", { name: "По одній" }).click());

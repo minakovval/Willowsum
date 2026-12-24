@@ -11,7 +11,7 @@ import {
   reviewUnderChoice,
   sameAsAccount,
   decisionAt,
-  targetKey,
+  targetOf,
   type CurrencyChoice,
   type CurrencyReading,
   NOT_READ,
@@ -101,11 +101,18 @@ export async function previewAccountCurrency(
   const reviews = await tx.reviews(batchId);
   const review = reviews.find((r) => r.batchFileId === input.fileId);
   if (!review) throw new BatchNotFoundError();
-  const sealed = (await currencySources(tx, open, batchId, [input.fileId])).get(input.fileId);
+  const decisions = await tx.decisions(batchId);
+  const now = decisionAt(decisions);
+  // FR 21: the files put into this one are the same account, so the choice changes their rows too.
+  const files = reviews.filter(
+    (r) => r === review || targetOf(now, r.batchFileId, OWN_ACCOUNT).fileId === input.fileId,
+  );
+  const ids = files.map((r) => r.batchFileId);
+  const sources = await currencySources(tx, open, batchId, ids);
+  const sealed = sources.get(input.fileId);
   if (!sealed) throw new BatchStateErrorFor(batch.state);
   const chosen = checkDecision(input, new Map(reviews.map((r) => [r.batchFileId, r])), 0);
   if (chosen.kind !== "account-currency") throw new Error("a currency choice expected");
-  const decisions = await tx.decisions(batchId);
   const key = chosen.account;
   const all = decisions.map((d) => d.decision);
   const accountId = existingAccountOf(all, review, key);
@@ -117,41 +124,46 @@ export async function previewAccountCurrency(
     ...decisions.filter((d) => d.slot !== slot),
     { slot, fileId: input.fileId, decision: chosen, decidedBy: "", decidedAt: new Date(0) },
   ];
-  const raw = sealed.events.events;
-  const reading = (under: readonly Decided[]) => ({
-    events: eventsInAccountCurrency(raw, review, under, sealed.analysis),
-    review: reviewUnderChoice(review, under),
-  });
-  const was = reading(decisions);
-  const will = reading(next);
-  const currencyIn = (side: typeof was, i: number): string | null => {
-    const e = side.events[i]!;
-    return e.legs[0]?.currency ?? e.currency ?? lentCurrency(e, side.review.accountCurrency);
-  };
   let rowsChanged = 0;
   let rowsToAsk = 0;
   const examples: CurrencyExample[] = [];
-  const mine: StatementEvent[] = [];
-  const at = decisionAt(next);
-  raw.forEach((e, i) => {
-    if (targetKey(at, input.fileId, accountKeyOf(e)) !== key) return;
-    mine.push(will.events[i]!);
-    const before = currencyIn(was, i);
-    const after = currencyIn(will, i);
-    if (after === null) rowsToAsk += 1;
-    if (before === after) return;
-    rowsChanged += 1;
-    const amount = e.legs[0]?.amount;
-    if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || before === null || !amount || !e.date) return;
-    examples.push({
-      date: e.date,
-      description: described(e.description),
-      before: money(new Decimal(amount).toFixed(), before),
-      after: after === null ? null : money(new Decimal(amount).toFixed(), after),
-      purchase: e.original?.currency ? money(e.original.amount, e.original.currency) : null,
+  const balances: string[] = [];
+  for (const file of files) {
+    const source = sources.get(file.batchFileId);
+    if (!source) continue;
+    const raw = source.events.events;
+    const reading = (under: readonly Decided[]) => ({
+      events: eventsInAccountCurrency(raw, file, under, source.analysis),
+      review: reviewUnderChoice(file, under),
     });
-  });
-  const balance = accountBalanceOf(key, mine).status;
+    const was = reading(decisions);
+    const will = reading(next);
+    const currencyIn = (side: typeof was, i: number): string | null => {
+      const e = side.events[i]!;
+      return e.legs[0]?.currency ?? e.currency ?? lentCurrency(e, side.review.accountCurrency);
+    };
+    const mine: StatementEvent[] = [];
+    raw.forEach((e, i) => {
+      const to = targetOf(now, file.batchFileId, accountKeyOf(e));
+      if (to.fileId !== input.fileId || to.key !== key) return;
+      mine.push(will.events[i]!);
+      const before = currencyIn(was, i);
+      const after = currencyIn(will, i);
+      if (after === null) rowsToAsk += 1;
+      if (before === after) return;
+      rowsChanged += 1;
+      const amount = e.legs[0]?.amount;
+      if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || before === null || !amount || !e.date) return;
+      examples.push({
+        date: e.date,
+        description: described(e.description),
+        before: money(new Decimal(amount).toFixed(), before),
+        after: after === null ? null : money(new Decimal(amount).toFixed(), after),
+        purchase: e.original?.currency ? money(e.original.amount, e.original.currency) : null,
+      });
+    });
+    balances.push(accountBalanceOf(key, mine).status);
+  }
   const earlier = choiceAt(decisions, input.fileId, key);
   return {
     previous: currencyReadingOf(sealed, key, earlier, held ?? null) ?? NOT_READ,
@@ -159,6 +171,10 @@ export async function previewAccountCurrency(
     rowsChanged,
     rowsToAsk,
     examples,
-    balanceCheck: balance === "verified" ? "matches" : balance === "mismatch" ? "differs" : "unknown",
+    balanceCheck: balances.includes("mismatch")
+      ? "differs"
+      : balances.every((b) => b === "verified")
+        ? "matches"
+        : "unknown",
   } as const;
 }

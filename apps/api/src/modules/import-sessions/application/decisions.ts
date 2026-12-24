@@ -30,6 +30,7 @@ import {
   type DecisionInput,
   type FileReview,
   type Readiness,
+  type StoredDecision,
 } from "./review.ts";
 import { existingAccountOf, sameAsAccount, severalOf } from "./account-currency.ts";
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
@@ -141,7 +142,8 @@ export async function recordChecks(
       ? input.account.currency
       : own.action === "create"
         ? (own.currency ?? null)
-        : own.action === "existing"
+        : // «Це мій наявний», or put into another file (FR 21): as `decide` gave the record before.
+          own.action === "existing" || own.intoFile !== undefined
           ? (prior?.accountCurrency ?? null)
           : null;
   const review: FileReview = {
@@ -444,8 +446,15 @@ export async function decide(
     }
     return { slot: slotOf(d), fileId: d.fileId, decision, decidedBy: actorId, decidedAt: at };
   });
+  // IMP-08@main-flows FR 21: the files' own decisions as they stand after this request.
+  const own = inputs.some((d) => d.kind === "file-account" && d.account === OWN_ACCOUNT)
+    ? await ownDecisionsAfter(tx, batchId, reviews, decided)
+    : new Map<string, StoredDecision>();
+  refuseChains(decided, own);
   for (const d of decided) await tx.upsertDecision(batchId, d);
-  for (const review of ownCurrencies(files, decided, currencies, bound)) await tx.upsertReview(review);
+  const changed = new Map(ownCurrencies(files, decided, currencies, bound).map((r) => [r.batchFileId, r]));
+  for (const r of mergedCurrencies(files, own)) changed.set(r.batchFileId, r);
+  for (const review of changed.values()) await tx.upsertReview(review);
   await tx.updateBatch(batchId, batch.state, at);
   const kinds = [...new Set(inputs.map((d) => d.kind))].sort().join(",");
   const h = await enqueue(tx, deps, {
@@ -460,6 +469,79 @@ export async function decide(
   // The answer is this request's decisions as stored (≤ DECISIONS_PER_REQUEST), never the whole batch's.
   const slots = [...new Set(decided.map((d) => d.slot))];
   return { result: await tx.decisions(batchId, { limit: slots.length, slots }), handOffs: [h] };
+}
+
+/** The `own` decision of each file of the batch (by file id), this request's over the stored ones. */
+async function ownDecisionsAfter(
+  tx: Pick<ReviewBatchesTx, "decisions">,
+  batchId: string,
+  reviews: readonly FileReview[],
+  decided: readonly Decided[],
+): Promise<ReadonlyMap<string, StoredDecision>> {
+  const slots = reviews.map((r) => `file-account:${r.batchFileId}:${OWN_ACCOUNT}`);
+  const stored = await tx.decisions(batchId, { limit: slots.length, slots });
+  const out = new Map<string, StoredDecision>();
+  for (const { decision: d } of [...stored, ...decided])
+    if (d.kind === "file-account" && d.account === OWN_ACCOUNT) out.set(d.fileId, d);
+  return out;
+}
+
+const intoFileOf = (d: StoredDecision | undefined): string | undefined =>
+  d?.kind === "file-account" ? d.intoFile : undefined;
+
+/**
+ * IMP-08@main-flows FR 21: the files put into another file are asked again. Only `intoFile` goes: the files' other
+ * decisions and the batch's own stay (`dropDecisions` takes the batch's own with the file's).
+ */
+export async function dropIntoFile(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  fileIds: readonly string[],
+): Promise<void> {
+  if (fileIds.length === 0) return;
+  const now = await tx.decisions(batchId);
+  for (const fileId of fileIds) {
+    await tx.dropDecisions(batchId, fileId);
+    for (const d of now)
+      if ((d.fileId === fileId || d.fileId === null) && intoFileOf(d.decision) === undefined)
+        await tx.upsertDecision(batchId, d);
+  }
+}
+
+/**
+ * IMP-08@main-flows FR 21: «into another file» is one step — the target is not itself put into a file and nothing is put
+ * into this one. A target that is the space's own account is refused too: each file then says «Це мій наявний» itself, so
+ * the rules of that account (a card or a loan read again, the currency, the IBAN) hold for every one of them.
+ */
+function refuseChains(decided: readonly Decided[], own: ReadonlyMap<string, StoredDecision>): void {
+  decided.forEach(({ decision: d }, index) => {
+    const intoFile = intoFileOf(d);
+    // Overwritten by a later decision of the same request: nothing to check.
+    if (intoFile === undefined || d.fileId === null || own.get(d.fileId) !== d) return;
+    const target = own.get(intoFile);
+    const chained =
+      intoFileOf(target) !== undefined || [...own.values()].some((o) => intoFileOf(o) === d.fileId);
+    if (chained || (target?.kind === "file-account" && target.action === "existing"))
+      throw new DecisionRefused("NOT_IN_CHECKS", index);
+  });
+}
+
+/** IMP-08@main-flows FR 21: a file put into another reads its rows without a currency in the currency made for that one. */
+function mergedCurrencies(
+  files: ReadonlyMap<string, FileReview>,
+  own: ReadonlyMap<string, StoredDecision>,
+): FileReview[] {
+  const out: FileReview[] = [];
+  for (const [fileId, d] of own) {
+    const intoFile = intoFileOf(d);
+    const review = files.get(fileId);
+    if (intoFile === undefined || !review || review.accountId !== null) continue;
+    const target = own.get(intoFile);
+    const currency =
+      target?.kind === "file-account" && target.action === "create" ? (target.currency ?? null) : null;
+    if (currency !== review.accountCurrency) out.push({ ...review, accountCurrency: currency });
+  }
+  return out;
 }
 
 /**
@@ -477,7 +559,8 @@ export function ownCurrencies(
 ): FileReview[] {
   const out: FileReview[] = [];
   for (const { decision: d } of decided) {
-    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    // Put into another file (FR 21): `mergedCurrencies` gives its currency.
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.intoFile !== undefined) continue;
     const review = files.get(d.fileId);
     if (!review || (review.accountId !== null && !ownBound.has(review.batchFileId))) continue;
     const currency =

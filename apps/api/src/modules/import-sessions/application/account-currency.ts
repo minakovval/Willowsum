@@ -39,10 +39,18 @@ export const accountKeyOf = (e: Pick<StatementEvent, "account">): string => e.ac
 export const decisionAt = (decisions: readonly Decided[]) =>
   new Map(decisions.map((d) => [d.slot, d.decision]));
 
-/** The account the key's rows go to: «Додати до іншого…» takes the target's decisions. */
-export function targetKey(at: ReturnType<typeof decisionAt>, fileId: string, key: string): string {
+/**
+ * The account the key's rows go to: «Додати до іншого…» takes the target's decisions — another account of the file
+ * (`into`) or the own account of another file of the batch (`intoFile`, FR 21), so one account has one currency.
+ */
+export function targetOf(
+  at: ReturnType<typeof decisionAt>,
+  fileId: string,
+  key: string,
+): { readonly fileId: string; readonly key: string } {
   const d = at.get(`file-account:${fileId}:${key}`);
-  return d?.kind === "file-account" && d.action === "merge" && d.into !== undefined ? d.into : key;
+  if (d?.kind !== "file-account" || d.action !== "merge") return { fileId, key };
+  return d.intoFile === undefined ? { fileId, key: d.into ?? key } : { fileId: d.intoFile, key: OWN_ACCOUNT };
 }
 
 /** The account the key's rows go to is one the space has (its own currency wins over a choice). */
@@ -93,7 +101,9 @@ export function existingAccountOf(
  */
 export function reviewUnderChoice<R extends FileReview>(review: R, decisions: readonly Decided[]): R {
   const at = decisionAt(decisions);
-  const choice = at.get(`account-currency:${review.batchFileId}:${OWN_ACCOUNT}`);
+  const choice = at.get(
+    `account-currency:${targetOf(at, review.batchFileId, OWN_ACCOUNT).fileId}:${OWN_ACCOUNT}`,
+  );
   return choice?.kind !== "account-currency" ||
     review.checks.accounts ||
     goesToExisting(at, review, OWN_ACCOUNT)
@@ -228,16 +238,16 @@ export function eventsInAccountCurrency(
   let column: ReturnType<typeof amountColumnOf> | undefined;
   const [fileId, one] = [review.batchFileId, oneReadingKeys(events)];
   return events.map((e) => {
-    const key = targetKey(at, fileId, accountKeyOf(e));
+    const { fileId: into, key } = targetOf(at, fileId, accountKeyOf(e));
     if (goesToExisting(at, review, key)) return e;
-    const choice = at.get(`account-currency:${fileId}:${key}`);
+    const choice = at.get(`account-currency:${into}:${key}`);
     if (choice?.kind === "account-currency") {
       if (!choice.multiCurrency)
         return inSingle(e, choice.currency!, one.has(accountKeyOf(e)), (column ??= amountColumnOf(analysis)));
       // «У кількох валютах»: each row stays in its own; one without any is never lent the account's.
       return e.currency === null ? asQuestion(e) : e;
     }
-    const made = at.get(`file-account:${fileId}:${key}`);
+    const made = at.get(`file-account:${into}:${key}`);
     const code = made?.kind === "file-account" && made.action === "create" ? made.currency : undefined;
     const lendable =
       review.checks.accounts !== undefined &&

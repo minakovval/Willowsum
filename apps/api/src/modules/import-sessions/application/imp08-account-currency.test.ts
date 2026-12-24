@@ -127,6 +127,30 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
     );
   });
 
+  it("IMP-08@main-flows FR 7, FR 21: a file put into another is read under the target file's choice, not its own", () => {
+    const into = decided({
+      kind: "file-account",
+      fileId: "f",
+      account: "own",
+      action: "merge",
+      intoFile: "g",
+    });
+    const target = (currency: string | null, multiCurrency = false) =>
+      decided({ kind: "account-currency", fileId: "g", account: "own", currency, multiCurrency });
+    const silent = event({ currency: null, legs: [{ amount: "-210.00", currency: null }] });
+    expect(read([silent], [into, choice("EUR"), target("UAH")])).toEqual([inUah]);
+    expect(read([event()], [into, choice("EUR"), target("UAH")])).toEqual([asked]);
+    expect(read([event(), silent], [into, target(null, true)])).toEqual([["EUR", "EUR", "-210.00"], asked]);
+    // Nothing chosen on the target: as read; its own stored choice waits until the files are taken apart.
+    expect(read([event()], [into, choice("UAH")])).toEqual([["EUR", "EUR", "-210.00"]]);
+    expect(reviewUnderChoice(review({ accountCurrency: "EUR" }), [into, target("UAH")]).accountCurrency).toBe(
+      "UAH",
+    );
+    expect(reviewUnderChoice(review({ accountCurrency: "EUR" }), [into, choice("UAH")]).accountCurrency).toBe(
+      "EUR",
+    );
+  });
+
   it("IMP-08@main-flows AC47: an account added to another follows the other's choice", () => {
     const merged = decided({
       kind: "file-account",

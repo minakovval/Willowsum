@@ -422,18 +422,16 @@ export function CategoryChangeDialog({
       ) : categories === "error" ? (
         <p role="alert">{t("txDetail.category.error")}</p>
       ) : (
-        <div className="review-picker">
-          <CategorySelect
-            label={t("newTx.category")}
-            value={chosen ?? ""}
-            onChange={setChosen}
-            merchant={merchant}
-            top={top}
-            groups={groups}
-            onCreate={() => setCreating(true)}
-            placeholder={t("transactionRow.uncategorized")}
-          />
-        </div>
+        <CategorySelect
+          label={t("newTx.category")}
+          value={chosen ?? ""}
+          onChange={setChosen}
+          merchant={merchant}
+          top={top}
+          groups={groups}
+          onCreate={() => setCreating(true)}
+          placeholder={t("transactionRow.uncategorized")}
+        />
       )}
       {rulesOn && merchant ? (
         <div className="txd-oneoff">
