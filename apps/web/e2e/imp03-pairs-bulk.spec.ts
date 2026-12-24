@@ -152,15 +152,29 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
 
     // On a phone the panel's buttons are on the screen as it opens, with no sideways scroll.
     const narrow = await open(390, 844);
+    // Also before the sum has come: the answer waits here until the first look is taken.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await narrow.p.route("**/v1/pair-totals/selection", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const buttonsOnScreen = async () => {
+      await narrow.p.evaluate(() => window.scrollTo(0, 0));
+      for (const name of [/Дії з вибраними/, /^Зняти вибір$/]) {
+        const box = (await narrow.p.getByRole("button", { name }).boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+    };
     await tick(narrow.p, /500,00/);
     await tick(narrow.p, /46,00/);
     await expect(narrow.p.locator(".ws-selection-count")).toHaveText("Вибрано 2");
-    await narrow.p.evaluate(() => window.scrollTo(0, 0));
-    for (const name of [/Дії з вибраними/, /^Зняти вибір$/]) {
-      const box = (await narrow.p.getByRole("button", { name }).boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(390);
-    }
+    await expect(narrow.p.locator(".ws-selection-sum")).toHaveCount(0);
+    await buttonsOnScreen();
+    release();
+    await expect(narrow.p.locator(".ws-selection-sum")).toContainText(/546,00\s€/);
+    await buttonsOnScreen();
     await check(narrow.p);
     await narrow.p.evaluate(() => {
       const bar = document.querySelector(".pairs-selection")!.getBoundingClientRect();
