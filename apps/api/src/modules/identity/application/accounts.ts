@@ -352,6 +352,9 @@ const decoys = new WeakMap<object, Promise<string>>();
  * same for both; NFR-15 FR 1); an address without an account, an unconfirmed account and an account without a space
  * write nothing (owner decision 2026-11-14). Attempts refused before the password is checked (locked, CAPTCHA) are
  * not written: the lock bounds the entries anyone can add to a space's log to 5 a quarter-hour.
+ *
+ * A successful sign-in ends the session this browser already had, of whatever account (ACC-04 FR 3): a late answer
+ * of its refresh must not put a live cookie back. Any other result leaves it alive.
  */
 export async function signIn(
   deps: IdentityDeps,
@@ -363,6 +366,8 @@ export async function signIn(
     userAgent: string;
     /** The rate-limit form of the client address; only its mask is kept, in a «Це був не я» link. */
     clientAddress: string;
+    /** The session cookie the request carried, if any: that session ends once the sign-in has succeeded. */
+    previousToken: string | undefined;
   },
 ): Promise<SignInResult> {
   const normalizedEmail = normalizeEmail(input.email);
@@ -482,8 +487,8 @@ export async function signIn(
   }
   if (result.kind !== "signed-in") return result;
   // The first sign-in creates the first space (ACC-01 FR 7); every later one finds it. A session is handed out only
-  // with a space and with its entry in the space's journal: when either fails, the new session ends and the sign-in
-  // fails.
+  // with a space, with its entry in the space's journal and after the browser's previous session has ended: when any
+  // of these fails, the new session ends and the sign-in fails.
   try {
     await deps.spaces.ensureFirstSpace(result.account);
     await deps.journal.record({
@@ -491,6 +496,8 @@ export async function signIn(
       accountId: result.account.accountId,
       sessionId: result.sessionId,
     });
+    // Last: a sign-in that fails above leaves the previous session alive.
+    if (input.previousToken !== undefined) await signOut(deps, input.previousToken);
   } catch (error) {
     // The device is in the history already: its letter goes now, or the next sign-in from it would be «known» and
     // send nothing (NFR-15 FR 6, FR 29). The right password was given from that device.
