@@ -29,6 +29,10 @@ import "./import.css";
 
 const ISSUE = {
   unreadable: "importReview.issue.unreadable",
+  // What an unreadable row misses (the server names it instead of «unreadable»).
+  "no-date": "importReview.issue.unreadable",
+  "no-amount": "importReview.issue.unreadable",
+  "no-date-amount": "importReview.issue.unreadable",
   currency: "importReview.issue.currency",
   "too-precise": "importReview.issue.too-precise",
   fee: "importReview.issue.fee",

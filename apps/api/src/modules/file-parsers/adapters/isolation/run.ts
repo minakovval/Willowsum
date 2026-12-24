@@ -37,9 +37,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * numeric currency code is read only in a currency column, «CAD$» names the dollar (#2303). "12": the codes printed in
  * a row's own amount and fee cells are kept with the row (IMP-08@main-flows FR 7). "13": Indian digit grouping reads; a
  * side of a debit and credit pair that did not read is no zero (#2287); «Debit Amount» beside «Credit Amount» is such a
- * pair (#2283).
+ * pair (#2283). "14": a row read from the operation's amount is marked so, and its amount is asked about by that cell
+ * (#2391).
  */
-export const PARSE_ENGINE_VERSION = "13";
+export const PARSE_ENGINE_VERSION = "14";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
