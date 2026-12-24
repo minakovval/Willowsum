@@ -252,7 +252,8 @@ function dayPath(rest: readonly Link[], byBefore: ReadonlyMap<string, readonly n
 /**
  * The balance chain (FR 1): every row's balance is the previous one plus its amount. Statements print the newest row
  * first or last: the direction with fewer breaks is taken (ties by the dates); rows of one day follow the chain
- * (`chainOrder`). The opening and the closing balance follow from the chain's ends.
+ * (`chainOrder`). The opening and the closing balance follow from the chain's ends. A chain that holds over amounts that
+ * are all zero proves nothing (#2327): it confirms no row.
  */
 function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   const walk = (oldestFirst: readonly Link[]) => {
@@ -278,18 +279,21 @@ function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   const oldest = order[0];
   const newest = order[order.length - 1];
   const opening = oldest ? oldest.balance.minus(oldest.amount) : null;
+  const idle = breaks === 0 && order.every((l) => l.amount.isZero());
   const confirmed = new Set<number>();
-  order.forEach((l, k) => {
-    // The oldest row's link is to the opening balance: only a declared one confirms it.
-    if (k === 0 ? declaredOpening !== null && opening !== null && declaredOpening.eq(opening) : ok[k])
-      confirmed.add(l.event.row);
-  });
+  if (!idle)
+    order.forEach((l, k) => {
+      // The oldest row's link is to the opening balance: only a declared one confirms it.
+      if (k === 0 ? declaredOpening !== null && opening !== null && declaredOpening.eq(opening) : ok[k])
+        confirmed.add(l.event.row);
+    });
   const broken = ok.findIndex((x) => !x);
   return {
     opening,
     closing: newest ? newest.balance : null,
     confirmed,
     breaks,
+    idle,
     broken:
       broken > 0
         ? { link: order[broken]!, expected: order[broken - 1]!.balance.plus(order[broken]!.amount) }
@@ -349,6 +353,8 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
           chain: chainOf(list.map(linkOf), code === currency ? declaredOpening : null),
         });
   }
+  // The ends of an idle chain are not the equation's to prove (the bounds of the history still take them).
+  const proven = chain?.idle ? null : chain;
   const opening = declaredOpening ?? chain?.opening ?? null;
   const closing = declaredClosing ?? chain?.closing ?? null;
   const unreadable = counted.some((e) => e.legs.length === 0);
@@ -358,8 +364,10 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     compare("closing-balance", declaredClosing, chain?.closing ?? null, fmt),
     compare(
       "balance-equation",
-      closing,
-      opening === null || rowsSum === null ? null : opening.plus(rowsSum),
+      declaredClosing ?? proven?.closing ?? null,
+      (declaredOpening ?? proven?.opening ?? null) === null || rowsSum === null
+        ? null
+        : (declaredOpening ?? proven!.opening!).plus(rowsSum),
       fmt,
     ),
     compare("debit-total", dec(figures.debitTotal), single && !unreadable ? debits : null, fmt),
@@ -395,7 +403,7 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     code?: string,
   ): ControlCheck => {
     const tag = code === undefined ? {} : { currency: code };
-    if (c === null || count < 2)
+    if (c === null || count < 2 || c.idle)
       return {
         kind: "balance-chain",
         status: "not-checked",
