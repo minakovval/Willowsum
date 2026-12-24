@@ -7,6 +7,7 @@ import {
   loadActiveAccounts,
   loadBatch,
   loadParse,
+  MAX_FILES,
   MAX_FILE_BYTES,
   problemRejection,
   removeFile,
@@ -36,6 +37,29 @@ export type BatchState =
   | { readonly kind: "ready" }
   | { readonly kind: "missing" }
   | { readonly kind: "error"; readonly supportId: string | undefined };
+
+/** The draft was closed or removed by the request, or was gone before it. */
+const gone = (o: Outcome<unknown>): boolean =>
+  o.ok || (o.kind === "problem" && o.problem.code === "NOT_FOUND");
+
+/**
+ * The keys of the sent files that have no row of their name among the rows the upload added. A file is taken off the
+ * screen only for a row of its own name: a ZIP or a renamed file makes rows that cannot be told apart.
+ */
+function withoutRow(
+  sent: readonly Local[],
+  files: BatchDetail["fileList"],
+  known: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const names = files.filter((f) => !known.has(f.id)).map((f) => f.fileName.normalize("NFC"));
+  const out = new Set<string>();
+  for (const l of sent) {
+    const at = names.indexOf(l.name.normalize("NFC"));
+    if (at < 0) out.add(l.key);
+    else names.splice(at, 1);
+  }
+  return out;
+}
 
 const supportOf = (o: Failure): string | undefined => (o.kind === "problem" ? o.supportId : undefined);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -245,11 +269,9 @@ export function useImportStep(
           const b = await loadBatch(api, id);
           if (!alive.current || batchId.current !== id) return null;
           if (b.ok) {
-            // The server makes the rows in the upload's order and none past the batch's 50 files: a file without a
-            // row stays on the screen.
-            const added = b.data.fileList.filter((f) => !known.current.has(f.id)).length;
-            const unkept = new Set(sending.slice(added).map((l) => l.key));
-            const code = added > 0 ? "BATCH_TOO_MANY_FILES" : reason;
+            const unkept = withoutRow(sending, b.data.fileList, known.current);
+            // A full batch made no row for them; the server makes none past its 50 files.
+            const code = b.data.fileList.length >= MAX_FILES ? "BATCH_TOO_MANY_FILES" : reason;
             setFiles(b.data.fileList);
             setLocals((all) =>
               all.flatMap((l) => {
@@ -388,18 +410,11 @@ export function useImportStep(
     [api, parse, poll],
   );
 
-  /** «Скасувати»: the open batch closes without writing anything; a failure does not keep the user here. */
-  const cancel = useCallback(async () => {
-    const id = batchId.current;
-    if (id) await cancelBatch(api, id);
-  }, [api]);
-
   /** «Видалити чернетку» (IMP-01@main-flows FR 7): the unapplied batch goes with its originals. `false` when it stays. */
   const remove = useCallback(async (): Promise<boolean> => {
     const id = batchId.current;
     if (!id) return true;
-    const o = await deleteBatch(api, id);
-    return o.ok;
+    return gone(await deleteBatch(api, id));
   }, [api]);
 
   const rows: FileRow[] = useMemo(() => rowsOf({ files, parse, locals }), [files, parse, locals]);
@@ -415,24 +430,58 @@ export function useImportStep(
   }, []);
 
   /**
+   * «Почати заново» (IMP-01@main-flows FR 7): the open batch closes without writing anything and the step is empty
+   * again. `false` when it stays open. The server refuses to close a closed batch, so a press after a lost answer
+   * reads the batch: «скасовано» is done.
+   */
+  const cancel = useCallback(async (): Promise<boolean> => {
+    const id = batchId.current;
+    if (id) {
+      const answer = await cancelBatch(api, id);
+      if (!gone(answer)) {
+        if (answer.ok || answer.kind !== "problem" || answer.problem.code !== "BATCH_STATE_CONFLICT")
+          return false;
+        const now = await loadBatch(api, id);
+        if (now.ok ? now.data.state !== "cancelled" : !gone(now)) return false;
+      }
+    }
+    // The address opened another batch meanwhile: its rows stay.
+    if (batchId.current !== id) return true;
+    forget();
+    setLocals([]);
+    return true;
+  }, [api, forget]);
+
+  /**
    * IMP-01@main-flows FR 10: «Прибрати файл». A row the server does not know goes from the screen only. A file of the
    * batch goes on the server; its row is taken out and the other rows stay as they are (no new read, no new poll).
-   * `emptied`: the batch is closed and the step is empty again.
+   * `emptied`: the batch is closed and the step is empty again. `reread`: the press only brought the server's rows of an
+   * upload whose rows could not be read — nothing is removed; `reread` is the server's row of that name, or `""`.
    */
   const removeRow = useCallback(
-    async (row: FileRow): Promise<"removed" | "emptied" | "failed"> => {
+    async (row: FileRow): Promise<"removed" | "emptied" | "failed" | { readonly reread: string }> => {
       const id = batchId.current;
-      let fileId = row.fileId;
+      const fileId = row.fileId;
       if (id && fileId === null && locals.find((l) => l.key === row.key)?.unread) {
         const b = await loadBatch(api, id);
         if (!alive.current || batchId.current !== id) return "removed";
         if (!b.ok && !(b.kind === "problem" && b.problem.code === "NOT_FOUND")) return "failed";
         if (b.ok) {
-          // The server's rows take the place of the unread ones, and this file's row goes there too.
+          // The server's rows take the place of the unread ones of their names. The person presses again on the row
+          // they see: this press removes nothing.
+          const unread = locals.filter((l) => l.unread);
+          const unkept = withoutRow(unread, b.data.fileList, known.current);
           setFiles(b.data.fileList);
-          setLocals((all) => all.filter((l) => !l.unread));
-          fileId =
-            b.data.fileList.find((f) => f.status === "rejected" && f.fileName === row.name)?.id ?? null;
+          setLocals((all) =>
+            all.flatMap((l) => {
+              if (!l.unread) return [l];
+              return unkept.has(l.key) ? [{ ...l, unread: false }] : [];
+            }),
+          );
+          const same = b.data.fileList.find(
+            (f) => !known.current.has(f.id) && f.fileName.normalize("NFC") === row.name.normalize("NFC"),
+          );
+          return { reread: unkept.has(row.key) ? row.key : (same?.id ?? "") };
         }
       }
       if (fileId === null) {
