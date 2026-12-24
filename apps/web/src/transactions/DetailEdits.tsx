@@ -497,8 +497,8 @@ export function CategoryChangeDialog({
               past={matches.detail}
               count={matches.others}
               nameOf={categoryName}
-              // The field holds the current category until another is chosen; with the box on it applies to the past too.
-              next={past || chosen !== currentId ? chosen : null}
+              // These rows change only with the box on.
+              next={past ? chosen : null}
             />
           ) : null}
         </div>

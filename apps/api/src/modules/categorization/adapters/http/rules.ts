@@ -553,8 +553,9 @@ export const matchCategoryRuleRoute = defineRoute({
     });
     if (query.otherThan === undefined) return { ...answer, items: matches.items.map(item) };
     // What a run would change (`applyItem` skips by the same `isProtectedSource`); a match is already eligible.
+    const self = query.otherThan.toLowerCase(); // a uuid is valid in either case; ids are read in lower
     const applicable = matches.rows.filter(
-      (r) => r.id !== query.otherThan && !isProtectedSource(current.get(r.id)?.source ?? "none"),
+      (r) => r.id !== self && !isProtectedSource(current.get(r.id)?.source ?? "none"),
     );
     const categoryOf = (r: RuleInputRow) => current.get(r.id)?.categoryId ?? null;
     const byCategory = new Map<string | null, number>();

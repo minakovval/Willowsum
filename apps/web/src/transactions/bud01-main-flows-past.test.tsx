@@ -362,7 +362,7 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     expect(within(dialog).getByRole("button", { name: "Менше" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("BUD-01@main-flows FR 3: the list has date, text, amount and category; after another category is chosen «було → стане», none on a row already in it", async () => {
+  it("BUD-01@main-flows FR 3: the list has date, text, amount and category; «було → стане» only with the box on, none on a row already in the chosen category", async () => {
     show(detail(), {
       [MATCHES]: found(
         [
@@ -381,6 +381,10 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     expect(before[1]!.textContent).toMatch(/Без категорії/);
     expect(before.flatMap((li) => [...li.querySelectorAll("ins")])).toHaveLength(0);
     await pickFood(dialog);
+    expect(rowsOf(dialog).flatMap((li) => [...li.querySelectorAll("ins")])).toHaveLength(0);
+    await waitFor(() => expect(remember(dialog).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(remember(dialog));
+    fireEvent.click(box(dialog));
     const after = rowsOf(dialog);
     expect(after[0]!.querySelector("del")!.textContent).toBe("було Дім");
     expect(after[0]!.querySelector("ins")!.textContent).toBe("стало Продукти");
