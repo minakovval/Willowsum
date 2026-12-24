@@ -109,7 +109,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     await tick(p, /500,00/);
     await tick(p, /46,00/);
     const bar = p.getByRole("toolbar", { name: "Дії з вибраними записами" }).locator("..");
-    await expect(p.getByText("Вибрано 2", { exact: true })).toBeVisible();
+    await expect(p.locator(".ws-selection-count")).toHaveText("Вибрано 2");
     await expect(bar).toContainText(/Сума\s546,00\s€/);
     // The square starts where the card's text starts, a gap from the title as in «Вибрати всі»; its target is 44 px.
     const place = await p.evaluate(() => {
@@ -154,7 +154,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     const narrow = await open(390, 844);
     await tick(narrow.p, /500,00/);
     await tick(narrow.p, /46,00/);
-    await expect(narrow.p.getByText("Вибрано 2", { exact: true })).toBeVisible();
+    await expect(narrow.p.locator(".ws-selection-count")).toHaveText("Вибрано 2");
     await narrow.p.evaluate(() => window.scrollTo(0, 0));
     for (const name of [/Дії з вибраними/, /^Зняти вибір$/]) {
       const box = (await narrow.p.getByRole("button", { name }).boundingBox())!;
@@ -212,7 +212,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     const unticked = await pageWidth(phone.p);
     await tick(phone.p, /^Вибрати всі$/);
     await expect(phone.p.getByText(/Надходження/).first()).toBeVisible();
-    await expect(phone.p.getByText("Вибрано 2", { exact: true })).toBeVisible();
+    await expect(phone.p.locator(".ws-selection-count")).toHaveText("Вибрано 2");
     expect(await pageWidth(phone.p)).toBe(unticked);
     await check(phone.p);
     await shot(phone.p, "phone-selected");
