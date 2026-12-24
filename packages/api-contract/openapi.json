@@ -49079,6 +49079,68 @@
                               }
                             ]
                           },
+                          "proposed": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "sure": {
+                                    "type": "boolean"
+                                  },
+                                  "reasons": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "earlier-import",
+                                            "number",
+                                            "operations",
+                                            "balance",
+                                            "only-bank"
+                                          ],
+                                          "x-extensible-enum": true
+                                        },
+                                        "matched": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "checked": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "date": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "accountId",
+                                  "sure",
+                                  "reasons"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "multiCurrency": {
                             "type": "boolean"
                           },
@@ -49234,6 +49296,7 @@
                           "reissuedOf",
                           "balanceMissing",
                           "previousAccountId",
+                          "proposed",
                           "joined",
                           "offer",
                           "suggestedName"
@@ -52016,6 +52079,276 @@
           },
           "422": {
             "description": "The reading has more decimals than the currency allows (READING_TOO_PRECISE); The decision does not fit the batch (IMPORT_DECISION_INVALID)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/import/batches/{batchId}/error-rows": {
+      "get": {
+        "operationId": "getImportErrorRows",
+        "summary": "The rows with an error of the whole batch, those already left out, and what leaving them out takes from each account (IMP-01 FR 11)",
+        "tags": [
+          "import-sessions"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.read",
+          "feature": "data.import",
+          "flags": [
+            "data.import"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Row numbers and sums by account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rowCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fileId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "description": "The rows that cannot be written"
+                          },
+                          "leftOut": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "description": "The rows that cannot be written, left out by their own decision"
+                          }
+                        },
+                        "required": [
+                          "fileId",
+                          "rows",
+                          "leftOut"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fileId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "accountId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rows": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sums": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "income": {
+                                  "type": "string"
+                                },
+                                "expense": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "income",
+                                "expense"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "unknownAmountRows": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Rows with no readable amount: the sum is unknown"
+                          },
+                          "unknownCurrencyRows": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "fileId",
+                          "accountId",
+                          "name",
+                          "rows",
+                          "sums",
+                          "unknownAmountRows",
+                          "unknownCurrencyRows"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "rowCount",
+                    "files",
+                    "accounts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The batch's state does not allow this (BATCH_STATE_CONFLICT)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -54872,7 +55205,10 @@
                                       {
                                         "type": "string",
                                         "enum": [
-                                          "fee-basis"
+                                          "fee-basis",
+                                          "no-date",
+                                          "no-amount",
+                                          "no-date-amount"
                                         ],
                                         "x-extensible-enum": true
                                       },
@@ -54982,7 +55318,10 @@
                                       {
                                         "type": "string",
                                         "enum": [
-                                          "fee-basis"
+                                          "fee-basis",
+                                          "no-date",
+                                          "no-amount",
+                                          "no-date-amount"
                                         ],
                                         "x-extensible-enum": true
                                       },
@@ -55438,7 +55777,10 @@
                                       {
                                         "type": "string",
                                         "enum": [
-                                          "fee-basis"
+                                          "fee-basis",
+                                          "no-date",
+                                          "no-amount",
+                                          "no-date-amount"
                                         ],
                                         "x-extensible-enum": true
                                       },
@@ -55548,7 +55890,10 @@
                                       {
                                         "type": "string",
                                         "enum": [
-                                          "fee-basis"
+                                          "fee-basis",
+                                          "no-date",
+                                          "no-amount",
+                                          "no-date-amount"
                                         ],
                                         "x-extensible-enum": true
                                       },
@@ -57950,13 +58295,29 @@
                                 "type": "string",
                                 "enum": [
                                   "fee-basis"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               {
                                 "type": "null"
                               }
-                            ],
-                            "x-extensible-enum": true
+                            ]
+                          },
+                          "unread": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "no-date",
+                                  "no-amount",
+                                  "no-date-amount"
+                                ],
+                                "x-extensible-enum": true
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "bankStatus": {
                             "anyOf": [
@@ -58011,6 +58372,7 @@
                           "reading",
                           "issue",
                           "issueDetail",
+                          "unread",
                           "bankStatus",
                           "flags",
                           "accountPending",
@@ -116405,6 +116767,12 @@
               ],
               "additionalProperties": false
             }
+          },
+          "refusedRows": {
+            "description": "IMPORT_ROWS_REFUSED: all the rows that cannot be written; `errors` names at most 20",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "errors": {
             "type": "array",

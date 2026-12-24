@@ -8,6 +8,8 @@ export interface PreviousAccount {
   readonly key: string;
   /** The space's account the same table's rows of this account went to last time. */
   readonly accountId: string;
+  /** Only a few of the rows looked for were there: maybe another table with equal rows (FR 7: a guess, not sure). */
+  readonly few?: true;
 }
 
 const KEY = /^(?:a\d{1,3}|own)$/;
@@ -25,11 +27,15 @@ export function previousAccountsOf(
   const seen = new Set<string>();
   const out: PreviousAccount[] = [];
   for (const v of value as unknown[]) {
-    const p = v as { key?: unknown; accountId?: unknown } | null;
+    const p = v as { key?: unknown; accountId?: unknown; few?: unknown } | null;
     if (typeof p?.key !== "string" || typeof p.accountId !== "string") continue;
     if (!KEY.test(p.key) || !keys.has(p.key) || seen.has(p.key) || !UUID.test(p.accountId)) continue;
     seen.add(p.key);
-    out.push({ key: p.key, accountId: p.accountId.toLowerCase() });
+    out.push({
+      key: p.key,
+      accountId: p.accountId.toLowerCase(),
+      ...(p.few === true ? { few: true as const } : {}),
+    });
   }
   return out.length > 0 ? { previousAccounts: out } : {};
 }

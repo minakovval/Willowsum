@@ -190,8 +190,9 @@ describe("IMP-02@PoC FR 9: long numbers are no balance (#2290)", () => {
     expect(fileFlags(p)).not.toContain("checksum-mismatch");
   });
 
-  it("IMP-02@PoC FR 9: Indian grouping is #2287: the rows are unread, never the operation's number", () => {
-    unread(parse(upi((n) => `"₹1,25,${String(n).padStart(3, "0").slice(-3)}.00"`)));
+  it("IMP-02@PoC FR 9: Indian grouping reads (#2287), never the operation's number", () => {
+    const p = parse(upi((n) => `"₹1,25,${String(n).padStart(3, "0").slice(-3)}.00"`));
+    expect(amounts(p)).toEqual(["-125450.00", "125200.00", "-125060.00"]);
   });
 });
 
