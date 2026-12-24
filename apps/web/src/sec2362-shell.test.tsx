@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { SIGNED_IN_KEY } from "./auth/session.ts";
 import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "./auth/testing.tsx";
@@ -62,6 +62,41 @@ describe("security review #2362", () => {
     await waitFor(() => expect(header().textContent).toContain("Друга Людина"));
     expect(document.body.textContent).not.toContain("Перша Людина");
   });
+
+  it.each(["#/planning/budget", "#/settings/profile"])(
+    "ACC-04@poc AC3, UX-09@ds FR 17: a name saved before «Вийти» and answered in the next session is not shown there: %s",
+    async (next) => {
+      let user = "Перша Людина";
+      let release: (r: Reply) => void = () => {};
+      const { client } = fakeApi({
+        "GET /v1/session": SESSION_OK,
+        "DELETE /v1/session": { status: 200, body: { status: "signed-out" } },
+        "GET /v1/profile": () => profileOf(user),
+        "PATCH /v1/profile": () => new Promise<Reply>((resolve) => (release = resolve)),
+      });
+      renderAt("#/settings/profile", client);
+      await waitFor(() => expect(header().textContent).toContain("Перша Людина"));
+      fireEvent.change(await screen.findByRole("textbox", { name: /^Ім’я/ }), {
+        target: { value: "Перша Нова" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+      openMenu();
+      act(() => screen.getByRole("menuitem", { name: "Вийти" }).click());
+      await waitFor(() => expect(heading()).toBe("Вхід"));
+
+      user = "Друга Людина";
+      act(() => {
+        window.location.hash = next;
+      });
+      await waitFor(() => expect(header()?.textContent).toContain("Друга Людина"));
+      await act(async () => {
+        release(profileOf("Перша Нова"));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(header().textContent).toContain("Друга Людина");
+      expect(document.body.textContent).not.toContain("Перша Нова");
+    },
+  );
 
   it("UX-09@ds FR 17–18: the names of the user and the space are text in the header and in its menu, never markup", async () => {
     const evil = '<img src=x onerror="window.__x=1">';

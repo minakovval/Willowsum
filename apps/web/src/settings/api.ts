@@ -64,18 +64,24 @@ export function useProfile(): { load: ProfileLoad; reload: () => void; replace: 
     setRound((n) => n + 1);
   }, []);
 
-  // A saved profile reaches every screen that shows it at once: the header's name too (UX-09@ds FR 17).
+  // A saved profile reaches every screen that shows it at once: the header's name too (UX-09@ds FR 17). An answer
+  // that comes after its page is gone may belong to an ended session: it is dropped (ACC-04@PoC AC3).
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     const saved = (e: Event) => {
       shown.current = true;
       setLoad({ state: "ready", profile: (e as CustomEvent<Profile>).detail });
     };
     window.addEventListener(PROFILE_SAVED, saved);
-    return () => window.removeEventListener(PROFILE_SAVED, saved);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener(PROFILE_SAVED, saved);
+    };
   }, []);
 
   const replace = useCallback((p: Profile) => {
-    window.dispatchEvent(new CustomEvent<Profile>(PROFILE_SAVED, { detail: p }));
+    if (mounted.current) window.dispatchEvent(new CustomEvent<Profile>(PROFILE_SAVED, { detail: p }));
   }, []);
 
   return { load, reload, replace };
