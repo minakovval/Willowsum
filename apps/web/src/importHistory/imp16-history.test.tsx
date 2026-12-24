@@ -81,7 +81,7 @@ function api(items: unknown[], extra: Record<string, Reply | (() => Reply)> = {}
 const posts = (calls: { method: string; path: string; body?: unknown }[], suffix: string) =>
   calls.filter((c) => c.method === "POST" && c.path.endsWith(suffix));
 
-async function expand(name: RegExp = /^Подробиці партії від /) {
+async function expand(name: RegExp = /^Подробиці імпорту від /) {
   const toggle = await screen.findByRole("button", { name });
   fireEvent.click(toggle);
   return document.getElementById(toggle.getAttribute("aria-controls")!)!;
@@ -117,7 +117,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
       ]).client,
     );
     await screen.findByRole("table", { name: "Історія імпорту" });
-    for (const toggle of screen.getAllByRole("button", { name: /^Подробиці партії від / }))
+    for (const toggle of screen.getAllByRole("button", { name: /^Подробиці імпорту від / }))
       fireEvent.click(toggle);
     expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
     expect(screen.getAllByText("Імпорт скасовано").length).toBeGreaterThan(0);
@@ -137,7 +137,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
       ]).client,
     );
     await screen.findByRole("table", { name: "Історія імпорту" });
-    for (const toggle of screen.getAllByRole("button", { name: /^Подробиці партії від / }))
+    for (const toggle of screen.getAllByRole("button", { name: /^Подробиці імпорту від / }))
       fireEvent.click(toggle);
     expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
     expect(screen.getAllByText("Строк скасування минув.")).toHaveLength(1);
@@ -236,7 +236,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     expect(screen.getByRole("dialog")).toBe(dialog);
     expect(posts(calls, "/rollback")).toHaveLength(1);
     fail(problem(500, "INTERNAL"));
-    expect(await within(dialog).findByText(/Помилка\. Не вдалося відкотити партію\./)).toBeTruthy();
+    expect(await within(dialog).findByText(/Помилка\. Не вдалося відкотити імпорт\./)).toBeTruthy();
     expect(within(dialog).getByText(/Код: /)).toBeTruthy();
     expect(dialog.getAttribute("aria-busy")).toBeNull();
     // The batch is still on the list and can be rolled back again; Escape works again.
@@ -273,7 +273,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     await within(dialog).findAllByText(/78/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     expect(
-      await within(dialog).findByText(/Помилка\. Стан партії змінився: оновіть сторінку\./),
+      await within(dialog).findByText(/Помилка\. Стан імпорту змінився: оновіть сторінку\./),
     ).toBeTruthy();
     expect(posts(calls, "/rollback")).toHaveLength(1);
     expect(screen.queryByText("Імпорт скасовано.")).toBeNull();
@@ -376,7 +376,7 @@ describe("IMP-14@poc FR 3 — the error file from the history", () => {
         </AuthApiProvider>
       </I18nProvider>,
     );
-    const detail = await expand(/^Details of the batch from /);
+    const detail = await expand(/^Details of the import from /);
     expect(within(detail).getByText(/a negative amount starts with an apostrophe/)).toBeTruthy();
     expect(within(detail).getByRole("button", { name: /^Cancel import/ })).toBeTruthy();
     fireEvent.click(within(detail).getByRole("button", { name: "Error file mono.csv" }));

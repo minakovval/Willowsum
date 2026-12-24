@@ -47,7 +47,7 @@ describe("IMP-05@poc FR 5: a balance that may be a debt or a running total confi
     expect(card(p)).toBe(true);
   });
 
-  it("IMP-05@poc AC9: ua-own-running-total on a current account — every sign «не підтверджено»", () => {
+  it("IMP-05@poc AC10: ua-own-running-total on a current account — every sign «не підтверджено»", () => {
     const p = corpus("ua-own-running-total.csv", account("current", "UAH"));
     expect(amounts(p)[1]).toBe("236.70");
     expect(p.checks.signs.unconfirmed).toHaveLength(12);

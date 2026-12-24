@@ -918,7 +918,8 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     await screen.findByRole("table");
     expect(screen.queryByRole("checkbox", { name: /сповіщ/i })).toBeNull();
     expect(screen.queryByRole("switch", { name: /сповіщ/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /сповіщ/i })).toBeNull();
+    // The header has the bell of every page (UX-09@ds FR 25); the screen itself has no notification control.
+    expect(within(screen.getByRole("main")).queryByRole("button", { name: /сповіщ/i })).toBeNull();
   });
 });
 

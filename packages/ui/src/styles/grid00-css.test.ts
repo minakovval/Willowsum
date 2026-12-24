@@ -48,28 +48,28 @@ describe("GRID-00@poc grid tokens and the shell that applies them", () => {
     expect(layout["content-max"]).toBe(1200);
     expect(px(value("tokens", ":root", "--ws-content-max"))).toBe(1200);
     expect(value("shell", ".ws-main-inner", "max-width")).toBe("var(--ws-content-max)");
-    expect(value("shell", ".ws-main-inner", "margin-inline")).toBe("auto");
+    expect(value("shell", '.ws-shell[data-nav="top"] > .ws-main', "align-items")).toBe("center");
   });
 
-  it("GRID-00@poc FR 3: the columns are counted from the content area — the content sits beside the navigation, not under the window", () => {
-    // The grid lives in `.ws-main-inner`, which is inside `.ws-shell-body`; that body is shifted by the navigation's width,
-    // so 12 columns share what is left of the window, and the rail (64 px) gives the room back.
-    expect(value("shell", ".ws-shell-body", "margin-inline-start")).toBe("var(--ws-nav-width)");
-    expect(value("shell", ".ws-nav", "position")).toBe("fixed");
-    expect(value("shell", ".ws-shell-body", "min-width")).toBe("0");
-    expect(layout["sidebar-width"]).toBe(212);
-    expect(layout["rail-width"]).toBe(64);
+  it("GRID-00@ds FR 2, FR 3, AC2: the columns are counted from the window less the content margins — the navigation is on top and takes no width", () => {
+    // The grid lives in `.ws-main-inner`; nothing beside it takes a part of the window.
+    expect(value("shell", ".ws-main-inner", "padding")).toBe(
+      "var(--ws-shell-main-top) var(--ws-shell-inset) var(--ws-space-7)",
+    );
+    for (const sel of [".ws-main", ".ws-main-inner"]) {
+      expect(value("shell", sel, "margin-inline-start"), sel).toBeUndefined();
+      expect(value("shell", sel, "position"), sel).toBeUndefined();
+    }
+    expect(value("shell", ".ws-header", "position")).toBe("sticky");
+    expect(layout["shell-inset"]).toBe(40);
   });
 
-  it("GRID-00@poc FR 4, AC3: card padding is 24 px and the gap between bands 48 px from Expanded; the shell and the card use the tokens, not their own numbers", () => {
+  it("GRID-00@poc FR 4, AC3: card padding is 24 px and the gap between bands 48 px from Expanded; the card uses the token, not its own number", () => {
     const at = "(min-width: 1024px)";
     expect(px(value("tokens", ":root", "--ws-card-padding", at))).toBe(widthClasses.wide.cardPadding);
     expect(px(value("tokens", ":root", "--ws-band-gap", at))).toBe(widthClasses.wide.bandGap);
     expect(widthClasses.wide).toMatchObject({ cardPadding: 24, bandGap: 48, margin: 32, gutter: 24 });
     expect(value("components", ".ws-card", "padding")).toBe("var(--ws-card-padding)");
-    const inner = value("shell", ".ws-main-inner", "padding");
-    expect(inner).toContain("var(--ws-page-margin)");
-    expect(inner).toContain("var(--ws-band-gap)");
   });
 
   it("GRID-00@poc FR 5: the page grids of the app take the column count from the token — no page lays out a literal 12 or 8 columns", () => {

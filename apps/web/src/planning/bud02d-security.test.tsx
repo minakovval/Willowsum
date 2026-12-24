@@ -120,7 +120,7 @@ describe("BUD-02@poc d) security probes PR545", () => {
     renderAt("#/planning/budget", client);
     await screen.findByRole("table");
     // The card «Можна витратити» (BUD-03 b) reads its sum and the features after the period: still body-less GETs.
-    const ownCalls = () => calls.filter((c) => c.path !== "/v1/space" && c.path !== "/v1/session");
+    const ownCalls = () => calls.filter((c) => !["/v1/space", "/v1/session", "/v1/profile"].includes(c.path));
     await waitFor(() => expect(ownCalls().map((c) => c.path)).toContain("/v1/me/features"));
     const own = ownCalls();
     for (const c of own) expect(c).toMatchObject({ method: "GET", body: undefined });

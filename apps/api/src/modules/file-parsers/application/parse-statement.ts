@@ -22,6 +22,7 @@ import {
   type AccountMatch,
   readEvents,
   readFileAccounts,
+  withReadRows,
   withRowCurrencies,
   readFeeBasis,
   withFeeBasis,
@@ -375,7 +376,12 @@ export function parseStatement(
       ...(userColumns.length > 0 ? { userColumns } : {}),
       // IMP-08@main-flows FR 7: an account named in the rows takes the one currency its rows print.
       ...(multi.summary
-        ? { accounts: withRowCurrencies(multi.summary, events.events, events.derivedCurrencies) }
+        ? {
+            accounts: withReadRows(
+              withRowCurrencies(multi.summary, events.events, events.derivedCurrencies),
+              events.events,
+            ),
+          }
         : events.derivedCurrencies
           ? { currencyDerived: true as const }
           : {}),

@@ -707,7 +707,7 @@
   border-radius: var(--ws-radius-sm);
 }
 
-/* The menu root is as wide as its button (the sidebar menus' width: 100% would take a whole line). */
+/* The menu root is as wide as its button (the width: 100% of a menu root would take a whole line). */
 .bud-income-figures .ws-menu-root,
 .bud-row-actions .ws-menu-root {
   display: inline-flex;

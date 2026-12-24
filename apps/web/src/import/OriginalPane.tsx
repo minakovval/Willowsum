@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { ChoiceCard, ChoiceGroup, EmptyState, ErrorState, IconButton, Skeleton } from "@willowsum/ui";
+import { Button, ChoiceCard, ChoiceGroup, EmptyState, ErrorState, IconButton, Skeleton } from "@willowsum/ui";
 import { useI18n } from "@willowsum/i18n";
 import { useAuthApi } from "../auth/api.ts";
 import { loadOriginal, ORIGINAL_PAGE_ROWS, type OriginalPage } from "./originalApi.ts";
@@ -52,8 +52,10 @@ export function OriginalPane(props: {
    * of the page that holds them is marked like the selected row, with its words for a screen reader.
    */
   mark?: string | null;
+  /** IMP-05@main-flows FR 7: «Вписати» of any row below the header. */
+  onType?: (row: number) => void;
 }) {
-  const { batchId, fileId, selected = null, known, onPick, mark = null } = props;
+  const { batchId, fileId, selected = null, known, onPick, mark = null, onType } = props;
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const titleId = useId();
@@ -220,6 +222,15 @@ export function OriginalPane(props: {
                         ) : (
                           number(r.row)
                         )}
+                        {onType && r.row > (data.headerRow ?? 0) ? (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            label={t("importQ.type.action")}
+                            ariaLabel={t("importQ.type.of", { row: number(r.row) })}
+                            onClick={() => onType(r.row)}
+                          />
+                        ) : null}
                       </th>
                       {r.cells.map((cell, c) => (
                         <td key={c}>

@@ -45,6 +45,8 @@ const ids = (s: string) => s.replace(/ws-m-[A-Za-z0-9_-]+/g, "ID");
  * SHA-256 of every v1 drawing (each v1 role at 12…40 px with the 1.25 px line, and «+» / «✓» with the 1.5 px button
  * line), taken when svg-v1/ was copied from main: what design v1 drew on main (bea8476).
  */
+/** Roles added after that copy (DS-12@ds FR 1, the menu glyphs): v1 never drew them, so they are outside the hash. */
+const AFTER_V1 = ["person", "globe", "key", "receipt", "wallet"];
 const V1_FROZEN = "9d3d0f5964fb65d1408755a01dc200155515a0539ef7c46a680eec242f82b319";
 
 describe("design v1 icons frozen (release ds, row C2a prep)", () => {
@@ -62,7 +64,9 @@ describe("design v1 icons frozen (release ds, row C2a prep)", () => {
   it("v1 draws what design v1 drew on main: its glyphs, the 1.25 px line, 1.5 px «+» and «✓» in buttons", () => {
     expect(V1_STROKE).toBe(1.25);
     const all = [
-      ...ICON_NAMES.flatMap((name) => SIZES.map((px) => v1Svg(name, px))),
+      ...ICON_NAMES.filter((name) => !AFTER_V1.includes(name)).flatMap((name) =>
+        SIZES.map((px) => v1Svg(name, px)),
+      ),
       v1Svg("plus", 20, 1.5),
       v1Svg("check", 20, 1.5),
     ];

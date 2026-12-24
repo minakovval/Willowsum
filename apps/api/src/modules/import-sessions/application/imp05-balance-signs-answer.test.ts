@@ -7,7 +7,7 @@ import { checkDecision, readiness, slotOf, type Decided, type FileReview } from 
 const FILE = "00000000-0000-4000-8000-000000000001";
 
 describe("IMP-05@poc FR 5: the unconfirmed signs have an answer", () => {
-  it("IMP-05@poc AC9: a running total — every row is in «потребує перегляду», and flipping the group flips them all", async () => {
+  it("IMP-05@poc AC10: a running total — every row is in «потребує перегляду», and flipping the group flips them all", async () => {
     const bytes = readFileSync(
       new URL("../../../../import-corpus/files/ua-own-running-total.csv", import.meta.url),
     );

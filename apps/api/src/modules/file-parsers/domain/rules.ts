@@ -440,6 +440,24 @@ export function applyRules(
 
   // Currency (FR 1 «валюта»).
   const cr = rules.currency;
+  // IMP-05@PoC FR 4: the person made the purchase's column the sum and named no currency: it keeps the purchase's
+  // currency column, never the charge's.
+  const roleOf = (column: number) => analysis.columns.find((c) => c.column === column)?.role.chosen.value;
+  const bought = given.some((r) => r.role === "amount" && roleOf(r.column) === "original-amount");
+  const code = analysis.columns.find((c) => c.role.chosen.value === "original-currency")?.column;
+  const named =
+    given.some((r) => r.role === "currency") || ["column", "fixed", "row"].includes(cr?.mode ?? "");
+  if (bought && code !== undefined && !named) {
+    const charge = roleColumn("currency");
+    if (charge > 0) setRole(charge, "ignore", "columns");
+    // The person took the purchase's currency column away («ignore»): the currency is asked, not the charge's lent.
+    if (given.some((r) => r.column === code && r.role !== "original-currency"))
+      currency = { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };
+    else {
+      setRole(code, "currency", "columns");
+      currency = { mode: "column", code: null, evidence: [{ code: "currency-column", column: code }] };
+    }
+  }
   if (cr?.mode === "column" && cr.column) {
     if (cr.column > width) warnings.push({ code: "column-out-of-range", path: "currency.column" });
     else {

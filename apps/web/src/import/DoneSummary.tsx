@@ -166,12 +166,14 @@ export function DoneSummary({
     const n = num(counts[id]);
     return {
       id,
-      title: t(ITEM_TITLE_KEY[id], { count: n }),
-      count: isDone
-        ? ""
-        : id === "pairs" && pairs?.more
-          ? pairCountText(t, n, true)
-          : plural(t, locale, COUNT_BASE[id], counts[id], n),
+      title: t(ITEM_TITLE_KEY[id]),
+      // The number stands once, on the right with its unit; skipped rows keep theirs though the item is done.
+      count:
+        isDone && asks
+          ? ""
+          : id === "pairs" && pairs?.more
+            ? pairCountText(t, n, true)
+            : plural(t, locale, COUNT_BASE[id], counts[id], n),
       description: !asks ? t("importDone.item.errors.why") : isDone ? undefined : t(ITEM_HINT[id]),
       state: isDone ? "done" : id === firstOpen ? "current" : "pending",
       actionLabel: isDone && asks ? t("importDone.item.change") : t(ITEM_ACTION[id]),

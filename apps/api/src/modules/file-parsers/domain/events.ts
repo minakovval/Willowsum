@@ -116,6 +116,10 @@ export interface EventLeg {
   readonly currency: string | null;
 }
 
+/** A row is read when it has a date and an amount: what a count of a file's transactions counts. */
+export const isReadRow = (e: Pick<StatementEvent, "date" | "legs">): boolean =>
+  e.date !== null && e.legs.length > 0;
+
 /** IMP-05@main-flows: what a column of no role holds on a row whose amount cell is empty. */
 export interface EventFiller {
   /** The column, from 1, and its header as printed. */
@@ -586,11 +590,14 @@ export function readEvents(
       : null;
 
   // A card amount beside the operation's amount and currency: the account's currency is told for each account apart.
+  // IMP-05@PoC AC 9: where no row of the file has a card amount, none is told by it — every row is asked about, the
+  // operation's amount never stands in for the charge.
   const cardPair =
     column("amount") > 0 &&
     column("original-amount") > 0 &&
     column("original-currency") > 0 &&
-    [isCardAmountHeader, isPaymentAmountHeader].some((is) => is(headerCells[column("amount") - 1] ?? null));
+    [isCardAmountHeader, isPaymentAmountHeader].some((is) => is(headerCells[column("amount") - 1] ?? null)) &&
+    valued.some(({ r }) => numberCell(at(r, "amount")) !== null);
   // A card amount's header speaks for the card whatever one currency the operations are in; a sign several currencies
   // print («($)») names none of them, one a single currency prints («(€)») is that currency's.
   const amountHeader = (headerCells[column("amount") - 1] ?? "").trim();

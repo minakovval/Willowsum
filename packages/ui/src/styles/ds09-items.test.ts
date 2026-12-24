@@ -207,29 +207,31 @@ describe("DS-09@poc scales (stylesheets)", () => {
     for (const d of used) expect(d.value, d.selector).toMatch(/^var\(--ws-layer-[a-z0-9-]+\)$/);
     // Quick navigation 40, anchored panels and labels 30, toast 60; the skip link and the floating full-value tooltip 1000;
     // local layers inside components 1–2.
-    expect(z(".ws-nav")).toBe(40);
+    expect(z(".ws-header")).toBe(40);
     for (const sel of [".ws-menu", ".ws-dropdown-panel", ".ws-filter-panel"]) expect(z(sel), sel).toBe(30);
     expect(z(".ws-tooltip")).toBe(1000);
     expect(z(".ws-toast")).toBe(60);
     expect(z(".ws-skip")).toBe(1000);
     expect(z(".ws-segmented-option input")).toBe(1);
     expect(z(".ws-select-chevron")).toBe(2);
-    expect(z(".ws-toast")).toBeGreaterThan(z(".ws-nav"));
-    expect(z(".ws-nav")).toBeGreaterThan(z(".ws-menu"));
+    expect(z(".ws-toast")).toBeGreaterThan(z(".ws-header"));
+    expect(z(".ws-header")).toBeGreaterThan(z(".ws-menu"));
     // Modal dialogs and sheets use the browser's top layer: no z-index on the dialog.
     expect(find(".ws-dialog", "z-index")).toBeUndefined();
   });
 
-  it("DS-09@poc FR 8: the content is at most 1200 px wide; the rail is 64 px and the sidebar 212 px", () => {
+  it("DS-09@ds FR 8: the content is at most 1200 px wide; the header is 68 px and the row of pages 48 px; the rail token stays 64 px", () => {
     expect(layout["content-max"]).toBe(1200);
     expect(layout["rail-width"]).toBe(64);
-    expect(layout["sidebar-width"]).toBe(212);
+    expect(layout["shell-header-height"]).toBe(68);
+    expect(layout["shell-row-height"]).toBe(48);
     expect(vars.get("--ws-content-max")).toBe(`${layout["content-max"]}px`);
     expect(vars.get("--ws-rail-width")).toBe(`${layout["rail-width"]}px`);
-    expect(vars.get("--ws-sidebar-width")).toBe(`${layout["sidebar-width"]}px`);
+    expect(vars.get("--ws-shell-header-height")).toBe(`${layout["shell-header-height"]}px`);
+    expect(vars.get("--ws-shell-row-height")).toBe(`${layout["shell-row-height"]}px`);
     expect(find(".ws-main-inner", "max-width")).toBe("var(--ws-content-max)");
-    expect(find(".ws-shell", "--ws-nav-width")).toBe("var(--ws-sidebar-width)");
-    expect(find('.ws-shell[data-collapsed="true"]', "--ws-nav-width")).toBe("var(--ws-rail-width)");
+    expect(find(".ws-header", "height")).toBe("var(--ws-shell-header-height)");
+    expect(find(".ws-subnav", "height")).toBe("var(--ws-shell-row-height)");
   });
 });
 
@@ -254,7 +256,8 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     }
     // The only raised card of the product is the one shown on the tokens gallery page.
     expect(raised).toBe(1);
-    // In the stylesheets only the raised card and the chosen segment take the level-1 shadow. The raised card has two
+    // In the stylesheets only the raised card, the chosen segment and the header after scrolling (UX-09@ds FR 16) take
+    // the level-1 shadow. The raised card has two
     // selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»: one per screen).
     const holders = decls
       .filter((d) => d.property === "box-shadow" && d.value === "var(--ws-shadow-raised)")
@@ -263,6 +266,7 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     expect(holders.map((d) => d.selector).sort()).toEqual(
       [
         ".tx-segment:has(input:checked)",
+        ".ws-header[data-scrolled]",
         '.ws-card[data-tone="raised"]',
         ".ws-card-raised",
         ".ws-segmented-option:has(input:checked)",
@@ -276,7 +280,7 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     expect(find(".ws-dialog::backdrop", "backdrop-filter")).toBe("blur(var(--ws-scrim-blur))");
     expect(vars.get("--ws-scrim-blur")).toBe(`${SCRIM_BLUR}px`); // 2 px: pinned in tokens.test.ts
     // A dialog sits in the browser's top layer, above any z-index; the page layers it covers are all below 1000.
-    expect(Math.max(z(".ws-nav"), z(".ws-toast"), z(".ws-menu"))).toBeLessThan(layers["layer-top"]);
+    expect(Math.max(z(".ws-header"), z(".ws-toast"), z(".ws-menu"))).toBeLessThan(layers["layer-top"]);
   });
 
   it("DS-09@poc AC4: the focused «Перейти до вмісту» link is on layer 1000, at least 44 px tall, and fixed above every page layer", () => {

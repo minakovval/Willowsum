@@ -51,6 +51,11 @@ import {
   duplicateCandidates,
   type StoredDoubt,
   importBatchTransactions,
+  importNewest,
+  importWritten,
+  type ImportedListed,
+  type ImportedNewestQuery,
+  type ImportedWritten,
   reversalsPending,
   importCandidates,
   sheetAccounts,
@@ -801,6 +806,10 @@ export interface ImportBatchTransactions {
    * space's batch counts 0.
    */
   reversalsPending(householdId: string, batchId: string): Promise<number>;
+  /** IMP-08@main-flows FR 14: a page of all the batch's transactions in the space now, newest first. Read only. */
+  newest(householdId: string, query: ImportedNewestQuery): Promise<readonly ImportedListed[]>;
+  /** All of them — ids, accounts, dates and kinds — for the total, the period and the counts. Read only. */
+  written(householdId: string, batchId: string): Promise<readonly ImportedWritten[]>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -810,9 +819,13 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
       db.inHousehold(householdId, (q) => importBatchTransactions(q, householdId, query)),
     reversalsPending: (householdId, batchId) =>
       db.inHousehold(householdId, (q) => reversalsPending(q, householdId, batchId)),
+    newest: (householdId, query) => db.inHousehold(householdId, (q) => importNewest(q, householdId, query)),
+    written: (householdId, batchId) =>
+      db.inHousehold(householdId, (q) => importWritten(q, householdId, batchId)),
   };
 }
 export type { ImportBatchTransaction, ImportBatchTransactionsQuery };
+export type { ImportedListed, ImportedNewestQuery, ImportedWritten };
 
 export {
   IMPORT_WAITERS_MAX,

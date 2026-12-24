@@ -1,14 +1,15 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Icon, type IconName } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { App } from "./App.tsx";
 import { fakeApi, renderAt } from "./auth/testing.tsx";
-import { CHILDREN, resolveRoute, SECTIONS } from "./routing/routes.ts";
+import { CHILDREN, resolveRoute, SECTIONS, UNBUILT_PAGES } from "./routing/routes.ts";
 import { resetNavigationSession } from "./routing/session.ts";
 
 /**
- * UX-09@poc, CMP-69@poc, CMP-71@poc, GRID-00@poc: the PoC shell — a 212 px sidebar with the L1
- * sections «Гроші» and «Планування», their L2 pages, «+ Додати», the profile menu and the
- * keyboard shortcuts.
+ * UX-09@ds, CMP-69@ds, CMP-71@ds, GRID-00@ds: the shell — a header with the five L1 sections, search, «Приховати
+ * суми», notifications, «+ Додати» and the profile menu, a row with the L2 pages of the current section, the pages
+ * «ще будується» and the keyboard shortcuts.
  */
 const go = (hash: string) =>
   act(() => {
@@ -16,13 +17,32 @@ const go = (hash: string) =>
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
 
+const header = () => screen.getByRole("banner");
 const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
-const navLink = (name: string) => within(nav()).getByRole("link", { name });
+const rows = () => Array.from(document.querySelectorAll<HTMLElement>(".ws-subnav"));
+/** A section of the header or a page of the row under it. */
+const navLink = (name: string) => {
+  const found = [nav(), ...rows()].flatMap((el) => within(el).queryAllByRole("link", { name }));
+  expect(found, name).toHaveLength(1);
+  return found[0]!;
+};
 const sectionLabels = () =>
-  Array.from(nav().querySelectorAll(".ws-nav-section > .ws-nav-group")).map((el) => el.textContent);
+  Array.from(nav().querySelectorAll(".ws-nav-top-item")).map((el) => el.textContent);
 const pageLabels = () =>
-  Array.from(nav().querySelectorAll(".ws-nav-page .ws-nav-label")).map((el) => el.firstChild?.textContent);
-const ALL_PAGES = ["Транзакції", "Рахунки", "Бюджет", "Цілі", "Регулярні платежі", "Борги"];
+  Array.from(document.querySelectorAll(".ws-nav-page .ws-nav-label")).map((el) => el.firstChild?.textContent);
+const MONEY_PAGES = ["Транзакції", "Рахунки"];
+const PLANNING_PAGES = [
+  "Бюджет",
+  "Цілі",
+  "Регулярні платежі",
+  "Чи можу я дозволити",
+  "Борги",
+  "Прогноз",
+  "Звіти",
+];
+const ASSET_PAGES = ["Активи", "Зобов’язання", "Портфель", "Локації", "Документи", "Страхування"];
+const MORE_PAGES = ["Сейф", "Налаштування", "Імпорт", "Правила", "Довідка"];
+const SECTION_LABELS = ["Головна", "Гроші", "Активи", "Планування", "Ще"];
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 
 /** Clicks a hash link the way a browser does (jsdom does not follow `#…` hrefs on its own). */
@@ -49,23 +69,19 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("UX-09@poc navigation", () => {
-  it("UX-09 AC1, JRN-05 FR 1, DS-02@poc AC7: after sign-in the app opens «Планування › Бюджет»; the sidebar has only «Гроші» and «Планування»", () => {
+describe("UX-09@ds navigation", () => {
+  it("UX-09@ds AC1, JRN-05 FR 1, DS-02@poc AC7: after sign-in the app opens «Планування › Бюджет»; the header has the five sections in their order", () => {
     render(<App />);
     expect(window.location.hash).toBe("#/planning/budget");
     expect(h1()).toBe("Бюджет");
     expect(document.title).toBe("Willowsum · Бюджет");
-    expect(sectionLabels()).toEqual(["Гроші", "Планування"]);
-    for (const absent of ["Головна", "Активи", "Ще"]) {
-      expect(within(nav()).queryByRole("link", { name: absent })).toBeNull();
-    }
+    expect(sectionLabels()).toEqual(SECTION_LABELS);
     expect(navLink("Бюджет").getAttribute("aria-current")).toBe("page");
   });
 
-  it("UX-09 item 2: «Планування» has «Бюджет», «Цілі», «Регулярні платежі», «Борги» (always visible); no «Чи можу я дозволити» (PoC v2)", async () => {
+  it("UX-09@ds FR 2: «Планування» has its seven pages in the order of the canvas; «Борги» is built", async () => {
     renderAt("#/", fakeApi({ "GET /v1/debts": { status: 200, body: { debts: [] } } }).client);
-    expect(pageLabels()).toEqual(ALL_PAGES);
-    expect(within(nav()).queryByRole("link", { name: /Чи можу я дозволити/ })).toBeNull();
+    expect(pageLabels()).toEqual(PLANNING_PAGES);
     follow(navLink("Борги"));
     expect(h1()).toBe("Борги");
     // BUD-19@poc FR 11: the page «Борги» itself (S-143), not the empty page of a missing screen; `GET /v1/debts` is
@@ -73,18 +89,65 @@ describe("UX-09@poc navigation", () => {
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
   });
 
-  it("UX-09 AC7 (structure): «Гроші» lists only «Транзакції» and «Рахунки»; no «До розбору», «Пари», «Підключення» items", () => {
+  it("UX-09@ds AC2, AC8 (structure): «Гроші» lists only «Транзакції» and «Рахунки»; no «До розбору», «Пари», «Підключення» items", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    expect(pageLabels()).toEqual(ALL_PAGES);
+    expect(pageLabels()).toEqual(MONEY_PAGES);
+    const row = screen.getByRole("navigation", { name: "Гроші" });
     for (const absent of ["До розбору", "Пари", "Підключення"]) {
-      expect(within(nav()).queryByRole("link", { name: new RegExp(`^${absent}`) })).toBeNull();
+      expect(within(row).queryByRole("link", { name: new RegExp(`^${absent}`) })).toBeNull();
     }
   });
 
-  it("UX-09 item 2 (PoC v2 routes): «Чи можу я дозволити» and the bank connection pages are not registered", () => {
+  it("UX-09@ds AC1, FR 2: «Активи» and «Ще» list the pages of the canvas; «Головна» has no row", () => {
+    window.location.hash = "#/assets";
+    const { unmount } = render(<App />);
+    expect(window.location.hash).toBe("#/assets/overview");
+    expect(pageLabels()).toEqual(ASSET_PAGES);
+    unmount();
+    window.location.hash = "#/settings";
+    const more = render(<App />);
+    expect(pageLabels()).toEqual(MORE_PAGES);
+    expect(navLink("Налаштування").getAttribute("aria-current")).toBe("page");
+    more.unmount();
+    window.location.hash = "#/home/overview";
+    render(<App />);
+    expect(rows()).toHaveLength(0);
+    expect(navLink("Головна").getAttribute("aria-current")).toBe("true");
+  });
+
+  it("UX-09@ds AC20, FR 22: every unbuilt item has its own address with its name as title and tab name, a sentence about it and «Відкрити бюджет»; it is the current item of the menu", () => {
+    for (const item of UNBUILT_PAGES) {
+      window.location.hash = `#${item.path}`;
+      const { unmount } = render(<App />);
+      const title = h1()!;
+      expect(document.title, item.id).toBe(`Willowsum · ${title}`);
+      expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
+      expect(screen.getByRole("main").querySelector("p")!.textContent!.length, item.id).toBeGreaterThan(20);
+      expect(screen.getByRole("main").textContent).not.toMatch(/20\d\d/);
+      expect(screen.getByRole("main").querySelector("img, table")).toBeNull();
+      expect(screen.getByRole("link", { name: "Відкрити бюджет" }).getAttribute("href")).toBe(
+        "#/planning/budget",
+      );
+      const section = SECTIONS.find((s) => s.id === item.sectionId);
+      if (section && section.pages.length > 1) {
+        const link = within(rows()[0]!).getByRole("link", { name: title });
+        expect(link.getAttribute("aria-current"), item.id).toBe("page");
+      }
+      unmount();
+    }
+  });
+
+  it("UX-09@ds FR 2: «Імпорт» and «Правила» of «Ще» open the pages of «Гроші», which is then current", () => {
+    window.location.hash = "#/settings";
+    render(<App />);
+    follow(navLink("Правила"));
+    expect(window.location.hash).toBe("#/money/transactions/rules");
+    expect(navLink("Гроші").getAttribute("aria-current")).toBe("true");
+  });
+
+  it("UX-09 item 2: the bank connection pages are not registered", () => {
     for (const path of [
-      "/planning/afford",
       "/money/connections",
       "/money/connections/new",
       "/money/connections/1/source",
@@ -99,15 +162,7 @@ describe("UX-09@poc navigation", () => {
       ...SECTIONS.flatMap((s) => [s.path, ...s.pages.map((p) => p.path)]),
       ...CHILDREN.map((c) => c.path),
     ];
-    expect(paths.filter((p) => /afford|connect|bank|mono|token/.test(p))).toEqual([]);
-    expect(SECTIONS.flatMap((s) => s.pages.map((p) => p.id))).toEqual([
-      "transactions",
-      "accounts",
-      "budget",
-      "goals",
-      "recurring",
-      "debts",
-    ]);
+    expect(paths.filter((p) => /connect|bank|mono|token/.test(p))).toEqual([]);
   });
 
   it("UX-09 items 2, 18: «Рахунки» and «Налаштування» offer no bank connection entry points", () => {
@@ -132,29 +187,34 @@ describe("UX-09@poc navigation", () => {
     }
   });
 
-  it("UX-09 AC2 / CMP-69 AC3, AC7 (П-4): a group label is not a link and nothing folds; the current page pressed again returns to its root and scrolls up", () => {
+  it("UX-09@ds AC2, FR 6 / CMP-69@ds AC3: a section opens its first page; the current page pressed again returns to its root and scrolls up", () => {
     window.location.hash = "#/money/accounts";
     render(<App />);
     expect(h1()).toBe("Рахунки");
-    expect(within(nav()).queryByRole("link", { name: "Гроші" })).toBeNull();
-    expect(within(nav()).queryByRole("link", { name: "Планування" })).toBeNull();
-
-    follow(navLink("Бюджет"));
+    follow(navLink("Планування"));
     expect(window.location.hash).toBe("#/planning/budget");
-    expect(pageLabels()).toEqual(ALL_PAGES);
+    expect(pageLabels()).toEqual(PLANNING_PAGES);
+    follow(navLink("Гроші"));
+    expect(window.location.hash).toBe("#/money/transactions");
+    expect(pageLabels()).toEqual(MONEY_PAGES);
+    follow(navLink("Рахунки"));
+    expect(window.location.hash).toBe("#/money/accounts");
 
     vi.mocked(window.scrollTo).mockClear();
-    follow(navLink("Бюджет"));
-    expect(window.location.hash).toBe("#/planning/budget");
+    follow(navLink("Рахунки"));
+    expect(window.location.hash).toBe("#/money/accounts");
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
-  it("UX-09 item 7 / CMP-69 AC1: the deepest ancestor L2 page is current on a page below it (the group label is never highlighted)", () => {
+  it("UX-09@ds AC15, FR 6 / CMP-69@ds AC1, AC7: the current section and the deepest ancestor L2 page are current; only that section's pages are listed, «Налаштування» belongs to «Ще»", () => {
     window.location.hash = "#/money/transactions/import";
     render(<App />);
     expect(h1()).toBe("Імпорт");
+    expect(navLink("Гроші").getAttribute("aria-current")).toBe("true");
+    expect(navLink("Планування").getAttribute("aria-current")).toBeNull();
     expect(navLink("Транзакції").getAttribute("aria-current")).toBe("page");
     expect(navLink("Рахунки").getAttribute("aria-current")).toBeNull();
+    expect(pageLabels()).toEqual(MONEY_PAGES);
     // UX-09 item 8: breadcrumbs from the page hierarchy.
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
     expect(
@@ -162,35 +222,48 @@ describe("UX-09@poc navigation", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["Гроші", "Транзакції", "Імпорт"]);
+    go("#/settings");
+    expect(navLink("Ще").getAttribute("aria-current")).toBe("true");
+    expect(pageLabels()).toEqual(MORE_PAGES);
   });
 
-  it("UX-09 AC13 / CMP-69 AC7: «+ Додати» full width under the mark, profile with avatar, name and space at the bottom; no search, bell or «Приховати суми»", () => {
+  it("UX-09@ds AC14 / CMP-69@ds AC6: the header holds the mark, the sections, «+ Додати» and the space block with avatar, space and role; search, «Приховати суми» and the bell stand before «+ Додати»", () => {
     render(<App />);
-    const sidebar = nav();
-    const add = within(sidebar).getByRole("button", { name: "Додати" });
+    const add = within(header()).getByRole("button", { name: "Додати" });
     expect(add.className).toContain("ws-button-primary");
-    expect(add.closest(".ws-nav-top")).toBeTruthy();
-    const profile = within(sidebar).getByRole("button", { name: /Меню профілю/ });
-    expect(profile.closest(".ws-nav-bottom-area")).toBeTruthy();
-    expect(profile.textContent).toContain("Власник");
+    expect(header().contains(nav())).toBe(true);
+    const profile = within(header()).getByRole("button", { name: /Меню профілю/ });
+    expect(profile.textContent).toContain("власник");
     expect(profile.textContent).toContain("Мій простір");
     expect(profile.querySelector(".ws-avatar")).toBeTruthy();
     expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Пошук|Сповіщення|Приховати суми/ })).toBeNull();
-    expect(screen.queryByRole("banner")).toBeNull();
-    expect(document.querySelector(".ws-nav-bottom, .ws-nav-rail")).toBeNull();
+    expect(
+      within(header())
+        .getAllByRole("button")
+        .slice(0, 4)
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual(["Пошук", "Приховати суми", "Сповіщення", "Додати"]);
+    expect(document.querySelector(".ws-nav-bottom, .ws-nav-rail, .ws-nav-sidebar")).toBeNull();
   });
 
-  it("UX-09@main-flows FR 3, UX-09 AC10: «+ Додати» has only «Транзакція», «Рахунок», «Ціль» with icons; «T» opens the transaction form, «A» opens nothing", () => {
+  it("UX-09@ds AC11, FR 13: «+ Додати» has the eight items of the canvas with icons, the unbuilt ones marked; «T» opens the transaction form, «A» opens nothing", () => {
     render(<App />);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     const menu = screen.getByRole("menu", { name: "Додати" });
     const items = within(menu).getAllByRole("menuitem");
     expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
       "Транзакція",
+      "Чек",
+      "Актив",
+      "Зобов’язання",
       "Рахунок",
       "Ціль",
+      "Документ",
+      "Документ у Сейф",
     ]);
+    expect(
+      items.filter((i) => i.textContent!.includes("ще будується")).map((i) => i.getAttribute("href")),
+    ).toEqual(["#/new/receipt", "#/new/asset", "#/new/liability", "#/new/document", "#/new/vault-document"]);
     for (const item of items) expect(item.querySelector("svg")).toBeTruthy();
     expect(items[0]!.getAttribute("aria-keyshortcuts")).toBe("T");
     expect(items[0]!.textContent).toContain("T");
@@ -204,6 +277,27 @@ describe("UX-09@poc navigation", () => {
     expect(window.location.hash).toBe("#/planning/budget");
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("UX-09@ds FR 13, FR 18; DS-12@ds FR 1: the menu items carry the icons of canvas DS16", () => {
+    const glyph = (name: IconName) => {
+      const { container, unmount } = render(<Icon name={name} size={16} />);
+      const html = container.querySelector("svg")!.innerHTML;
+      unmount();
+      return html;
+    };
+    render(<App />);
+    const check = (menuButton: string | RegExp, expected: Record<string, IconName>) => {
+      act(() => within(header()).getByRole("button", { name: menuButton }).click());
+      const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+      for (const [label, name] of Object.entries(expected)) {
+        const item = items.find((i) => i.querySelector(".ws-menu-label")!.textContent === label)!;
+        expect(item.querySelector("svg")!.innerHTML, label).toBe(glyph(name));
+      }
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    };
+    check("Додати", { Чек: "receipt", Рахунок: "wallet", "Документ у Сейф": "lock" });
+    check(/Меню профілю/, { Профіль: "person", Мова: "globe", Доступ: "key" });
   });
 
   it("UX-09@main-flows FR 3, FLW-19@main-flows FR 2, UX-09@main-flows AC2, UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Додати дані з файлів», which opens the import wizard in focus mode", () => {
@@ -247,53 +341,25 @@ describe("UX-09@poc navigation", () => {
     expect(h1()).toBe("Імпорт");
   });
 
-  it("UX-09 AC11 / CMP-69 AC5, GRID-00@poc FR 10: the collapse button beside the mark makes a 64 px icon rail that survives a reload", () => {
-    installMatchMedia({ width: 1440 });
-    const { container, unmount } = render(<App />);
-    const shell = () => container.querySelector(".ws-shell")!;
-    expect(shell().getAttribute("data-collapsed")).toBe("false");
-    const collapse = within(nav()).getByRole("button", { name: "Згорнути навігацію" });
-    expect(collapse.closest(".ws-nav-brand")).toBeTruthy();
-    act(() => collapse.click());
-    expect(shell().getAttribute("data-collapsed")).toBe("true");
-    unmount();
-
-    const again = render(<App />);
-    expect(again.container.querySelector(".ws-shell")!.getAttribute("data-collapsed")).toBe("true");
-    // Names stay as accessible names and show as tooltips; only the avatar remains at the bottom.
-    expect(navLink("Рахунки")).toBeTruthy();
-    expect(within(nav()).getByRole("button", { name: "Додати" }).textContent).not.toContain("Додати");
-    expect(within(nav()).getByRole("button", { name: /Меню профілю/ }).textContent).not.toContain(
-      "Мій простір",
-    );
-    expect(within(nav()).queryByRole("button", { name: "Згорнути навігацію" })).toBeNull();
-  });
-
-  it("UX-09 AC12 / CMP-69 AC6: a collapsed sidebar has only the «›» handle on its edge, which expands it", () => {
+  it("UX-09@ds AC13 / CMP-71@ds, GRID-00@ds FR 10: there is no side panel, rail or collapse button, and a stored rail flag changes nothing", () => {
     localStorage.setItem("ws-nav-collapsed", "1");
+    installMatchMedia({ width: 1440 });
     const { container } = render(<App />);
-    const handle = screen.getByRole("button", { name: "Розгорнути навігацію" });
-    expect(handle.textContent).toBe("›");
-    expect(handle.closest(".ws-nav-edge")).toBeTruthy();
-    act(() => handle.click());
-    expect(container.querySelector(".ws-shell")!.getAttribute("data-collapsed")).toBe("false");
-    expect(screen.queryByRole("button", { name: "Розгорнути навігацію" })).toBeNull();
-    expect(localStorage.getItem("ws-nav-collapsed")).toBeNull();
+    expect(container.querySelector(".ws-shell")!.hasAttribute("data-collapsed")).toBe(false);
+    expect(screen.queryByRole("button", { name: /Згорнути|Розгорнути/ })).toBeNull();
+    expect(within(header()).getByRole("button", { name: "Додати" }).textContent).toContain("Додати");
   });
 
-  it("UX-09 AC14 / CMP-69 AC7: group labels have no icon; every L2 page has its own 16 px icon", () => {
+  it("UX-09@ds FR 15: neither the sections nor the pages of the row have icons", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    expect(nav().querySelectorAll(".ws-nav-group svg")).toHaveLength(0);
-    const pageIcons = Array.from(nav().querySelectorAll(".ws-nav-page svg"));
-    expect(pageIcons).toHaveLength(6);
-    for (const svg of pageIcons) expect(svg.getAttribute("width")).toBe("16");
-    const glyphs = pageIcons.map((svg) => svg.innerHTML);
-    expect(new Set(glyphs).size).toBe(glyphs.length);
+    expect(nav().querySelectorAll("svg")).toHaveLength(0);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]!.querySelectorAll("svg")).toHaveLength(0);
   });
 
-  it("UX-09@poc AC16: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
-    window.location.hash = "#/assets";
+  it("UX-09@ds AC16: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
+    window.location.hash = "#/nowhere";
     render(<App />);
     expect(h1()).toBe("Сторінку не знайдено");
     const toBudget = screen.getByRole("link", { name: "На Бюджет" });
@@ -301,19 +367,43 @@ describe("UX-09@poc navigation", () => {
     expect(h1()).toBe("Бюджет");
   });
 
-  it("UX-09@poc AC17: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
-    render(<App />);
+  it("UX-09@ds AC17, FR 18: the profile menu names the user and the role; «Профіль» opens, «Мова» says «ще будується»", async () => {
+    renderAt(
+      "#/planning/budget",
+      fakeApi({
+        "GET /v1/profile": {
+          status: 200,
+          body: { name: "Олена", email: "o@example.test", locale: "uk-UA", timeZone: "Europe/Kyiv" },
+        },
+      }).client,
+    );
+    const trigger = () => document.querySelector<HTMLButtonElement>("button.ws-nav-profile")!;
+    await waitFor(() => expect(trigger().textContent).toContain("Олена · власник"));
+    act(() => trigger().click());
+    follow(
+      within(screen.getByRole("menu", { name: "Меню профілю" })).getByRole("menuitem", { name: "Профіль" }),
+    );
+    expect(h1()).toBe("Профіль");
     act(() =>
-      within(nav())
+      within(header())
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );
-    const menu = screen.getByRole("menu", { name: "Меню профілю" });
-    const settings = within(menu).getByRole("menuitem", { name: "Налаштування" });
-    expect(settings.querySelector("svg")).toBeTruthy();
-    follow(settings);
-    expect(h1()).toBe("Налаштування");
-    expect(within(nav()).queryByRole("link", { name: "Ще" })).toBeNull();
+    follow(screen.getByRole("menuitem", { name: "Мова" }));
+    expect(h1()).toBe("Мова");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
+  });
+
+  it("UX-09@ds AC19: «Довідка і підтримка» opens the page «Довідка», still being built", () => {
+    render(<App />);
+    act(() =>
+      within(header())
+        .getByRole("button", { name: /Меню профілю/ })
+        .click(),
+    );
+    follow(screen.getByRole("menuitem", { name: "Довідка і підтримка" }));
+    expect(h1()).toBe("Довідка");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
   });
 
   it("UX-09 item 1: the old sections are gone: /money and /planning open their roots, / opens Бюджет", () => {
@@ -327,13 +417,13 @@ describe("UX-09@poc navigation", () => {
   });
 });
 
-describe("CMP-69@poc keyboard shortcuts", () => {
+describe("CMP-69@ds keyboard shortcuts", () => {
   it.each([
     ["KeyT", "Транзакції"],
     ["KeyB", "Бюджет"],
     ["KeyG", "Цілі"],
     ["KeyA", "Рахунки"],
-  ])("G, then %s opens «%s» (CMP-69 AC2)", (code, title) => {
+  ])("G, then %s opens «%s» (CMP-69@ds AC2)", (code, title) => {
     window.location.hash = "#/settings";
     render(<App />);
     key("KeyG");
@@ -354,33 +444,52 @@ describe("CMP-69@poc keyboard shortcuts", () => {
   });
 });
 
-describe("CMP-71@poc brand mark link", () => {
+describe("CMP-71@ds brand mark link", () => {
   it("CMP-71 AC3 / item «Стани»: the mark with the name links to «Планування → Бюджет» as «Willowsum, Бюджет»", () => {
     window.location.hash = "#/money/accounts";
     render(<App />);
-    const brand = within(nav()).getByRole("link", { name: "Willowsum, Бюджет" });
+    const brand = within(header()).getByRole("link", { name: "Willowsum, Бюджет" });
     expect(brand.getAttribute("href")).toBe("#/planning/budget");
     expect(brand.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
-    expect(brand.querySelector("svg")!.getAttribute("width")).toBe("24");
+    expect(brand.querySelector("svg")!.getAttribute("width")).toBe("26");
     expect(brand.textContent).toBe("Willowsum");
   });
 });
 
-describe("UX-09@poc no «Приховати суми»", () => {
-  it("has no «Приховати суми» action in the PoC shell (UX-09@poc), even when the gallery stored the mode", () => {
+describe("UX-09@ds «Приховати суми», not built yet", () => {
+  it("UX-09@ds AC22: even when the gallery stored the mode, the button does not look pressed and only says it is being built", () => {
     localStorage.setItem("ws-hide-amounts", "1");
     render(<App />);
-    expect(screen.queryByRole("button", { name: "Приховати суми" })).toBeNull();
+    const eye = screen.getByRole("button", { name: "Приховати суми" });
+    expect(eye.getAttribute("aria-pressed")).toBeNull();
+    act(() => eye.click());
+    expect(screen.getByText("Приховування сум ще будується")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: "Приховати суми" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Загальні дії" })).toBeNull();
+  });
+
+  it("UX-09@ds AC21: «/» opens the search of the header, not while typing in a field", () => {
+    render(<App />);
+    const input = document.body.appendChild(document.createElement("input"));
+    const slash = (target: Element) =>
+      act(() => {
+        fireEvent.keyDown(target, { code: "Slash", key: "/" });
+      });
+    slash(input);
+    expect(screen.queryByRole("searchbox", { name: "Пошук і команди" })).toBeNull();
+    input.remove();
+    slash(document.body);
+    expect(screen.getByRole("searchbox", { name: "Пошук і команди" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Транзакції" })).toBeTruthy();
   });
 });
 
-describe("GRID-00@poc shell", () => {
-  it("GRID-00 AC2: at 1280 px the navigation is the 212 px sidebar", () => {
+describe("GRID-00@ds shell", () => {
+  it("GRID-00@ds AC2: at 1280 px the navigation is the header with the sections and the row of pages; no side panel", () => {
     const { container } = render(<App />);
-    expect(container.querySelector(".ws-shell")!.getAttribute("data-nav")).toBe("sidebar");
-    expect(nav().className).toContain("ws-nav-sidebar");
+    expect(container.querySelector(".ws-shell")!.getAttribute("data-nav")).toBe("top");
+    expect(header().contains(nav())).toBe(true);
+    expect(rows()).toHaveLength(1);
+    expect(container.querySelector(".ws-nav-sidebar")).toBeNull();
   });
 
   it("GRID-00 AC8, DS-14@poc AC5, UX-09@poc FR 13: the first focusable element is «Перейти до вмісту»; after navigation the focus moves to main", () => {

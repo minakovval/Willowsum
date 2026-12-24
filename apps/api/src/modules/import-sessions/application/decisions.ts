@@ -1,3 +1,4 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import { sameFill, underFill } from "./fill-amount.ts";
 import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
@@ -35,7 +36,7 @@ import {
   type Readiness,
   type StoredDecision,
 } from "./review.ts";
-import { existingAccountOf, sameAsAccount, severalOf } from "./account-currency.ts";
+import { existingAccountOf, sameAsAccount, severalOf, suggestedBalanceOf } from "./account-currency.ts";
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
@@ -590,12 +591,81 @@ export async function releaseJoined(
   const group = new Set([head, ...put(head)]);
   const files = (await tx.reviews(batchId)).filter((r) => group.has(r.batchFileId));
   const rest = files.filter((r) => r.batchFileId !== leaving);
-  if (judgeFiles(files).status !== "proven" || judgeFiles(rest).status === "proven") return;
-  await dropIntoFile(
-    tx,
-    batchId,
-    put(head).filter((id) => id !== leaving),
-  );
+  const released =
+    judgeFiles(files).status === "proven" && judgeFiles(rest).status !== "proven"
+      ? put(head).filter((id) => id !== leaving)
+      : [];
+  await releaseFromHead(tx, batchId, head, released);
+  const row = released.length > 0 ? rest.filter((r) => r.batchFileId === head) : rest;
+  await followRow(tx, batchId, head, files, row, decisions);
+}
+
+/**
+ * IMP-08@main-flows FR 21: asks the files put into `headId` again, and lets the head be offered with them: its
+ * «Створити рахунок» stays as written but becomes a default (`byDefault`), which `joinFiles` does not count as an answer.
+ * Another answer of the head («Це мій наявний», «Пропустити») stays.
+ * If the files are later proven one account again, the head's typed name and balance give way to suggestions and the
+ * row is asked again.
+ */
+async function releaseFromHead(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  headId: string,
+  released: readonly string[],
+): Promise<void> {
+  if (released.length === 0) return;
+  await dropIntoFile(tx, batchId, released);
+  const head = (await tx.decisions(batchId)).find((d) => d.slot === `file-account:${headId}:${OWN_ACCOUNT}`);
+  const d = head?.decision;
+  if (d?.kind !== "file-account" || d.action !== "create" || d.intoFile !== undefined) return;
+  await tx.upsertDecision(batchId, { ...head!, decision: { ...d, byDefault: true } });
+}
+
+/** What the row of these files offers (`joinRows`): the figure of the file which ends latest, in the head's currency. */
+function rowOffer(files: readonly FileReview[], headId: string, decisions: readonly Decided[]) {
+  const end = ({ checks: { bounds } }: FileReview) => (bounds.start && bounds.end) || "";
+  const last = files.map(end).sort().at(-1);
+  const offer = [...files]
+    .sort((a, b) => Number(b.batchFileId === headId) - Number(a.batchFileId === headId))
+    .filter((f) => end(f) === last)
+    .map((f) => suggestedBalanceOf(f, decisions))
+    .find((x) => x !== null);
+  const choice = decisions.find((d) => d.slot === `account-currency:${headId}:${OWN_ACCOUNT}`)?.decision;
+  const only = choice?.kind === "account-currency" ? choice.currency : null;
+  return offer && (only === null || offer.currency === only) ? offer : null;
+}
+
+/**
+ * IMP-08@main-flows FR 21: the row of `headId` changed, so the balance its «Створити рахунок» took from the row's offer
+ * follows the offer — the new figure, or none when nothing is offered. Any other figure is the person's and stays.
+ */
+async function followRow(
+  tx: Pick<ReviewBatchesTx, "decisions" | "upsertDecision">,
+  batchId: string,
+  headId: string,
+  before: readonly FileReview[],
+  after: readonly FileReview[],
+  /** The decisions before the change. */
+  was: readonly Decided[],
+): Promise<void> {
+  const now = await tx.decisions(batchId);
+  const head = now.find((d) => d.slot === `file-account:${headId}:${OWN_ACCOUNT}`);
+  const d = head?.decision;
+  if (d?.kind !== "file-account" || d.action !== "create" || d.intoFile !== undefined || !d.balances) return;
+  const old = rowOffer(before, headId, was);
+  if (!old) return;
+  const offer = rowOffer(after, headId, now);
+  const taken = (b: { currency: string; amount: string }) =>
+    b.currency === old.currency && new Decimal(b.amount).equals(old.amount);
+  const same = offer?.currency === old.currency && new Decimal(offer.amount).equals(old.amount);
+  if (same || !d.balances.some(taken)) return;
+  const balances = d.balances.flatMap((b) => {
+    if (!taken(b)) return [b];
+    return offer?.currency === b.currency ? [{ ...b, amount: offer.amount }] : [];
+  });
+  const decision = { ...d, balances };
+  if (balances.length === 0) Reflect.deleteProperty(decision, "balances");
+  await tx.upsertDecision(batchId, { ...head!, decision });
 }
 
 /**
@@ -614,22 +684,27 @@ export async function splitDisproved(
   const headId = (own && target(own)) ?? after.batchFileId;
   const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
   if (joined.length === 0) return;
-  // The target now belongs to a space account: nothing can be put into it (`refuseChains`, `checkDecision`).
-  if (headId === after.batchFileId && after.accountId !== null) return dropIntoFile(tx, batchId, joined);
-  const status = (all: readonly FileReview[]) =>
-    judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
-  // A joined file now read for a space account left the row (`recordChecks`): the others are judged without it, as when
-  // a file leaves the batch (`releaseJoined`).
-  const now =
-    after.accountId !== null
-      ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
-      : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
-  if (status(reviews) !== "proven" || status(now) === "proven") return;
-  await dropIntoFile(
-    tx,
-    batchId,
-    after.accountId !== null ? joined.filter((id) => id !== after.batchFileId) : joined,
-  );
+  const group = (all: readonly FileReview[]) =>
+    all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId));
+  const left = after.accountId !== null || after.checks.accounts !== undefined;
+  // The target now belongs to a space account or has several: nothing can be put into it (`refuseChains`, `checkDecision`).
+  if (headId === after.batchFileId && left) {
+    await dropIntoFile(tx, batchId, joined);
+    return followRow(tx, batchId, headId, group(reviews), [after], decisions);
+  }
+  const status = (all: readonly FileReview[]) => judgeFiles(group(all)).status;
+  // A joined file now read for a space account, or as several accounts, left the row (`recordChecks`): the others are
+  // judged without it, as when a file leaves the batch (`releaseJoined`).
+  const now = left
+    ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
+    : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
+  const released =
+    status(reviews) === "proven" && status(now) !== "proven"
+      ? joined.filter((id) => !left || id !== after.batchFileId)
+      : [];
+  await releaseFromHead(tx, batchId, headId, released);
+  const row = released.length > 0 ? now.filter((r) => r.batchFileId === headId) : group(now);
+  await followRow(tx, batchId, headId, group(reviews), row, decisions);
 }
 
 /**

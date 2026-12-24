@@ -210,14 +210,17 @@ describe("IMP-08@poc FR 11, AC7 — the outcome of the apply", () => {
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain(`GET /v1/import/batches/${BATCH}/result`);
     // IMP-08@main-flows FR 14: 176 created + 3 replaced are 179 transactions written; the rest is a muted line.
     expect(tileNamed("Транзакцій записано").getAttribute("aria-label")).toBe("Транзакцій записано: 179");
-    expect(extra("Замінено")).toBe("3");
+    expect(plain(screen.getByText(/«в обробці»/).textContent)).toBe(
+      "3 транзакції «в обробці» з попередніх імпортів замінено на проведені.",
+    );
+    expect(screen.queryByText("Замінено")).toBeNull();
     expect(extra("Пропущено дублів")).toBe("7");
     expect(plain(screen.getByText(/2 файли/).textContent)).toContain("2 файли");
     // The list «Лишилось вирішити» (the shared «Список рішень»): the pairs of the follow-up, the rows without a category.
     const list = screen.getByRole("region", { name: /^Лишилось вирішити/ });
     expect(within(list).getByText("Перекази на підтвердження")).toBeTruthy();
     expect(within(list).getByText("4 пари")).toBeTruthy();
-    expect(within(list).getByText("Без категорії: 9")).toBeTruthy();
+    expect(within(list).getByText("Без категорії")).toBeTruthy();
     expect(within(list).getByText("9 транзакцій")).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Пар на підтвердження: 4/ }).getAttribute("href")).toBe(
       "#/money/transactions/pairs",
@@ -330,7 +333,8 @@ describe("IMP-08@poc FR 11, AC7 — the outcome of the apply", () => {
     const tiles = screen.getByRole("list", { name: "Підсумок імпорту" });
     const n = (label: string) =>
       within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
-    expect([n("Замінено"), n("Пропущено дублів")]).toEqual(["4", "13"]);
+    expect(n("Пропущено дублів")).toBe("13");
+    expect(plain(screen.getByText(/«в обробці»/).textContent)).toContain("4 транзакції «в обробці»");
     // No row the bank marked «Невдала»: no such count.
     expect(within(tiles).queryByText("Невдалих, не створено")).toBeNull();
   });
@@ -373,8 +377,10 @@ describe("IMP-08@poc FR 11, AC7 — the outcome of the apply", () => {
       }),
     });
     renderAt(at, client);
-    const tiles = await screen.findByRole("list", { name: "Підсумок імпорту" });
-    expect(within(tiles).queryByText("Скасовано «в обробці»")).toBeNull();
+    await screen.findByRole("region", { name: "Транзакцій записано: 5" });
+    // Nothing to show under the tiles: no list and no box.
+    expect(screen.queryByRole("list", { name: "Підсумок імпорту" })).toBeNull();
+    expect(screen.queryByText("Скасовано «в обробці»")).toBeNull();
   });
 
   it("IMP-01@poc FR 16 (#1251): the tile label exists in uk and en", () => {
@@ -492,8 +498,8 @@ describe("IMP-04@poc FR 7 — a batch applied before is not applied again", () =
     expect(posts(calls, "/apply")).toHaveLength(0);
     // Scoped to the live region that holds the notice: ResultStep has several role="status" regions (intro in the
     // loading / failed states, this banner, the roll-back note), so a bare getByRole("status") is ambiguous (#1245).
-    const banner = screen.getByText(/Партію вже застосовано/).closest('[role="status"]');
-    expect(banner?.textContent).toMatch(/Партію вже застосовано .+ Ось її результат\./);
+    const banner = screen.getByText(/Імпорт уже застосовано/).closest('[role="status"]');
+    expect(banner?.textContent).toMatch(/Імпорт уже застосовано .+ Ось його результат\./);
     expect(screen.getByRole("region", { name: /^Транзакцій записано/ })).toBeTruthy();
   });
 
@@ -502,7 +508,7 @@ describe("IMP-04@poc FR 7 — a batch applied before is not applied again", () =
       [`POST /v1/import/batches/${BATCH}/apply`]: () => ({ status: 200, body: applied(false) }),
     });
     renderAt(at, client);
-    expect(await screen.findByText(/Партію вже застосовано/)).toBeTruthy();
+    expect(await screen.findByText(/Імпорт уже застосовано/)).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -521,7 +527,7 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
     const gate = new Promise<Reply>((r) => (release = r));
     const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => gate });
     const { container } = renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Застосовуємо партію…" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Застосовуємо імпорт…" })).toBeTruthy();
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByText("Створено")).toBeNull();
     release({ status: 200, body: applied() });
@@ -536,9 +542,9 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
     });
     renderAt(at, client);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Не вдалося застосувати партію.");
+    expect(alert.textContent).toContain("Не вдалося застосувати імпорт.");
     expect(alert.textContent).toContain(SUPPORT_ID);
-    expect(screen.getByText("Повторна спроба безпечна: партію буде застосовано лише один раз.")).toBeTruthy();
+    expect(screen.getByText("Повторна спроба безпечна: імпорт буде застосовано лише один раз.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
@@ -568,7 +574,7 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
     });
     renderAt(at, client);
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Партію застосовано, але не вдалося завантажити її результат.",
+      "Імпорт застосовано, але не вдалося завантажити його результат.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await resultShown()).toBeTruthy();
@@ -594,7 +600,7 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
     a.unmount();
     const early = api({}, "uploaded");
     renderAt(at, early.client);
-    expect(await screen.findByText("Партію ще не розібрано")).toBeTruthy();
+    expect(await screen.findByText("Імпорт ще не розібрано")).toBeTruthy();
     expect(screen.getByRole("link", { name: "До файлів" }).getAttribute("href")).toBe(`#/import/${BATCH}`);
     expect(posts(early.calls, "/apply")).toHaveLength(0);
   });
@@ -616,9 +622,9 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
   it("IMP-08@poc FR 16: a batch too large, an unsupported one, a closed account and a changed state each have their own words", async () => {
     const cases: [string, number, RegExp][] = [
       ["IMPORT_PLAN_TOO_LARGE", 422, /забагато транзакцій для одного застосування/],
-      ["IMPORT_APPLY_UNSUPPORTED", 409, /їй потрібен крок, якого ще немає/],
-      ["ACCOUNT_CLOSED", 409, /Рахунок партії закрито/],
-      ["BATCH_STATE_CONFLICT", 409, /Стан партії змінився/],
+      ["IMPORT_APPLY_UNSUPPORTED", 409, /йому потрібен крок, якого ще немає/],
+      ["ACCOUNT_CLOSED", 409, /Рахунок імпорту закрито/],
+      ["BATCH_STATE_CONFLICT", 409, /Стан імпорту змінився/],
     ];
     for (const [code, status, text] of cases) {
       armApply(BATCH);
@@ -656,7 +662,7 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
       `${NAME1} · рядок 14Не вдалося прочитати дату або суму.`,
       `${NAME2} · рядок 3У сумі більше знаків після коми, ніж дозволяє валюта.`,
       `${NAME2}Рядок належить іншому рахунку.`,
-      "Уся партіяУ рядка немає валюти.",
+      "Увесь імпортУ рядка немає валюти.",
       `${NAME1} · рядок 20Причину названо в коді рушія. (some-new-issue)`,
     ]);
     expect(screen.queryByText("Створено")).toBeNull();
@@ -811,7 +817,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
         countsReply({ transactions: 78, changed: 2, transfers: 0, skippedLater: 10 }),
     });
     const warning =
-      "Пізніші партії пропустили як дублі рядки: 10. Після відкату їх буде створено в тих партіях, щоб операції не зникли; для транзакцій, що лишаються, рядки не створюються.";
+      "Пізніші імпорти пропустили як дублі рядки: 10. Після відкату їх буде створено в тих імпортах, щоб операції не зникли; для транзакцій, що лишаються, рядки не створюються.";
     expect(await within(dialog).findByText(warning)).toBeTruthy();
     // The same with the box on and off: the number is the server's, the sentence says what stays.
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
@@ -821,7 +827,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
   it("IMP-16@poc FR 7: no later batch skipped a row — the dialog has no such line", async () => {
     const { dialog } = await openDialog();
     await within(dialog).findByText("Транзакцій з цих файлів: 78");
-    expect(within(dialog).queryByText(/Пізніші партії/)).toBeNull();
+    expect(within(dialog).queryByText(/Пізніші імпорти/)).toBeNull();
   });
 
   it("IMP-16@poc FR 4: a failed read shows «Помилка» with «Код: …» and «Спробувати ще раз»; «Відкотити» stays inactive until the counts are read", async () => {
@@ -1022,7 +1028,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
     expect(screen.queryByRole("region", { name: /^Транзакцій записано/ })).toBeNull();
-    expect(screen.queryByText(/Партію вже застосовано/)).toBeNull();
+    expect(screen.queryByText(/Імпорт уже застосовано/)).toBeNull();
   });
 });
 
@@ -1069,7 +1075,7 @@ describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts, languages", (
     expect(screen.getByText("Duplicates skipped")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Pairs to confirm: 4" })).toBeTruthy();
     expect(screen.getByRole("region", { name: /^Left to decide/ })).toBeTruthy();
-    expect(screen.getByText("No category: 9")).toBeTruthy();
+    expect(screen.getByText("No category")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel import" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "To transactions" })).toBeTruthy();
   });
@@ -1091,7 +1097,7 @@ describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts, languages", (
     fireEvent.click(await screen.findByRole("button", { name: "Cancel import" }));
     expect(
       await screen.findByText(
-        "Later batches skipped rows as duplicates: 2. After the rollback they are created in those batches so the operations do not vanish; no rows are created for transactions that stay.",
+        "Later imports skipped rows as duplicates: 2. After the rollback they are created in those imports so the operations do not vanish; no rows are created for transactions that stay.",
       ),
     ).toBeTruthy();
   });
@@ -1170,7 +1176,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       renderAt(at, client);
-      expect(await screen.findByRole("heading", { name: "Партія відкочується" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Імпорт відкочується" })).toBeTruthy();
       expect(screen.getByText(/Сторнування в журналі ще записуються для транзакцій: 4\./)).toBeTruthy();
       expect(screen.queryByText(/нічого не видалено/)).toBeNull();
       expect(results(calls)).toHaveLength(1);
@@ -1201,7 +1207,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       renderAt(at, client);
-      await screen.findByRole("heading", { name: "Партія відкочується" });
+      await screen.findByRole("heading", { name: "Імпорт відкочується" });
       for (let i = 0; i < 25; i++) await act(() => vi.advanceTimersByTimeAsync(3_000));
       expect(results(calls)).toHaveLength(21);
       fireEvent.click(screen.getByRole("button", { name: "Оновити" }));
@@ -1233,13 +1239,13 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       "rolled-back",
     );
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Партія відкочується" });
+    await screen.findByRole("heading", { name: "Імпорт відкочується" });
     fail = true;
     fireEvent.click(screen.getByRole("button", { name: "Оновити" }));
-    expect(await screen.findByText(/не вдалося завантажити її результат/)).toBeTruthy();
+    expect(await screen.findByText(/не вдалося завантажити його результат/)).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByRole("heading", { name: "Партія відкочується" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Імпорт відкочується" })).toBeTruthy();
   });
 
   it("IMP-16@poc FR 3 (#674): «Партія відкочується» reads in English too", async () => {
@@ -1265,7 +1271,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
         </AuthApiProvider>
       </I18nProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "The batch is being rolled back" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "The import is being rolled back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
     expect(screen.getByText(/journal reversals are still being written: 2\./)).toBeTruthy();
   });
@@ -1326,7 +1332,7 @@ describe("IMP-18@main-flows FR 3 — new pairs after the apply (web)", () => {
         ++n === 1 ? conflict(undefined) : { status: 200, body: applied() },
     });
     renderAt(at, client);
-    expect(await screen.findByText(/Стан партії змінився/)).toBeTruthy();
+    expect(await screen.findByText(/Стан імпорту змінився/)).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "З’явилися нові сумнівні пари" })).toBeNull();
     expect(peekNewPairs(BATCH)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
@@ -1422,7 +1428,7 @@ describe("IMP-04@main-flows FR 4 — a re-imported table's «Взяти» and «
       "POST /v1/import/sheet-decisions": () => problem(409, "TRANSACTION_MERGED"),
     });
     renderAt(at, client);
-    expect(await screen.findByText(/Не вдалося застосувати партію/)).toBeTruthy();
+    expect(await screen.findByText(/Не вдалося застосувати імпорт/)).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
   });
 });
