@@ -40,7 +40,7 @@ export interface ObviousFacts {
   readonly description: string | null;
   /** Posted, shown, not split, not merged, in no transfer, not rolled back, not marked «Це переказ». */
   readonly free: boolean;
-  /** The person said «Це не переказ». */
+  /** A person marked it «Це не переказ», or a bulk action of «Односторонні» changed it (FR 33). */
   readonly notTransfer: boolean;
 }
 
@@ -86,6 +86,8 @@ export interface TransactionsTx {
   markJoinedBySystem(householdId: string, id: string, batchId: string | null): Promise<void>;
   /** IMP-03@PoC FR 26: the system never joins this pair: «Не пара» said it, or a person took it apart. */
   isPairRefused(householdId: string, outflowId: string, inflowId: string): Promise<boolean>;
+  /** IMP-03@PoC FR 33: a bulk action of «Односторонні» changed one of `ids`: only a person joins it. */
+  isJoinBlocked(householdId: string, ids: readonly string[]): Promise<boolean>;
   /** «Роз'єднати» of a transfer: remembered, so the system does not join the pair again (it stays a proposal). */
   insertTransferUnpair(householdId: string, outflowId: string, inflowId: string): Promise<void>;
   /** IMP-03 FR 21: the category the budget counts the pair's fee or difference in; null — «Комісії банку». */
