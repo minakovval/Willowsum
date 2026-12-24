@@ -238,7 +238,7 @@
   gap: var(--ws-space-2);
   margin: 0 0 var(--ws-space-3);
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 .debts-rate-note-inline {
   max-width: 22ch;

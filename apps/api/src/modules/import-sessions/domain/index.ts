@@ -25,6 +25,7 @@ export {
   PARSE_REFUSALS,
   PARSE_STATES,
   stateAfterFileLeft,
+  takesNamedParse,
   takesParse,
 } from "./parse.ts";
 export type { ParseRefusalCode, ParseState } from "./parse.ts";

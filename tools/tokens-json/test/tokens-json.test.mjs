@@ -28,7 +28,7 @@ test('every colour, shadow and size value comes from the source, nothing else is
   const colorNames = [...real.COLOR_TOKEN_NAMES, ...Object.keys(base.addedColors ?? {}), ...real.DERIVED_COLOR_TOKENS.map(([n]) => n)];
   assert.deepEqual(json.color.tokens.map((t) => t.name).sort(), [...colorNames].sort());
   assert.deepEqual(json.shadow.tokens.map((t) => t.name).sort(), Object.keys({ ...real.shadows, ...base.addedShadows }).sort());
-  assert.deepEqual(byName(json.shadow.tokens, 'shadow-raised').value, real.shadows['shadow-raised']);
+  assert.deepEqual(byName(json.shadow.tokens, 'shadow-raised').value, base.shadows['shadow-raised']);
   assert.equal(byName(json.spacing.tokens, 'space-4').value, `${real.space['space-4']}px`);
   assert.equal(byName(json.radius.tokens, 'radius-lg').value, `${real.radii['radius-lg']}px`);
   assert.equal(byName(json.layout.tokens, 'dialog-width').value, `${real.layout['dialog-width']}px`);
@@ -112,16 +112,22 @@ test('design v2 (C1): the disabled field, asset category colours, radii, Onest a
   // Row C5a: the toast's inverse colours, the skeleton's band, the toast's shadow and the two durations.
   const c5a = ['inverse-gain', 'inverse-loss', 'inverse-link', 'skeleton-highlight'];
   for (const name of c5a) assert.deepEqual(byName(v2.color, name)?.value, hex(src.addedColors[name]), name);
-  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length + 2 + 3 + c5a.length);
-  assert.deepEqual(v2.shadow, Object.entries(src.addedShadows).map(([name, value]) => ({ name, value })));
+  // CMP-26@ds: the table heading's two colours (board DS11).
+  const tableHead = ['table-head-ink', 'table-head-bg'];
+  for (const name of tableHead) assert.deepEqual(byName(v2.color, name)?.value, hex(src.addedColors[name]), name);
+  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length + 2 + 3 + c5a.length + tableHead.length);
+  // DS-09@ds FR 5: the two changed shadows and the added one.
+  assert.deepEqual(v2.shadow, Object.entries({ ...src.shadows, ...src.addedShadows }).map(([name, value]) => ({ name, value })));
   assert.deepEqual(v2.duration, Object.keys(real.motion).filter((n) => n in src.motion).map((name) => ({ name, value: `${src.motion[name]}ms` })));
   assert.deepEqual(v2.radius, Object.entries(src.addedRadii).map(([name, x]) => ({ name, value: `${x}px` })));
   assert.deepEqual(v2.families, { display: real.ONEST_STACK, sans: real.ONEST_STACK });
-  assert.deepEqual(v2.type, [
-    { name: 'label', fontSize: real.rem(src.typeStyles.label.size) },
-    { name: 'action', fontWeight: src.typeStyles.action.weight },
-    { name: 'amount-s', fontWeight: src.typeStyles['amount-s'].weight },
-  ]);
+  // DS-08@ds item 3: every style the scale changes is in the overrides, with the source's values.
+  assert.deepEqual(v2.type.map((t) => t.name).sort(), Object.keys(src.typeStyles).sort());
+  for (const [name, style] of Object.entries(src.typeStyles)) {
+    const o = byName(v2.type, name);
+    if (style.size !== undefined) assert.equal(o.fontSize, real.rem(style.size), name);
+    if (style.weight !== undefined) assert.equal(o.fontWeight, style.weight, name);
+  }
   assert.equal(v2.absent, undefined);
   // The wordmark keeps Inter Tight in every version (DS-08@ds item 1): a family of its own, not overridden by v2.
   assert.equal(json.type.families.wordmark, real.fontFamilies.wordmark);
@@ -143,7 +149,7 @@ test('design versions: with v2 as the default its own tokens and type metrics ar
   assert.equal(byName(json.radius.tokens, 'radius-card').value, '20px');
   const styles = json.type.groups.flatMap((g) => g.styles);
   assert.equal(byName(styles, 'amount-s').fontWeight, 400);
-  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'danger-hover', 'danger-pressed', 'inverse-gain', 'inverse-loss', 'inverse-link', 'skeleton-highlight', 'radius-control', 'radius-card', 'radius-banner', 'shadow-toast']);
+  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'danger-hover', 'danger-pressed', 'inverse-gain', 'inverse-loss', 'inverse-link', 'skeleton-highlight', 'table-head-ink', 'table-head-bg', 'radius-control', 'radius-card', 'radius-banner', 'shadow-toast']);
   assert.deepEqual(byName(v.v1.type, 'amount-s'), { name: 'amount-s', fontWeight: real.typeScale['amount-s'].weight });
 });
 
