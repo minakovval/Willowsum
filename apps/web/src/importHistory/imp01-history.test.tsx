@@ -117,7 +117,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
   it("IMP-01@poc FR 9: the author, versions, template or profile and the link to the original are in the batch's expandable row, which toggles aria-expanded", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
-    const toggle = within(table).getByRole("button", { name: /^Подробиці партії від / });
+    const toggle = within(table).getByRole("button", { name: /^Подробиці імпорту від / });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     // Closed: none of the extra fields is on the screen.
     expect(within(table).queryByText("Ви")).toBeNull();
@@ -141,7 +141,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
   it("IMP-01@poc FR 9: the toggle of the expandable row is operated from the keyboard: a native button, first in the table's Tab order (Enter and Space are checked in the browser, e2e)", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
-    const toggle = within(table).getByRole("button", { name: /^Подробиці партії від / });
+    const toggle = within(table).getByRole("button", { name: /^Подробиці імпорту від / });
     // jsdom does not turn Enter or Space into a click, so the test pins what makes the browser do it: a real
     // `<button type="button">` that is not taken out of the Tab order, and no other stop before it.
     expect(toggle.tagName).toBe("BUTTON");
@@ -169,7 +169,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
     const rows = within(table).getAllByRole("row");
     expect(within(rows[1]!).getAllByRole("cell")[6]!.textContent).toBe("2");
     expect(within(table).getByText("Імпорт скасовано")).toBeTruthy();
-    fireEvent.click(within(rows[1]!).getByRole("button", { name: /^Подробиці партії від / }));
+    fireEvent.click(within(rows[1]!).getByRole("button", { name: /^Подробиці імпорту від / }));
     expect(within(table).getByText("Інший учасник")).toBeTruthy();
     expect(within(table).getByText("З помилками")).toBeTruthy();
   });
@@ -183,7 +183,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
       },
     });
     renderAt(HISTORY_AT, client);
-    fireEvent.click(await screen.findByRole("button", { name: /^Подробиці партії від / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Подробиці імпорту від / }));
     // Each button names its file: two «Оригінал» buttons are told apart by a screen reader.
     const first = await screen.findByRole("button", { name: "Оригінал mono_zhovten.csv" });
     const second = await screen.findByRole("button", { name: "Оригінал raiffeisen_q3.xlsx" });
@@ -250,7 +250,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
         .map((h) => h.textContent),
     ).toEqual(["Date", "File", "Account", "Imported", "Skipped", "Duplicates", "Errors", "Reconciliation"]);
     expect(within(table).getByText("Balance matches")).toBeTruthy();
-    fireEvent.click(within(table).getByRole("button", { name: /^Details of the batch from / }));
+    fireEvent.click(within(table).getByRole("button", { name: /^Details of the import from / }));
     expect(within(table).getByText("Bank profiles, set 7")).toBeTruthy();
     expect(within(table).getByText("Template “Raiffeisen · виписка XLSX”, version 3")).toBeTruthy();
     expect(within(table).getByText("You")).toBeTruthy();
