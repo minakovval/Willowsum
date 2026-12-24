@@ -185,7 +185,7 @@ export function TableDemo() {
 
       <figure className="gallery-table__case" data-case="table-768">
         <figcaption className="ws-text-label ws-muted">{t("gallery.table.w768")}</figcaption>
-        <div className="gallery-table__box gallery-table__box--768">
+        <div className="gallery-table__box gallery-table__box--768" data-ds-width="768">
           <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
         </div>
       </figure>

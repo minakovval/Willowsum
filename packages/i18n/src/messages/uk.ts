@@ -3891,7 +3891,6 @@ export const uk = {
   "gallery.viewSwitch.cardA": "Куди пішов дохід",
   "gallery.viewSwitch.cardB": "Темп витрат",
   "gallery.viewSwitch.listTitle": "Список транзакцій",
-  "gallery.viewSwitch.content": "Вміст вигляду: {view}",
   "gallery.viewSwitch.single": "Один вигляд: перемикача немає",
   "gallery.viewSwitch.disabled": "Вимкнений",
   "gallery.viewSwitch.disabledReason": "дані ще не готові",

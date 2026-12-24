@@ -3915,7 +3915,6 @@ export const en: Messages = {
   "gallery.viewSwitch.cardA": "Where the income went",
   "gallery.viewSwitch.cardB": "Spending pace",
   "gallery.viewSwitch.listTitle": "Transaction list",
-  "gallery.viewSwitch.content": "View content: {view}",
   "gallery.viewSwitch.single": "One view: no switch",
   "gallery.viewSwitch.disabled": "Disabled",
   "gallery.viewSwitch.disabledReason": "data is not ready yet",

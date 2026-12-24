@@ -18,6 +18,11 @@
   }
 }
 
+/* Cards in a wider container too, when the columns do not fit (CMP-26 Table's `data-cards`). */
+.tx-list:has(.ws-dtable-frame[data-cards="true"]) .tx-sort {
+  display: contents;
+}
+
 .tx-totals {
   display: flex;
   flex-wrap: wrap;
