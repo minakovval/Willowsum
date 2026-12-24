@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/shell/AppShell.test.tsx, packages/ui/src/shell/shell-css.test.ts
+- Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/shell/AppShell.test.tsx, packages/ui/src/shell/shell-css.test.ts, apps/web/e2e/ux09-shell-panel.spec.ts
 
 **Мета.** Як користувач на телефоні, планшеті чи комп'ютері, я хочу мати навігацію, зручну для ширини мого екрана, і завжди бачити, в якому розділі я перебуваю, щоб швидко переходити між головними розділами.
 

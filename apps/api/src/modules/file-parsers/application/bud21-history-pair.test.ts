@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PARSE_ENGINE_VERSION } from "../adapters/isolation/run.ts";
 import { parseHistory } from "./parse-history.ts";
 
 /**
@@ -94,5 +95,59 @@ describe("BUD-21@PoC FR 28: the sum and the currency of a history row come from 
       ["-6.16", "USD"],
       ["-7.30", "USD"],
     ]);
+  });
+
+  it("BUD-21@PoC AC53: the system takes the charge also beside the purchase's currency, the purchase stays a choice", () => {
+    const lines = [
+      "Date,Category,Original amount,Original currency,Amount",
+      "2026-10-05,Food,-8.34,CAD,-6.16",
+      "2026-10-06,Food,-10.00,CAD,-7.30",
+    ];
+    const p = parse(lines);
+    expect(p.amountColumn!.system).toBe(5);
+    expect(p.amountColumn!.variants.map((v) => v.column)).toEqual([5, 3]);
+    // The charge's currency is named nowhere: none, not the purchase's and not unknown for good — the account's applies.
+    expect(money(p)).toEqual([
+      ["-6.16", null],
+      ["-7.30", null],
+    ]);
+    for (const r of p.rows) expect(r.currencyUnknown).toBeUndefined();
+  });
+
+  it("BUD-21@PoC AC53: a row with an empty charge stays unread and marked, the purchase does not stand in", () => {
+    // The statement reading tells the pair apart while few charges are empty.
+    const p = parse([
+      "Date,Category,Original amount,Original currency,Amount",
+      "2026-10-05,Food,-8.34,CAD,",
+      ...Array.from({ length: 9 }, (_, i) => `2026-10-${i + 11},Food,-1${i}.00,CAD,-${i + 2}.30`),
+    ]);
+    expect(p.amountColumn!.chosen).toBe(5);
+    expect(money(p).slice(0, 2)).toEqual([
+      [null, null],
+      ["-2.30", null],
+    ]);
+    expect(p.rows[0]!.flags).toContain("amount-unreadable");
+  });
+
+  it("BUD-21@PoC AC53: the charge leads where the file's currency column is the purchase's", () => {
+    const lines = [
+      "Дата,Категорія,Сума в валюті операції,Валюта,Сума в валюті картки",
+      "2026-10-05,Food,-8.34,CAD,-6.16",
+      "2026-10-06,Food,-10.00,CAD,-7.30",
+    ];
+    const p = parse(lines);
+    expect([p.amountColumn!.system, p.amountColumn!.variants.map((v) => v.column)]).toEqual([5, [5, 3]]);
+    expect(money(p)).toEqual([
+      ["-6.16", null],
+      ["-7.30", null],
+    ]);
+    expect(money(parse(lines, 3))).toEqual([
+      ["-8.34", "CAD"],
+      ["-10.00", "CAD"],
+    ]);
+  });
+
+  it("BUD-21@PoC FR 28: the reading's version is raised, so a stored history file is read again", () => {
+    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(18);
   });
 });

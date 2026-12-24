@@ -4,47 +4,56 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { layout } from "../tokens/index.ts";
 
-/** CMP-69@poc, UX-09@poc item 11, GRID-00@poc item 14: shell styles. */
-const css = readFileSync(fileURLToPath(new URL("../styles/shell.css", import.meta.url)), "utf8");
+/** CMP-69@ds, UX-09@ds, GRID-00@ds FR 14: shell styles. */
+const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+const css = read("../styles/shell.css");
+const tokens = read("../styles/tokens.css");
 const rule = (selector: string) =>
-  css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
-
-const tokens = readFileSync(fileURLToPath(new URL("../styles/tokens.css", import.meta.url)), "utf8");
+  css.match(
+    new RegExp(`(?:^|\\n|\\} )${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
+  )?.[1] ?? "";
 
 describe("shell styles", () => {
-  it("UX-09@poc FR 4: the sidebar is 212 px wide and the shell takes its width from that token; the collapsed rail is 64 px (FR 17)", () => {
-    expect(tokens).toContain(`--ws-sidebar-width: ${layout["sidebar-width"]}px;`);
-    expect(tokens).toContain(`--ws-rail-width: ${layout["rail-width"]}px;`);
-    expect(rule(".ws-nav-sidebar")).toMatch(/width:\s*var\(--ws-nav-width\)/);
+  it("CMP-69@ds FR 5, AC5; UX-09@ds FR 16, AC12, AC13: the header sticks and scroll padding keeps focus from under it; the row of pages scrolls away", () => {
+    expect(rule(".ws-header")).toMatch(/position:\s*sticky/);
+    expect(rule(".ws-header")).toMatch(/height:\s*var\(--ws-shell-header-height\)/);
+    expect(rule(".ws-subnav")).not.toMatch(/position/);
+    expect(rule(":root:has(.ws-header)")).toMatch(/--ws-shell-sticky-top:\s*var\(--ws-shell-header-height\)/);
+    expect(rule(":root:has(.ws-header)")).toMatch(/scroll-padding-top:\s*var\(--ws-shell-sticky-top\)/);
+    // The window scrolls: a wrapper with its own overflow would unstick the header and the page's bars.
+    for (const selector of [".ws-shell", ".ws-main", ".ws-main-inner"])
+      expect(rule(selector), selector).not.toMatch(/overflow/);
   });
 
-  it("UX-09@poc FR 13: every navigation target — L1 and L2 items, profile, «+ Додати», the menu items and the rail handle — keeps a 44 px target", () => {
-    expect(tokens).toContain(`--ws-touch-target: ${layout["touch-target"]}px;`);
-    for (const selector of [".ws-nav-item", ".ws-nav-profile", ".ws-nav-expand"])
-      expect(rule(selector), selector).toMatch(/min-(height|width):\s*var\(--ws-touch-target\)/);
+  it("CMP-69@ds «Форми і розміри»: header, row, pill, avatar and menu sizes come from the layout tokens", () => {
+    for (const [name, px] of [
+      ["shell-header-height", 68],
+      ["shell-row-height", 48],
+      ["shell-pill-height", 32],
+      ["shell-avatar", 36],
+      ["shell-menu-width", 300],
+      ["shell-menu-tile", 30],
+    ] as const) {
+      expect(layout[name], name).toBe(px);
+      expect(tokens).toContain(`--ws-${name}: ${px}px;`);
+      expect(css, name).toContain(`var(--ws-${name})`);
+    }
   });
 
-  it("UX-09@poc FR 17: on the collapsed rail the edge is highlighted on hover and the round «›» handle appears; names show as tooltips", () => {
-    expect(rule(".ws-nav-edge:hover,\n.ws-nav-edge:focus-within") || css).toMatch(
-      /border-inline-start-color:\s*var\(--ws-brand-2\)/,
-    );
-    expect(rule(".ws-nav-expand")).toMatch(/border-radius:\s*var\(--ws-radius-pill\)/);
-    expect(css).toMatch(/\.ws-nav-edge:hover \.ws-nav-expand[^{]*\{[^}]*opacity:\s*1/);
-    expect(css).toMatch(/\.ws-nav-item:hover \.ws-nav-label[^{]*\{[^}]*opacity:\s*1/);
+  it("CMP-69@ds FR 1: the current section is ink, 600, with a 2 px line; the current page is a surface-300 pill in ink, 600", () => {
+    const top = rule('.ws-nav-top-item[aria-current="true"]');
+    expect(top).toMatch(/color:\s*var\(--ws-ink\)/);
+    expect(top).toMatch(/font-weight:\s*600/);
+    const line = rule('.ws-nav-top-item[aria-current="true"]::after');
+    expect(line).toMatch(/height:\s*2px/);
+    expect(line).toMatch(/background:\s*var\(--ws-ink\)/);
+    expect(css).toMatch(/\.ws-nav-subitem\[aria-current="page"\] \{\s*background: var\(--ws-surface-300\);/);
+    const page = css.match(/\n\.ws-nav-subitem\[aria-current="page"\] \{\n\s*color([^}]*)\}/)![0];
+    expect(page).toMatch(/color:\s*var\(--ws-ink\)/);
+    expect(page).toMatch(/font-weight:\s*600/);
   });
 
-  it("CMP-69 AC1: the current item has the surface-300 background (F1F1EF in the light theme)", () => {
-    expect(rule('.ws-nav-item[aria-current="page"]')).toMatch(/background:\s*var\(--ws-surface-300\)/);
-  });
-
-  it("CMP-69 AC1: the current L1 item has brand text, the current L2 item brand on surface-100", () => {
-    expect(rule('.ws-nav-item[aria-current="page"]')).toMatch(/color:\s*var\(--ws-brand\)/);
-    const sub = rule('.ws-nav-subitem[aria-current="page"]');
-    expect(sub).toMatch(/background:\s*var\(--ws-surface-100\)/);
-    expect(sub).toMatch(/color:\s*var\(--ws-brand\)/);
-  });
-
-  it("CMP-69 AC4 / UX-09 item 11: the count is a plain ink-muted number without a pill, never amber", () => {
+  it("CMP-69@ds FR 4; UX-09@ds FR 11: the count is a plain ink-muted number without a pill, never amber", () => {
     const badge = rule(".ws-nav-badge");
     expect(badge).toMatch(/color:\s*var\(--ws-ink-muted\)/);
     expect(badge).not.toMatch(/background/);
@@ -52,45 +61,36 @@ describe("shell styles", () => {
     expect(css).not.toMatch(/accent/);
   });
 
-  it("CMP-69 (canvas P0): white sidebar, 44 px L1 items with a 4 px radius", () => {
-    expect(rule(".ws-nav-sidebar")).toMatch(/background:\s*var\(--ws-surface-200\)/);
-    const item = rule(".ws-nav-item");
-    expect(item).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    expect(item).toMatch(/border-radius:\s*var\(--ws-radius-sm\)/);
+  it("GRID-00@ds FR 14; UX-09@ds FR 12: the 32 px pill and the 40 px «+ Додати» keep a 44 px hit area, as do the brand, the sections and the space block", () => {
+    expect(tokens).toContain(`--ws-touch-target: ${layout["touch-target"]}px;`);
+    for (const selector of [".ws-nav-subitem::after", ".ws-nav-add::after"])
+      expect(rule(selector), selector).toMatch(/var\(--ws-touch-target\)/);
+    for (const selector of [".ws-header-brand", ".ws-nav-profile", ".ws-menu-add .ws-menu-item"])
+      expect(rule(selector), selector).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
+    // The sections keep equal gaps between their words (canvas DS16): the 44 px are a hit area, not the box.
+    expect(rule(".ws-nav-top-item::before")).toContain("width: max(100%, var(--ws-touch-target))");
+    expect(rule(".ws-nav-top-item")).not.toMatch(/min-width/);
   });
 
-  it("CMP-69 / UX-09 items 4, 16: sidebar 212 px, collapsed rail 64 px, from the layout tokens", () => {
-    expect(rule(".ws-shell")).toMatch(/--ws-nav-width:\s*var\(--ws-sidebar-width\)/);
-    expect(rule('.ws-shell[data-collapsed="true"]')).toMatch(/--ws-nav-width:\s*var\(--ws-rail-width\)/);
-  });
-
-  it("GRID-00 item 14: navigation targets keep the 44 px touch target", () => {
-    expect(rule(".ws-nav-item::after")).toMatch(/inset-block/);
-    expect(rule(".ws-nav-expand")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    expect(rule(".ws-nav-profile")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    // The menu items are 36 px, and 44 px on touch screens: CMP-61@poc «Будова»; board Е-1.
-    expect(css).toMatch(
-      /@media \(hover: none\), \(pointer: coarse\) \{\s*\.ws-menu-item \{\s*min-height: var\(--ws-touch-target\);/,
+  it("UX-09@ds FR 17, FR 18: canvas DS16: a space has a light tinted letter, the person a dark round one; the current space row is shaded", () => {
+    expect(rule(".ws-nav-profile > .ws-avatar,\n.ws-menu-avatar")).toContain(
+      "background: var(--ws-brand-tint)",
+    );
+    expect(rule(".ws-nav-profile > .ws-avatar,\n.ws-menu-avatar")).toContain("color: var(--ws-brand)");
+    expect(rule(".ws-menu-header .ws-avatar")).toContain("border-radius: 50%");
+    expect(rule(".ws-avatar")).toContain("background: var(--ws-brand)");
+    expect(rule('.ws-menu-profile .ws-menu-item[aria-current="true"]')).toContain(
+      "background: var(--ws-surface-300)",
     );
   });
 
-  it("CMP-69@poc AC7 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {
-    const group = rule(".ws-nav-group");
-    expect(group).toMatch(/color:\s*var\(--ws-ink-muted\)/);
-    expect(group).toMatch(/text-transform:\s*uppercase/);
-    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-section + .ws-nav-section')).toMatch(
-      /border-block-start:\s*1px solid var\(--ws-line\)/,
-    );
-    // The label leaves the rail visually but stays in the DOM as the list's name.
-    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-group')).toMatch(/clip-path:\s*inset\(50%\)/);
+  it("DS-14@ds FR 3; GRID-00@ds: the main area draws a ring only after the skip link; controls keep theirs", () => {
+    expect(rule(".ws-main:focus:not([data-skip-target])")).toContain("outline: none");
   });
 
-  it("CMP-69@poc rail, UX-09 № 46: the corner badge sits on the icon and shows only in the rail; the full count and the tooltip text appear only there", () => {
-    expect(rule(".ws-nav-badge-corner,\n.ws-nav-tip-extra")).toMatch(/display:\s*none/);
-    const corner = rule('.ws-shell[data-collapsed="true"] .ws-nav-badge-corner');
-    expect(corner).toMatch(/position:\s*absolute/);
-    expect(corner).toMatch(/border-radius:\s*var\(--ws-radius-pill\)/);
-    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-badge')).toMatch(/display:\s*none/);
-    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-tip-extra')).toMatch(/display:\s*inline/);
+  it("UX-09@ds FR 4: no rule is left for a side panel, a rail or a shifted body", () => {
+    expect(css).not.toMatch(
+      /sidebar-width|ws-nav-width|ws-nav-sidebar|ws-nav-rail|ws-shell-body|data-collapsed/,
+    );
   });
 });
