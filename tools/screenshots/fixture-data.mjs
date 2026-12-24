@@ -715,6 +715,7 @@ const pairLeg = (n, accountId, amount, date, counterparty, description = null) =
 export const TRANSFER_PROPOSALS = {
   items: [
     {
+      id: uid("b9", 1), unambiguous: true,
       outflow: pairLeg(12, ACC.main, "-120.00", "2026-11-05", "Готівка", "Зняття готівки"),
       inflow: pairLeg(20, ACC.cash, "120.00", "2026-11-05", null, "Поповнення готівки"), date: "2026-11-05",
       pairKind: "transfer", kind: "same-currency", shortfall: null, fee: null, rate: null, converted: null, difference: null, bankRate: null,
@@ -723,6 +724,7 @@ export const TRANSFER_PROPOSALS = {
     },
   ],
   count: 1,
+  unambiguousCount: 1,
   more: false,
 };
 export const TRANSFER_PAIRS = {
