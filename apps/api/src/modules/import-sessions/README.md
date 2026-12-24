@@ -390,6 +390,14 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 повторів порівнює значення банку. Самі вписані значення зберігаються в рішенні незапечатаними, як інші рішення.
 `review/rows` і `error-rows` віддають для таких рядків `typed[{field, value, original}]`.
 
+Порожня сума з обраної колонки (IMP-05@main-flows FR 10–12, без міграції): рішення `fill-amount` (`fileId`, `column`,
+`currency`; `column: null` — прибрати; слот `fill-amount:<файл>`). Пропонуються лише колонки з `fillers` подій, тобто без ролі.
+`application/fill-amount.ts` накладає вибір у `eventsInAccountCurrency` перед вписаними вручну полями (вписане головніше): тільки
+на події з порожньою сумою, в обраній валюті; непевний знак лишає рядок непідтвердженим. `underFill` дає перевірці рішень бачити
+цю валюту (щоб «+ додати ще валюту» приймалося); ніде не зберігається. `POST .../files/{fileId}/review/fill-amount/preview`
+повертає колонки, кількість рядків і до 3 прикладів, нічого не зберігає. `review/rows` віддає `filled` із заголовком колонки.
+Розбір, запечатаний раніше, `fillers` не має: потрібне нове читання файлу.
+
 Валюта рахунку, обрана людиною (IMP-08@main-flows FR 7, AC43–AC50): рішення `account-currency` (`fileId`, `account` — ключ рахунку
 файлу або `own`, `currency` — код чи `null`, `multiCurrency`; слот `account-currency:<файл>:<ключ>`). Власна валюта наявного рахунку
 головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Збережені рядки не змінюються: `eventsInAccountCurrency`

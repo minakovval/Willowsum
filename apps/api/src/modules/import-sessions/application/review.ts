@@ -8,8 +8,9 @@ import {
   type StatementBounds,
   type StatementChecks,
 } from "../../file-parsers/index.ts";
-import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
+import { filledAfterGroup, keptHeader, withFilledSigns } from "./fill-amount.ts";
 import { typedRows, checkedFields, type RowFacts, type RowFields } from "./typed-fields.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, cutLabel } from "./category-ids.ts";
@@ -43,6 +44,18 @@ export type DecisionInput =
       readonly fileId: string;
       readonly row: number;
       readonly fields: RowFields | null;
+    }
+  /**
+   * IMP-05@main-flows: an empty amount is taken from the column `column` of no role, in `currency`; `column: null` takes
+   * the choice back. `header` and `unsure` are the check's own (`fill-amount.ts`), never the person's.
+   */
+  | {
+      readonly kind: "fill-amount";
+      readonly fileId: string;
+      readonly column: number | null;
+      readonly currency: string | null;
+      readonly header?: string;
+      readonly unsure?: readonly number[];
     }
   | { readonly kind: "row"; readonly fileId: string; readonly row: number; readonly action: RowAction }
   | {
@@ -224,6 +237,8 @@ export function slotOf(d: DecisionInput): string {
       return `row:${scope}:${d.row}`;
     case "row-fields":
       return `row-fields:${scope}:${d.row}`;
+    case "fill-amount":
+      return `fill-amount:${scope}`;
     case "reading":
       return d.applyToFile ? `reading:${scope}:file` : `reading:${scope}:${d.row}`;
     case "date-order":
@@ -343,6 +358,13 @@ export class DecisionRefused extends Error {
 /** The currency a file's readings are checked against (FR 7): the statement's, else its account's. */
 const currencyOf = (f: FileReview): string | null => f.checks.currency ?? f.accountCurrency;
 
+/** The rows the column holds a number for, with the date of each. */
+const offeredBy = (rows: ReadonlyMap<number, RowFacts>, column: number) =>
+  [...rows].flatMap(([row, facts]) => {
+    const filler = facts.fillers?.find((f) => f.column === column);
+    return filler ? [[row, { ...filler, date: facts.date }] as const] : [];
+  });
+
 /** Flags with a decision of their own: the account (FR 4) and the balance choice (FR 2). */
 const OWN_DECISION: ReadonlySet<BatchFlagCode> = new Set(["foreign-account", "checksum-mismatch"]);
 
@@ -373,6 +395,26 @@ export function checkDecision(
       // IMP-01 FR 11: leaving a row out (and back) is for any row of the file, also one with no amount (not in the checks).
       const any = d.action === "exclude" || d.action === "include";
       return rows.has(d.row) || (any && eventRows?.get(d.fileId)?.has(d.row)) ? d : refuse();
+    }
+    case "fill-amount": {
+      const { kind, fileId, column, currency } = d;
+      if (column === null) return { kind, fileId, column: null, currency: null };
+      const rows = eventRows?.get(fileId);
+      const offered = !rows || !("get" in rows) ? [] : offeredBy(rows, column);
+      const header = offered[0] && keptHeader(offered[0][1].header);
+      if (header === undefined || (d.header !== undefined && d.header !== header)) return refuse();
+      if (
+        currency === null ||
+        !isCurrencyCode(currency) ||
+        offered.some(([, f]) => f.date !== null && !isCurrencyAcceptedOn(currency, f.date))
+      )
+        return refuse("FIELD_CURRENCY_INVALID");
+      // «Знак картки»: the file's printed signs are not trusted, so a filled one is not either (and flips with them).
+      const card = file!.checks.flags.some((flag) => flag.code === "card-sign");
+      const unsure = offered.flatMap(([row, f]) =>
+        (f.unsure || card) && (f.printed?.includes(currency) ?? true) ? [row] : [],
+      );
+      return { kind, fileId, column, currency, header, unsure };
     }
     case "row-fields": {
       const rows = eventRows?.get(d.fileId);
@@ -746,9 +788,18 @@ const slotsOf = (decisions: readonly Decided[]): ReadonlyMap<string, StoredDecis
 
 /** One file's dispositions under the batch's decisions (IMP-08@PoC FR 6, AC6: the review shows what readiness reads). */
 export const dispositionsOf = (f: FileReview, decisions: readonly Decided[]): FileDispositions =>
-  dispositionsAt(f, slotsOf(decisions));
+  dispositionsAt(
+    withFilledSigns(f, decisions),
+    slotsOf(decisions),
+    filledAfterGroup(f.batchFileId, decisions),
+  );
 
-function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>): FileDispositions {
+function dispositionsAt(
+  f: FileReview,
+  at: ReadonlyMap<string, StoredDecision>,
+  /** The rows the decision on the group «review» does not answer (`filledAfterGroup`). */
+  later: ReadonlySet<number>,
+): FileDispositions {
   const id = f.batchFileId;
   const { checks } = f;
   const group = (g: Group): GroupAction | null => {
@@ -770,7 +821,7 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
   const amountRows = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
   const groupsOf = (row: number): GroupAction[] =>
     [
-      ...(unconfirmed.has(row) || cardFlip ? [group("review")] : []),
+      ...((unconfirmed.has(row) && !later.has(row)) || cardFlip ? [group("review")] : []),
       ...(amountRows.has(row) ? [group("clarify")] : []),
     ].filter((g): g is GroupAction => g !== null);
   const disposition = (row: number): Disposition => {
@@ -788,7 +839,7 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
   const answer = (row: number, question: Group): Disposition => {
     const own = rowOwn(row);
     if (own && own !== "include") return own;
-    const decided = group(question);
+    const decided = question === "review" && later.has(row) ? null : group(question);
     // «Повернути» answers no question: the group's «виключити» is taken back, its other decision stands.
     if (own === "include") return decided === "exclude" ? null : decided;
     return groupsOf(row).includes("exclude") ? "exclude" : decided;
@@ -908,7 +959,8 @@ export function readiness(
   const undecided: Extract<Refusal, { code: "file-accounts" }>["files"][number][] = [];
   const plans: FilePlan[] = [];
 
-  for (const f of files) {
+  for (const file of files) {
+    const f = withFilledSigns(file, decisions);
     const id = f.batchFileId;
     const { checks } = f;
     // Before anything is asked of the file: a skipped one holds nothing up, also when it is bound to an account.
@@ -916,7 +968,7 @@ export function readiness(
       plans.push(skippedPlan(id));
       continue;
     }
-    const { group, disposition, answer, amountRows } = dispositionsAt(f, at);
+    const { group, disposition, answer, amountRows } = dispositionsAt(f, at, filledAfterGroup(id, decisions));
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
     const several = checks.accounts ? fileAccountPlan(f.batchId, id, checks.accounts, at) : null;
