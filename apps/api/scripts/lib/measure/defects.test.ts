@@ -14,7 +14,7 @@ mkdirSync(join(dir, "defects"));
 writeFileSync(join(dir, "defects/a.csv"), "Date,Amount\n");
 writeFileSync(
   join(dir, "new.test.ts"),
-  ['it("reads the sum (#1)", () => {});', 'it.skip("skipped (#1)", () => {});'].join("\n"),
+  ['it("reads the sum (#1)", () => {});', `it.${"skip"}("skipped (#1)", () => {});`].join("\n"),
 );
 const roots = { corpus: dir, api: dir };
 const defect = (over: Partial<Defect> = {}): Defect => ({

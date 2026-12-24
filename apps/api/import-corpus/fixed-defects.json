@@ -61,7 +61,7 @@
   },
   {
     "issue": 2292,
-    "title": "purchases of a card file without a type column become income with no mark",
+    "title": "on an account of the kind credit-card, purchases of a file without a type column become income with no mark",
     "file": "defects/d2292-card-no-type.csv"
   },
   {
