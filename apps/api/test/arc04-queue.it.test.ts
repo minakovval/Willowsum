@@ -678,3 +678,42 @@ describe("ARC-04@poc FR 2 on PostgreSQL: the wake-up carries the space id only a
     }
   });
 });
+
+describe("ARC-04 on PostgreSQL: the read-only question of the sweep, «is there work in this space?»", () => {
+  const store = () => postgresJobStore(databases.for(CONSUMER));
+  const ask = (householdId: string) => store().pendingWork!(householdId);
+  const none = { events: false, jobs: false };
+  const setJob = (sql: string) => owner.query(`UPDATE queue_consumer.jobs SET ${sql}`);
+
+  it("ARC-04@accounts FR 5: jobs — due and queued or with an expired lease are work; future, leased, done and another space's are not", async () => {
+    expect(await ask(spaceA)).toEqual(none);
+    await databases.for(CONSUMER).inHousehold(spaceA, (q) => enqueueJob(q, light, "k", { note: "a" }));
+    expect(await ask(spaceA)).toEqual({ events: false, jobs: true });
+    expect(await ask(spaceB)).toEqual(none);
+    await setJob(`run_after = now() + interval '1 hour'`);
+    expect(await ask(spaceA)).toEqual(none);
+    await setJob(`state = 'running', run_after = now(), lease_until = now() + interval '1 hour'`);
+    expect(await ask(spaceA)).toEqual(none);
+    await setJob(`lease_until = now() - interval '1 second'`);
+    expect(await ask(spaceA)).toEqual({ events: false, jobs: true });
+    await setJob(`state = 'done', finished_at = now()`);
+    expect(await ask(spaceA)).toEqual(none);
+    // The question changes nothing.
+    expect(await rows("SELECT state, attempts FROM queue_consumer.jobs")).toEqual([
+      { state: "done", attempts: 0 },
+    ]);
+  });
+
+  it("ARC-04@poc FR 2: events — an event not handed over is work in its own space only", async () => {
+    await createThing(spaceA);
+    const producer = postgresJobStore(databases.for(PRODUCER));
+    expect(await producer.pendingWork!(spaceA)).toEqual({ events: true, jobs: false });
+    expect(await producer.pendingWork!(spaceB)).toEqual(none);
+    const events = await producer.pendingEvents(spaceA, 10);
+    await producer.markDispatched(
+      spaceA,
+      events.map((e) => e.id),
+    );
+    expect(await producer.pendingWork!(spaceA)).toEqual(none);
+  });
+});

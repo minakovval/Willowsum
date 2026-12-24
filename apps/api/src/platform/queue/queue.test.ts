@@ -1393,3 +1393,218 @@ describe("ARC-04@poc FR 4 / #1158: a job waiting for a precondition is deferred,
     expect(job.attempts).toBe(1);
   });
 });
+
+describe("ARC-04: with `pendingWork` the sweep of all spaces runs beside the passes and never holds a busy space back", () => {
+  const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
+
+  /** A memory store that answers `pendingWork` from its jobs; `gate` holds the question about a space open. */
+  function setup(
+    spaces: string[],
+    options: {
+      concurrency?: number;
+      sweepMs?: number;
+      pollMs?: number;
+      gate?: (householdId: string) => Promise<void> | undefined;
+    } = {},
+  ) {
+    const store = memoryStore("reports");
+    const asked: string[] = []; // claim and pendingEvents
+    const scouted: string[] = [];
+    const overlap = { now: 0, max: 0 };
+    const events = new Map<string, number>();
+    const claim = store.claim.bind(store);
+    store.claim = async (h, r) => (asked.push(h), claim(h, r));
+    store.pendingEvents = async (h) => {
+      asked.push(h);
+      return events.has(h)
+        ? [{ id: `e-${h}`, name: "reports.done", version: 1, payload: { n: 1 }, traceparent: null }]
+        : [];
+    };
+    store.markDispatched = async (h) => void events.delete(h);
+    store.pendingWork = async (h) => {
+      scouted.push(h);
+      overlap.max = Math.max(overlap.max, ++overlap.now);
+      try {
+        await options.gate?.(h);
+        return {
+          events: events.has(h),
+          jobs: [...store.jobs.values()].some((j) => j.householdId === h && j.state === "queued"),
+        };
+      } finally {
+        overlap.now -= 1;
+      }
+    };
+    let wake: ((h: string | null) => void) | undefined;
+    const households = { calls: 0 };
+    const worker = createWorker({
+      queues: [{ store, handlers: [defineJobHandler({ job: sum, run: async () => undefined })] }],
+      subscriptions: [{ event: { name: "reports.done", version: 1 }, consumer: "reports", job: sum }],
+      households: async () => (households.calls++, spaces),
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      concurrency: options.concurrency ?? 4,
+      sweepMs: options.sweepMs ?? 60_000,
+      pollMs: options.pollMs ?? 60_000,
+    });
+    const done = () => [...store.jobs.values()].filter((j) => j.state === "done").length;
+    return {
+      store,
+      asked,
+      scouted,
+      overlap,
+      events,
+      households,
+      worker,
+      done,
+      wake: (h: string | null) => wake?.(h),
+    };
+  }
+
+  function gate(): { wait: Promise<void>; open: () => void } {
+    let open!: () => void;
+    const wait = new Promise<void>((r) => (open = r));
+    return { wait, open };
+  }
+
+  const pause = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
+  it("ARC-04@accounts FR 5: a sweep blocked on an idle space does not stop a busy space's backlog; the idle space is not asked for events or jobs", async () => {
+    const blocked = gate();
+    const t = setup(["idle", "busy"], {
+      concurrency: 2,
+      gate: (h) => (h === "idle" ? blocked.wait : undefined),
+    });
+    t.worker.start();
+    try {
+      await pause();
+      expect(t.scouted).toEqual(["idle"]);
+      for (let i = 0; i < 12; i++) await t.store.enqueue("busy", job(`n${i}`));
+      t.wake("busy");
+      await expect.poll(t.done, { timeout: 1_000, interval: 10 }).toBe(12);
+      expect(t.scouted).toEqual(["idle"]); // the sweep is still blocked
+      expect(t.asked).not.toContain("idle");
+    } finally {
+      blocked.open();
+      await t.worker.stop();
+    }
+  });
+
+  it("ARC-04@poc FR 2: a due job with no wake-up is found by the sweep, which claims nothing itself, and is run; an idle space is not asked", async () => {
+    const t = setup(["h1", "h2"]);
+    await t.store.enqueue("h2", job("late"));
+    await t.worker.tick();
+    await expect.poll(() => t.scouted.length, { timeout: 1_000 }).toBe(2);
+    await pause(10);
+    expect(t.asked).toEqual([]);
+    expect(t.store.jobs.get("h2/reports.sum/late")!.state).toBe("queued");
+    await t.worker.tick();
+    await t.worker.idle();
+    expect(t.store.jobs.get("h2/reports.sum/late")!.state).toBe("done");
+    expect(new Set(t.asked)).toEqual(new Set(["h2"]));
+    await t.worker.stop();
+  });
+
+  it("ARC-04@poc FR 2: an event with no wake-up is found by the sweep and handed over to its consumer", async () => {
+    const t = setup(["h1", "h2"]);
+    t.events.set("h2", 1);
+    t.worker.start();
+    try {
+      await expect
+        .poll(() => t.store.jobs.get("h2/reports.sum/e-h2")?.state, { timeout: 1_000, interval: 10 })
+        .toBe("done");
+      expect(t.events.size).toBe(0);
+      expect(t.asked).not.toContain("h1");
+    } finally {
+      await t.worker.stop();
+    }
+  });
+
+  it("ARC-04@poc FR 2: a lost connection during a sweep gives one more sweep after it, never two at once and no busy loop", async () => {
+    const blocked = gate();
+    let first = true;
+    const t = setup(["h1", "h2"], {
+      pollMs: 20_000,
+      gate: () => {
+        if (!first) return undefined;
+        first = false;
+        return blocked.wait;
+      },
+    });
+    t.worker.start();
+    try {
+      await pause();
+      t.wake(null);
+      t.wake(null);
+      await pause(100);
+      expect(t.scouted).toEqual(["h1"]);
+      expect(t.households.calls).toBeLessThan(6); // no pass after pass while the sweep runs
+      blocked.open();
+      await expect.poll(() => t.scouted.length, { timeout: 1_000 }).toBe(4);
+      await pause();
+      expect(t.scouted).toEqual(["h1", "h2", "h1", "h2"]);
+      expect(t.overlap.max).toBe(1);
+    } finally {
+      await t.worker.stop();
+    }
+  });
+
+  it("ARC-04@poc FR 2: the next sweep starts sweepMs after the last one started", async () => {
+    const t = setup(["h1"], { sweepMs: 30 });
+    await t.worker.tick();
+    await pause(5);
+    await t.worker.tick();
+    expect(t.scouted).toEqual(["h1"]);
+    await pause(40);
+    await t.worker.tick();
+    await expect.poll(() => t.scouted.length, { timeout: 1_000 }).toBe(2);
+    await t.worker.stop();
+  });
+
+  it("ARC-04@accounts FR 5: a step of the sweep that fails does not stop the others, and its log carries no space", async () => {
+    const t = setup(["household-one", "household-two"], {
+      gate: (h) => (h === "household-one" ? Promise.reject(new StoreUnavailableError(`no ${h}`)) : undefined),
+    });
+    await t.store.enqueue("household-two", job("a"));
+    t.worker.start();
+    try {
+      await expect.poll(t.done, { timeout: 1_000, interval: 10 }).toBe(1);
+    } finally {
+      await t.worker.stop();
+    }
+    const failed = telemetry.memory.logRecords().filter((r) => r.body === "worker.space_failed");
+    expect(failed.map((r) => r.attributes)).toEqual([
+      { "ws.module": "reports", "error.type": "StoreUnavailableError" },
+    ]);
+    expect(telemetry.memory.logRecords().filter((r) => r.body === "worker.pass_failed")).toEqual([]);
+    expect(await exportedText(telemetry)).not.toContain("household-");
+  });
+
+  it("ARC-04@accounts FR 5: a sweep whose every step fails is logged once as a failed pass", async () => {
+    const t = setup(["household-one", "household-two"], {
+      gate: () => Promise.reject(new StoreUnavailableError("database away")),
+    });
+    await t.worker.tick();
+    await pause();
+    expect(telemetry.memory.logRecords().filter((r) => r.body === "worker.space_failed")).toHaveLength(2);
+    expect(
+      telemetry.memory
+        .logRecords()
+        .filter((r) => r.body === "worker.pass_failed")
+        .map((r) => r.attributes),
+    ).toEqual([{ "error.type": "StoreUnavailableError" }]);
+    await t.worker.stop();
+  });
+
+  it("ARC-04@poc FR 2: stop() during a sweep waits for the question in progress and asks nothing more", async () => {
+    const blocked = gate();
+    const t = setup(["h1", "h2", "h3"], { gate: () => blocked.wait });
+    await t.worker.tick();
+    let stopped = false;
+    const stopping = t.worker.stop().then(() => void (stopped = true));
+    await pause(20);
+    expect(stopped).toBe(false);
+    blocked.open();
+    await stopping;
+    await pause(20);
+    expect(t.scouted).toEqual(["h1"]);
+  });
+});
