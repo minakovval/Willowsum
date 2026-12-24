@@ -1,10 +1,11 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { errorFileCsv, type ErrorFileLocale, type ErrorReason, type ErrorRow } from "../domain/index.ts";
-import { fileRows, type ApplyBatchesTx } from "./apply.ts";
+import type { ApplyBatchesTx } from "./apply.ts";
 import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import type { Decided } from "./review.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
+import { currenciesMade, refusedRows, undecidedIssues } from "./review-rows.ts";
 import { readiness, type FilePlan, type FileReview } from "./review.ts";
 
 /**
@@ -32,12 +33,17 @@ export interface ErrorFileOpen {
 export function errorRowsOf(
   events: readonly StatementEvent[],
   plan: FilePlan,
-  review: Pick<FileReview, "accountCurrency" | "checks">,
+  review: FileReview,
+  /** The accounts the batch makes: their currency reads the rows, as in the apply. */
+  madeIn: ReadonlyMap<string, string>,
 ): ErrorRow[] {
   const accountNames = new Map((review.checks.accounts?.accounts ?? []).map((a) => [a.key, a.name]));
   const byRow = new Map(events.map((e) => [e.row, e]));
   // Excluded rows are not skipped here: a row the person left out because it cannot be read is exactly what the file is for.
-  const { issues } = fileRows(events, { ...plan, excluded: [] }, review);
+  const all = { ...plan, excluded: [] };
+  const issues = [...refusedRows(events, review, all, madeIn), ...undecidedIssues(events, all, review)].sort(
+    (a, b) => a.row - b.row,
+  );
   return issues.map((i) => {
     const e = byRow.get(i.row)!;
     const reason: ErrorReason =
@@ -135,6 +141,7 @@ async function errorRowsIn(
     eventsInAccountCurrency(sealed.events.events, review, loaded.decisions, sealed.analysis),
     plan,
     reviewUnderChoice(review, loaded.decisions),
+    currenciesMade(loaded.reviews, loaded.decisions),
   );
 }
 

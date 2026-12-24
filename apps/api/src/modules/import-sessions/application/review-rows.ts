@@ -220,7 +220,7 @@ export function reviewRows(
 }
 
 /** `fileRows` takes no row of an account without a decision: each is judged by its own fields (its account lends a currency). */
-function undecidedIssues(
+export function undecidedIssues(
   events: readonly StatementEvent[],
   plan: FilePlan,
   review: FileReview,
