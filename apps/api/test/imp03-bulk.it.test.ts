@@ -31,6 +31,7 @@ import {
   createTransactionsErasure,
   createTransactionLookup,
   createTransactionOneSidedBulkActions,
+  createTransactionPairing,
   createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
@@ -1496,4 +1497,338 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     expect(res.statusCode, res.body).toBe(400);
     expect(await pairCount(s.space)).toBe(0);
   });
+
+  /** The target of the actions, as the worker and the routes get it. */
+  const proposalsTarget = () =>
+    bulkActionsServicesFor(
+      audit,
+      db.databases,
+      { now: () => bulkNow },
+      { isEnabled: async () => true },
+    ).deps.registry.targets.get("transfer-proposals")!;
+  const callerOf = (space: Space) => ({
+    householdId: space.householdId,
+    actorId: space.accountId,
+    scoped: false,
+  });
+  const blockedIds = async (space: Space) =>
+    (
+      await db.owner.query<{ id: string }>(
+        `SELECT transaction_id::text AS id FROM transactions.auto_join_blocks WHERE household_id = $1`,
+        [space.householdId],
+      )
+    ).rows
+      .map((r) => r.id)
+      .sort();
+  /** Every write of the kind into `table` fails while `work` runs, as in a crash. */
+  async function broken<T>(table: string, on: string, work: () => Promise<T>): Promise<T> {
+    await db.owner.query(`CREATE OR REPLACE FUNCTION public.test_crash() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'test crash'; END $$`);
+    await db.owner.query(
+      `CREATE TRIGGER test_crash BEFORE ${on.replace("|", `ON ${table} FOR EACH ROW`)} EXECUTE FUNCTION public.test_crash()`,
+    );
+    try {
+      return await work();
+    } finally {
+      await db.owner.query(`DROP TRIGGER test_crash ON ${table}`);
+    }
+  }
+
+  it("IMP-03@PoC FR 33 (security): the target checks the scope, the version and the pair's state itself", async () => {
+    const s = await setup();
+    await pairs(s, ["11.00", "22.00"]);
+    const ids = (await listed(s.space)).items.map((p) => p.id);
+    const [id] = ids;
+    const target = proposalsTarget();
+    const caller = callerOf(s.space);
+    const scoped = { ...caller, scoped: true };
+    const open = (await target.read(caller, [id!])).get(id!)!;
+    const confirm = { ...open.values, state: "pair" };
+    expect(await target.select(scoped, ["unambiguous.eq:true"], [], 500)).toEqual({ ids: [], count: 0 });
+    expect((await target.read(scoped, ids)).size).toBe(0);
+    expect(await target.write(scoped, id!, open.version, confirm)).toEqual({ kind: "unavailable" });
+    expect(await target.write(caller, id!, open.version + 1, confirm)).toEqual({ kind: "conflict" });
+    expect(await pairCount(s.space)).toBe(0);
+    const done = await target.write(caller, id!, open.version, confirm);
+    expect(done.kind).toBe("changed");
+    const version = done.kind === "changed" ? done.version : 0;
+    const reject = { ...open.values, state: "dismissed" };
+    expect(await target.write(caller, id!, version, reject)).toEqual({ kind: "conflict" });
+    expect(await target.write(scoped, id!, version, open.values)).toEqual({ kind: "unavailable" });
+    expect(await target.write(caller, id!, version + 1, open.values)).toEqual({ kind: "conflict" });
+    expect(await pairCount(s.space)).toBe(1);
+    expect(await blockedIds(s.space)).toEqual([]);
+  });
+
+  it("IMP-03@PoC FR 32: a pair that became ambiguous before its part of the background action is not confirmed", async () => {
+    const s = await many(51);
+    const started = await run(s.space, every(CONFIRM));
+    const { rows } = await db.owner.query<{ id: string }>(
+      `SELECT id::text FROM transactions.transactions
+        WHERE household_id = $1 AND amount < 0 AND occurred_on = DATE '2000-01-08'`,
+      [s.space.householdId],
+    );
+    // A day later: the first pair stays the proposed one, now with a rival.
+    await add(s.space, s.savings, "11.00", "2000-01-09");
+    await drain(s.space);
+    expect(await report(s.space, started.id)).toMatchObject({ changed: 50, skipped: { conflict: 1 } });
+    const { rowCount } = await db.owner.query(
+      `SELECT 1 FROM transactions.transfers WHERE household_id = $1 AND outflow_id = $2`,
+      [s.space.householdId, rows[0]!.id],
+    );
+    expect(rowCount).toBe(0);
+  }, 180_000);
+
+  it("IMP-03@PoC FR 33: a transfer dismissed after its card was read is not joined", async () => {
+    const s = await setup();
+    const [p] = await pairs(s, ["11.00"]);
+    const h = s.space.householdId;
+    const pairing = createTransactionPairing(db.databases.for("transactions"), {
+      accounts: createAccountDirectory(db.databases.for("accounts")),
+      ledger: createLedger(db.databases.for("ledger")),
+      audit,
+      newId: randomUUID,
+      rates: async () => [],
+      inRefundPair: async () => new Set(),
+    });
+    expect(await pairing.dismiss(h, s.space.accountId, p!.out, p!.into)).toBe(true);
+    expect(await pairing.join(h, s.space.accountId, p!.out, p!.into)).toBe(false);
+    expect(await pairCount(s.space)).toBe(0);
+  });
+
+  it("IMP-03@PoC FR 33 (concurrency): a refund dismissed while its confirmation waits for the rows is not confirmed", async () => {
+    const t = await refundAndHold();
+    const h = t.space.householdId;
+    const id = (await listed(t.space)).items.find((p) => p.pairKind === "refund")!.id;
+    const target = proposalsTarget();
+    const card = (await target.read(callerOf(t.space), [id])).get(id)!;
+    let writing!: ReturnType<typeof target.write>;
+    await db.databases.for("transactions").inHousehold(h, async (q) => {
+      await q.query(`SELECT 1 FROM transactions WHERE household_id = $1 AND id = $2 FOR UPDATE`, [
+        h,
+        t.refund,
+      ]);
+      const { rows } = await q.query<{ pid: number }>(`SELECT pg_backend_pid() AS pid`);
+      writing = target.write(callerOf(t.space), id, card.version, { ...card.values, state: "pair" });
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.owner.query(
+                `SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))`,
+                [rows[0]!.pid],
+              )
+            ).rowCount,
+          { timeout: 5000 },
+        )
+        .toBe(1);
+      await db.owner.query(
+        `INSERT INTO transfer_matching.pair_dismissals (household_id, kind, first_id, second_id)
+         VALUES ($1, 'refund', $2, $3)`,
+        [h, t.bought, t.refund],
+      );
+    });
+    expect(await writing).toEqual({ kind: "invalid", issue: "proposal.refused" });
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@PoC FR 33: undo of «Не пара» of a refund card keeps the system from every purchase of its list", async () => {
+    const t = await refundCard();
+    const done = await run(t.space, byIds(REJECT, [t.id]));
+    await undo(t.space, done.id);
+    expect(await blockedIds(t.space)).toEqual([t.older, t.newer, t.refund].sort());
+  });
+
+  it("IMP-03@PoC FR 33: the queued jobs of a bulk action write no audit entry of their own", async () => {
+    const t = await refundAndHold();
+    await pairs(t, ["11.00"]);
+    const ids = (await listed(t.space)).items.map((p) => p.id);
+    expect(ids).toHaveLength(3);
+    const jobs = async () =>
+      (
+        await db.owner.query<{ id: string; grouped: string | null }>(
+          `SELECT id::text, payload ->> 'grouped' AS grouped FROM transactions.jobs WHERE household_id = $1`,
+          [t.space.householdId],
+        )
+      ).rows;
+    const before = new Set((await jobs()).map((j) => j.id));
+    const done = await run(t.space, byIds(CONFIRM, ids));
+    await undo(t.space, done.id);
+    const own = (await jobs()).filter((j) => !before.has(j.id));
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.filter((j) => j.grouped !== "true")).toEqual([]);
+  });
+
+  it.each([
+    ["transfer", "transactions.transfers"],
+    ["refund", "transfer_matching.refund_pairs"],
+    ["hold", "transfer_matching.hold_pairs"],
+  ])(
+    "IMP-03@PoC FR 33: undo of a %s that stops between the block and the unpairing is finished by the worker",
+    async (kind, table) => {
+      const t = await refundAndHold();
+      await pairs(t, ["11.00"], OWN);
+      const before = await openSides(t.space);
+      const ids = (await listed(t.space)).items.filter((p) => p.pairKind === kind).map((p) => p.id);
+      const done = await run(t.space, byIds(CONFIRM, ids));
+      await broken(table, "DELETE |", () => call(t.space, "POST", `/v1/bulk-actions/${done.id}/undo`));
+      expect((await confirmed(t.space)).map((p) => p.pairKind)).toEqual([kind]);
+      expect(await blockedIds(t.space)).toHaveLength(2);
+      await drain(t.space);
+      expect((await report(t.space, done.id)).undo).toMatchObject({ restored: 1, notRestored: 0 });
+      expect(await openSides(t.space)).toEqual(before);
+      await search(t.space);
+      expect((await confirmed(t.space)).map((p) => p.pairKind)).not.toContain(kind);
+    },
+  );
+
+  it("IMP-03@PoC FR 33: a transfer and a hold pair taken apart and confirmed again are not undone", async () => {
+    const t = await refundAndHold();
+    const [p] = await pairs(t, ["11.00"]);
+    const ids = (await listed(t.space)).items.filter((i) => i.pairKind !== "refund").map((i) => i.id);
+    const done = await run(t.space, byIds(CONFIRM, ids));
+    expect(done.changed).toBe(2);
+    const steps = [
+      ["DELETE", `/v1/transactions/${p!.out}/transfer`, undefined],
+      ["POST", `/v1/transactions/${p!.out}/transfer`, { counterpartId: p!.into }],
+      ["DELETE", `/v1/hold-pairs/${t.hold}`, undefined],
+      ["POST", "/v1/hold-pairs", { holdId: t.hold, chargeId: t.charge }],
+    ] as const;
+    for (const [method, url, body] of steps) {
+      const res = await call(t.space, method, url, body);
+      expect(res.statusCode, res.body).toBeLessThan(300);
+    }
+    expect((await undo(t.space, done.id)).undo).toMatchObject({ restored: 0, notRestored: 2 });
+    expect(await confirmed(t.space)).toHaveLength(2);
+  });
+
+  it("IMP-03@PoC FR 33: a refund card with 27 purchases is skipped with the reason and nothing changes", async () => {
+    const s = await setup();
+    for (let day = 1; day <= 27; day++)
+      await add(s.space, s.current, "-40.00", `2026-09-${String(day).padStart(2, "0")}`, "Магазин Ромашка");
+    await add(s.space, s.current, "40.00", "2026-09-28", "Магазин Ромашка");
+    const [card] = (await listed(s.space)).items;
+    expect(card!.purchases).toHaveLength(27);
+    const skipped = { reason: "invalid", issue: "audit_size" };
+    expect(await preview(s.space, byIds(REJECT, [card!.id]))).toMatchObject({ examples: [skipped] });
+    const done = await run(s.space, byIds(REJECT, [card!.id]));
+    expect(done).toMatchObject({ changed: 0, skippedRecords: [skipped] });
+    expect((await listed(s.space)).items[0]!.purchases).toHaveLength(27);
+  }, 120_000);
+
+  // Defect: rejecting the clear card of a shared credit in one part turns its other card from «ambiguous» to
+  // «proposed»; the version holds that state, so the next part skips the card as a conflict (#2456).
+  it.fails(
+    "IMP-03@PoC FR 33: «Не пара» of more than 50 cards rejects the ambiguous ones too",
+    async () => {
+      const s = await setup();
+      await db.owner.query(
+        `INSERT INTO transactions.transactions
+         (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
+       SELECT $1, gen_random_uuid(), s.account, gen_random_uuid(), s.amount, 'EUR',
+              DATE '2024-01-01' + n * 30 + s.days, s.who || ' ' || n
+         FROM generate_series(1, 30) n,
+              (VALUES ($2::uuid, -25.00, 0, 'Крамниця Липа'), ($2::uuid, 25.00, 2, 'Крамниця Липа'),
+                      ($3::uuid, -25.00, 2, 'Крамниця Тест')) AS s(account, amount, days, who)`,
+        [s.space.householdId, s.current, s.savings],
+      );
+      const items = [...(await listed(s.space)).items].sort((a, b) => +b.unambiguous - +a.unambiguous);
+      const started = await run(
+        s.space,
+        byIds(
+          REJECT,
+          items.map((p) => p.id),
+        ),
+      );
+      await drain(s.space);
+      expect(await report(s.space, started.id)).toMatchObject({ count: 60, changed: 60 });
+    },
+    180_000,
+  );
+
+  // The part is rolled back after the card's first purchase was rejected, or after the whole list was.
+  it.each(["middle", "end"])(
+    "IMP-03@PoC FR 33: «Не пара» of a refund card stopped at the %s of its list is finished, audited and undone",
+    async (at) => {
+      const t = await refundCard();
+      const [table, on] =
+        at === "end"
+          ? ["bulk_actions.items", "UPDATE | WHEN (NEW.outcome = 'changed')"]
+          : ["transfer_matching.pair_dismissals", `INSERT | WHEN (NEW.first_id = '${t.older}')`];
+      await broken(table!, on!, () => call(t.space, "POST", "/v1/bulk-actions", byIds(REJECT, [t.id])));
+      const { rows } = await db.owner.query<{ id: string }>(
+        `SELECT id::text FROM bulk_actions.actions WHERE household_id = $1`,
+        [t.space.householdId],
+      );
+      const id = rows[0]!.id;
+      await drain(t.space);
+      expect(await report(t.space, id)).toMatchObject({ status: "completed", changed: 1 });
+      expect((await listed(t.space)).items).toEqual([]);
+      expect(JSON.stringify(await audited(t.space, "bulk-actions.action", id))).toContain(t.older);
+      // «Відмінити» stopped after its writes too.
+      await broken("bulk_actions.items", "UPDATE | WHEN (NEW.undo IS NOT NULL)", () =>
+        call(t.space, "POST", `/v1/bulk-actions/${id}/undo`),
+      );
+      await drain(t.space);
+      expect((await report(t.space, id)).undo).toMatchObject({ restored: 1, notRestored: 0 });
+      expect((await listed(t.space)).items[0]!.purchases).toHaveLength(2);
+    },
+  );
+
+  // The worker's first try of the part stops after the card's writes; its second try closes the action as «interrupted».
+  it.each([
+    ["transfer", "after its write"],
+    ["hold", "after its write"],
+    ["refund", "after its writes"],
+    ["refund", "in the middle of its list"],
+  ])(
+    "IMP-03@PoC FR 33: a background «Не пара» of an ambiguous %s card, stopped %s, is audited and undone",
+    async (kind, at) => {
+      const s = await many(50);
+      if (kind === "transfer") await add(s.space, s.savings, "11.00", "2000-01-09");
+      if (kind === "refund") {
+        for (const day of ["01", "15"])
+          await add(s.space, s.current, "-40.00", `2026-09-${day}`, "Магазин Ромашка");
+        await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
+      }
+      if (kind === "hold") {
+        await add(s.space, s.current, "-80.00", "2026-09-10", "Готель Тест", "pending");
+        for (const day of ["11", "12"])
+          await add(s.space, s.current, "-80.00", `2026-09-${day}`, "Готель Тест");
+      }
+      const { items } = await listed(s.space);
+      const card = items.find((p) => p.pairKind === kind && !p.unambiguous)!;
+      const others = items.filter((p) => p.id !== card.id && p.unambiguous).map((p) => p.id);
+      for (let i = others.length; i < 50; i++) others.push(randomUUID());
+      const started = await run(s.space, byIds(REJECT, [card.id, ...others]));
+      expect(started.status).toBe("running");
+      const older = card.purchases?.at(-1)?.transactionId;
+      const [table, on] = at.includes("middle")
+        ? ["transfer_matching.pair_dismissals", `INSERT|NEW.first_id = '${older}'`]
+        : ["bulk_actions.items", "UPDATE|NEW.outcome = 'changed'"];
+      const [event, when] = on!.split("|");
+      await db.owner.query(`CREATE SEQUENCE public.test_once;
+        GRANT USAGE ON SEQUENCE public.test_once TO PUBLIC;
+        CREATE FUNCTION public.test_crash_once() RETURNS trigger LANGUAGE plpgsql AS
+          $$ BEGIN IF nextval('public.test_once') = 1 THEN RAISE EXCEPTION 'test crash'; END IF; RETURN NEW; END $$;
+        CREATE TRIGGER test_crash_once BEFORE ${event} ON ${table} FOR EACH ROW
+          WHEN (${when}) EXECUTE FUNCTION public.test_crash_once()`);
+      try {
+        await drain(s.space);
+      } finally {
+        await db.owner.query(`DROP TRIGGER test_crash_once ON ${table};
+          DROP FUNCTION public.test_crash_once(); DROP SEQUENCE public.test_once`);
+      }
+      const left = (await listed(s.space)).items.map((p) => p.inflow.transactionId);
+      if (kind === "refund") expect(left).not.toContain(card.inflow.transactionId);
+      expect(await report(s.space, started.id)).toMatchObject({ status: "interrupted", changed: 1 });
+      const entry = JSON.stringify(await audited(s.space, "bulk-actions.action", started.id));
+      for (const id of [card.outflow.transactionId, older ?? ""]) expect(entry).toContain(id);
+      expect((await undo(s.space, started.id)).undo).toMatchObject({ restored: 1, notRestored: 0 });
+      const back = (await listed(s.space)).items.find((p) => p.id === card.id);
+      expect(back).toBeDefined();
+      expect(back!.purchases?.length).toBe(card.purchases?.length);
+    },
+    180_000,
+  );
 });
