@@ -9,7 +9,12 @@ export default defineConfig({
     environment: "node",
     globals: true,
     // ARC-05: only this machine — the storage listens on 127.0.0.1.
-    globalSetup: [fileURLToPath(new URL("./test/cluster-lock.ts", import.meta.url))],
+    // The real modules are migrated once into a template before the tests, as in vitest.integration.config.ts: the
+    // full migration inside `beforeAll` took 39–60 s on CI runners, the whole hookTimeout.
+    globalSetup: [
+      fileURLToPath(new URL("./test/cluster-lock.ts", import.meta.url)),
+      fileURLToPath(new URL("./test/real-modules-template.ts", import.meta.url)),
+    ],
     setupFiles: [fileURLToPath(new URL("../../tools/test-guards/no-network.mjs", import.meta.url))],
     include: ["src/**/*.s3.test.ts"],
     exclude: ["**/node_modules/**"],
