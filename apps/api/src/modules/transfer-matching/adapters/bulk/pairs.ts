@@ -111,7 +111,9 @@ function versionOf(card: Card, facts: ReadonlyMap<string, PairingFacts>): number
     if (!row) return "";
     return card.state === "pair" ? String(row.version) : `${row.amount}@${row.date}`;
   };
-  const text = [card.family, card.state, card.firstIds[0]!, card.secondId];
+  // A dismissed card reads as the ambiguous one it was: a retry writes the rest of its list again, not a conflict.
+  const state = card.state === "dismissed" ? "ambiguous" : card.state;
+  const text = [card.family, state, card.firstIds[0]!, card.secondId];
   text.push(of(card.firstIds[0]!), of(card.secondId), card.since ?? "");
   return 1 + parseInt(createHash("sha256").update(text.join("|")).digest("hex").slice(0, 7), 16);
 }
@@ -334,9 +336,9 @@ export function createPairBulkActions(deps: {
         if (now?.state === "pair") return { kind: "conflict" };
         done = await reject(caller, card);
       } else {
-        if (now === null || (await versionAs(now.state, now.since)) !== expectedVersion)
+        if (now !== null && (await versionAs(now.state, now.since)) !== expectedVersion)
           return { kind: "conflict" };
-        done = await takeBack(caller, card, now.state);
+        done = now === null || (await takeBack(caller, card, now.state));
       }
       if (!done) return { kind: "invalid", issue: "proposal.refused" };
       return { kind: "changed", version: await versionAs(next, (await stored(householdId, card))?.since) };
