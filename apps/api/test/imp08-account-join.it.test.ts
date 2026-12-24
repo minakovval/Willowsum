@@ -905,6 +905,50 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(await accountsOfSpace(space.householdId)).toHaveLength(1);
   });
 
+  it.each([
+    ["the row's offer gives way to the head's own", "77.90", "79.9"],
+    ["a typed balance stays", "55.00", "55"],
+  ])(
+    "IMP-08@main-flows FR 21: a joined file read again as several accounts leaves the row — %s",
+    async (_, amount, kept) => {
+      const space = await newSpace();
+      const tagged = (rows: readonly string[]) =>
+        text(["Банк;Приклад Банк", "Дата;Сума;Валюта;Залишок;Опис;Мітка", ...rows]);
+      const { batchId, fileIds } = await parsed(space, [
+        tagged(["10.01.2026;-10.10;EUR;89.90;Ринок;Альфа", "20.01.2026;-10.00;EUR;79.90;Аптека;Бета"]),
+        tagged(["05.02.2026;-1.00;EUR;78.90;Хліб;Альфа", "06.02.2026;-1.00;EUR;77.90;Сир;Бета"]),
+      ]);
+      const [head, next] = fileIds as [string, string];
+      expect((await rowsOfStep(space, batchId)).map((r) => r.joined?.status)).toEqual(["proven"]);
+      const saved = await decide(space, batchId, [
+        own(head, { action: "create", name: "Один", balances: [{ currency: "EUR", amount }] }),
+        into(next, head),
+      ]);
+      expect(saved.statusCode, saved.body).toBe(200);
+      const again = await call(space, "POST", `/v1/import/batches/${batchId}/files/${next}/reparse`, {
+        recipe: { schemaVersion: 1, file: { delimiter: ";" }, columns: [{ column: 6, role: "account" }] },
+        confirmed: true,
+      });
+      expect(again.statusCode, again.body).toBe(200);
+      const step = await call(space, "GET", `/v1/import/batches/${batchId}/accounts`);
+      const rows = step.json().accounts as { parts: { fileId: string; key: string | null }[] }[];
+      const keys = rows.flatMap((r) => r.parts).flatMap((p) => (p.fileId === next ? [p.key] : []));
+      expect(keys).toHaveLength(2);
+      const skipped = await decide(
+        space,
+        batchId,
+        keys.map((account) => ({ kind: "file-account", fileId: next, account, action: "skip" })),
+      );
+      expect(skipped.statusCode, skipped.body).toBe(200);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(200);
+      await work(space.householdId);
+      const [made] = await accountsOfSpace(space.householdId);
+      const shown = await call(space, "GET", `/v1/accounts/${made!.id}`);
+      expect(shown.json().currencies).toMatchObject([{ currency: "EUR", balance: { amount: kept } }]);
+    },
+  );
+
   it("IMP-01@main-flows FR 11, IMP-08@main-flows FR 21: a file read again whose balances no longer meet — the files joined as proven are asked again", async () => {
     const space = await newSpace();
     const apart = statement(["05.02.2026;-1.00;EUR;50.00;Хліб", "06.02.2026;-1.00;EUR;49.00;Сир"]);

@@ -692,15 +692,15 @@ export async function splitDisproved(
     return followRow(tx, batchId, headId, group(reviews), [after], decisions);
   }
   const status = (all: readonly FileReview[]) => judgeFiles(group(all)).status;
-  // A joined file now read for a space account left the row (`recordChecks`): the others are judged without it, as when
-  // a file leaves the batch (`releaseJoined`).
-  const now =
-    after.accountId !== null
-      ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
-      : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
+  // A joined file now read for a space account, or as several accounts, left the row (`recordChecks`): the others are
+  // judged without it, as when a file leaves the batch (`releaseJoined`).
+  const left = after.accountId !== null || after.checks.accounts !== undefined;
+  const now = left
+    ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
+    : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
   const released =
     status(reviews) === "proven" && status(now) !== "proven"
-      ? joined.filter((id) => after.accountId === null || id !== after.batchFileId)
+      ? joined.filter((id) => !left || id !== after.batchFileId)
       : [];
   await releaseFromHead(tx, batchId, headId, released);
   const row = released.length > 0 ? now.filter((r) => r.batchFileId === headId) : group(now);

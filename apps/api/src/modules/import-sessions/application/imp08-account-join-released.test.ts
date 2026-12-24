@@ -123,6 +123,16 @@ describe("IMP-08@main-flows FR 21: the head of released files is offered to be j
   const eur = (amount: string) => ({ ...HEAD, balances: [{ currency: "EUR", amount }] });
   const two = (amount: string) => [own(1, eur(amount)), own(2, { action: "merge", intoFile: id(1) })];
   const bound = (r: FileReview): FileReview => ({ ...r, accountId: MINE });
+  const withBounds = (r: FileReview, more: object): FileReview => ({
+    ...r,
+    checks: { ...r.checks, bounds: { ...r.checks.bounds, ...more } },
+  });
+  const inUsd = (r: FileReview) => withBounds(r, { currency: "USD" });
+  const sameEnd = (r: FileReview) => withBounds(r, { end: "2026-01-28", start: "2026-01-01" });
+  const several = (r: FileReview): FileReview => ({
+    ...r,
+    checks: { ...r.checks, accounts: { source: "column", accounts: [], unassigned: 0 } },
+  });
   it.each<
     [string, readonly FileReview[], (m: ReturnType<typeof memory>) => Promise<void>, Decided[], object]
   >([
@@ -147,6 +157,23 @@ describe("IMP-08@main-flows FR 21: the head of released files is offered to be j
       two("3.00"),
       eur("2.00"),
     ],
+    ...["3.00", "9.00", null].map(
+      (
+        closing,
+      ): [
+        string,
+        readonly FileReview[],
+        (m: ReturnType<typeof memory>) => Promise<void>,
+        Decided[],
+        object,
+      ] => [
+        `the only joined file is read as several accounts, closing ${closing}`,
+        chain.slice(0, 2),
+        (m) => splitDisproved(m.tx, id(9), chain.slice(0, 2), several(review(2, "2.00", closing)), m.now()),
+        two("3.00"),
+        eur("2.00"),
+      ],
+    ),
     [
       "a file joined by hand leaves",
       [chain[0]!, review(2, "7.00", "3.00")],
@@ -160,6 +187,27 @@ describe("IMP-08@main-flows FR 21: the head of released files is offered to be j
       (m) => releaseJoined(m.tx, id(9), id(2)),
       two("3.00"),
       { ...HEAD, balances: undefined },
+    ],
+    [
+      "the head's own file offers another currency",
+      [inUsd(chain[0]!), chain[1]!],
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      two("3.00"),
+      { ...HEAD, balances: undefined },
+    ],
+    [
+      "two files end on one day: the head's figure is the offer, the other one is typed",
+      [sameEnd(chain[1]!), chain[0]!],
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      two("3.00"),
+      eur("3.00"),
+    ],
+    [
+      "an existing account's balance stays",
+      chain.slice(0, 2),
+      (m) => releaseJoined(m.tx, id(9), id(2)),
+      [own(1, { ...eur("3.00"), action: "existing", accountId: MINE }), two("3.00")[1]!],
+      { ...eur("3.00"), action: "existing", accountId: MINE },
     ],
     [
       "a typed balance stays",
