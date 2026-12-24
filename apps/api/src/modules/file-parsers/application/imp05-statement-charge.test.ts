@@ -96,3 +96,25 @@ describe("BUD-21@PoC FR 28: words in the charged cells do not move a history row
       }
     });
 });
+
+describe("IMP-05@PoC FR 7: of two currency columns each sum keeps the one its name gives it (#2491)", () => {
+  const PURCHASE = ["Operation currency", "Foreign currency", "Purchase currency", "Валюта покупки"];
+  const ACCOUNT = ["Account currency", "Card currency", "Billing currency", "Валюта картки"];
+  it.each(PURCHASE.flatMap((p) => ACCOUNT.map((a) => [p, a] as const)))(
+    "IMP-05@PoC FR 7: «%s» beside «%s»: the charge is in the account's currency",
+    (p, a) => {
+      for (const n of [0, 5, 20]) {
+        for (const [header, row] of [
+          [`Original amount,${p},Amount,${a}`, (c: string) => `-8.34,CAD,${c},USD`],
+          [`Amount,${a},Original amount,${p}`, (c: string) => `${c},USD,-8.34,CAD`],
+        ] as const) {
+          const got = legs(lines(`Date,Description,${header}`, (_, c) => row(c), n, ""));
+          expect(got).toEqual([
+            ...Array(n).fill([null, "USD", "-8.34", "CAD"]),
+            ...Array(20 - n).fill(["-6.16", "USD", "-8.34", "CAD"]),
+          ]);
+        }
+      }
+    },
+  );
+});

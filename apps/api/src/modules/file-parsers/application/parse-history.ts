@@ -41,6 +41,7 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
+import { purchaseBeside } from "../domain/analysis.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -193,9 +194,12 @@ export function parseHistory(
   });
   const purchaseColumn = columnOfRole(pairs, "original-amount");
   const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
+  // Whose currency a column holds, its name decides in that reading (`purchaseCurrency`).
   const purchaseCode = columnOfRole(pairs, "original-currency");
   const chargeCode = columnOfRole(pairs, "currency");
   const historyCode = columnOfRole(analysis, "currency");
+  const headerOf = (column: number | undefined) =>
+    pairs.columns.find((c) => c.column === column)?.header ?? "";
   // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
   // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
   // same for a column whose header names a currency and that the reading leaves out.
@@ -219,7 +223,10 @@ export function parseHistory(
   const purchaseStays =
     readCode !== undefined &&
     readCode === purchaseCode &&
-    (userRole(given, "currency") !== null || rowsOf(chargeColumn) < rowsOf(purchaseColumn));
+    (userRole(given, "currency") !== null ||
+      (rowsOf(chargeColumn) < rowsOf(purchaseColumn) &&
+        // «Amount» beside «Original amount», each with its currency: the gaps do not change the pair (AC 55).
+        !(chargeCode !== undefined && purchaseBeside(headerOf(chargeColumn), headerOf(purchaseColumn)))));
   if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseStays)
     amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;

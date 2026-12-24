@@ -811,17 +811,24 @@ function postedCurrency(
 }
 
 /**
- * IMP-05@PoC FR 7: the only currency column of a pair, named as the purchase's («Operation currency»), is never the
- * charge's: the charge takes the account's currency, or it is asked.
+ * IMP-05@PoC FR 7, BUD-21@PoC FR 28: whose currency a column of a pair holds, its name decides. One named as the
+ * purchase's («Operation currency») is never the charge's: the only one, or beside a column not named so («Account
+ * currency»), which then is the charge's. Returns the roles to exchange; null — they stand.
  */
-function purchaseCurrency(facts: readonly ColumnFacts[], taken: ReadonlyMap<Role, number>): number | null {
+function purchaseCurrency(
+  facts: readonly ColumnFacts[],
+  taken: ReadonlyMap<Role, number>,
+): { purchase: number; charge: number | undefined } | null {
   const column = taken.get("currency");
-  if (column === undefined || !taken.has("original-amount") || taken.has("original-currency")) return null;
-  const header = facts[column]!.header ?? "";
-  return namesOperationCurrency(header) ||
-    headerMatch(header, ["purchase currency", "валюта покупки"]) !== null
-    ? column
-    : null;
+  if (column === undefined || !taken.has("original-amount")) return null;
+  const saysPurchase = (i: number | undefined): boolean => {
+    const header = (i === undefined ? null : facts[i]!.header) ?? "";
+    return (
+      namesOperationCurrency(header) || headerMatch(header, ["purchase currency", "валюта покупки"]) !== null
+    );
+  };
+  const charge = taken.get("original-currency");
+  return saysPurchase(column) && !saysPurchase(charge) ? { purchase: column, charge } : null;
 }
 
 /** The operation's currency column beside a card amount whose header names the card's currency. */
@@ -905,7 +912,7 @@ function fullerAmount(
 const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
 
 /** `charge` names the account's sum (a currency in it aside) and `other` the purchase's. */
-function purchaseBeside(charge: string | null, other: string): boolean {
+export function purchaseBeside(charge: string | null, other: string): boolean {
   const words = headerWords(charge ?? "").filter((w) => currenciesOf(w).length === 0);
   return (
     namesAccountAmount(words.join(" ")) &&
@@ -1730,14 +1737,21 @@ function decideColumns(
   const purchaseOnly = posted || history ? null : purchaseCurrency(facts, taken);
   // The card's amount header names its currency: that is why the other currency column is the operation's.
   const inHeader = posted ?? (cardBeside ? headerNamed(facts, taken) : null);
-  const moved = posted?.column ?? purchaseOnly;
-  if (moved !== null) {
+  const moved = posted?.column ?? purchaseOnly?.purchase;
+  if (moved !== undefined) {
     // The bare currency column is the original operation's: its score is the one it had as the row's currency.
     const scores = scored[moved]!;
     scores.set("original-currency", { score: scores.get("currency")!.score });
     assigned.set(moved, "original-currency");
     taken.delete("currency");
     taken.set("original-currency", moved);
+  }
+  const charge = purchaseOnly?.charge;
+  if (charge !== undefined) {
+    const scores = scored[charge]!;
+    scores.set("currency", { score: scores.get("original-currency")!.score });
+    assigned.set(charge, "currency");
+    taken.set("currency", charge);
   }
   return facts.map((f, i) => {
     const scores = scored[i]!;
