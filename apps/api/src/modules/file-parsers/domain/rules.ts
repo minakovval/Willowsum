@@ -14,6 +14,7 @@ import { compilePattern, type SafePattern } from "./safe-pattern.ts";
 import {
   dateCell,
   dateFormatLabel,
+  holdsNoSum,
   numberCell,
   numberFormatLabel,
   readNumber,
@@ -237,7 +238,10 @@ export function ruleRows(
   return { excluded, notes, warnings };
 }
 
-/** Rows of a zero amount (`filters.skipZeroAmounts`), 0-based, over the analysed table. */
+/**
+ * Rows of a zero amount (`filters.skipZeroAmounts`), 0-based, over the analysed table. A row with a sum that did not
+ * read is no zero row (#2287): it stays, unread.
+ */
 export function zeroAmountRows(
   rows: readonly (readonly string[])[],
   from: number,
@@ -253,8 +257,10 @@ export function zeroAmountRows(
   for (let i = from; i < rows.length; i++) {
     if (skip.has(i) || !filled(rows[i]!)) continue;
     const zero = columns.map((c) => {
-      const n = numberCell(rows[i]![c - 1] ?? "");
+      const cell = rows[i]![c - 1] ?? "";
+      const n = numberCell(cell);
       const r = n ? readNumber(n, decimal) : null;
+      if (r === null && !holdsNoSum(cell)) return false;
       return r === null ? null : /^-?0+(\.0*)?$/.test(r.value);
     });
     if (zero.some((v) => v !== null) && zero.every((v) => v === null || v)) out.add(i);

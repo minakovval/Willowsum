@@ -335,11 +335,14 @@ const INDIAN_GROUPS = /^\d{1,2}(?:,\d{2})+,\d{3}$/;
 /**
  * #2287: whether a cell of a debit or credit side holds no sum: empty, a zero, «nil», or signs alone («$ -»). The empty
  * marks of BUD-21 FR 29 («-», «—», «N/A») are blanked before the rows are read. Any other cell that does not read is a
- * sum that was not understood, never a zero.
+ * sum that was not understood, never a zero: also a long run of «#» (a value the sheet cut) and a cell too long for a
+ * number (`CURRENCY_MARK` is not run on it: a long run of spaces costs it quadratic time).
  */
 export function holdsNoSum(cell: string): boolean {
-  const rest = unmarked(latinDigits(cell.trim())).trim();
-  return /^nil$/i.test(rest) || /^(?:[^\p{L}\p{N}]|0)*$/u.test(rest);
+  const text = cell.trim();
+  if (text.length > VALUE_CELL_CHARS) return false;
+  const rest = unmarked(latinDigits(text)).trim();
+  return /^nil$/i.test(rest) || /^(?:[^\p{L}\p{N}#]|0)*$/u.test(rest);
 }
 
 export type DecimalSeparator = "." | ",";

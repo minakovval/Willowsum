@@ -288,6 +288,44 @@ describe("IMP-02@PoC FR 9: amount columns named by their side are a pair (#2283)
     );
   });
 
+  it.each([
+    ["a total row", "total,,5700.00,5000.00,300.00,"],
+    ["a total row labelled in the description", ",Total,5700.00,5000.00,300.00,"],
+  ])("IMP-02@PoC FR 9: the Mercado Pago shape with %s — the payout is an outflow (#2283)", (_, last) => {
+    const p = parse([
+      "DATE,DESCRIPTION,NET_CREDIT_AMOUNT,NET_DEBIT_AMOUNT,MP_FEE_AMOUNT,BALANCE_AMOUNT",
+      "2026-05-14,Synthetic sale 1,1900.00,0.00,100.00,11900.00",
+      "2026-05-15,Synthetic sale 2,3800.00,0.00,200.00,15700.00",
+      "2026-05-19,Synthetic payout,0.00,5000.00,0.00,10700.00",
+      last,
+    ]);
+    expect(roles(p).slice(2, 4)).toEqual(["credit", "debit"]);
+    expect(amounts(p).slice(0, 3)).toEqual(["1900.00", "3800.00", "-5000.00"]);
+    expect(p.events.events.filter((e) => e.date !== null)).toHaveLength(3);
+    expect(p.events.events.slice(0, 2).map((e) => e.fee?.amount)).toEqual(["100.00", "200.00"]);
+    expect(fileFlags(p)).not.toContain("checksum-mismatch");
+  });
+
+  it.each(["Fee Amount", "FEE_AMOUNT", "MP_FEE_AMOUNT", "Commission amount"])(
+    "IMP-02@PoC FR 9: «%s» beside the pair stays a fee",
+    (header) => {
+      const p = parse(sided("Debit Amount", "Credit Amount", `,${header}`, ",1.00"));
+      expect(amounts(p)).toEqual(SIDED_SUMS);
+      expect(p.events.events.map((e) => e.fee?.amount)).toEqual(["1.00", "1.00", "1.00"]);
+    },
+  );
+
+  it("IMP-02@PoC FR 9: «BALANCE_AMOUNT» beside the pair stays the balance and tells whether the fee is included", () => {
+    const p = parse([
+      "DATE,DESCRIPTION,CREDIT_AMOUNT,DEBIT_AMOUNT,Fee,BALANCE_AMOUNT",
+      "2026-05-14,Synthetic sale 1,1900.00,0.00,100.00,11900.00",
+      "2026-05-15,Synthetic sale 2,3800.00,0.00,200.00,15700.00",
+      "2026-05-19,Synthetic payout,0.00,5000.00,0.00,10700.00",
+    ]);
+    expect(balances(p)).toEqual(["11900.00", "15700.00", "10700.00"]);
+    expect(p.events.events.slice(0, 2).map((e) => e.feeIncluded)).toEqual([true, true]);
+  });
+
   it("IMP-02@PoC FR 9: a history file keeps its reading (BUD-21)", () => {
     const lines = sided("Expense amount", "Income amount", ",Category", ",Food");
     const h = parseHistory(bytes(lines));

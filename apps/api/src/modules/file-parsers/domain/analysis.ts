@@ -1321,7 +1321,8 @@ function sideTitle(header: string): { side: "debit" | "credit"; word: string; su
 /**
  * IMP-02@PoC FR 9 (#2283): «Debit Amount» beside «Credit Amount» («Expense amount» and «Income amount») are a debit and
  * a credit column: the word «amount» alone would make the first one the amount and read an outflow as money in or as a
- * zero. Only for exactly one column of each side, no plain «Amount» beside them and no row with a sum in both.
+ * zero. Only for exactly one column of each side, no plain «Amount» beside them and no dated row with a sum in
+ * both.
  */
 function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): void {
   const titled = facts.flatMap((f, i) => {
@@ -1336,8 +1337,16 @@ function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): v
   const [first, second] = [facts[a.i]!, facts[b.i]!];
   if (first.kind.kind !== "number" && second.kind.kind !== "number") return;
   if (facts.some((f) => f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null)) return;
-  if (first.cells.some((c, row) => !holdsNoSum(c) && !holdsNoSum(second.cells[row] ?? ""))) return;
+  // A total row or a repeated header fills both sides and is no operation: only a dated row speaks against the pair.
+  const dates = facts.filter((f) => f.kind.kind === "date");
+  const operation = (row: number) =>
+    dates.length === 0 || dates.some((f) => dateCell(f.cells[row] ?? "") !== null);
+  if (first.cells.some((c, row) => !holdsNoSum(c) && !holdsNoSum(second.cells[row] ?? "") && operation(row)))
+    return;
   for (const scores of scored) drop(scores, ["amount", "debit", "credit"]);
+  // The pair leaves the amount's role free: «Fee Amount» is still the fee and «BALANCE_AMOUNT» the balance.
+  for (const scores of scored)
+    if ((["fee", "balance"] as const).some((role) => scores.get(role)?.word)) scores.delete("amount");
   for (const { i, side, word } of titled) {
     scored[i]!.clear();
     scored[i]!.set(side, { score: 0.95, word });
