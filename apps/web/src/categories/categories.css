@@ -106,7 +106,7 @@
 
 .cat-group-meta {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .cat-list {

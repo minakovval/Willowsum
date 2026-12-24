@@ -91,7 +91,7 @@
 
 .hist-evidence {
   margin: 0;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   overflow-wrap: anywhere;
 }
 
@@ -377,4 +377,15 @@
 /* BUD-21@PoC AC 51: «Також схоже на: …» is the second line of the cell, not a continuation of the first. */
 .hist-outcome-also {
   display: block;
+}
+
+/* CMP-26@ds FR 2 (design v2): column headings are `table-head` 13 / 600 in sentence case on `table-head-bg`. */
+[data-design="v2"] .hist-table th[scope="col"] {
+  background: var(--ws-table-head-bg);
+  color: var(--ws-table-head-ink);
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+  letter-spacing: var(--ws-text-table-head-tracking);
+  text-transform: none;
 }

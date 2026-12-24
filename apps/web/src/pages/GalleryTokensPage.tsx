@@ -342,7 +342,7 @@ function TypeRow({ name, style, tokens }: { name: string; style: TypeStyle; toke
           size: style.size,
           lineHeight: style.lineHeight,
           weight: style.weight,
-          tracking: `${style.tracking * 100} %`,
+          tracking: `${+(style.tracking * 100).toFixed(2)} %`,
         })}
       </span>
     </li>

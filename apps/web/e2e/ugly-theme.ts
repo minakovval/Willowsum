@@ -27,6 +27,8 @@ export function ugliedTokens(css: string): TokenOverride[] {
     if (seen.has(name)) continue;
     if (/^--ws-space-\d+$/.test(name))
       out.push({ name, value: `${5 + 7 * Number(name.split("-").pop())}px` });
+    // The gap between tabs is a spacing token under a name of its own (`tab-gap`).
+    else if (name === "--ws-tab-gap") out.push({ name, value: "61px" });
     else if (/^--ws-radius-[a-z0-9-]+$/.test(name)) out.push({ name, value: `${21 + 2 * out.length}px` });
     else if (COLOUR.test(value)) out.push({ name, value: `hsl(${(colours++ * 47) % 360} 100% 50%)` });
     else continue;

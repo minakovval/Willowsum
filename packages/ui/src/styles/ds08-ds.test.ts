@@ -37,16 +37,20 @@ const WORDMARK = '"Inter Tight", system-ui, sans-serif';
 const SCALE: readonly (readonly [string, number, number, number, string])[] = [
   ["display-xl", 56, 60, 600, "-0.03em"],
   ["display-l", 40, 44, 600, "-0.025em"],
-  ["heading-1", 28, 34, 600, "-0.02em"],
-  ["heading-2", 22, 28, 600, "-0.015em"],
-  ["heading-3", 18, 24, 600, "-0.01em"],
-  ["body", 16, 24, 400, "0em"],
+  ["heading-1", 26, 32, 600, "-0.01em"],
+  ["heading-2", 20, 26, 600, "0em"],
+  ["heading-3", 18, 24, 600, "0em"],
+  ["body", 15, 22, 400, "0em"],
   ["body-sm", 14, 20, 400, "0em"],
-  ["label", 12, 16, 500, "0.08em"],
+  ["label", 11, 14, 500, "0.14em"],
+  ["caption", 13, 18, 400, "0em"],
+  ["table-head", 13, 18, 600, "0em"],
+  ["page-tab", 14.5, 20, 400, "0em"],
+  ["kpi-value", 24, 30, 500, "0em"],
   ["action", 15, 20, 500, "0em"],
-  ["amount-xl", 32, 40, 600, "-0.02em"],
-  ["amount-l", 24, 30, 600, "-0.01em"],
-  ["amount-m", 18, 24, 600, "-0.01em"],
+  ["amount-xl", 50, 52, 300, "-0.02em"],
+  ["amount-l", 32, 40, 300, "0em"],
+  ["amount-m", 20, 26, 500, "0em"],
   ["amount-s", 14, 20, 400, "0em"],
 ];
 const rem = (px: number) => `${+(px / 16).toFixed(4)}rem`;
@@ -73,40 +77,30 @@ function gsubFeatures(file: string): string[] {
 }
 
 describe("DS-08@ds typography of design v2", () => {
-  it("DS-08@ds FR 1: Onest (400, 500, 600) for every style, headings and large numbers 600 with tracking −1 % to −3 %; the wordmark stays Inter Tight 600; no other font", () => {
+  it("DS-08@ds FR 1: Onest (300, 400, 500, 600) for every style, headings 600, the large amounts `amount-xl` and `amount-l` 300; the wordmark stays Inter Tight 600; no other font", () => {
     const tokens = designTokens("v2");
     expect(tokens.fontFamilies).toEqual({ display: ONEST, sans: ONEST, wordmark: WORDMARK });
     for (const [name, style] of Object.entries(tokens.typeStyles)) {
       expect(v2Family(name), name).toBe(ONEST);
-      expect([400, 500, 600], name).toContain(style.weight);
+      expect([300, 400, 500, 600], name).toContain(style.weight);
     }
-    for (const name of [
-      "display-xl",
-      "display-l",
-      "heading-1",
-      "heading-2",
-      "heading-3",
-      "amount-xl",
-      "amount-l",
-      "amount-m",
-    ]) {
+    for (const name of ["display-xl", "display-l", "heading-1", "heading-2", "heading-3"])
       expect(v2(`text-${name}-weight`), name).toBe("600");
-      const pct = parseFloat(v2(`text-${name}-tracking`)!) * 100;
-      expect(pct, name).toBeGreaterThanOrEqual(-3);
-      expect(pct, name).toBeLessThanOrEqual(-1);
-    }
+    expect(v2("text-amount-xl-weight")).toBe("300");
+    expect(v2("text-amount-l-weight")).toBe("300");
     // The wordmark has its own font token, which no version changes.
     expect(v2("font-wordmark")).toBe(WORDMARK);
     expect(rule(components, ".ws-wordmark-name")).toMatchObject({
       "font-family": "var(--ws-font-wordmark)",
       "font-weight": "600",
     });
-    // The faces the app loads: Inter and Inter Tight for v1, Onest 400/500/600 for v2, nothing else.
+    // The faces the app loads: Inter and Inter Tight for v1, Onest 300/400/500/600 for v2, nothing else.
     expect([...fontsCss.matchAll(/@import "([^"]+)";/g)].map((m) => m[1])).toEqual([
       "@fontsource/inter/400.css",
       "@fontsource/inter/500.css",
       "@fontsource/inter/600.css",
       "@fontsource/inter-tight/600.css",
+      "@fontsource/onest/300.css",
       "@fontsource/onest/400.css",
       "@fontsource/onest/500.css",
       "@fontsource/onest/600.css",
@@ -119,7 +113,7 @@ describe("DS-08@ds typography of design v2", () => {
     expect(v2("font-sans")).toBe(ONEST);
     expect(v2("font-wordmark")).toBe(WORDMARK);
     expect(fontsCss).not.toMatch(/https?:\/\//);
-    for (const weight of [400, 500, 600]) {
+    for (const weight of [300, 400, 500, 600]) {
       const css = readFileSync(onest(`${weight}.css`), "utf8");
       const urls = [...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!);
       expect(urls.length).toBeGreaterThan(0);
@@ -148,7 +142,7 @@ describe("DS-08@ds typography of design v2", () => {
   });
 
   it("DS-08@ds FR 5: the Onest faces that draw digits have tabular figures (OpenType `tnum`), and every amount style turns them on", () => {
-    for (const weight of [400, 500, 600]) {
+    for (const weight of [300, 400, 500, 600]) {
       // The digits 0–9 come only from the Latin subset: no other face's unicode-range covers U+0030–U+0039.
       const faces = readFileSync(onest(`${weight}.css`), "utf8").match(/@font-face \{[^}]*\}/g) ?? [];
       const withDigits = faces
@@ -173,7 +167,7 @@ describe("DS-08@ds typography of design v2", () => {
     expect(rule(components, ".ws-amount")["font-variant-numeric"]).toBe("tabular-nums");
   });
 
-  it("DS-08@ds AC1: in v2 the page heading is Onest 600 with tracking −0.02 em", () => {
+  it("DS-08@ds AC1: in v2 the page heading is Onest 600 with tracking −0.01 em", () => {
     expect(rule(base, "h1")).toMatchObject({
       "font-family": "var(--ws-text-heading-1-family)",
       "font-weight": "var(--ws-text-heading-1-weight)",
@@ -181,34 +175,49 @@ describe("DS-08@ds typography of design v2", () => {
     });
     expect(v2Family("heading-1")).toBe(ONEST);
     expect(v2("text-heading-1-weight")).toBe("600");
-    expect(v2("text-heading-1-tracking")).toBe("-0.02em");
+    expect(v2("text-heading-1-tracking")).toBe("-0.01em");
   });
 
-  it("DS-08@ds AC4: a field label is `label` 12/16 px, weight 500, in sentence case; capitals only for table column headings and group labels", () => {
-    expect(v2("text-label-size")).toBe(rem(12));
-    expect(v2("text-label-line")).toBe(rem(16));
-    expect(v2("text-label-weight")).toBe("500");
+  it("DS-08@ds AC4: a field label is `caption` in weight 500, in sentence case; capitals only for the `label` style, not for table column headings", () => {
+    expect(v2("text-caption-size")).toBe(rem(13));
+    expect(v2("text-label-tracking")).toBe("0.14em");
     expect(rule(components, ".ws-field-label")).toMatchObject({
-      "font-size": "var(--ws-text-label-size)",
-      "line-height": "var(--ws-text-label-line)",
+      "font-size": "var(--ws-text-caption-size)",
+      "line-height": "var(--ws-text-caption-line)",
       "font-weight": "500",
       "text-transform": "none",
     });
     expect(rule(components, ".ws-select-label")).toMatchObject({
-      "font-size": "var(--ws-text-label-size)",
+      "font-size": "var(--ws-text-caption-size)",
       "font-weight": "var(--ws-text-label-weight)",
       "text-transform": "none",
     });
-    expect(rule(components, ".ws-table th")).toMatchObject({
-      "font-size": "var(--ws-text-label-size)",
-      "text-transform": "uppercase",
+    expect(
+      rule(components, '[data-design="v2"] .ws-dtable th, [data-design="v2"] .ws-table th'),
+    ).toMatchObject({
+      "font-size": "var(--ws-text-table-head-size)",
+      "text-transform": "none",
     });
     expect(rule(base, ".ws-label")["text-transform"]).toBe("uppercase");
+    // The transaction type is lowercase by design, so design v2 draws it as `caption`, not as `label`.
+    expect(rule(components, '[data-design="v2"] .ws-tx-type')).toMatchObject({
+      "font-size": "var(--ws-text-caption-size)",
+      "letter-spacing": "var(--ws-text-caption-tracking)",
+    });
+  });
+
+  it("DS-08@ds AC9: the main amount is `amount-xl` in weight 300 with a real 300 face", () => {
+    expect(v2("text-amount-xl-size")).toBe(rem(50));
+    expect(v2("text-amount-xl-weight")).toBe("300");
+    expect(fontsCss).toContain('@import "@fontsource/onest/300.css";');
+    expect(rule(components, '.ws-amount-fit[data-size="display"] .ws-amount-currency')["font-size"]).toBe(
+      "0.55em",
+    );
   });
 
   it("DS-08@ds AC6: if Onest does not load, the text shows at once in the system font of the stack (font-display: swap)", () => {
     expect(ONEST_STACK.split(", ").slice(1)).toEqual(["system-ui", "sans-serif"]);
-    for (const weight of [400, 500, 600]) {
+    for (const weight of [300, 400, 500, 600]) {
       const faces = readFileSync(onest(`${weight}.css`), "utf8").match(/@font-face \{[^}]*\}/g) ?? [];
       expect(faces.length).toBeGreaterThan(0);
       for (const face of faces) {
@@ -216,5 +225,16 @@ describe("DS-08@ds typography of design v2", () => {
         expect(face).toContain("font-display: swap;");
       }
     }
+  });
+});
+
+describe("DS-05@poc FR 3 with the amount-xl of design v2", () => {
+  it("DS-05@poc FR3: in a narrow box a display amount starts from amount-l, so the 55 % step of the ladder stays small enough to fit", () => {
+    const narrow = components.filter(
+      (d) =>
+        d.atRules.join().includes("@container (max-width:") &&
+        d.selector === '[data-design="v2"] .ws-amount-fit[data-size="display"]',
+    );
+    expect(narrow.map((d) => [d.property, d.value])).toEqual([["font-size", "var(--ws-text-amount-l-size)"]]);
   });
 });

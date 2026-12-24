@@ -134,7 +134,7 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
   // DS-07@ds FR 16: the asset colours among the v2-only roles (row C3a adds danger-hover and danger-pressed).
   const assets = Object.keys(designTokens("v2").addedColors).filter((n) => n.startsWith("asset-"));
 
-  it("DS-08@ds FR 3: the v2 type gallery shows every style in Onest, `label` 12 / 16 px and `amount-s` weight 400; v1 keeps Inter and Inter Tight", () => {
+  it("DS-08@ds FR 3: the v2 type gallery shows every style in Onest, `label` 11 / 14 px and `amount-s` weight 400; v1 keeps Inter and Inter Tight", () => {
     const meta = (container: HTMLElement, name: string) =>
       [...container.querySelectorAll(".gallery-type-row")]
         .find((row) => row.querySelector("code")?.textContent === name)
@@ -148,10 +148,10 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
     for (const row of container.querySelectorAll(".gallery-type-row"))
       expect(row.querySelector(".ws-muted")!.textContent).toMatch(/^Onest, /);
     const v2 = designTokens("v2").typeStyles;
-    expect(v2.label).toMatchObject({ size: 12, lineHeight: 16, weight: 500 });
+    expect(v2.label).toMatchObject({ size: 11, lineHeight: 14, weight: 500 });
     expect(v2["amount-s"]).toMatchObject({ weight: 400 });
     const px = (key: string) => `${v2[key]!.size} / ${v2[key]!.lineHeight} px`;
-    expect(meta(container, "label")).toBe(`Onest, ${px("label")}, 500, трекінг 8 %`);
+    expect(meta(container, "label")).toBe(`Onest, ${px("label")}, 500, трекінг 14 %`);
     expect(meta(container, "amount-s")).toBe(`Onest, ${px("amount-s")}, 400, трекінг 0 %`);
     const stacks = (container: HTMLElement) =>
       [...container.querySelectorAll(".gallery-type-stacks code")].map((code) => code.textContent);

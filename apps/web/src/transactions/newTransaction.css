@@ -29,7 +29,7 @@
 .newtx-hint {
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -77,7 +77,7 @@
 .newtx-rate {
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -88,6 +88,6 @@
   border-radius: var(--ws-radius-sm);
   background: var(--ws-tint-warning);
   color: var(--ws-on-warning);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }

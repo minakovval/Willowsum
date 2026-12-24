@@ -136,10 +136,13 @@ describe("security review PR #89: structured server log lines (WS_TELEMETRY=off)
     await telemetry.forceFlush();
     const [record] = parsed();
     expect(record!["attributes"]).toEqual({ "exception.type": "TypeError", "ws.telemetry.redacted": 5 });
+    // The clock is blanked: its seconds hold a planted amount by chance ("37.10" in "10:55:37.100000000Z").
+    const text = lines[0]!.replace(/^\{"time":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{9}Z"/, '{"time":""');
+    expect(text.startsWith('{"time":""')).toBe(true);
     for (const value of planted)
-      for (const fragment of piiFragments(value)) expect(lines[0]).not.toContain(fragment);
-    expect(lines[0]).not.toContain("203.0.113.7");
-    expect(lines[0]).not.toContain("failed for");
+      for (const fragment of piiFragments(value)) expect(text).not.toContain(fragment);
+    expect(text).not.toContain("203.0.113.7");
+    expect(text).not.toContain("failed for");
   });
 
   it("spans and metrics stay silent even with personal data in their names and attributes", async () => {
