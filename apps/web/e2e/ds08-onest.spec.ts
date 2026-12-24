@@ -102,7 +102,7 @@ test("DS-08@ds AC8: on every route of design v2 each text element's font stack s
   expect(fontUrls.some((u) => /\/inter-(latin|cyrillic)/.test(u))).toBe(false);
 });
 
-test("DS-08@ds AC1: in design v2 the page heading is drawn in Onest 600 with tracking −0.02 em", async ({
+test("DS-08@ds AC1: in design v2 the page heading is drawn in Onest 600 with tracking −0.01 em", async ({
   page,
 }) => {
   await page.goto(`/?design=v2#${GALLERY_TOKENS_PATH}`);
@@ -116,7 +116,7 @@ test("DS-08@ds AC1: in design v2 the page heading is drawn in Onest 600 with tra
   expect(families(heading.family)[0]).toBe("Onest");
   expect(heading.weight).toBe("600");
   expect(Number(heading.tracking.replace("px", "")) / Number(heading.size.replace("px", ""))).toBeCloseTo(
-    -0.02,
+    -0.01,
     3,
   );
   expect(
