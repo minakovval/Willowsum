@@ -392,7 +392,7 @@ export const PROBLEMS = {
   /**
    * IMP-01@PoC FR 11 (#637 item 1): rows that cannot be written as they are — unreadable, without the account's currency,
    * with more decimals than the currency has, with a fee; `errors` names at most 20 (`files[<id>].rows[<n>]`) and the
-   * issue. The person excludes or answers them; nothing was written.
+   * issue, `refusedRows` counts all of them. The person excludes or answers them; nothing was written.
    */
   IMPORT_ROWS_REFUSED: { status: 422, title: "Some rows of the batch cannot be written" },
   /**
@@ -577,6 +577,9 @@ export const ProblemSchema = z
       )
       .optional()
       .meta({ description: "RECIPE_INVALID: the recipe's errors with their codes and paths" }),
+    refusedRows: z.number().int().optional().meta({
+      description: "IMPORT_ROWS_REFUSED: all the rows that cannot be written; `errors` names at most 20",
+    }),
     /** For VALIDATION_FAILED: where the input is wrong; never the values sent. */
     errors: z
       .array(
@@ -636,6 +639,7 @@ export type ProblemExtensions = Partial<
     | "rejection"
     | "recipeErrors"
     | "categoryUsage"
+    | "refusedRows"
   >
 >;
 
@@ -670,6 +674,7 @@ export function problemBody(
     ...(options.extensions?.sessionEndReason !== undefined
       ? { sessionEndReason: options.extensions.sessionEndReason }
       : {}),
+    ...(options.extensions?.refusedRows !== undefined ? { refusedRows: options.extensions.refusedRows } : {}),
     ...(options.extensions?.excess !== undefined ? { excess: { ...options.extensions.excess } } : {}),
     ...(options.extensions?.rejection !== undefined
       ? {

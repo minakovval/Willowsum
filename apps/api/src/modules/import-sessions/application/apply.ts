@@ -133,11 +133,13 @@ export class ApplyNotReady extends Error {
 
 export const ROW_ISSUES = ["unreadable", "currency", "too-precise", "fee", "account", "text"] as const;
 export type RowIssue = (typeof ROW_ISSUES)[number];
+/** What a row of the issue «unreadable» misses. */
+export const ROW_UNREAD = ["no-date", "no-amount", "no-date-amount"] as const;
 /**
  * What more an issue says (#703 round 1), a field of its own beside the closed `issue` codes: `fee-basis` — «fee», the
  * statement's balances do not tell whether the amount includes the fee (the fee itself reads).
  */
-export const ROW_ISSUE_DETAILS = ["fee-basis"] as const;
+export const ROW_ISSUE_DETAILS = ["fee-basis", ...ROW_UNREAD] as const;
 export type RowIssueDetail = (typeof ROW_ISSUE_DETAILS)[number];
 
 /** At most this many rows are named in a refusal. */
@@ -167,11 +169,15 @@ export class ApplyRowsRefused extends Error {
     readonly fileId: string;
     readonly row: number | null;
     readonly issue: RowIssue;
+    readonly detail?: RowIssueDetail;
   }[];
+  /** All the rows that cannot be written; `rows` names at most {@link ROWS_NAMED} of them. */
+  readonly refusedRows: number;
 
   constructor(rows: ApplyRowsRefused["rows"]) {
     super(`Rows cannot be written: ${rows.length}`);
     this.name = "ApplyRowsRefused";
+    this.refusedRows = rows.length;
     this.rows = rows.slice(0, ROWS_NAMED);
   }
 }
@@ -400,6 +406,22 @@ export function lentCurrency(
   return e.currencyNamed === undefined || e.currencyNamed === accountCurrency ? accountCurrency : null;
 }
 
+/**
+ * The row's currency can be written into the account: a known code, accepted on the row's date (owner decision
+ * 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01), and never the operation's currency in an account of
+ * another one. One rule for the apply, «Перевірка» and the preview of a currency choice.
+ */
+export function isCurrencyWritable(
+  e: Pick<StatementEvent, "currencyOfOperation">,
+  date: string,
+  currency: string,
+  accountCurrency: string | null,
+): boolean {
+  if (e.currencyOfOperation === true && accountCurrency !== null && currency !== accountCurrency)
+    return false;
+  return isCurrencyCode(currency) && isCurrencyAcceptedOn(currency, date);
+}
+
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
 export function fileRows(
   events: readonly StatementEvent[],
@@ -464,22 +486,11 @@ export function fileRows(
     // A row whose currency must not be assumed stays without one: the person sees it (`currency`).
     const currency = leg?.currency ?? e.currency ?? lentCurrency(e, review.accountCurrency);
     if (!leg || e.date === null) {
-      issues.push({ row: e.row, issue: "unreadable" });
+      const detail = leg ? "no-date" : e.date === null ? "no-date-amount" : "no-amount";
+      issues.push({ row: e.row, issue: "unreadable", detail });
       continue;
     }
-    // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
-    // A row in its operation's currency, the account's not being known, is written only into an account of that
-    // currency: it never makes a wallet of another one.
-    const foreign =
-      e.currencyOfOperation === true &&
-      review.accountCurrency !== null &&
-      currency !== review.accountCurrency;
-    if (
-      foreign ||
-      currency === null ||
-      !isCurrencyCode(currency) ||
-      !isCurrencyAcceptedOn(currency, e.date)
-    ) {
+    if (currency === null || !isCurrencyWritable(e, e.date, currency, review.accountCurrency)) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }
@@ -1085,8 +1096,7 @@ export async function applyBatch(
       sealed.analysis,
       ports,
     );
-    for (const i of merged.issues)
-      issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    for (const i of merged.issues) issues.push({ fileId: file.review.batchFileId, ...i });
     // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
     // with the source «з файлу»; G15 part 1: «зіставити з наявною» takes the space's category, a label whose name the
     // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a

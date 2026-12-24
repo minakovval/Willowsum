@@ -4296,11 +4296,9 @@ export const uk = {
   "importAccounts.cur.asked": "стане питанням",
   "importAccounts.cur.purchase": "Покупка: {amount}",
   "importAccounts.cur.why": "Чому було інакше:",
-  "importAccounts.cur.why.column":
-    "система спиралася на колонку «{column}», а в ній валюта покупки, не рахунку.",
-  "importAccounts.cur.why.header":
-    "система спиралася на заголовок колонки «{column}», а в ній валюта покупки, не рахунку.",
-  "importAccounts.cur.why.unnamed": "система спиралася на колонку з валютою покупки, не рахунку.",
+  "importAccounts.cur.why.column": "система спиралася на колонку «{column}».",
+  "importAccounts.cur.why.header": "система спиралася на заголовок колонки «{column}».",
+  "importAccounts.cur.why.unnamed": "система спиралася на колонку з валютою у файлі.",
   "importAccounts.cur.why.equal": "суми в рядках збігалися, а це не доводить валюту рахунку.",
   "importAccounts.cur.why.account": "так було в наявному рахунку.",
   "importAccounts.cur.why.chosen": "раніше ви вказали інше.",

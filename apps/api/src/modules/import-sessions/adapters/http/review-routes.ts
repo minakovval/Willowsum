@@ -2,13 +2,17 @@ import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
-import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
+import { defineRoute } from "../../../../platform/http/route.ts";
 import { compareTableRows, planImport } from "../../../duplicate-matching/index.ts";
 import { SIGN_BASES, TABLE_WINDOW_LIMITS } from "../../../file-parsers/index.ts";
 import {
   BANK_STATUSES,
+  CURRENCY_BASES,
+  CURRENCY_PREVIEW_EXAMPLES,
   duplicatePreviewOf,
+  previewAccountCurrency,
   fileReviewOf,
+  leaveOutSummaryOf,
   maskedOriginal,
   maskedTable,
   originalTarget,
@@ -19,13 +23,14 @@ import {
   tableComparisonOf,
   ROW_ACTIONS,
   ROW_ISSUES,
-  ROW_ISSUE_DETAILS,
+  ROW_UNREAD,
   type DuplicatePreview,
   type ReviewRow,
 } from "../../application/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
-import { guarded, owner } from "./routes.ts";
+import { guarded, owner, walletsOf } from "./routes.ts";
 import { importSessionsServices } from "./services.ts";
+import { opener } from "./opener.ts";
 
 /**
  * The wizard's step «Перевірка розпізнавання» (IMP-08@PoC FR 5–7, FR 10, AC3–AC6, AC10; IMP-06@PoC FR 8, AC8; IMP-04@PoC
@@ -39,15 +44,9 @@ import { importSessionsServices } from "./services.ts";
 const MODULE = "import-sessions";
 const READ = { permission: "household.data.read", feature: "data.import" } as const;
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+const batchParams = z.object({ batchId: z.uuid() });
 const rowCursor = z.object({ r: z.number().int().min(0) });
 const extensible = { "x-extensible-enum": true } as const;
-
-const opener = (ctx: ProtectedContext) => {
-  const { parse } = importSessionsServices(ctx);
-  if (!parse) throw new ApiProblem("INTERNAL");
-  const { householdId } = ctx.principal;
-  return (purpose: string, sealed: Uint8Array) => parse.keys.openBytes(householdId, purpose, sealed);
-};
 
 export const evidenceSchema = z.object({
   code: z.string().meta(extensible),
@@ -93,7 +92,9 @@ const reviewRowSchema = z.object({
   /** «помилка»: why the apply cannot write the row as it is (the apply's `IMPORT_ROWS_REFUSED` issue). */
   issue: z.enum(ROW_ISSUES).nullable().meta(extensible),
   /** #703: what more the issue says — `fee-basis`: the balances do not tell whether the amount includes the fee. */
-  issueDetail: z.enum(ROW_ISSUE_DETAILS).nullable().meta(extensible),
+  issueDetail: z.enum(["fee-basis"]).meta(extensible).nullable(),
+  /** What an «unreadable» row misses. Its own field: `issueDetail` was published without the extensible mark. */
+  unread: z.enum(ROW_UNREAD).meta(extensible).nullable(),
   /** FR 10, AC10: «В обробці» / «Невдала»; null until the parser reads the bank's status (IMP-01 FR 16). */
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@import FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
@@ -123,7 +124,8 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
         }
       : null,
     issue: r.issue,
-    issueDetail: r.issueDetail,
+    issueDetail: r.issueDetail === "fee-basis" ? r.issueDetail : null,
+    unread: r.issueDetail === "fee-basis" ? null : r.issueDetail,
     bankStatus: r.bankStatus,
     flags: [...r.flags],
     accountPending: r.accountPending,
@@ -535,7 +537,130 @@ export const getImportTableComparisonRoute = defineRoute({
   },
 });
 
+const currencyReadingSchema = z.object({
+  currency: z.string().nullable(),
+  multiCurrency: z.boolean(),
+  currencyBasis: z.enum(CURRENCY_BASES).meta(extensible),
+  currencyBasisColumn: z.string().nullable(),
+});
+const moneyText = z.object({ amount: z.string(), currency: z.string() });
+
+export const previewImportAccountCurrencyRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/account-currency/preview",
+  operationId: "previewImportAccountCurrency",
+  summary:
+    "IMP-08@main-flows FR 7: what another currency of an account of a file would change — counts, up to 3 examples and the balance check. Stores nothing; the choice is the decision «account-currency»",
+  access: { permission: "household.data.write", feature: "data.import" },
+  bodyLimitBytes: 4 * 1024,
+  request: {
+    params: z.object({ batchId: z.uuid() }),
+    body: z.strictObject({
+      fileId: z.uuid(),
+      account: z.string().regex(/^(a\d{1,3}|own)$/),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3,10}$/)
+        .nullable(),
+      multiCurrency: z.boolean(),
+    }),
+  },
+  problems: ["BATCH_STATE_CONFLICT", "IMPORT_DECISION_INVALID"],
+  response: {
+    status: 200,
+    description: "The effect of the choice",
+    schema: z.object({
+      previous: currencyReadingSchema,
+      next: currencyReadingSchema,
+      rowsChanged: z.number().int(),
+      rowsToAsk: z.number().int(),
+      examples: z
+        .array(
+          z.object({
+            date: z.string(),
+            description: z.string(),
+            before: moneyText,
+            after: moneyText.nullable(),
+            purchase: moneyText.nullable(),
+          }),
+        )
+        .max(CURRENCY_PREVIEW_EXAMPLES),
+      balanceCheck: z.enum(["matches", "differs", "unknown"]).meta(extensible),
+    }),
+  },
+  handler: async ({ params, body }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const out = await guarded(() =>
+      inSpace(ctx, (q) =>
+        previewAccountCurrency(
+          applyTx(q),
+          open,
+          async (id) => (await walletsOf(ctx, [id])).get(id),
+          params.batchId,
+          { kind: "account-currency", ...body },
+        ),
+      ),
+    );
+    return { ...out, examples: [...out.examples] };
+  },
+});
+
+const leaveOutSchema = z.object({
+  rowCount: z.number().int().meta({
+    description:
+      "The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading",
+  }),
+  files: z.array(
+    z.object({
+      fileId: z.uuid(),
+      rows: z.array(z.number().int()).meta({ description: "The rows that cannot be written" }),
+      leftOut: z
+        .array(z.number().int())
+        .meta({ description: "The rows that cannot be written, left out by their own decision" }),
+    }),
+  ),
+  accounts: z.array(
+    z.object({
+      fileId: z.uuid(),
+      accountId: z.uuid().nullable(),
+      name: z.string().nullable(),
+      rows: z.number().int(),
+      sums: z.array(z.object({ currency: z.string(), income: z.string(), expense: z.string() })),
+      unknownAmountRows: z
+        .number()
+        .int()
+        .meta({ description: "Rows with no readable amount: the sum is unknown" }),
+      unknownCurrencyRows: z.number().int(),
+    }),
+  ),
+});
+
+export const getImportErrorRowsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/error-rows",
+  operationId: "getImportErrorRows",
+  summary:
+    "The rows with an error of the whole batch, those already left out, and what leaving them out takes from each account (IMP-01 FR 11)",
+  access: READ,
+  request: { params: batchParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "Row numbers and sums by account", schema: leaveOutSchema },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const summary = await guarded(() =>
+      inSpace(ctx, (q) => leaveOutSummaryOf(batchesTx(q), open, params.batchId)),
+    );
+    return structuredClone(summary) as unknown as z.input<typeof leaveOutSchema>;
+  },
+});
+
 export const importReviewRoutes = [
+  previewImportAccountCurrencyRoute,
+  getImportErrorRowsRoute,
   getImportFileOriginalRoute,
   getImportFileTableRoute,
   getImportFileReviewRoute,
