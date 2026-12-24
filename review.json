@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "review",
-  "builtAt": "2026-12-24T19:41:01.540Z",
+  "builtAt": "2026-12-24T19:48:39.258Z",
   "blocks": [
     {
       "id": "d7-batch",
@@ -18,7 +18,7 @@
       "question": "Що змінилося в продукті за тиждень?",
       "owner": "власник",
       "href": "owner.html#news",
-      "value": 19,
+      "value": 18,
       "unit": "оновлень за тиждень"
     }
   ],
