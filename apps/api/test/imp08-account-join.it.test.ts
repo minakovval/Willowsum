@@ -714,9 +714,66 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
       const saved = await decide(space, batchId, [create(head, "Один"), into(next, head)]);
       expect(saved.statusCode, saved.body).toBe(200);
       expect(await checkOf(batchId, head)).toBe(expected);
-      // The rows of a file put into another are the target's: a choice on the file itself reads none of them.
-      expect(await checkOf(batchId, next)).toBe("unknown");
+      // The step asks for every file of the row: the file put into the first one tells its own balance.
+      expect(await checkOf(batchId, next)).toBe(expected);
     }
+  });
+
+  it("IMP-08@main-flows AC46, FR 21: the preview of each file of a joined row says that the balance meets, and each row is counted once", async () => {
+    const space = await newSpace();
+    const head = "Дата;Опис;Сума;Валюта операції;Залишок";
+    const { batchId, fileIds } = await parsed(space, [
+      text([head, "10.01.2026;Ринок;-10.00;EUR;90.00", "31.01.2026;Кава;-5.00;EUR;85.00"]),
+      text([head, "05.02.2026;Хліб;-20.00;EUR;65.00", "28.02.2026;Сир;-1.00;USD;64.00"]),
+    ]);
+    const [first, next] = fileIds as [string, string];
+    const saved = await decide(space, batchId, [
+      own(first, { action: "create", name: "Один", currency: "UAH" }),
+      into(next, first),
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const answers = [];
+    for (const fileId of [first, next]) {
+      const res = await call(space, "POST", `/v1/import/batches/${batchId}/account-currency/preview`, {
+        fileId,
+        account: "own",
+        currency: "UAH",
+        multiCurrency: false,
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const { rowsChanged, rowsToAsk, balanceCheck } = res.json();
+      answers.push([rowsChanged, rowsToAsk, balanceCheck]);
+    }
+    expect(answers).toEqual([
+      [4, 0, "matches"],
+      [0, 0, "matches"],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 7, FR 21: a file asked again after its target is removed is read under its own stored choice", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const chosen = (fileId: string, currency: string) => ({
+      kind: "account-currency",
+      fileId,
+      account: "own",
+      currency,
+      multiCurrency: false,
+    });
+    const saved = await decide(space, batchId, [
+      create(jan, "Один"),
+      into(feb, jan),
+      into(mar, jan),
+      chosen(jan, "EUR"),
+      chosen(feb, "UAH"),
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([{ currency: "EUR", currencyBasis: "chosen" }]);
+    const removed = await call(space, "DELETE", `/v1/import/batches/${batchId}/files/${jan}`);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([
+      { decision: null, currency: "UAH", currencyBasis: "chosen", suggestedBalance: null },
+    ]);
   });
 
   it("IMP-08@main-flows FR 21: removing the target file proposes the remaining files again", async () => {

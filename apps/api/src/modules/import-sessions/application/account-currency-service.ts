@@ -164,6 +164,19 @@ export async function previewAccountCurrency(
     });
     balances.push(accountBalanceOf(key, mine).status);
   }
+  // FR 21: the rows of a file put into another are counted with that one's; here only its own printed balance is told,
+  // read as the choice made there would read it: the step asks for every file of a row and joins the answers.
+  const into = targetOf(now, input.fileId, key);
+  if (into.fileId !== input.fileId) {
+    const there = `account-currency:${into.fileId}:${into.key}`;
+    const decision = { ...chosen, fileId: into.fileId, account: into.key };
+    const under: Decided[] = [
+      ...decisions.filter((d) => d.slot !== there),
+      { slot: there, fileId: into.fileId, decision, decidedBy: "", decidedAt: new Date(0) },
+    ];
+    const rows = eventsInAccountCurrency(sealed.events.events, review, under, sealed.analysis);
+    balances.splice(0, balances.length, accountBalanceOf(key, rows).status);
+  }
   const earlier = choiceAt(decisions, input.fileId, key);
   return {
     previous: currencyReadingOf(sealed, key, earlier, held ?? null) ?? NOT_READ,
