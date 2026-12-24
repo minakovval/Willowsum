@@ -27,6 +27,7 @@ import {
 import {
   createHoldSettlement,
   createOneSidedFlagging,
+  createTransactionsErasure,
   createTransactionLookup,
   createTransactionsServices,
   createTransferCandidates,
@@ -432,6 +433,20 @@ describe("IMP-03@PoC FR 33: bulk actions on «Односторонні»", () =>
     await search(s.space);
     await add(s.space, s.savings, "500.00", "2026-10-11", OWN);
     expect(await search(s.space)).toMatchObject({ joined: 1 });
+  });
+
+  it("IMP-03@PoC FR 33: the record of a changed operation is the space's own and is erased with it", async () => {
+    const t = await two();
+    const other = await two();
+    await run(t.space, byIds(MARK, t.ids));
+    await run(other.space, byIds(MARK, other.ids));
+    const seen = (householdId: string) =>
+      db.databases
+        .for("transactions")
+        .inHousehold(householdId, async (q) => (await q.query(`SELECT * FROM auto_join_blocks`)).rows.length);
+    expect([await seen(t.space.householdId), await seen(other.space.householdId)]).toEqual([2, 2]);
+    await createTransactionsErasure(db.databases.for("transactions")).eraseHousehold(t.space.householdId);
+    expect([await seen(t.space.householdId), await seen(other.space.householdId)]).toEqual([0, 2]);
   });
 
   it("IMP-03@PoC FR 33: undo leaves what was changed after the action", async () => {
