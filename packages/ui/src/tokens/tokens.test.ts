@@ -480,15 +480,16 @@ describe("design v2 values (release ds, row C1 part 1)", () => {
     );
   });
 
-  it("DS-09@ds FR 5: the v2 shadows are the table values, the same as v1", () => {
-    expect(v2.shadows).toEqual(shadows);
+  it("DS-09@ds FR 5: the v2 card and popover shadows are the table values in the light theme; dark and the dialog are v1's", () => {
     expect(v2.shadows["shadow-raised"].light).toBe(
-      "0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06)",
+      "0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05)",
     );
-    expect(v2.shadows["shadow-popover"].light).toBe("0 8px 24px rgba(11, 37, 69, 0.16)");
-    expect(v2.shadows["shadow-dialog"].light).toBe(
-      "0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20)",
+    expect(v2.shadows["shadow-popover"].light).toBe(
+      "0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10)",
     );
+    expect(v2.shadows["shadow-raised"].dark).toBe(shadows["shadow-raised"].dark);
+    expect(v2.shadows["shadow-popover"].dark).toBe(shadows["shadow-popover"].dark);
+    expect(v2.shadows["shadow-dialog"]).toEqual(shadows["shadow-dialog"]);
   });
 
   it("DS-06@ds, CMP-01@ds FR 3: danger-hover 9A2F2F / F1A09E and danger-pressed 7F2626 / F2ADAA; design v1 has neither", () => {

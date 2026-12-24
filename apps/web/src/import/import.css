@@ -63,7 +63,7 @@
 }
 
 .imp-drop-formats {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-banner {
@@ -137,7 +137,7 @@
 
 .imp-note,
 .imp-tech {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-note-warn {
@@ -166,7 +166,7 @@
 }
 
 .imp-summary {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* A file being uploaded or parsed: the state in words above an empty track (the API reports no progress by rows). */
@@ -175,7 +175,7 @@
   flex-direction: column;
   gap: var(--ws-space-1);
   inline-size: 100%;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* On the card the state stands beside the name: the track keeps a fixed width there. */
@@ -609,7 +609,7 @@
 
 .imp-result-tile-label {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-result-tile-n {
@@ -689,7 +689,7 @@
   gap: var(--ws-space-2);
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* IMP-04@PoC FR 8, IMP-16@PoC FR 4: «Залишити змінені вручну» in the rollback dialog; a 44 px target, the long label wraps. */
@@ -775,7 +775,7 @@
 /* BUD-21@PoC FR 2 (S-300 on S-170): the question about a history file and the rows it leaves behind. */
 .imp-q-counter {
   margin: 0 0 var(--ws-space-3);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-q-options {

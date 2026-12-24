@@ -12,7 +12,7 @@ export interface PageTab {
 }
 
 /**
- * The «Вкладки сторінки» variant of CMP-11@PoC (pills under the page heading, no divider line) for sub-pages that
+ * The «Вкладки сторінки» variant of CMP-11 (v1: pills under the page heading; design v2: underline tabs) for sub-pages that
  * have their own address: each tab is a link, so the address and the history follow the tab. `role="tablist"` and
  * `role="tab"` with `aria-selected`; ← → move to the neighbouring tab and open it, Home and End the first and the
  * last; only the selected tab is in the Tab order, and the panel follows it.
@@ -34,7 +34,7 @@ export function PageTabs({
 }) {
   const list = useRef<HTMLDivElement | null>(null);
   const tabId = (id: string) => `${panelId}-tab-${id}`;
-  useTabRow(list, selected, { underline: false, tabs: tabs.map((tab) => tab.id).join() });
+  useTabRow(list, selected, { underline: true, tabs: tabs.map((tab) => tab.id).join() });
 
   const onKeyDown = (e: KeyboardEvent<HTMLAnchorElement>, index: number) => {
     const enabled = tabs.map((tab, i) => (tab.disabled ? -1 : i)).filter((i) => i >= 0);
@@ -78,7 +78,7 @@ export function PageTabs({
               tabIndex={isSelected ? 0 : -1}
               onKeyDown={(e) => onKeyDown(e, index)}
             >
-              {tab.label}
+              <span className="ws-page-tab__label">{tab.label}</span>
             </a>
           );
         })}

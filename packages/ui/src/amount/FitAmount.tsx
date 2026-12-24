@@ -66,10 +66,21 @@ export function FitAmount({
       );
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(box);
-    return () => ro.disconnect();
+    // A web font that arrives later changes the width of the text, not of the box: measure again then.
+    const fonts = document.fonts as FontFaceSet | undefined;
+    let live = true;
+    const remeasure = () => {
+      if (live) measure();
+    };
+    void fonts?.ready.then(remeasure);
+    fonts?.addEventListener("loadingdone", remeasure);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(box);
+    return () => {
+      live = false;
+      fonts?.removeEventListener("loadingdone", remeasure);
+      ro?.disconnect();
+    };
   }, [full, short, key, hidden]);
 
   const { triggerProps, tooltip } = useTooltip(full, choice.abbreviated && !hidden);

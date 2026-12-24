@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { layout } from "../tokens/index.ts";
+import { colorValue, CONTRAST_MINIMUM, contrastRatio, designTokens, layout } from "../tokens/index.ts";
 import { cssDeclarations } from "../tokens/index.ts";
 
 /**
@@ -53,10 +53,32 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
           ).toBe(true);
   });
 
-  it("CMP-26@ds FR2, AC6: the heading keeps its `surface-100` fill and capitals; the line of the row is the `line` role, not a literal", () => {
-    const th = rule(".ws-dtable th");
-    expect(th.background).toBe("var(--ws-surface-100)");
-    expect(th["text-transform"]).toBe("uppercase");
+  it("CMP-26@ds FR2, AC6: design v2 draws the heading in `table-head` 13 / 600, sentence case, `table-head-ink` on `table-head-bg`, 12 × 16 px over a 1 px line; the card column name stays `label` capitals", () => {
+    const th = rule('[data-design="v2"] .ws-dtable th');
+    expect(th).toEqual({
+      "padding-block": "var(--ws-space-3)",
+      "border-block-end": HAIRLINE,
+      background: "var(--ws-table-head-bg)",
+      color: "var(--ws-table-head-ink)",
+      "font-size": "var(--ws-text-table-head-size)",
+      "line-height": "var(--ws-text-table-head-line)",
+      "font-weight": "var(--ws-text-table-head-weight)",
+      "letter-spacing": "var(--ws-text-table-head-tracking)",
+      "text-transform": "none",
+    });
+    const tokens = designTokens("v2");
+    expect(tokens.typeStyles["table-head"]).toMatchObject({ size: 13, weight: 600, tracking: 0 });
+    for (const theme of ["light", "dark"] as const)
+      expect(
+        contrastRatio(
+          colorValue(tokens, "table-head-ink", theme)!,
+          colorValue(tokens, "table-head-bg", theme)!,
+        ),
+      ).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
+    expect(rule(`${CARD} .ws-dtable td::before`, 1)).toMatchObject({
+      "font-size": "var(--ws-text-label-size)",
+      "text-transform": "uppercase",
+    });
     expect(rule(LINE)["border-block-start"]).not.toMatch(/#|rgb/);
   });
 
@@ -71,6 +93,29 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
   it("CMP-26@ds AC7, FR2: `flat` rows stay 44 px with 12 px sides", () => {
     expect(rule(".ws-dtable-wrap--flat .ws-dtable td")["block-size"]).toBe("calc(var(--ws-space-1) * 11)");
     expect(rule(".ws-dtable-wrap--flat .ws-dtable td")["padding-inline"]).toBe("var(--ws-space-3)");
+  });
+});
+
+describe("CMP-26@ds FR 2: a heading stands over its column (design v2)", () => {
+  /** The side padding a rule gives: `padding-inline`, or the second value of the `padding` shorthand. */
+  const inline = (selector: string): string | undefined => {
+    const r = rule(selector);
+    return r["padding-inline"] ?? r["padding"]?.split(/ (?=var|calc|0)/)[1];
+  };
+
+  it("CMP-26@ds FR2, AC6: the heading and the cells of a column have the same side padding: 16 px in the data table, 12 px in `flat` and in the plain table", () => {
+    for (const v2Heading of ['[data-design="v2"] .ws-dtable th', '[data-design="v2"] .ws-table th']) {
+      expect(rule(v2Heading)["padding"]).toBeUndefined();
+      expect(rule(v2Heading)["padding-inline"]).toBeUndefined();
+    }
+    for (const [th, td, side] of [
+      [".ws-dtable th", ".ws-dtable td", "var(--ws-space-4)"],
+      [".ws-dtable-wrap--flat .ws-dtable th", ".ws-dtable-wrap--flat .ws-dtable td", "var(--ws-space-3)"],
+      [".ws-table th", ".ws-table td", "var(--ws-space-3)"],
+    ] as const) {
+      expect(inline(th), th).toBe(side);
+      expect(inline(td), td).toBe(side);
+    }
   });
 });
 

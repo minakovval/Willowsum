@@ -360,8 +360,8 @@
 
 .goal-cushion-sum .ws-muted,
 .goal-cushion-hint {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .goal-cushion-hint {
@@ -375,8 +375,8 @@
 }
 
 .goal-spend-caption {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .goal-spend-find {
@@ -463,8 +463,8 @@
 }
 
 .goal-spend-what .ws-muted {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 /* «Ще N транзакцій»: the last row of the list (board PocPlanGoalSpend), not a button of its own. */

@@ -439,7 +439,7 @@
 .ws-button-sm {
   --ws-button-pad: var(--ws-space-3);
   min-height: var(--ws-space-6);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* An icon-only button is square (36 or 32 px; v2 `md`: 40 px); `::after` takes it to 44 × 44 px. */
@@ -589,6 +589,26 @@
   font-size: 0.55em;
 }
 
+/*
+ * DS-05@poc FR 3 with the larger `amount-xl` of design v2: the fit ladder stops at 55 % of the base size, so in a box too
+ * narrow for that the hero sum starts from `amount-l` instead. The box is a size container of the screen.
+ */
+@container (max-width: 16rem) {
+  [data-design="v2"] .ws-amount-fit[data-size="display"] {
+    font-size: var(--ws-text-amount-l-size);
+  }
+}
+
+/*
+ * DS-05@poc FR 3: the fit is measured right after a size is set. The reduced-motion rule of base.css gives every element
+ * a transition of 0.01 ms, under which the old size is still the one measured: no transition here at all
+ * (the rule above sets only the duration, so `none` needs no `!important`).
+ */
+.ws-amount-fit,
+.ws-amount-fit * {
+  transition: none;
+}
+
 /* CMP-07, DS-08 item 11: one unbreakable run; after a label it moves to a new line as a whole. */
 .ws-amount-fit {
   position: relative;
@@ -640,8 +660,8 @@
   padding: 0;
   margin-block-end: var(--ws-space-2);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
   color: var(--ws-ink);
 }
@@ -668,7 +688,7 @@
   border-radius: calc(var(--ws-radius-md) - var(--ws-space-1) / 2);
   cursor: pointer;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
   font-weight: 500;
 }
@@ -774,7 +794,10 @@
   outline-offset: var(--ws-focus-ring-offset);
 }
 
-/* Card: level 0 is a line border; one raised card per screen (DS-01 item 5, DS-09 item 5). */
+/*
+ * Card: level 0 is a line border; one raised card per screen (DS-01 item 5, DS-09 item 5). Design v2 (DS-09@ds FR 5):
+ * every card on the page has `shadow-raised` and keeps its line; a card inside a card or a dialog has none.
+ */
 .ws-card {
   min-width: 0;
   padding: var(--ws-card-padding);
@@ -808,6 +831,22 @@
 .ws-card[data-tone="sunken"] {
   border-color: transparent;
   background: var(--ws-surface-300);
+}
+
+[data-design="v2"] .ws-card,
+[data-design="v2"] .ws-dtable-panel,
+[data-design="v2"] .ws-kpi {
+  box-shadow: var(--ws-shadow-raised);
+}
+
+[data-design="v2"] .ws-card-raised,
+[data-design="v2"] .ws-card[data-tone="raised"] {
+  border-color: var(--ws-line);
+}
+
+[data-design="v2"] .ws-card[data-tone="sunken"],
+[data-design="v2"] :is(.ws-card, .ws-dtable-panel, dialog) :is(.ws-card, .ws-kpi, .ws-dtable-panel) {
+  box-shadow: none;
 }
 
 .ws-card[data-kind="state"] {
@@ -1372,6 +1411,25 @@
   letter-spacing: calc(var(--ws-text-label-tracking) / 2);
 }
 
+/*
+ * CMP-26@ds FR 2 (design v2, board DS11): column headings are `table-head` 13 / 600 in sentence case, `table-head-ink`
+ * on `table-head-bg`, 12 × 16 px, over a 1 px line.
+ * The side padding is the one of the table's cells (each base rule gives `th` and `td` the same), so a heading stands
+ * over its column: only the block padding is set here.
+ */
+[data-design="v2"] .ws-dtable th,
+[data-design="v2"] .ws-table th {
+  padding-block: var(--ws-space-3);
+  border-block-end: 1px solid var(--ws-line);
+  background: var(--ws-table-head-bg);
+  color: var(--ws-table-head-ink);
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+  letter-spacing: var(--ws-text-table-head-tracking);
+  text-transform: none;
+}
+
 .ws-dtable-wrap--flat .ws-dtable td {
   block-size: calc(var(--ws-space-1) * 11);
 }
@@ -1524,7 +1582,8 @@
 }
 
 /*
- * CMP-25@ds (design v2, board DS14) FR 2: a dark `ink` panel without a frame or a shadow, 8 / 10 px, 13 px at 1.4,
+ * CMP-25@ds (design v2, board DS14) FR 2: a dark `ink` panel without a frame, with `shadow-popover` (board DS11),
+ * 8 / 10 px, 13 px at 1.4,
  * with a 10 px arrow of the same colour whose centre lies on the panel's edge, 24 px from the left (the script moves
  * it when the window edge moves the panel). The chart tooltip (`.ws-chart-tip`) stays the white panel.
  */
@@ -1532,7 +1591,6 @@
   padding: var(--ws-space-2) calc(var(--ws-space-2) + var(--ws-space-1) / 2);
   border: 0;
   background: var(--ws-ink);
-  box-shadow: none;
   color: var(--ws-surface-200);
   line-height: 1.4;
 }
@@ -2066,10 +2124,88 @@ a.ws-goal-line:focus-visible {
 /* CMP-11@ds FR 6 (design v2): a disabled page tab is `disabled-bg` under `disabled-ink` with a not-allowed cursor. */
 [data-design="v2"] .ws-page-tab[aria-disabled="true"],
 [data-design="v2"] .ws-page-tab[aria-disabled="true"]:hover {
-  border-color: transparent;
-  background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
+}
+
+/*
+ * CMP-11@ds FR 6 (design v2, boards DS12 and Z43): the page tabs are underline tabs over a 1 px line, `tab-gap` apart,
+ * `page-tab` 14.5 px; the selected one is `ink` in 600 with the card tabs' sliding bar, the others `ink-muted` in 400.
+ */
+[data-design="v2"] .ws-page-tabs {
+  position: relative;
+  gap: var(--ws-tab-gap);
+  /* The row scrolls sideways, so it clips: room for the focus ring (3 px and its 1 px offset) on every side. */
+  padding: var(--ws-space-1);
+  border-block-end: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] .ws-page-tab {
+  position: relative;
+  min-height: var(--ws-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--ws-text-page-tab-family);
+  font-size: var(--ws-text-page-tab-size);
+  line-height: var(--ws-text-page-tab-line);
+  font-weight: var(--ws-text-page-tab-weight);
+}
+
+[data-design="v2"] .ws-page-tab:hover {
+  background: transparent;
+}
+
+[data-design="v2"] .ws-page-tab[aria-selected="true"] {
+  background: transparent;
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+[data-design="v2"] .ws-page-tab:focus-visible {
+  border-radius: var(--ws-radius-sm);
+}
+
+[data-design="v2"] .ws-page-tabs::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block-end: 0;
+  inline-size: var(--ws-tab-w, 0);
+  block-size: var(--ws-tab-indicator);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-ink);
+  transform: translateX(var(--ws-tab-x, 0));
+  pointer-events: none;
+}
+
+[data-design="v2"] .ws-page-tabs[data-tab-moves]::after {
+  transition:
+    transform var(--ws-duration-tab-slide) var(--ws-easing-standard),
+    inline-size var(--ws-duration-tab-slide) var(--ws-easing-standard);
+}
+
+/* Forced colours drop an author's ground: the underline that marks the selected tab is also a border, which stays. */
+@media (forced-colors: active) {
+  [data-design="v2"] .ws-tabs::after,
+  [data-design="v2"] .ws-page-tabs::after {
+    box-sizing: border-box;
+    border-block-start: var(--ws-tab-indicator) solid;
+  }
+}
+
+/* The label is positioned, so it paints over the disabled ground, as on a card tab. */
+[data-design="v2"] .ws-page-tab__label {
+  position: relative;
+}
+
+[data-design="v2"] .ws-page-tab[aria-disabled="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--ws-space-2);
+  inset-inline: calc(var(--ws-space-1) * -1);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-disabled-bg);
 }
 
 /*
@@ -2133,7 +2269,7 @@ a.ws-goal-line:focus-visible {
   border-radius: var(--ws-radius-pill);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -2228,9 +2364,9 @@ a.ws-goal-line:focus-visible {
 
 .ws-field-label {
   color: var(--ws-ink);
-  font-family: var(--ws-text-label-family);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-family: var(--ws-text-caption-family);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
@@ -2526,8 +2662,8 @@ a.ws-goal-line:focus-visible {
 
 .ws-select-label {
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: 0;
   text-transform: none;
@@ -3314,7 +3450,7 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
 .ws-form-hint {
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
 }
 
@@ -3420,7 +3556,7 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   background: transparent;
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
   font-weight: var(--ws-text-label-weight);
   white-space: nowrap;
@@ -3438,8 +3574,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-stepper-note {
   display: block;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   text-align: start;
 }
 
@@ -3766,8 +3902,8 @@ html {
 .ws-decision-heading {
   margin: 0 0 var(--ws-space-2);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: var(--ws-text-action-weight);
   color: var(--ws-ink);
 }
@@ -4070,7 +4206,7 @@ html {
   min-inline-size: 0;
   overflow: hidden;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4121,8 +4257,8 @@ html {
 
 /* FIN-03@PoC FR 13 (E-2): the smaller line under the main amount — the own-currency amount or «немає курсу». */
 .ws-row-money-sub {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   white-space: nowrap;
 }
 
@@ -4132,8 +4268,8 @@ html {
 }
 
 .ws-row-delta {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
 }
 
@@ -4198,8 +4334,8 @@ html {
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 600;
 }
 
@@ -4222,8 +4358,8 @@ html {
   border-radius: var(--ws-radius-pill);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   white-space: nowrap;
 }
 
@@ -4312,6 +4448,14 @@ the row's link, so that its title is reachable. */
   text-overflow: ellipsis;
   white-space: nowrap;
   text-transform: lowercase;
+}
+
+/* DS-08@ds FR 3 (design v2): `label` is for capitals only, so the lowercase type is `caption`. */
+[data-design="v2"] .ws-tx-type {
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
+  font-weight: var(--ws-text-caption-weight);
+  letter-spacing: var(--ws-text-caption-tracking);
 }
 
 .ws-tx-actions {
@@ -4499,7 +4643,7 @@ the row's link, so that its title is reachable. */
 .ws-tx-when {
   display: flex;
   flex-direction: column;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
 }
 
@@ -5789,7 +5933,7 @@ button.ws-calendar-title:focus-visible,
 .ws-state-code {
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
   font-variant-numeric: tabular-nums;
   user-select: all;
@@ -6081,8 +6225,8 @@ button.ws-calendar-title:focus-visible,
 }
 .ws-usage-sub {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 /* CMP-61@PoC FR 8: the popover of a button — a dialog with no backdrop, under its button. */
@@ -7113,8 +7257,8 @@ button.ws-calendar-title:focus-visible,
 
 .ws-column-picker-title {
   margin: 0 0 var(--ws-space-2);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 600;
   color: var(--ws-ink);
 }
@@ -7521,7 +7665,7 @@ button.ws-calendar-title:focus-visible,
   align-items: center;
   gap: var(--ws-space-1);
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
   font-weight: 500;
 }
@@ -7547,10 +7691,10 @@ button.ws-calendar-title:focus-visible,
 .ws-kpi-value {
   max-inline-size: 100%;
   min-inline-size: 0;
-  font-family: var(--ws-text-amount-l-family);
-  font-size: var(--ws-text-amount-l-size);
-  line-height: var(--ws-text-amount-l-line);
-  font-weight: 600;
+  font-family: var(--ws-text-kpi-value-family);
+  font-size: var(--ws-text-kpi-value-size);
+  line-height: var(--ws-text-kpi-value-line);
+  font-weight: var(--ws-text-kpi-value-weight);
   color: var(--ws-ink);
   font-variant-numeric: tabular-nums;
 }
