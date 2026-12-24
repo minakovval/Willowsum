@@ -21,6 +21,11 @@ export interface Choice {
    * account as wallets («+ додати ще валюту»); codes only, nothing is changed before «Застосувати».
    */
   readonly addCurrencies?: readonly string[];
+  /**
+   * IMP-08@main-flows FR 21: the screen's own default for a row with an offer, saved on leaving; the person did not
+   * answer it. Any choice of the person is a new object without it.
+   */
+  readonly byDefault?: true;
 }
 
 /** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
@@ -402,6 +407,7 @@ export function decisionsOf(
         ...(r.name ? { name: r.name } : {}),
         ...(currency ? { currency } : {}),
         ...(balances.length > 0 ? { balances } : {}),
+        ...(c.byDefault && p.key === null ? { byDefault: true as const } : {}),
       };
     }
     return base;

@@ -1,5 +1,5 @@
 import { balanceCurrency } from "./account-currency.ts";
-import { joinFiles, judgeFiles, type JoinGroup, type JoinReason } from "./account-join.ts";
+import { joinFiles, judgeFiles, overtakenDefaults, type JoinGroup, type JoinReason } from "./account-join.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
 import { reissuedOf } from "./decisions.ts";
@@ -281,7 +281,14 @@ export function accountRows(
   /** IMP-08@main-flows FR 21: each file's form (its columns and header), by batch file id; absent — not known. */
   forms: ReadonlyMap<string, string> = new Map(),
 ): readonly AccountRow[] {
-  const at = new Map(decisions.map((d) => [d.slot, d.decision]));
+  // FR 21: files which only the screen's defaults speak of and which are proven one account now are one undecided row,
+  // so the step saves that row's own default in their place; kept, the defaults would make an account per file.
+  const groups = [...joinFiles(reviews, decisions, forms), ...skippedGroups(reviews, decisions, forms)];
+  const overtaken = overtakenDefaults(decisions, groups);
+  const standing = decisions.filter(
+    ({ decision: d }) => !(d.kind === "file-account" && d.byDefault && overtaken.has(d.fileId)),
+  );
+  const at = new Map(standing.map((d) => [d.slot, d.decision]));
   const rows: AccountRow[] = [];
   for (const f of reviews) {
     const found = f.checks.accounts;
@@ -318,7 +325,7 @@ export function accountRows(
           f.checks.bounds.end &&
           f.checks.bounds.closing !== null &&
           f.checks.currency &&
-          balanceCurrency(f, decisions) !== null
+          balanceCurrency(f, standing) !== null
             ? {
                 amount: f.checks.bounds.closing,
                 currency: f.checks.bounds.currency ?? f.checks.currency,
@@ -399,7 +406,6 @@ export function accountRows(
   const merged: AccountRow[] = [];
   const shared: AccountRow[][] = [];
   const byAccount = new Map<string, number>();
-  const groups = [...joinFiles(reviews, decisions, forms), ...skippedGroups(reviews, decisions, forms)];
   for (const r of joinRows(rows, reviews, at, groups)) {
     const at2 = r.accountId === null ? undefined : byAccount.get(r.accountId);
     if (at2 === undefined) {

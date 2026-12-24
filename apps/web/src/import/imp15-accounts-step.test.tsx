@@ -77,7 +77,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("IMP-15@main-flows: accounts of a file with several, the file naming no currency", () => {
-  it("IMP-08@main-flows FR 7: a sheet per account without a currency column — each «Створити рахунок» is saved in the space's currency and no error shows", async () => {
+  it("IMP-08@main-flows FR 7: a sheet per account without a currency column reads as «unknown» — nothing is saved and «Далі» waits for the person's currency", async () => {
+    const unknown = { currencyBasis: "unknown", multiCurrency: false };
+    const { client, calls } = api(() => [
+      row("a0", "Synthetic Card", 15, unknown),
+      row("a1", "Synthetic Cash", 20, unknown),
+    ]);
+    renderAt(at, client);
+    await screen.findByRole("table");
+    expect(screen.getByRole("button", { name: "Далі: перевірка" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    expect(decisions(calls)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 7: an older answer without `currencyBasis` — each «Створити рахунок» is saved in the space's currency and no error shows", async () => {
     const { client, calls } = api(() => [row("a0", "Synthetic Card", 15), row("a1", "Synthetic Cash", 20)]);
     renderAt(at, client);
     await screen.findByText(/^Буде створено рахунків: 2/);

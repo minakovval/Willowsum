@@ -42,7 +42,7 @@
 - [лише main-flows] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - [лише main-flows] Модуль: import-sessions, file-parsers, import-recipes, transactions
 - [лише accounts] Розширює: FLW-10@main-flows
-- [лише accounts] Залежить від: FIN-01@accounts, IMP-01@main-flows, IMP-04@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@main-flows, IMP-16@main-flows
+- [лише accounts] Залежить від: FIN-01@accounts, IMP-01@engine, IMP-04@main-flows, IMP-06@engine, IMP-07@engine, IMP-08@engine, IMP-14@main-flows, IMP-16@main-flows
 - [лише poc, лише accounts] Дизайн: S-046, S-163, S-170, S-171, S-174
 - [лише poc, лише accounts] Спільні правила: П-10, П-12, П-24, П-25, П-26, NFR-12, SCR-02
 - [лише poc, лише accounts] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
@@ -54,7 +54,7 @@
 - [лише import] Сценарії: UC-IMP-01, UC-IMP-03, UC-IMP-05, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - [лише import] Модуль: import-sessions, file-parsers, import-recipes, transactions, ocr
 - [лише family] Розширює: FLW-10@import
-- [лише family] Залежить від: DAT-04@family, FIN-01@family, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, UX-09@accounts
+- [лише family] Залежить від: DAT-04@family, FIN-01@family, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, UX-09@ds
 - [billing] Розширює: FLW-10@family
 - [billing] Залежить від: AST-01@family, AST-11@family, DAT-04@billing, FIN-01@billing, FIN-05@billing, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, SUB-07@billing, UX-09@billing
 - [family] Дизайн: S-025, S-046, S-162, S-163, S-164, S-165, S-166, S-167, S-168, S-169

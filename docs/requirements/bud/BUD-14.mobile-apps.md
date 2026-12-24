@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-14@billing
-- Залежить від: AST-01@mobile-apps, BUD-01@family, FIN-03@billing, NOT-01@mobile-apps
+- Залежить від: AST-01@mobile-apps, BUD-01@family, FIN-03@billing, NOT-01@mobile-apps, CMP-79@ds
 - Дизайн: S-047, S-069, S-197, S-198, S-285
 - Спільні правила: П-10, П-12, П-14, П-17, NFR-01
 - Сценарії: UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-81, UC-BUD-80
