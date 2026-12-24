@@ -283,6 +283,102 @@ describe("ACC-04@poc AC3, FR 3: the tabs of one browser share the timer; sign-ou
   });
 });
 
+describe("sec2360 mutation killer: a sign-out that overtakes the answer of a refresh (ACC-04@poc FR 3, issue 2355)", () => {
+  it("ACC-04@poc FR 3: sign-out with the token just replaced ends the session, so the late new cookie opens nothing", async () => {
+    const { browser, email } = await signedIn("late-cookie");
+    const old = browser.cookie;
+    t += MINUTE;
+    // The refresh is handled, its answer is still on the way: the sign-out carries the replaced token.
+    const refreshed = await request("POST", "/v1/session/refresh", { cookie: old });
+    expect(setCookies(refreshed)).toHaveLength(1);
+    await browser.send("DELETE", "/v1/session");
+    expect(browser.cookie).toBeUndefined();
+    // The answer arrives after the sign-out: the browser stores its cookie, which must stay dead.
+    browser.take(refreshed);
+    expect(browser.cookie).not.toBe(old);
+    expect((await browser.background()).statusCode).toBe(401);
+    expect((await sessionRows(email))[0]!.end_reason).toBe("signed-out");
+    expectEnded(await browser.act(), "signed-out");
+  });
+});
+
+describe("ACC-04@poc FR 3: a sign-in ends the session this browser already had (issue 2363)", () => {
+  it("ACC-04@poc FR 3: B signs in in A's browser: A's session ends as signed out, A's old cookie opens nothing, B's works", async () => {
+    const { browser, email } = await signedIn("switch-a");
+    const emailB = await confirmedAccount("switch-b");
+    const old = browser.cookie;
+    expect(
+      (await browser.send("POST", "/v1/sessions", { email: emailB, password: PASSWORD })).json(),
+    ).toEqual({
+      status: "signed-in",
+    });
+    expect((await sessionRows(email)).map((r) => r.end_reason)).toEqual(["signed-out"]);
+    expect((await request("GET", "/v1/me/permissions", { cookie: old })).statusCode).toBe(401);
+    expectEnded(await request("GET", "/v1/session", { cookie: old }), "signed-out");
+    expect((await browser.session()).json()).toMatchObject({ email: emailB });
+    expect((await browser.background()).statusCode).toBe(200);
+  });
+
+  it("ACC-04@poc FR 3: a refresh of A answered after B signed in puts back a cookie that opens nothing of A", async () => {
+    const { browser, email } = await signedIn("late-a");
+    const emailB = await confirmedAccount("late-b");
+    const old = browser.cookie;
+    t += MINUTE;
+    // The refresh is handled, its answer is still on the way: the sign-in carries the replaced token.
+    const refreshed = await request("POST", "/v1/session/refresh", { cookie: old });
+    expect(setCookies(refreshed)).toHaveLength(1);
+    await browser.send("POST", "/v1/sessions", { email: emailB, password: PASSWORD });
+    browser.take(refreshed);
+    expect(browser.cookie).not.toBe(old);
+    expect((await browser.background()).statusCode).toBe(401);
+    expectEnded(await browser.act(), "signed-out");
+    expect((await sessionRows(email)).map((r) => r.end_reason)).toEqual(["signed-out"]);
+    expect((await sessionRows(emailB)).map((r) => r.end_reason)).toEqual([null]);
+  });
+
+  it("ACC-04@poc FR 3: a sign-in that does not succeed (wrong password, unconfirmed address) keeps A's session", async () => {
+    const { browser, email } = await signedIn("kept-a");
+    const emailB = await confirmedAccount("kept-b");
+    const unconfirmed = nextEmail("kept-unconfirmed");
+    const registration = await request("POST", "/v1/registrations", {
+      body: {
+        name: "Ірина Сесійна",
+        email: unconfirmed,
+        password: PASSWORD,
+        captchaToken: SYNTHETIC_CAPTCHA_PASS,
+      },
+    });
+    expect(registration.statusCode).toBe(200);
+    await Promise.all(pending.splice(0));
+    const cookie = browser.cookie;
+
+    const wrong = await browser.send("POST", "/v1/sessions", {
+      email: emailB,
+      password: "a wrong synthetic one",
+    });
+    expect(wrong.statusCode).toBe(401);
+    const notYet = await browser.send("POST", "/v1/sessions", { email: unconfirmed, password: PASSWORD });
+    expect(notYet.json()).toMatchObject({ status: "email-not-confirmed" });
+
+    expect(browser.cookie).toBe(cookie);
+    expect((await browser.background()).statusCode).toBe(200);
+    expect((await sessionRows(email)).map((r) => r.end_reason)).toEqual([null]);
+  });
+
+  it("ACC-04@poc FR 3: the same person again: this browser's earlier session ends, another browser's lives", async () => {
+    const { browser, email } = await signedIn("again");
+    const other = new Browser();
+    await other.send("POST", "/v1/sessions", { email, password: PASSWORD });
+    const old = browser.cookie;
+    t += MINUTE;
+    await browser.send("POST", "/v1/sessions", { email, password: PASSWORD });
+    expect((await request("GET", "/v1/me/permissions", { cookie: old })).statusCode).toBe(401);
+    expect((await browser.background()).statusCode).toBe(200);
+    expect((await other.background()).statusCode).toBe(200);
+    expect((await sessionRows(email)).map((r) => r.end_reason)).toEqual(["signed-out", null, null]);
+  });
+});
+
 describe("ACC-04@poc AC5: a session ends 12 h after sign-in even when the user is always active", () => {
   it("refreshes every 10 min keep it until 12 h; the cookie never outlives the end; then «ended: expired»", async () => {
     const { browser, email } = await signedIn("ac5");
