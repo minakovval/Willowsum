@@ -10,7 +10,7 @@ import {
   existingAccountOf,
   reviewUnderChoice,
 } from "./account-currency.ts";
-import { currencyReadings } from "./account-currency-service.ts";
+import { currencyFieldsOf, currencyReadings } from "./account-currency-service.ts";
 import type { AccountRow } from "./account-rows.ts";
 import { fileRows } from "./apply.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
@@ -204,7 +204,39 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
       currency: null,
       currencyBasis: "unknown",
     });
-    expect(currencyReadingOf(sealed(silent, analysis({ amount: "Сума" })), "own", null, null)).toBeNull();
+    // No currency column, header or mark anywhere: still a reading, so the person can say it.
+    expect(currencyReadingOf(sealed(silent, analysis({ amount: "Сума" })), "own", null, null)).toEqual({
+      currency: null,
+      multiCurrency: false,
+      currencyBasis: "unknown",
+      currencyBasisColumn: null,
+    });
+  });
+});
+
+describe("IMP-08@main-flows FR 7: the reading fields of a row of «Рахунки»", () => {
+  const unknown = {
+    currency: null,
+    multiCurrency: false,
+    currencyBasis: "unknown",
+    currencyBasisColumn: null,
+  } as const;
+  const fields = (row: Partial<AccountRow>, wallets: Record<string, string[]> = {}) => {
+    const of = { accountId: null, currency: null, ...row } as AccountRow;
+    return currencyFieldsOf(of, new Map([[of, unknown]]), new Map(Object.entries(wallets)));
+  };
+
+  it("IMP-08@main-flows AC45: nothing names a currency — «unknown»; a statement header names it — «header»", () => {
+    expect(fields({})).toEqual(unknown);
+    expect(fields({ currency: "UAH" })).toEqual({ ...unknown, currency: "UAH", currencyBasis: "header" });
+  });
+
+  it("IMP-08@main-flows AC49: the existing account's currency wins over a file that names none", () => {
+    expect(fields({ accountId: "AB" }, { ab: ["EUR"] })).toEqual({
+      ...unknown,
+      currency: "EUR",
+      currencyBasis: "account",
+    });
   });
 });
 

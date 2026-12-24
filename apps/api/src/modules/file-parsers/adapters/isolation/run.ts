@@ -38,9 +38,9 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * a row's own amount and fee cells are kept with the row (IMP-08@main-flows FR 7). "13": Indian digit grouping reads; a
  * side of a debit and credit pair that did not read is no zero (#2287); «Debit Amount» beside «Credit Amount» is such a
  * pair (#2283). "14": a row read from the operation's amount is marked so, and its amount is asked about by that cell
- * (#2391).
+ * (#2391). "15": the transfer mark of a history file is read past row 1000 and among many values (#2296).
  */
-export const PARSE_ENGINE_VERSION = "14";
+export const PARSE_ENGINE_VERSION = "15";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's

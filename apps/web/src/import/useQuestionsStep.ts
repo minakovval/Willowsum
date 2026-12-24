@@ -18,7 +18,6 @@ import {
   loadReview,
   loadReviewRows,
   type DecisionInput,
-  type FileRow,
   type ReviewRow,
 } from "./reviewApi.ts";
 import { ownSkipped, reviewFiles, type ReviewFile } from "./reviewModel.ts";
@@ -55,29 +54,8 @@ function decidedKeys(decisions: readonly DecisionInput[], fileId: string): Reado
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** The pages of the file's rows read to find one row's values: the first error row is near the start in practice. */
+/** The pages of the file's rows read to find the date question's example row. */
 const VALUE_PAGES = 30;
-
-/** The values of one file row (date, text), read in order, or `null` when it is not among the first pages. */
-async function valuesOf(
-  api: ReturnType<typeof useAuthApi>,
-  batchId: string,
-  fileId: string,
-  row: number,
-): Promise<FileRow | null> {
-  let cursor: string | null = null;
-  for (let page = 0; page < VALUE_PAGES; page++) {
-    const o: Awaited<ReturnType<typeof loadFileRows>> = await bounded(
-      loadFileRows(api, batchId, fileId, cursor),
-    );
-    if (!o.ok) return null;
-    const hit = o.data.items.find((r) => r.row === row);
-    if (hit) return hit;
-    if (!o.data.nextCursor || (o.data.items.at(-1)?.row ?? 0) > row) return null;
-    cursor = o.data.nextCursor;
-  }
-  return null;
-}
 
 /** The first row of the file whose date reads as the example does (the API names no row for the order question). */
 async function rowWithDate(
@@ -208,11 +186,10 @@ export function useQuestionsStep(batchId: string) {
         );
         const entries = await Promise.all(
           listed.map(async (f): Promise<readonly [string, FileData] | Failed> => {
-            const [review, dups, clarifying, errors, signs] = await Promise.all([
+            const [review, dups, clarifying, signs] = await Promise.all([
               bounded(loadReview(api, batchId, f.fileId)),
               bounded(loadDuplicates(api, batchId, f.fileId)),
               bounded(loadReviewRows(api, batchId, f.fileId, "needs-clarification", null)),
-              bounded(loadReviewRows(api, batchId, f.fileId, "error", null)),
               bounded(loadReviewRows(api, batchId, f.fileId, "sign-unconfirmed", null)),
             ]);
             if (!review.ok) return review;
@@ -221,31 +198,28 @@ export function useQuestionsStep(batchId: string) {
               return ex ? rowWithDate(api, batchId, fileId, ex[ex.system]) : null;
             };
             if (!dups.ok) return dups;
-            // Only an unbound file needs all its error rows: the count without those the apply writes.
-            const decided = unbound.get(f.fileId);
-            const all = decided ? await errorRows(api, batchId, f.fileId, decided) : null;
-            if (all && !isRows(all)) return all;
-            const errorItems = all ?? (errors.ok ? errors.data.items : null);
+            // Every error row of the file: the question names their reasons and lists them.
+            const errorItems = await errorRows(api, batchId, f.fileId, unbound.get(f.fileId));
+            if (!isRows(errorItems)) return errorItems;
             const { counts } = review.data;
-            const shown = all
-              ? { ...review.data, counts: { ...counts, states: { ...counts.states, error: all.length } } }
-              : review.data;
+            const shown = {
+              ...review.data,
+              counts: { ...counts, states: { ...counts.states, error: errorItems.length } },
+            };
             // After the rows are skipped no error is left: the first skipped row stands for the answered question.
             const skipped =
-              errorItems?.length === 0
+              errorItems.length === 0
                 ? await bounded(loadReviewRows(api, batchId, f.fileId, "excluded", null))
                 : null;
-            const first = errorItems?.[0] ?? (skipped?.ok ? skipped.data.items[0] : undefined);
-            const firstError = first
-              ? { row: first.row, values: await valuesOf(api, batchId, f.fileId, first.row) }
-              : null;
+            const first = errorItems[0] ?? (skipped?.ok ? skipped.data.items[0] : undefined);
             return [
               f.fileId,
               {
                 review: shown,
                 duplicates: dups.data.items,
                 clarifying: clarifying.ok ? clarifying.data.items : [],
-                firstError,
+                firstError: first ? { row: first.row } : null,
+                errorRows: errorItems,
                 dateRow: await dateRow(f.fileId, review.data),
                 firstSign: signs.ok ? (signs.data.items[0]?.row ?? null) : null,
                 decisions: d.data,

@@ -18,6 +18,7 @@ import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
 import { JoinedNote, JoinedSummary, OfferNote } from "./AccountJoin.tsx";
+import { AccountProposal } from "./AccountProposal.tsx";
 import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
   complete,
@@ -28,7 +29,9 @@ import {
   lackingCount,
   missingCurrencies,
   pluralForm,
+  proposalLine,
   rowId,
+  stemOf,
   targetsOf,
   type Action,
   type Shown,
@@ -244,6 +247,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     ]
       .filter(Boolean)
       .join(" · ");
+    // The file of a row of one file, where the account's name does not already say it.
+    const fileName = r.parts.length === 1 ? step.files.get(r.parts[0]!.fileId)?.name : undefined;
+    const file = fileName && name !== fileName && name !== stemOf(fileName) ? fileName : "";
+    const offeredAccount = proposalLine(r, choice, existing);
     const period = s.period
       ? `${formatDate(locale, s.period.from)} – ${formatDate(locale, s.period.to)}`
       : "";
@@ -255,7 +262,12 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           <span className="imp-acc-name">
             <strong>{name}</strong>
             {joined ? <JoinedSummary shown={s} /> : null}
-            {sourceLine && !joined ? <span className="imp-note">{sourceLine}</span> : null}
+            {sourceLine && !joined ? (
+              <span className="imp-note">
+                {sourceLine}
+                {file ? <span className="imp-acc-ground"> · {file}</span> : null}
+              </span>
+            ) : null}
             {currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null}
             {joined ? (
               <JoinedNote
@@ -347,6 +359,19 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 placeholder={t("importAccounts.existing.placeholder")}
                 options={accountOptions}
                 onChange={(v) => step.choose(id, { action: "existing", accountId: v })}
+              />
+            ) : null}
+            {offeredAccount ? (
+              <AccountProposal
+                rowName={name}
+                accountName={offeredAccount.account.name}
+                reasons={offeredAccount.proposal.reasons}
+                state={offeredAccount.state}
+                focusId={`proposal-${id}`}
+                onChoose={() => {
+                  step.choose(id, { action: "existing", accountId: offeredAccount.account.id });
+                  setFocus({ target: `proposal-${id}` });
+                }}
               />
             ) : null}
             {choice.action === "merge" ? (
