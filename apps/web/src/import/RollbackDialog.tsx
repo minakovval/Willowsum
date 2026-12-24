@@ -237,7 +237,11 @@ function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManu
         </h3>
         <ul>
           {keepManual && counts.changed > 0 ? (
-            <li>{t("importDone.dialog.keep.changed", { count: num(counts.changed) })}</li>
+            <li>
+              {t("importDone.dialog.keep.changed", { count: num(counts.changed) })}
+              <br />
+              <span className="ws-muted">{t("importDone.dialog.keep.changed.reason")}</span>
+            </li>
           ) : null}
           {removal && removal.accounts.keep.length > 0 ? (
             <li>

@@ -457,7 +457,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     expect(plain(vanishBlock.textContent)).toContain("Категорій, створених імпортом і ніде не вжитих: 1");
     expect(plain(vanishBlock.textContent)).toContain("Груп категорій, що стануть порожніми: 1");
     const keepBlock = within(dialog).getByRole("heading", { name: "Що лишиться" }).closest("section")!;
-    expect(plain(keepBlock.textContent)).toContain("Транзакцій, змінених після імпорту: 2");
+    expect(plain(keepBlock.textContent)).toContain("Лишаться змінені вами: 2");
     expect(plain(keepBlock.textContent)).toContain(
       "Вжитих рахунків: 1 (є змінені вручну транзакції; на неї вказує правило)",
     );
@@ -689,7 +689,7 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
       },
     });
 
-  it("BUD-21@main-flows FR 8, AC10, IMP-08@main-flows AC14: the first item is «Правила з історії» with the number of rules the learning gave; «Навчити з історії» opens the page of rules with this import as the way back", async () => {
+  it("BUD-21@main-flows FR 8, AC10, IMP-08@main-flows AC14: the first item is «Правила з історії» with the number of rules the learning gave; «Переглянути й прийняти» opens the page of rules with this import as the way back and says the rules are suggestions", async () => {
     const { client } = api({ [DERIVATIONS]: derivations(50) });
     renderAt(at, client);
     await shown();
@@ -698,8 +698,9 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
     expect(rows[0]!.contains(item)).toBe(true);
     expect(plain(rows[0]!.textContent)).toContain("50 правил");
     expect(screen.queryByText(/Наступний крок/)).toBeNull();
+    expect(plain(rows[0]!.textContent)).toContain("Це пропозиції. Вони не діють, доки ви їх не приймете.");
     fireEvent.click(
-      within(list()).getByRole("button", { name: "Навчити з історії: Правила з вашої історії: 50" }),
+      within(list()).getByRole("button", { name: "Переглянути й прийняти: Правила з вашої історії: 50" }),
     );
     await waitFor(() =>
       expect(window.location.hash).toBe(`#/money/transactions/rules/suggestions?from=${BATCH}`),
@@ -796,7 +797,7 @@ const HISTORY = (errorRows: number[]) => ({
 });
 
 describe("IMP-14@main-flows AC1 — «Рядки, які не імпортовано» in «Лишилось вирішити»", () => {
-  it("IMP-14@main-flows AC1: 12 rows without an amount give the item «Рядки, які не імпортовано · 12» whose «Завантажити» opens the error file", async () => {
+  it("IMP-14@main-flows AC1, FR 2: 12 skipped rows give the done item «Рядки, які не імпортовано · 12» with the reason; «Завантажити файл» opens the error file, also when nothing else is left: the list is finished and «Далі» is gone", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const { client, calls } = api(
       {
@@ -812,20 +813,31 @@ describe("IMP-14@main-flows AC1 — «Рядки, які не імпортова
     renderAt(at, client);
     await shown();
     const item = await within(list()).findByText("Рядки, які не імпортовано · 12");
-    expect(plain(item.closest("li")!.textContent)).toContain("12 рядків");
-    // The button «Далі» names the first open item once: «… · 12», not «… · 12 · 12».
-    expect(await screen.findByRole("button", { name: "Далі: рядки, які не імпортовано · 12" })).toBeTruthy();
+    const row = item.closest("li")!;
+    expect(row.getAttribute("data-state")).toBe("done");
+    expect(plain(row.textContent)).toContain(
+      "Ви пропустили їх на кроці «Перевірка», тому їх немає в обліку.",
+    );
+    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 0\s+з\s+1$/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Далі:/ })).toBeNull();
     fireEvent.click(
-      within(list()).getByRole("button", { name: "Завантажити: Рядки, які не імпортовано · 12" }),
+      within(list()).getByRole("button", { name: "Завантажити файл: Рядки, які не імпортовано · 12" }),
     );
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     expect(String(opened.mock.calls[0]![0])).toMatch(/\/v1\/import\/error-files\/ef-12\?locale=uk$/);
     expect(calls.filter((c) => c.path.endsWith("/errors/link"))).toHaveLength(1);
     expect(window.location.hash).toBe(at);
+    // Downloading changes nothing: the only write beside the apply is the signed link.
+    expect(
+      calls.filter(
+        (c) => c.method !== "GET" && !c.path.endsWith("/apply") && !c.path.endsWith("/errors/link"),
+      ),
+    ).toEqual([]);
+    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 0\s+з\s+1$/ })).toBeTruthy();
     opened.mockRestore();
   });
 
-  it("IMP-08@main-flows FR 14, IMP-14@main-flows AC1: «Рядки, які не імпортовано» is the last item, after «Без категорії»", async () => {
+  it("IMP-08@main-flows FR 14, IMP-14@main-flows AC1: «Рядки, які не імпортовано» is done, so it stays on top and is not counted among those left", async () => {
     const { client } = api({ "GET /v1/import/history": () => HISTORY([12]) });
     renderAt(at, client);
     await shown();
@@ -833,8 +845,67 @@ describe("IMP-14@main-flows AC1 — «Рядки, які не імпортова
     const rows = within(list())
       .getAllByRole("listitem")
       .map((li) => plain(li.textContent));
-    expect(rows.at(-2)).toContain("Без категорії: 9");
-    expect(rows.at(-1)).toContain("Рядки, які не імпортовано · 12");
+    expect(rows[0]).toContain("Рядки, які не імпортовано · 12");
+    expect(rows.at(-1)).toContain("Без категорії: 9");
+    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 3\s+з\s+4$/ })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: only skipped rows left — «Транзакції» carry no banner, and «Готово» opened again by its address leaves for them", async () => {
+    const only = {
+      "GET /v1/import/history": () => HISTORY([12]),
+      "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    };
+    const nothing = followUp({ transferProposals: { count: 0, more: false }, uncategorized: 0 });
+    const banner = api(
+      { ...only, "GET /v1/import/batches": () => ({ status: 200, body: { items: [batch()] } }) },
+      nothing,
+    );
+    const view = render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={banner.client}>
+          <RemainingBanner />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(banner.calls.some((c) => c.path === "/v1/import/history")).toBe(true));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText("Лишилось вирішити після імпорту")).toBeNull();
+    view.unmount();
+    const replace = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, hash: original.hash, replace },
+    });
+    try {
+      const again = api(
+        {
+          ...only,
+          [`POST /v1/import/batches/${BATCH}/apply`]: () => ({
+            status: 200,
+            body: {
+              batch: batch(),
+              result: resultOf(nothing).result,
+              appliedAt: "2026-11-02T11:00:00Z",
+              first: false,
+            },
+          }),
+        },
+        nothing,
+      );
+      render(
+        <I18nProvider>
+          <AuthApiProvider value={again.client}>
+            <HideAmountsProvider initialHidden={false}>
+              <ResultStep batchId={BATCH} />
+            </HideAmountsProvider>
+          </AuthApiProvider>
+        </I18nProvider>,
+      );
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("#/money/transactions"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
   });
 
   it("IMP-14@main-flows AC1: the error rows of all files of the batch are added up in one item", async () => {
@@ -858,5 +929,87 @@ describe("IMP-14@main-flows AC1 — «Рядки, які не імпортова
     await shown();
     await within(list()).findByText("Сумнівні злиття з випискою");
     expect(within(list()).queryByText(/Рядки, які не імпортовано/)).toBeNull();
+  });
+});
+
+describe("IMP-08@main-flows FR 14 — what each open item asks", () => {
+  it("IMP-08@main-flows FR 14: every open item says in one sentence what to do and what happens while it is left", async () => {
+    renderAt(at, api().client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    const rows = within(list())
+      .getAllByRole("listitem")
+      .map((li) => plain(li.textContent));
+    expect(rows[0]).toContain("доки цього не зроблено, обидві операції рахуються як дохід і витрата");
+    expect(rows[1]).toContain("обидві операції лишаються в обліку і сума може порахуватися двічі");
+    expect(rows[2]).toContain("доти в бюджеті й звітах вони стоятимуть як «Без категорії»");
+  });
+});
+
+describe("IMP-03@main-flows FR 4, IMP-03@poc FR 17 — the number of suggested pairs", () => {
+  const tile = () =>
+    within(screen.getByRole("list", { name: "Що зробив цей імпорт" }))
+      .getByText("Пар на підтвердження")
+      .closest(".ws-kpi") as HTMLElement;
+
+  it.each([
+    [0, 0, "0"],
+    [0, 2, "0Система поєднала: 2"],
+    [5, 0, "3"],
+  ])(
+    "IMP-03@poc FR 17: %i proposals and %i joined — the tile shows a number, never «—»",
+    async (count, joined, figure) => {
+      renderAt(
+        at,
+        api(
+          count === 0
+            ? { "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }) }
+            : {},
+          followUp({ transferProposals: { count, more: false }, joinedPairs: joined }),
+        ).client,
+      );
+      await shown();
+      await waitFor(() => expect(plain(tile().querySelector(".ws-kpi-figure")!.textContent)).toBe(figure));
+      expect(tile().textContent).not.toMatch(/[—–]/);
+      expect(!!tile().closest("a")).toBe(count > 0);
+    },
+  );
+
+  it("IMP-03@poc FR 17: more proposals than the server counted — «понад N» in the tile, the list and «Далі»", async () => {
+    renderAt(at, api({}, followUp({ transferProposals: { count: 102, more: true }, joinedPairs: 0 })).client);
+    await shown();
+    await within(list()).findByText("Перекази на підтвердження");
+    expect(plain(tile().querySelector(".ws-kpi-figure")!.textContent)).toBe("понад 100");
+    const item = within(list()).getByText("Перекази на підтвердження").closest("li")!;
+    expect(plain(item.textContent)).toContain("понад 100");
+    expect(
+      await screen.findByRole("button", { name: "Далі: перекази на підтвердження · понад 100" }),
+    ).toBeTruthy();
+  });
+});
+
+describe("IMP-16@main-flows FR 6 — transactions changed by hand in the cancel dialog", () => {
+  const open = async (changed: number) => {
+    renderAt(
+      at,
+      api({ [`GET /v1/import/batches/${BATCH}/rollback`]: () => rollbackReply({ changed }) }).client,
+    );
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("heading", { name: "Що лишиться" });
+    return dialog;
+  };
+
+  it("IMP-16@main-flows FR 6: «Лишаться змінені вами: 2» says why the number that disappears is smaller", async () => {
+    const dialog = await open(2);
+    expect(plain(dialog.textContent)).toContain(
+      "Лишаться змінені вами: 2Ви змінили їх після імпорту, тому скасування їх не видаляє.",
+    );
+  });
+
+  it("IMP-16@main-flows FR 6: nothing changed by hand — no such row and no reason", async () => {
+    const dialog = await open(0);
+    expect(dialog.textContent).not.toMatch(/Лишаться змінені вами|скасування їх не видаляє/);
   });
 });

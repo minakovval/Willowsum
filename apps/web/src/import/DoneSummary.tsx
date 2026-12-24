@@ -1,10 +1,17 @@
 import { useMemo } from "react";
-import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatMoney, formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Button, DecisionList, KpiTileRow, Table, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
 import { ACCOUNTS, suggestionsPath, TRANSACTIONS } from "../routing/routes.ts";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { categoryFigures, listedItems, pairFigures, type ItemId } from "./doneModel.ts";
+import {
+  categoryFigures,
+  isOpenable,
+  listedItems,
+  pairFigures,
+  type ItemId,
+  type OpenItemId,
+} from "./doneModel.ts";
 import type { DoneState } from "./useDone.ts";
 import type { ErrorFiles } from "./useErrorFiles.ts";
 import type { BatchResult } from "./resultApi.ts";
@@ -26,6 +33,14 @@ const ITEM_ACTION = {
   balances: "importDone.item.balances.action",
   uncategorized: "importDone.item.uncategorized.action",
 } as const satisfies Record<ItemId, MessageKey>;
+/** One plain sentence under an open item: what to do, and what happens while it is left. */
+const ITEM_HINT = {
+  history: "importDone.item.history.hint",
+  pairs: "importDone.item.pairs.hint",
+  doubtful: "importDone.item.doubtful.hint",
+  balances: "importDone.item.balances.hint",
+  uncategorized: "importDone.item.uncategorized.hint",
+} as const satisfies Record<OpenItemId, MessageKey>;
 const COUNT_BASE = {
   history: "importDone.rules",
   pairs: "importDone.pairs",
@@ -45,10 +60,10 @@ const KIND = {
 
 /**
  * IMP-08@main-flows FR 14 (G17; canvas «Готово» of the v2 board, Q-073): the row of four toggle tiles (CMP-70) and
- * the list «Лишилось вирішити» (the shared «Список рішень»). Every item leads to its own page — nothing is confirmed here
- * (FR 14, ПВ-24, ПВ-36). The order: pairs to confirm, doubtful merges, accounts without a balance, rows without a
- * category. The first item «Правила з історії» (BUD-21@main-flows FR 8, AC10) is drawn while the import has a finished learning:
- * «Навчити з історії» opens the page of rules with this import as the way back.
+ * the list «Лишилось вирішити» (the shared «Список рішень»). Every open item leads to its own page — nothing is confirmed
+ * here (FR 14, ПВ-24, ПВ-36); «Рядки, які не імпортовано» is shown done and only downloads its file. The order: pairs to confirm, doubtful merges, accounts without a balance, rows without a
+ * category, the rows not imported. The first item «Правила з історії» (BUD-21@main-flows FR 8, AC10) is drawn while the import has a finished learning:
+ * «Переглянути й прийняти» opens the page of rules with this import as the way back.
  */
 export function DoneSummary({
   result,
@@ -124,6 +139,7 @@ export function DoneSummary({
     // IMP-03@PoC FR 17: the server gives the figure only while the system joins pairs itself.
     const joined = data?.followUp.joinedPairs ?? 0;
     const joinedNote = joined > 0 ? t("importDone.tile.pairs.joined", { count: num(joined) }) : null;
+    const pairsValue = pairCountText(t, num(toConfirm), pairs?.more ?? false);
     const pairsName = pairs?.more
       ? t("importDone.tile.pairs.more", { count: num(toConfirm) })
       : `${t("importDone.tile.pairs")}: ${num(toConfirm)}`;
@@ -131,11 +147,12 @@ export function DoneSummary({
       id: "pairs",
       label: t("importDone.tile.pairs"),
       icon: "transactions",
-      value: `${num(toConfirm)}${pairs?.more ? "+" : ""}`,
+      value: pairsValue,
       name: joinedNote ? `${pairsName}, ${joinedNote}` : pairsName,
-      ...(joinedNote ? { note: joinedNote, emptyText: joinedNote } : {}),
+      // Always a number: an empty `note` and no `empty` state, so the tile draws no «—» in its place.
+      note: joinedNote ?? "",
       // FR 14: a tile with 0 is not pressable; this one is a link to the tab «Пари» when there is something to confirm.
-      ...(toConfirm === 0 ? { state: "empty" as const } : { href: hrefFor(`${TRANSACTIONS.path}/pairs`) }),
+      ...(toConfirm === 0 && !pairs?.more ? {} : { href: hrefFor(`${TRANSACTIONS.path}/pairs`) }),
       ...(done.loading && !data ? { state: "loading" as const } : {}),
     });
     return out;
@@ -144,13 +161,22 @@ export function DoneSummary({
 
   const listed = listedItems(counts, done.seen);
   const firstOpen = listed.find((i) => !i.done)?.id;
-  const items: DecisionItem[] = listed.map(({ id, done: isDone }) => ({
-    id,
-    title: t(ITEM_TITLE_KEY[id], { count: num(counts[id]) }),
-    count: isDone ? "" : plural(t, locale, COUNT_BASE[id], counts[id], num(counts[id])),
-    state: isDone ? "done" : id === firstOpen ? "current" : "pending",
-    actionLabel: isDone ? t("importDone.item.change") : t(ITEM_ACTION[id]),
-  }));
+  const items: DecisionItem[] = listed.map(({ id, done: isDone }) => {
+    const asks = isOpenable(id);
+    const n = num(counts[id]);
+    return {
+      id,
+      title: t(ITEM_TITLE_KEY[id], { count: n }),
+      count: isDone
+        ? ""
+        : id === "pairs" && pairs?.more
+          ? pairCountText(t, n, true)
+          : plural(t, locale, COUNT_BASE[id], counts[id], n),
+      description: !asks ? t("importDone.item.errors.why") : isDone ? undefined : t(ITEM_HINT[id]),
+      state: isDone ? "done" : id === firstOpen ? "current" : "pending",
+      actionLabel: isDone && asks ? t("importDone.item.change") : t(ITEM_ACTION[id]),
+    };
+  });
 
   return (
     <>
@@ -160,9 +186,9 @@ export function DoneSummary({
           items={items}
           loading={done.loading && !data}
           onAction={(id) =>
-            id === "errors"
-              ? downloadErrors(errorFiles)
-              : window.location.assign(hrefFor(nextPath(id as ItemId, result.batch.id)))
+            isOpenable(id as ItemId)
+              ? window.location.assign(hrefFor(nextPath(id as OpenItemId, result.batch.id)))
+              : downloadErrors(errorFiles)
           }
         />
         <p className="imp-note">{t("importDone.list.hint")}</p>
@@ -171,19 +197,21 @@ export function DoneSummary({
   );
 }
 
-/** Where an item leads: each to its own page (FR 14); «Без категорії» to the list of transactions with the filter «без категорії» (ПВ-36, BUD-12@main-flows AC1), not «До розбору»; «Рядки, які не імпортовано» is not a page: its action downloads (`downloadErrors`). */
-export const nextPath = (id: ItemId, batchId: string): string =>
+/** «N», or «понад N» when the server has more proposals than it counted. */
+export const pairCountText = (t: Translate, count: string, more: boolean): string =>
+  more ? t("importDone.over", { count }) : count;
+
+/** Where an open item leads: each to its own page (FR 14); «Без категорії» to the list of transactions with the filter «без категорії» (ПВ-36, BUD-12@main-flows AC1), not «До розбору». */
+export const nextPath = (id: OpenItemId, batchId: string): string =>
   id === "history"
     ? suggestionsPath(batchId)
     : id === "pairs"
       ? `${TRANSACTIONS.path}/pairs`
       : id === "doubtful"
         ? `${TRANSACTIONS.path}/review`
-        : id === "errors"
-          ? `${TRANSACTIONS.path}/import`
-          : id === "balances"
-            ? ACCOUNTS.path
-            : filteredTransactionsPath({ uncategorized: true });
+        : id === "balances"
+          ? ACCOUNTS.path
+          : filteredTransactionsPath({ uncategorized: true });
 
 /**
  * IMP-14@main-flows FR 2, IMP-08@main-flows FR 14: «Завантажити» of «Рядки, які не імпортовано» — one file with error

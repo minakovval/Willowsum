@@ -17,8 +17,8 @@ import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
-import { DoneSummary, downloadErrors, ITEM_TITLE_KEY, nextPath } from "./DoneSummary.tsx";
-import { ITEM_ORDER } from "./doneModel.ts";
+import { DoneSummary, ITEM_TITLE_KEY, nextPath, pairCountText } from "./DoneSummary.tsx";
+import { isOpenable, openItems, pairFigures } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
@@ -426,14 +426,15 @@ function Done({
   const files = plural(t, locale, "importResult.files", batch.files.accepted, num(batch.files.accepted));
   const done = useDone(batchId, gone ? null : followUp);
   const errorFiles = useErrorFiles(batchId, locale, !gone);
-  const left = ITEM_ORDER.filter((id) => done.counts[id] > 0);
+  const left = openItems(done.counts);
+  const morePairs = !!done.data && pairFigures(done.data.followUp, done.data.proposals).more;
   // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address.
   const finished =
     already &&
     !gone &&
     !done.loading &&
     done.data !== null &&
-    done.seen.size === 0 &&
+    ![...done.seen].some(isOpenable) &&
     !followUp?.pairingFailed;
   useEffect(() => {
     if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
@@ -522,25 +523,17 @@ function Done({
           {left[0] && !gone ? (
             <Button
               label={t("importDone.next", {
-                // The titles of «Без категорії» and «Рядки, які не імпортовано» carry their own count: the short form avoids «… · 9 · 9».
+                // The title of «Без категорії» carries its own count: the short form avoids «… · 9 · 9».
                 item: t(
                   left[0] === "uncategorized"
                     ? "importDone.item.uncategorized.short"
-                    : left[0] === "errors"
-                      ? "importDone.item.errors.short"
-                      : ITEM_TITLE_KEY[left[0]],
-                  {
-                    count: num(done.counts[left[0]]),
-                  },
+                    : ITEM_TITLE_KEY[left[0]],
+                  { count: num(done.counts[left[0]]) },
                 ).toLocaleLowerCase(locale),
-                count: num(done.counts[left[0]]),
+                count: pairCountText(t, num(done.counts[left[0]]), left[0] === "pairs" && morePairs),
               })}
               variant="primary"
-              onClick={() =>
-                left[0] === "errors"
-                  ? downloadErrors(errorFiles)
-                  : window.location.assign(hrefFor(nextPath(left[0]!, batchId)))
-              }
+              onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, batchId)))}
             />
           ) : null}
         </div>
