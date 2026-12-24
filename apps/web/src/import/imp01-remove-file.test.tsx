@@ -495,10 +495,61 @@ describe("IMP-01@main-flows FR 10, AC5: «Прибрати файл» on the ste
     pick([csv("bad1.csv"), csv("bad2.csv")]);
     await userEvent.click(await screen.findByRole("button", { name: removeName("bad1.csv") }));
     expect(await stateOf("bad1.csv").findByRole("alert")).toBeTruthy();
+    // This press only brings the server's rows: nothing is removed or announced, the focus is on the server's row.
+    screen.getByRole("button", { name: removeName("bad1.csv") }).focus();
     await userEvent.click(screen.getByRole("button", { name: removeName("bad1.csv") }));
+    await waitFor(() => expect(stateOf("bad1.csv").queryByRole("alert")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(removeButton("bad1.csv")));
+    expect(announced()).toBe("");
+    expect(screen.getAllByText("bad1.csv")).toHaveLength(1);
+    expect(of("DELETE", `/v1/import/batches/{b}/files/${F1}`)).toHaveLength(0);
+    await userEvent.click(removeButton("bad1.csv"));
     await waitFor(() => expect(screen.queryByText("bad1.csv")).toBeNull());
     expect(of("DELETE", `/v1/import/batches/{b}/files/${F1}`)).toHaveLength(1);
     expect(screen.getAllByText("bad2.csv")).toHaveLength(1);
+  });
+
+  it("IMP-01@main-flows FR 10: a file the server's rows name otherwise is not announced «прибрано» by the press that reads them", async () => {
+    let reads = 0;
+    const { client, of } = api({
+      "POST /v1/import/batches/{b}/files": rejection422("UNSUPPORTED_FORMAT"),
+      "GET /v1/import/batches/{b}": () =>
+        ++reads < 2
+          ? problem(500, "INTERNAL")
+          : { status: 200, body: { ...batch("failed", 0, 1), fileList: [refusedRow(F1, "inner.csv")] } },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("outer.csv")]);
+    await userEvent.click(await screen.findByRole("button", { name: removeName("outer.csv") }));
+    expect(await screen.findByText("inner.csv")).toBeTruthy();
+    expect(screen.getByText("outer.csv")).toBeTruthy();
+    expect(announced()).toBe("");
+    expect(of("DELETE", `/v1/import/batches/{b}/files/${F1}`)).toHaveLength(0);
+    // The next press takes the row the server does not hold off the screen.
+    await userEvent.click(removeButton("outer.csv"));
+    await waitFor(() => expect(screen.queryByText("outer.csv")).toBeNull());
+    expect(announced()).toBe("Файл outer.csv прибрано");
+    expect(screen.getByText("inner.csv")).toBeTruthy();
+  });
+
+  it("IMP-01@main-flows FR 10: an upload's file without a row of its name stays on the screen, however many rows the others made", async () => {
+    const { client } = api({
+      "POST /v1/import/batches/{b}/files": rejection422("UNSUPPORTED_FORMAT"),
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: {
+          ...batch("failed", 0, 2),
+          fileList: [refusedRow(F1, "one.csv"), refusedRow(F2, "two.csv")],
+        },
+      },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("pack.zip"), csv("late.csv")]);
+    expect(await screen.findByText("one.csv")).toBeTruthy();
+    expect(screen.getByText("late.csv")).toBeTruthy();
+    expect(screen.getByText("pack.zip")).toBeTruthy();
   });
 
   it("IMP-01@main-flows FR 10: a file already gone, the batch not read — the row stays with an alert", async () => {

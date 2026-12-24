@@ -56,7 +56,7 @@ export function CancelDraft({
         if (b.ok) how = b.data.state === "applied" ? "applied" : "missing";
         else if (b.kind !== "problem" || b.problem.code !== "NOT_FOUND") how = null;
       }
-      if (how === null && code !== "BATCH_STATE_CONFLICT") unclear.current = true;
+      if (how === null && code !== "BATCH_STATE_CONFLICT" && code !== "NOT_FOUND") unclear.current = true;
     }
     sending.current = false;
     setBusy(false);
