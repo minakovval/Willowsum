@@ -133,11 +133,13 @@ export class ApplyNotReady extends Error {
 
 export const ROW_ISSUES = ["unreadable", "currency", "too-precise", "fee", "account", "text"] as const;
 export type RowIssue = (typeof ROW_ISSUES)[number];
+/** What a row of the issue «unreadable» misses. */
+export const ROW_UNREAD = ["no-date", "no-amount", "no-date-amount"] as const;
 /**
  * What more an issue says (#703 round 1), a field of its own beside the closed `issue` codes: `fee-basis` — «fee», the
  * statement's balances do not tell whether the amount includes the fee (the fee itself reads).
  */
-export const ROW_ISSUE_DETAILS = ["fee-basis", "no-date", "no-amount", "no-date-amount"] as const;
+export const ROW_ISSUE_DETAILS = ["fee-basis", ...ROW_UNREAD] as const;
 export type RowIssueDetail = (typeof ROW_ISSUE_DETAILS)[number];
 
 /** At most this many rows are named in a refusal. */

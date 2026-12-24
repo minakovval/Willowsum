@@ -23,7 +23,7 @@ import {
   tableComparisonOf,
   ROW_ACTIONS,
   ROW_ISSUES,
-  ROW_ISSUE_DETAILS,
+  ROW_UNREAD,
   type DuplicatePreview,
   type ReviewRow,
 } from "../../application/index.ts";
@@ -92,7 +92,9 @@ const reviewRowSchema = z.object({
   /** «помилка»: why the apply cannot write the row as it is (the apply's `IMPORT_ROWS_REFUSED` issue). */
   issue: z.enum(ROW_ISSUES).nullable().meta(extensible),
   /** #703: what more the issue says — `fee-basis`: the balances do not tell whether the amount includes the fee. */
-  issueDetail: z.enum(ROW_ISSUE_DETAILS).nullable().meta(extensible),
+  issueDetail: z.enum(["fee-basis"]).meta(extensible).nullable(),
+  /** What an «unreadable» row misses. Its own field: `issueDetail` was published without the extensible mark. */
+  unread: z.enum(ROW_UNREAD).meta(extensible).nullable(),
   /** FR 10, AC10: «В обробці» / «Невдала»; null until the parser reads the bank's status (IMP-01 FR 16). */
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@import FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
@@ -122,7 +124,8 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
         }
       : null,
     issue: r.issue,
-    issueDetail: r.issueDetail,
+    issueDetail: r.issueDetail === "fee-basis" ? r.issueDetail : null,
+    unread: r.issueDetail === "fee-basis" ? null : r.issueDetail,
     bankStatus: r.bankStatus,
     flags: [...r.flags],
     accountPending: r.accountPending,

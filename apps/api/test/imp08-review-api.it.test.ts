@@ -556,7 +556,7 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
   const issuesOf = async (space: Space, b: { batchId: string; fileId: string }) =>
     (await rows(space, b, "?filter=error&limit=100")).map((r) => [
       r.issue,
-      (r as Row & { issueDetail: string | null }).issueDetail,
+      (r as Row & { unread: string | null }).unread,
     ]);
 
   it("IMP-01@poc FR 11: the summary counts the rows, their sums by currency and the amounts not read; the refusal names 20 of the true total and what each row misses", async () => {

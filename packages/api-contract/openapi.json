@@ -58231,17 +58231,30 @@
                               {
                                 "type": "string",
                                 "enum": [
-                                  "fee-basis",
-                                  "no-date",
-                                  "no-amount",
-                                  "no-date-amount"
-                                ]
+                                  "fee-basis"
+                                ],
+                                "x-extensible-enum": true
                               },
                               {
                                 "type": "null"
                               }
-                            ],
-                            "x-extensible-enum": true
+                            ]
+                          },
+                          "unread": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "no-date",
+                                  "no-amount",
+                                  "no-date-amount"
+                                ],
+                                "x-extensible-enum": true
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "bankStatus": {
                             "anyOf": [
@@ -58296,6 +58309,7 @@
                           "reading",
                           "issue",
                           "issueDetail",
+                          "unread",
                           "bankStatus",
                           "flags",
                           "accountPending",

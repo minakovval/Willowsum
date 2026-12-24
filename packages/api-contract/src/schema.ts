@@ -25731,7 +25731,7 @@ export interface operations {
                             fileRow: number | null;
                             flags: string[];
                             issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
-                            issueDetail: ("fee-basis" | "no-date" | "no-amount" | "no-date-amount") | null;
+                            issueDetail: "fee-basis" | null;
                             reading: {
                                 cell: string;
                                 chosen: string | null;
@@ -25760,6 +25760,7 @@ export interface operations {
                             signUnconfirmed: boolean;
                             /** @enum {string} */
                             state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
+                            unread: ("no-date" | "no-amount" | "no-date-amount") | null;
                         }[];
                         /** @description Cursor of the next page; null on the last page. */
                         nextCursor: string | null;
