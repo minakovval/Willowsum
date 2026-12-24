@@ -21926,6 +21926,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        /** @description While `applying`: rows handled of the rows being written (IMP-08 FR 13), else null. «Handled», not «saved»: nothing is in the books until the apply ends, and a refused apply writes nothing. Null also before the first save */
+                        applyProgress?: {
+                            done: number;
+                            rows: number;
+                        } | null;
                         cancelAllowed?: boolean;
                         createdAt: string;
                         fileList: {

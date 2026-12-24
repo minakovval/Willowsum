@@ -175,7 +175,16 @@ export const batchSchema = z.object({
   files: z.object({ accepted: z.number().int(), rejected: z.number().int() }),
 });
 
-const batchDetailSchema = batchSchema.extend({ fileList: z.array(fileSchema) });
+const batchDetailSchema = batchSchema.extend({
+  fileList: z.array(fileSchema),
+  applyProgress: z
+    .object({ done: z.number().int(), rows: z.number().int() })
+    .nullable()
+    .optional()
+    .describe(
+      "While `applying`: rows handled of the rows being written (IMP-08 FR 13), else null. «Handled», not «saved»: nothing is in the books until the apply ends, and a refused apply writes nothing. Null also before the first save",
+    ),
+});
 
 function presentFile(f: BatchFile): z.input<typeof fileSchema> {
   return {
@@ -436,7 +445,12 @@ export const getImportBatchRoute = defineRoute({
     owner(ctx);
     importSessionsServices(ctx);
     const { batch, files } = await guarded(() => routeTx(ctx)((tx) => viewBatch(tx, params.batchId)));
-    return { ...presentBatch(batch, files, ctx.principal), fileList: files.map(presentFile) };
+    const application = batch.applying ? await inSpace(ctx, (q) => applyTx(q).application(batch.id)) : null;
+    return {
+      ...presentBatch(batch, files, ctx.principal),
+      fileList: files.map(presentFile),
+      applyProgress: (application?.inProgress && application.result.progress) || null,
+    };
   },
 });
 
@@ -2087,6 +2101,11 @@ export const applyImportBatchRoute = defineRoute({
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           settle: (input) => apply.transactions.settle(householdId, input),
+          progressFailed: (error) =>
+            logEvent("import_sessions.apply_progress_deferred", "warn", {
+              "ws.module": MODULE,
+              "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+            }),
           ...(apply.accounts
             ? {
                 createAccount: ({ accountId, ...rest }) =>
