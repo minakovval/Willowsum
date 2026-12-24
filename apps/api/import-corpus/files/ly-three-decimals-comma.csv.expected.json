@@ -88,5 +88,15 @@
       "currency": "LYD",
       "description": "نقاط بيع مقهى النموذج"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

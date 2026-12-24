@@ -90,5 +90,15 @@
       "currency": "EUR",
       "description": "LOHN/GEHALT Beispiel GmbH"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": null,
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }
