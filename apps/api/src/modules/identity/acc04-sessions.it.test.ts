@@ -576,3 +576,59 @@ describe("ACC-04@poc AC1, EC2: the reason survives the daily task until the brow
     expect(await sessionRows(email)).toEqual([]);
   });
 });
+
+describe("sec2442: a sign-in and the browser's previous session (ACC-04@poc FR 3, issue 2363)", () => {
+  it("ACC-04@poc FR 3: when the previous session cannot be ended, the sign-in gives no cookie and leaves no live session", async () => {
+    const { browser, email } = await signedIn("sec2442-stuck-a");
+    const emailB = await confirmedAccount("sec2442-stuck-b");
+    const cookie = browser.cookie;
+    await db.owner.query(
+      `CREATE FUNCTION identity.sec2442_stuck() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN RAISE EXCEPTION 'synthetic failure'; END $$`,
+    );
+    try {
+      const { rows } = await db.owner.query<{ id: string }>(
+        `SELECT s.id FROM identity.sessions s JOIN identity.accounts a ON a.id = s.account_id
+          WHERE a.email_normalized = $1`,
+        [email],
+      );
+      await db.owner.query(
+        `CREATE TRIGGER sec2442_stuck BEFORE UPDATE ON identity.sessions FOR EACH ROW
+         WHEN (OLD.id = '${rows[0]!.id}'::uuid) EXECUTE FUNCTION identity.sec2442_stuck()`,
+      );
+      const res = await browser.send("POST", "/v1/sessions", { email: emailB, password: PASSWORD });
+      expect(res.statusCode).toBe(500);
+      expect(setCookies(res)).toEqual([]);
+    } finally {
+      await db.owner.query(`DROP FUNCTION identity.sec2442_stuck() CASCADE`);
+    }
+    expect(browser.cookie).toBe(cookie);
+    expect((await sessionRows(emailB)).map((r) => r.end_reason)).toEqual(["signed-out"]);
+    expect((await sessionRows(email)).map((r) => r.end_reason)).toEqual([null]);
+  });
+
+  it("ACC-04@poc FR 3: a refresh handled at the same time as the sign-in never leaves the previous session alive", async () => {
+    for (let round = 0; round < 8; round++) {
+      const { browser, email } = await signedIn(`sec2442-race-a${round}`);
+      const emailB = await confirmedAccount(`sec2442-race-b${round}`);
+      const cookie = browser.cookie;
+      t += MINUTE;
+      const signIn = request("POST", "/v1/sessions", { body: { email: emailB, password: PASSWORD }, cookie });
+      const refreshes: Promise<Res>[] = [];
+      let done = false;
+      void signIn.then(() => (done = true));
+      while (!done) {
+        refreshes.push(request("POST", "/v1/session/refresh", { cookie }));
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect((await signIn).json()).toEqual({ status: "signed-in" });
+      for (const res of await Promise.all(refreshes))
+        for (const c of setCookies(res)) {
+          if (/Max-Age=0\b/.test(c)) continue;
+          const late = await request("GET", "/v1/me/permissions", { cookie: c.split(";")[0]! });
+          expect(late.statusCode).toBe(401);
+        }
+      expect((await sessionRows(email)).map((r) => r.end_reason)).toEqual(["signed-out"]);
+    }
+  });
+});
