@@ -97,7 +97,7 @@ const GROUPS = [
   },
 ];
 
-function show(data: DetailData, over: Record<string, Reply> = {}) {
+function show(data: DetailData, over: Parameters<typeof fakeApi>[0] = {}) {
   const fake = fakeApi({
     [`PUT /v1/transactions/${TX}/category`]: {
       status: 200,
@@ -276,5 +276,176 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
     fireEvent.click(remember(dialog));
     expect(box(dialog).disabled).toBe(true);
     expect(box(dialog).labels![0]!.textContent).toMatch(/…/);
+  });
+});
+
+const REPEAT = "00000000-0000-4000-8000-0000000000c9";
+type Row = { id: string; date: string; categoryId: string | null; text?: string };
+const item = (r: Row) => ({
+  transactionId: r.id,
+  accountId: "00000000-0000-4000-8000-000000000001",
+  date: r.date,
+  amount: { amount: "-18.50", currency: "PLN" },
+  counterparty: "Сільпо",
+  bankDescription: r.text ?? null,
+  categoryId: r.categoryId,
+});
+const found = (categories: [string | null, number][], rows: Row[] = []): Reply => {
+  const n = categories.reduce((sum, [, count]) => sum + count, 0);
+  return {
+    status: 200,
+    body: {
+      count: n + 1,
+      applicable: n + 1,
+      applicableCategories: categories.map(([categoryId, count]) => ({ categoryId, count })),
+      totals: [],
+      items: rows.map(item),
+      truncated: false,
+    },
+  };
+};
+const ROWS: Row[] = [
+  { id: "00000000-0000-4000-8000-000000000101", date: "2026-02-20", categoryId: HOME, text: "Покупка 0042" },
+  { id: "00000000-0000-4000-8000-000000000102", date: "2026-02-11", categoryId: null },
+  { id: "00000000-0000-4000-8000-000000000103", date: "2026-02-02", categoryId: FOOD },
+];
+const MATCHES = "POST /v1/category-rules/matches";
+const summary = async (dialog: HTMLElement) =>
+  within(await within(dialog).findByRole("list", { name: "Зараз у них такі категорії:" }))
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+const rowsOf = (dialog: HTMLElement) =>
+  within(within(dialog).getByRole("region", { name: "Вже розібрані транзакції" })).getAllByRole("listitem");
+const showList = async (dialog: HTMLElement) =>
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Показати ці транзакції" }));
+
+describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", () => {
+  it("BUD-01@main-flows FR 3: the dialog asks for the others than this transaction; the summary counts their categories, largest first, «Без категорії» included, without the box ticked, and adds up to N", async () => {
+    let query = "";
+    show(detail(), {
+      [MATCHES]: (_call, url) => {
+        query = url.search;
+        return found([
+          [HOME, 2],
+          [null, 1],
+          [FOOD, 4],
+        ]) as Exclude<Reply, "network">;
+      },
+    });
+    const dialog = await openDialog();
+    expect(await summary(dialog)).toEqual(["Продукти · 4", "Дім · 2", "Без категорії · 1"]);
+    expect(query).toBe(`?otherThan=${TX}`);
+    expect(box(dialog).labels![0]!.textContent).toMatch(/Змінити й у 7\sуже розібраних транзакціях «Сільпо»/);
+    expect(box(dialog).checked).toBe(false);
+    expect(
+      within(dialog).getByText(
+        "Без цієї позначки правило діятиме лише на нові транзакції. Категорії, поставлені вручну або з файлу, не зміняться.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("BUD-01@main-flows FR 3: more than five categories — the four largest and «ще K категорій», which shows the rest", async () => {
+    show(detail(), {
+      [MATCHES]: found([
+        [HOME, 6],
+        [FOOD, 5],
+        [null, 4],
+        ["x1", 3],
+        ["x2", 2],
+        ["x3", 1],
+      ]),
+    });
+    const dialog = await openDialog();
+    expect(await summary(dialog)).toHaveLength(5);
+    fireEvent.click(within(dialog).getByRole("button", { name: /ще 2\s+категорії/ }));
+    expect(await summary(dialog)).toHaveLength(7);
+    expect(within(dialog).getByRole("button", { name: "Менше" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("BUD-01@main-flows FR 3: the list has date, text, amount and category; «було → стане» only with the box on, none on a row already in the chosen category", async () => {
+    show(detail(), {
+      [MATCHES]: found(
+        [
+          [HOME, 1],
+          [null, 1],
+          [FOOD, 1],
+        ],
+        ROWS,
+      ),
+    });
+    const dialog = await openDialog();
+    await showList(dialog);
+    const before = rowsOf(dialog);
+    expect(before).toHaveLength(3);
+    expect(before[0]!.textContent).toMatch(/Сільпо.*18,50.*Покупка 0042.*20.*Дім/);
+    expect(before[1]!.textContent).toMatch(/Без категорії/);
+    expect(before.flatMap((li) => [...li.querySelectorAll("ins")])).toHaveLength(0);
+    await pickFood(dialog);
+    expect(rowsOf(dialog).flatMap((li) => [...li.querySelectorAll("ins")])).toHaveLength(0);
+    await waitFor(() => expect(remember(dialog).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(remember(dialog));
+    fireEvent.click(box(dialog));
+    const after = rowsOf(dialog);
+    expect(after[0]!.querySelector("del")!.textContent).toBe("було Дім");
+    expect(after[0]!.querySelector("ins")!.textContent).toBe("стало Продукти");
+    expect(after[1]!.querySelector("del")!.textContent).toBe("було Без категорії");
+    expect(after[2]!.querySelector("ins")).toBeNull();
+    expect(after[2]!.textContent).toMatch(/Продукти/);
+    expect(within(dialog).queryByText(/Показано/)).toBeNull();
+  });
+
+  it("BUD-01@main-flows FR 3: the category left as it is — the box ticked shows what the past would get", async () => {
+    show(detail(), { [MATCHES]: found([[FOOD, 1]], [ROWS[2]!]) });
+    const dialog = await openDialog();
+    await showList(dialog);
+    expect(rowsOf(dialog)[0]!.querySelector("ins")).toBeNull();
+    await waitFor(() => expect(remember(dialog).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(remember(dialog));
+    fireEvent.click(box(dialog));
+    expect(rowsOf(dialog)[0]!.querySelector("ins")!.textContent).toBe("стало Дім");
+  });
+
+  it("BUD-01@main-flows FR 3: over 100 — the list says it has the newest 100 of N", async () => {
+    const rows = Array.from({ length: 100 }, (_, i) => ({
+      id: `r${i}`,
+      date: "2026-02-01",
+      categoryId: HOME,
+    }));
+    show(detail(), { [MATCHES]: found([[HOME, 137]], rows) });
+    const dialog = await openDialog();
+    await showList(dialog);
+    expect(rowsOf(dialog)).toHaveLength(100);
+    expect(within(dialog).getByText(/Показано 100\sнайновіших із 137/)).toBeTruthy();
+  });
+
+  it("BUD-01@main-flows FR 3: no others — no summary and no list", async () => {
+    show(detail(), { [MATCHES]: found([]) });
+    const dialog = await openDialog();
+    await waitFor(() => expect(box(dialog).labels![0]!.textContent).toMatch(/ 0\s/));
+    expect(within(dialog).queryByRole("button", { name: "Показати ці транзакції" })).toBeNull();
+    expect(within(dialog).queryByRole("list", { name: "Зараз у них такі категорії:" })).toBeNull();
+  });
+
+  it("BUD-01@main-flows FR 3: while the matches load nothing is said about them; a failure says so and «Спробувати ще раз» reads them again", async () => {
+    let release: (reply: Exclude<Reply, "network">) => void = () => undefined;
+    let tries = 0;
+    show(detail({ categoryId: REPEAT } as Partial<DetailData>), {
+      [MATCHES]: () => {
+        tries += 1;
+        if (tries === 1) return new Promise<Exclude<Reply, "network">>((done) => (release = done));
+        return found([[HOME, 2]]) as Exclude<Reply, "network">;
+      },
+    });
+    const dialog = await openDialog();
+    await trigger(dialog);
+    expect(box(dialog).labels![0]!.textContent).toMatch(/…/);
+    expect(dialog.querySelector('.txd-oneoff [aria-busy="true"]')).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Показати ці транзакції" })).toBeNull();
+    await waitFor(() => expect(tries).toBe(1));
+    release({ status: 500 });
+    expect(await within(dialog).findByText("Не вдалося отримати вже розібрані транзакції.")).toBeTruthy();
+    expect(within(dialog).queryByRole("list", { name: "Зараз у них такі категорії:" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Спробувати/ }));
+    expect(await summary(dialog)).toEqual(["Дім · 2"]);
   });
 });

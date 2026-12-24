@@ -194,6 +194,8 @@ export interface StatementEvent {
    * operation's. Such a row never tells the account's currency.
    */
   readonly currencyOfOperation?: true;
+  /** #2391: the amount was read from the operation's amount (no card amount): a question is about that cell. */
+  readonly amountFromOperation?: true;
   /**
    * The codes the marks printed in the row's own amount and fee cells («-48.00 EUR», «$48.00») all allow; empty — the
    * marks contradict each other. Absent — no such mark. A chosen account currency outside them is never the row's.
@@ -721,6 +723,7 @@ export function readEvents(
 
     // The amount and its sign (IMP-06 FR 1 «знак»).
     let main: Amount | null;
+    let amountFromOperation = false;
     if (sign === "debit-credit") {
       const debit = movedOf(at(r, "debit"), currency);
       const credit = movedOf(at(r, "credit"), currency);
@@ -737,7 +740,8 @@ export function readEvents(
             }
           : null;
     } else {
-      const amount = movedOf(at(r, fromOperation ? "original-amount" : "amount"), currency);
+      amountFromOperation = fromOperation;
+      const amount = movedOf(at(r, amountFromOperation ? "original-amount" : "amount"), currency);
       const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
       const out = outWords.has(word);
       if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
@@ -888,6 +892,7 @@ export function readEvents(
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
       ...(currencyNamed !== null ? { currencyNamed } : {}),
       ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
+      ...(amountFromOperation ? { amountFromOperation: true as const } : {}),
       ...(currencyPrinted ? { currencyPrinted } : {}),
       currencyMark,
       flags: [...flags].sort(),
