@@ -686,15 +686,15 @@ export async function splitDisproved(
   if (joined.length === 0) return;
   const group = (all: readonly FileReview[]) =>
     all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId));
-  // The target now belongs to a space account: nothing can be put into it (`refuseChains`, `checkDecision`).
-  if (headId === after.batchFileId && after.accountId !== null) {
+  const left = after.accountId !== null || after.checks.accounts !== undefined;
+  // The target now belongs to a space account or has several: nothing can be put into it (`refuseChains`, `checkDecision`).
+  if (headId === after.batchFileId && left) {
     await dropIntoFile(tx, batchId, joined);
     return followRow(tx, batchId, headId, group(reviews), [after], decisions);
   }
   const status = (all: readonly FileReview[]) => judgeFiles(group(all)).status;
   // A joined file now read for a space account, or as several accounts, left the row (`recordChecks`): the others are
   // judged without it, as when a file leaves the batch (`releaseJoined`).
-  const left = after.accountId !== null || after.checks.accounts !== undefined;
   const now = left
     ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
     : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));

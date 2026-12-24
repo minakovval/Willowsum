@@ -949,6 +949,52 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     },
   );
 
+  it.each([
+    [2, "still meet", []],
+    [3, "still meet", []],
+    [2, "no longer read", [{ column: 4, role: "ignore" }]],
+    [3, "no longer read", [{ column: 4, role: "ignore" }]],
+  ])(
+    "IMP-08@main-flows FR 21: the target file read again as several accounts — the files put into it are asked again (%i files, balances %s)",
+    async (count, _, more) => {
+      const space = await newSpace();
+      const tagged = (rows: readonly string[]) =>
+        text(["Банк;Приклад Банк", "Дата;Сума;Валюта;Залишок;Опис;Мітка", ...rows]);
+      const { batchId, fileIds } = await parsed(
+        space,
+        [
+          tagged(["10.01.2026;-10.10;EUR;89.90;Ринок;Альфа", "20.01.2026;-10.00;EUR;79.90;Аптека;Бета"]),
+          tagged(["05.02.2026;-1.00;EUR;78.90;Хліб;Альфа", "06.02.2026;-1.00;EUR;77.90;Сир;Бета"]),
+          tagged(["05.03.2026;-1.00;EUR;76.90;Чай;Альфа", "06.03.2026;-1.00;EUR;75.90;Сік;Бета"]),
+        ].slice(0, count),
+      );
+      const [head, ...rest] = fileIds as [string, ...string[]];
+      expect((await rowsOfStep(space, batchId)).map((r) => r.joined?.status)).toEqual(["proven"]);
+      const saved = await decide(space, batchId, [
+        own(head, { action: "create", name: "Один" }),
+        ...rest.map((f) => into(f, head)),
+      ]);
+      expect(saved.statusCode, saved.body).toBe(200);
+      const again = await call(space, "POST", `/v1/import/batches/${batchId}/files/${head}/reparse`, {
+        recipe: {
+          schemaVersion: 1,
+          file: { delimiter: ";" },
+          columns: [{ column: 6, role: "account" }, ...more],
+        },
+        confirmed: true,
+      });
+      expect(again.statusCode, again.body).toBe(200);
+      const step = await call(space, "GET", `/v1/import/batches/${batchId}/accounts`);
+      const rows = step.json().accounts as {
+        parts: { fileId: string; key: string | null }[];
+        decision: string | null;
+      }[];
+      const left = rows.filter((r) => r.parts.some((p) => rest.includes(p.fileId)));
+      expect(left.map((r) => [r.parts.map((p) => p.fileId), r.decision])).toEqual([[rest, null]]);
+      expect((await apply(space, batchId)).statusCode).toBe(409);
+    },
+  );
+
   it("IMP-01@main-flows FR 11, IMP-08@main-flows FR 21: a file read again whose balances no longer meet — the files joined as proven are asked again", async () => {
     const space = await newSpace();
     const apart = statement(["05.02.2026;-1.00;EUR;50.00;Хліб", "06.02.2026;-1.00;EUR;49.00;Сир"]);
