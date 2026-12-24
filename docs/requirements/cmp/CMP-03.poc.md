@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: packages/ui/src/select/Select.test.tsx, packages/ui/src/select/Select.css.test.ts, apps/web/src/gallery.test.tsx
+- Перевіряється: packages/ui/src/select/Select.test.tsx, packages/ui/src/select/Select.css.test.ts, apps/web/src/gallery.test.tsx, packages/ui/src/select/usePanelLayer.test.tsx, apps/web/e2e/cmp03-list-in-dialog.spec.ts
 
 **Мета.** Як користувач, я хочу вибрати одне значення з короткого переліку звичним системним способом, щоб це працювало з клавіатурою, читачем і нативним вибором на телефоні.
 

@@ -32,18 +32,30 @@ export interface RefundSideFacts extends RefundSide {
 export interface RefundSidesPort {
   refundCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number },
+    query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
   ): Promise<readonly { readonly outflow: RefundSideFacts; readonly inflow: RefundSideFacts }[]>;
   refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideFacts[]>;
+  /**
+   * `work` while the two transactions' rows are locked (module transactions' `TransferMarking.holding`): `rows` — as
+   * read under those locks, an absent one absent.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly [string, string],
+    work: (rows: readonly RefundSideFacts[]) => Promise<T>,
+  ): Promise<T>;
 }
 
 /** The categorization module's `RefundCategories`. */
 export interface RefundCategoriesPort {
   carry(
     householdId: string,
-    actorAccountId: string,
+    /** Null — the system joins the pair (FR 28): refused as `"manual"` when either category was set by hand (FR 27). */
+    actorAccountId: string | null,
     pair: { readonly purchaseId: string; readonly refundId: string },
-  ): Promise<RefundCarry | null>;
+  ): Promise<RefundCarry | "manual" | null>;
+  /** IMP-03@PoC FR 27: which of the transactions have a category set by hand or by the user's file. */
+  manualAmong(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   restore(
     householdId: string,
     actorAccountId: string,
@@ -62,8 +74,8 @@ export interface RefundAudit {
   record(
     householdId: string,
     entry: {
-      readonly actor: { readonly kind: "user"; readonly id: string };
-      readonly channel: "web";
+      readonly actor: { readonly kind: "user"; readonly id: string } | { readonly kind: "system" };
+      readonly channel: "web" | "system";
       readonly entity: { readonly type: string; readonly id: string };
       readonly action: "create" | "delete";
       readonly changes: {
@@ -86,15 +98,16 @@ export interface RefundDeps {
 async function recordPair(
   deps: RefundDeps,
   householdId: string,
-  actorAccountId: string,
+  /** Null — the system (the pair was joined by «Очевидна пара»). */
+  actorAccountId: string | null,
   action: "create" | "delete",
   pair: { readonly purchaseId: string; readonly refundId: string },
   categoryChanged: boolean,
   rolledBackBatchId?: string,
 ): Promise<void> {
   await deps.audit.record(householdId, {
-    actor: { kind: "user", id: actorAccountId },
-    channel: "web",
+    actor: actorAccountId === null ? { kind: "system" } : { kind: "user", id: actorAccountId },
+    channel: actorAccountId === null ? "system" : "web",
     entity: { type: "transfer-matching.refund-pair", id: pair.refundId },
     action,
     changes: [
@@ -129,9 +142,21 @@ export interface RefundTx {
     householdId: string,
     limit: number,
   ): Promise<{
-    readonly pairs: readonly { readonly refundId: string; readonly purchaseId: string }[];
+    readonly pairs: readonly {
+      readonly refundId: string;
+      readonly purchaseId: string;
+      readonly joinedBySystem: boolean;
+    }[];
     readonly count: number;
   }>;
+  /** The space's pairing lock (hold-store.ts `lockPairing`), held until the transaction ends. */
+  lock(householdId: string): Promise<void>;
+  /** IMP-03@PoC FR 26: the `pairKey`s (purchase, refund) of the pairs a person took apart. */
+  unpaired(householdId: string): Promise<ReadonlySet<string>>;
+  recordUnpair(householdId: string, purchaseId: string, refundId: string): Promise<void>;
+  /** IMP-03@PoC FR 29: the refund's pair was joined by the system, in the search after `batchId` (null — another). */
+  markJoined(householdId: string, refundId: string, batchId: string | null): Promise<void>;
+  joinedCount(householdId: string, batchId: string): Promise<number>;
   /** Removes the pair of the refund and returns it; null — none. */
   take(
     householdId: string,
@@ -144,24 +169,58 @@ export async function listRefundProposals(
   deps: RefundDeps,
   tx: RefundTx,
   householdId: string,
+  /** The most candidate pairs to look at; a total looks at them all (IMP-03 FR 34). */
+  max: number = REFUND_CANDIDATES_MAX,
 ): Promise<{
   readonly proposals: readonly RefundProposal[];
+  /** Every scored candidate, the proposals among them: what makes a proposal ambiguous (FR 30). */
+  readonly candidates: readonly NonNullable<ReturnType<typeof scoredRefund>>[];
   readonly more: boolean;
   /** The transactions of confirmed refund pairs: no side of a transfer proposal either. */
   readonly paired: ReadonlySet<string>;
 }> {
   const found = await deps.sides.refundCandidates(householdId, {
     windowDays: REFUND_WINDOW_DAYS,
-    limit: REFUND_CANDIDATES_MAX + 1,
+    limit: max + 1,
   });
   const paired = await tx.pairedIds(householdId);
   const dismissed = await tx.dismissed(householdId);
   const scored = found
-    .slice(0, REFUND_CANDIDATES_MAX)
+    .slice(0, max)
     .filter((c) => !paired.has(c.outflow.transactionId) && !paired.has(c.inflow.transactionId))
     .filter((c) => !dismissed.has(pairKey(c.outflow.transactionId, c.inflow.transactionId)))
     .flatMap((c) => scoredRefund(c) ?? []);
-  return { proposals: chooseRefunds(scored), more: found.length > REFUND_CANDIDATES_MAX, paired };
+  return {
+    proposals: chooseRefunds(scored),
+    candidates: scored,
+    more: found.length > max,
+    paired,
+  };
+}
+
+/**
+ * `deps` for work done while `holding`: the sides are the rows it read, so no second transactions connection is taken
+ * while one is held (several spaces on a small pool would wait for each other).
+ */
+export const heldSides = (deps: RefundDeps, rows: readonly RefundSideFacts[]): RefundDeps => ({
+  ...deps,
+  sides: { ...deps.sides, refundSides: () => Promise.resolve(rows) },
+});
+
+/**
+ * A person's «Підтвердити» and «Не пара»: `work` opens its transfer-matching transaction only after the two transactions
+ * are locked — the one order the system's join takes too, so neither waits for the other's connection, and `free` is read
+ * under the locks: a transfer mark of either side commits before (and is seen) or after (and sees the pair).
+ */
+export function holdingSides<T>(
+  deps: RefundDeps,
+  householdId: string,
+  pair: { readonly purchaseId: string; readonly refundId: string },
+  work: (held: RefundDeps) => Promise<T>,
+): Promise<T> {
+  return deps.sides.holding(householdId, [pair.purchaseId, pair.refundId], (rows) =>
+    work(heldSides(deps, rows)),
+  );
 }
 
 export type RefundIssue = "not_free" | "not_a_refund_pair" | "already_paired";
@@ -177,6 +236,11 @@ export type ConfirmRefundResult =
   | { readonly kind: "not-found" }
   | { readonly kind: "invalid"; readonly issue: RefundIssue };
 
+/** The system's join met a category set by hand (FR 27): thrown so the caller's transaction is rolled back. */
+export class ManualCategoryKept extends Error {
+  override readonly name = "ManualCategoryKept";
+}
+
 /**
  * «Підтвердити» a refund pair: both transactions of the space, free, and a purchase with its refund by the rule (the
  * same account, currency and merchant, the amount not above, within 120 days). `tx` is the caller's transfer-matching
@@ -189,7 +253,8 @@ export type ConfirmRefundResult =
 export async function confirmRefund(
   deps: RefundDeps,
   tx: RefundTx,
-  caller: { readonly householdId: string; readonly accountId: string },
+  /** `accountId` null — the system joins the pair (FR 28). */
+  caller: { readonly householdId: string; readonly accountId: string | null },
   pair: { readonly purchaseId: string; readonly refundId: string },
 ): Promise<ConfirmRefundResult> {
   const { householdId } = caller;
@@ -202,6 +267,7 @@ export async function confirmRefund(
   if (!(await tx.insert(householdId, pair.refundId, pair.purchaseId)))
     return { kind: "invalid", issue: "already_paired" };
   const carry = await deps.categories.carry(householdId, caller.accountId, pair);
+  if (carry === "manual") throw new ManualCategoryKept();
   if (carry) await tx.saveCarry(householdId, pair.refundId, carry);
   await recordPair(deps, householdId, caller.accountId, "create", pair, carry !== null);
   return { kind: "ok", ...pair, categoryTaken: carry !== null };
@@ -228,8 +294,12 @@ export async function unpairRefund(
   refundId: string,
   rollback?: { readonly batchId: string; readonly refundRolledBack: boolean },
 ): Promise<UnpairRefundResult> {
+  // A rollback holds the pairing lock already (pair-release.ts).
+  if (!rollback) await tx.lock(caller.householdId);
   const taken = await tx.take(caller.householdId, refundId);
   if (!taken) return { kind: "not-found" };
+  // FR 26: a pair a person takes apart is never joined again by the rule; a rollback's is not a person's choice.
+  if (!rollback) await tx.recordUnpair(caller.householdId, taken.purchaseId, refundId);
   const categoryRestored =
     !rollback?.refundRolledBack &&
     taken.carry !== null &&
@@ -268,11 +338,15 @@ export async function dismissRefund(
   const outflow = sides.find((s) => s.transactionId === pair.purchaseId);
   const inflow = sides.find((s) => s.transactionId === pair.refundId);
   if (!outflow || !inflow) return { kind: "not-found" };
+  // Before the pairing lock: a hold's confirmation and its undoing hold that lock and wait for the hold's row, which this
+  // request has locked (`holdingSides`). A hold is not free, so it is refused here and nobody waits for the other.
+  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
+  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
+  // Waits for a system join of the space in flight, so «Не пара» never lands next to the pair it rejects.
+  await tx.lock(householdId);
   const paired = await tx.pairedIds(householdId);
   if (paired.has(pair.purchaseId) || paired.has(pair.refundId))
     return { kind: "invalid", issue: "already_paired" };
-  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
-  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
   if (!(await tx.dismiss(householdId, pair.purchaseId, pair.refundId))) return { kind: "ok", ...pair };
   await deps.audit.record(householdId, {
     actor: { kind: "user", id: caller.accountId },

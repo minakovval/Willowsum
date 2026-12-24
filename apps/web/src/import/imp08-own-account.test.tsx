@@ -7,7 +7,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { namedFromFile } from "./accountsModel.ts";
 import type { AccountRow } from "./accountsApi.ts";
 import type { BatchDetail, FileParse } from "./api.ts";
-import { ownDecided, reviewFiles } from "./reviewModel.ts";
+import { ownSkipped, reviewFiles } from "./reviewModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 
 /**
@@ -163,16 +163,14 @@ describe("IMP-08@main-flows FR 8 — a file's only account on «Рахунки»
     } as unknown as BatchDetail;
     const parse = (accountId: string | null) =>
       new Map([[F1, { state: "parsed", accountId, rowCount: 3817, checks: null } as unknown as FileParse]]);
-    const decided = (action: "existing" | "create" | "skip", account = "own") =>
-      ownDecided([{ kind: "file-account", fileId: F1, account, action } as DecisionInput]);
-    expect(reviewFiles(list, parse(null), decided("create")).map((f) => f.name)).toEqual(["rozbir-2024.csv"]);
-    expect(reviewFiles(list, parse(null), decided("existing")).map((f) => f.name)).toEqual([
-      "rozbir-2024.csv",
-    ]);
-    expect(reviewFiles(list, parse(MINE)).map((f) => f.name)).toEqual(["rozbir-2024.csv"]);
-    // Not decided yet, skipped, or a file with several accounts (its keys `a0`…): not reviewed as one account.
-    expect(reviewFiles(list, parse(null))).toEqual([]);
-    expect(reviewFiles(list, parse(null), decided("skip"))).toEqual([]);
-    expect(reviewFiles(list, parse(null), decided("create", "a0"))).toEqual([]);
+    const skipped = (account = "own") =>
+      ownSkipped([{ kind: "file-account", fileId: F1, account, action: "skip" } as DecisionInput]);
+    const names = (accountId: string | null, set?: ReadonlySet<string>) =>
+      reviewFiles(list, parse(accountId), set).map((f) => f.name);
+    expect(names(MINE)).toEqual(["rozbir-2024.csv"]);
+    // IMP-08@main-flows FR 12: not decided yet, or several accounts — reviewed too, so no question is lost.
+    expect(names(null)).toEqual(["rozbir-2024.csv"]);
+    expect(names(null, skipped("a0"))).toEqual(["rozbir-2024.csv"]);
+    expect(names(null, skipped())).toEqual([]);
   });
 });

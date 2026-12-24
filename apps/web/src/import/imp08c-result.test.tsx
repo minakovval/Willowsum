@@ -22,7 +22,7 @@ import { uk } from "../../../../packages/i18n/src/messages/uk.ts";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
-import { armApply } from "./applyIntent.ts";
+import { armApply, takeApplyIntent } from "./applyIntent.ts";
 import { peekNewPairs, resetNewPairs } from "./newPairs.ts";
 import { holdPicks } from "./reimport/sheetDecisions.ts";
 
@@ -184,6 +184,19 @@ beforeEach(() => {
 });
 
 describe("IMP-08@poc FR 11, AC7 — the outcome of the apply", () => {
+  it("CMP-14@main-flows «Поведінка»: after the apply the earlier steps are shown passed and are not pressed", async () => {
+    renderAt(at, api().client);
+    await resultShown();
+    const steps = within(screen.getByRole("list", { name: /Кроки/ }));
+    const pressable = () =>
+      steps.queryAllByRole("button").filter((b) => b.getAttribute("aria-disabled") !== "true");
+    await waitFor(() => expect(pressable()).toHaveLength(0));
+    expect(steps.getAllByRole("listitem")).toHaveLength(5);
+    // The row's own reads fail here, as a readiness asked during the apply does (409): the marks do not depend on them.
+    for (const name of ["Крок 1: Файли", "Крок 2: Рахунки", "Крок 4: Перевірка"])
+      expect(steps.getByRole("button", { name: `${name} — заповнено` })).toBeTruthy();
+  });
+
   it("IMP-08@poc AC7: arriving applies the reviewed batch once, then shows created, replaced and skipped rows, the pairs and the rows without a category (FLW-10@poc FR 4, FR 5; FLW-17@poc FR 6, AC4)", async () => {
     const { client, calls } = api();
     renderAt(at, client, { strict: true });
@@ -582,17 +595,17 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
     expect(posts(early.calls, "/apply")).toHaveLength(0);
   });
 
-  it("IMP-05@poc FR 11: a batch that is not ready is refused with its code and leads back to the review", async () => {
+  // IMP-08@main-flows FR 13 replaces the one text of IMPORT_NOT_READY with the reason read from the batch's readiness.
+  it("IMP-05@poc FR 11, IMP-08@main-flows FR 13: a batch that is not ready is refused and leads back to the review", async () => {
     const { client } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () => problem(409, "IMPORT_NOT_READY"),
     });
     renderAt(at, client);
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("дайте відповіді на питання на кроці перевірки");
-    expect(alert.textContent).toContain(SUPPORT_ID);
+    expect(await screen.findByText("Імпорт ще не застосовано")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Назад до перевірки" }).getAttribute("href")).toBe(
       `#/import/${BATCH}/review`,
     );
+    expect(screen.queryByText("Імпорт завершено")).toBeNull();
     expect(screen.queryByText(/Повторна спроба безпечна/)).toBeNull();
   });
 
@@ -1341,5 +1354,65 @@ describe("IMP-04@main-flows FR 4 — a re-imported table's «Взяти» and «
     renderAt(at, client);
     expect(await screen.findByText(/Не вдалося застосувати партію/)).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
+  });
+});
+
+describe("DS-14@accounts FR 12 — every footer of «Результат» is the pinned action bar", () => {
+  /** The names of the buttons of the one pinned bar, in their order. */
+  const inBar = () => {
+    const group = screen.getByRole("group", { name: "Дії майстра" });
+    expect(group.parentElement!.classList.contains("ws-action-bar")).toBe(true);
+    expect(document.querySelectorAll(".ws-action-bar")).toHaveLength(1);
+    return [...group.querySelectorAll("a, button")].map((b) => b.textContent);
+  };
+  const withApply = (reply: Reply) => ({ [`POST /v1/import/batches/${BATCH}/apply`]: () => reply });
+
+  it("DS-14@accounts AC10, SCR-02 «Майстер»: before the apply — «Назад до перевірки» and «Застосувати»", async () => {
+    takeApplyIntent(BATCH);
+    renderAt(at, api().client);
+    await screen.findByRole("button", { name: "Застосувати" });
+    expect(inBar()).toEqual(["Назад до перевірки", "Застосувати"]);
+  });
+
+  it("DS-14@accounts AC10, SCR-02 «Майстер»: a closed account — «До файлів»", async () => {
+    renderAt(at, api(withApply(problem(409, "ACCOUNT_CLOSED"))).client);
+    await screen.findByRole("alert");
+    expect(inBar()).toEqual(["До файлів"]);
+  });
+
+  it("DS-14@accounts AC10, SCR-02 «Майстер»: a refused apply — back and retry", async () => {
+    renderAt(at, api(withApply(refused([{ path: "batchId", issue: "currency" }]))).client);
+    await screen.findByRole("heading", { name: "Партію не застосовано" });
+    expect(inBar()).toEqual(["Назад до перевірки", "Спробувати ще раз"]);
+  });
+
+  it("DS-14@accounts AC10, SCR-02 «Майстер»: new pairs — «Вирішити пари»", async () => {
+    renderAt(at, api(withApply(conflict(NEW))).client);
+    await screen.findByRole("heading", { name: "З’явилися нові сумнівні пари" });
+    expect(inBar()).toEqual(["Вирішити пари"]);
+  });
+
+  it("DS-14@accounts AC10, SCR-02 «Майстер»: «Готово» — the status line and its actions", async () => {
+    renderAt(at, api().client);
+    await resultShown();
+    await waitFor(() => expect(inBar().length).toBeGreaterThan(2));
+    expect(inBar().slice(0, 2)).toEqual(["Імпортувати ще", "До транзакцій"]);
+    expect(inBar()[2]).toMatch(/^Далі: /);
+    const status = document.querySelector(".ws-action-bar .ws-wizard-bar-status")!;
+    expect(status.textContent).not.toBe("");
+  });
+
+  it("DS-14@accounts AC10, SCR-02 «Майстер»: a rolled-back import — no status line, two actions", async () => {
+    const rollback = { mode: "keep-changed", rolledBackAt: "2026-11-03T10:00:00Z", reversalsPending: 0 };
+    const counts = { rolledBack: 1, kept: 0, transfers: 0, restored: 0 };
+    const gone = {
+      status: 200,
+      body: resultOf("rolled-back", { rollback: { ...rollback, counts, kept: [] } }),
+    };
+    const { client } = api({ [`GET /v1/import/batches/${BATCH}/result`]: () => gone }, "rolled-back");
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Імпорт скасовано" });
+    expect(inBar()).toEqual(["Імпортувати ще", "До транзакцій"]);
+    expect(document.querySelector(".ws-action-bar .ws-wizard-bar-status")).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { balanceCurrency } from "./account-currency.ts";
+import { joinFiles, judgeFiles, type JoinGroup, type JoinReason } from "./account-join.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
 import { reissuedOf } from "./decisions.ts";
@@ -10,7 +12,8 @@ import { ADD_CURRENCIES_MAX, type Decided, type FileAccountAction, type FileRevi
  *
  * The source is the word the person sees: «колонка» for an account column and for the columns of the wide format alike
  * (AC7), «аркуш», «блок», and «виписка» for a file with one account of its own. The same account in several files is
- * one row (FR 2): two parts naming the same space account.
+ * one row (FR 2): two parts naming the same space account. Files of one account over different periods are one row too
+ * (IMP-08@main-flows FR 21): a proven group the person has not decided, and the files put into another file.
  */
 export type AccountRowSource = "column" | "sheet" | "block" | "statement";
 
@@ -71,6 +74,15 @@ export interface AccountRow {
    * rows' fingerprints, not the file's name) — the step's default «Це мій наявний»; null — a new table or none found.
    */
   readonly previousAccountId: string | null;
+  /** IMP-08@main-flows FR 21: one row of several files of one account — why they are one; null — not such a row. */
+  readonly joined: Pick<JoinGroup, "status" | "reasons" | "gaps"> | null;
+  /** IMP-08@main-flows FR 21: the files this row's file may be one account with, only offered; null — no offer. */
+  readonly offer: { readonly fileIds: readonly string[]; readonly reasons: readonly JoinReason[] } | null;
+  /**
+   * IMP-08@main-flows FR 21: a name for the account to be made, from what the file shows (bank, last 4 digits,
+   * currency), never its file name; null — neither a bank nor a number, or an account of a file with several.
+   */
+  readonly suggestedName: string | null;
 }
 
 /** The counts of the step (what the response sums up for its header and its buttons). */
@@ -102,9 +114,172 @@ export function accountRowCounts(rows: readonly AccountRow[]): AccountRowCounts 
 const unionPeriod = (a: AccountRow["period"], b: AccountRow["period"]): AccountRow["period"] =>
   a && b ? { from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to } : (a ?? b);
 
+function suggestedName(files: readonly FileReview[]): string | null {
+  const first = <T>(of: (f: FileReview) => T | null | undefined) => files.map(of).find((v) => v) ?? null;
+  const bank = first((f) => f.checks.detected?.bank);
+  const last4 = first((f) => f.checks.detected?.mask?.replace(/^…/u, ""));
+  if (!bank && !last4) return null;
+  return [bank, last4 && `··${last4}`, first((f) => f.checks.currency)].filter(Boolean).join(" ");
+}
+
+/** The one earlier account the files name (IMP-04@main-flows FR 3); two different ones — none. */
+function oneEarlier(rows: readonly AccountRow[]): string | null {
+  const named = new Set(rows.flatMap((r) => r.previousAccountId ?? []));
+  return named.size === 1 ? [...named][0]! : null;
+}
+
+/**
+ * IMP-08@main-flows FR 21: the proven groups the person has skipped as a whole — their files are decided, so
+ * `joinFiles` leaves them out; the row stays one, or «Пропустити» would take it apart.
+ */
+function skippedGroups(
+  reviews: readonly FileReview[],
+  decisions: readonly Decided[],
+  forms: ReadonlyMap<string, string>,
+): readonly JoinGroup[] {
+  const skipped = new Set<string>();
+  const others = decisions.filter(({ decision: d }) => {
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.action !== "skip") return true;
+    skipped.add(d.fileId);
+    return false;
+  });
+  if (skipped.size === 0) return [];
+  return joinFiles(reviews, others, forms).filter(
+    (g) => g.status === "proven" && g.fileIds.every((id) => skipped.has(id)),
+  );
+}
+
+/**
+ * IMP-08@main-flows FR 21: a row of files which went to one existing account, each by its own decision, is still the
+ * joined row it was — only with the whole proof a join without asking needs (bound to no account, one currency each,
+ * one form, `judgeFiles` proven). Its parts are in the order of the periods. Without the proof the row is as it was.
+ */
+function provenShare(
+  row: AccountRow,
+  parts: readonly AccountRow[],
+  reviews: readonly FileReview[],
+  forms: ReadonlyMap<string, string>,
+): AccountRow {
+  if (parts.some((p) => p.parts[0]!.key !== null)) return row;
+  const ids = new Set(parts.flatMap((p) => p.parts.map((x) => x.fileId)));
+  const files = reviews.filter((f) => ids.has(f.batchFileId));
+  const form = forms.get(row.parts[0]!.fileId);
+  const alike = files.every(
+    (f) =>
+      f.accountId === null &&
+      (f.checks.currencies?.length ?? 0) <= 1 &&
+      form !== undefined &&
+      forms.get(f.batchFileId) === form,
+  );
+  if (files.length < 2 || !alike) return row;
+  const { fileIds, status, reasons, gaps } = judgeFiles(files);
+  if (status !== "proven") return row;
+  return {
+    ...row,
+    parts: fileIds.map((fileId) => ({ fileId, key: null })),
+    previousAccountId: oneEarlier(parts),
+    joined: { status, reasons, gaps },
+    suggestedName: suggestedName(files),
+  };
+}
+
+/** Two rows that are one account. The balance offered for today is that of the file which ends latest. */
+function combine(first: AccountRow, r: AccountRow): AccountRow {
+  const end = (x: AccountRow) => x.period?.to ?? "";
+  return {
+    ...first,
+    parts: [...first.parts, ...r.parts],
+    name: first.name ?? r.name,
+    rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
+    currency: first.currency ?? r.currency,
+    currencies: [...new Set([...first.currencies, ...r.currencies])].sort().slice(0, ADD_CURRENCIES_MAX),
+    period: unionPeriod(first.period, r.period),
+    // The balance is one per space account: the first part's figures, else the later part's.
+    balances: first.balances.length > 0 ? first.balances : r.balances,
+    addCurrencies: [...new Set([...first.addCurrencies, ...r.addCurrencies])]
+      .sort()
+      .slice(0, ADD_CURRENCIES_MAX),
+    suggestedBalance:
+      end(r) > end(first)
+        ? r.suggestedBalance
+        : end(r) === end(first)
+          ? (first.suggestedBalance ?? r.suggestedBalance)
+          : first.suggestedBalance,
+    mergedRows: first.mergedRows + r.mergedRows,
+    mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
+    reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],
+    balanceMissing: first.balanceMissing && r.balanceMissing,
+  };
+}
+
+/**
+ * IMP-08@main-flows FR 21: makes one row of the files that are one account — the file another was put into first, or a
+ * proven group in the order of its periods — and puts the offer on the rows of an offered group.
+ */
+function joinRows(
+  rows: readonly AccountRow[],
+  reviews: readonly FileReview[],
+  at: ReadonlyMap<string, Decided["decision"]>,
+  groups: readonly JoinGroup[],
+): AccountRow[] {
+  const byFile = new Map(reviews.map((f) => [f.batchFileId, f]));
+  // The row each file's own account is in.
+  const own = new Map(rows.flatMap((r) => (r.parts[0]!.key === null ? [[r.parts[0]!.fileId, r]] : [])));
+  const together = new Map<string, string[]>();
+  for (const fileId of own.keys()) {
+    const d = at.get(`file-account:${fileId}:${OWN_ACCOUNT}`);
+    if (d?.kind !== "file-account" || d.intoFile === undefined || !own.has(d.intoFile)) continue;
+    // A target that became the space's own account since: this file is asked again, on a row of its own.
+    const target = at.get(`file-account:${d.intoFile}:${OWN_ACCOUNT}`);
+    if (target?.kind === "file-account" && target.action === "existing") {
+      own.set(fileId, { ...own.get(fileId)!, decision: null });
+      continue;
+    }
+    together.set(d.intoFile, [...(together.get(d.intoFile) ?? [d.intoFile]), fileId]);
+  }
+  for (const g of groups) if (g.status === "proven") together.set(g.fileIds[0]!, [...g.fileIds]);
+  const offers = new Map(
+    groups.flatMap((g) =>
+      g.status === "offered"
+        ? g.fileIds.map((id) => [id, { fileIds: g.fileIds, reasons: g.reasons }] as const)
+        : [],
+    ),
+  );
+  const taken = new Set([...together].flatMap(([head, ids]) => ids.filter((id) => id !== head)));
+  return rows.flatMap((r) => {
+    const { fileId, key } = r.parts[0]!;
+    if (key !== null) return [r];
+    if (taken.has(fileId)) return [];
+    const ids = together.get(fileId);
+    const row = own.get(fileId)!;
+    if (!ids) return [{ ...row, offer: offers.get(fileId) ?? null }];
+    const files = ids.map((id) => byFile.get(id)!);
+    const all = ids.map((id) => own.get(id)!).reduce(combine);
+    const { status, reasons, gaps } = judgeFiles(files);
+    // FR 7: the row's currency is the one chosen on the head file, also before the other files are put into it.
+    const choice = at.get(`account-currency:${fileId}:${OWN_ACCOUNT}`);
+    const only = choice?.kind === "account-currency" ? choice.currency : null;
+    const suggested = all.suggestedBalance;
+    return [
+      {
+        ...all,
+        // The decision on the head file is the row's.
+        balances: row.balances,
+        balanceMissing: row.balanceMissing,
+        suggestedBalance: only !== null && suggested?.currency !== only ? null : suggested,
+        previousAccountId: oneEarlier(ids.map((id) => own.get(id)!)),
+        joined: { status, reasons, gaps },
+        suggestedName: suggestedName(files),
+      },
+    ];
+  });
+}
+
 export function accountRows(
   reviews: readonly FileReview[],
   decisions: readonly Decided[],
+  /** IMP-08@main-flows FR 21: each file's form (its columns and header), by batch file id; absent — not known. */
+  forms: ReadonlyMap<string, string> = new Map(),
 ): readonly AccountRow[] {
   const at = new Map(decisions.map((d) => [d.slot, d.decision]));
   const rows: AccountRow[] = [];
@@ -126,13 +301,22 @@ export function accountRows(
             : null,
         rowCount: null,
         decision: decided?.action ?? null,
-        accountId: decided?.action === "existing" ? (decided.accountId ?? null) : f.accountId,
+        // A skipped file goes to no account, also a bound one: it never joins the row of another file (FR 2).
+        accountId:
+          decided?.action === "existing"
+            ? (decided.accountId ?? null)
+            : decided?.action === "skip"
+              ? null
+              : f.accountId,
         into: null,
         awaitsConfirmation: false,
         balances: decided?.balances ?? [],
         addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
         suggestedBalance:
-          f.checks.bounds.end && f.checks.bounds.closing !== null && f.checks.currency
+          f.checks.bounds.end &&
+          f.checks.bounds.closing !== null &&
+          f.checks.currency &&
+          balanceCurrency(f, decisions) !== null
             ? {
                 amount: f.checks.bounds.closing,
                 currency: f.checks.bounds.currency ?? f.checks.currency,
@@ -147,6 +331,9 @@ export function accountRows(
         // IMP-04@main-flows FR 3: a table without an account column imported before — the account its rows went to.
         previousAccountId:
           (f.checks as FileChecks).previousAccounts?.find((p) => p.key === OWN_ACCOUNT)?.accountId ?? null,
+        joined: null,
+        offer: null,
+        suggestedName: suggestedName([f]),
       });
       continue;
     }
@@ -183,6 +370,9 @@ export function accountRows(
         reissuedOf: [],
         balanceMissing: own?.action === "create" && (own.balances ?? []).length === 0,
         previousAccountId: previous.get(a.key) ?? null,
+        joined: null,
+        offer: null,
+        suggestedName: null,
       });
     }
   }
@@ -205,32 +395,19 @@ export function accountRows(
   }
   // FR 2: the same space account from several files — one row.
   const merged: AccountRow[] = [];
+  const shared: AccountRow[][] = [];
   const byAccount = new Map<string, number>();
-  for (const r of rows) {
+  const groups = [...joinFiles(reviews, decisions, forms), ...skippedGroups(reviews, decisions, forms)];
+  for (const r of joinRows(rows, reviews, at, groups)) {
     const at2 = r.accountId === null ? undefined : byAccount.get(r.accountId);
     if (at2 === undefined) {
       if (r.accountId !== null) byAccount.set(r.accountId, merged.length);
       merged.push(r);
+      shared.push([r]);
       continue;
     }
-    const first = merged[at2]!;
-    merged[at2] = {
-      ...first,
-      parts: [...first.parts, ...r.parts],
-      rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
-      currency: first.currency ?? r.currency,
-      currencies: [...new Set([...first.currencies, ...r.currencies])].sort().slice(0, ADD_CURRENCIES_MAX),
-      period: unionPeriod(first.period, r.period),
-      // The balance is one per space account: the first part's figures, else the later part's.
-      balances: first.balances.length > 0 ? first.balances : r.balances,
-      addCurrencies: [...new Set([...first.addCurrencies, ...r.addCurrencies])]
-        .sort()
-        .slice(0, ADD_CURRENCIES_MAX),
-      mergedRows: first.mergedRows + r.mergedRows,
-      mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
-      reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],
-      balanceMissing: first.balanceMissing && r.balanceMissing,
-    };
+    merged[at2] = combine(merged[at2]!, r);
+    shared[at2]!.push(r);
   }
-  return merged;
+  return merged.map((r, i) => (shared[i]!.length > 1 ? provenShare(r, shared[i]!, reviews, forms) : r));
 }

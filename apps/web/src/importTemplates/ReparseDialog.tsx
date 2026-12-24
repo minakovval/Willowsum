@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   formatDate,
   formatMoney,
@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Dialog, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
+import { ChangedValue, Dialog, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import {
   loadTemplates,
@@ -54,7 +54,10 @@ export function reparseError(t: Translate, f: Failed): { text: string; code: str
   return { text, code: f.supportId };
 }
 
-const sideText = (t: Translate, locale: Locale, s: Side): string => {
+type Field = "date" | "amount" | "description" | "counterparty" | "account" | "state";
+
+/** The fields of one side as its line shows them: an account only when it differs, a lost description said to be missing. */
+const sideFields = (t: Translate, locale: Locale, s: Side, other: Side | null) => {
   let amount = s.amount ?? "";
   if (s.amount !== null && s.currency)
     try {
@@ -69,14 +72,69 @@ const sideText = (t: Translate, locale: Locale, s: Side): string => {
     } catch {
       date = s.date;
     }
-  const state = t(s.state === "ok" ? "reparse.state.ok" : (`importReview.state.${s.state}` as MessageKey));
-  return [date, amount, s.description, s.counterparty, state].filter((x) => x).join(" · ");
+  let state = t(s.state === "ok" ? "reparse.state.ok" : (`importReview.state.${s.state}` as MessageKey));
+  if (s.state === "error" && s.issue)
+    state = `${state}: ${t(
+      `importReview.issue.${s.issueDetail === "fee-basis" ? "fee-basis" : s.issue}` as MessageKey,
+    )}`;
+  const account =
+    other && other.account !== s.account
+      ? s.account === null
+        ? t("reparse.account.none")
+        : t("reparse.account", { name: s.account })
+      : null;
+  const description = !s.description && other?.description ? t("reparse.noDescription") : s.description;
+  return (
+    [
+      ["date", date],
+      ["amount", amount],
+      ["description", description],
+      ["counterparty", s.counterparty],
+      ["account", account],
+      ["state", state],
+    ] as [Field, string | null][]
+  ).filter((f): f is [Field, string] => !!f[1]);
 };
+
+/** A number shown by its last digits only. */
+const MASKED = /…[\p{L}\p{N}]{4}/u;
+
+/**
+ * «Було» or «Стало»: the line of one side, the fields that differ from the other side marked. Two lines alike differ
+ * behind the mask of a number (`hidden`): the masked description or counterparty is marked then.
+ */
+function SideLine({ side, s, other }: { side: "before" | "after"; s: Side; other: Side | null }) {
+  const { t, locale } = useI18n();
+  const fields = sideFields(t, locale, s, other);
+  const others = other ? new Map(sideFields(t, locale, other, s)) : null;
+  const hidden =
+    others !== null && others.size === fields.length && fields.every(([k, v]) => others.get(k) === v);
+  const differs = ([k, v]: [Field, string]) =>
+    hidden
+      ? (k === "description" || k === "counterparty") && MASKED.test(v)
+      : others !== null && others.get(k) !== v;
+  return (
+    <span>
+      {t(side === "before" ? "reparse.col.before" : "reparse.col.after")}:{" "}
+      {fields.map((f, i) => (
+        <Fragment key={f[0]}>
+          {i > 0 ? " · " : null}
+          {differs(f) ? <ChangedValue side={side}>{f[1]}</ChangedValue> : f[1]}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** Do the two sides print the same line? */
+const alike = (t: Translate, locale: Locale, before: Side, after: Side): boolean =>
+  JSON.stringify(sideFields(t, locale, before, after)) ===
+  JSON.stringify(sideFields(t, locale, after, before));
 
 /**
  * IMP-07@PoC FR 8–12, AC3–AC6 (wave 2 rows 50 and 143): «Перечитати файл іншим шаблоном» on the step «Перевірка розпізнавання».
  * The person picks a template; the preview (nothing is written) shows the rows before and after, the changed, added and removed
- * rows, the decisions carried and at risk and up to 200 row changes; «Перечитати» needs the confirmation, and a second one,
+ * rows, the decisions carried and to be made again and up to 200 row changes; «Перечитати» needs the confirmation, and a second one,
  * «Я переглянув зміну формату», when the template's format is not the file's. The numbers are the server's.
  */
 export function ReparseDialog({
@@ -264,6 +322,42 @@ export function ReparseDialog({
   );
 }
 
+/** IMP-07 FR 8, FR 10: what of the person's own choices is kept, and what is to be chosen again, by kind. */
+function LostChoices({ data }: { data: ReparsePreview }) {
+  const { t } = useI18n();
+  const title = t("reparse.lost.title", { count: String(data.decisionsAtRisk) });
+  const name = (a: { name: string; currency: string | null }) =>
+    a.currency ? `${a.name} (${a.currency})` : a.name;
+  return (
+    <>
+      {data.decisionsCarried > 0 ? (
+        <p className="rep-note ws-muted">{t("reparse.carried", { count: String(data.decisionsCarried) })}</p>
+      ) : null}
+      {data.decisionsLost.length === 0 ? (
+        <p className="rep-note">{t("reparse.lost.none")}</p>
+      ) : (
+        <>
+          <p className="rep-note">
+            <b>{title}</b>
+          </p>
+          <ul className="rep-lost" aria-label={title}>
+            {data.decisionsLost.map((l) => (
+              <li key={l.kind}>
+                {l.kind === "file-account" && l.accounts.length === 0
+                  ? t("reparse.lost.file-account.own")
+                  : t(`reparse.lost.${l.kind}` as MessageKey, {
+                      count: String(l.count),
+                      names: l.accounts.map(name).join(", "),
+                    })}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
 export function PreviewView({ data }: { data: ReparsePreview }) {
   const { t, locale } = useI18n();
   return (
@@ -273,10 +367,10 @@ export function PreviewView({ data }: { data: ReparsePreview }) {
         <li>{t("reparse.changed", { count: String(data.changed) })}</li>
         <li>{t("reparse.added", { count: String(data.added) })}</li>
         <li>{t("reparse.removed", { count: String(data.removed) })}</li>
-        <li>{t("reparse.carried", { count: String(data.decisionsCarried) })}</li>
-        <li>{t("reparse.atRisk", { count: String(data.decisionsAtRisk) })}</li>
+        <li>{t("reparse.errorsFixed", { count: String(data.errorsFixed) })}</li>
+        <li>{t("reparse.errorsAfter", { count: String(data.errorsAfter) })}</li>
       </ul>
-      {data.decisionsAtRisk > 0 ? <p className="rep-note ws-muted">{t("reparse.atRiskNote")}</p> : null}
+      <LostChoices data={data} />
       {data.formatChanged ? (
         <p className="rep-warn" role="status">
           <b aria-hidden="true">! </b>
@@ -296,15 +390,11 @@ export function PreviewView({ data }: { data: ReparsePreview }) {
                 <b>
                   {t("reparse.row", { row: String(n) })} · {t(`reparse.kind.${c.change}` as MessageKey)}
                 </b>
-                {c.before ? (
-                  <span>
-                    {t("reparse.col.before")}: {sideText(t, locale, c.before)}
-                  </span>
-                ) : null}
-                {c.after ? (
-                  <span>
-                    {t("reparse.col.after")}: {sideText(t, locale, c.after)}
-                  </span>
+                {c.before ? <SideLine side="before" s={c.before} other={c.after} /> : null}
+                {c.after ? <SideLine side="after" s={c.after} other={c.before} /> : null}
+                {/* Two lines alike: what differs is behind the mask of a number. */}
+                {c.before && c.after && alike(t, locale, c.before, c.after) ? (
+                  <span>{t("reparse.hiddenDiffers")}</span>
                 ) : null}
               </li>
             );

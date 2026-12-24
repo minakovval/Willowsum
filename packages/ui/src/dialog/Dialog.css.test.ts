@@ -152,6 +152,13 @@ describe("CMP-21@poc Dialog styles", () => {
     );
   });
 
+  it("CMP-21@poc: «✕» has the ground of the dialog, so scrolled content does not show through it; hover keeps its own", () => {
+    expect(rule(".ws-dialog-close.ws-icon-button:where(:not(:hover))")).toContain(
+      "background: var(--ws-surface-200);",
+    );
+    expect(rule(".ws-dialog")).toContain("background: var(--ws-surface-200);");
+  });
+
   it("CMP-21@poc AC25: 640 px for `split` and 900 px for `wide`", () => {
     expect(rule('.ws-dialog[data-size="split"]')).toContain("var(--ws-dialog-width-split)");
     expect(rule('.ws-dialog[data-size="wide"]')).toContain("var(--ws-dialog-width-wide)");

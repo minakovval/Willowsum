@@ -20,7 +20,7 @@
 Дві рекомендації, які власник схвалив тим самим «ок»: картку про етап 5 приносить координатор близько 26.12; картки
 власнику лишаються в гілках, що їх ставлять, без одного пронумерованого списку.
 
-Що змінено в репозиторії: [daily summary](../../ops/daily-summary.md) (рядки S1 «PR у роботі», O1, блок
+Що змінено в репозиторії: `docs/ops/daily-summary.md` (прибрано 2026-12-23) (рядки S1 «PR у роботі», O1, блок
 `owner-waits`), `tools/daily-summary/rules.mjs`, `tools/progress-dashboard` (Д-10 «картки в чаті»),
 [project roles](../../../.claude/skills/pr-pipeline/references/project-roles.md), canvas process 12а (b). Промпт
 щоденного завдання за розкладом оновлює та сама гілка.

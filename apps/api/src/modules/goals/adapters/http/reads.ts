@@ -31,7 +31,7 @@ export const cushionAverageRoute = defineRoute({
   path: "/v1/goals/emergency-average",
   operationId: "getGoalEmergencyAverage",
   summary:
-    "«Подушка безпеки»: the space's average monthly expenses over the last 6 full months, without transfers (FR 10, AC 3)",
+    "«Подушка безпеки»: the space's average monthly expenses over the latest 6 full months with data, without transfers (FR 10, AC 3)",
   access: { permission: "household.data.read", feature: FEATURE },
   request: {
     query: z.object({
@@ -53,6 +53,8 @@ export const cushionAverageRoute = defineRoute({
       months: z.number().int(),
       from: z.string(),
       to: z.string(),
+      /** The window ends before the previous month: the data end with the month of `to`. */
+      outdated: z.boolean(),
       /** Some day at the nearest earlier rate, or some left out without a rate. */
       approximate: z.boolean(),
       unavailableCount: z.number().int(),

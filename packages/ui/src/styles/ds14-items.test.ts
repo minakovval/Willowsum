@@ -94,8 +94,9 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     // The page content starts after the navigation (the sidebar or the rail), so the sidebar never overlaps it.
     expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);
-    // The skip link, the tooltip, the toast, the navigation and the calendar layer of a date field (П-6: over the page or
-    // the dialog, never in its scroll body): each is transient or beside the content; the calendar holds the focus itself.
+    // The skip link, the tooltip, the toast, the navigation, the calendar layer of a date field (П-6: over the page or
+    // the dialog, never in its scroll body) and the open list of a select inside a dialog (CMP-03): each is transient or
+    // beside the content; the calendar and the list hold the focus themselves.
     expect(new Set(fixed)).toEqual(
       new Set([
         ".ws-skip",
@@ -104,6 +105,7 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
         ".ws-toast-stack",
         ".ws-nav",
         ".ws-dropdown-panel.ws-calendar",
+        ".ws-dropdown-panel[data-layer]",
       ]),
     );
   });

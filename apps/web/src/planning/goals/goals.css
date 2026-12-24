@@ -280,6 +280,11 @@
   gap: var(--ws-space-2);
 }
 
+/* The three-line hint of an old, approximate average: closer fields keep the step within 624 px (DS-01@PoC AC26). */
+.ws-form-step:has(> .goal-cushion[data-long-hint]) {
+  gap: var(--ws-space-3);
+}
+
 .goal-cushion-row {
   display: flex;
   gap: var(--ws-space-2);

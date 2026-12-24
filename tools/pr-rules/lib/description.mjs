@@ -7,9 +7,9 @@ import { decisionProblems } from './decision-lines.mjs';
 import { lineProblems } from './direction-line.mjs';
 import { dependencyProblems } from './dependencies.mjs';
 import { processChangeProblems } from './process-changes.mjs';
-import { isFingerprintFile, OWNER_DECISION_LABEL, ownerDecisionFiles } from './paths.mjs';
-import { spProblems } from './sp-line.mjs';
-import { workKindProblems } from './work-kind.mjs';
+import { isDocumentsOnly, isFingerprintFile, OWNER_DECISION_LABEL, ownerDecisionFiles } from './paths.mjs';
+import { readSpState, spProblems } from './sp-line.mjs';
+import { hasWorkKindLine, workKindProblems } from './work-kind.mjs';
 
 /**
  * A requirement ID at the start of the title, optionally as a release slice (`BUD-16@PoC`), followed by `:`, `,`,
@@ -66,6 +66,8 @@ const ticked = (line) => /^\s*[-*]\s+\[[xX]\]/.test(line);
  *   `labels`: label names (the `owner-decision` rule also fires on `files` that give the label);
  *   `createdAt`: when the PR was created; from the start day of АН-2/АН-3 (direction-line.mjs) the «Напрям:» and plan lines are required, without it they are not;
  *   `reviewIds`: ids of the reviews on the PR (strings); without them a «Технічне рішення» line is checked for format only
+ * A documents-only PR (`isDocumentsOnly`; owner, 2026-12-23) needs only the title and, when asked, the owner's line:
+ * no sections, and the SP, «Вид роботи», «Напрям» and plan lines are checked only when present.
  * @returns {string[]} problems; empty when the description is fine
  */
 export function checkDescription({ title, body, ids, sensitive, files, filesTruncated = false, labels, reviewIds, createdAt }) {
@@ -77,17 +79,18 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
     problems.push(`The title starts with ${m[1]}, but docs/requirements/ has no file for it.`);
   }
 
+  const short = isDocumentsOnly(files, { truncated: filesTruncated }) && !sensitive?.sensitive;
   const secs = sections(body);
-  for (const name of REQUIRED_SECTIONS) {
+  for (const name of short ? [] : REQUIRED_SECTIONS) {
     if (!secs.has(name)) problems.push(`The description has no «## ${name}» section (see .github/pull_request_template.md).`);
   }
 
   const requirement = (secs.get('Requirement') ?? '').trim();
-  if (secs.has('Requirement') && !requirement) {
+  if (!short && secs.has('Requirement') && !requirement) {
     problems.push('«Requirement» is empty: link the requirement file (for a migrated requirement, the release view).');
   }
 
-  if (secs.has('Acceptance criteria covered')) {
+  if (!short && secs.has('Acceptance criteria covered')) {
     const text = secs.get('Acceptance criteria covered');
     const rows = tableRows(text);
     const dataRows = rows.slice(1).filter((r) => !isSeparator(r) && r.replace(/[|\s-]/g, '') !== '');
@@ -98,7 +101,7 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
     }
   }
 
-  if (secs.has('How it was tested')) {
+  if (!short && secs.has('How it was tested')) {
     const lines = secs
       .get('How it was tested')
       .split('\n')
@@ -120,16 +123,18 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   // NFR-15 FR 22: each new dependency (lock file and package.json diff) is justified in the body.
   problems.push(...dependencyProblems(files, secs, { truncated: filesTruncated }));
   // PRC-02: the SP line (malformed or missing: an error for every PR, owner decision 2026-12-11).
-  problems.push(...spProblems(body).problems);
+  if (!short || readSpState(body).state !== 'missing') problems.push(...spProblems(body).problems);
   // АН-11: a PR that changes AGENTS.md, .claude/ or docs/process/ adds an event to the process change log.
-  if (files) problems.push(...processChangeProblems(files, { truncated: filesTruncated }));
+  // A documents-only PR is asked for the event only when it changes the agent rules (the log stays append-only).
+  const rules = files?.some((f) => [f.filename, f.previous_filename].some((n) => /(^|\/)(AGENTS\.md|CLAUDE\.md)$|(^|\/)\.claude\//i.test(n ?? '')));
+  if (files) problems.push(...processChangeProblems(files, { truncated: filesTruncated, requireEvent: !short || rules }));
   // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
-  problems.push(...workKindProblems(body));
+  if (!short || hasWorkKindLine(body)) problems.push(...workKindProblems(body));
   // Owner decision 2026-12-11: `owner-decision` needs the owner's line; a technical decision cites the approving review.
   const ownerDecision = Boolean(labels?.includes(OWNER_DECISION_LABEL)) || (files ? ownerDecisionFiles(files).length > 0 : false);
   problems.push(...decisionProblems(body, { ownerDecision, reviewIds }));
   // АН-2, АН-3: the «Напрям:» line against the files, the plan line (from the start day, Q-080 «а»).
-  problems.push(...lineProblems(body, { files, truncated: filesTruncated, createdAt }));
+  problems.push(...lineProblems(body, { files, truncated: filesTruncated, createdAt, optional: short }));
   return problems;
 }
 

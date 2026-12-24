@@ -63,7 +63,8 @@ export function settleAmountDecimal(
   if (candidates === 0) return analysis;
 
   const judge = (reading: StatementAnalysis) => {
-    const { figures, exclude } = readFigures(rows, headerRow, firstRow, reading);
+    // `labelled` holds every figure line above a second table's header: they stay figures here too.
+    const { figures, exclude } = readFigures(rows, headerRow, firstRow, reading, labelled);
     const read = readEvents(rows, headerRow, firstRow, reading, options, new Set([...labelled, ...exclude]));
     const card = readCardDebt(read, figures, accountKind);
     const fees = readFeeBasis(card.events, card.figures, reading);

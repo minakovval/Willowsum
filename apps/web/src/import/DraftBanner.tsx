@@ -5,6 +5,7 @@ import { useAuthApi } from "../auth/api.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { spaceToday } from "../space/today.tsx";
 import { loadBatch } from "./api.ts";
+import { CancelDraft, type DraftGone } from "./CancelDraft.tsx";
 import { draftPath, openDraft, savedStep, type Draft } from "./draft.ts";
 
 const STEP_LABEL = {
@@ -17,10 +18,11 @@ const STEP_LABEL = {
 
 /**
  * IMP-01@main-flows FR 9, IMP-08@main-flows FR 23, UX-09@main-flows AC1 (canvas «Незавершений імпорт», CMP-19 tone
- * `info`): «Незавершений імпорт · крок «…»» with the one action «Продовжити імпорт», which opens the draft on the step it
- * was left on and starts its 30 days again. In the last 3 days the banner says the day it is deleted.
+ * `info`): «Незавершений імпорт · крок «…»» with the action «Продовжити імпорт», which opens the draft on the step it
+ * was left on and starts its 30 days again. In the last 3 days the banner says the day it is deleted. The quiet
+ * «Скасувати імпорт» (IMP-01@main-flows FR 7) stands under the text: CMP-19 has one action slot.
  */
-export function DraftBanner({ draft }: { draft: Draft }) {
+export function DraftBanner({ draft, onGone }: { draft: Draft; onGone: (how: DraftGone) => void }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [busy, setBusy] = useState(false);
@@ -73,6 +75,7 @@ export function DraftBanner({ draft }: { draft: Draft }) {
           {t("import.draft.error")}
         </p>
       ) : null}
+      <CancelDraft batchId={draft.batch.id} files={files} onGone={onGone} />
     </Banner>
   );
 }
