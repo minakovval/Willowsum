@@ -19,6 +19,8 @@ export type ProfileLoad =
 /** The session is over or missing (401): the screen offers «Увійти» instead of «Спробувати ще раз». */
 export const isSignedOut = (o: Failed): boolean => o.kind === "problem" && o.problem.status === 401;
 
+const PROFILE_SAVED = "ws:profile-saved";
+
 /**
  * Loads the profile, then reloads it when the window gets the focus or the tab becomes visible again (FR 2). A
  * failed reload keeps the profile already shown. `reload` retries after an error.
@@ -62,9 +64,18 @@ export function useProfile(): { load: ProfileLoad; reload: () => void; replace: 
     setRound((n) => n + 1);
   }, []);
 
+  // A saved profile reaches every screen that shows it at once: the header's name too (UX-09@ds FR 17).
+  useEffect(() => {
+    const saved = (e: Event) => {
+      shown.current = true;
+      setLoad({ state: "ready", profile: (e as CustomEvent<Profile>).detail });
+    };
+    window.addEventListener(PROFILE_SAVED, saved);
+    return () => window.removeEventListener(PROFILE_SAVED, saved);
+  }, []);
+
   const replace = useCallback((p: Profile) => {
-    shown.current = true;
-    setLoad({ state: "ready", profile: p });
+    window.dispatchEvent(new CustomEvent<Profile>(PROFILE_SAVED, { detail: p }));
   }, []);
 
   return { load, reload, replace };

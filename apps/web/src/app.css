@@ -647,7 +647,7 @@ code {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
-  padding: var(--ws-space-3);
+  padding: var(--ws-space-2);
   border: 1px dashed var(--ws-border-control);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-200);

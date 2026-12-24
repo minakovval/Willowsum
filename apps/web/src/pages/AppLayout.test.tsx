@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { resetAuthState } from "../auth/testing.tsx";
+import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
 import { resolveRoute } from "../routing/routes.ts";
 import { AppLayout } from "./AppLayout.tsx";
@@ -23,7 +23,10 @@ beforeEach(() => {
   resetNavigationSession();
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("UX-09@ds section navigation", () => {
   it("UX-09@ds FR 6: a section is a link to its first page, the row lists the current section's pages only; the current page pressed again returns to its root and scrolls up", () => {
@@ -49,5 +52,26 @@ describe("UX-09@ds section navigation", () => {
     expect(within(nav()).queryByRole("link", { name: /адмін|admin/i })).toBeNull();
     for (const path of ["/admin", "/admin/users", "/admin/dashboard"])
       expect(resolveRoute(path).kind).toBe("notFound");
+  });
+});
+
+describe("UX-09@ds the space block", () => {
+  it("UX-09@ds FR 17: the name saved in «Профіль» is in the header at once", async () => {
+    const profile = { name: "Олена Синтетична", email: "olena@example.test" };
+    const api = fakeApi({
+      "GET /v1/profile": { status: 200, body: profile },
+      "PATCH /v1/profile": (c) => ({ status: 200, body: { ...profile, ...(c.body as object) } }),
+    });
+    renderAt("#/planning/budget", api.client);
+    const header = () => document.querySelector("header.ws-header")!.textContent;
+    await waitFor(() => expect(header()).toContain(profile.name));
+    act(() => {
+      window.location.hash = "#/settings/profile";
+    });
+    fireEvent.change(await screen.findByRole("textbox", { name: /^Ім’я/ }), {
+      target: { value: "Марія Синтетична" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(header()).toContain("Марія Синтетична"));
   });
 });
