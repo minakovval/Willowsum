@@ -1832,3 +1832,34 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     180_000,
   );
 });
+
+describe("IMP-03@PoC FR 33: the stored state of one transfer", () => {
+  it("IMP-03@PoC FR 33: is read for its own two sides and its own space, a pair before a dismissal", async () => {
+    const s = await setup();
+    const outs: string[] = [];
+    for (let i = 0; i < 3; i++) outs.push(await add(s.space, s.current, "-12.00", "2026-03-01"));
+    const [rejected, joined, neither] = outs as [string, string, string];
+    const credit = await add(s.space, s.savings, "12.00", "2026-03-01");
+    const pairing = createTransactionPairing(db.databases.for("transactions"), {
+      accounts: createAccountDirectory(db.databases.for("accounts")),
+      ledger: createLedger(db.databases.for("ledger")),
+      audit,
+      newId: randomUUID,
+      rates: () => Promise.reject(new Error("one currency reads no rate")),
+      inRefundPair: createRefundPairLookup(db.databases.for("transfer-matching")).inPair,
+    });
+    const { householdId, accountId } = s.space;
+    expect(await pairing.dismiss(householdId, accountId, rejected, credit)).toBe(true);
+    expect(await pairing.join(householdId, accountId, joined, credit)).toBe(true);
+    await db.owner.query(
+      `INSERT INTO transactions.transfer_dismissals (household_id, outflow_id, inflow_id) VALUES ($1, $2, $3)`,
+      [householdId, joined, credit],
+    );
+    expect((await pairing.transferPair(householdId, rejected, credit))?.state).toBe("dismissed");
+    expect((await pairing.transferPair(householdId, joined, credit))?.state).toBe("pair");
+    expect(await pairing.transferPair(householdId, neither, credit)).toBeNull();
+    const other = await setup();
+    expect(await pairing.transferPair(other.space.householdId, joined, credit)).toBeNull();
+    expect(await pairing.transferPairs(other.space.householdId)).toEqual([]);
+  });
+});
