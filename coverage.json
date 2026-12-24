@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T10:19:32.922Z",
-  "sha": "f7214860b96ae4cf32b2f6cd94cf034b5f701970",
+  "generatedAt": "2026-12-24T10:31:22.602Z",
+  "sha": "df89dfa22e02fa0db51eef9ffb1511cdb293c066",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1167,
+        "covered": 1168,
         "total": 1188
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 217
       },
       "items": {
-        "covered": 2585,
+        "covered": 2586,
         "total": 2616
       }
     },
@@ -108,7 +108,7 @@
       "release": "import",
       "slices": 27,
       "FR": {
-        "covered": 231,
+        "covered": 232,
         "total": 341
       },
       "AC": {
@@ -120,7 +120,7 @@
         "total": 57
       },
       "items": {
-        "covered": 566,
+        "covered": 567,
         "total": 816
       }
     },
@@ -188,7 +188,7 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 388,
+        "covered": 389,
         "total": 1235
       },
       "AC": {
@@ -200,7 +200,7 @@
         "total": 337
       },
       "items": {
-        "covered": 894,
+        "covered": 895,
         "total": 2853
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3590,
-    "mentions": 19879
+    "covered": 3591,
+    "mentions": 19892
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3713,6 +3713,7 @@
     "IMP-03:d402f5f102f772d1",
     "IMP-03:d50bcf93348e2201",
     "IMP-03:d95835513923dbe1",
+    "IMP-03:d9b0048d54e30a83",
     "IMP-03:dbda7571ec46e251",
     "IMP-03:dc6de6c483542775",
     "IMP-03:dd13b4977b5867fc",
@@ -7469,7 +7470,7 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 34,
+        "covered": 35,
         "total": 35
       },
       "AC": {
@@ -7481,7 +7482,7 @@
         "total": 4
       },
       "items": {
-        "covered": 98,
+        "covered": 99,
         "total": 103
       },
       "fingerprintErrors": 0,
