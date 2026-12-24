@@ -1,0 +1,39 @@
+// What the ledger is given (ENG-02 FR 4). A later part finds the layout; this part only applies it. No language word,
+// bank name or date format lives here: everything a region decides comes in as data or as an injected reader.
+import type { Decimal } from "@willowsum/domain-kernel";
+
+/** The answer of an injected reader: a value, no value, or text it cannot read. */
+export type CellReading<T> =
+  | { readonly kind: "value"; readonly value: T }
+  | { readonly kind: "empty" }
+  | { readonly kind: "unreadable" };
+
+/** What is known about a printed state value (ENG-07 FR 10). The meaning is never guessed here. */
+export interface StateFact {
+  /** The value means the money has not moved yet: the first reading of the record is «pending». */
+  readonly pending: boolean;
+  /** The meaning is not proven, so the value stays an open field of the result. */
+  readonly open: boolean;
+}
+
+export interface TableLayout {
+  /** Records that are header lines, repeated ones included. */
+  readonly headerRecords: ReadonlySet<number>;
+  /** First and last record of the table's data; what is before is intro, what is after is footer. */
+  readonly firstRecord: number;
+  readonly lastRecord: number;
+  readonly columns: number;
+  readonly dateColumn: number;
+  readonly amountColumns: readonly number[];
+  readonly balanceColumn: number | null;
+  readonly stateColumn: number | null;
+  readonly descriptionColumns: readonly number[];
+  /** Records already known to print a balance or a total. */
+  readonly balanceRecords: ReadonlySet<number>;
+  readonly totalRecords: ReadonlySet<number>;
+  /** The date as an ISO calendar date. */
+  readonly readDate: (cell: string) => CellReading<string>;
+  /** An amount or a balance; the column lets the caller apply its direction. */
+  readonly readFigure: (cell: string, column: number) => CellReading<Decimal>;
+  readonly readState: (cell: string) => StateFact;
+}
