@@ -13,6 +13,7 @@ import {
 } from "../../file-parsers/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
+import { typedRows, withTypedFields } from "./typed-fields.ts";
 
 /**
  * IMP-08@main-flows FR 7: the currency of each account of a file as the person chose it, and how it was read. One rule
@@ -261,10 +262,29 @@ function oneReadingKeys(events: readonly StatementEvent[]): ReadonlySet<string> 
 }
 
 /**
- * The rows of a file in the currency of their account under the batch's decisions: the person's choice, else the
- * currency of the account «Створити рахунок» makes (several accounts, no currency column). Stored rows only, once.
+ * The rows of a file as every reader takes them: in the currency of their account under the batch's decisions, then with
+ * the fields the person typed by hand (IMP-05@main-flows FR 14) over them. Stored rows only, once.
  */
 export function eventsInAccountCurrency(
+  events: readonly StatementEvent[],
+  review: Pick<FileReview, "batchFileId" | "accountId" | "checks">,
+  decisions: readonly Decided[],
+  analysis: StatementAnalysis,
+): readonly StatementEvent[] {
+  const typed = typedRows(review.batchFileId, decisions);
+  const read = accountReading(events, review, decisions, analysis);
+  if (typed.size === 0) return read;
+  return read.map((e) => {
+    const fields = typed.get(e.row);
+    return fields ? withTypedFields(e, fields) : e;
+  });
+}
+
+/**
+ * The rows of a file in the currency of their account under the batch's decisions: the person's choice, else the
+ * currency of the account «Створити рахунок» makes (several accounts, no currency column).
+ */
+function accountReading(
   events: readonly StatementEvent[],
   review: Pick<FileReview, "batchFileId" | "accountId" | "checks">,
   decisions: readonly Decided[],

@@ -1768,3 +1768,5 @@ export function createTransactionOneSidedBulkActions(
     handOff: { accounts: ports.accounts, ledger: ports.ledger, audit: transactionAudit(ports.audit) },
   });
 }
+
+export { counterpartyText, descriptionText, isCalendarDay } from "./domain/transactions.ts";

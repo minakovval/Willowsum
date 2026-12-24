@@ -15,6 +15,8 @@ import { maskNumbers, type BatchState } from "../domain/index.ts";
 import {
   accountParts,
   fileRows,
+  lentCurrency,
+  movementOf,
   type ApplyPorts,
   type ApplyBatchesTx,
   type RowIssue,
@@ -34,6 +36,7 @@ import {
   type GroupAction,
   type RowAction,
 } from "./review.ts";
+import { TYPED_FIELDS, typedOf, type TypedField } from "./typed-fields.ts";
 
 /**
  * The review of one parsed file for the wizard's step «Перевірка розпізнавання» (IMP-08@PoC FR 5–7, FR 10, AC3–AC6,
@@ -56,6 +59,55 @@ export type BankStatus = (typeof BANK_STATUSES)[number];
 /** A filter of the review's rows (IMP-08 FR 5, FR 6). */
 export const REVIEW_ROW_FILTERS = [...REVIEW_ROW_STATES, "sign-unconfirmed", "changed"] as const;
 export type ReviewRowFilter = (typeof REVIEW_ROW_FILTERS)[number];
+
+/** IMP-05@main-flows FR 14: a field a person typed — the value in the row now and the one that was read (null: none). */
+export interface TypedView {
+  readonly field: TypedField;
+  readonly value: string;
+  readonly original: string | null;
+}
+
+/** The typed fields of each typed row of the file, in the order of the rows. `events` are the rows the file is read as. */
+export function typedViews(
+  events: readonly StatementEvent[],
+  plan: FilePlan,
+  accountCurrency: string | null,
+): readonly { readonly row: number; readonly fields: readonly TypedView[] }[] {
+  const flipped = new Set(plan.flipped);
+  const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
+  return events.flatMap((e) => {
+    const typed = typedOf(e);
+    if (!typed) return [];
+    const { read, fields } = typed;
+    const leg = read.legs.length === 1 ? read.legs[0]! : null;
+    const moved = () => {
+      if (!leg) return null;
+      try {
+        return movementOf(read, leg.amount, flipped.has(e.row), chosen.get(e.row)).toFixed();
+      } catch {
+        return maskText(leg.amount);
+      }
+    };
+    const text = (t: string | null) => (t === null ? null : maskText(t));
+    const original: Record<TypedField, () => string | null> = {
+      date: () => read.date,
+      amount: moved,
+      currency: () => leg?.currency ?? read.currency ?? lentCurrency(read, accountCurrency),
+      description: () => text(read.description),
+      counterparty: () => text(read.counterparty),
+      fee: () => read.fee?.amount ?? null,
+    };
+    return [
+      {
+        row: e.row,
+        fields: TYPED_FIELDS.flatMap((field) => {
+          const value = fields[field];
+          return value === undefined ? [] : [{ field, value, original: original[field]() }];
+        }),
+      },
+    ];
+  });
+}
 
 export interface ReviewRow {
   readonly row: number;
@@ -102,6 +154,8 @@ export interface ReviewRow {
    * The window of the original and the list of rows show this one.
    */
   readonly fileRow: number | null;
+  /** IMP-05@main-flows FR 14: the fields a person typed into the row; absent — none. */
+  readonly typed?: readonly TypedView[];
 }
 
 export interface FileReviewSummary {
@@ -195,19 +249,25 @@ export function reviewRows(
       (x) => x.decision.kind === "file-accounts-confirm" && x.decision.fileId === review.batchFileId,
     );
   const wideColumns = checks.accounts?.source === "wide" ? checks.accounts.accounts.length : null;
+  const typed = new Map(
+    typedViews(events, plan, review.accountCurrency).map((t) => [t.row, t.fields] as const),
+  );
   return events.map((e): ReviewRow => {
     const action = d.disposition(e.row);
     const accountPending = awaiting && e.account !== undefined;
     const own = d.own(e.row);
     const question = questions.get(e.row);
     const value = chosen.get(e.row) ?? null;
+    const typedFields = typed.get(e.row);
+    // A typed amount is the person's answer about the row's reading and sign.
+    const amountTyped = typedOf(e)?.fields.amount !== undefined;
+    const signOpen = unconfirmed.has(e.row) && !amountTyped;
     const state: ReviewRowState =
       action === "exclude"
         ? "excluded"
-        : question && value === null && !closesQuestion(d.answer(e.row, "clarify"))
+        : question && value === null && !amountTyped && !closesQuestion(d.answer(e.row, "clarify"))
           ? "needs-clarification"
-          : (unconfirmed.has(e.row) && d.answer(e.row, "review") === null) ||
-              (accountPending && action === null)
+          : (signOpen && d.answer(e.row, "review") === null) || (accountPending && action === null)
             ? "needs-review"
             : issues.has(e.row)
               ? "error"
@@ -217,8 +277,9 @@ export function reviewRows(
       row: e.row,
       state,
       decision: action === null ? null : { action, from: own === null ? "group" : "row" },
-      changed: state !== "excluded" && (flipped.has(e.row) || readsOtherwise(e, value)),
-      signUnconfirmed: unconfirmed.has(e.row),
+      changed:
+        state !== "excluded" && (typedFields !== undefined || flipped.has(e.row) || readsOtherwise(e, value)),
+      signUnconfirmed: signOpen,
       sign: sign ? { basis: sign.basis, confidence: sign.confidence, confirmed: sign.confirmed } : null,
       reading: question
         ? {
@@ -235,6 +296,7 @@ export function reviewRows(
       accountPending,
       account: e.account ?? null,
       fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
+      ...(typedFields ? { typed: typedFields } : {}),
     };
   });
 }

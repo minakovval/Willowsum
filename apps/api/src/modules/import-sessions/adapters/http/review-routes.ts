@@ -26,6 +26,7 @@ import {
   ROW_UNREAD,
   type DuplicatePreview,
   type ReviewRow,
+  TYPED_FIELDS,
 } from "../../application/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { guarded, owner, walletsOf } from "./routes.ts";
@@ -56,6 +57,13 @@ export const evidenceSchema = z.object({
   of: z.number().int().optional(),
   word: z.string().optional(),
   example: z.string().optional(),
+});
+
+/** A typed field: the value in the row now and the one that was read (null: none was read). */
+const typedViewSchema = z.object({
+  field: z.enum(TYPED_FIELDS).meta(extensible),
+  value: z.string(),
+  original: z.string().nullable(),
 });
 
 const reviewRowSchema = z.object({
@@ -105,6 +113,8 @@ const reviewRowSchema = z.object({
   account: z.string().nullable(),
   /** IMP-15 FR 7: the file's row (from 1) of a row of the wide format, which `row` is the event's number of; null — `row` is the file's row. */
   fileRow: z.number().int().min(1).nullable(),
+  /** IMP-05@main-flows FR 14: the fields a person typed into the row (`row-fields`); absent — none. */
+  typed: z.array(typedViewSchema).optional(),
 });
 
 function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
@@ -131,6 +141,7 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     accountPending: r.accountPending,
     account: r.account,
     fileRow: r.fileRow,
+    ...(r.typed ? { typed: r.typed.map((t) => ({ ...t })) } : {}),
   };
 }
 
@@ -619,6 +630,8 @@ const leaveOutSchema = z.object({
       leftOut: z
         .array(z.number().int())
         .meta({ description: "The rows that cannot be written, left out by their own decision" }),
+      /** IMP-05@main-flows FR 14: the rows with fields typed by hand; absent — none. */
+      typed: z.array(z.object({ row: z.number().int(), fields: z.array(typedViewSchema) })).optional(),
     }),
   ),
   accounts: z.array(

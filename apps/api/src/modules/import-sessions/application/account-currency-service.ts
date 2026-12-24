@@ -17,6 +17,7 @@ import {
   type CurrencyReading,
   NOT_READ,
 } from "./account-currency.ts";
+import { typedOf } from "./typed-fields.ts";
 import type { AccountRow } from "./account-rows.ts";
 import { isCurrencyWritable, lentCurrency } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
@@ -196,11 +197,14 @@ export async function previewAccountCurrency(
       if (after === null) rowsToAsk += 1;
       if (before === after) return;
       rowsChanged += 1;
-      const amount = e.legs[0]?.amount;
-      if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || before === null || !amount || !e.date) return;
+      // IMP-05@main-flows FR 14: an example shows what was typed over the row.
+      const typed = typedOf(will.events[i]!)?.fields;
+      const amount = typed?.amount ?? e.legs[0]?.amount;
+      const date = typed?.date ?? e.date;
+      if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || before === null || !amount || !date) return;
       examples.push({
-        date: e.date,
-        description: shownText(e.description ?? ""),
+        date,
+        description: shownText(typed?.description ?? e.description ?? ""),
         before: money(new Decimal(amount).toFixed(), before),
         after: after === null ? null : money(new Decimal(amount).toFixed(), after),
         purchase: e.original?.currency ? money(e.original.amount, e.original.currency) : null,

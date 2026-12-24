@@ -93,6 +93,12 @@ export interface IncomingRow {
    * (`operationKey` of the application layer). Absent or null — the format has none: the row is judged by the key.
    */
   readonly operationKey?: string | null;
+  /**
+   * IMP-05@main-flows FR 14: the row's date, amount and description as the file gave them, when the person typed over one
+   * of them. The duplicate rules compare these, as the transaction keeps them beside the typed values; the rules about
+   * the person's own records (FR 5) take the row's values. Absent — the same.
+   */
+  readonly asRead?: { readonly date: string; readonly amount: Money; readonly description: string | null };
   /** The balance after the operation as printed; null — the file has none. */
   readonly balance: Money | null;
   readonly status: "posted" | "pending";
@@ -243,6 +249,8 @@ export function normalizeDescription(text: string | null): string {
 }
 
 const bankAmount = (t: KnownTransaction) => t.bankAmount ?? t.amount;
+/** The row as the bank gave it. */
+const bankSide = (r: IncomingRow) => r.asRead ?? r;
 const amountText = (m: Money) => `${m.currency} ${m.amount.toString()}`;
 /**
  * FR 1, FR 4 (#654): the balance after the operation as the key compares it — its value first, then only its size. A
@@ -289,7 +297,7 @@ const byDateThenId = (a: KnownTransaction, b: KnownTransaction) =>
 
 export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const ordered = [...input.rows].sort((a, b) => a.row - b.row);
-  const keyOf = (r: IncomingRow) => duplicateKey(input.accountId, r);
+  const keyOf = (r: IncomingRow) => duplicateKey(input.accountId, bankSide(r));
   // FR 2: the occurrence of each row among the file's rows with the same key (without the balance: two coffees of a
   // day are «повтор у файлі» even when the file prints a balance after each).
   const occurrence = new Map<number, number>();
@@ -336,7 +344,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
         !t.merged &&
         !t.transfer
       )
-        push(processing, duplicateKey(input.accountId, t), t);
+        push(processing, duplicateKey(input.accountId, { ...t, amount: bankAmount(t) }), t);
     for (const r of [...input.failed].sort((a, b) => a.row - b.row)) {
       const match = (processing.get(keyOf(r)) ?? []).find(
         (t) =>
@@ -363,14 +371,16 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !reversed.has(t.transactionId));
     // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate. The count k of n (FR 2) is the key's
     // rule: every row of a held identifier is its duplicate, a transaction no other row took first.
-    const same = held.filter((t) => r.amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)));
+    const same = held.filter(
+      (t) => bankSide(r).amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)),
+    );
     const match = same.find((t) => !used.has(t.transactionId)) ?? same[0];
     if (match) {
       used.add(match.transactionId);
       duplicateOf.set(r.row, match.transactionId);
       continue;
     }
-    const differs = held.find((t) => !r.amount.equals(bankAmount(t)) && !pendingLike(t));
+    const differs = held.find((t) => !bankSide(r).amount.equals(bankAmount(t)) && !pendingLike(t));
     if (differs) otherAmount.set(r.row, differs.transactionId);
   }
   // FR 1: by key, status and balance («*» — any balance), each in the order of (date, id), read from its head.
@@ -382,7 +392,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   // IMP-18@import FR 4: a row with an identifier is compared by the key only with transactions without one (`bare`).
   const bare = (k: string) => `bare:${k}`;
   for (const t of existing) {
-    const k = duplicateKey(input.accountId, t);
+    const k = duplicateKey(input.accountId, { ...t, amount: bankAmount(t) });
     for (const key of t.operationKey ? [k] : [k, bare(k)]) {
       push(byKey, listKey(key, classOf(t), ANY), t);
       push(byKey, listKey(key, classOf(t), t.balanceAfter ? balanceText(t.balanceAfter) : NONE), t);
@@ -406,9 +416,9 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const legacyKey = (r: IncomingRow) =>
     r.legacyDescription === undefined ||
     r.legacyDescription === null ||
-    normalizeDescription(r.legacyDescription) === normalizeDescription(r.description)
+    normalizeDescription(r.legacyDescription) === normalizeDescription(bankSide(r).description)
       ? null
-      : duplicateKey(input.accountId, { ...r, description: r.legacyDescription });
+      : duplicateKey(input.accountId, { ...bankSide(r), description: r.legacyDescription });
   const balancePasses = input.creditCard
     ? (["value", "size", "none"] as const)
     : (["value", "none"] as const);
@@ -506,22 +516,23 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
 
     // FR 6: a posted row in place of a pending one of a previous import.
     if (r.status === "posted") {
-      const tolerance = replaceTolerance(r.amount.amount);
-      const pending = around(pendingByDay, REPLACE_WINDOW_DAYS, 0, (d) => d, r.date)
+      const bank = bankSide(r);
+      const tolerance = replaceTolerance(bank.amount.amount);
+      const pending = around(pendingByDay, REPLACE_WINDOW_DAYS, 0, (d) => d, bank.date)
         .filter(
           (t) =>
             // FR 6 compares the bank's two amounts: a correction by the person never unlinks the operation.
-            bankAmount(t).currency === r.amount.currency &&
+            bankAmount(t).currency === bank.amount.currency &&
             // Posted on the pending date or up to 10 days after it, never before.
-            dayNumber(t.date) <= dayNumber(r.date) &&
+            dayNumber(t.date) <= dayNumber(bank.date) &&
             // The same direction: a debit never replaces a credit, whatever the tolerance.
-            bankAmount(t).amount.isNegative() === r.amount.amount.isNegative() &&
-            bankAmount(t).amount.minus(r.amount.amount).abs().lte(tolerance),
+            bankAmount(t).amount.isNegative() === bank.amount.amount.isNegative() &&
+            bankAmount(t).amount.minus(bank.amount.amount).abs().lte(tolerance),
         )
         .map((t) => ({
           t,
-          gap: bankAmount(t).amount.minus(r.amount.amount).abs(),
-          days: Math.abs(dayNumber(t.date) - dayNumber(r.date)),
+          gap: bankAmount(t).amount.minus(bank.amount.amount).abs(),
+          days: Math.abs(dayNumber(t.date) - dayNumber(bank.date)),
         }))
         // IMP-18@import FR 4: the pending one with the row's identifier before any other.
         .sort(
@@ -539,7 +550,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
           !t.merged &&
           t.importBatchId !== input.batchId &&
           !used.has(t.transactionId) &&
-          bankAmount(t).equals(r.amount),
+          bankAmount(t).equals(bank.amount),
       );
       const best = named ?? pending[0]?.t;
       if (best) {

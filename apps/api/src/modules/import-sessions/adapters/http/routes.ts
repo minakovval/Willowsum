@@ -665,6 +665,26 @@ const decisionSchema = z.discriminatedUnion("kind", [
     value: z.string().regex(/^-?\d{1,80}(\.\d{1,30})?$/),
     applyToFile: z.boolean(),
   }),
+  /**
+   * IMP-05@main-flows FR 14: fields of a row typed by hand before the write; sent again, they replace the ones before;
+   * `fields` null takes them back.
+   */
+  z.strictObject({
+    kind: z.literal("row-fields"),
+    fileId,
+    row,
+    fields: z
+      .strictObject({
+        date: z.string().max(10).optional(),
+        /** What moves on the account, signed, as decimal text. */
+        amount: z.string().max(50).optional(),
+        currency: z.string().max(10).optional(),
+        description: z.string().max(4000).optional(),
+        counterparty: z.string().max(1000).optional(),
+        fee: z.string().max(50).optional(),
+      })
+      .nullable(),
+  }),
   z.strictObject({ kind: z.literal("date-order"), fileId, order: z.enum(DATE_ORDER_CHOICES) }),
   z.strictObject({
     kind: z.literal("group"),
