@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { upperBound } from "./bound.ts";
 import { same } from "./compare.ts";
 import { judge, type Judgement } from "./judge.ts";
+import { ratesOf, type RatedFile, type Rates } from "./limits.ts";
 import { checkCorpus, checkLines, GROUPS, NAMED_GROUPS, type CorpusFile, type Group } from "./marks.ts";
 import type { Engine, EngineInput, Outcome, Property, Reading } from "./reading.ts";
 import { damaged, transformations, type Damage, type Transformation } from "./variants.ts";
@@ -17,7 +18,7 @@ export type Counts = Readonly<Partial<Record<string, number>>>;
 /** How the file ended for the person. */
 export type Ending = Outcome | "not-read";
 
-export interface FileMeasure extends Judgement {
+export interface FileMeasure extends Judgement, Omit<RatedFile, "group"> {
   readonly ending: Ending;
   /** Open properties for lack of proof, and for any other reason (FR 4, EC1). */
   readonly unproven: number;
@@ -75,6 +76,8 @@ export interface GroupTotals {
 }
 
 export interface RunReport {
+  /** Totals over the files FR 10 is about, hidden groups among them: no names. */
+  readonly rates: Rates;
   readonly groups: Readonly<Partial<Record<Group, GroupTotals>>>;
   readonly files: readonly FileResult[];
   /** Per kind of damage: the damaged files and those of them «Перевірено». */
@@ -110,8 +113,6 @@ const FIELDS = 5;
 interface Judged {
   readonly truth: CorpusFile;
   readonly result: FileMeasure;
-  /** The balance of the file as given is proven. */
-  readonly verified: boolean;
 }
 
 const count = <T>(list: readonly T[], test: (x: T) => boolean): number => list.filter(test).length;
@@ -129,7 +130,7 @@ function totalsOf(list: readonly Judged[]): Totals {
   const ending = (e: Ending): number => count(list, (j) => j.result.ending === e);
   const formats = (of: readonly Judged[]): number =>
     new Set(of.map((j) => j.truth.formatKey ?? j.truth.file)).size;
-  const balanced = read.filter((j) => j.truth.opening !== undefined || j.truth.closing !== undefined);
+  const balanced = read.filter((j) => j.result.balances);
   return {
     files: list.length,
     notRead: ending("not-read"),
@@ -147,7 +148,7 @@ function totalsOf(list: readonly Judged[]): Totals {
     right: sum(list, (j) => j.result.right),
     rightMarked: sum(list, (j) => j.result.rightMarked),
     balancedFiles: balanced.length,
-    notVerified: count(balanced, (j) => !j.verified),
+    notVerified: count(balanced, (j) => !j.result.verified),
     formats: formats(read),
     silentFormats: formats(read.filter((j) => j.result.silent.length > 0)),
     fields: sum(read, (j) => FIELDS * j.truth.rows.length),
@@ -206,12 +207,16 @@ export async function runCorpus(
       }
       judged.push({
         truth,
-        verified: reading.read && reading.balance === "verified",
         result: {
           ...judge(truth, reading),
           ...openOf(reading),
           ending: reading.read ? reading.outcome : "not-read",
           transforms,
+          balances: truth.opening !== undefined || truth.closing !== undefined,
+          // The balance of the file as given is proven.
+          verified: reading.read && reading.balance === "verified",
+          knownFormat: reading.knownFormat,
+          profileFirst: reading.profileFirst,
         },
       });
     } catch (error) {
@@ -236,6 +241,7 @@ export async function runCorpus(
     };
   }
   return {
+    rates: ratesOf(judged.map((j) => ({ ...j.result, group: j.truth.group }))),
     groups,
     files: judged
       .filter((j) => NAMED_GROUPS.has(j.truth.group))

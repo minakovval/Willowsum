@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { upperBound } from "./bound.ts";
-import { inProcessEngine, outcomeOf, todayEngine, unprovenOf } from "./engine-today.ts";
+import { checkEngines, measureEngines, type BaselineFile } from "./engine-gate.ts";
+import { outcomeOf, todayEngine, unprovenOf } from "./engine-today.ts";
+import { REGISTRY } from "./engines.ts";
 import {
   baselineOf,
   gate,
@@ -59,12 +61,15 @@ const answer = (over: Partial<Reading> = {}): Reading => ({
   covers: [],
   outcome: "none",
   balance: "no-balances",
+  knownFormat: null,
+  profileFirst: null,
   ...over,
 });
 const wrongSum = answer({ operations: [op({ amount: "-11.00" })] });
 const wrongDate = answer({ operations: [op({ date: "2026-03-02" })] });
 /** Answers by the file's name; a file not listed is read right. */
 const engine = (answers: Record<string, Reading> = {}): Engine => ({
+  name: "fake",
   read: (bytes) => Promise.resolve(answers[new TextDecoder().decode(bytes)] ?? answer()),
 });
 const measure = async (dir: string, answers: Record<string, Reading> = {}): Promise<Baseline> =>
@@ -150,7 +155,7 @@ describe("the change gate", () => {
   it("ENG-12@engine FR 2: a hidden file without an extension is not printed as a type", async () => {
     const report = await runCorpus(
       folder({ "secret-bank": truthOf({ group: "new-held-out" }) }),
-      { read: async () => answer() },
+      { name: "fake", read: async () => answer() },
       { variants: true },
     );
     expect(reportLines(report).join("\n")).not.toContain("secret-bank");
@@ -256,9 +261,9 @@ describe("the change gate", () => {
   });
 
   it("ENG-12@engine FR 4: the corpus as committed passes the gate", { timeout: 180_000 }, async () => {
-    const base = JSON.parse(readFileSync(join(importCorpus, "strict-baseline.json"), "utf8")) as Baseline;
-    const report = await runCorpus(join(importCorpus, "files"), inProcessEngine(), { variants: true });
-    expect(gate(base, baselineOf(report)).problems).toEqual([]);
+    const base = JSON.parse(readFileSync(join(importCorpus, "strict-baseline.json"), "utf8")) as BaselineFile;
+    const reports = await measureEngines(join(importCorpus, "files"), REGISTRY, { variants: true });
+    expect(checkEngines(base, REGISTRY, reports).problems).toEqual([]);
   });
 });
 
@@ -371,6 +376,7 @@ describe("the variants of a file", () => {
   }
   /** Reads the original right, every other content with another sum, and calls everything proven. */
   const fragile: Engine = {
+    name: "fragile",
     read: (b) =>
       Promise.resolve(
         answer({
