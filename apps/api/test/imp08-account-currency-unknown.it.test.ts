@@ -73,17 +73,20 @@ function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body
 
 const text = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
 
-async function batchWith(space: Space, bytes: Buffer) {
+async function batchWith(space: Space, ...contents: readonly Buffer[]) {
   const created = await call(space, "POST", "/v1/import/batches", {});
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
   const body = Buffer.concat([
-    Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="nocurrency.csv"\r\nContent-Type: text/csv\r\n\r\n`,
-    ),
-    bytes,
-    Buffer.from(`\r\n--${boundary}--\r\n`),
+    ...contents.flatMap((bytes, i) => [
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="nocurrency${i}.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+      ),
+      bytes,
+      Buffer.from("\r\n"),
+    ]),
+    Buffer.from(`--${boundary}--\r\n`),
   ]);
   const res = await app.inject({
     method: "POST",
@@ -133,19 +136,13 @@ async function work(householdId: string): Promise<void> {
   }
 }
 
-async function parsedBatch(space: Space, accountId: string | null, bytes: Buffer, confirm = true) {
-  const batch = await batchWith(space, bytes);
+async function parsedBatch(space: Space, ...contents: readonly Buffer[]) {
+  const batch = await batchWith(space, ...contents);
   const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
-    files: batch.fileIds.map((fileId) => ({ fileId, ...(accountId ? { accountId } : {}) })),
+    files: batch.fileIds.map((fileId) => ({ fileId })),
   });
   expect(started.statusCode, started.body).toBe(200);
   await work(space.householdId);
-  // A file in several currencies has no one sum to check (IMP-05): the user confirms «Залишки не перевірено».
-  if (!confirm) return batch;
-  const confirmed = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
-    decisions: batch.fileIds.map((fileId) => ({ kind: "flag", fileId, code: "balance-not-checked" })),
-  });
-  expect(confirmed.statusCode, confirmed.body).toBe(200);
   return batch;
 }
 
@@ -248,10 +245,10 @@ const UNKNOWN = {
   currencyBasisColumn: null,
 };
 
-async function uploaded(lines: readonly string[]) {
+async function uploaded(...files: readonly (readonly string[])[]) {
   const space = await newSpace();
-  const batch = await parsedBatch(space, null, text(lines), false);
-  return { space, batchId: batch.batchId, fileId: batch.fileIds[0]! };
+  const batch = await parsedBatch(space, ...files.map(text));
+  return { space, batchId: batch.batchId, fileId: batch.fileIds[0]!, fileIds: batch.fileIds };
 }
 type Up = Awaited<ReturnType<typeof uploaded>>;
 
@@ -365,5 +362,31 @@ describe("IMP-08@main-flows FR 7: a file that names no currency at all", () => {
       ["EUR", "-9"],
       ["EUR", "-10.5"],
     ]);
+  });
+
+  it("IMP-08@main-flows FR 7: «Перевірка» judges the rows in the currency of the account the batch is about to make", async () => {
+    // No card amount: the row is in the operation's EUR, which says nothing of the account and cannot go into UAH.
+    const header = "Дата;Рахунок;Опис;Сума в валюті картки;Сума в валюті операції;Валюта операції";
+    const card = (day: number, name: string) => `${day}.03.2026;${name};Kawa Test;-${day}.00;-${day}.00;UAH`;
+    const abroad = (day: number, name: string) => `${day}.03.2026;${name};Pub Test;;-5.00;EUR`;
+    const up = await uploaded([
+      header,
+      card(17, "Тестова картка"),
+      card(18, "Тестова картка"),
+      abroad(19, "Тестова картка"),
+      card(20, "Тестова готівка"),
+      card(21, "Тестова готівка"),
+      abroad(22, "Тестова готівка"),
+    ]);
+    const saved = await decide(up, [
+      create(up, "UAH", "a0", "Тестова картка"),
+      create(up, "UAH", "a1", "Тестова готівка"),
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const url = `/v1/import/batches/${up.batchId}/files/${up.fileId}/review/rows`;
+    const rows = (await call(up.space, "GET", url)).json().items as { state: string; issue: string }[];
+    const ok = ["ok", null];
+    const refused = ["error", "currency"];
+    expect(rows.map((r) => [r.state, r.issue])).toEqual([ok, ok, refused, ok, ok, refused]);
   });
 });
