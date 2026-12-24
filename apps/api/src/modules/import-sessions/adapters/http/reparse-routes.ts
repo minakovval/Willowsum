@@ -41,6 +41,7 @@ const extensible = { "x-extensible-enum": true } as const;
 /** The kinds of a person's decision (`DecisionInput`). */
 const LOST_KINDS = [
   "file-account",
+  "account-currency",
   "file-accounts-confirm",
   "account",
   "balance",

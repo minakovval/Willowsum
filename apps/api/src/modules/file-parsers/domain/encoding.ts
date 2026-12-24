@@ -64,7 +64,7 @@ export function decodeText(bytes: Uint8Array, encoding: Encoding): string {
 const CYRILLIC = /[а-яёіїєґ]/;
 const COMMON_CYRILLIC = new Set(Array.from("оаніитерсвлкдмуп"));
 const LATIN_EXTENDED = /[À-ɏ]/;
-const ALLOWED_SYMBOLS = new Set(Array.from("«»–—‘’‚“”„№€₴£¥·…°§©®±× "));
+const ALLOWED_SYMBOLS = new Set(Array.from("«»–—‘’‚“”„№€₴₹£¥·…°§©®±× "));
 const HEADER_WORDS = [
   "дата",
   "сума",
@@ -181,7 +181,7 @@ const PROOF_CHARS = 3;
 
 /**
  * Valid UTF-8 to the last byte with several different characters outside ASCII: text in a legacy encoding practically
- * never is. A NUL byte leaves the choice to the readings (UTF-16 without a BOM is often valid UTF-8 too).
+ * never is. So is «₹» alone (#2290): its three bytes read as «в‚№» in Windows-1251. A NUL byte leaves the choice to the readings (UTF-16 without a BOM is often valid UTF-8 too).
  */
 function isStrictUtf8(bytes: Uint8Array): boolean {
   if (bytes.includes(0)) return false;
@@ -191,6 +191,7 @@ function isStrictUtf8(bytes: Uint8Array): boolean {
   } catch {
     return false;
   }
+  if (text.includes("₹")) return true;
   const distinct = new Set<string>();
   for (const c of text) if (c > "\x7f" && distinct.add(c).size === PROOF_CHARS) return true;
   return false;

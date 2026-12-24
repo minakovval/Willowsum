@@ -42,6 +42,10 @@ import {
   ReviewFilterRefused,
   accountRowCounts,
   accountRows,
+  CURRENCY_BASES,
+  currencyFieldsOf,
+  currencyReadings,
+  existingAccountOf,
   ApplyUnsupported,
   BALANCE_CHOICES,
   decide,
@@ -105,7 +109,7 @@ import {
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
 import { formKey, JOIN_REASONS } from "../../application/account-join.ts";
-import { namedAccounts, type SpaceAccounts } from "../../application/account-proposals.ts";
+import { namedAccounts, proposalOfRow, type SpaceAccounts } from "../../application/account-proposals.ts";
 import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
@@ -113,6 +117,7 @@ import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
 import { handOffNow, importSessionsServices, type ParseServices } from "./services.ts";
+import { opener } from "./opener.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 
 /**
@@ -666,6 +671,20 @@ const decisionSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("flag"), fileId: fileId.nullable(), code: z.enum(FLAG_CODES) }),
   z.strictObject({ kind: z.literal("account"), fileId }),
+  /**
+   * IMP-08@main-flows FR 7: the currency of an account of a file as the person chose it; `currency` null only with
+   * `multiCurrency`. Its rows are read in it; refused for an existing account in another currency.
+   */
+  z.strictObject({
+    kind: z.literal("account-currency"),
+    fileId,
+    account: z.string().refine((v) => ACCOUNT_KEY.test(v), "Not an account key"),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3,10}$/)
+      .nullable(),
+    multiCurrency: z.boolean(),
+  }),
   z.strictObject({ kind: z.literal("balance"), fileId, choice: z.enum(BALANCE_CHOICES) }),
   // IMP-15 FR 3: `account` is a key of the file's accounts (`a0`, `a1`…) or `own` (the only account of a file with no list); `accountId` only with «existing», `into` with «merge», `name`/`currency` with «create».
   z.strictObject({
@@ -872,6 +891,8 @@ export const decideImportBatchRoute = defineRoute({
       );
       for (const m of mapped) if (!own.has(m.id)) throw refusal(new DecisionRefused("CATEGORY_INVALID", m.i));
     }
+    // IMP-08@main-flows FR 7: the currencies of the existing accounts a currency choice goes to — theirs win.
+    const wallets = await walletsOfTargets(ctx, params.batchId, body.decisions as DecisionInput[]);
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
@@ -885,6 +906,7 @@ export const decideImportBatchRoute = defineRoute({
           body.decisions as DecisionInput[],
           tails,
           currencies,
+          wallets,
         );
         // IMP-08@main-flows FR 7: a file bound to a card or a loan here is read again for it (the debt's sign).
         const again = await rereadForKind(
@@ -1187,6 +1209,48 @@ export const importBatchReadinessRoute = defineRoute({
   },
 });
 
+/** The currencies of each account of the space by lower-case id; an unknown or another space's one has none. */
+export async function walletsOf(
+  ctx: ProtectedContext,
+  accountIds: readonly (string | null)[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const out = new Map<string, readonly string[]>();
+  const ids = [...new Set(accountIds.flatMap((id) => (id === null ? [] : [id.toLowerCase()])))];
+  if (ids.length === 0) return out;
+  const { parse } = importSessionsServices(ctx);
+  if (!parse) throw new ApiProblem("INTERNAL");
+  for (const id of ids) {
+    const account = await parse.accounts.postingAccount(ctx.principal.householdId, id);
+    if (account) out.set(id, [...new Set(account.subaccounts.map((s) => s.currency))]);
+  }
+  return out;
+}
+
+async function walletsOfTargets(
+  ctx: ProtectedContext,
+  batchId: string,
+  inputs: readonly DecisionInput[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  if (!inputs.some((d) => d.kind === "account-currency")) return new Map();
+  const ids = await guarded(() =>
+    inSpace(ctx, async (q) => {
+      const tx = batchesTx(q);
+      if (!(await tx.findBatch(batchId))) throw new BatchNotFoundError();
+      const reviews = await tx.reviews(batchId);
+      const all = [
+        ...(await tx.decisions(batchId)).map((d) => d.decision),
+        ...(inputs as Decided["decision"][]),
+      ];
+      return inputs.flatMap((d) => {
+        if (d.kind !== "account-currency") return [];
+        const review = reviews.find((r) => r.batchFileId === d.fileId);
+        return review ? [existingAccountOf(all, review, d.account)] : [];
+      });
+    }),
+  );
+  return walletsOf(ctx, ids);
+}
+
 /** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
 export const accountRowSchema = z.object({
   parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
@@ -1258,6 +1322,13 @@ export const accountRowSchema = z.object({
     })
     .nullable(),
   /**
+   * IMP-08@main-flows FR 7: how `currency` was read — with it, `multiCurrency` and the column the reading came from.
+   * All absent — the file's operations have no currency at all: no choice is offered.
+   */
+  multiCurrency: z.boolean().optional(),
+  currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),
+  currencyBasisColumn: z.string().nullable().optional(),
+  /**
    * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
    * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between
    * the files' periods which none of them covers.
@@ -1317,6 +1388,9 @@ async function spaceAccounts(
   return { candidates, currencies };
 }
 
+const proposedField = (p: ReturnType<typeof proposalOfRow>) =>
+  p && { ...p, reasons: p.reasons.map((x) => ({ ...x })) };
+
 export const listImportAccountsRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -1334,10 +1408,10 @@ export const listImportAccountsRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    const { parse } = importSessionsServices(ctx);
-    const read = await guarded(() =>
+    const open = opener(ctx);
+    const { r, reviews, decisions, readings } = await guarded(() =>
       inSpace(ctx, async (q) => {
-        const tx = batchesTx(q);
+        const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
         // FR 21: the form of each file, as its parse recorded it (no file's rows are read).
         const forms = new Map(
@@ -1345,14 +1419,22 @@ export const listImportAccountsRoute = defineRoute({
             p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [],
           ),
         );
-        return { reviews, decisions: await tx.decisions(params.batchId), forms };
+        const decisions = await tx.decisions(params.batchId);
+        const r = accountRows(reviews, decisions, forms);
+        const readings = await currencyReadings(tx, open, params.batchId, r, decisions);
+        return { r, reviews, decisions, readings };
       }),
     );
-    const space = await spaceAccounts(parse, ctx.principal.householdId, read.reviews);
-    const r = accountRows(read.reviews, read.decisions, read.forms, space);
+    const wallets = await walletsOf(
+      ctx,
+      r.map((a) => a.accountId),
+    );
+    const { parse } = importSessionsServices(ctx);
+    const space = await spaceAccounts(parse, ctx.principal.householdId, reviews);
     return {
       accounts: r.map((a) => ({
         ...a,
+        ...currencyFieldsOf(a, readings, wallets),
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
@@ -1365,7 +1447,7 @@ export const listImportAccountsRoute = defineRoute({
           gaps: a.joined.gaps.map((g) => ({ ...g })),
         },
         offer: a.offer && { fileIds: [...a.offer.fileIds], reasons: [...a.offer.reasons] },
-        proposed: a.proposed && { ...a.proposed, reasons: a.proposed.reasons.map((x) => ({ ...x })) },
+        proposed: proposedField(proposalOfRow(a, reviews, decisions, space)),
       })),
       counts: accountRowCounts(r),
     };

@@ -8,7 +8,8 @@ import {
 } from "../domain/account-proposal.ts";
 import type { FileChecks } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import type { FileReview } from "./review.ts";
+import type { AccountRow } from "./account-rows.ts";
+import type { Decided, FileReview } from "./review.ts";
 
 /**
  * IMP-08@main-flows FR 7: the account each row of «Рахунки» is offered, from what the checks keep and the space's
@@ -92,4 +93,18 @@ export function proposalFor(
   if (!proposed) return null;
   // An account that lacks one of the row's currencies is only a guess.
   return currencies.every((c) => holds(proposed.accountId, c)) ? proposed : { ...proposed, sure: false };
+}
+
+/** The account a row of the step is offered; the currency the person chose for the row goes before the one read. */
+export function proposalOfRow(
+  row: Pick<AccountRow, "parts" | "currencies">,
+  reviews: readonly FileReview[],
+  decisions: readonly Decided[],
+  space: SpaceAccounts,
+): Proposal | null {
+  const { fileId, key } = row.parts[0]!;
+  const slot = `account-currency:${fileId}:${key ?? OWN_ACCOUNT}`;
+  const choice = decisions.find((d) => d.slot === slot)?.decision;
+  const chosen = choice?.kind === "account-currency" ? choice.currency : null;
+  return proposalFor(row.parts, chosen === null ? row.currencies : [chosen], reviews, space);
 }

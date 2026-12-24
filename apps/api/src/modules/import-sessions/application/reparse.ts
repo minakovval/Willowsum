@@ -1,3 +1,4 @@
+import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
 import {
   cellText,
   readingColumns,
@@ -248,6 +249,11 @@ function inputOf(d: Decided, row: number | undefined, accounts: AccountMatch): D
   }
   if (stored.kind === "row") return row === undefined ? null : { ...stored, row };
   if (stored.kind === "file-accounts-confirm") return accounts.all ? stored : null;
+  if (stored.kind === "account-currency") {
+    if (stored.account === OWN_ACCOUNT) return accounts.own ? stored : null;
+    const to = accounts.keys.get(stored.account);
+    return to === undefined ? null : { ...stored, account: to };
+  }
   if (stored.kind !== "file-account") return stored;
   if (stored.account === OWN_ACCOUNT) return accounts.own ? stored : null;
   const account = accounts.keys.get(stored.account);
@@ -291,6 +297,12 @@ export function carryDecisions(
   const accounts = unbound ? { ...matched, own: false } : matched;
   const carried: Decided[] = [];
   const lost: Decided[] = [];
+  // Keyed as after the re-read: an account «у кількох валютах» keeps its «Створити рахунок» with no currency of its own.
+  const several = severalOf(
+    decisions.flatMap((d) =>
+      d.decision.kind === "account-currency" ? (inputOf(d, undefined, accounts) ?? []) : [],
+    ),
+  );
   for (const d of decisions) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
@@ -303,7 +315,7 @@ export function carryDecisions(
       stored.accountId === after?.accountId?.toLowerCase();
     try {
       if (input === null) throw new DecisionRefused("NOT_IN_CHECKS", 0);
-      const decision = checkDecision(input, files, 0, undefined, new Set(bound ? [fileId] : []));
+      const decision = checkDecision(input, files, 0, undefined, new Set(bound ? [fileId] : []), several);
       carried.push({ ...d, slot: slotOf(input), decision });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;
@@ -322,13 +334,15 @@ interface Reading {
 
 /** The rows of a reading with their states under its decisions (the review's own rule, `reviewRows`). */
 function sidesOf(r: Reading, madeIn?: ReadonlyMap<string, string>): Map<number, ReparseRowSide> {
-  const plan = readiness([r.review], r.decisions).files[0]!;
+  const review = reviewUnderChoice(r.review, r.decisions);
+  const plan = readiness([review], r.decisions).files[0]!;
+  const events = eventsInAccountCurrency(r.events, r.review, r.decisions, r.analysis);
   const rows = new Map(
-    reviewRows(r.events, r.analysis, r.review, r.decisions, plan, madeIn).map((x) => [x.row, x]),
+    reviewRows(events, r.analysis, review, r.decisions, plan, madeIn).map((x) => [x.row, x]),
   );
   const names = new Map(r.review.checks.accounts?.accounts.map((a) => [a.key, a.name]));
   return new Map(
-    r.events.map((e) => [
+    events.map((e) => [
       e.row,
       {
         row: e.row,
@@ -383,11 +397,12 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
 function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
   const sides = sidesOf(r, madeIn);
   const goesTo = new Map<number, string | null | undefined>();
+  const review = reviewUnderChoice(r.review, r.decisions);
   const plan = readiness([r.review], r.decisions).files[0]!;
   const listed = r.review.checks.accounts?.accounts;
   const flipped = new Set(plan.flipped);
   const readings = new Map(plan.readings.map((x) => [x.row, x.value]));
-  for (const e of r.events) {
+  for (const e of eventsInAccountCurrency(r.events, r.review, r.decisions, r.analysis)) {
     const side = sides.get(e.row)!;
     const to = plan.accounts
       ? e.account === undefined
@@ -409,7 +424,7 @@ function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
     sides.set(e.row, {
       ...side,
       amount,
-      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent ?? r.review.accountCurrency),
+      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent ?? review.accountCurrency),
       state: to === null || e.bankStatus === "failed" ? "excluded" : side.state,
     });
   }
@@ -432,11 +447,15 @@ export function reparseDiff(
     before,
     currenciesMade([...files.values(), before.review], before.decisions),
   );
-  // A row may go to an account another file of the batch makes: its choice is not among the carried ones.
-  const others = before.decisions.filter((d) => d.fileId !== before.review.batchFileId);
+  // The carried decisions are this file's and the batch's. A row may go to an account another file of the batch makes
+  // (FR 21), so that file's decisions and currency choice are read too, as the apply reads them.
+  const kept = [
+    ...before.decisions.filter((d) => d.fileId !== null && d.fileId !== before.review.batchFileId),
+    ...carried,
+  ];
   const { sides: now, goesTo: goes } = appliedSides(
-    { ...after, decisions: carried },
-    currenciesMade([...files.values()], [...others, ...carried]),
+    { ...after, decisions: kept },
+    currenciesMade([...files.values()], kept),
   );
   const changes: ReparseChange[] = [];
   // Both readings have accounts: a row now in another one (or in none) goes elsewhere, and the person sees it.

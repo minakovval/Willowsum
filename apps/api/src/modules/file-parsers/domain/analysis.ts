@@ -2,6 +2,7 @@ import { amountMark, headerCurrency, isCodeLike, isCurrencyCell, recognizeCurren
 import * as debited from "./debited.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell, preambleRows, repeatsHeader } from "./format.ts";
+import * as guards from "./column-guards.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import * as zeros from "./zero-amount.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
@@ -648,9 +649,12 @@ function kindOf(
     if (n * 5 >= dated.length * 4 && n * 2 >= values.length)
       return { kind: "date", count: n, of: values.length };
   }
+  // #2303: a number is a currency's code only where the column may name currencies.
+  const codes = guards.numericCodes({ header, cells }, namesOtherRole(header));
+  const isCurrency = (c: string) => isCurrencyCell(c) && (codes || !/^\d{3}$/.test(c));
   for (const [kind, test] of [
     ["date", isDate],
-    ["currency", isCurrencyCell],
+    ["currency", isCurrency],
     ["number", (c: string) => numberCell(c) !== null],
   ] as const) {
     const n = share(test);
@@ -658,6 +662,14 @@ function kindOf(
   }
   return { kind: "text", count: values.length, of: values.length };
 }
+
+/** Whether a header names a role other than a currency: what it holds is not a currency. */
+const namesOtherRole = (header: string | null): boolean =>
+  header !== null &&
+  ROLES.some(
+    (r) =>
+      r !== "ignore" && r !== "currency" && r !== "original-currency" && roleHeaderWord(header, r) !== null,
+  );
 
 interface ColumnFacts {
   readonly column: number;
@@ -683,7 +695,8 @@ function codeColumn(facts: ColumnFacts): string | null {
   if (!word) return null;
   const values = facts.cells.map((c) => c.trim()).filter((c) => c !== "");
   // A numeric currency code (980, 840) is a currency, not a code to ignore (IMP-02@PoC FR 9, AC7).
-  if (values.length === 0 || values.every((c) => currencyOf(c) !== null)) return null;
+  const currencies = guards.numericCodes(facts, namesOtherRole(facts.header));
+  if (values.length === 0 || (currencies && values.every((c) => currencyOf(c) !== null))) return null;
   return values.every((c) => /^\d{1,4}$/.test(c)) ? word : null;
 }
 
@@ -737,6 +750,13 @@ function roleScores(
     return scores;
   }
   const code = codeColumn(facts);
+  // #2303: numbers refused as currency codes are not money in their place.
+  const refused =
+    guards.refusedCodes(facts, namesOtherRole(facts.header)) &&
+    !(
+      facts.header &&
+      (["amount", "debit", "credit", "balance", "fee"] as const).some((r) => roleHeaderWord(facts.header!, r))
+    );
   for (const role of ROLES) {
     const fits =
       EXPECTS[role].includes(facts.kind.kind) ||
@@ -748,7 +768,7 @@ function roleScores(
       else scores.set(role, { score: facts.kind.kind === "empty" ? 0.9 : 0.05 });
       continue;
     }
-    if (code && MONEY_ROLES.has(role)) continue;
+    if ((code || refused) && MONEY_ROLES.has(role)) continue;
     const words = history ? [] : debitedWords(role, purchase);
     const header = facts.header
       ? headerMatch(facts.header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? []), ...words])
@@ -862,10 +882,9 @@ function fullerAmount(
   taken.set("amount", best);
 }
 
-/** «Rs» and «₹» as a header prints them: no mark of the dictionary, and several currencies share the first. */
+/** «Rs» as a header prints it: no mark of the dictionary, several currencies share it. */
 const RUPEES: Readonly<Record<string, readonly string[]>> = {
   rs: ["INR", "PKR", "LKR", "NPR", "MUR"],
-  "₹": ["INR"],
 };
 
 const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
@@ -1024,6 +1043,55 @@ const OPERATION_CURRENCY_WORDS: readonly string[] = [
   ...debited.PURCHASE_CURRENCY_WORDS,
   ...debited.OPERATION_PURCHASE_CURRENCY_WORDS,
 ];
+
+/** The header of a currency column that names the operation's currency, never the one the amount column is in. */
+export const namesOperationCurrency = (header: string): boolean =>
+  headerMatch(header, [...HEADER_WORDS["original-currency"], ...OPERATION_CURRENCY_WORDS]) !== null;
+
+/** The header of an amount column that names the operation's amount, never the one debited from the account. */
+export const namesOperationAmount = (header: string): boolean =>
+  headerMatch(header, [
+    ...HEADER_WORDS["original-amount"],
+    ...OPERATION_AMOUNT_WORDS,
+    ...debited.OPERATION_PURCHASE_AMOUNT_WORDS,
+    "сума операції",
+    "сумма операции",
+  ]) !== null;
+
+/** The header of an amount column that says nothing but the account's sum («Сума», «Kwota na rachunku»): any other word («Сума покупки») may name another one. */
+export const namesAccountAmount = (header: string): boolean =>
+  debited.isAccountSum(header) && !namesOperationAmount(header);
+
+/** A header that can name an amount of the row («Сума списання»): no balance, commission, cashback or code. */
+const namesRowAmount = (header: string): boolean =>
+  !notAmountHeader(header) &&
+  !/коміс|комисс/iu.test(header) &&
+  (["balance", "fee"] as const).every((r) => roleHeaderWord(header, r) === null) &&
+  ((["amount", "debit", "credit"] as const).some((r) => roleHeaderWord(header, r) !== null) ||
+    (["debit", "credit"] as const).some((r) => namesSide(header, r)) ||
+    debited.isAccountSum(header) ||
+    /списан|сплачен|оплачен|charged|billed|debited|paid|obciąż|kwota/iu.test(header));
+
+/**
+ * Whether a column may hold an amount of the row that nobody read: an ignored one (or a side beside an amount column)
+ * whose header names one, or a figure taken for a balance, a fee or a rate by its cells only, its header not saying so
+ * (or being blank).
+ */
+export function mayHoldUnreadAmount(c: ColumnAnalysis, besideAmount: boolean): boolean {
+  const role = c.role.chosen.value;
+  if (c.header === null || c.header.trim() === "") {
+    // No header says what its figures are; a column with none (a trailing separator) holds no amount.
+    const money = [c.role.chosen, ...c.role.alternatives].some((h) =>
+      (["amount", "debit", "credit", "balance", "fee", "exchange-rate"] as const).some((r) => r === h.value),
+    );
+    return money && ((role !== "debit" && role !== "credit") || besideAmount) && role !== "amount";
+  }
+  if (role === "ignore") return namesRowAmount(c.header);
+  if (role === "debit" || role === "credit") return besideAmount;
+  if (role !== "balance" && role !== "fee" && role !== "exchange-rate") return false;
+  return roleHeaderWord(c.header, role) === null && !namesOperationAmount(c.header);
+}
+
 const FOREIGN_WORDS: readonly string[] = [
   ...HEADER_WORDS["original-amount"],
   "amount foreign currency",
@@ -1338,6 +1406,75 @@ function contentPair(
   return new Set([out, into]);
 }
 
+/** The header names a sum of the row: an amount, a side or the operation's amount. */
+const namesSum = (header: string | null): boolean =>
+  header !== null &&
+  (namesSide(header, "debit") ||
+    namesSide(header, "credit") ||
+    (["amount", "original-amount"] as const).some((r) => roleHeaderWord(header, r) !== null) ||
+    onlyAmount(header) !== null);
+
+type Scores = Map<Role, { score: number; word?: string }>;
+
+/** Takes from a column the roles it has by its content alone. */
+function drop(scores: Scores, roles: readonly Role[]): void {
+  for (const role of roles) if (!scores.get(role)?.word) scores.delete(role);
+}
+
+/**
+ * #2290: a column named as the amount whose cells did not read («฿ 450») leaves the rows unread — no numbers under
+ * another name take its place, as the amount or as a balance. Not beside debit and credit columns.
+ */
+function noStandIn(facts: readonly ColumnFacts[], scored: readonly Scores[]): void {
+  const unread = facts.some(
+    (f) =>
+      !f.part &&
+      f.header !== null &&
+      onlyAmount(f.header) !== null &&
+      guards.unreadNumbers(f, (c) => numberCell(c) !== null),
+  );
+  // Both sides: «Debit Card No» alone is no pair.
+  const sides = (["debit", "credit"] as const).every((side) =>
+    facts.some((f) => f.kind.kind === "number" && !!f.header && namesSide(f.header, side)),
+  );
+  if (!unread || sides) return;
+  facts.forEach((f, i) => {
+    if (f.kind.kind !== "number" || namesSum(f.header) || guards.codeHeader(f.header) !== null) return;
+    drop(scored[i]!, ["amount", "debit", "credit", "balance", "fee", "exchange-rate", "original-amount"]);
+  });
+}
+
+/** #2290: a column of identifiers is no balance and no rate by its content. */
+function noIdentifierBalance(
+  facts: readonly ColumnFacts[],
+  scored: readonly Scores[],
+  read: (cell: string) => string | null,
+): void {
+  const numbers = facts.flatMap((f, i) => (f.kind.kind === "number" ? [{ f, i }] : []));
+  const found = guards.identifiers(
+    numbers.map(({ f }) => f),
+    read,
+  );
+  numbers.forEach(({ i }, k) => {
+    if (found.has(k) && !scored[i]!.get("balance")?.word) drop(scored[i]!, ["balance", "exchange-rate"]);
+  });
+}
+
+/**
+ * #2303: beside a column headed by a currency's code alone («CAD$») and no column named as a sum, a number's column
+ * («Cheque Number») is not the amount; of two such currencies filled by turns neither is the other's balance.
+ */
+function codeAmounts(facts: readonly ColumnFacts[], scored: readonly Scores[]): void {
+  const numbers = facts.map((f, i) => ({ f, i })).filter(({ f }) => f.kind.kind === "number");
+  const coded = numbers.filter(({ f }) => guards.codeHeader(f.header) !== null);
+  if (coded.length === 0 || numbers.some(({ f }) => namesSum(f.header))) return;
+  for (const { f, i } of numbers)
+    if (guards.numberNamed(f.header)) drop(scored[i]!, ["amount", "debit", "credit", "balance", "fee"]);
+  for (const { f, i } of coded)
+    if (coded.some((o) => o.i !== i && guards.byTurns(f, o.f)))
+      drop(scored[i]!, ["balance", "fee", "debit", "credit", "exchange-rate"]);
+}
+
 function decideColumns(
   facts: readonly ColumnFacts[],
   readCell: (role: Role, cell: string, compact?: boolean) => string | null,
@@ -1347,6 +1484,11 @@ function decideColumns(
   const purchase = hasAccountSide(facts);
   const scored = facts.map((f) => roleScores(f, purchase, history));
   pairWords(facts, scored);
+  noIdentifierBalance(facts, scored, (c) => readCell("amount", c));
+  if (!history) {
+    codeAmounts(facts, scored);
+    noStandIn(facts, scored);
+  }
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));
   pairs.sort((a, b) => b.score - a.score || a.i - b.i || ROLES.indexOf(a.role) - ROLES.indexOf(b.role));

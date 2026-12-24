@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
 import { accountEvidenceOf, type SampledOperation, type StatementEnd } from "./account-evidence-of.ts";
 import { accountEvidence, OPERATIONS_ACCOUNTS_MAX } from "./account-evidence.ts";
-import { namedAccounts, proposalFor, type SpaceAccounts } from "./account-proposals.ts";
-import type { FileReview } from "./review.ts";
+import { namedAccounts, proposalFor, proposalOfRow, type SpaceAccounts } from "./account-proposals.ts";
+import type { Decided, FileReview } from "./review.ts";
 
 /** IMP-08@main-flows FR 7: what the parse keeps about the space's accounts and what of it a row is offered. Synthetic. */
 const A = "11111111-1111-4111-8111-111111111111";
@@ -150,5 +150,30 @@ describe("IMP-08@main-flows FR 7: what a row is offered of it", () => {
       sure: true,
       reasons: [{ kind: "earlier-import" }],
     });
+  });
+
+  it("IMP-08@main-flows FR 7: the currency the person chose for the row goes before the one read from its operations", () => {
+    const bound = [
+      review({ previousAccounts: [{ key: "own", accountId: A }] } as unknown as Partial<
+        FileReview["checks"]
+      >),
+    ];
+    const row = { parts: [{ fileId: "f", key: null }], currencies: ["EUR"] };
+    const chosen = {
+      slot: "account-currency:f:own",
+      decision: {
+        kind: "account-currency",
+        fileId: "f",
+        account: "own",
+        currency: "UAH",
+        multiCurrency: false,
+      },
+    } as unknown as Decided;
+    expect(proposalOfRow(row, bound, [], space({ [A]: ["UAH"] }))).toBeNull();
+    expect(proposalOfRow(row, bound, [chosen], space({ [A]: ["UAH"] }))).toMatchObject({
+      accountId: A,
+      sure: true,
+    });
+    expect(proposalOfRow(row, bound, [chosen], space({ [A]: ["EUR"] }))).toBeNull();
   });
 });

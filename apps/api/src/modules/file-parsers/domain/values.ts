@@ -292,7 +292,7 @@ export interface NumberCell {
 }
 
 const CURRENCY_MARK =
-  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/giu;
+  /^([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥₹]|zł|грн\.?|kr\.?)$/giu;
 
 /** Codes read in any case: no one of them is a word. Any other code is a mark only as printed, in capitals. */
 const ANY_CASE_CODES: ReadonlySet<string> = new Set(["UAH", "USD", "EUR", "GBP", "PLN", "CHF"]);
@@ -317,7 +317,8 @@ const NUMBER = /^([-+−–]?)\s*(\(?)\s*(\d[\d\s\u00a0\u202f.,'’]*\d|\d)\s*(\
 export function numberCell(cell: string): NumberCell | null {
   const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
-  const m = NUMBER.exec(unmarked(text));
+  // #2290: «-₹450.00» prints the sign before the rupee's own.
+  const m = NUMBER.exec(unmarked(text.replace(/^([-+−–])\s*₹\s*/u, "$1")));
   if (!m) return null;
   if ((m[2] === "(") !== (m[4] === ")")) return null;
   return {

@@ -110,6 +110,7 @@ import {
   createTransactionRuleInputs,
   createOneSidedFlagging,
   createTransactionRuleTags,
+  createTransactionOneSidedBulkActions,
   createTransactionReviewBulkActions,
   createTransactionTagBulkActions,
   createTransactionsHandOffRecovery,
@@ -235,9 +236,17 @@ export function bulkActionsServicesFor(
     db: databases.for("transactions"),
     ...(flags ? { flags } : {}),
   });
+  // IMP-03@PoC FR 33: «Це переказ» and «Це не переказ» of «Пари → Односторонні».
+  const oneSided = createTransactionOneSidedBulkActions(databases.for("transactions"), {
+    accounts: createAccountDirectory(databases.for("accounts")),
+    ledger: createLedger(databases.for("ledger")),
+    audit,
+    enabled: async (householdId) =>
+      flags !== undefined && (await flags.isEnabled(householdId, "transactions.transfers")),
+  });
   return createBulkActionsServices({
-    targets: [...categories.targets, ...tags.targets, ...review.targets],
-    actions: [...categories.actions, ...tags.actions, ...review.actions],
+    targets: [...categories.targets, ...tags.targets, ...review.targets, ...oneSided.targets],
+    actions: [...categories.actions, ...tags.actions, ...review.actions, ...oneSided.actions],
     audit,
     clock,
     newId: randomUUID,
