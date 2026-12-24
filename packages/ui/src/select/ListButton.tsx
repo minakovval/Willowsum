@@ -9,6 +9,7 @@ import {
   useOutsidePress,
   type SearchOption,
 } from "./listbox.tsx";
+import { usePanelLayer } from "./usePanelLayer.ts";
 
 export interface ListButtonProps {
   /** The name of the parameter inside the button, without the colon («Категорія»). */
@@ -46,9 +47,10 @@ export function ListButton({ label, options, value, onChange, disabled, classNam
   }, []);
   const closeOutside = useCallback(() => close(false), [close]);
   useOutsidePress(open, root, closeOutside);
+  usePanelLayer(open, list, { fit: "content" });
   useActiveInView(listId, open ? active : -1);
   useEffect(() => {
-    if (open) list.current?.focus();
+    if (open) list.current?.focus({ preventScroll: true });
   }, [open]);
 
   const show = () => {
