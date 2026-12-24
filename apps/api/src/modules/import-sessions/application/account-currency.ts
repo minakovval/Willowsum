@@ -1,5 +1,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
+import { maskNumbers } from "../domain/index.ts";
 import {
+  cellText,
   headerCurrencies,
   mayHoldUnreadAmount,
   namesAccountAmount,
@@ -7,6 +9,7 @@ import {
   namesOperationSide,
   type StatementAnalysis,
   type StatementEvent,
+  type StatementEvents,
 } from "../../file-parsers/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
@@ -21,6 +24,16 @@ export interface CurrencyChoice {
   /** null only with `multiCurrency`. */
   readonly currency: string | null;
   readonly multiCurrency: boolean;
+}
+
+export const CURRENCY_BASES = ["chosen", "column", "header", "equal-amounts", "account", "unknown"] as const;
+export type CurrencyBasis = (typeof CURRENCY_BASES)[number];
+
+export interface CurrencyReading {
+  readonly currency: string | null;
+  readonly multiCurrency: boolean;
+  readonly currencyBasis: CurrencyBasis;
+  readonly currencyBasisColumn: string | null;
 }
 
 /** The key of the row's account in its file: the accounts' `a0`…, `own` for a file with one account. */
@@ -286,4 +299,76 @@ export function eventsInAccountCurrency(
       !e.flags.includes("currency-ambiguous");
     return lendable ? feeChecked(e, inCurrency(e, code), analysis) : e;
   });
+}
+
+const SHOWN_CHARS = 200;
+
+/** A text of the file as an answer shows it: one line, an IBAN or a card number keeps its last 4, masked before the cut. */
+export function shownText(raw: string): string {
+  const clean = cellText(raw, Number.MAX_SAFE_INTEGER);
+  const text = maskNumbers(clean) ?? clean;
+  return text.length > SHOWN_CHARS ? `${text.slice(0, SHOWN_CHARS)}…` : text;
+}
+
+const reading = (
+  currency: string | null,
+  multiCurrency: boolean,
+  currencyBasis: CurrencyBasis,
+  currencyBasisColumn: string | null = null,
+): CurrencyReading => ({ currency, multiCurrency, currencyBasis, currencyBasisColumn });
+export const NOT_READ = reading(null, false, "unknown");
+
+/** The reading of an account the space has: its own currencies win over the file's. */
+export const heldReading = (wallets: readonly string[]): CurrencyReading =>
+  wallets.length > 1 ? reading(null, true, "account") : reading(wallets[0] ?? null, false, "account");
+
+/**
+ * Where the rows' currency was read from: the currency column; else the amount, debit, credit or balance column whose
+ * header names it; else the amount cells that print it («-5,00 €»). A column that says nothing is never named.
+ */
+function groundOf(
+  analysis: StatementAnalysis,
+  own: readonly StatementEvent[],
+  codes: ReadonlySet<string>,
+): readonly [CurrencyBasis, string | null] {
+  const printed = own.some((e) => e.currency !== null && e.currencyPrinted?.includes(e.currency));
+  const column = columnOf(analysis, "currency");
+  // A currency column with no currency in any cell is not what the marks beside the amounts were read from.
+  if (column && !(printed && analysis.currency.evidence.length === 0)) return ["column", column.header];
+  const headed = ["amount", "debit", "credit", "balance"]
+    .map((role) => columnOf(analysis, role)?.header)
+    .find((header) => header && headerCurrencies(header)?.some((c) => codes.has(c)));
+  if (headed) return ["header", headed];
+  return printed ? ["column", columnOf(analysis, "amount")?.header ?? null] : ["header", null];
+}
+
+/**
+ * How the currency of the key's rows is read with no choice (`choice` — with one). `wallets` — the currencies of the
+ * existing account the rows go to. null — the file's operations have no currency at all: nothing is offered.
+ */
+export function currencyReadingOf(
+  sealed: { readonly analysis: StatementAnalysis; readonly events: StatementEvents },
+  key: string,
+  choice: CurrencyChoice | null,
+  wallets: readonly string[] | null,
+): CurrencyReading | null {
+  if (wallets) return heldReading(wallets);
+  if (choice) return reading(choice.currency, choice.multiCurrency, "chosen");
+  const own = sealed.events.events.filter((e) => accountKeyOf(e) === key);
+  const codes = new Set(own.flatMap((e) => (e.currencyOfOperation ? [] : (e.currency ?? []))));
+  const column = columnOf(sealed.analysis, "currency");
+  const [basis, printed] = groundOf(sealed.analysis, own, codes);
+  const name = printed === null ? null : shownText(printed);
+  if (codes.size > 1) return reading(null, true, basis, name);
+  if (codes.size === 1) {
+    const derived = sealed.events.derivedCurrencies?.includes(key === OWN_ACCOUNT ? "" : key);
+    return derived
+      ? reading([...codes][0]!, false, "equal-amounts")
+      : reading([...codes][0]!, false, basis, name);
+  }
+  const named =
+    column !== undefined ||
+    columnOf(sealed.analysis, "original-currency") !== undefined ||
+    own.some((e) => e.original?.currency);
+  return named ? NOT_READ : null;
 }
