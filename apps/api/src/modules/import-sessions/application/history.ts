@@ -35,6 +35,7 @@ import {
   type Originals,
   type UploadedFile,
 } from "./batches.ts";
+import { releaseJoined } from "./decisions.ts";
 import {
   ParseRateLimited,
   ParseRefused,
@@ -421,6 +422,8 @@ export async function moveToHistoryFile(
         throw new BatchNotFoundError();
       const opened = await openHistoryBatch(deps, history, caller, kept, batchId);
       handOffs.push(...opened.handOffs);
+      // IMP-08@main-flows FR 21: the files joined with this one are asked again, as when it is removed.
+      await releaseJoined(statement, batchId, batchFileId);
       // The batch's own decisions go too: they were taken over the files as they were.
       await statement.dropDecisions(batchId, batchFileId);
       await statement.removeFile(batchId, batchFileId);
