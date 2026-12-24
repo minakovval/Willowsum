@@ -24,7 +24,14 @@ import {
 import { deleteDismissal, isDismissed } from "../db/dismissal-store.ts";
 import { holdTx } from "../db/hold-store.ts";
 import { refundTx } from "../db/refund-store.ts";
-import { familyOf, linkOfProposal, openProposals } from "../open-proposals.ts";
+import {
+  familyOf,
+  idOfProposal,
+  linkOfProposal,
+  openProposals,
+  TOTAL_MAX,
+  unambiguousOfSpace,
+} from "../open-proposals.ts";
 import { proposalId, type PairFamily } from "../proposal-ids.ts";
 
 /**
@@ -38,9 +45,6 @@ export const PROPOSALS_ENTITY = "transfer-proposals";
 export const CONFIRM_PROPOSALS_ACTION = "proposals.confirm";
 export const REJECT_PROPOSALS_ACTION = "proposals.not-pair";
 const UNAMBIGUOUS_FILTER = "unambiguous.eq:true";
-/** Every candidate and every confirmed pair of the space. */
-const ALL = 100_000;
-
 type State = "proposed" | "ambiguous" | "pair" | "dismissed";
 
 interface Card {
@@ -135,7 +139,7 @@ export function createPairBulkActions(deps: {
       (work) => db.inHousehold(householdId, work),
       householdId,
       await deps.listsPurchases(householdId),
-      ALL,
+      TOTAL_MAX,
     );
 
   /** Every card of the space by id: the open proposals, the confirmed pairs and the «Не пара» ones. */
@@ -157,6 +161,7 @@ export function createPairBulkActions(deps: {
     for (const t of transfers) if (t.state === "pair") pair("transfer", t.outflowId, t.inflowId, "pair");
     for (const p of stored.confirmed) pair(p.family, p.first_id, p.second_id, "pair", p.since);
     const opened = await open(householdId);
+    const unambiguous = unambiguousOfSpace(opened);
     for (const p of opened.items) {
       const link = linkOfProposal(p);
       const listed = p.kind === "refund" ? opened.choices.get(link.secondId) : undefined;
@@ -165,7 +170,7 @@ export function createPairBulkActions(deps: {
         // The shown pair first, then the other purchases of its list.
         firstIds: [...new Set([link.firstId, ...(listed ?? []).map((c) => c.outflow.transactionId)])],
         secondId: link.secondId,
-        state: opened.unambiguous(p) ? "proposed" : "ambiguous",
+        state: unambiguous.has(idOfProposal(p)) ? "proposed" : "ambiguous",
       });
     }
     for (const t of transfers)
@@ -289,15 +294,8 @@ export function createPairBulkActions(deps: {
     async select(caller, filter, excluded) {
       if (filter.length !== 1 || filter[0] !== UNAMBIGUOUS_FILTER) return { invalid: true };
       if (caller.scoped) return { ids: [], count: 0 };
-      const opened = await open(caller.householdId);
       const out = new Set(excluded);
-      const ids = opened.items
-        .filter(opened.unambiguous)
-        .map((p) => {
-          const link = linkOfProposal(p);
-          return proposalId(familyOf(p), link.firstId, link.secondId);
-        })
-        .filter((id) => !out.has(id));
+      const ids = [...unambiguousOfSpace(await open(caller.householdId))].filter((id) => !out.has(id));
       return { ids, count: ids.length };
     },
     async read(caller, ids) {

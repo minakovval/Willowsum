@@ -26,8 +26,13 @@ import {
   type ReportingTotals,
 } from "../../application/index.ts";
 import { confidenceOf, isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
-import { familyOf, linkOfProposal, openProposals } from "../open-proposals.ts";
-import { proposalId } from "../proposal-ids.ts";
+import {
+  idOfProposal,
+  linkOfProposal,
+  openProposals,
+  TOTAL_MAX,
+  unambiguousOfSpace,
+} from "../open-proposals.ts";
 import type {
   ChosenProposal,
   Counterpart,
@@ -316,7 +321,9 @@ export const listTransferProposalsRoute = defineRoute({
     const opened = await proposalsOf(ctx);
     const { capped, choices, items, more, links } = opened;
     // FR 32: «Підтвердити всі» takes every unambiguous proposal of the space, so they are counted past the list too.
+    // The flags come from the same read: another candidate may be past the list's limit.
     const everything = more ? await proposalsOf(ctx, TOTAL_MAX) : opened;
+    const unambiguous = unambiguousOfSpace(everything);
     const bare = items.map((p) =>
       capped
         ? {
@@ -341,8 +348,7 @@ export const listTransferProposalsRoute = defineRoute({
     );
     return {
       items: bare.map((p, i) => {
-        const chosen = items[i]!;
-        const link = linkOfProposal(chosen);
+        const id = idOfProposal(items[i]!);
         const purchases = purchasesOf(p)?.map((c) => ({
           ...side(c.outflow),
           ...facts(c.outflow.transactionId),
@@ -355,15 +361,15 @@ export const listTransferProposalsRoute = defineRoute({
         }));
         return {
           ...p,
-          id: proposalId(familyOf(chosen), link.firstId, link.secondId),
-          unambiguous: opened.unambiguous(chosen),
+          id,
+          unambiguous: unambiguous.has(id),
           outflow: { ...p.outflow, ...facts(p.outflow.transactionId) },
           inflow: { ...p.inflow, ...facts(p.inflow.transactionId) },
           ...(purchases ? { purchases } : {}),
         };
       }),
       count: items.length,
-      unambiguousCount: everything.items.filter(everything.unambiguous).length,
+      unambiguousCount: unambiguous.size,
       more,
     };
   },
@@ -957,13 +963,6 @@ export const listManualPairSidesRoute = defineRoute({
     return { items: items.map(listedSide), more };
   },
 });
-
-/**
- * IMP-03 FR 34: «за всіма її елементами» — the most one read of a total takes (candidate pairs of a kind, or rows);
- * the lists stop at their own limits (500 candidate pairs, 200 rows). Years of data in different currencies can pass it:
- * then the total has no amount.
- */
-const TOTAL_MAX = 100_000;
 
 type Part = "proposals" | "one-sided" | "confirmed";
 
