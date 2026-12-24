@@ -336,6 +336,7 @@ export function checkDecision(
   ownBound: ReadonlySet<string> = new Set(),
   /** The accounts («file:key») the person said are in several currencies. */
   several: ReadonlySet<string> = new Set(),
+  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -347,7 +348,9 @@ export function checkDecision(
     case "row": {
       const rows = new Set(file!.checks.signs.rows.map((r) => r.row));
       for (const c of file!.checks.clarifications) if (c.kind === "amount") rows.add(c.row);
-      return rows.has(d.row) ? d : refuse();
+      // IMP-01 FR 11: leaving a row out (and back) is for any row of the file, also one with no amount (not in the checks).
+      const any = d.action === "exclude" || d.action === "include";
+      return rows.has(d.row) || (any && eventRows?.get(d.fileId)?.has(d.row)) ? d : refuse();
     }
     case "reading": {
       if (!readingFits(d.value, currencyOf(file!))) return refuse("READING_TOO_PRECISE");
@@ -728,11 +731,13 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
   const amountRows = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
   const disposition = (row: number): Disposition => {
     const own = rowOwn(row);
-    if (own) return own;
+    if (own && own !== "include") return own;
     const groups = [
       ...(unconfirmed.has(row) || cardFlip ? [group("review")] : []),
       ...(amountRows.has(row) ? [group("clarify")] : []),
     ].filter((g): g is GroupAction => g !== null);
+    // «Повернути» takes back the exclusion only: a sign flipped for the group stays flipped on the row.
+    if (own === "include") return groups.includes("flip-sign") ? "flip-sign" : own;
     return groups.includes("exclude")
       ? "exclude"
       : groups.includes("flip-sign")
@@ -944,6 +949,8 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       });
 
     const rows = new Set([...checks.signs.rows.map((r) => r.row), ...amountRows]);
+    // A row decided on its own counts also when the checks do not list it (no readable amount).
+    for (const d of at.values()) if (d.kind === "row" && d.fileId === id) rows.add(d.row);
     const by = (action: Disposition) =>
       [...rows].filter((r) => disposition(r) === action).sort((a, b) => a - b);
     plans.push({
