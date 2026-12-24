@@ -388,7 +388,7 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
   it("IMP-08@main-flows FR 21: a balance typed on a row is the person's answer — only the untouched rows are saved as defaults", async () => {
     const s = server({ group: "offered", reasons: ["zero-balance"] });
     await open(s);
-    const field = table().getAllByRole("textbox", { name: /^Залишок на сьогодні, UAH/ })[0]!;
+    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
     fireEvent.change(field, { target: { value: "5,00" } });
     fireEvent.blur(field);
     await waitFor(() => expect(s.own.size).toBe(1));
@@ -415,7 +415,7 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
   it("IMP-08@main-flows FR 21: passing through a balance field without a change is no answer", async () => {
     const s = server({ group: "offered", reasons: ["zero-balance"] });
     await open(s);
-    const field = table().getAllByRole("textbox", { name: /^Залишок на сьогодні, UAH/ })[0]!;
+    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
     fireEvent.focus(field);
     fireEvent.blur(field);
     fireEvent.click(nextButton());
@@ -430,7 +430,7 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     let failures = 1;
     s.routes[path] = (c) => (failures-- > 0 ? { status: 500, body: {} } : accept(c));
     await open(s);
-    const field = table().getAllByRole("textbox", { name: /^Залишок на сьогодні, UAH/ })[0]!;
+    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
     fireEvent.change(field, { target: { value: "5,00" } });
     fireEvent.blur(field);
     await screen.findByRole("alert");
