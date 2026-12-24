@@ -1,6 +1,6 @@
 import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
 import { ANALYSIS_LIMITS, type Role, type StatementAnalysis } from "./analysis.ts";
-import type { StatementEvents } from "./events.ts";
+import type { StatementEvent, StatementEvents } from "./events.ts";
 import {
   dateCell,
   isAmbiguousInteger,
@@ -70,19 +70,24 @@ type Sources = ReadonlyMap<number, { readonly index: number; readonly column: nu
 const columnOf = (analysis: StatementAnalysis, role: Role): number =>
   analysis.columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
 
-/** The amount cells of an event's row; in the wide format (IMP-15 FR 7) the one cell it was read from. */
+/**
+ * The cells an event's amount is read from: the operation's amount where the row took it (#2391), else the amount, debit
+ * and credit columns; in the wide format (IMP-15 FR 7) the one cell it was read from.
+ */
 function amountCells(
   rows: readonly (readonly string[])[],
   analysis: StatementAnalysis,
-  row: number,
+  event: StatementEvent,
   sources: Sources,
 ): string[] {
+  const { row } = event;
   const source = sources?.get(row);
   if (sources && !source) return [];
   const cells = rows[source ? source.index : row - 1] ?? [];
-  const columns = source
-    ? [source.column + 1]
-    : (["amount", "debit", "credit"] as const).map((r) => columnOf(analysis, r)).filter((c) => c > 0);
+  const roles = event.amountFromOperation
+    ? (["original-amount"] as const)
+    : (["amount", "debit", "credit"] as const);
+  const columns = source ? [source.column + 1] : roles.map((r) => columnOf(analysis, r)).filter((c) => c > 0);
   return columns.map((c) => cells[c - 1] ?? "");
 }
 
@@ -119,6 +124,9 @@ const markOf = (n: NumberCell): DecimalSeparator => (n.body.includes(".") ? "." 
  * - an amount that prints no three digits after a mark («950»);
  * - a row the balance chain confirms whose own balance is not zero and printed otherwise («986700»): the chain then
  *   holds under this reading and not under the other. Balances of the same form («986.700») and a zero hold under both.
+ *
+ * #2391: what a row read from the operation's amount proves holds for such rows only — another column never takes the
+ * question off a row of the amount column.
  */
 function zeroTails(
   rows: readonly (readonly string[])[],
@@ -126,7 +134,7 @@ function zeroTails(
   statement: StatementEvents,
   sources: Sources,
   chainRows: ReadonlySet<number>,
-): (n: NumberCell, currency: string | null) => AmountReading[] | null {
+): (n: NumberCell, currency: string | null, fromOperation?: boolean) => AmountReading[] | null {
   if (!numbersAssumed(analysis)) return () => null;
   const chosen = analysis.numbers?.chosen.value.decimalSeparator;
   // The wide format (`sources`) has no balance per event.
@@ -136,26 +144,29 @@ function zeroTails(
     return chainRows.has(row) && n !== null && !isZeroCell(n) && !THREE_AFTER_MARK.test(n.body);
   };
   const proven = new Set<string>();
+  const provenByOperation = new Set<string>();
   for (const e of statement.events) {
+    const marks = e.amountFromOperation ? provenByOperation : proven;
     const units = shortUnits(e.currency);
-    for (const cell of amountCells(rows, analysis, e.row, sources)) {
+    for (const cell of amountCells(rows, analysis, e, sources)) {
       const n = numberCell(cell);
       if (!n || isZeroCell(n)) continue;
       if (!THREE_AFTER_MARK.test(n.body)) {
-        proven.add(`${e.currency} .`).add(`${e.currency} ,`);
+        marks.add(`${e.currency} .`).add(`${e.currency} ,`);
         continue;
       }
       if (units === null || !isAmbiguousInteger(n)) continue;
       const fraction = readNumber(n, markOf(n))?.value;
       const thousand =
         fraction !== undefined && withoutZeroTail(fraction, units) === null && chosen !== markOf(n);
-      if (thousand || settles(e.row)) proven.add(`${e.currency} ${markOf(n)}`);
+      if (thousand || settles(e.row)) marks.add(`${e.currency} ${markOf(n)}`);
     }
   }
-  return (n, currency) => {
+  return (n, currency, fromOperation = false) => {
     const units = shortUnits(currency);
     if (units === null || !isAmbiguousInteger(n) || isZeroCell(n)) return null;
-    if (proven.has(`${currency} ${markOf(n)}`)) return null;
+    const mark = `${currency} ${markOf(n)}`;
+    if (proven.has(mark) || (fromOperation && provenByOperation.has(mark))) return null;
     const readings = (["," as const, "." as const] as const).map((decimal) => {
       const value = readNumber(n, decimal)?.value;
       if (value === undefined) return null;
@@ -207,10 +218,10 @@ export function clarifications(
   if (numbersAssumed(analysis)) {
     const zeroTail = zeroTails(rows, analysis, statement, sources, chainRows);
     for (const e of statement.events) {
-      for (const cell of amountCells(rows, analysis, e.row, sources)) {
+      for (const cell of amountCells(rows, analysis, e, sources)) {
         const n = numberCell(cell);
         if (!n || !isAmbiguousInteger(n)) continue;
-        const tailed = zeroTail(n, e.currency);
+        const tailed = zeroTail(n, e.currency, e.amountFromOperation);
         if (chainRows.has(e.row) && tailed === null) continue;
         const readings =
           tailed ??
