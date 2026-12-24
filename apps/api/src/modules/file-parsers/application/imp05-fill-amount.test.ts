@@ -26,6 +26,21 @@ describe("IMP-05@main-flows FR 10: the columns a person may take an empty amount
     expect(rowOf(fillStatement(), 6).fillers).toBeUndefined();
   });
 
+  it.each([
+    ["Amount,Tax Amount", ["฿ 450,21.00", "฿ 1200,57.00"]],
+    ["Withdrawal,Deposit,UTR No", ["฿ 450,,500000000001", ",฿ 1200,500000000002"]],
+    ["Withdrawal,Deposit,Tax Amount", ["450.00,,21.00", ",฿ 1200,57.00"]],
+  ])(
+    "IMP-05@main-flows FR 11, AC11 (#2427): a file whose sums did not read («%s») offers nothing in their place",
+    (header, cells) => {
+      const lines = [`Date,Description,${header}`, ...cells.map((c, i) => `2026-07-1${i},SAMPLE ${i},${c}`)];
+      const { events } = parseStatement(new TextEncoder().encode(lines.join("\n") + "\n"), {}, UAH).events;
+      expect(events.map((e) => [e.legs, e.flags.includes("amount-unreadable"), e.fillers])).toEqual(
+        cells.map(() => [[], true, undefined]),
+      );
+    },
+  );
+
   it("IMP-05@main-flows FR 10: the parts of a date are never offered", () => {
     const events = parseStatement(userTableDmyBytes()).events.events.filter((e) => e.fillers);
     expect(

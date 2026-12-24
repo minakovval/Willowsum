@@ -889,12 +889,12 @@ export function readEvents(
       };
     }
     if (!main) flags.add("amount-unreadable");
-    // Empty, not unreadable (#2287): every amount cell the engine read holds no sum.
+    // Empty, not unreadable (#2287, #2427): the file has an amount the engine reads, and its cells hold no sum here.
     const emptyAmount =
       !main &&
       (sign === "debit-credit"
         ? holdsNoSum(at(r, "debit")) && holdsNoSum(at(r, "credit"))
-        : holdsNoSum(at(r, amountFromOperation ? "original-amount" : "amount")));
+        : !!analysis.sign && holdsNoSum(at(r, amountFromOperation ? "original-amount" : "amount")));
     const fillers = emptyAmount ? fillersOf(r, rowHints) : [];
 
     // FR 11: a fiat amount with more decimals than its currency has.
