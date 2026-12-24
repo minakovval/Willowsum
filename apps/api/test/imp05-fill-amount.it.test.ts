@@ -342,7 +342,7 @@ describe("IMP-05@main-flows: an empty amount filled from a column, over HTTP", (
     expect(await written(space)).toEqual(first);
   });
 
-  it("IMP-05@main-flows FR 10, FR 12: a wrong column or currency stores nothing; without a column the amounts are empty again; a viewer is refused", async () => {
+  it("IMP-05@main-flows FR 10, FR 12: a wrong column or currency stores nothing; without a column the amounts are empty again; a viewer and a scoped member are refused", async () => {
     const space = await newSpace();
     const b = await parsed(space, STATEMENT, space.uah);
     for (const bad of [fill(b, 1, "EUR"), fill(b, FILL_COLUMN, "ZZZ"), fill(b, FILL_COLUMN, null)]) {
@@ -361,6 +361,12 @@ describe("IMP-05@main-flows: an empty amount filled from a column, over HTTP", (
       payload: "{}",
     });
     expect(viewer.statusCode).toBe(403);
+    const choice = { column: FILL_COLUMN, currency: "EUR" };
+    for (const [url, body] of [
+      [fileUrl(b, "review/fill-amount/preview"), choice],
+      [`/v1/import/batches/${b.batchId}/decisions`, { decisions: [fill(b, FILL_COLUMN, "EUR")] }],
+    ] as const)
+      expect((await call(space, "POST", url, body, true)).statusCode).toBe(403);
 
     const rowOf = async () => (await call(space, "GET", fileUrl(b, "review/rows"))).json().items[1];
     await decide(space, b.batchId, [fill(b, FILL_COLUMN, "EUR")]);
