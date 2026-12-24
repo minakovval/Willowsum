@@ -203,6 +203,12 @@ describe("exact DS values", () => {
       ["shell-pill-height", 32],
       ["shell-menu-width", 300],
       ["shell-menu-tile", 30],
+      ["shell-header-gap", 36],
+      ["shell-nav-gap", 30],
+      ["shell-name", 20],
+      ["shell-search-width", 300],
+      ["shell-panel-width", 400],
+      ["shell-menu-pad", 6],
     ] as const) {
       expect(layout[name], name).toBe(value);
       expect(css).toContain(`--ws-${name}: ${value}px;`);

@@ -133,8 +133,9 @@ describe("IMP-08@poc FR 4, AC15 (UI of the pane): the original as a grid at 100 
 
 describe("DS-14@accounts FR 12: the opened original beside the questions", () => {
   it("DS-14@accounts FR 12: a tall original ends above the pinned action bar, not under it", () => {
+    // The pane is pinned below the header of the shell (DS-14@ds) and above the action bar.
     expect(css).toMatch(
-      /\.imp-q-original \{[^}]*max-height: calc\(100vh - var\(--ws-space-4\) - var\(--ws-action-bar-height\)\);/,
+      /\.imp-q-original \{[^}]*max-height: calc\(\s*100vh - var\(--ws-shell-sticky-top\) - var\(--ws-space-4\) - var\(--ws-action-bar-height\)\s*\);/,
     );
   });
 });

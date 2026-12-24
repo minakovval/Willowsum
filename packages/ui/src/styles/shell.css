@@ -1,6 +1,6 @@
 /*
  * CMP-69@ds / UX-09@ds / GRID-00@ds: the application shell. Small notes in sentence case take the `caption` style
- * (13 px); `label` is for capitals only and stands in while a build has no `caption` token. One form from 1280 px:
+ * (13 px); `label` is for capitals only. One form from 1280 px:
  * a header with the sections and a row with the current section's pages under it. No side panel, bottom bar or rail.
  */
 
@@ -61,7 +61,7 @@
     border-color var(--ws-duration-interaction) var(--ws-easing-out);
 }
 
-/* Once the window has scrolled, the line gives way to the `elev-1` shadow. */
+/* Once the window has scrolled, the line gives way to the `shadow-raised` shadow. */
 .ws-header[data-scrolled] {
   border-block-end-color: transparent;
   box-shadow: var(--ws-shadow-raised);
@@ -182,7 +182,7 @@
 .ws-search-field kbd {
   color: var(--ws-ink-muted);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+  font-size: var(--ws-text-caption-size);
 }
 
 /* Notifications: a panel at the right under the header, no backdrop; the page stays visible and scrolls. */
@@ -352,8 +352,8 @@
 /* Count: a plain 13 px ink-muted number, no pill; never amber (UX-09 item 11). */
 .ws-nav-badge {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
-  line-height: var(--ws-text-caption-line, var(--ws-text-label-line));
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -441,8 +441,8 @@
 
 .ws-nav-profile-name {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
-  line-height: var(--ws-text-caption-line, var(--ws-text-label-line));
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .ws-avatar {
@@ -455,7 +455,7 @@
   border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-brand);
   color: var(--ws-on-brand);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
 }
 
@@ -550,7 +550,7 @@ button.ws-menu-item {
   max-width: calc(var(--ws-space-8) * 5);
   padding: var(--ws-space-1) var(--ws-space-3) var(--ws-space-2);
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
 }
 
@@ -563,7 +563,7 @@ button.ws-menu-item {
   margin-inline-start: auto;
   color: var(--ws-ink-muted);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+  font-size: var(--ws-text-caption-size);
 }
 
 /* «+ Додати»: a caption, then rows with an icon tile, a title and one line of explanation. */
@@ -617,8 +617,8 @@ button.ws-menu-item {
 
 .ws-menu-subtitle {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
-  line-height: var(--ws-text-caption-line, var(--ws-text-label-line));
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .ws-menu-add .ws-menu-shortcut {
@@ -652,7 +652,7 @@ button.ws-menu-item {
   width: var(--ws-space-5);
   height: var(--ws-space-5);
   border-radius: var(--ws-radius-md);
-  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
 }
 
