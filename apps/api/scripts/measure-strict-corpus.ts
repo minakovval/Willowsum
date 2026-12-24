@@ -9,7 +9,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prettyJson } from "./lib/corpus/json.ts";
 import { inProcessEngine } from "./lib/measure/engine-today.ts";
-import { baselineOf, gate, newWithErrors, refusals, type Baseline } from "./lib/measure/gate.ts";
+import {
+  baselineOf,
+  gate,
+  hiddenGrowth,
+  newWithErrors,
+  refusals,
+  type Baseline,
+} from "./lib/measure/gate.ts";
 import { checkCorpus, checkLines } from "./lib/measure/marks.ts";
 import { reportLines, runCorpus } from "./lib/measure/run.ts";
 import { signProblems, SIGNS } from "./lib/measure/signs.ts";
@@ -35,6 +42,9 @@ if (process.argv.includes("--write-baseline")) {
   if (refused.length > 0) fail(["", "Baseline not written, new silent errors:", ...refused]);
   const added = newWithErrors(base, now);
   if (added.length > 0) console.log(["", "New files with silent errors:", ...added].join("\n"));
+  const hidden = hiddenGrowth(base, now);
+  if (hidden.length > 0)
+    console.log(["", "Hidden groups with more files and more silent errors:", ...hidden].join("\n"));
   writeFileSync(path, prettyJson(now));
   console.log(`\nWritten: ${path}`);
 } else {

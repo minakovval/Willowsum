@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { upperBound } from "./bound.ts";
 import { inProcessEngine, outcomeOf, todayEngine, unprovenOf } from "./engine-today.ts";
-import { baselineOf, gate, newWithErrors, refusals, type Baseline } from "./gate.ts";
+import { baselineOf, gate, hiddenGrowth, newWithErrors, refusals, type Baseline } from "./gate.ts";
 import { checkCorpus, checkLines } from "./marks.ts";
 import type { Engine, ReadOperation, Reading } from "./reading.ts";
 import { reportLines, runCorpus } from "./run.ts";
@@ -76,16 +76,46 @@ describe("the change gate", () => {
       await measure(dir, { "a.csv": wrongSum }),
       await measure(dir, { "a.csv": wrongDate }),
     );
-    expect(verdict.problems).toEqual(["a.csv: new silent error: date 0 → 1"]);
+    expect(verdict.problems).toEqual([
+      "a.csv: new silent error: date 0 → 1",
+      "a.csv: silent error fixed (amount 1 → 0) — rewrite the baseline",
+    ]);
   });
 
   it("ENG-12@engine FR 4: errors moving between files are red, though the totals stay", async () => {
     const dir = two();
     const base = await measure(dir, { "a.csv": wrongSum });
     expect(gate(base, await measure(dir, { "b.csv": wrongSum })).problems).toEqual([
+      "a.csv: silent error fixed (amount 1 → 0) — rewrite the baseline",
       "b.csv: new silent error: amount 0 → 1",
     ]);
-    expect(gate(base, await measure(dir)).problems).toEqual([]);
+  });
+
+  it("ENG-12@engine FR 4: a fixed silent error is red until a rewrite, so it cannot come back unnoticed", async () => {
+    const dir = two();
+    const base = await measure(dir, { "a.csv": wrongSum });
+    const fixed = await measure(dir);
+    expect(gate(base, fixed).problems).toEqual([
+      "a.csv: silent error fixed (amount 1 → 0) — rewrite the baseline",
+    ]);
+    expect(refusals(base, fixed)).toEqual([]);
+    const hidden = folder({ "secret-bank.csv": truthOf({ group: "new-held-out" }) });
+    const wrong = await measure(hidden, { "secret-bank.csv": wrongSum });
+    expect(gate(wrong, await measure(hidden)).problems).toEqual([
+      "group new-held-out: silent error fixed (amount 1 → 0) — rewrite the baseline",
+    ]);
+  });
+
+  it("ENG-12@engine FR 4: a rewrite prints a hidden group that has more files and more silent errors", async () => {
+    const hidden = { group: "new-held-out" };
+    const one = folder({ "x.csv": truthOf(hidden) });
+    const more = folder({ "x.csv": truthOf(hidden), "secret-bank.csv": truthOf(hidden) });
+    const base = await measure(one);
+    const now = await measure(more, { "secret-bank.csv": wrongSum });
+    expect(refusals(base, now)).toEqual([]);
+    expect(hiddenGrowth(base, now)).toEqual(["group new-held-out: amount 0 → 1"]);
+    expect(hiddenGrowth(base, await measure(more))).toEqual([]);
+    expect(hiddenGrowth(base, await measure(one, { "x.csv": wrongSum }))).toEqual([]);
   });
 
   it("ENG-12@engine FR 4: a hidden group is red by its total, with no name", async () => {
@@ -307,6 +337,9 @@ describe("the variants of a file", () => {
     expect(gate(base, now).problems).toContain("damaged files that got «Перевірено»: doubled-row 0 → 1");
     expect(gate(base, now).problems).toContain(
       "group new-held-out: transformation changes the operations: delimiter 0 → 1",
+    );
+    expect(gate(now, base).problems).toContain(
+      "damaged files that got «Перевірено» fixed: doubled-row 1 → 0 — rewrite the baseline",
     );
     expect(JSON.stringify(now) + reportLines(report).join("\n")).not.toContain("secret-bank");
   });

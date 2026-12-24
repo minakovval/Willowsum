@@ -74,6 +74,12 @@ const grown = (was: Counts, is: Counts): string[] =>
     .filter(([key, n]) => n! > (was[key] ?? 0))
     .map(([key, n]) => `${key} ${was[key] ?? 0} → ${n}`);
 
+/** The keys whose count fell, as «key was → is». */
+const fallen = (was: Counts, is: Counts): string[] =>
+  Object.entries(was)
+    .filter(([key, n]) => (is[key] ?? 0) < n!)
+    .map(([key, n]) => `${key} ${n} → ${is[key] ?? 0}`);
+
 const NO_GROUP: GroupEntry = { files: 0, silent: {}, transforms: {} };
 const groupsOf = (a: Baseline, b: Baseline): Group[] => [
   ...new Set([...Object.keys(a.totals), ...Object.keys(b.totals)] as Group[]),
@@ -122,6 +128,8 @@ export function gate(base: Baseline, now: Baseline): Verdict {
       continue;
     }
     for (const kind of grown(was.silent, is.silent)) problems.push(`${file}: new silent error: ${kind}`);
+    for (const kind of fallen(was.silent, is.silent))
+      problems.push(`${file}: silent error fixed (${kind}) — ${rewrite}`);
     for (const t of is.transforms)
       if (!was.transforms.includes(t)) problems.push(`${file}: ${t} now changes the operations`);
     for (const t of was.transforms)
@@ -134,13 +142,17 @@ export function gate(base: Baseline, now: Baseline): Verdict {
       problems.push(`group ${group}: ${was.files} → ${is.files} files — ${rewrite}`);
     for (const kind of grown(was.silent, is.silent))
       problems.push(`group ${group}: new silent error: ${kind}`);
+    for (const kind of fallen(was.silent, is.silent))
+      problems.push(`group ${group}: silent error fixed (${kind}) — ${rewrite}`);
     for (const t of grown(was.transforms, is.transforms))
       problems.push(`group ${group}: transformation changes the operations: ${t}`);
-    for (const t of grown(is.transforms, was.transforms))
+    for (const t of fallen(was.transforms, is.transforms))
       problems.push(`group ${group}: transformation fixed (${t}) — ${rewrite}`);
   }
   for (const kind of grown(base.damaged, now.damaged))
     problems.push(`damaged files that got «Перевірено»: ${kind}`);
+  for (const kind of fallen(base.damaged, now.damaged))
+    problems.push(`damaged files that got «Перевірено» fixed: ${kind} — ${rewrite}`);
   const tapped = endings(base, now);
   return { problems: [...problems, ...tapped.problems], excused: tapped.excused };
 }
@@ -163,6 +175,14 @@ export function refusals(base: Baseline, now: Baseline): string[] {
   }
   return out;
 }
+
+/** Hidden groups with more files and more silent errors: accepted by a rewrite (see `refusals`), and printed. */
+export const hiddenGrowth = (base: Baseline, now: Baseline): string[] =>
+  groupsOf(base, now).flatMap((group) => {
+    const was = base.totals[group] ?? NO_GROUP;
+    const is = now.totals[group] ?? NO_GROUP;
+    return is.files > was.files ? grown(was.silent, is.silent).map((kind) => `group ${group}: ${kind}`) : [];
+  });
 
 /** New entries with silent errors: accepted by a rewrite, and printed. */
 export const newWithErrors = (base: Baseline, now: Baseline): string[] =>
