@@ -42,7 +42,7 @@
 - [лише main-flows] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - [лише main-flows] Модуль: import-sessions, file-parsers, import-recipes, transactions
 - [лише accounts] Розширює: FLW-10@main-flows
-- [лише accounts] Залежить від: FIN-01@accounts, IMP-01@main-flows, IMP-04@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@main-flows, IMP-16@main-flows
+- [лише accounts] Залежить від: FIN-01@accounts, IMP-01@engine, IMP-04@main-flows, IMP-06@engine, IMP-07@engine, IMP-08@engine, IMP-14@main-flows, IMP-16@main-flows
 - [лише poc, лише accounts] Дизайн: S-046, S-163, S-170, S-171, S-174
 - [лише poc, лише accounts] Спільні правила: П-10, П-12, П-24, П-25, П-26, NFR-12, SCR-02
 - [лише poc, лише accounts] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21

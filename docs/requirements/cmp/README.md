@@ -103,3 +103,4 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 | [CMP-76](CMP-76.md) | Disclosure — Розгортання рядка | ui-base (десктоп від 1280 px, світла тема) | M |
 | [CMP-77](CMP-77.md) | SortHeader — Заголовок сортування таблиці | ui-base (десктоп від 1280 px, світла тема) | M |
 | [CMP-78](CMP-78.md) | ChoiceCard — Картка вибору варіанта | ui-base (десктоп від 1280 px, світла тема) | M |
+| [CMP-79](CMP-79.md) | ChangedValue — Підсвічування змін | ds (десктоп від 1280 px, світла й темна теми) | M |

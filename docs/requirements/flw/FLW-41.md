@@ -35,7 +35,7 @@
 - [лише capital-1] Розширює: FLW-41@accounts
 - [лише capital-1] Залежить від: BUD-01@family, BUD-13@family, BUD-14@family, FIN-03@family
 - [web-2] Розширює: FLW-41@capital-1
-- [web-2] Залежить від: AST-12@capital-2, BUD-01@family, BUD-13@billing, BUD-14@mobile-apps, FIN-03@billing
+- [web-2] Залежить від: AST-12@capital-2, BUD-01@family, BUD-13@billing, BUD-14@mobile-apps, FIN-03@billing, CMP-79@ds
 - [accounts] Дизайн: S-047, S-069, S-197, S-198
 - [poc…accounts] Спільні правила: П-10, П-12, П-24, П-25, П-26, SCR-02
 - [лише capital-1] Спільні правила: П-10, П-12, SCR-02
