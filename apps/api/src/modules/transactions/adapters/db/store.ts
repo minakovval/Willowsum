@@ -498,6 +498,13 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         [householdId, id, batchId],
       );
     },
+    async isJoinBlocked(householdId, ids) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM auto_join_blocks WHERE household_id = $1 AND transaction_id = ANY($2::uuid[]) LIMIT 1`,
+        [householdId, [...ids]],
+      );
+      return rows.length > 0;
+    },
     async isPairRefused(householdId, outflowId, inflowId) {
       const { rows } = await q.query(
         `SELECT 1 FROM transfer_dismissals WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3

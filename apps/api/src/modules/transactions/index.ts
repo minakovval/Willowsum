@@ -537,6 +537,7 @@ export function createTransferMarking(
       inflowId,
       null,
       system,
+      true,
     );
     if (result.kind !== "ok") return false;
     try {

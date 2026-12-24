@@ -30,11 +30,13 @@ import {
   createOneSidedFlagging,
   createTransactionsErasure,
   createTransactionLookup,
+  createTransactionOneSidedBulkActions,
   createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
 } from "../src/modules/transactions/index.ts";
 import {
+  createCardPaymentTransfers,
   createObviousPairs,
   createRefundPairLookup,
   createTransferMatchingServices,
@@ -58,6 +60,8 @@ let spaces: HouseholdSpaces;
 let app: ReturnType<typeof buildServer>;
 let audit: ReturnType<typeof createAuditLog>;
 let obvious: ObviousPairs;
+/** What runs after a transaction entered by hand and after an import, wired as main.ts does. */
+let afterArrival: ReturnType<typeof createCardPaymentTransfers>;
 let flagOn = true;
 let transfersOn = true;
 const cardAccounts = new Set<string>();
@@ -227,6 +231,16 @@ beforeAll(async () => {
     today: async () => "2026-11-20",
   };
   obvious = createObviousPairs(ports);
+  afterArrival = createCardPaymentTransfers({
+    candidates,
+    rates,
+    paired: lookup.pairedIds,
+    texts: candidates.pairingTexts,
+    tableSides: candidates.tableTransferSides,
+    cards: async () => cardAccounts,
+    enabled: async () => true,
+    mark: ports.marking.mark,
+  });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -434,6 +448,91 @@ describe("IMP-03@PoC FR 33: bulk actions on «Односторонні»", () =>
     await search(s.space);
     await add(s.space, s.savings, "500.00", "2026-10-11", OWN);
     expect(await search(s.space)).toMatchObject({ joined: 1 });
+  });
+
+  it.each([
+    ["no bulk action (the control)", 1, null, false],
+    ["«Це переказ», undone", 0, MARK, true],
+    ["«Це не переказ», undone", 0, NOT, true],
+    ["«Це не переказ»", 0, NOT, false],
+  ])(
+    "IMP-03@PoC FR 33: a card payment that arrives after %s: the system joins %i",
+    async (_n, joined, action, undone) => {
+      const s = await setup();
+      const debit = await add(s.space, s.current, "-200.00", "2026-10-10", OWN);
+      await search(s.space);
+      if (action) {
+        const done = await run(s.space, byIds(action, [debit]));
+        if (undone) await undo(s.space, done.id);
+      }
+      const credit = await add(s.space, s.savings, "200.00", "2026-10-11", "Payment received, thank you");
+      cardAccounts.add(s.savings);
+      try {
+        const marked = await afterArrival.markFor(s.space.householdId, s.space.accountId, {
+          transactionIds: [credit],
+        });
+        expect(marked).toBe(joined);
+        expect(await confirmed(s.space)).toHaveLength(joined);
+      } finally {
+        cardAccounts.delete(s.savings);
+      }
+    },
+  );
+
+  it("IMP-03@PoC FR 33: the transfers of a table leave out an operation of a bulk action, also one read before it", async () => {
+    const s = await setup();
+    const batch = randomUUID();
+    const debit = await add(s.space, s.current, "-70.00", "2026-10-10", OWN);
+    const credit = await add(s.space, s.savings, "70.00", "2026-10-10", OWN);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET source = 'imported', table_transfer = true, import_batch_id = $2 WHERE household_id = $1`,
+      [s.space.householdId, batch],
+    );
+    const ports = portsOver(db.databases);
+    const before = await ports.candidates.tableTransferSides(s.space.householdId, batch, 10);
+    expect(before.map((t) => t.transactionId).sort()).toEqual([debit, credit].sort());
+    const done = await run(s.space, byIds(MARK, [debit]));
+    await undo(s.space, done.id);
+    const after = await ports.candidates.tableTransferSides(s.space.householdId, batch, 10);
+    expect(after.map((t) => t.transactionId)).toEqual([credit]);
+    // The search read both sides before the action: refused under the rows' locks.
+    expect(await ports.marking.mark(s.space.householdId, s.space.accountId, debit, credit)).toBe(false);
+    // A person still joins them (FR 33).
+    const byHand = await call(s.space, "POST", `/v1/transactions/${debit}/transfer`, {
+      counterpartId: credit,
+    });
+    expect(byHand.statusCode, byHand.body).toBeLessThan(300);
+  });
+
+  it("IMP-03@PoC FR 33 (security): a write checks the scope, the version and the operation's state again under its lock", async () => {
+    const t = await two();
+    const other = await two();
+    const [target] = createTransactionOneSidedBulkActions(db.databases.for("transactions"), {
+      accounts: createAccountDirectory(db.databases.for("accounts")),
+      ledger: createLedger(db.databases.for("ledger")),
+      audit,
+      enabled: async () => true,
+    }).targets;
+    const caller = { householdId: t.space.householdId, actorId: t.space.accountId, scoped: false };
+    const marked = { state: "marked", evidence: null };
+    const at = (await target!.read(caller, [t.debit])).get(t.debit)!.version;
+    const scoped = { ...caller, scoped: true };
+    expect((await target!.read(scoped, t.ids)).size).toBe(0);
+    expect(await target!.write(scoped, t.debit, at, marked)).toEqual({ kind: "unavailable" });
+    expect((await target!.read(caller, other.ids)).size).toBe(0);
+    expect(await target!.write(caller, other.debit, at, marked)).toEqual({ kind: "unavailable" });
+    expect(await target!.write(caller, t.debit, at - 1, marked)).toEqual({ kind: "conflict" });
+    const [p] = await pairs(t, ["90.00"]);
+    const paired = await call(t.space, "POST", `/v1/transactions/${p!.out}/transfer`, {
+      counterpartId: p!.into,
+    });
+    expect(paired.statusCode, paired.body).toBeLessThan(300);
+    const side = (await target!.read(caller, [p!.out])).get(p!.out)!.version;
+    expect(await target!.write(caller, p!.out, side, marked)).toEqual({
+      kind: "invalid",
+      issue: "transaction.in_transfer",
+    });
+    expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
   });
 
   it("IMP-03@PoC FR 33: the record of a changed operation is the space's own and is erased with it", async () => {
