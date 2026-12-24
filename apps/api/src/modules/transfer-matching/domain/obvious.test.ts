@@ -75,6 +75,18 @@ describe("IMP-03@PoC FR 26, FR 27: the guards", () => {
     expect(run({ links: [link, { firstId: "o2", secondId: "i" }] })).toBe(0);
     expect(run({ links: [link, { firstId: "x", secondId: "o" }] })).toBe(0);
   });
+  it("IMP-03@PoC FR 26: a candidate of another amount does not count against a refund, on either side", () => {
+    const refund = { kind: "refund" as const, outflow: bought(), inflow: back(), blocked: false };
+    const others = [
+      { firstId: "dearer", secondId: "i", partialRefund: true },
+      { firstId: "o", secondId: "part", partialRefund: true },
+    ];
+    expect(run({ eligible: [refund], links: [link, ...others] })).toBe(1);
+    expect(run({ eligible: [refund], links: [link, ...others, { firstId: "o", secondId: "i2" }] })).toBe(0);
+  });
+  it("IMP-03@PoC FR 26: for a transfer a partial refund of a side still counts", () => {
+    expect(run({ links: [link, { firstId: "o", secondId: "part", partialRefund: true }] })).toBe(0);
+  });
   it("IMP-03@PoC AC36: a truncated read proves no uniqueness", () => {
     expect(run({ truncated: true })).toBe(0);
   });

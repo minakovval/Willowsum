@@ -265,7 +265,7 @@
   overflow-wrap: anywhere;
 }
 
-.pair-candidate-text span {
+.pair-candidate-text > span {
   display: block;
 }
 

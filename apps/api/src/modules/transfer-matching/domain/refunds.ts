@@ -159,7 +159,9 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
 /**
  * IMP-03@PoC FR 31: the purchases one refund proposal offers — every scored candidate of its refund, also one that
  * another card offers (the exception of FR 12): once a card is confirmed with it, the other card no longer lists it.
- * By date, then id; fewer than two — there is nothing to choose.
+ * The first is the suggested one: the nearest before the refund of exactly its amount, or, with none, the nearest of all;
+ * the rest follow from the nearest date to the oldest. Equal dates are ordered by id. Fewer than two — there is nothing
+ * to choose.
  */
 export function fittingPurchases<C extends Scored>(
   proposal: RefundProposal,
@@ -167,9 +169,12 @@ export function fittingPurchases<C extends Scored>(
 ): readonly C[] {
   const fitting = candidates.filter((c) => c.inflow.transactionId === proposal.inflow.transactionId);
   if (fitting.length < 2) return [];
-  return fitting.sort(
+  // Every candidate is dated on the refund's day or before it: a later date is a nearer one.
+  fitting.sort(
     (a, b) =>
-      a.outflow.date.localeCompare(b.outflow.date) ||
+      b.outflow.date.localeCompare(a.outflow.date) ||
       a.outflow.transactionId.localeCompare(b.outflow.transactionId),
   );
+  const suggested = fitting.find((c) => c.outflow.amount.plus(c.inflow.amount).isZero()) ?? fitting[0]!;
+  return [suggested, ...fitting.filter((c) => c !== suggested)];
 }

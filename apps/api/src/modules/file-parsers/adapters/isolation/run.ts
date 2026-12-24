@@ -31,9 +31,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * marked (IMP-05 FR 5); amounts with a trailing third decimal («13.300») are asked about (#2318). "7": a header
  * printed again inside the table is no value of a column (#2293). "8": a header with «:» over dated rows opens the
  * table, also when a second table follows it (#2293). "9": the sum debited in the account's currency is the amount,
- * not the purchase or a converted sum (#2336, #2341).
+ * not the purchase or a converted sum (#2336, #2341). "10": a column that is nearly always zero is not the amount
+ * beside the one column of sums, and a balance chain over zero amounts is not checked (#2327).
  */
-export const PARSE_ENGINE_VERSION = "9";
+export const PARSE_ENGINE_VERSION = "10";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
