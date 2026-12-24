@@ -990,7 +990,7 @@ export async function derivationRows(
     const accountId = r.account === null ? null : (accounts.get(r.account) ?? null);
     // FR 28: the matched account's currency comes before the code in the amount column's name.
     let currency = r.currency;
-    if ((currency === null || r.currencyFromHeader) && accountId !== null) {
+    if (((currency === null && !r.currencyUnknown) || r.currencyFromHeader) && accountId !== null) {
       if (!currencies.has(accountId)) currencies.set(accountId, await accountCurrency(accountId));
       currency = currencies.get(accountId) ?? currency;
     }
