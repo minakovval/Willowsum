@@ -620,6 +620,8 @@ export async function runParse(
   const refuse = async (code: string) => {
     // IMP-01@main-flows FR 11: a file read again and refused keeps no checks or decisions of the earlier read — the
     // apply takes a batch's checks, and this file has no rows now. The files joined with it are judged without it.
+    // The batch first: a joined file's own job may be changing the same decisions (as `finishBatch`: parse, then batch).
+    await tx.lockBatch(job.batchId);
     await releaseJoined(tx, job.batchId, job.batchFileId);
     await tx.dropFileReview(job.batchId, job.batchFileId);
     return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
@@ -716,6 +718,7 @@ export async function runParse(
   // IMP-07 FR 12: the template's usage, in import-recipes' own transaction; a retried job counts once.
   if (recipe) await ports.recordUse(householdId, recipe.id, parse.parseId, deps.now());
   // IMP-08@main-flows FR 21: a file read before may be one row with others; its new reading must still prove that.
+  await tx.lockBatch(job.batchId);
   const reviews = await tx.reviews(job.batchId);
   const joined = reviews.some((r) => r.batchFileId === job.batchFileId)
     ? await tx.decisions(job.batchId)

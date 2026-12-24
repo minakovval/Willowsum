@@ -917,6 +917,29 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect((await apply(space, batchId)).statusCode).toBe(409);
   });
 
+  it("IMP-01@main-flows FR 11, IMP-08@main-flows FR 21: the target file read again for an existing account — the files put into it are asked again and can be answered", async () => {
+    const space = await newSpace();
+    const earlier = await parsed(space, [statement(["01.12.2025;100.00;EUR;100.00;Старт"])]);
+    const made = await decide(space, earlier.batchId, [create(earlier.fileIds[0]!, "Наявний")]);
+    expect(made.statusCode, made.body).toBe(200);
+    expect((await apply(space, earlier.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const [account] = await accountsOfSpace(space.householdId);
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+      files: [{ fileId: jan, accountId: account!.id }],
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const undecided = (await rowsOfStep(space, batchId)).filter((r) => r.decision === null);
+    expect(undecided.map((r) => r.parts.map((p) => p.fileId))).toContainEqual([feb, mar]);
+    expect((await apply(space, batchId)).statusCode).toBe(409);
+    const answered = await decide(space, batchId, [create(feb, "Два"), into(mar, feb)]);
+    expect(answered.statusCode, answered.body).toBe(200);
+  });
+
   it("IMP-08@main-flows FR 21: removing the target file proposes the remaining files again", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);

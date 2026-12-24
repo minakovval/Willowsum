@@ -569,6 +569,8 @@ export async function splitDisproved(
   const headId = (own && target(own)) ?? after.batchFileId;
   const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
   if (joined.length === 0) return;
+  // The target now belongs to a space account: nothing can be put into it (`refuseChains`, `checkDecision`).
+  if (headId === after.batchFileId && after.accountId !== null) return dropIntoFile(tx, batchId, joined);
   const status = (all: readonly FileReview[]) =>
     judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
   if (
