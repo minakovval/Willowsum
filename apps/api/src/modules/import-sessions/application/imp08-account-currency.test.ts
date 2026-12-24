@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { StatementAnalysis, StatementEvent } from "../../file-parsers/index.ts";
+import {
+  isolatedStatementParser,
+  type StatementAnalysis,
+  type StatementEvent,
+} from "../../file-parsers/index.ts";
 import {
   currencyReadingOf,
   eventsInAccountCurrency,
@@ -165,5 +169,62 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
       currencyBasis: "unknown",
     });
     expect(currencyReadingOf(sealed(silent, analysis({ amount: "Сума" })), "own", null, null)).toBeNull();
+  });
+});
+
+/** IMP-08@main-flows FR 7, AC46, AC47: whole files read by the real engine, the choice is UAH. Invented rows. */
+const readFile = async (headers: string, row: string) => {
+  const lines = [`Date;Description;${headers}`, `17.03.2026;Kawa Test;${row}`, `18.03.2026;Pub Test;${row}`];
+  const p = await isolatedStatementParser().parse(new TextEncoder().encode(lines.join("\n") + "\n"), {}, {});
+  const review = { batchFileId: "f", accountId: null, checks: p.checks } as unknown as FileReview;
+  const choice: Decided = {
+    slot: "account-currency:f:own",
+    fileId: "f",
+    decision: {
+      kind: "account-currency",
+      fileId: "f",
+      account: "own",
+      currency: "UAH",
+      multiCurrency: false,
+    },
+    decidedBy: "u",
+    decidedAt: new Date(0),
+  };
+  const [event] = eventsInAccountCurrency(p.events.events, review, [choice], p.analysis);
+  return { amount: event!.legs[0]?.amount, currency: event!.currency };
+};
+
+describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () => {
+  it.each([
+    ["Kwota operacji;Waluta operacji", "-48.00;EUR"],
+    ["Kwota operacji;Waluta operacji;Saldo", "-48.00;EUR;900.00"],
+    ["Importe operación;Divisa origen", "-48.00;EUR"],
+    ["Purchase amount;Transaction currency", "-48.00;EUR"],
+    ["Сума покупки;Валюта операції", "-48.00;EUR"],
+    ["EUR Amount;Transaction currency", "-48.00;EUR"],
+    ["Amount (EUR);Валюта", "-48.00;USD"],
+    ["Сума (EUR);Валюта операції", "-48.00;UAH"],
+    ["Сума;Валюта операції;Сума в гривні", "-48.00;EUR;-2236.80"],
+    ["Сума;Валюта операції;Amount (UAH)", "-48.00;EUR;-2236.80"],
+    ["Amount;Transaction currency;Billed amount", "-48.00;EUR;-2236.80"],
+    ["Importe;Divisa origen;Importe en la cuenta", "-48.00;EUR;-2236.80"],
+    ["Сума;Валюта операції;Залишок;Списано", "-48.00;EUR;900.00;-2236.80"],
+    ["Сума;Валюта операції;Комісія;Курс;Залишок;Списано", "-48.00;EUR;0.00;46.60;900.00;-2236.80"],
+  ])("IMP-08@main-flows AC47: «%s» — the purchase is a question, never 48 UAH", async (headers, row) => {
+    expect(await readFile(headers, row)).toEqual({ amount: "-48.00", currency: null });
+  });
+
+  it.each([
+    ["Сума;Валюта операції", "-2236.80;EUR"],
+    ["Сума (UAH);Валюта операції", "-2236.80;EUR"],
+    ["UAH amount;Transaction currency", "-2236.80;EUR"],
+    ["Kwota;Waluta operacji;Saldo", "-2236.80;EUR;900.00"],
+    ["Сума в валюті картки;Валюта операції", "-2236.80;EUR"],
+    ["Сума;Валюта операції;Комісія;Курс;Залишок", "-2236.80;EUR;0.00;46.60;900.00"],
+    ["Сума;Валюта операції;MCC;Кешбек", "-2236.80;EUR;5411;1.20"],
+    ["Kwota operacji;Waluta operacji;Kwota na rachunku", "-48.00;EUR;-2236.80"],
+    ["Kwota operacji;Waluta operacji;Billed amount", "-48.00;EUR;-2236.80"],
+  ])("IMP-08@main-flows AC46: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
+    expect(await readFile(headers, row)).toEqual({ amount: "-2236.80", currency: "UAH" });
   });
 });

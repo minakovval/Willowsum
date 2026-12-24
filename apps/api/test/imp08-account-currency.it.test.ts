@@ -363,6 +363,14 @@ describe("IMP-08@main-flows FR 7: the currency of an account as the person chose
       "the debited amount stands in a column nobody read",
       ["Дата;Опис;Сума;Валюта операції;Сума списання", "17.03.2026;Kawa Test;-48.00;EUR;-2236.80"],
     ],
+    [
+      "the amount is the operation's by a Polish header",
+      ["Data;Opis;Kwota operacji;Waluta operacji", "17.03.2026;Kawa Test;-48.00;EUR"],
+    ],
+    [
+      "the debited amount stands in a column taken for a balance",
+      ["Дата;Опис;Сума;Валюта операції;Сума в гривні", "17.03.2026;Kawa Test;-48.00;EUR;-2236.80"],
+    ],
   ])("IMP-08@main-flows AC47: %s — a question, never 48 UAH", async (_, lines) => {
     const up = await uploaded(lines);
     expect((await preview(up, { currency: "UAH" })).json()).toMatchObject({ rowsToAsk: 1 });

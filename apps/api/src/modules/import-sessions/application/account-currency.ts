@@ -1,9 +1,9 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import {
-  headerCurrency,
-  namesOperationAmount,
+  mayHoldUnreadAmount,
+  namedCurrency,
+  namesAccountAmount,
   namesOperationCurrency,
-  namesRowAmount,
   type StatementAnalysis,
   type StatementEvent,
   type StatementEvents,
@@ -141,25 +141,19 @@ const columnOf = (analysis: StatementAnalysis, role: string) =>
   analysis.columns.find((c) => c.role.chosen.value === role);
 
 /**
- * What the table itself says the amount column is in: the code its header names («Сума (UAH)»); else, with a currency
- * column that is by its header the operation's («Валюта операції»), not that column's — unless the amount is the
- * operation's too («Сума операції») or the table has another amount nobody read («Сума списання»). `{}` — neither.
+ * What the table itself says the amounts are in: the code their headers name («Сума (UAH)», «EUR Amount»); else, with a
+ * currency column that is by its header the operation's («Валюта операції»), not that column's — only when the amount's
+ * header is the account's sum and nothing else, and no other column may hold an amount nobody read. `{}` — neither.
  */
 function amountColumnOf(analysis: StatementAnalysis): { readonly code?: string; readonly apart?: true } {
-  const amount = columnOf(analysis, "amount")?.header;
-  const code = amount ? headerCurrency(amount) : null;
-  if (code !== null) return { code };
+  const amount = columnOf(analysis, "amount");
+  const read = amount ? [amount] : [columnOf(analysis, "debit"), columnOf(analysis, "credit")];
+  const codes = new Set(read.flatMap((c) => (c?.header ? (namedCurrency(c.header) ?? []) : [])));
+  if (codes.size > 0) return codes.size === 1 ? { code: [...codes][0]! } : {};
   const currency = columnOf(analysis, "currency")?.header;
-  if (!currency || !namesOperationCurrency(currency) || (amount && namesOperationAmount(amount))) return {};
-  const unread = analysis.columns.some(
-    (c) =>
-      (c.role.chosen.value === "ignore" ||
-        // Beside an amount column a debit or a credit one is not read.
-        (amount && ["debit", "credit"].includes(c.role.chosen.value))) &&
-      c.header !== null &&
-      namesRowAmount(c.header),
-  );
-  return unread ? {} : { apart: true };
+  if (!currency || !namesOperationCurrency(currency)) return {};
+  if (amount?.header && !namesAccountAmount(amount.header)) return {};
+  return analysis.columns.some((c) => mayHoldUnreadAmount(c, amount !== undefined)) ? {} : { apart: true };
 }
 
 /**
@@ -189,6 +183,13 @@ function inSingle(
   oneReading: boolean,
   column: ReturnType<typeof amountColumnOf>,
 ): StatementEvent {
+  // The header names `code` and the currency column another one (#2336): the person's choice settles it for the header.
+  if (e.flags.includes("currency-ambiguous") && e.currencyAbsent && column.code === code)
+    return {
+      ...inCurrency(e, code),
+      currencyMark: null,
+      flags: e.flags.filter((f) => f !== "currency-ambiguous" && f !== "currency-missing"),
+    };
   if (e.flags.includes("currency-unknown") || e.flags.includes("currency-ambiguous")) return e;
   if (e.currencyOfOperation) return e.currency === code ? inCurrency(e, code) : asQuestion(e);
   if (e.currency === code) return inCurrency(e, code);
