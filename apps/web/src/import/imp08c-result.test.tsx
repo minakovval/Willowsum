@@ -668,9 +668,11 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
     renderAt(at, client);
     await screen.findByRole("heading", { name: "Партію не застосовано" });
     const items = screen.getAllByRole("listitem").filter((li) => li.classList.contains("imp-result-issue"));
-    expect(items.map((li) => plain(li.textContent))).toEqual(
-      [2, 3, 4].map((n) => `${NAME1} · рядок ${n}Не вдалося прочитати дату або суму.`),
-    );
+    expect(items.map((li) => plain(li.textContent))).toEqual([
+      `${NAME1} · рядок 2Не вдалося прочитати дату.`,
+      `${NAME1} · рядок 3Не вдалося прочитати суму.`,
+      `${NAME1} · рядок 4Не вдалося прочитати ні дату, ні суму.`,
+    ]);
   });
 
   it("IMP-05@poc FR 11: the way back is the review; the retry applies again and shows the outcome when it goes through", async () => {

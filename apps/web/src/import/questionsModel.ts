@@ -1,5 +1,5 @@
 import type { Readiness } from "./api.ts";
-import type { Duplicate, DecisionInput, FileReview, FileRow, ReviewRow } from "./reviewApi.ts";
+import type { Duplicate, DecisionInput, FileReview, ReviewRow } from "./reviewApi.ts";
 import type { ReviewFile } from "./reviewModel.ts";
 
 /**
@@ -59,15 +59,57 @@ export interface DuplicatesQuestion extends Base {
   readonly kept: number;
   readonly repeats: number;
 }
+/** Why a row cannot be imported, as far as the review tells; `unknown` — a code this screen does not know. */
+export type ErrorReason =
+  | "unreadable"
+  | "no-date"
+  | "no-amount"
+  | "no-date-amount"
+  | "currency"
+  | "currency-unfit"
+  | "fee"
+  | "fee-basis"
+  | "fee-other"
+  | "too-precise"
+  | "account"
+  | "text"
+  | "unknown";
+
+export function reasonOf(row: Pick<ReviewRow, "issue" | "issueDetail" | "unread" | "flags">): ErrorReason {
+  const detail: string | null = row.issueDetail;
+  switch (row.issue as string | null) {
+    case "unreadable":
+      return row.unread ?? (detail === null ? "unreadable" : "unknown");
+    case "currency":
+      // A currency that is there but does not suit the account is not «немає валюти».
+      return row.flags.includes("currency-missing") ? "currency" : "currency-unfit";
+    case "fee":
+      if (detail === "fee-basis") return "fee-basis";
+      return row.flags.includes("fee-unreadable") ? "fee" : "fee-other";
+    case "too-precise":
+      return "too-precise";
+    case "account":
+      return "account";
+    case "text":
+      return "text";
+    default:
+      return "unknown";
+  }
+}
+
+const reasonsOf = (rows: readonly ReviewRow[]): ErrorsQuestion["reasons"] => {
+  const counts = new Map<ErrorReason, number>();
+  for (const r of rows) counts.set(reasonOf(r), (counts.get(reasonOf(r)) ?? 0) + 1);
+  return [...counts].map(([reason, count]) => ({ reason, count }));
+};
+
 export interface ErrorsQuestion extends Base {
   readonly kind: "errors";
   readonly rows: number;
   readonly excluded: boolean;
-  readonly example: {
-    readonly row: number;
-    readonly text: string | null;
-    readonly date: string | null;
-  } | null;
+  /** IMP-01@PoC FR 11: the rows with an error (none once they are skipped) and how many have each reason. */
+  readonly errors: readonly ReviewRow[];
+  readonly reasons: readonly { readonly reason: ErrorReason; readonly count: number }[];
 }
 export interface ChecksumQuestion extends Base {
   readonly kind: "checksum";
@@ -104,8 +146,10 @@ export interface FileData {
   readonly duplicates: readonly Duplicate[];
   /** The first rows with a clarification (a page), for the number question's sample. */
   readonly clarifying: readonly ReviewRow[];
-  /** The first row that cannot be read, and the file's row of the first error row (its values), if known. */
-  readonly firstError: { readonly row: number; readonly values: FileRow | null } | null;
+  /** The first row with an error (the first skipped one once they are skipped), for «Відкрити файл». */
+  readonly firstError: { readonly row: number } | null;
+  /** All the rows with an error that «Пропустити» may leave out. */
+  readonly errorRows: readonly ReviewRow[];
   /** The file's row the date question's example stands in, if found. */
   readonly dateRow: number | null;
   readonly firstSign: number | null;
@@ -284,13 +328,8 @@ export function questionsOf(
         blocking: errors > 0,
         rows: errors > 0 ? errors : skipped,
         excluded: errors === 0,
-        example: d.firstError
-          ? {
-              row: d.firstError.row,
-              text: d.firstError.values?.counterparty ?? d.firstError.values?.description ?? null,
-              date: d.firstError.values?.date ?? null,
-            }
-          : null,
+        errors: d.errorRows,
+        reasons: reasonsOf(d.errorRows),
       });
     const stillOpen = new Set([...open.map((f) => f.code), ...(plan?.openFlags ?? [])]);
     for (const f of file.flags) {
