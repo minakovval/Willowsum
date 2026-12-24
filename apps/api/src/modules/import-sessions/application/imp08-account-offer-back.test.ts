@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import type { StatementChecks } from "../../file-parsers/index.ts";
+import { joinFiles } from "./account-join.ts";
+import { accountRows } from "./account-rows.ts";
+import {
+  checkDecision,
+  slotOf,
+  type Decided,
+  type DecisionInput,
+  type FileReview,
+  type StoredDecision,
+} from "./review.ts";
+
+/**
+ * IMP-08@main-flows FR 21: an offer to join files which the person did not answer comes back. The default the screen
+ * saved on leaving carries `byDefault` and is no answer of the person. Synthetic checks.
+ */
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const BATCH = id(9);
+const MINE = "00000000-0000-4000-8000-0000000000a1";
+
+const review = (
+  n: number,
+  [start, end]: [string, string],
+  [opening, closing]: [string | null, string | null],
+  accountId: string | null = null,
+): FileReview =>
+  ({
+    batchFileId: id(n),
+    batchId: BATCH,
+    accountId,
+    accountCurrency: null,
+    suggestedAccountId: null,
+    checks: {
+      currency: "EUR",
+      currencies: ["EUR"],
+      controls: [],
+      bounds: { start, end, opening, closing, currency: "EUR" },
+      account: { status: "match", reasons: [] },
+      detected: { bank: "Приклад Банк", mask: "…4417", currency: "EUR", bankInDirectory: false },
+    } as unknown as StatementChecks,
+  }) as unknown as FileReview;
+
+const jan = review(1, ["2026-01-01", "2026-01-31"], ["100.00", "250.00"]);
+/** Opens with another balance than January closes with: offered, not proven. */
+const apart = review(2, ["2026-02-01", "2026-02-28"], ["251.00", "180.00"]);
+const meets = review(2, ["2026-02-01", "2026-02-28"], ["250.00", "180.00"]);
+const forms = new Map([1, 2].map((n) => [id(n), "form"]));
+
+const own = (n: number, more: object): Decided => {
+  const d = { kind: "file-account", fileId: id(n), account: "own", ...more } as DecisionInput;
+  return {
+    slot: slotOf(d),
+    fileId: id(n),
+    decision: d as StoredDecision,
+    decidedBy: id(8),
+    decidedAt: new Date(0),
+  };
+};
+const create = (n: number, more: object = {}) =>
+  own(n, { action: "create", name: "part", currency: "EUR", ...more });
+const byDefault = (n: number) =>
+  create(n, { byDefault: true, balances: [{ currency: "EUR", amount: "1.00" }] });
+
+describe("IMP-08@main-flows FR 21: an unanswered offer comes back", () => {
+  it("IMP-08@main-flows FR 21: a default the screen saved is no decision on the file — the offer stays, the choice shows", () => {
+    const rows = accountRows([jan, apart], [byDefault(1), byDefault(2)], forms);
+    expect(rows.map((r) => r.decision)).toEqual(["create", "create"]);
+    expect(rows.map((r) => r.offer?.fileIds)).toEqual([
+      [id(1), id(2)],
+      [id(1), id(2)],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: a choice the person made is an answer — no offer", () => {
+    expect(joinFiles([jan, apart], [create(1), create(2)], forms)).toEqual([]);
+    expect(accountRows([jan, apart], [create(1), create(2)], forms).map((r) => r.offer)).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: files proven since are one row with no decision, no balance and no name of the saved default", () => {
+    const rows = accountRows([jan, meets], [byDefault(1), byDefault(2)], forms);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      parts: [
+        { fileId: id(1), key: null },
+        { fileId: id(2), key: null },
+      ],
+      decision: null,
+      name: "…4417",
+      balances: [],
+      balanceMissing: false,
+      joined: { status: "proven" },
+    });
+  });
+
+  it("IMP-08@main-flows FR 21: the decision takes `byDefault` only for «Створити рахунок» of a file's own account", () => {
+    const files = new Map([jan, apart].map((f) => [f.batchFileId, f]));
+    const input = (more: object) =>
+      ({ kind: "file-account", fileId: id(2), account: "own", byDefault: true, ...more }) as DecisionInput;
+    expect(checkDecision(input({ action: "create", name: "Рахунок" }), files, 0)).toMatchObject({
+      action: "create",
+      byDefault: true,
+    });
+    expect(
+      checkDecision(
+        { ...input({ action: "create", name: "Рахунок" }), byDefault: undefined } as never,
+        files,
+        0,
+      ),
+    ).not.toHaveProperty("byDefault");
+    const listed = {
+      ...apart,
+      checks: {
+        ...apart.checks,
+        accounts: {
+          source: "column",
+          accounts: [{ key: "a0", name: "Синтетичний", currency: "EUR" }],
+          unassigned: 0,
+        },
+      },
+    } as unknown as FileReview;
+    const refused: [DecisionInput, ReadonlyMap<string, FileReview>][] = [
+      [input({ action: "existing", accountId: MINE }), files],
+      [input({ action: "merge", intoFile: id(1) }), files],
+      [input({ action: "skip" }), files],
+      [input({ action: "create", account: "a0" }), new Map([...files, [id(2), listed]])],
+    ];
+    for (const [d, known] of refused)
+      expect(() => checkDecision(d, known, 0)).toThrow(expect.objectContaining({ issue: "NOT_IN_CHECKS" }));
+  });
+});

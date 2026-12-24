@@ -738,6 +738,11 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .array(z.string().regex(/^[A-Z]{3,10}$/))
       .max(ADD_CURRENCIES_MAX)
       .optional(),
+    /**
+     * IMP-08@main-flows FR 21, only with «create» on the file's own account (`own`) and no `intoFile`: the screen saved
+     * its default, the person did not answer; an offer to join the file is made again.
+     */
+    byDefault: z.literal(true).optional(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),

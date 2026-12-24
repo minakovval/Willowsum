@@ -326,6 +326,7 @@ interface Row {
   suggestedBalance: { amount: string; date: string } | null;
   suggestedName: string | null;
   joined: { status: string; reasons: string[] } | null;
+  offer: { fileIds: string[]; reasons: string[] } | null;
 }
 async function rowsOfStep(space: Space, batchId: string): Promise<Row[]> {
   const res = await call(space, "GET", `/v1/import/batches/${batchId}/accounts`);
@@ -977,5 +978,122 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
         joined: { status: "proven", reasons: [], gaps: [{ from: "2026-02-16", to: "2026-02-28" }] },
       },
     ]);
+  });
+});
+
+describe("IMP-08@main-flows FR 21: an offer to join which was not answered comes back", () => {
+  /** Opens with 200.00 where January closed with 79.40: offered, never joined unasked. */
+  const APART = statement(["15.02.2026;-20.15;EUR;179.85;Аптека"]);
+  const offered = async (space: Space) => {
+    const batch = await parsed(space, [JAN, APART]);
+    return { batchId: batch.batchId, ids: batch.fileIds as [string, string] };
+  };
+  const creates = (ids: readonly string[], more: object = {}) =>
+    ids.map((id, i) =>
+      own(id, {
+        action: "create",
+        name: `Рахунок ${i + 1}`,
+        balances: [{ currency: "EUR", amount: "10.00" }],
+        ...more,
+      }),
+    );
+  const storedDecisions = async (batchId: string) => {
+    const { rows } = await db.owner.query<{ decision: Record<string, unknown> }>(
+      `SELECT decision FROM import_sessions.decisions WHERE batch_id = $1 ORDER BY slot`,
+      [batchId],
+    );
+    return rows.map((r) => r.decision);
+  };
+
+  it("IMP-08@main-flows FR 21: the saved default keeps the offer and the choice; a choice of the person takes the offer away", async () => {
+    const space = await newSpace();
+    const { batchId, ids } = await offered(space);
+    const offer = { fileIds: ids, reasons: ["balance-mismatch"] };
+    expect((await rowsOfStep(space, batchId)).map((r) => r.offer)).toEqual([offer, offer]);
+
+    const saved = await decide(space, batchId, creates(ids, { byDefault: true }));
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().decisions.map((d: { decision: object }) => d.decision)).toMatchObject([
+      { byDefault: true },
+      { byDefault: true },
+    ]);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([
+      { decision: "create", offer },
+      { decision: "create", offer },
+    ]);
+
+    const answered = await decide(space, batchId, creates(ids));
+    expect(answered.statusCode, answered.body).toBe(200);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([
+      { decision: "create", offer: null },
+      { decision: "create", offer: null },
+    ]);
+    for (const d of await storedDecisions(batchId)) expect(d).not.toHaveProperty("byDefault");
+  });
+
+  it("IMP-08@main-flows FR 21: `byDefault` anywhere but «Створити рахунок» of a file's own account is refused and nothing is stored", async () => {
+    const space = await newSpace();
+    const { batchId, ids } = await offered(space);
+    const table = await parsed(space, [
+      text([
+        "Дата;Рахунок;Опис;Сума;Валюта",
+        "13.10.2026;Моно;Кава;-45.00;EUR",
+        "14.10.2026;Депозит;Відсотки;5.00;EUR",
+        "15.10.2026;Моно;Аптека;-80.00;EUR",
+        "16.10.2026;Депозит;Відсотки;4.00;EUR",
+      ]),
+    ]);
+    const listed = (await rowsOfStep(space, table.batchId)) as unknown as { parts: { key: string }[] }[];
+    expect(listed.map((r) => r.parts[0]!.key)).toEqual(["a0", "a1"]);
+    const cases: [string, object][] = [
+      [batchId, own(ids[1], { action: "existing", accountId: randomUUID(), byDefault: true })],
+      [batchId, own(ids[1], { action: "merge", intoFile: ids[0], byDefault: true })],
+      [batchId, own(ids[1], { action: "skip", byDefault: true })],
+      [
+        table.batchId,
+        { ...own(table.fileIds[0]!, { action: "create", name: "Перший", byDefault: true }), account: "a0" },
+      ],
+    ];
+    for (const [batch, decision] of cases) {
+      const refused = await decide(space, batch, [decision]);
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(await storedDecisions(batch)).toEqual([]);
+    }
+  });
+
+  it("IMP-08@main-flows FR 21: the apply makes the same accounts and writes the same amounts with `byDefault` as without", async () => {
+    const applied = async (more: object) => {
+      const space = await newSpace();
+      const { batchId, ids } = await offered(space);
+      expect((await decide(space, batchId, creates(ids, more))).statusCode).toBe(200);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(200);
+      await work(space.householdId);
+      return {
+        accounts: (await accountsOfSpace(space.householdId)).map((a) => a.name),
+        amounts: (await written(space.householdId)).map((t) => t.amount),
+      };
+    };
+    const plain = await applied({});
+    expect(plain.accounts).toEqual(["Рахунок 1", "Рахунок 2"]);
+    expect(plain.amounts).toHaveLength(4);
+    expect(await applied({ byDefault: true })).toEqual(plain);
+  });
+
+  it("IMP-08@main-flows FR 21: saved defaults of files that are proven now give one undecided row, and saving it makes ONE account", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, creates([jan, feb, mar], { byDefault: true }));
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(await rowsOfStep(space, batchId)).toMatchObject([
+      { parts: [{ fileId: jan }, { fileId: feb }, { fileId: mar }], decision: null, offer: null },
+    ]);
+    const again = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(again.statusCode, again.body).toBe(200);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    await work(space.householdId);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(1);
+    for (const d of await storedDecisions(batchId)) expect(d).not.toHaveProperty("byDefault");
   });
 });

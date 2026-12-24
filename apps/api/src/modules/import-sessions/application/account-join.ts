@@ -56,11 +56,14 @@ interface Candidate {
   readonly lastDayAmounts: readonly string[] | null;
 }
 
-/** Ids of the files a decision of this batch already speaks of: they are never regrouped. */
+/**
+ * Ids of the files a decision of this batch already speaks of: they are never regrouped. A default the screen saved
+ * (`byDefault`) is no answer of the person and speaks of none.
+ */
 function decidedFiles(decisions: readonly Decided[]): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const { decision: d } of decisions) {
-    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.byDefault) continue;
     ids.add(d.fileId);
     if (d.intoFile !== undefined) ids.add(d.intoFile);
   }

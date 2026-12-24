@@ -95,6 +95,11 @@ export type DecisionInput =
        * each one a currency the file has. Absent — none.
        */
       readonly addCurrencies?: readonly string[];
+      /**
+       * IMP-08@main-flows FR 21, only a file's own account with `create` and no `intoFile`: the screen saved its default
+       * and the person did not answer. The apply does the same with it; an offer to join the file comes back.
+       */
+      readonly byDefault?: true;
     }
   /**
    * IMP-08@main-flows FR 7: the currency of one account of a file as the person says it — in one currency (`currency`)
@@ -393,6 +398,7 @@ export function checkDecision(
           // IMP-05 FR 10: the account came from the file's own decision — that decision is replaced like any.
           ownBound.has(d.fileId));
       if (!listed && !own) return refuse();
+      if (d.byDefault && (!own || d.action !== "create" || d.intoFile !== undefined)) return refuse();
       if (d.intoFile !== undefined) {
         // FR 21: two files with one account each; this one bound to none. Chains are refused by `decide`.
         if (!own || d.action !== "merge" || d.into !== undefined || file!.accountId !== null) return refuse();
@@ -439,6 +445,7 @@ export function checkDecision(
           name: made,
           currency,
           ...balances,
+          ...(d.byDefault ? { byDefault: true as const } : {}),
         };
       }
       if (d.action === "existing") {

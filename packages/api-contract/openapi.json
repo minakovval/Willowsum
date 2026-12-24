@@ -50778,6 +50778,10 @@
                                       "type": "string",
                                       "pattern": "^[A-Z]{3,10}$"
                                     }
+                                  },
+                                  "byDefault": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -51408,6 +51412,10 @@
                                 "type": "string",
                                 "pattern": "^[A-Z]{3,10}$"
                               }
+                            },
+                            "byDefault": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -51917,6 +51925,10 @@
                                       "type": "string",
                                       "pattern": "^[A-Z]{3,10}$"
                                     }
+                                  },
+                                  "byDefault": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
