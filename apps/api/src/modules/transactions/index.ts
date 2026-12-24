@@ -1780,6 +1780,7 @@ export function createTransactionOneSidedBulkActions(
   });
 }
 
+export { counterpartyText, descriptionText, isCalendarDay } from "./domain/transactions.ts";
 /**
  * IMP-03@PoC FR 32, FR 33 (src/wiring.ts `bulkActionsServicesFor`): what the bulk actions of «Пари → Пропозиції» do to
  * the transactions. `db`: the transactions module's own database.

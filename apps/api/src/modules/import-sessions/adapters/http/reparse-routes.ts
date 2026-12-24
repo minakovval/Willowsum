@@ -46,6 +46,7 @@ const LOST_KINDS = [
   "account",
   "balance",
   "row",
+  "row-fields",
   "reading",
   "date-order",
   "group",
