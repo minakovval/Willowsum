@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T07:45:06.137Z",
-  "sha": "8cbb407fe77c96774bcea5a0208b9add259ddede",
+  "generatedAt": "2026-12-24T08:05:12.106Z",
+  "sha": "9f9eb70a6d7c3831fe1cb1354014c6a63ff8034b",
   "releases": [
     {
       "release": "PoC",
@@ -32,16 +32,16 @@
         "total": 173
       },
       "AC": {
-        "covered": 223,
-        "total": 223
+        "covered": 227,
+        "total": 227
       },
       "EC": {
         "covered": 7,
         "total": 7
       },
       "items": {
-        "covered": 403,
-        "total": 403
+        "covered": 407,
+        "total": 407
       }
     },
     {
@@ -112,16 +112,16 @@
         "total": 341
       },
       "AC": {
-        "covered": 295,
-        "total": 414
+        "covered": 299,
+        "total": 418
       },
       "EC": {
         "covered": 36,
         "total": 57
       },
       "items": {
-        "covered": 562,
-        "total": 812
+        "covered": 566,
+        "total": 816
       }
     },
     {
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3586,
-    "mentions": 19715
+    "covered": 3590,
+    "mentions": 19790
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3909,6 +3909,7 @@
     "IMP-08:2926a9105c410577",
     "IMP-08:2a8b30892e67b746",
     "IMP-08:2abbe8b2dcd982c7",
+    "IMP-08:326fb7f707038a56",
     "IMP-08:33b13fdc0b4fd3c4",
     "IMP-08:340665ebe279850f",
     "IMP-08:370572a8950060bd",
@@ -3940,6 +3941,7 @@
     "IMP-08:753241f89b505640",
     "IMP-08:78147922f5e1a515",
     "IMP-08:7d0d5721ee6b6d22",
+    "IMP-08:8089435f9a24246c",
     "IMP-08:822f339419c1ecc3",
     "IMP-08:842e1f6404b198d1",
     "IMP-08:89cfc0e5daf8132a",
@@ -3955,9 +3957,11 @@
     "IMP-08:950dca0566548b20",
     "IMP-08:95f58c42242ea46b",
     "IMP-08:988996822a309770",
+    "IMP-08:9894dc68f5203ffa",
     "IMP-08:98dc75062d2dff17",
     "IMP-08:991d930e538472b7",
     "IMP-08:995551b94dd11e73",
+    "IMP-08:996f93ace9a702bc",
     "IMP-08:9fc27479dc7baf73",
     "IMP-08:a1020e2ae210c25b",
     "IMP-08:a70b06ec481e6e41",
@@ -3971,6 +3975,7 @@
     "IMP-08:c54b44ea83f35594",
     "IMP-08:c7e2281330ead46f",
     "IMP-08:c82ed1b13c6b8628",
+    "IMP-08:c89ab61a9a24d2a9",
     "IMP-08:c99ecfacc901d9f8",
     "IMP-08:c9e52a984757010f",
     "IMP-08:c9ef375f9f049361",
@@ -3994,7 +3999,6 @@
     "IMP-08:f485bfbb40b46308",
     "IMP-08:f658fc2eb34c9319",
     "IMP-08:f6abcf805e4884ea",
-    "IMP-08:f6cfe9709abbf40c",
     "IMP-08:f8e2a31fa3ca2307",
     "IMP-08:f9b89c35896b44e3",
     "IMP-08:fa52b1ba16cc96f0",
