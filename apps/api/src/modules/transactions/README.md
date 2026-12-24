@@ -1,6 +1,6 @@
 # Модуль transactions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-24
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -513,6 +513,8 @@ input, plan)` для кроку застосування `import-sessions` (IMP-
   так, як його зберігає рядок (додатний, до 18 знаків, інакше null). IMP-02 п. 4: `ImportedRowInput.original`
   (початкова сума), `rate`, `valueDate`, `reference` пишуться в колонки `0014_bank_fields.sql`. Типи `ImportWriteInput`, `ImportedRowInput`, `ImportCreated`, `ImportCounts`,
   `ImportWriteResult`, `ImportPlanContext`.
+  `ImportPlanContext.create(rows, progress?)`: `progress` отримує кількість уже оброблених рядків виклику (перед кожним і
+  в кінці; не має кидати) — це не коміт.
 - `createImportedTransactions(db, { …, categories?, pairs? })` → `ImportedTransactions.rollback(householdId, { batchId, actorId,
 accountIds, mode })` (IMP-04@poc п. 8, IMP-16@poc п. 1–5, рядок 44): «Відкотити» партію в одній транзакції модуля — місце
   очікування, блокування імпорту рахунків партії (за id), запис `import_rollbacks` (є — `first: false`, нічого не змінює),

@@ -283,7 +283,7 @@ afterEach(() => {
 });
 
 describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
-  it("types the amount of a row with an error and clears the error", async () => {
+  it("types the amount of a row with an error, marks it and moves it to the typed rows", async () => {
     const { client, calls } = api();
     show(client);
     await userEvent.click(await button("Вписати, рядок 4"));
@@ -301,39 +301,27 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     expect(text(d)).toContain("Входить у вписану суму.");
     await save();
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await screen.findByRole("heading", { name: "Ви вписали вручну: 1" });
     // Only what the person changed, with the sign of an expense.
     expect(sent(calls)).toEqual([{ kind: "row-fields", fileId: F1, row: 4, fields: { amount: "-25.5" } }]);
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Вписати, рядок 4" })).toBeNull());
+    const list = screen.getByRole("list", { name: "Рядки, вписані вручну, файл statement.csv" });
+    expect(text(list)).toContain("змінено вами");
+    expect(text(list)).toContain("було не прочитано");
+    await waitFor(() => expect(text(list)).toMatch(/стало.*25,50 €/));
     await waitFor(() => expect(applyButton().getAttribute("aria-disabled")).not.toBe("true"));
-    // The row's button left with the error: the focus goes to the heading of the step.
-    await waitFor(() => expect(document.activeElement?.tagName).toBe("H2"));
+    expect(text(document.body)).toContain(
+      "4 рядки прочитано без сумнівів, 1 вписано вами. Можна застосовувати.",
+    );
+    // The row's button in the typed block takes the focus the closed dialog had.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(list).getByRole("button", { name: "Змінити, рядок 4" })),
+    );
   });
 
-  // With no question left for the file, its own button opens it.
-  const reopen = async (row: number, open = "Відкрити файл") => {
-    fireEvent.click(await button(open));
-    const original = await screen.findByRole("complementary", { name: "Оригінал файлу" });
-    await userEvent.click(await within(original).findByRole("button", { name: `Вписати, рядок ${row}` }));
-  };
-
-  it("shows the typed values when a typed row is opened again and returns the read ones", async () => {
-    const { client, calls } = api({ typed: { 2: { description: "Lunch" } } });
-    show(client);
-    await reopen(2, "Відкрити файл «statement.csv» на рядку цього питання");
-    const description = await field("Опис");
-    expect((description as HTMLInputElement).value).toBe("Lunch");
-    expect(text(await dialog())).toContain("Прочитано: Card payment 2.");
-    await userEvent.clear(description);
-    await save();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent(calls)).toEqual([{ kind: "row-fields", fileId: F1, row: 2, fields: null }]);
-  });
-
-  it("keeps the fields typed before beside the changed ones", async () => {
+  it("keeps the fields typed before and returns the read values", async () => {
     const { client, calls } = api({ typed: { 4: { amount: "-25.50" } } });
     show(client);
-    await reopen(4);
+    await userEvent.click(await button("Змінити, рядок 4"));
     const description = await field("Опис");
     await userEvent.clear(description);
     await userEvent.type(description, "Lunch");
@@ -343,6 +331,12 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     expect(sent(calls)).toEqual([
       { kind: "row-fields", fileId: F1, row: 4, fields: { amount: "25.5", description: "Lunch" } },
     ]);
+
+    await userEvent.click(await button("Повернути прочитане, рядок 4"));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /Ви вписали вручну/ })).toBeNull());
+    expect(sent(calls)[1]).toEqual({ kind: "row-fields", fileId: F1, row: 4, fields: null });
+    // The error is back, and the focus with it.
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Вписати, рядок 4"));
   });
 
   it.each([
@@ -375,9 +369,10 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
   it("says that a repeated row changes nothing recorded and what a new currency needs", async () => {
     const { client } = api({ duplicates: [4], typed: { 4: { amount: "-3", currency: "USD" } } });
     show(client);
-    fireEvent.click(await button("Відкрити файл «statement.csv» на рядку цього питання"));
-    const original = await screen.findByRole("complementary", { name: "Оригінал файлу" });
-    await userEvent.click(await within(original).findByRole("button", { name: "Вписати, рядок 4" }));
+    const list = await screen.findByRole("list", { name: /Рядки, вписані вручну/ });
+    expect(text(list)).toContain("Вписані значення не змінюють записану операцію.");
+    expect(text(list)).toContain("Якщо на рахунку немає гаманця USD");
+    await userEvent.click(within(list).getByRole("button", { name: "Змінити, рядок 4" }));
     const d = await dialog();
     await within(d).findByLabelText("Опис");
     expect(text(d)).toContain("Вписані значення не змінюють записану операцію.");
@@ -397,7 +392,7 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     await userEvent.type(await field("Комісія"), "1");
     await userEvent.tab();
     await save();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await screen.findByRole("heading", { name: "Ви вписали вручну: 1" });
     expect(sent(calls)).toEqual([{ kind: "row-fields", fileId: F1, row: 2, fields: { fee: "1" } }]);
 
     await userEvent.click(within(original).getByRole("button", { name: "Вписати, рядок 8" }));
