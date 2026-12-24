@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { StatementChecks } from "../../file-parsers/index.ts";
+import { accountRows } from "./account-rows.ts";
+import { slotOf, type Decided, type DecisionInput, type FileReview, type StoredDecision } from "./review.ts";
+
+/** IMP-08@main-flows FR 6: «Транзакцій» of a file with one account is what the parse recorded. Synthetic checks. */
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const BATCH = id(9);
+const MINE = "00000000-0000-4000-8000-0000000000a1";
+
+const review = (
+  n: number,
+  rows: number | null,
+  [start, end]: [string, string] = [`2026-0${n}-01`, `2026-0${n}-20`],
+  [opening, closing]: [string | null, string | null] = [null, null],
+  accountId: string | null = null,
+): FileReview =>
+  ({
+    batchFileId: id(n),
+    batchId: BATCH,
+    accountId,
+    accountCurrency: null,
+    suggestedAccountId: null,
+    checks: {
+      currency: "EUR",
+      currencies: ["EUR"],
+      controls: [],
+      bounds: { start, end, opening, closing, currency: "EUR" },
+      account: { status: "match", reasons: [] },
+      detected: { bank: "Приклад Банк", mask: "…4417", currency: "EUR", bankInDirectory: false },
+      // Checks recorded before the card's facts have no `card`.
+      ...(rows === null ? {} : { card: { rows: { parsed: rows, inTable: rows + 2 } } }),
+    } as unknown as StatementChecks,
+  }) as unknown as FileReview;
+
+const stored = (d: DecisionInput): Decided => ({
+  slot: slotOf(d),
+  fileId: d.fileId,
+  decision: d as StoredDecision,
+  decidedBy: id(8),
+  decidedAt: new Date(0),
+});
+const own = (n: number, more: object): Decided =>
+  stored({ kind: "file-account", fileId: id(n), account: "own", ...more } as DecisionInput);
+
+const forms = new Map([1, 2, 3].map((n) => [id(n), "form"]));
+const chain = (counts: readonly (number | null)[]) =>
+  counts.map((c, i) => review(i + 1, c, undefined, [`${100 + i}.00`, `${101 + i}.00`]));
+
+describe("IMP-08@main-flows FR 6: the count of a statement's row", () => {
+  it("IMP-08@main-flows FR 6: the row of a file with one account counts the rows the parse read", () => {
+    expect(accountRows([review(1, 120)], []).map((r) => r.rowCount)).toEqual([120]);
+  });
+
+  it("IMP-08@main-flows FR 6: checks recorded without the card's facts leave the count unknown", () => {
+    expect(accountRows([review(1, null)], []).map((r) => r.rowCount)).toEqual([null]);
+  });
+
+  it("IMP-08@main-flows FR 6: a skipped file keeps its own count and adds it to no other row", () => {
+    const rows = accountRows([review(1, 5), review(2, 7)], [own(1, { action: "skip" })]);
+    expect(rows.map((r) => [r.decision, r.rowCount])).toEqual([
+      ["skip", 5],
+      [null, 7],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 6: a joined row of files sums their counts", () => {
+    const rows = accountRows(chain([3, 4, 5]), [], forms);
+    expect(rows.map((r) => [r.parts.length, r.rowCount])).toEqual([[3, 12]]);
+  });
+
+  it("IMP-08@main-flows FR 6: a joined row with one file of unknown count has no count", () => {
+    const rows = accountRows(chain([3, null, 5]), [], forms);
+    expect(rows.map((r) => [r.parts.length, r.rowCount])).toEqual([[3, null]]);
+  });
+
+  it("IMP-08@main-flows FR 6: files that go to one account of the space share a row and its summed count", () => {
+    const to = { action: "existing", accountId: MINE };
+    const both = (second: number | null) =>
+      accountRows([review(1, 3), review(2, second)], [own(1, to), own(2, to)]);
+    expect(both(4).map((r) => [r.parts.length, r.rowCount])).toEqual([[2, 7]]);
+    expect(both(null).map((r) => [r.parts.length, r.rowCount])).toEqual([[2, null]]);
+  });
+});
