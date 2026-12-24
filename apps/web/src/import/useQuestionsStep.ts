@@ -81,7 +81,7 @@ async function rowWithDate(
 /**
  * All rows of the file the review calls errors. `decided` — of a file with no account of its own, else undefined: the
  * review judges the rows of a decided account as the apply does, so all its errors are asked about. The currency of the
- * other rows is not known before «Рахунки» decides: nobody is asked about them and «Пропустити ці рядки» never drops them.
+ * other rows is not known before «Рахунки» decides: nobody is asked about them and «Пропустити» never drops them.
  */
 async function errorRows(
   api: ReturnType<typeof useAuthApi>,
@@ -275,24 +275,13 @@ export function useQuestionsStep(batchId: string) {
     [api, batchId],
   );
 
-  /** «Пропустити ці рядки»: one exclusion per row with an error the question counts, all pages. */
-  const skipErrors = useCallback(
-    async (fileId: string) => {
-      const decided = view.kind === "ready" ? view.unbound.get(fileId) : undefined;
-      const rows = await errorRows(api, batchId, fileId, decided);
-      if (!isRows(rows)) {
-        setDecisionFailure(failureOf(rows));
-        return false;
-      }
-      return answer(rows.map((r) => ({ kind: "row", fileId, row: r.row, action: "exclude" })));
-    },
-    [api, batchId, answer, view],
-  );
-
   const reload = useCallback(() => {
     setView({ kind: "loading" });
     setRound((n) => n + 1);
   }, []);
 
-  return { view, questions, clear, answer, skipErrors, deciding, decisionFailure, reload };
+  // Reads the step again in place (no «loading» view): decisions were saved outside `answer`.
+  const refresh = useCallback(() => setRound((n) => n + 1), []);
+
+  return { view, questions, clear, round, refresh, answer, deciding, decisionFailure, reload };
 }
