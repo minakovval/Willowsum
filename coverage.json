@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T22:19:35.345Z",
-  "sha": "08e56643670af9a71360e7dcfb0f486317539ab3",
+  "generatedAt": "2026-12-24T22:32:35.179Z",
+  "sha": "3a79d7ec2c4ed55090ce2e3ee1766e5f0c093ccc",
   "releases": [
     {
       "release": "PoC",
@@ -12,16 +12,16 @@
         "total": 1188
       },
       "AC": {
-        "covered": 1193,
-        "total": 1216
+        "covered": 1194,
+        "total": 1217
       },
       "EC": {
         "covered": 216,
         "total": 217
       },
       "items": {
-        "covered": 2563,
-        "total": 2621
+        "covered": 2564,
+        "total": 2622
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3672,
-    "mentions": 20721
+    "covered": 3673,
+    "mentions": 20767
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1638,6 +1638,7 @@
     "BUD-21:09801330ca2ce0b1",
     "BUD-21:0a2f3a896caa3705",
     "BUD-21:0c0f7d12711de729",
+    "BUD-21:0d93f9ced0e89fdc",
     "BUD-21:0f83b12db391bfc1",
     "BUD-21:10493ca648462a44",
     "BUD-21:115dab1b35e5814e",
@@ -1731,7 +1732,6 @@
     "BUD-21:ab4575a8f5a0bb35",
     "BUD-21:acdc22514b11c201",
     "BUD-21:adaea78b39376b7e",
-    "BUD-21:adda4569aa1fa6ab",
     "BUD-21:ae6005fa7ee0a748",
     "BUD-21:b19e57c47e397319",
     "BUD-21:b47baa37c2d5de41",
@@ -3899,8 +3899,8 @@
     "IMP-05:9c2fb331e16a00df",
     "IMP-05:9e36a7df87258809",
     "IMP-05:9f4dd1241763301c",
+    "IMP-05:aa55596cc843e477",
     "IMP-05:af8390d43c31e804",
-    "IMP-05:b210f1dd6b1d063f",
     "IMP-05:b3768ac027e22b41",
     "IMP-05:b48e618cca760f2d",
     "IMP-05:c846fc672da8c4f1",
@@ -3911,6 +3911,7 @@
     "IMP-05:e03468eae9078359",
     "IMP-05:e5a4221ab2b09874",
     "IMP-05:ed6befca443d2ccd",
+    "IMP-05:fabf707b0f8a3e86",
     "IMP-05:fdab5cd4f6a09157",
     "IMP-05:ff5f3c22bc618e20",
     "IMP-06:05344171e50353c2",
@@ -7629,16 +7630,16 @@
         "total": 11
       },
       "AC": {
-        "covered": 8,
-        "total": 8
+        "covered": 9,
+        "total": 9
       },
       "EC": {
         "covered": 3,
         "total": 3
       },
       "items": {
-        "covered": 22,
-        "total": 22
+        "covered": 23,
+        "total": 23
       },
       "fingerprintErrors": 0,
       "status": "готово"
