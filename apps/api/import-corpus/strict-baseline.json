@@ -771,6 +771,8 @@
       "silent": {
         "extra": 12
       },
+      "unproven": 29,
+      "other": 345,
       "transforms": {
         "column-order": 3,
         "encoding": 3

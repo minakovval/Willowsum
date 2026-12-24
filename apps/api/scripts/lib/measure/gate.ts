@@ -19,6 +19,8 @@ export interface FileEntry {
 export interface GroupEntry {
   readonly files: number;
   readonly silent: Counts;
+  readonly unproven: number;
+  readonly other: number;
   readonly transforms: Counts;
 }
 
@@ -61,7 +63,13 @@ export function baselineOf(report: RunReport): Baseline {
         .filter(([group]) => !NAMED_GROUPS.has(group as Group))
         .map(([group, t]) => [
           group,
-          { files: t.all.files, silent: t.all.silentByKind, transforms: t.all.transformFails },
+          {
+            files: t.all.files,
+            silent: t.all.silentByKind,
+            unproven: t.all.unproven,
+            other: t.all.other,
+            transforms: t.all.transformFails,
+          },
         ]),
     ),
     damaged: Object.fromEntries(Object.entries(report.damaged).map(([kind, d]) => [kind, d.verified])),
@@ -80,7 +88,10 @@ const fallen = (was: Counts, is: Counts): string[] =>
     .filter(([key, n]) => (is[key] ?? 0) < n!)
     .map(([key, n]) => `${key} ${n} → ${is[key] ?? 0}`);
 
-const NO_GROUP: GroupEntry = { files: 0, silent: {}, transforms: {} };
+const NO_GROUP: GroupEntry = { files: 0, silent: {}, unproven: 0, other: 0, transforms: {} };
+type Open = Pick<FileEntry, "unproven" | "other">;
+/** More is open for lack of proof and nothing more for any other reason (EC1). */
+const askedForProof = (was: Open, is: Open): boolean => is.unproven > was.unproven && is.other <= was.other;
 const groupsOf = (a: Baseline, b: Baseline): Group[] => [
   ...new Set([...Object.keys(a.totals), ...Object.keys(b.totals)] as Group[]),
 ];
@@ -100,11 +111,7 @@ function endings(base: Baseline, now: Baseline): Verdict {
   for (const [label, kept] of rules) {
     const lost = both.filter((f) => kept.includes(f.was.ending) && !kept.includes(f.is.ending));
     const forProof = lost.filter(
-      ({ was, is }) =>
-        is.ending !== "not-read" &&
-        is.ending !== "rules" &&
-        is.unproven > was.unproven &&
-        is.other <= was.other,
+      ({ was, is }) => is.ending !== "not-read" && is.ending !== "rules" && askedForProof(was, is),
     );
     for (const f of forProof) excused.add(f.file);
     const was = both.filter((f) => kept.includes(f.was.ending)).length;
@@ -118,6 +125,8 @@ function endings(base: Baseline, now: Baseline): Verdict {
 
 export function gate(base: Baseline, now: Baseline): Verdict {
   const problems: string[] = [];
+  // A wrong guess turned into a question is no silent error any more: listed apart, not red (EC1).
+  const asked: string[] = [];
   const rewrite = "rewrite the baseline";
   for (const file of Object.keys(base.files))
     if (!now.files[file]) problems.push(`${file}: in the baseline, not in the corpus — ${rewrite}`);
@@ -128,8 +137,10 @@ export function gate(base: Baseline, now: Baseline): Verdict {
       continue;
     }
     for (const kind of grown(was.silent, is.silent)) problems.push(`${file}: new silent error: ${kind}`);
-    for (const kind of fallen(was.silent, is.silent))
-      problems.push(`${file}: silent error fixed (${kind}) — ${rewrite}`);
+    const fixed = fallen(was.silent, is.silent);
+    if (fixed.length > 0 && is.ending !== "not-read" && is.ending !== "rules" && askedForProof(was, is))
+      asked.push(file);
+    else for (const kind of fixed) problems.push(`${file}: silent error fixed (${kind}) — ${rewrite}`);
     for (const t of is.transforms)
       if (!was.transforms.includes(t)) problems.push(`${file}: ${t} now changes the operations`);
     for (const t of was.transforms)
@@ -142,8 +153,9 @@ export function gate(base: Baseline, now: Baseline): Verdict {
       problems.push(`group ${group}: ${was.files} → ${is.files} files — ${rewrite}`);
     for (const kind of grown(was.silent, is.silent))
       problems.push(`group ${group}: new silent error: ${kind}`);
-    for (const kind of fallen(was.silent, is.silent))
-      problems.push(`group ${group}: silent error fixed (${kind}) — ${rewrite}`);
+    const fixed = fallen(was.silent, is.silent);
+    if (fixed.length > 0 && was.files === is.files && askedForProof(was, is)) asked.push(`group ${group}`);
+    else for (const kind of fixed) problems.push(`group ${group}: silent error fixed (${kind}) — ${rewrite}`);
     for (const t of grown(was.transforms, is.transforms))
       problems.push(`group ${group}: transformation changes the operations: ${t}`);
     for (const t of fallen(was.transforms, is.transforms))
@@ -154,11 +166,15 @@ export function gate(base: Baseline, now: Baseline): Verdict {
   for (const kind of fallen(base.damaged, now.damaged))
     problems.push(`damaged files that got «Перевірено» fixed: ${kind} — ${rewrite}`);
   const tapped = endings(base, now);
-  return { problems: [...problems, ...tapped.problems], excused: tapped.excused };
+  return {
+    problems: [...problems, ...tapped.problems],
+    excused: [...new Set([...asked, ...tapped.excused])].sort(),
+  };
 }
 
 /**
- * Why the baseline may not be rewritten: an existing file has more silent money or fact errors than before. A hidden
+ * Why the baseline may not be rewritten: an existing file has more silent money or fact errors than before, or the
+ * working group's «no card» or «one tap» fell for another reason than lack of proof (FR 4). A hidden
  * group has totals only, so with new files in it its growth cannot be told from theirs and is accepted.
  */
 export function refusals(base: Baseline, now: Baseline): string[] {
@@ -173,7 +189,7 @@ export function refusals(base: Baseline, now: Baseline): string[] {
     if (was && is && is.files <= was.files)
       for (const kind of grown(was.silent, is.silent)) out.push(`group ${group}: ${kind}`);
   }
-  return out;
+  return [...out, ...endings(base, now).problems];
 }
 
 /** Hidden groups with more files and more silent errors: accepted by a rewrite (see `refusals`), and printed. */
@@ -183,6 +199,19 @@ export const hiddenGrowth = (base: Baseline, now: Baseline): string[] =>
     const is = now.totals[group] ?? NO_GROUP;
     return is.files > was.files ? grown(was.silent, is.silent).map((kind) => `group ${group}: ${kind}`) : [];
   });
+
+/** More transformations that change the reading, more damaged files «Перевірено»: accepted by a rewrite, and printed. */
+export const worseVariants = (base: Baseline, now: Baseline): string[] => [
+  ...Object.entries(now.files).flatMap(([file, is]) =>
+    is.transforms.filter((t) => !base.files[file]?.transforms.includes(t)).map((t) => `${file}: ${t}`),
+  ),
+  ...groupsOf(base, now).flatMap((group) =>
+    grown((base.totals[group] ?? NO_GROUP).transforms, (now.totals[group] ?? NO_GROUP).transforms).map(
+      (t) => `group ${group}: ${t}`,
+    ),
+  ),
+  ...grown(base.damaged, now.damaged).map((kind) => `damaged files that got «Перевірено»: ${kind}`),
+];
 
 /** New entries with silent errors: accepted by a rewrite, and printed. */
 export const newWithErrors = (base: Baseline, now: Baseline): string[] =>

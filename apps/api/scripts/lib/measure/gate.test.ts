@@ -4,7 +4,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { upperBound } from "./bound.ts";
 import { inProcessEngine, outcomeOf, todayEngine, unprovenOf } from "./engine-today.ts";
-import { baselineOf, gate, hiddenGrowth, newWithErrors, refusals, type Baseline } from "./gate.ts";
+import {
+  baselineOf,
+  gate,
+  hiddenGrowth,
+  newWithErrors,
+  refusals,
+  worseVariants,
+  type Baseline,
+} from "./gate.ts";
 import { checkCorpus, checkLines } from "./marks.ts";
 import type { Engine, ReadOperation, Reading } from "./reading.ts";
 import { reportLines, runCorpus } from "./run.ts";
@@ -118,6 +126,36 @@ describe("the change gate", () => {
     expect(hiddenGrowth(base, await measure(one, { "x.csv": wrongSum }))).toEqual([]);
   });
 
+  it("ENG-12@engine FR 4: a rewrite prints new failing transformations and more damaged files «Перевірено»", () => {
+    const file = { silent: {}, ending: "none", unproven: 0, other: 0 } as const;
+    const group = { files: 1, silent: {}, unproven: 0, other: 0 };
+    const base = {
+      files: { "a.csv": { ...file, transforms: [] } },
+      totals: { "new-held-out": { ...group, transforms: {} } },
+      damaged: { "cut-row": 1 },
+    } as unknown as Baseline;
+    const now = {
+      files: { "a.csv": { ...file, transforms: ["encoding"] } },
+      totals: { "new-held-out": { ...group, transforms: { delimiter: 1 } } },
+      damaged: { "cut-row": 2 },
+    } as unknown as Baseline;
+    expect(worseVariants(base, now)).toEqual([
+      "a.csv: encoding",
+      "group new-held-out: delimiter 0 → 1",
+      "damaged files that got «Перевірено»: cut-row 1 → 2",
+    ]);
+    expect(worseVariants(base, base)).toEqual([]);
+  });
+
+  it("ENG-12@engine FR 2: a hidden file without an extension is not printed as a type", async () => {
+    const report = await runCorpus(
+      folder({ "secret-bank": truthOf({ group: "new-held-out" }) }),
+      { read: async () => answer() },
+      { variants: true },
+    );
+    expect(reportLines(report).join("\n")).not.toContain("secret-bank");
+  });
+
   it("ENG-12@engine FR 4: a hidden group is red by its total, with no name", async () => {
     const dir = folder({ "secret-bank.csv": truthOf({ group: "new-held-out" }) });
     const base = await measure(dir);
@@ -156,6 +194,33 @@ describe("the change gate", () => {
     const dir = two();
     const verdict = gate(await measure(dir), await measure(dir, { "a.csv": forProof }));
     expect(verdict).toEqual({ problems: [], excused: ["a.csv"] });
+  });
+
+  it("ENG-12@engine FR 4: edge case 1, a wrong guess turned into a question is green, the file or group named apart", async () => {
+    const signWrong = answer({ operations: [op({ amount: "10.00" })] });
+    const signAsked = asked({
+      operations: [op({ amount: "10.00", covers: ["sign"], unproven: ["sign"] })],
+    });
+    for (const [group, name] of [
+      ["working", "a.csv"],
+      ["new-held-out", "group new-held-out"],
+    ] as const) {
+      const dir = folder({ "a.csv": truthOf({ group }) });
+      const base = await measure(dir, { "a.csv": signWrong });
+      const now = await measure(dir, { "a.csv": signAsked });
+      expect(gate(base, now)).toEqual({ problems: [], excused: [name] });
+      expect(gate(base, await measure(dir)).problems).toHaveLength(1);
+    }
+  });
+
+  it("ENG-12@engine FR 4: the rewrite is refused when «no card» fell for another reason than lack of proof", async () => {
+    const dir = two();
+    const base = await measure(dir, { "b.csv": wrongSum });
+    const other = asked({ operations: [op({ covers: ["amount"] })] });
+    expect(refusals(base, await measure(dir, { "a.csv": other }))).toContain(
+      "a.csv: the working group's «no card» fell (none → several)",
+    );
+    expect(refusals(base, await measure(dir, { "a.csv": forProof }))).toEqual([]);
   });
 
   it("ENG-12@engine FR 4: fewer «no card» or «one tap» for any other reason is red and names the file", async () => {

@@ -61,6 +61,9 @@ export interface Totals {
   /** All files of the cut are invented. */
   readonly invented: boolean;
   readonly transformFails: Counts;
+  /** Open properties for lack of proof, and for any other reason (FR 4, EC1). */
+  readonly unproven: number;
+  readonly other: number;
 }
 
 export interface GroupTotals {
@@ -150,6 +153,8 @@ function totalsOf(list: readonly Judged[]): Totals {
     fields: sum(read, (j) => FIELDS * j.truth.rows.length),
     invented: list.every((j) => j.truth.origin.kind === "invented"),
     transformFails: tally(list.flatMap((j) => j.result.transforms)),
+    unproven: sum(list, (j) => j.result.unproven),
+    other: sum(list, (j) => j.result.other),
   };
 }
 
@@ -226,7 +231,8 @@ export async function runCorpus(
       withAccount: totalsOf(chosen(true)),
       withoutAccount: totalsOf(chosen(false)),
       regions: by(list, regionOf),
-      types: by(list, (t) => t.file.slice(t.file.lastIndexOf(".") + 1)),
+      // Without a dot no type: the whole name would be printed, a hidden group's too (FR 2).
+      types: by(list, (t) => /\.([^.]+)$/.exec(t.file)?.[1] ?? "none"),
     };
   }
   return {

@@ -15,6 +15,7 @@ import {
   hiddenGrowth,
   newWithErrors,
   refusals,
+  worseVariants,
   type Baseline,
 } from "./lib/measure/gate.ts";
 import { checkCorpus, checkLines } from "./lib/measure/marks.ts";
@@ -39,12 +40,14 @@ const base: Baseline = existsSync(path)
   : { files: {}, totals: {}, damaged: {} };
 if (process.argv.includes("--write-baseline")) {
   const refused = refusals(base, now);
-  if (refused.length > 0) fail(["", "Baseline not written, new silent errors:", ...refused]);
+  if (refused.length > 0) fail(["", "Baseline not written:", ...refused]);
   const added = newWithErrors(base, now);
   if (added.length > 0) console.log(["", "New files with silent errors:", ...added].join("\n"));
   const hidden = hiddenGrowth(base, now);
   if (hidden.length > 0)
     console.log(["", "Hidden groups with more files and more silent errors:", ...hidden].join("\n"));
+  const worse = worseVariants(base, now);
+  if (worse.length > 0) console.log(["", "Worse on transformed or damaged files:", ...worse].join("\n"));
   writeFileSync(path, prettyJson(now));
   console.log(`\nWritten: ${path}`);
 } else {
