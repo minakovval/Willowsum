@@ -71,6 +71,11 @@ export interface BulkActionHandler {
     records: readonly BulkRecord[],
     params: unknown,
   ): Promise<ReadonlyMap<string, PlannedChange>>;
+  /**
+   * What the plan relied on that the record's version does not hold, asked at the record's turn before it is written;
+   * false — the record is skipped as `conflict`.
+   */
+  stillHolds?(record: BulkRecord): boolean;
 }
 
 export interface BulkRegistry {

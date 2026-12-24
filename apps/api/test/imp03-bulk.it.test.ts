@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
@@ -327,12 +327,12 @@ afterAll(async () => {
 });
 
 /** The worker as main.ts wires it for bulk actions (no flags), until no job of the space is left. */
-async function drain(space: Space): Promise<void> {
+async function drain(space: Space, flags?: Parameters<typeof bulkActionsServicesFor>[3]): Promise<void> {
   const worker = createWorker({
     queues: [
       createBulkActionsWorkerQueue(
         db.databases.for("bulk-actions"),
-        bulkActionsServicesFor(audit, db.databases, { now: () => bulkNow }),
+        bulkActionsServicesFor(audit, db.databases, { now: () => bulkNow }, flags),
       ),
     ],
     households: async () => [space.householdId],
@@ -1716,35 +1716,151 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     expect((await listed(s.space)).items[0]!.purchases).toHaveLength(27);
   }, 120_000);
 
-  // Defect: rejecting the clear card of a shared credit in one part turns its other card from «ambiguous» to
-  // «proposed»; the version holds that state, so the next part skips the card as a conflict (#2456).
-  it.fails(
-    "IMP-03@PoC FR 33: «Не пара» of more than 50 cards rejects the ambiguous ones too",
-    async () => {
-      const s = await setup();
-      await db.owner.query(
-        `INSERT INTO transactions.transactions
+  it("IMP-03@PoC FR 33: «Не пара» of more than 50 cards rejects the ambiguous ones too", async () => {
+    const s = await setup();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions
          (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
        SELECT $1, gen_random_uuid(), s.account, gen_random_uuid(), s.amount, 'EUR',
               DATE '2024-01-01' + n * 30 + s.days, s.who || ' ' || n
          FROM generate_series(1, 30) n,
               (VALUES ($2::uuid, -25.00, 0, 'Крамниця Липа'), ($2::uuid, 25.00, 2, 'Крамниця Липа'),
                       ($3::uuid, -25.00, 2, 'Крамниця Тест')) AS s(account, amount, days, who)`,
-        [s.space.householdId, s.current, s.savings],
-      );
-      const items = [...(await listed(s.space)).items].sort((a, b) => +b.unambiguous - +a.unambiguous);
-      const started = await run(
-        s.space,
-        byIds(
-          REJECT,
-          items.map((p) => p.id),
-        ),
-      );
-      await drain(s.space);
-      expect(await report(s.space, started.id)).toMatchObject({ count: 60, changed: 60 });
-    },
-    180_000,
-  );
+      [s.space.householdId, s.current, s.savings],
+    );
+    const items = [...(await listed(s.space)).items].sort((a, b) => +b.unambiguous - +a.unambiguous);
+    const started = await run(
+      s.space,
+      byIds(
+        REJECT,
+        items.map((p) => p.id),
+      ),
+    );
+    await drain(s.space);
+    expect(await report(s.space, started.id)).toMatchObject({ count: 60, changed: 60 });
+    await undo(s.space, started.id);
+    await drain(s.space);
+    expect((await report(s.space, started.id)).undo).toMatchObject({ restored: 60, notRestored: 0 });
+  }, 180_000);
+
+  const actionId = async (space: Space) =>
+    (
+      await db.owner.query<{ id: string }>(
+        `SELECT id::text FROM bulk_actions.actions WHERE household_id = $1`,
+        [space.householdId],
+      )
+    ).rows[0]!.id;
+
+  /**
+   * The part fails in the request and in its job's first try; the second try is the retry of an interrupted action.
+   * `flags`: the worker reads the cards as the request did, with the purchase lists (main.ts wires it without).
+   */
+  async function stopped(space: Space, table: string, on: string, body: unknown) {
+    const flags = { isEnabled: async () => true };
+    await broken(table, on, () => call(space, "POST", "/v1/bulk-actions", body));
+    await broken(table, on, async () => {
+      const worker = createWorker({
+        queues: [
+          createBulkActionsWorkerQueue(
+            db.databases.for("bulk-actions"),
+            bulkActionsServicesFor(audit, db.databases, { now: () => bulkNow }, flags),
+          ),
+        ],
+        households: async () => [space.householdId],
+        retryDelayMs: () => 0,
+      });
+      try {
+        await worker.tick();
+        await worker.idle();
+      } finally {
+        await worker.stop();
+      }
+    });
+  }
+
+  it("IMP-03@PoC FR 33: an interrupted «Не пара» does not reject a neighbour only because it is no longer ambiguous", async () => {
+    const s = await setup();
+    await add(s.space, s.current, "-25.00", "2026-09-10", "Крамниця Липа");
+    await add(s.space, s.current, "25.00", "2026-09-12", "Крамниця Липа");
+    await add(s.space, s.savings, "-25.00", "2026-09-12");
+    const items = [...(await listed(s.space)).items].sort((a, b) => +b.unambiguous - +a.unambiguous);
+    expect(items.map((p) => p.unambiguous)).toEqual([true, false]);
+    const ids = items.map((p) => p.id);
+    // The first card is rejected, then the part is rolled back; the second is not begun, but has lost its rival.
+    await stopped(
+      s.space,
+      "bulk_actions.items",
+      "UPDATE | WHEN (NEW.outcome = 'changed')",
+      byIds(REJECT, ids),
+    );
+    await drain(s.space);
+    expect(await report(s.space, await actionId(s.space))).toMatchObject({
+      status: "interrupted",
+      changed: 1,
+      processed: 1,
+    });
+    expect((await listed(s.space)).items).toMatchObject([{ id: ids[1], unambiguous: true }]);
+  });
+
+  it("IMP-03@PoC FR 33: an interrupted «Підтвердити» does not confirm a refund card that got a list meanwhile", async () => {
+    const s = await setup();
+    await add(s.space, s.current, "-40.00", "2026-09-15", "Магазин Ромашка");
+    await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
+    const [card] = (await listed(s.space)).items;
+    expect(card!.unambiguous).toBe(true);
+    await stopped(s.space, "transfer_matching.refund_pairs", "INSERT |", byIds(CONFIRM, [card!.id]));
+    await add(s.space, s.current, "-40.00", "2026-09-01", "Магазин Ромашка");
+    expect((await listed(s.space)).items).toMatchObject([{ id: card!.id, unambiguous: false }]);
+    await drain(s.space, { isEnabled: async () => true });
+    const id = await actionId(s.space);
+    expect(await report(s.space, id)).toMatchObject({ status: "interrupted", changed: 0 });
+    expect(await confirmed(s.space)).toEqual([]);
+    await call(s.space, "POST", `/v1/bulk-actions/${id}/resume`);
+    await drain(s.space);
+    expect(await report(s.space, id)).toMatchObject({ status: "completed", skipped: { conflict: 1 } });
+    expect(await confirmed(s.space)).toEqual([]);
+  });
+
+  it("IMP-03@PoC FR 33: «Не пара» stored before the ambiguity left the version is undone", async () => {
+    const t = await three();
+    const before = await openSides(t.space);
+    const done = await run(t.space, byIds(REJECT, [t.doubted.id]));
+    // What the earlier code stored: the state «ambiguous» and the version of the text below.
+    const { rows } = await db.owner.query<{ text: string }>(
+      `SELECT concat_ws('|', 'transfer', 'ambiguous', o.id, i.id, o.amount || '@' || o.occurred_on,
+                        i.amount || '@' || i.occurred_on, '') AS text
+         FROM transactions.transactions o, transactions.transactions i WHERE o.id = $1 AND i.id = $2`,
+      [t.doubted.outflow.transactionId, t.doubted.inflow.transactionId],
+    );
+    const version = 1 + parseInt(createHash("sha256").update(rows[0]!.text).digest("hex").slice(0, 7), 16);
+    await db.owner.query(
+      `UPDATE bulk_actions.items SET before = jsonb_set(before, '{state}', '"ambiguous"'), version_after = $2
+        WHERE household_id = $1`,
+      [t.space.householdId, version],
+    );
+    expect((await undo(t.space, done.id)).undo).toMatchObject({ restored: 1, notRestored: 0 });
+    expect(await openSides(t.space)).toEqual(before);
+  });
+
+  it("IMP-03@PoC FR 33: «Підтвердити» skips a card dismissed before its turn as a conflict", async () => {
+    const s = await setup();
+    await pairs(s, ["11.00"]);
+    const [card] = (await listed(s.space)).items;
+    await broken("transactions.transfers", "INSERT |", () =>
+      call(s.space, "POST", "/v1/bulk-actions", byIds(CONFIRM, [card!.id])),
+    );
+    const target = proposalsTarget();
+    const caller = callerOf(s.space);
+    const open = (await target.read(caller, [card!.id])).get(card!.id)!;
+    const dismissed = { ...open.values, state: "dismissed" };
+    expect((await target.write(caller, card!.id, open.version, dismissed)).kind).toBe("changed");
+    await drain(s.space);
+    expect(await report(s.space, await actionId(s.space))).toMatchObject({
+      changed: 0,
+      skipped: { conflict: 1 },
+    });
+    expect(await pairCount(s.space)).toBe(0);
+  });
 
   // The part is rolled back after the card's first purchase was rejected, or after the whole list was.
   it.each(["middle", "end"])(
