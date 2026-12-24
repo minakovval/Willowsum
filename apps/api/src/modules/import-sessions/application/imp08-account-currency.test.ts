@@ -169,7 +169,7 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
   });
 });
 
-/** IMP-08@main-flows FR 7, AC46, AC47: whole files read by the real engine, the choice is UAH. Invented rows. */
+/** IMP-08@main-flows FR 7, AC47: whole files read by the real engine, the choice is UAH. Invented rows. */
 const readFile = async (headers: string, row: string) => {
   const lines = [`Date;Description;${headers}`, `17.03.2026;Kawa Test;${row}`, `18.03.2026;Pub Test;${row}`];
   const p = await isolatedStatementParser().parse(new TextEncoder().encode(lines.join("\n") + "\n"), {}, {});
@@ -253,7 +253,7 @@ describe("IMP-08@main-flows FR 7: the choice of a currency on whole files", () =
     ["Сума;Валюта операції;Комісія", "-2236.80;EUR;1.00 UAH"],
     ["Сума;Валюта операції", "-2236.80;$"],
     ["Сума;Валюта операції;Залишок;", "-2236.80;EUR;900.00;"],
-  ])("IMP-08@main-flows AC46: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
+  ])("IMP-08@main-flows AC47: «%s» — the debited amount is in the chosen currency", async (headers, row) => {
     expect(await readFile(headers, row)).toEqual({ amount: "-2236.80", currency: "UAH" });
   });
 });
