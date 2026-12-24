@@ -344,7 +344,7 @@ test("IMP-08@main-flows FR 7, AC43: a row whose account currency was not recogni
   await expect(next).not.toHaveAttribute("aria-disabled", "true");
 });
 
-/** IMP-08@main-flows FR 7: the currency of each account, with the server's answers made here (the server is its own PR). */
+/** IMP-08@main-flows FR 7: the currency of each account, with the server's answers made here. */
 test.describe("account currency", () => {
   test.use({ deviceScaleFactor: 2 });
 
