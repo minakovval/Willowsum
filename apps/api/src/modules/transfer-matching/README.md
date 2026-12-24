@@ -112,7 +112,8 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
 (`joined` у відповіді пошуку; `followUp.joinedPairs` на «Результат»). `createObviousPairs(…)` → `ObviousPairs` (`enabled`,
 `join`, `joinedCount`). Переказ поєднує `TransferMarking.join` модуля transactions, повернення — те саме «Підтвердити» від
 імені системи під блокуванням обох транзакцій; кожна умова перевіряється ще раз під блокуванням. Обрізане читання
-кандидатів будь-якого виду чи невідомий курс нічого не доводять. «Роз'єднати» пари повернення пишеться в `pair_unpairs`
+кандидатів будь-якого виду чи невідомий курс нічого не доводять. Для пари повернення кандидат-повернення з нерівною
+сумою іншим кандидатом не рахується (IMP-03 п. 26). «Роз'єднати» пари повернення пишеться в `pair_unpairs`
 (переказу — `transactions.transfer_unpairs`): таку пару система не поєднує знову. Підтверджені пари віддають
 `joinedBySystem`. Міграція `0005_obvious_pairs.sql`.
 
@@ -135,7 +136,8 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   списання, 18 знаків) і `rateBand` (`within-1` / `within-3`, IMP-03 п. 4)), `count` (N «Пари · N»), `more` (пошук переглянув свої
   `CANDIDATES_MAX` = 500 пар). З прапорцем `transactions.obvious-pairs`
   повернення, якому пасує кілька покупок, — одна пропозиція з `purchases` (IMP-03 п. 31: сторона, контрагент, опис,
-  категорія, `score`, `confidence`, `evidence`; за датою); «Підтвердити» і «Не пара» — тими самими маршрутами з обраним
+  категорія, `score`, `confidence`, `evidence`; перша в списку запропонована: з точно сумою повернення найближча перед ним,
+  інакше найближча за датою; решта від найближчої дати до найдавнішої, за рівних дат за id); «Підтвердити» і «Не пара» — тими самими маршрутами з обраним
   `purchaseId`.
 - Маршрут `GET /v1/transactions/{transactionId}/transfer-candidates` (`listTransferCounterparts`, IMP-03 п. 24; дозвіл
   `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір — 404; той самий прапорець і ключ
@@ -161,6 +163,10 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   Коли елементів більше, ніж бере одне читання (`TOTAL_MAX`), `amount` — null, а не часткова сума. Що бере
   пара і сам підсумок — `application/pair-totals.ts` (`countedOfProposal`, `countedOfConfirmed`, `sumOfOperations`, його
   ж бере сума вибраних пар); переведення у валюту звітності — `FxReporting.total` модуля fx-rates (порт `totals`).
+- Маршрут `POST /v1/pair-totals/selection` (`sumPairSelection`, IMP-03 п. 34, AC50; читання, ті самі права й форма
+  відповіді): сума позначених елементів — `{ part: "proposals", proposals: [{ pairKind, inflowTransactionId }] }` або
+  `{ part: "one-sided", ids }`, до 500. Операція двох позначених пропозицій рахується один раз; невідомий елемент
+  нічого не додає.
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
   відкриті пропозиції всіх видів заново — ті самі, що й у `GET /v1/transfer-proposals` → `{ count, more, flagged, joined? }`

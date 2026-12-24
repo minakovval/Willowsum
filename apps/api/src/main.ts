@@ -134,6 +134,7 @@ import {
   createImportBatchTransactions,
   createImportCandidates,
   createSheetFingerprintAccounts,
+  createAccountOperations,
   createTransactionPendingPostings,
   createTransactionMergeTransactions,
   createTransactionWalletUsage,
@@ -1007,6 +1008,8 @@ const server = buildServer({
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
                       accounts: createAccountDirectory(databases.for("accounts")),
                       keys: createSpaceKeys(databases.for("household"), audit, kms),
+                      // IMP-08@main-flows FR 7: the accounts a row of «Рахунки» may be offered.
+                      candidates: createAccountCandidates(databases.for("accounts")),
                       // IMP-15@main-flows FR 4: the IBAN of an account of a file with several, against the account's own
                       // and the one pinned to its saved import setting (owner decision 2026-12-18, «5. в»).
                       ibanTails: createAccountIbanTails({
@@ -1027,6 +1030,8 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
+                        // IMP-08@main-flows FR 7: which accounts already hold the file's operations.
+                        operations: createAccountOperations(databases.for("transactions")),
                         // IMP-04@main-flows FR 3: a re-imported table's accounts — those its rows went to last time.
                         sheetAccounts: createSheetFingerprintAccounts(databases.for("transactions")),
                         // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.

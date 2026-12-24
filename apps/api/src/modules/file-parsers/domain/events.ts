@@ -25,6 +25,7 @@ import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
   couldBeFraction,
+  holdsNoSum,
   dateCell,
   isCalendarAmbiguous,
   numberCell,
@@ -193,6 +194,11 @@ export interface StatementEvent {
    * operation's. Such a row never tells the account's currency.
    */
   readonly currencyOfOperation?: true;
+  /**
+   * The codes the marks printed in the row's own amount and fee cells («-48.00 EUR», «$48.00») all allow; empty — the
+   * marks contradict each other. Absent — no such mark. A chosen account currency outside them is never the row's.
+   */
+  readonly currencyPrinted?: readonly string[];
   readonly flags: readonly EventFlag[];
   /**
    * IMP-15@main-flows FR 1 (G2 part 2): the key (`a0`, `a1`…, `FileAccount.key`) of the account the row belongs to in a
@@ -491,7 +497,7 @@ export function readEvents(
   // A card amount's header speaks for the card whatever one currency the operations are in; a sign several currencies
   // print («($)») names none of them, one a single currency prints («(€)») is that currency's.
   const amountHeader = (headerCells[column("amount") - 1] ?? "").trim();
-  const symbol = cardPair ? (/[([]\s*([$€£¥₴])\s*[)\]]/.exec(amountHeader)?.[1] ?? null) : null;
+  const symbol = cardPair ? (/[([]\s*([$€£¥₴₹])\s*[)\]]/.exec(amountHeader)?.[1] ?? null) : null;
   const symbolled = symbol === null ? null : recognizeCurrency(symbol, hints);
   const headerCode = symbolled?.status === "code" ? symbolled.code : headerCurrency(amountHeader);
   const headerMark = cardPair
@@ -620,12 +626,16 @@ export function readEvents(
     let currency: string | null = null;
     let currencyMark: StatementEvent["currencyMark"] = null;
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
+    // The side the money moved on: the zero of the other one («0.00» beside «$50.00») prints no mark and is not asked.
+    const sideOf = (role: "debit" | "credit") =>
+      amountOf(at(r, role), analysis.amountDecimal) || amountOf(at(r, role));
+    const debitSide = sign === "debit-credit" ? sideOf("debit") : null;
     const used =
-      sign === "debit-credit"
-        ? amountOf(at(r, "debit"), analysis.amountDecimal) || amountOf(at(r, "debit"))
+      sign !== "debit-credit"
+        ? "amount"
+        : debitSide && (!debitSide.value.isZero() || (sideOf("credit")?.value.isZero() ?? true))
           ? "debit"
-          : "credit"
-        : "amount";
+          : "credit";
     const mark = amountMark(at(r, used));
     // With a card amount beside the operation's, the row is in its account's currency — unless it prints its own: with
     // the card amount («-5.00 EUR»), or in a card currency column filled on most rows.
@@ -715,8 +725,10 @@ export function readEvents(
       const debit = movedOf(at(r, "debit"), currency);
       const credit = movedOf(at(r, "credit"), currency);
       if (debit?.value.isNegative() || credit?.value.isNegative()) flags.add("sign-unclear");
+      // #2287: a side that holds a sum and did not read is never counted as zero.
+      const lost = (!debit && !holdsNoSum(at(r, "debit"))) || (!credit && !holdsNoSum(at(r, "credit")));
       main =
-        debit || credit
+        !lost && (debit || credit)
           ? {
               value: (credit?.value ?? new Decimal("0"))
                 .abs()
@@ -766,6 +778,21 @@ export function readEvents(
       feeAmount && !feeAmount.value.isZero()
         ? { amount: text({ value: feeAmount.value.abs(), scale: feeAmount.scale }), currency }
         : null;
+
+    const feeMark = amountMark(feeCell);
+    const marked = (fromOperation ? [feeMark] : [mark, feeMark]).flatMap((m) => {
+      const seen = m ? recognizeCurrency(m, rowHints) : null;
+      if (seen === null) return [];
+      // A code that is no current one («-48.00 BGN») is a currency too: no other one is the row's.
+      return [
+        seen.status === "code"
+          ? [seen.code]
+          : seen.status === "ambiguous"
+            ? seen.candidates
+            : [seen.mark.toUpperCase()],
+      ];
+    });
+    const currencyPrinted = marked[0]?.filter((c) => marked.every((codes) => codes.includes(c)));
 
     const originalAmount = amountOf(at(r, "original-amount"));
     // The original currency: its column, else the mark printed with the original amount («1 000,00 UAH»).
@@ -861,6 +888,7 @@ export function readEvents(
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
       ...(currencyNamed !== null ? { currencyNamed } : {}),
       ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
+      ...(currencyPrinted ? { currencyPrinted } : {}),
       currencyMark,
       flags: [...flags].sort(),
     };

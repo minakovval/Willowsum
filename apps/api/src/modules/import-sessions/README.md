@@ -50,7 +50,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 - `importSessionsResealPart(db)` → `ResealPart` (NFR-01@poc п. 3; `platform/modules/reseal.ts`): запечатані розбори файлів (`file_parses.rows_sealed`, призначення `parse:…`; до 8 за транзакцію) простору, запечатані заново новим ключем даних під час заміни ключів (`scripts/kms-rotate-data-keys.ts`); змінюється лише запечатане значення, повтор нічого не запечатує двічі.
 - `importSessionsModule` — маршрути `/v1/import/batches` (створити, список, одна партія), `/v1/import/batches/{batchId}/files`
   (multipart, до 50 файлів; файл, для якого немає місця, — у `refused` без рядка), `POST /v1/import/batches/{batchId}/cancel` («Скасувати»), `DELETE /v1/import/batches/{batchId}`
-  («Видалити» з оригіналами; застосовану — 409, її спершу відкочують; відкочену можна видалити), 
+  («Видалити» з оригіналами; застосовану — 409, її спершу відкочують; відкочену можна видалити),
   `DELETE /v1/import/batches/{batchId}/files/{fileId}` («Прибрати файл», IMP-01@main-flows FR 10: один файл незастосованої партії з оригіналом; решта файлів не змінюється, рішення всієї партії скасовуються лише після прочитаного файлу; 404 — чужа чи невідома партія або файл, 409 — партію розбирають, застосовано чи закрито), `/v1/import/batches/{batchId}/files/{fileId}/link` (підписане посилання),
   `/v1/import/originals/{token}` (відкрити оригінал як завантаження). Права: `household.data.read` / `write`; учасник з
   областю доступу партій не бачить (404). Партія чи файл іншого простору — 404.
@@ -375,11 +375,22 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.
 
-Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC51–AC56): `application/account-join.ts` — чиста функція
+Валюта рахунку, обрана людиною (IMP-08@main-flows FR 7, AC43–AC50): рішення `account-currency` (`fileId`, `account` — ключ рахунку
+файлу або `own`, `currency` — код чи `null`, `multiCurrency`; слот `account-currency:<файл>:<ключ>`). Власна валюта наявного рахунку
+головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Збережені рядки не змінюються: `eventsInAccountCurrency`
+застосовує вибір щоразу, коли їх читають. Коли з файлу не видно, що сума в обраній валюті, рядок стає питанням.
+Файл із рішенням `intoFile` читається за вибором цільового файлу; власний вибір діє знову, коли файли розділено.
+`POST /v1/import/batches/{batchId}/account-currency/preview` показує наслідки (до 3 прикладів) і нічого не зберігає.
+
+Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC51–AC56), рядки: `application/account-join.ts` — чиста функція
 (`judgeFiles`, `joinFiles`) ділить файли без свого рішення на групи `proven` / `offered` за банком, формою файлу (`formKey`),
 валютою, номером картки чи IBAN, періодами й залишками на межах (`StatementBounds.beforeLastDay` — залишок перед останнім
 днем; у старих записах його немає — «невідомий»). Граничний день повторено, лише коли `lastDayAmounts` ранішого
-є серед `firstDayAmounts` пізнішого (мультимножина; без полів — пропозиція). Маршрути її поки не викликають.
+є серед `firstDayAmounts` пізнішого (мультимножина). Коли на спільній даті суми хоч одного з двох днів невідомі (поля немає: понад 200 операцій за день
+чи старий запис), доказу немає — пропозиція (`balance-unknown`). `accountRows` показує доведену групу одним рядком (`joined`), пропоновану —
+з `offer`; `suggestedBalance` — з файлу з найпізнішим кінцем періоду; `suggestedName` — банк, 4 цифри, валюта.
+Рішення: `file-account` `merge` з `intoFile` (файл тієї самої партії; обидва з одним рахунком; без ланцюжків, циклів і цілі
+`existing` — 422) веде власний рахунок файлу туди ж, куди рахунок цілі: лише коли ціль має `create`, інакше файл без рішення.
 
 Категорії, створені в партії, і картка, перевидана під новим номером (IMP-08@main-flows FR 7, FR 9, FR 10; IMP-16@main-flows FR 3; G3 частина 3):
 рішення `file-category` (`create` — «Створити категорію» з `name` (типово значення), `groupId` наявної групи простору **або** `newGroup {name, type}`; `skip`;
@@ -395,6 +406,14 @@ sha256, біти версії 5; повтор або паралельне зас
 (окремі бази модулів, ARC-01): як і для рахунків — запис, потім ідемпотентне створення. Шлюз `CategoryCreationGate` (`categories.tree`: прапорець — 403, функція плану — 402)
 перевіряється при рішенні `create` і ще раз у `apply` (збережене рішення); `groupId` має бути не службовою групою цього простору (`FileCategoryCreation.groupUsable`).
 `GET /v1/import/batches/{batchId}/created-categories` — категорії, створені партією (до 500; чужий простір і обмежений учасник — 404).
+Пропозиція наявного рахунку (IMP-08@main-flows FR 7, AC57–AC60): `proposed: {accountId, sure, reasons}` у рядку `GET .../accounts`,
+правило — `domain/account-proposal.ts`. Підстави «earlier-import» (`checks.previousAccounts`), «number» і «only-bank»
+(`domain/account-match.ts`, лише для файла з одним рахунком) рахуються під час віддачі. «operations» і «balance» шукає розбір і
+перечитування (порт `ParsePorts.accountEvidence`, `application/account-evidence.ts`): до 20 операцій рахунку файла проти
+активних рахунків простору (transactions `AccountOperations`, один запит; понад 200 рахунків — не шукається) і кінець останньої
+застосованої виписки (`statementEnds`, і для рахунків, створених застосуванням). У `checks.accountEvidence` — лише id рахунку,
+вид, лічильники й дата. Закритий, чужий чи в іншій валюті рахунок не пропонується (`application/account-proposals.ts`).
+
 Перевидана картка: `detected.reissuedAccountIds` і `reissuedOf` у рядку `GET .../accounts` — до 5 рахунків простору того ж банку, якщо жоден не закінчується на номер файлу
 (`reissuedFor`); це лише пропозиція «Це мій наявний», типове лишається «Створити рахунок» (AC31); обраний рахунок не змінюється (номер, назва, злиття). Історії карток
 («··9031 → ··4417», «Розділити») модуль рахунків не зберігає — окреме рішення.
@@ -556,6 +575,7 @@ yourChange?, fingerprint, sheet}]` (номер рядка — рядок фай�
 `src/platform/http/upload.test.ts` (читання multipart), `application/imp05-readiness.test.ts` (рішення й готовність), `application/sec636-readiness.test.ts`,
 `test/sec636-decisions.it.test.ts` (рецензія безпеки #636),
 `test/imp05-batch-decisions.it.test.ts` (перевірки, розрив історії, рішення й готовність на PostgreSQL),
+`application/imp08-account-currency.test.ts`, `test/imp08-account-currency.it.test.ts` (валюта рахунку, вибрана людиною),
 `test/imp04-dedup-plan.it.test.ts` (той самий файл, збережений результат застосування, два запити одночасно),
 `application/imp01-parse-step.test.ts`, `test/imp01-parse-step.it.test.ts` (крок розбору на PostgreSQL з воркером черги), `test/sec639-parse-step.it.test.ts`,
 `adapters/http/sec639-mask.test.ts`, `application/imp08-review-rows.test.ts`, `test/imp08-review-api.it.test.ts` (рядки перевірки, огляд файлу, перегляд дублів), `test/imp08-original-api.it.test.ts` (оригінал для панелі: сторінки, номери рядків, маска, інший простір, учасник з областю), `application/imp01-apply.test.ts`, `test/imp01-apply.it.test.ts` (крок застосування:

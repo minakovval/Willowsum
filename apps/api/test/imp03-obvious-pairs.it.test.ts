@@ -553,10 +553,7 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     if (amount === "50.00") expect((await proposals(r.space))[0]!.confidence).not.toBe("high");
   });
 
-  it("IMP-03@poc AC34 AC35 FR 26: two purchases that fit one refund — nothing joined", async () => {
-    const r = await refundPair(5);
-    await add(r.space, r.current, "-120.00", "2026-10-02");
-    expect(await search(r.space)).toMatchObject({ joined: 0 });
+  it("IMP-03@poc AC35 FR 26: two purchases of the refund's amount — nothing joined", async () => {
     const two = await refundPair(5);
     await add(two.space, two.current, "-80.00", "2026-10-02");
     expect(await search(two.space)).toMatchObject({ joined: 0 });
@@ -568,6 +565,236 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     await add(r.space, r.savings, "-80.00", "2026-10-04", OWN);
     expect(await search(r.space)).toMatchObject({ joined: 0 });
     expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 26: the one purchase of exactly the refund's amount is joined, other amounts aside", () => {
+  /** Purchases `[amount, date, merchant?]` and refunds `[amount, date]` on one card. */
+  async function shop(
+    purchases: [string, string, string?][],
+    refunds: [string, string][] = [["80.00", "2026-10-12"]],
+  ) {
+    const s = await setup();
+    const bought: string[] = [];
+    for (const [amount, date, merchant] of purchases)
+      bought.push(await add(s.space, s.current, amount, date, merchant));
+    const back: string[] = [];
+    for (const [amount, date] of refunds) back.push(await add(s.space, s.current, amount, date));
+    return { ...s, bought, back };
+  }
+  const joinedPairs = async (space: Space) =>
+    (await confirmed(space)).map((p) => [p.outflow.transactionId, p.inflow.transactionId]).sort();
+  const nothingJoined = async (space: Space) => {
+    expect(await search(space)).toMatchObject({ joined: 0 });
+    expect(await confirmed(space)).toEqual([]);
+  };
+
+  it("IMP-03@poc FR 26: one exact purchase among dearer ones is joined; the others are no longer offered with them", async () => {
+    const s = await shop([
+      ["-80.00", "2026-10-01"],
+      ["-120.00", "2026-10-05"],
+      ["-500.00", "2026-10-11"],
+    ]);
+    expect(await search(s.space)).toMatchObject({ joined: 1, count: 0 });
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+    expect(await proposals(s.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 26: two refunds, each with its one exact purchase, are both joined, though the dearer purchase fits both", async () => {
+    const s = await shop(
+      [
+        ["-80.00", "2026-10-01"],
+        ["-120.00", "2026-10-02"],
+      ],
+      [
+        ["80.00", "2026-10-12"],
+        ["120.00", "2026-10-13"],
+      ],
+    );
+    expect(await search(s.space)).toMatchObject({ joined: 2 });
+    expect(await joinedPairs(s.space)).toEqual(
+      [
+        [s.bought[0], s.back[0]],
+        [s.bought[1], s.back[1]],
+      ].sort(),
+    );
+  });
+
+  it("IMP-03@poc FR 26: a smaller partial refund of the same purchase does not stop the exact one", async () => {
+    const s = await shop(
+      [["-80.00", "2026-10-01"]],
+      [
+        ["80.00", "2026-10-12"],
+        ["30.00", "2026-10-11"],
+      ],
+    );
+    expect(await search(s.space)).toMatchObject({ joined: 1, count: 0 });
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+  });
+
+  it("IMP-03@poc AC34 FR 26: −80 and −120 bought, +80 and +30 back — the −80 is joined with the +80", async () => {
+    const s = await shop(
+      [
+        ["-80.00", "2026-10-07"],
+        ["-120.00", "2026-10-07"],
+      ],
+      [
+        ["80.00", "2026-10-12"],
+        ["30.00", "2026-10-12"],
+      ],
+    );
+    expect(await search(s.space)).toMatchObject({ joined: 1 });
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+    const offered = (await proposals(s.space)).flatMap((p) => [
+      p.outflow.transactionId,
+      p.inflow.transactionId,
+    ]);
+    expect(offered).not.toContain(s.bought[0]);
+    expect(offered).not.toContain(s.back[0]);
+  });
+
+  it("IMP-03@poc AC64 FR 26 FR 31: the exact purchase is 41 days back, another 2 days — nothing joined, the nearer suggested", async () => {
+    const s = await shop([
+      ["-80.00", "2026-09-01"],
+      ["-80.00", "2026-10-10"],
+    ]);
+    await nothingJoined(s.space);
+    const [card] = (await proposals(s.space)) as (Proposal & { purchases: { transactionId: string }[] })[];
+    expect(card!.purchases[0]!.transactionId).toBe(s.bought[1]);
+  });
+
+  it("IMP-03@poc FR 26: two equal refunds of one purchase — nothing joined", async () => {
+    const s = await shop(
+      [["-80.00", "2026-10-01"]],
+      [
+        ["80.00", "2026-10-12"],
+        ["80.00", "2026-10-13"],
+      ],
+    );
+    await nothingJoined(s.space);
+  });
+
+  it.each([
+    [
+      "the only exact purchase is older than 30 days",
+      [
+        ["-80.00", "2026-09-01"],
+        ["-120.00", "2026-10-10"],
+      ],
+    ],
+    [
+      "the exact amount is another merchant's",
+      [
+        ["-80.00", "2026-10-10", "Інша Крамниця Тест"],
+        ["-120.00", "2026-10-01"],
+      ],
+    ],
+  ] as [string, [string, string, string?][]][])(
+    "IMP-03@poc FR 26: %s — nothing joined",
+    async (_n, bought) => {
+      await nothingJoined((await shop(bought)).space);
+    },
+  );
+
+  const pairOfAmongOthers = () =>
+    shop([
+      ["-80.00", "2026-10-01"],
+      ["-120.00", "2026-10-05"],
+    ]);
+
+  it("IMP-03@poc FR 26: the exact pair a person rejected is not joined", async () => {
+    const s = await pairOfAmongOthers();
+    const res = await call(s.space, "POST", "/v1/refund-pairs/dismiss", {
+      purchaseId: s.bought[0],
+      refundId: s.back[0],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await nothingJoined(s.space);
+  });
+
+  it("IMP-03@poc FR 26: the exact purchase that is also a transfer candidate is not joined", async () => {
+    const s = await pairOfAmongOthers();
+    await add(s.space, s.savings, "80.00", "2026-10-02", OWN);
+    await nothingJoined(s.space);
+  });
+
+  it("IMP-03@poc FR 27: the exact purchase with a category set by hand is not joined", async () => {
+    const s = await pairOfAmongOthers();
+    const [expense] = await categories(s.space, "expense");
+    await setCategory(s.space, s.bought[0]!, expense!.id);
+    await nothingJoined(s.space);
+  });
+
+  it("IMP-03@poc FR 29: «Роз'єднати» of such a pair holds at the next search", async () => {
+    const s = await pairOfAmongOthers();
+    expect(await search(s.space)).toMatchObject({ joined: 1 });
+    const res = await call(s.space, "DELETE", `/v1/refund-pairs/${s.back[0]}`);
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    await nothingJoined(s.space);
+    expect(await proposals(s.space)).toHaveLength(1);
+  });
+
+  it("IMP-03@poc AC63 FR 31: the list starts with the same amount, then from the nearest date to the oldest; nothing joined", async () => {
+    const s = await shop([
+      ["-80.00", "2026-08-20"],
+      ["-90.00", "2026-10-11"],
+      ["-80.00", "2026-09-30"],
+      ["-500.00", "2026-10-02"],
+    ]);
+    await nothingJoined(s.space);
+    const [card] = (await proposals(s.space)) as (Proposal & { purchases: { transactionId: string }[] })[];
+    const [old, dearest, equal, mid] = s.bought;
+    expect(card!.purchases.map((p) => p.transactionId)).toEqual([equal, dearest, mid, old]);
+  });
+
+  it("IMP-03@poc AC63 FR 26 FR 31: no purchase of the refund's amount — nothing joined, the nearest before the refund first", async () => {
+    const s = await shop([
+      ["-90.00", "2026-10-01"],
+      ["-500.00", "2026-10-09"],
+    ]);
+    await nothingJoined(s.space);
+    const [card] = (await proposals(s.space)) as (Proposal & { purchases: { transactionId: string }[] })[];
+    expect(card!.purchases.map((p) => p.transactionId)).toEqual([s.bought[1], s.bought[0]]);
+  });
+
+  it("IMP-03@poc FR 26: a rejected purchase of the refund's amount still counts against another of that amount", async () => {
+    const s = await shop([
+      ["-80.00", "2026-10-01"],
+      ["-80.00", "2026-10-05"],
+      ["-120.00", "2026-10-06"],
+    ]);
+    const res = await call(s.space, "POST", "/v1/refund-pairs/dismiss", {
+      purchaseId: s.bought[0],
+      refundId: s.back[0],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await nothingJoined(s.space);
+  });
+
+  it("IMP-03@poc FR 26: an obvious transfer whose debit also has a partial refund candidate is not joined", async () => {
+    const t = await ownTransfer(1);
+    await add(t.space, t.current, "30.00", "2026-10-12", OWN);
+    await nothingJoined(t.space);
+  });
+
+  it("IMP-03@poc FR 12 FR 26: a purchase already paired with a partial refund takes no second refund of its full amount", async () => {
+    const s = await shop([["-80.00", "2026-10-01"]], [["30.00", "2026-10-05"]]);
+    const res = await call(s.space, "POST", "/v1/refund-pairs", {
+      purchaseId: s.bought[0],
+      refundId: s.back[0],
+    });
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    await add(s.space, s.current, "80.00", "2026-10-12");
+    expect(await search(s.space)).toMatchObject({ joined: 0 });
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+  });
+
+  it("IMP-03@poc FR 26 FR 28: two searches at once join the exact purchase among dearer ones once", async () => {
+    const s = await pairOfAmongOthers();
+    const found = await Promise.all([search(s.space), search(s.space)]);
+    expect(found.reduce((sum, f) => sum + (f.joined ?? 0), 0)).toBe(1);
+    expect(await joinedPairs(s.space)).toEqual([[s.bought[0], s.back[0]]]);
+    expect(await refundAudit(s.space, s.back[0]!)).toHaveLength(1);
   });
 });
 
@@ -655,13 +882,13 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(offered(left[0]!)).not.toContain(shared);
   });
 
-  it("IMP-03@poc AC35 FR 31: one card with both purchases, by date; the chosen one is paired and the other is not proposed", async () => {
+  it("IMP-03@poc AC35 FR 31: one card with both purchases, the nearer first; the chosen one is paired and the other is not proposed", async () => {
     const t = await twoPurchases();
     expect(await search(t.space)).toMatchObject({ joined: 0 });
     const [card, ...rest] = await listed(t.space);
     expect(rest).toEqual([]);
     expect(card!.confidence).toBe("medium");
-    expect(card!.purchases!.map((p) => p.transactionId)).toEqual([t.early, t.late]);
+    expect(card!.purchases!.map((p) => p.transactionId)).toEqual([t.late, t.early]);
     expect(card!.purchases![0]).toMatchObject({ counterparty: "Крамниця Тест", confidence: "medium" });
     const chosen = card!.outflow.transactionId === t.late ? t.early : t.late;
     const res = await call(t.space, "POST", "/v1/refund-pairs", { purchaseId: chosen, refundId: t.refund });
@@ -675,7 +902,7 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     const second = await add(t.space, t.current, "80.00", "2026-10-13");
     const cards = await listed(t.space);
     expect(cards.map((card) => card.inflow.transactionId).sort()).toEqual([t.refund, second].sort());
-    for (const card of cards) expect(card.purchases?.map((p) => p.transactionId)).toEqual([t.early, t.late]);
+    for (const card of cards) expect(card.purchases?.map((p) => p.transactionId)).toEqual([t.late, t.early]);
     // The purchase the other card took is confirmed here; the other refund keeps the one left, with nothing to choose.
     const [one, other] = cards as [Listed, Listed];
     const res = await call(t.space, "POST", "/v1/refund-pairs", {
@@ -692,7 +919,7 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(left[0]!.purchases).toBeUndefined();
   });
 
-  it("IMP-03@poc AC34 FR 31: a dearer purchase is in the list too, with its own evidence", async () => {
+  it("IMP-03@poc FR 31: a dearer purchase is in the list too, with its own evidence", async () => {
     const t = await twoPurchases("-80.00", "-120.00");
     const [card] = await listed(t.space);
     expect(card!.purchases!.map((p) => p.transactionId)).toEqual([t.early, t.late]);
@@ -1183,7 +1410,7 @@ function lateSearch(before: () => Promise<void>) {
 }
 
 describe("IMP-03@poc FR 26: a third candidate that appears after the search", () => {
-  it("IMP-03@poc AC34 FR 26: a second credit of the amount added after the search leaves the transfer a proposal", async () => {
+  it("IMP-03@poc FR 26: a second credit of the amount added after the search leaves the transfer a proposal", async () => {
     const t = await ownTransfer(1);
     const third = await account(t.space);
     const late = lateSearch(async () => void (await add(t.space, third, "500.00", "2026-10-11", OWN)));
@@ -1195,7 +1422,7 @@ describe("IMP-03@poc FR 26: a third candidate that appears after the search", ()
     ["purchase", "-80.00", "2026-10-02"],
     ["refund", "80.00", "2026-10-05"],
   ])(
-    "IMP-03@poc AC34 FR 26: a second %s of the merchant added after the search leaves the refund a proposal",
+    "IMP-03@poc FR 26: a second %s of the merchant added after the search leaves the refund a proposal",
     async (_side, amount, date) => {
       const r = await refundPair(3);
       const late = lateSearch(async () => void (await add(r.space, r.current, amount, date)));
@@ -1367,7 +1594,7 @@ describe("IMP-03@poc FR 26: a third candidate at the edge of its window", () => 
   it.each([
     ["three days before the credit", "2026-10-08"],
     ["three days after the credit", "2026-10-14"],
-  ])("IMP-03@poc AC34 FR 26: a second debit %s, added after the search", async (_when, date) => {
+  ])("IMP-03@poc FR 26: a second debit %s, added after the search", async (_when, date) => {
     const t = await ownTransfer(1);
     const third = await account(t.space);
     const late = lateSearch(async () => void (await add(t.space, third, "-500.00", date, OWN)));
@@ -1375,14 +1602,14 @@ describe("IMP-03@poc FR 26: a third candidate at the edge of its window", () => 
     expect(await confirmed(t.space)).toEqual([]);
   });
 
-  it("IMP-03@poc AC34 FR 26: a purchase 120 days before the refund, added after the search", async () => {
+  it("IMP-03@poc FR 26: a purchase 120 days before the refund, added after the search", async () => {
     const r = await refundPair(3);
     const late = lateSearch(async () => void (await add(r.space, r.current, "-80.00", "2026-06-06")));
     expect(await late.join(r.space.householdId, null)).toBe(0);
     expect(await confirmed(r.space)).toEqual([]);
   });
 
-  it("IMP-03@poc AC34 FR 26: a hold ten days before the purchase, added after the search", async () => {
+  it("IMP-03@poc FR 26: a hold ten days before the purchase, added after the search", async () => {
     const r = await refundPair(3);
     const late = lateSearch(() => pending(r.space, r.current, "2026-09-21"));
     expect(await late.join(r.space.householdId, null)).toBe(0);

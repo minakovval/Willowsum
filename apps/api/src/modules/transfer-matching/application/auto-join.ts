@@ -142,9 +142,10 @@ async function findObvious(
   }));
   const open = (a: string, b: string) => !paired.has(a) && !paired.has(b);
 
-  const links: { firstId: string; secondId: string }[] = [];
+  const links: { firstId: string; secondId: string; partialRefund?: boolean }[] = [];
   const eligible: (Pair & { refused: boolean })[] = [];
-  const link = (firstId: string, secondId: string) => links.push({ firstId, secondId });
+  const link = (firstId: string, secondId: string, partialRefund = false) =>
+    links.push({ firstId, secondId, partialRefund });
 
   const openTransfers = transfers.filter((c) => open(c.outflow.transactionId, c.inflow.transactionId));
   const requests = openTransfers.map(rateRequestOf);
@@ -168,8 +169,8 @@ async function findObvious(
   for (const c of refunds) {
     const [a, b] = [c.outflow.transactionId, c.inflow.transactionId];
     if (!open(a, b) || !isRefundPair(c)) continue;
-    // A rejected candidate still counts (FR 26).
-    link(a, b);
+    // A rejected candidate still counts (FR 26); one of unequal amounts — for the other kinds only.
+    link(a, b, !c.outflow.amount.plus(c.inflow.amount).isZero());
     if (scoredRefund(c))
       eligible.push({
         kind: "refund",

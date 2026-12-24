@@ -97,6 +97,18 @@ export type DecisionInput =
       readonly addCurrencies?: readonly string[];
     }
   /**
+   * IMP-08@main-flows FR 7: the currency of one account of a file as the person says it — in one currency (`currency`)
+   * or in several (`currency` null). Its own decision, apart from the account's; it changes only how the draft is read
+   * (`account-currency.ts`).
+   */
+  | {
+      readonly kind: "account-currency";
+      readonly fileId: string;
+      readonly account: string;
+      readonly currency: string | null;
+      readonly multiCurrency: boolean;
+    }
+  /**
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
    * file in the wide format became. Until it is stored, no decision on those columns counts and their rows wait.
    */
@@ -208,6 +220,8 @@ export function slotOf(d: DecisionInput): string {
       return `balance:${scope}`;
     case "file-account":
       return `file-account:${scope}:${d.account}`;
+    case "account-currency":
+      return `account-currency:${scope}:${d.account}`;
     case "file-accounts-confirm":
       return `file-accounts-confirm:${scope}`;
     case "file-category":
@@ -283,6 +297,8 @@ export type DecisionIssue =
   /** IMP-08@main-flows FR 8: «Створити рахунок» has no name (a file's own account) or no currency to be made in. */
   | "ACCOUNT_NAME_REQUIRED"
   | "ACCOUNT_CURRENCY_REQUIRED"
+  /** IMP-08@main-flows FR 7, AC49: the existing account has another currency (or several): its own wins. */
+  | "ACCOUNT_CURRENCY_MISMATCH"
   /** IMP-08@main-flows FR 8: a balance with an unknown currency, a repeated one, more decimals than the currency has, or not a number. */
   | "ACCOUNT_BALANCE_INVALID"
   /** IMP-02@main-flows FR 3 (G14 part 2): a currency to add that is not a known code, not one the file has, repeated beyond use, or too many. */
@@ -318,6 +334,8 @@ export function checkDecision(
   index: number,
   tails?: ReadonlyMap<string, AccountIbanTails>,
   ownBound: ReadonlySet<string> = new Set(),
+  /** The accounts («file:key») the person said are in several currencies. */
+  several: ReadonlySet<string> = new Set(),
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -372,6 +390,17 @@ export function checkDecision(
           // IMP-05 FR 10: the account came from the file's own decision — that decision is replaced like any.
           ownBound.has(d.fileId));
       if (!listed && !own) return refuse();
+      if (d.intoFile !== undefined) {
+        // FR 21: two files with one account each; this one bound to none. Chains are refused by `decide`.
+        if (!own || d.action !== "merge" || d.into !== undefined || file!.accountId !== null) return refuse();
+        const target = files.get(d.intoFile.toLowerCase());
+        if (!target) throw new DecisionRefused("UNKNOWN_FILE", index);
+        if (target === file || target.checks.accounts) return refuse();
+        // A target bound to a space account makes none («create» on it is never applied); bound by its own decision, it may.
+        if (target.accountId !== null && !ownBound.has(target.batchFileId)) return refuse();
+        const intoFile = target.batchFileId;
+        return { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, intoFile };
+      }
       // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
       const name =
         (found?.source === "wide" || d.action === "create") && d.name !== undefined ? tidyName(d.name) : "";
@@ -383,12 +412,21 @@ export function checkDecision(
       // G14 part 2: only «Це мій наявний» takes currencies to add.
       if (d.action !== "existing" && d.addCurrencies !== undefined && d.addCurrencies.length > 0)
         return refuse("ADD_CURRENCY_INVALID");
+      // IMP-08@main-flows FR 7, AC49: a bound file's rows go to its account whatever is decided here (`accountParts`), so
+      // «Створити рахунок» is never stored for it — it would lift the refusal of a currency that is not the account's.
+      if (d.action === "create" && !found && file!.accountId !== null && !ownBound.has(d.fileId))
+        return refuse();
       if (d.action === "create") {
         // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
         // person's or the file's, so the apply needs nothing else.
         const made = name || listed?.name || "";
         if (made === "") return refuse("ACCOUNT_NAME_REQUIRED");
-        const currency = d.currency ?? listed?.currency ?? file!.checks.currency ?? null;
+        // FR 7: an account in several currencies names none; the apply takes the wallets from its rows.
+        const currency =
+          d.currency ??
+          listed?.currency ??
+          file!.checks.currency ??
+          (several.has(`${d.fileId}:${d.account}`) ? (fileCurrencies(file!)[0] ?? null) : null);
         if (currency === null) return refuse("ACCOUNT_CURRENCY_REQUIRED");
         return {
           kind: d.kind,
@@ -433,6 +471,13 @@ export function checkDecision(
           ? { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, into: d.into, ...named }
           : refuse();
       return { kind: d.kind, fileId: d.fileId, account: d.account, action: "skip" };
+    }
+    case "account-currency": {
+      const found = file!.checks.accounts;
+      const listed = found ? found.accounts.some((a) => a.key === d.account) : d.account === OWN_ACCOUNT;
+      if (!listed) return refuse();
+      if (d.multiCurrency) return { ...d, currency: null };
+      return d.currency !== null && isCurrencyCode(d.currency) ? d : refuse("ACCOUNT_CURRENCY_REQUIRED");
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();
@@ -778,7 +823,14 @@ export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecisi
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
   if (d?.kind !== "file-account") return null;
   if (d.action === "existing") return d.accountId ?? null;
-  return d.action === "create" ? createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT) : null;
+  if (d.action === "create") return createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT);
+  // IMP-08@main-flows FR 21: the account made for the target file. Anything else decided there (or nothing, or a new
+  // reading dropped it) leaves this file undecided — never written elsewhere, never dropped.
+  if (d.intoFile === undefined) return null;
+  const target = at.get(`file-account:${d.intoFile}:${OWN_ACCOUNT}`);
+  return target?.kind === "file-account" && target.action === "create"
+    ? createdAccountId(f.batchId, d.intoFile, OWN_ACCOUNT)
+    : null;
 }
 
 /**
