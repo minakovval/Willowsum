@@ -44,7 +44,7 @@ import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.t
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, releaseJoined, splitDisproved, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import type { DecisionInput, FileReview } from "./review.ts";
+import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /**
  * The parse step of a batch (IMP-01@PoC FR 5, FR 6, FR 9, FR 10, FR 13, FR 15, FR 19, FR 21; IMP-19@PoC FR 3–5;
@@ -250,7 +250,10 @@ export async function requestParse(
     await dropStaleDecisions(
       tx,
       batchId,
-      todo.map((t) => t.fileId),
+      todo.map((t) => ({
+        fileId: t.fileId,
+        cleared: t.accountId === null ? (stored.get(t.fileId)?.accountId ?? null) : null,
+      })),
     );
   else await tx.dropReview(batchId);
   for (const t of todo) {
@@ -303,12 +306,13 @@ export async function requestParse(
  * IMP-01@main-flows FR 11: before files are read again, the decisions their new rows make stale go — each file's, and the
  * batch's when the file had been read — with its checks. The file's own account and its currency stay for `recordChecks`
  * to keep or drop. Its checks stay with them, and while another file is put into this one (IMP-08 FR 21): they give the
- * decision its currency, and the proof of the joined files, until the new ones are recorded.
+ * decision its currency, and the proof of the joined files, until the new ones are recorded. An account the request
+ * clears is not kept by the file's decision either: the file is read without it, so it is asked again.
  */
 async function dropStaleDecisions(
   tx: ParseBatchesTx,
   batchId: string,
-  fileIds: readonly string[],
+  files: readonly { readonly fileId: string; readonly cleared: string | null }[],
 ): Promise<void> {
   const read = new Set((await tx.reviews(batchId)).map((r) => r.batchFileId));
   const joined = new Set(
@@ -316,10 +320,16 @@ async function dropStaleDecisions(
       d.kind === "file-account" && d.intoFile !== undefined ? [d.intoFile] : [],
     ),
   );
-  for (const fileId of fileIds) {
+  for (const { fileId, cleared } of files) {
     if (!read.has(fileId)) continue;
     const slots = [`file-account:${fileId}:${OWN_ACCOUNT}`, `account-currency:${fileId}:${OWN_ACCOUNT}`];
-    const own = await tx.decisions(batchId, { limit: slots.length, slots });
+    const kept = await tx.decisions(batchId, { limit: slots.length, slots });
+    const names = ({ decision: d }: Decided) =>
+      cleared !== null &&
+      d.kind === "file-account" &&
+      d.action === "existing" &&
+      sameId(d.accountId ?? null, cleared);
+    const own = kept.some(names) ? [] : kept;
     await tx.dropDecisions(batchId, fileId);
     if (own.length === 0 && !joined.has(fileId)) await tx.dropFileReview(batchId, fileId);
     for (const d of own) await tx.upsertDecision(batchId, d);

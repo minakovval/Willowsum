@@ -536,6 +536,27 @@ describe("IMP-01@main-flows FR 11, AC6: one file is read again, the others stay"
     expect((await as("editor", b)).statusCode).toBe(200);
     expect((await as("admin", c)).statusCode).toBe(200);
   });
+
+  it("IMP-01@main-flows FR 11: a file of another batch or another space is refused (422) and stays as it was", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const batch = await parsedBatch(space, goodFiles(1));
+    const other = await parsedBatch(space, goodFiles(1));
+    const foreign = await parsedBatch(stranger, goodFiles(1));
+    const parses = async () =>
+      (
+        await db.owner.query(
+          `SELECT batch_file_id, parse_id, state FROM import_sessions.file_parses
+            WHERE batch_id = ANY($1::uuid[]) ORDER BY batch_file_id`,
+          [[batch.batchId, other.batchId, foreign.batchId]],
+        )
+      ).rows;
+    const before = await parses();
+    expect(before).toHaveLength(3);
+    for (const fileId of [other.fileIds[0]!, foreign.fileIds[0]!])
+      expect((await retry(space, batch.batchId, fileId)).statusCode).toBe(422);
+    expect(await parses()).toEqual(before);
+  });
 });
 
 describe("IMP-01@main-flows FR 11, AC6: files added after a parse and during one", () => {
