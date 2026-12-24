@@ -8,7 +8,7 @@ import { checkControls, type ControlCheck, type StatementBounds } from "./checks
 import { clarifications, type Clarification } from "./clarify.ts";
 import type { StatementEvents } from "./events.ts";
 import type { DeclaredFigures } from "./figures.ts";
-import { reviewSigns, type SignReview } from "./signs.ts";
+import { balanceDoubt, reviewSigns, type SignReview } from "./signs.ts";
 
 /**
  * The batch's review of one statement (IMP-05@PoC FR 1–9): the control checks, the bounds the next statement is
@@ -220,6 +220,17 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     signChosen: input.signChosen ?? false,
     ...(input.wordRows ? { wordRows: input.wordRows } : {}),
   });
+  // IMP-17@poc FR 3 (#2492): what the closing balance means is not known. A figure the file labels the closing balance
+  // says what it is; only one taken from a balance column may be a debt or a running total.
+  const balanceUnclear =
+    input.cardDebt?.status === "unconfirmed" ||
+    (figures.closing === null &&
+      balanceDoubt(events, analysis, {
+        creditCard,
+        signChosen: input.signChosen ?? false,
+        startsAtZero: controls.startsAtZero,
+        debtInverted: input.cardDebt?.status === "inverted",
+      }).balance);
   // EC3: the file's currencies are the rows' and the one printed with the statement's own figures — rows without a
   // currency take the account's, so only the figures show that the file is another currency's.
   const fileCurrencies = [
@@ -253,7 +264,7 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     currencies: fileCurrencies,
     figures,
     controls: controls.checks,
-    bounds: controls.bounds,
+    bounds: balanceUnclear ? { ...controls.bounds, balanceUnclear: true } : controls.bounds,
     account,
     signs,
     clarifications: clarifications(rows, analysis, events, controls.chainRows, input.sources ?? null),

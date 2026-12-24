@@ -1758,7 +1758,14 @@ export function checksWithout(checks: FileReview["checks"]): unknown {
   return {
     ...without(checks, ["detected", "userColumns", "card"]),
     ...(checks.bounds
-      ? { bounds: without(checks.bounds, ["beforeLastDay", "firstDayAmounts", "lastDayAmounts"]) }
+      ? {
+          bounds: without(checks.bounds, [
+            "beforeLastDay",
+            "firstDayAmounts",
+            "lastDayAmounts",
+            "balanceUnclear",
+          ]),
+        }
       : {}),
   };
 }
