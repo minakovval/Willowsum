@@ -17,9 +17,14 @@ describe("IMP-08@poc FR 2 (row 230b): the account of a file among several of one
     expect(accountFor({ bank: MONO, mask: "…5678" }, [black, white, cash])).toEqual({
       kind: "picked",
       accountId: "a-white",
+      by: "number",
     });
     // The tail decides before the bank: the file names no bank.
-    expect(accountFor({ mask: "…1234" }, [black, white])).toEqual({ kind: "picked", accountId: "a-black" });
+    expect(accountFor({ mask: "…1234" }, [black, white])).toEqual({
+      kind: "picked",
+      accountId: "a-black",
+      by: "number",
+    });
   });
 
   it("IMP-08@poc AC 17: two accounts in one bank, no mask match — no pick, no account fits («Створити рахунок»)", () => {
@@ -27,7 +32,11 @@ describe("IMP-08@poc FR 2 (row 230b): the account of a file among several of one
   });
 
   it("IMP-08@poc FR 2: the bank alone picks only the bank's one account; several — the person picks", () => {
-    expect(accountFor({ bank: "ПУМБ" }, [black, pumb])).toEqual({ kind: "picked", accountId: "a-pumb" });
+    expect(accountFor({ bank: "ПУМБ" }, [black, pumb])).toEqual({
+      kind: "picked",
+      accountId: "a-pumb",
+      by: "only-bank",
+    });
     expect(accountFor({ bank: MONO }, [black, white])).toEqual({ kind: "several" });
     expect(accountFor({ bank: "Revolut Bank UAB" }, [black, white])).toEqual({ kind: "none" });
   });
@@ -36,6 +45,7 @@ describe("IMP-08@poc FR 2 (row 230b): the account of a file among several of one
     expect(accountFor({ bank: "«пумб»", mask: "…5678" }, [white, pumb])).toEqual({
       kind: "picked",
       accountId: "a-pumb",
+      by: "number",
     });
     expect(accountFor({ mask: "…5678" }, [white, pumb])).toEqual({ kind: "several" });
   });
@@ -49,25 +59,30 @@ describe("IMP-08@poc FR 2 (row 230b): the account of a file among several of one
     expect(accountFor({ bank: "ПУМБ", mask: "…1234" }, [noBank])).toEqual({
       kind: "picked",
       accountId: "a-nobank",
+      by: "number",
     });
     expect(accountFor({ mask: "…1234" }, [black, pumbOther])).toEqual({
       kind: "picked",
       accountId: "a-black",
+      by: "number",
     });
     // The same bank written otherwise is the same bank.
     expect(accountFor({ bank: "«пумб»", mask: "…9999" }, [black, pumbOther])).toEqual({
       kind: "picked",
       accountId: "a-pumb-9",
+      by: "number",
     });
     // A name typed by hand for an account («Інша установа») that is part of the printed one is no contradiction.
     const revolut: AccountCandidate = { accountId: "a-rev-4417", institution: "Revolut", last4: "4417" };
     expect(accountFor({ bank: "Revolut Bank UAB", mask: "…4417" }, [revolut, black])).toEqual({
       kind: "picked",
       accountId: "a-rev-4417",
+      by: "number",
     });
     expect(accountFor({ bank: MONO, mask: "…4417" }, [{ ...revolut, institution: "monobank" }])).toEqual({
       kind: "picked",
       accountId: "a-rev-4417",
+      by: "number",
     });
   });
 
@@ -86,6 +101,7 @@ describe("IMP-08@poc FR 2 (row 230b): the account of a file among several of one
     expect(accountFor({ bank: "revolut bank uab", mask: "…5678" }, [unnumbered])).toEqual({
       kind: "picked",
       accountId: "a-rev",
+      by: "only-bank",
     });
     expect(accountFor({ bank: "Revolut Bank UAB", mask: "…5678" }, [numbered])).toEqual({ kind: "none" });
   });

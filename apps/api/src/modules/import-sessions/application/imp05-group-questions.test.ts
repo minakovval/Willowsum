@@ -99,7 +99,7 @@ const group = (
   action: "accept" | "exclude" | "flip-sign",
   fileId: string | null = FILE,
 ): Decided => stored(`group:${fileId ?? "batch"}:${g}`, { kind: "group", fileId, group: g, action });
-const row = (n: number, action: "accept" | "exclude"): Decided =>
+const row = (n: number, action: "accept" | "exclude" | "include"): Decided =>
   stored(`row:${FILE}:${n}`, { kind: "row", fileId: FILE, row: n, action });
 const fileReading = stored(`reading:${FILE}:file`, {
   kind: "reading",
@@ -184,6 +184,17 @@ describe("IMP-05@poc FR 7, IMP-05@main-flows FR 6: a group decision closes its o
     const v = look([row(2, "accept")]);
     expect(v.system).toEqual([2, 2]);
     expect(v.states).toEqual(["ok", "needs-clarification", "needs-clarification"]);
+  });
+
+  it("IMP-05@poc FR 7: «повернути» answers no question, the decision of each group still answers its own", () => {
+    expect(look([row(2, "include")]).system).toEqual([3, 3]);
+    const back = look([group("clarify", "exclude"), row(2, "include")]);
+    expect(back.plan.excluded).toEqual([3, 4]);
+    expect(back.system).toEqual([1, 1]);
+    expect(back.states).toEqual(["needs-clarification", "excluded", "excluded"]);
+    const accepted = look([group("clarify", "accept"), row(2, "include")]);
+    expect(accepted.system).toEqual([0, 3]);
+    expect(accepted.states).toEqual(ROWS.map(() => "needs-review"));
   });
 
   it("IMP-05@poc FR 7: a flipped row with a chosen reading is written with that amount and the other sign", () => {

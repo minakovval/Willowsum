@@ -336,6 +336,7 @@ export function checkDecision(
   ownBound: ReadonlySet<string> = new Set(),
   /** The accounts («file:key») the person said are in several currencies. */
   several: ReadonlySet<string> = new Set(),
+  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -347,7 +348,9 @@ export function checkDecision(
     case "row": {
       const rows = new Set(file!.checks.signs.rows.map((r) => r.row));
       for (const c of file!.checks.clarifications) if (c.kind === "amount") rows.add(c.row);
-      return rows.has(d.row) ? d : refuse();
+      // IMP-01 FR 11: leaving a row out (and back) is for any row of the file, also one with no amount (not in the checks).
+      const any = d.action === "exclude" || d.action === "include";
+      return rows.has(d.row) || (any && eventRows?.get(d.fileId)?.has(d.row)) ? d : refuse();
     }
     case "reading": {
       if (!readingFits(d.value, currencyOf(file!))) return refuse("READING_TOO_PRECISE");
@@ -690,7 +693,8 @@ export interface FileDispositions {
   readonly disposition: (row: number) => Disposition;
   /**
    * What answers one question of a row (#2392; `review` — the sign, `clarify` — the amount): the row's own decision,
-   * else «виключити» of any of its groups, else the decision of that question's group.
+   * else «виключити» of any of its groups, else the decision of that question's group. «Повернути» answers nothing: only
+   * the question's group does, without its «виключити».
    */
   readonly answer: (row: number, question: Group) => Disposition;
   /** The row's own decision; null — none (its groups may still decide it). */
@@ -738,16 +742,24 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
     ].filter((g): g is GroupAction => g !== null);
   const disposition = (row: number): Disposition => {
     const own = rowOwn(row);
-    if (own) return own;
+    if (own && own !== "include") return own;
     const groups = groupsOf(row);
+    // «Повернути» takes back the exclusion only: a sign flipped for the group stays flipped on the row.
+    if (own === "include") return groups.includes("flip-sign") ? "flip-sign" : own;
     return groups.includes("exclude")
       ? "exclude"
       : groups.includes("flip-sign")
         ? "flip-sign"
         : (groups[0] ?? null);
   };
-  const answer = (row: number, question: Group): Disposition =>
-    rowOwn(row) ?? (groupsOf(row).includes("exclude") ? "exclude" : group(question));
+  const answer = (row: number, question: Group): Disposition => {
+    const own = rowOwn(row);
+    if (own && own !== "include") return own;
+    const decided = group(question);
+    // «Повернути» answers no question: the group's «виключити» is taken back, its other decision stands.
+    if (own === "include") return decided === "exclude" ? null : decided;
+    return groupsOf(row).includes("exclude") ? "exclude" : decided;
+  };
   return { group, disposition, answer, own: rowOwn, amountRows };
 }
 
@@ -952,6 +964,8 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       });
 
     const rows = new Set([...checks.signs.rows.map((r) => r.row), ...amountRows]);
+    // A row decided on its own counts also when the checks do not list it (no readable amount).
+    for (const d of at.values()) if (d.kind === "row" && d.fileId === id) rows.add(d.row);
     const by = (action: Disposition) =>
       [...rows].filter((r) => disposition(r) === action).sort((a, b) => a - b);
     plans.push({

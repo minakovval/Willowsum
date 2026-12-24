@@ -133,17 +133,36 @@ export const currenciesMade = (reviews: readonly FileReview[], decisions: readon
 /**
  * IMP-08@main-flows FR 12: the rows the apply would refuse, judged as the apply judges them: each part of the file with
  * the currency of the account it goes to (`accountParts`). The rows of a skipped account go nowhere, so none of them is
- * refused. A file with no account decided yet is judged alone.
+ * refused. A file with no account decided yet is judged alone. The person's choice of currency comes after the parts, as
+ * in the apply: «у кількох валютах» is not undone by the currency «Створити рахунок» recorded.
  */
 function refusedRows(
   events: readonly StatementEvent[],
   review: FileReview,
   plan: FilePlan,
   madeIn: ReadonlyMap<string, string>,
+  decisions: readonly Decided[],
 ) {
-  const parts = accountParts(review, plan, madeIn);
-  if (parts === null) return fileRows(events, plan, review).issues;
-  return parts.flatMap((p) => fileRows(events, p.plan, p.review).issues);
+  const parts = accountParts(review, plan, madeIn) ?? [{ review, plan }];
+  return parts.flatMap((p) => fileRows(events, p.plan, reviewUnderChoice(p.review, decisions)).issues);
+}
+
+/**
+ * Every row of the file that cannot be written, in the order of the rows: the one judge of the review, the summary of the
+ * rows to leave out and the error file. Also a row that still waits for a sign or a reading (these do not hold the apply
+ * up, so it refuses the row) and a row of an account with no decision yet. Pure.
+ */
+export function rowIssues(
+  events: readonly StatementEvent[],
+  review: FileReview,
+  plan: FilePlan,
+  madeIn: ReadonlyMap<string, string>,
+  decisions: readonly Decided[],
+): ReturnType<typeof fileRows>["issues"] {
+  return [
+    ...refusedRows(events, review, plan, madeIn, decisions),
+    ...undecidedIssues(events, plan, review),
+  ].sort((a, b) => a.row - b.row);
 }
 
 /** Each row of the file under the batch's decisions. Pure. */
@@ -165,7 +184,7 @@ export function reviewRows(
   );
   const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
   const flipped = new Set(plan.flipped);
-  const found = [...refusedRows(events, review, plan, madeIn), ...undecidedIssues(events, plan, review)];
+  const found = rowIssues(events, review, plan, madeIn, decisions);
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
