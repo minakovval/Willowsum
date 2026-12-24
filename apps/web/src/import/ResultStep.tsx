@@ -8,6 +8,7 @@ import {
   Icon,
   Skeleton,
   Stepper,
+  Progress,
   WizardBarFrame,
 } from "@willowsum/ui";
 import type { IconName, StepperStep } from "@willowsum/ui";
@@ -17,8 +18,8 @@ import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
-import { DoneSummary, downloadErrors, ITEM_TITLE_KEY, nextPath } from "./DoneSummary.tsx";
-import { ITEM_ORDER } from "./doneModel.ts";
+import { DoneSummary, ITEM_TITLE_KEY, nextPath, pairCountText } from "./DoneSummary.tsx";
+import { isOpenable, openItems, pairFigures } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
@@ -111,10 +112,16 @@ export function ResultStep({ batchId }: { batchId: string }) {
       return shell(
         <>
           {title(t("importResult.applying.title"))}
+          {/* The server gives no number of rows to write and no progress: an empty track that claims no share. */}
+          <Progress
+            label={t("importResult.applying.progress")}
+            text={t("importResult.applying.progress")}
+            state="counting"
+            layout="stacked"
+          />
           <p role="status" className="imp-intro">
-            {t("importResult.applying.text")}
+            {view.sent ? t("importResult.applying.mayClose") : ""}
           </p>
-          <Skeleton variant="row" lines={4} />
         </>,
         true,
       );
@@ -426,14 +433,15 @@ function Done({
   const files = plural(t, locale, "importResult.files", batch.files.accepted, num(batch.files.accepted));
   const done = useDone(batchId, gone ? null : followUp);
   const errorFiles = useErrorFiles(batchId, locale, !gone);
-  const left = ITEM_ORDER.filter((id) => done.counts[id] > 0);
+  const left = openItems(done.counts);
+  const morePairs = !!done.data && pairFigures(done.data.followUp, done.data.proposals).more;
   // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address.
   const finished =
     already &&
     !gone &&
     !done.loading &&
     done.data !== null &&
-    done.seen.size === 0 &&
+    ![...done.seen].some(isOpenable) &&
     !followUp?.pairingFailed;
   useEffect(() => {
     if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
@@ -511,7 +519,11 @@ function Done({
       )}
 
       <WizardBarFrame>
-        {gone ? null : <p className="ws-wizard-bar-status">{t("importDone.status")}</p>}
+        {gone ? null : (
+          <p className="ws-wizard-bar-status">
+            {t(done.data && left.length === 0 ? "importDone.status.done" : "importDone.status")}
+          </p>
+        )}
         <div className="ws-wizard-bar-actions">
           <Button label={t("importResult.again")} href={hrefFor("/import")} />
           <Button
@@ -522,25 +534,18 @@ function Done({
           {left[0] && !gone ? (
             <Button
               label={t("importDone.next", {
-                // The titles of «Без категорії» and «Рядки, які не імпортовано» carry their own count: the short form avoids «… · 9 · 9».
+                // Two titles carry their own count: the short forms name the number once.
                 item: t(
                   left[0] === "uncategorized"
                     ? "importDone.item.uncategorized.short"
-                    : left[0] === "errors"
-                      ? "importDone.item.errors.short"
+                    : left[0] === "history"
+                      ? "importDone.item.history.short"
                       : ITEM_TITLE_KEY[left[0]],
-                  {
-                    count: num(done.counts[left[0]]),
-                  },
                 ).toLocaleLowerCase(locale),
-                count: num(done.counts[left[0]]),
+                count: pairCountText(t, num(done.counts[left[0]]), left[0] === "pairs" && morePairs),
               })}
               variant="primary"
-              onClick={() =>
-                left[0] === "errors"
-                  ? downloadErrors(errorFiles)
-                  : window.location.assign(hrefFor(nextPath(left[0]!, batchId)))
-              }
+              onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, batchId)))}
             />
           ) : null}
         </div>
@@ -744,14 +749,26 @@ function RollbackLine({
   }, [batch.state, batch.cancelAllowed, load]);
   const num = (n: number) => formatNumber(locale, String(n));
   // IMP-08@main-flows FR 14: the line says what disappears — the numbers of «Залишити змінені вручну» on (the default).
+  // A part with 0 is not named; the transactions always are.
   const gone =
     counts.view.kind === "ready" && counts.view.counts.removal
-      ? {
-          transactions: num(counts.view.counts.transactions),
-          accounts: num(counts.view.counts.removal.keepChanged.accounts.remove.length),
-          categories: num(counts.view.counts.removal.keepChanged.categories.remove.length),
-          groups: num(counts.view.counts.removal.keepChanged.groups.remove.length),
-        }
+      ? (
+          [
+            ["importDone.cancel.vanish.transactions", counts.view.counts.transactions],
+            [
+              "importDone.cancel.vanish.accounts",
+              counts.view.counts.removal.keepChanged.accounts.remove.length,
+            ],
+            [
+              "importDone.cancel.vanish.categories",
+              counts.view.counts.removal.keepChanged.categories.remove.length,
+            ],
+            ["importDone.cancel.vanish.groups", counts.view.counts.removal.keepChanged.groups.remove.length],
+          ] as const
+        )
+          .filter(([key, n]) => n > 0 || key === "importDone.cancel.vanish.transactions")
+          .map(([key, n]) => t(key, { count: num(n) }))
+          .join(", ")
       : null;
   if (batch.state !== "applied" || batch.cancelAllowed === false) return null;
   if (!canRollback(batch, now))
@@ -765,7 +782,7 @@ function RollbackLine({
       <Icon name="info" size={16} />
       <span>
         {t("importDone.cancel.until", { date: whenText(locale, batch.rollbackUntil!) })}{" "}
-        {gone ? t("importDone.cancel.vanish", gone) : null} {t("importDone.cancel.manual")}
+        {gone ? t("importDone.cancel.vanish", { list: gone }) : null} {t("importDone.cancel.manual")}
       </span>
       <Button
         label={t("importDone.cancel.action")}
