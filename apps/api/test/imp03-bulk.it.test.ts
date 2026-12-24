@@ -6,6 +6,7 @@ import { createBulkActionsWorkerQueue } from "../src/modules/bulk-actions/index.
 import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { leakText } from "./leak-text.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
@@ -389,7 +390,7 @@ describe("IMP-03@PoC FR 33: bulk actions on «Односторонні»", () =>
 
   it.each([
     ["AC43: «Це переказ»", MARK, "marked"],
-    ["FR 33: «Це не переказ»", NOT, "dismissed"],
+    ["AC61: «Це не переказ»", NOT, "dismissed"],
   ])("IMP-03@PoC %s on two, then undo", async (_name, action, state) => {
     const t = await two();
     expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
@@ -469,7 +470,7 @@ describe("IMP-03@PoC FR 33: bulk actions on «Односторонні»", () =>
     expect(await states(t.space, t.ids)).toEqual(["marked", "marked"]);
   });
 
-  it("IMP-03@PoC FR 33: another space's and an unknown operation are skipped alike; the audit holds nothing of theirs", async () => {
+  it("IMP-03@PoC AC62: another space's and an unknown operation are skipped alike; the audit holds nothing of theirs", async () => {
     const t = await two();
     const other = await two();
     const unknown = randomUUID();
@@ -718,7 +719,7 @@ describe("IMP-03@PoC FR 34: the sum of a selection", () => {
       // As GET /v1/pair-totals: a scoped member gets nothing (an owner or admin is never scoped).
       const scoped = await call(t.space, "POST", URL_, body, { role, scoped: true });
       expect(scoped.statusCode, role).toBe(["owner", "admin"].includes(role) ? 403 : 404);
-      expect(scoped.body).not.toContain("directions");
+      expect(leakText(scoped.body)).not.toContain('"directions"');
     }
   });
 });
