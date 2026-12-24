@@ -200,6 +200,11 @@ describe("IMP-05@PoC FR 7: the operation column's mark is proven by its own pair
     expect(p.checks.clarifications).toContainEqual(expect.objectContaining({ kind: "amount", row: 3 }));
   });
 
+  it("IMP-05@PoC FR 7: a whole number printed alike shows no format — the amount is asked about", () => {
+    const p = parse(file("-950;-950"), "EUR");
+    expect(p.checks.clarifications).toContainEqual(expect.objectContaining({ kind: "amount", row: 3 }));
+  });
+
   it("IMP-05@PoC FR 7: pairs that write the two columns both ways and alike disagree — asked about", () => {
     const p = parse(
       [
