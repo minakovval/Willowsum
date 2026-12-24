@@ -245,7 +245,9 @@ export function buildLedger(cells: readonly (readonly string[])[], layout: Table
       else if (unknown && verdict.class === "unrecognised") dateAbove = null;
     }
     if ((verdict.class === "operation" || verdict.class === "unrecognised") && row?.openState != null) {
-      openStates.set(row.openState, [...(openStates.get(row.openState) ?? []), index]);
+      const seen = openStates.get(row.openState);
+      if (seen === undefined) openStates.set(row.openState, [index]);
+      else seen.push(index);
     }
     return { index, ...verdict };
   });
