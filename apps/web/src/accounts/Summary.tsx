@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
-import { Banner, Button, Skeleton } from "@willowsum/ui";
+import { Banner, Button, FitAmount, Skeleton } from "@willowsum/ui";
 import type { AccountsSummary, Loaded } from "./api.ts";
-import { counted, money, rateDate } from "./format.ts";
+import { compactMoney, counted, money, rateDate } from "./format.ts";
 
 type Breakdown = AccountsSummary["moneyTogether"]["breakdown"][number];
 
@@ -44,6 +44,8 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
     ? t("accounts.moneyTogether.caption", { currency: s.currency, date: rateDate(locale, m.rate.date) })
     : t("accounts.moneyTogether.captionNoRate", { currency: s.currency });
   const total = m.total ? money(locale, m.total) : "—";
+  const short = m.total ? compactMoney(locale, m.total) : null;
+  const shown = (amount: string) => (m.approximate && m.total ? t("accounts.approx", { amount }) : amount);
   return (
     <section className="ws-card accounts-money" aria-labelledby={titleId}>
       <h2 id={titleId} className="ws-label">
@@ -51,7 +53,7 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
       </h2>
       <p className="accounts-caption ws-muted">{caption}</p>
       <p className="accounts-total">
-        {m.approximate && m.total ? t("accounts.approx", { amount: total }) : total}
+        <FitAmount value={shown(total)} compact={short ? shown(short) : null} size="display" />
       </p>
       {m.breakdown.length > 0 ? (
         <>

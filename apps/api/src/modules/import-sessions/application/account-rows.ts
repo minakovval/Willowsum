@@ -34,7 +34,7 @@ export interface AccountRow {
    */
   readonly currencies: readonly string[];
   readonly period: { readonly from: string; readonly to: string } | null;
-  /** Rows of the account; null — not known without opening the file's rows (a file with its one account). */
+  /** Rows of the account; null — not known (a file with its one account whose checks were recorded without its card). */
   readonly rowCount: number | null;
   /** The person's decision; null — none yet. */
   readonly decision: FileAccountAction | null;
@@ -299,7 +299,9 @@ export function accountRows(
           f.checks.bounds.start && f.checks.bounds.end
             ? { from: f.checks.bounds.start, to: f.checks.bounds.end }
             : null,
-        rowCount: null,
+        // FR 6: the rows the parse read (date and amount), recorded with the file's card; checks recorded before it
+        // have none — unknown, never guessed.
+        rowCount: f.checks.card?.rows.parsed ?? null,
         decision: decided?.action ?? null,
         // A skipped file goes to no account, also a bound one: it never joins the row of another file (FR 2).
         accountId:

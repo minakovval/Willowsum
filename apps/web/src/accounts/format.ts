@@ -1,4 +1,5 @@
 import {
+  currencySymbolOf,
   formatDate,
   formatLocaleOf,
   formatMoney,
@@ -7,6 +8,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
+import { formatCompactAmount } from "@willowsum/ui";
 import type { MoneyValue } from "./api.ts";
 
 type PluralBase =
@@ -25,6 +27,13 @@ export function counted(t: Translate, locale: Locale, base: PluralBase, count: n
 
 export const money = (locale: Locale, value: MoneyValue): string =>
   formatMoney(locale, value.amount, value.currency);
+
+/**
+ * DS-05@poc FR 3: the abbreviated form a hero amount switches to when the full one does not fit its card even at
+ * 80 %; null below 1 000. FitAmount keeps the full value in the accessible name and in the tooltip.
+ */
+export const compactMoney = (locale: Locale, value: MoneyValue): string | null =>
+  formatCompactAmount({ value: value.amount, currency: currencySymbolOf(locale, value.currency), locale });
 
 /** A debt the API returns as a positive amount, shown with the real minus (FR 19: «−640,00 €»). */
 export function negated(value: MoneyValue): MoneyValue {

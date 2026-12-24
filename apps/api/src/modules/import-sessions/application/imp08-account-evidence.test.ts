@@ -176,4 +176,17 @@ describe("IMP-08@main-flows FR 7: what a row is offered of it", () => {
     });
     expect(proposalOfRow(row, bound, [chosen], space({ [A]: ["EUR"] }))).toBeNull();
   });
+
+  it("IMP-08@main-flows FR 7: in a file with several accounts the chosen currency counts only for the row of its own account", () => {
+    const bound = [review({ previousAccounts: [{ key: "a1", accountId: A }] })];
+    const row = { parts: [{ fileId: "f", key: "a1" }], currencies: ["EUR"] };
+    const chosenFor = (account: string) =>
+      ({
+        slot: `account-currency:f:${account}`,
+        decision: { kind: "account-currency", fileId: "f", account, currency: "UAH", multiCurrency: false },
+      }) as unknown as Decided;
+    const held = space({ [A]: ["EUR"] });
+    expect(proposalOfRow(row, bound, [chosenFor("a0")], held)).toMatchObject({ accountId: A, sure: true });
+    expect(proposalOfRow(row, bound, [chosenFor("a1")], held)).toBeNull();
+  });
 });

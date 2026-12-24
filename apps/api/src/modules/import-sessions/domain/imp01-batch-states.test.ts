@@ -7,6 +7,8 @@ import {
   move,
   staleBefore,
   takesFiles,
+  takesNamedParse,
+  takesParse,
   UNAPPLIED_RETENTION_DAYS,
   type BatchState,
 } from "./index.ts";
@@ -58,8 +60,19 @@ describe("IMP-01@poc FR 10: the states of a batch", () => {
     }
   });
 
-  it("IMP-01@poc FR 10: files are added only while the batch is «завантажено»", () => {
-    expect(BATCH_STATES.filter(takesFiles)).toEqual(["uploaded"]);
+  it("IMP-01@main-flows FR 11, AC6: files are added to a draft batch in any state, never to an applied, rolled-back or cancelled one", () => {
+    expect(BATCH_STATES.filter(takesFiles)).toEqual([
+      "uploaded",
+      "processing",
+      "parsed",
+      "needs-review",
+      "failed",
+    ]);
+  });
+
+  it("IMP-01@main-flows FR 11: a parse that names its files is also taken while the batch is «в обробці»; a whole one is not", () => {
+    expect(BATCH_STATES.filter(takesNamedParse)).toEqual(BATCH_STATES.filter(takesFiles));
+    expect(BATCH_STATES.filter(takesParse)).toEqual(["uploaded", "parsed", "needs-review", "failed"]);
   });
 });
 

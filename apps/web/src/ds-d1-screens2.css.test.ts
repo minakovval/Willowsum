@@ -17,6 +17,14 @@ function rule(css: string, selector: string): string {
 const V2 = '[data-design="v2"]';
 
 describe("design v2 layout, third batch", () => {
+  it("DS-08@ds: the column headings of «До розбору» are `table-head` in sentence case, not capitals", () => {
+    const head = rule(read("transactions/transactions.css"), `${V2} .review-group-columns`);
+    expect(head).toMatch(/text-transform:\s*none/);
+    expect(head).toMatch(/font-size:\s*var\(--ws-text-table-head-size\)/);
+    expect(head).toMatch(/font-weight:\s*var\(--ws-text-table-head-weight\)/);
+    expect(head).toMatch(/color:\s*var\(--ws-table-head-ink\)/);
+  });
+
   it("gives the account column room for a usual name, the category column unchanged", () => {
     const css = read("transactions/transactionDetail.css");
     const col = (n: number) => rule(css, `${V2} .tx-split:not([data-panel]) .tx-table col:nth-child(${n})`);
@@ -53,7 +61,7 @@ describe("design v2 layout, third batch", () => {
       /grid-template-columns:\s*var\(--ws-touch-target\) minmax\(0, 1fr\) 11rem 10rem 9rem/,
     );
     expect(rule(css, `${V2} .review-group-name > .ws-muted`)).toMatch(/padding-inline-start:/);
-    expect(rule(css, `${V2} .review-group-columns`)).toMatch(/text-transform:\s*uppercase/);
+    expect(rule(css, `${V2} .review-group-columns`)).toMatch(/text-transform:\s*none/);
   });
 
   it("leaves the narrow card layout of the review queue alone", () => {
