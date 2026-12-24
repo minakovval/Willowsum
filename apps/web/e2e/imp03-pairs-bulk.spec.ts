@@ -122,17 +122,18 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
       return {
         left: square!.left - where!.left,
         gap: title!.left - square!.right - (allLabel!.left - allBox!.right),
+        square: [square!.width - allBox!.width, square!.height - allBox!.height],
         target: [box(".pairs-pick").width, box(".pairs-pick").height],
       };
     });
-    expect(place).toEqual({ left: 0, gap: 0, target: [44, 44] });
-    // A ticked card has the background of the selected row of CMP-26 (`surface-300`).
+    expect(place).toEqual({ left: 0, gap: 0, square: [0, 0], target: [44, 44] });
+    // A ticked card is light blue (`brand-tint`); `check` below runs axe on its badges, links and note.
     const cards = p.getByRole("article");
     const ticked = cards.filter({ has: p.getByRole("checkbox", { checked: true }) });
     await expect(ticked).toHaveCount(2);
     const tone = await p.evaluate(() => {
       const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.background = "var(--ws-surface-300)";
+      probe.style.background = "var(--ws-brand-tint)";
       const colour = getComputedStyle(probe).backgroundColor;
       probe.remove();
       return colour;

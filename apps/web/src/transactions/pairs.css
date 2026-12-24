@@ -337,13 +337,24 @@
   min-width: var(--ws-touch-target);
   min-height: var(--ws-touch-target);
   margin-block: calc((var(--ws-space-5) - var(--ws-touch-target)) / 2);
-  margin-inline: calc((var(--ws-space-4) - var(--ws-touch-target)) / 2);
+  margin-inline: calc((var(--ws-checkbox-size, var(--ws-space-4)) - var(--ws-touch-target)) / 2);
   cursor: pointer;
 }
 
-/* A ticked card is marked as the selected row of CMP-26; its neutral badges, of the same tone, take the card's one. */
+/* The square of the row checkbox, at the size of «Вибрати всі» (CMP-63@ds: 20 px); its tick stays in the middle. */
+.pairs-pick .ws-row-check {
+  inline-size: var(--ws-checkbox-size, var(--ws-space-4));
+  block-size: var(--ws-checkbox-size, var(--ws-space-4));
+}
+
+.pairs-pick .ws-row-check::after {
+  translate: calc((var(--ws-checkbox-size, var(--ws-space-4)) - var(--ws-space-4)) / 2)
+    calc((var(--ws-checkbox-size, var(--ws-space-4)) - var(--ws-space-4)) / 2);
+}
+
+/* A ticked card takes the light blue of the selected row on the owner's canvas; its neutral badges stand out in white. */
 .pairs-card:has(.pairs-pick input:checked) {
-  background: var(--ws-surface-300);
+  background: var(--ws-brand-tint);
 }
 
 .pairs-card:has(.pairs-pick input:checked) .ws-badge-neutral {
