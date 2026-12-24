@@ -759,6 +759,19 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .max(ADD_CURRENCIES_MAX)
       .optional(),
   }),
+  /**
+   * IMP-05@main-flows: an empty amount of the file's rows is taken from the column `column` (one the preview offers), in
+   * `currency`; both null — the choice is taken back.
+   */
+  z.strictObject({
+    kind: z.literal("fill-amount"),
+    fileId,
+    column: z.number().int().min(1).max(1000).nullable(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3,10}$/)
+      .nullable(),
+  }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
   /**
@@ -806,13 +819,20 @@ function presentDecided(d: Decided): z.input<typeof decidedSchema> {
           value: decision.value,
           applyToFile: decision.applyToFile,
         }
-      : decision.kind === "file-account" && (decision.balances || decision.addCurrencies)
-        ? ({
-            ...decision,
-            ...(decision.balances ? { balances: decision.balances.map((b) => ({ ...b })) } : {}),
-            ...(decision.addCurrencies ? { addCurrencies: [...decision.addCurrencies] } : {}),
-          } as z.input<typeof decidedSchema>["decision"])
-        : (decision as z.input<typeof decidedSchema>["decision"]);
+      : decision.kind === "fill-amount"
+        ? {
+            kind: decision.kind,
+            fileId: decision.fileId,
+            column: decision.column,
+            currency: decision.currency,
+          }
+        : decision.kind === "file-account" && (decision.balances || decision.addCurrencies)
+          ? ({
+              ...decision,
+              ...(decision.balances ? { balances: decision.balances.map((b) => ({ ...b })) } : {}),
+              ...(decision.addCurrencies ? { addCurrencies: [...decision.addCurrencies] } : {}),
+            } as z.input<typeof decidedSchema>["decision"])
+          : (decision as z.input<typeof decidedSchema>["decision"]);
   return { decision: sent, decidedAt: d.decidedAt.toISOString() };
 }
 

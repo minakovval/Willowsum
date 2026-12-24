@@ -1,3 +1,5 @@
+import { rowFacts } from "./typed-fields.ts";
+import { underFill } from "./fill-amount.ts";
 import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
 import {
   cellText,
@@ -289,6 +291,8 @@ export function carryDecisions(
   before: FileReview,
   pairs: ReadonlyMap<number, number>,
   files: ReadonlyMap<string, FileReview>,
+  /** The rows of the new reading, for the choice of a column (`fill-amount`). */
+  events: readonly StatementEvent[] = [],
 ): { readonly carried: readonly Decided[]; readonly lost: readonly LostDecisions[] } {
   const fileId = before.batchFileId;
   const after = files.get(fileId);
@@ -304,11 +308,16 @@ export function carryDecisions(
       d.decision.kind === "account-currency" ? (inputOf(d, undefined, accounts) ?? []) : [],
     ),
   );
-  for (const d of decisions) {
+  // The choice of a column first: the directions it leaves unconfirmed are rows other decisions name.
+  const ordered = [...decisions].sort(
+    (a, b) => Number(b.decision.kind === "fill-amount") - Number(a.decision.kind === "fill-amount"),
+  );
+  for (const d of ordered) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
     // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
+    if (stored.kind === "fill-amount" && stored.column === null) continue;
     const row =
       stored.kind === "row" || stored.kind === "reading" || stored.kind === "row-fields"
         ? pairs.get(stored.row)
@@ -322,10 +331,15 @@ export function carryDecisions(
     try {
       if (input === null) throw new DecisionRefused("NOT_IN_CHECKS", 0);
       // A paired row is in the new reading.
-      const eventRows = input.kind === "row-fields" ? new Map([[fileId, new Set([input.row])]]) : undefined;
+      const eventRows =
+        input.kind === "row-fields"
+          ? new Map([[fileId, new Set([input.row])]])
+          : input.kind === "fill-amount"
+            ? new Map([[fileId, new Map(events.map((e) => [e.row, rowFacts(e)]))]])
+            : undefined;
       const decision = checkDecision(
         input,
-        files,
+        new Map([...files].map(([id, r]) => [id, underFill(r, carried)])),
         0,
         undefined,
         new Set(bound ? [fileId] : []),
@@ -458,7 +472,7 @@ export function reparseDiff(
 ): ReparseDiff & { readonly carried: readonly Decided[] } {
   const match = matchRows(before.events.map(identityOf), after.events.map(identityOf));
   const pairs = new Map(match.pairs.map((p) => [p.before, p.after]));
-  const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files);
+  const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files, after.events);
   const { sides: old, goesTo: went } = appliedSides(
     before,
     currenciesMade([...files.values(), before.review], before.decisions),

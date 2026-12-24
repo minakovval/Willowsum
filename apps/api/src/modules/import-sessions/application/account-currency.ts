@@ -13,6 +13,7 @@ import {
 } from "../../file-parsers/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
+import { fillChoice, withFilledAmount, withFilledSigns } from "./fill-amount.ts";
 import { typedRows, withTypedFields } from "./typed-fields.ts";
 
 /**
@@ -99,11 +100,8 @@ export function existingAccountOf(
   return review.checks.accounts ? null : (review.accountId?.toLowerCase() ?? null);
 }
 
-/**
- * The review as its rows are read under the choice for the file's own account: that currency, not the one «Створити
- * рахунок» recorded before it («у кількох валютах» — none).
- */
-export function reviewUnderChoice<R extends FileReview>(review: R, decisions: readonly Decided[]): R {
+/** The person's currency of the file's own account where it takes effect; null — none. */
+function currencyChoice(review: FileReview, decisions: readonly Decided[]) {
   const at = decisionAt(decisions);
   const choice = at.get(
     `account-currency:${targetOf(at, review.batchFileId, OWN_ACCOUNT).fileId}:${OWN_ACCOUNT}`,
@@ -111,8 +109,18 @@ export function reviewUnderChoice<R extends FileReview>(review: R, decisions: re
   return choice?.kind !== "account-currency" ||
     review.checks.accounts ||
     goesToExisting(at, review, OWN_ACCOUNT)
-    ? review
-    : { ...review, accountCurrency: choice.currency };
+    ? null
+    : choice;
+}
+
+/**
+ * The review as its rows are read under the batch's decisions: the currency chosen for the file's own account, not the
+ * one «Створити рахунок» recorded before it («у кількох валютах» — none), and the signs of the filled rows.
+ */
+export function reviewUnderChoice<R extends FileReview>(review: R, decisions: readonly Decided[]): R {
+  const under = withFilledSigns(review, decisions);
+  const choice = currencyChoice(review, decisions);
+  return choice ? { ...under, accountCurrency: choice.currency } : under;
 }
 
 /**
@@ -120,11 +128,11 @@ export function reviewUnderChoice<R extends FileReview>(review: R, decisions: re
  * chosen one, so no figure is offered or recorded in either.
  */
 export function balanceCurrency(review: FileReview, decisions: readonly Decided[]): string | null {
-  const under = reviewUnderChoice(review, decisions);
+  const choice = currencyChoice(review, decisions);
+  const chosen = choice?.currency ?? null;
   const { bounds, currency } = review.checks;
-  const read = bounds.currency ?? currency ?? under.accountCurrency;
-  const single = under !== review && under.accountCurrency !== null;
-  return single && read !== under.accountCurrency ? null : read;
+  const read = bounds.currency ?? currency ?? (choice ? chosen : review.accountCurrency);
+  return chosen !== null && read !== chosen ? null : read;
 }
 
 const without = (e: StatementEvent, ...keys: readonly string[]): StatementEvent =>
@@ -272,7 +280,10 @@ export function eventsInAccountCurrency(
   analysis: StatementAnalysis,
 ): readonly StatementEvent[] {
   const typed = typedRows(review.batchFileId, decisions);
-  const read = accountReading(events, review, decisions, analysis);
+  const choice = fillChoice(review.batchFileId, decisions);
+  const under = accountReading(events, review, decisions, analysis);
+  // A field typed by hand wins over the filled amount: the fill comes first.
+  const read = choice ? under.map((e) => withFilledAmount(e, choice)) : under;
   if (typed.size === 0) return read;
   // IMP-02 FR 5: the fee's basis is one for the whole file; the parse marks it only on the rows whose fee it read.
   const feesApart = events.some((e) => e.fee !== null && e.feeIncluded === false);

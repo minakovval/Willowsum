@@ -114,6 +114,19 @@ export interface EventLeg {
   readonly currency: string | null;
 }
 
+/** IMP-05@main-flows: what a column of no role holds on a row whose amount cell is empty. */
+export interface EventFiller {
+  /** The column, from 1, and its header as printed. */
+  readonly column: number;
+  readonly header: string;
+  /** Signed by the file's own rule for the amount; as printed where the file says no more. */
+  readonly amount: string;
+  /** The column's own print does not say the direction: the sign is for the person to confirm. */
+  readonly unsure?: true;
+  /** The codes a currency mark printed in the cell allows: a filled amount is never in another one. */
+  readonly printed?: readonly string[];
+}
+
 export interface StatementEvent {
   /** The row of the file, from 1. */
   readonly row: number;
@@ -202,6 +215,8 @@ export interface StatementEvent {
    */
   readonly currencyPrinted?: readonly string[];
   readonly flags: readonly EventFlag[];
+  /** IMP-05@main-flows: only on a row whose amount cells are empty, and only columns that read as a number there. */
+  readonly fillers?: readonly EventFiller[];
   /**
    * IMP-15@main-flows FR 1 (G2 part 2): the key (`a0`, `a1`…, `FileAccount.key`) of the account the row belongs to in a
    * file with several; absent — the file has one account, or the row is in none (an account column left empty).
@@ -357,6 +372,71 @@ export function readEvents(
     }
     return out;
   };
+  // A column the person fills an empty amount from: one of no role, the user's own analysis columns aside.
+  const userOwn = new Set(
+    (["category", "subcategory", "transfer-flag", "tags", "note"] as const).map((role) => userColumn(role)),
+  );
+  const spare = analysis.columns
+    .filter((c) => c.role.chosen.value === "ignore" && c.column > 0 && !userOwn.has(c.column))
+    .map((c) => ({ column: c.column, header: (c.header ?? "").slice(0, 80) }))
+    .sort((a, b) => a.column - b.column);
+  const signsOfColumn = new Map<number, boolean>();
+  /** The column prints money both ways itself: only then is its own sign a direction. */
+  const printsBothSigns = (column: number): boolean => {
+    let both = signsOfColumn.get(column);
+    if (both === undefined) {
+      const values = valued.flatMap(({ r }) => amountOf(r[column - 1] ?? "")?.value ?? []);
+      both =
+        values.some((v) => v.isNegative() && !v.isZero()) &&
+        values.some((v) => !v.isNegative() && !v.isZero());
+      signsOfColumn.set(column, both);
+    }
+    return both;
+  };
+  const fillersOf = (r: readonly string[], rowHints: CurrencyHints): EventFiller[] =>
+    // Eight at most: a parse's answer is bounded in characters (#627).
+    spare
+      .flatMap(({ column, header }) => {
+        // The day, month and year of the date are read, not spare.
+        if (parts?.includes(column)) return [];
+        const cell = r[column - 1] ?? "";
+        const read = amountOf(cell);
+        if (!read) return [];
+        // #2278: a number that may be a fraction or a thousand in an unproven file is not offered.
+        if (analysis.unprovenDecimal !== undefined && couldBeFraction(cell.trim(), analysis.unprovenDecimal))
+          return [];
+        const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
+        const out = outWords.has(word);
+        const said = sign === "indicator" && (out || inWords.has(word)) && !read.value.isNegative();
+        const value = said
+          ? out
+            ? read.value.negated()
+            : read.value
+          : sign === "invert"
+            ? read.value.negated()
+            : read.value;
+        const mark = amountMark(cell);
+        const seen = mark ? recognizeCurrency(mark, rowHints) : null;
+        return [
+          {
+            column,
+            header,
+            amount: text({ value, scale: read.scale }),
+            ...(said || (sign !== "indicator" && printsBothSigns(column)) ? {} : { unsure: true as const }),
+            ...(seen
+              ? {
+                  printed:
+                    seen.status === "code"
+                      ? [seen.code]
+                      : seen.status === "ambiguous"
+                        ? seen.candidates
+                        : [seen.mark.toUpperCase()],
+                }
+              : {}),
+          },
+        ];
+      })
+      .slice(0, 8);
   const descriptionColumns = analysis.columns
     .filter((c) => c.role.chosen.value === "description" && c.column > 0)
     .map((c) => c.column)
@@ -759,6 +839,13 @@ export function readEvents(
       };
     }
     if (!main) flags.add("amount-unreadable");
+    // Empty, not unreadable (#2287): every amount cell the engine read holds no sum.
+    const emptyAmount =
+      !main &&
+      (sign === "debit-credit"
+        ? holdsNoSum(at(r, "debit")) && holdsNoSum(at(r, "credit"))
+        : holdsNoSum(at(r, amountFromOperation ? "original-amount" : "amount")));
+    const fillers = emptyAmount ? fillersOf(r, rowHints) : [];
 
     // FR 11: a fiat amount with more decimals than its currency has.
     const precise = (a: Amount | null, code: string | null) => {
@@ -896,6 +983,7 @@ export function readEvents(
       ...(currencyPrinted ? { currencyPrinted } : {}),
       currencyMark,
       flags: [...flags].sort(),
+      ...(fillers.length > 0 ? { fillers } : {}),
     };
   });
   const derived = [...(currencies ?? [])].flatMap(([key, c]) =>

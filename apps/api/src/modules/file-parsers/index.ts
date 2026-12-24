@@ -133,6 +133,7 @@ export type {
   AccountMatch,
   CurrencyRecognition,
   EventFlag,
+  EventFiller,
   EventLeg,
   StatementEvent,
   StatementEvents,

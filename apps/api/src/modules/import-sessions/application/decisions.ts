@@ -1,3 +1,4 @@
+import { underFill } from "./fill-amount.ts";
 import { judgeFiles } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
@@ -452,12 +453,16 @@ export async function decide(
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);
   const at = deps.now();
-  const stored = inputs.some((d) => d.kind === "account-currency" || d.kind === "file-account")
+  const stored = inputs.some((d) => ["account-currency", "file-account", "row"].includes(d.kind))
     ? await tx.decisions(batchId)
     : [];
   const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
+  // A filled row whose direction is unconfirmed takes «прийняти» and «перевернути знак» as any other, and the chosen
+  // currency «+ додати ще валюту»; this request's choice counts before the stored one.
+  const filled = [...inputs.map((decision) => ({ decision })), ...stored];
+  const checked = new Map([...files].map(([id, r]) => [id, underFill(r, filled)]));
   const decided = inputs.map((d, i): Decided => {
-    const decision = checkDecision(d, files, i, tails, bound, several, eventRows);
+    const decision = checkDecision(d, checked, i, tails, bound, several, eventRows);
     if (decision.kind === "account-currency") {
       // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
       const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
