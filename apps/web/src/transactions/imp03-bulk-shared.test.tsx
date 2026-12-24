@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { I18nProvider, type Translate } from "@willowsum/i18n";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain } from "../auth/testing.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkRunDialog, SummaryBox } from "./BulkDialog.tsx";
-import type { BulkReport } from "./bulk.ts";
+import { issueReasonsText, type BulkReport } from "./bulk.ts";
 
 /** IMP-03@poc FR 33: the dialog and the report of a bulk action, shared with «Пари». Synthetic data only. */
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
@@ -105,5 +105,15 @@ describe("IMP-03@poc FR 33: the shared dialog of a bulk action", () => {
     const confirm = screen.getByRole("button", { name: "Це переказ" });
     fireEvent.click(confirm);
     expect(api.calls.filter((c) => c.path === "/v1/bulk-actions")).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 33: the reasons of a summary, where only three examples are known", () => {
+  it("ten skipped are not all given the reason of the three examples", () => {
+    const t = ((key: string) => key) as unknown as Translate;
+    const hidden = Array.from({ length: 3 }, () => "transaction.hidden");
+    const skipped = (invalid: number) => ({ unavailable: 0, unchanged: 0, conflict: 0, invalid });
+    expect(issueReasonsText(t, skipped(3), hidden)).toBe("bulk.issue.hidden");
+    expect(issueReasonsText(t, skipped(10), hidden)).toBe("bulk.reason.invalid");
   });
 });

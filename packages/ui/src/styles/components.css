@@ -5012,6 +5012,11 @@ button.ws-calendar-title:focus-visible,
   flex-wrap: wrap;
 }
 
+/* Wrapped lines keep off the edges; one line stays 52 px. */
+.ws-toolbar.ws-selection-bar:has(.ws-selection-sum ~ .ws-selection-sum) {
+  padding-block: var(--ws-space-1);
+}
+
 .ws-selection-sum-updating .ws-tabular {
   color: color-mix(in srgb, var(--ws-on-brand) 60%, var(--ws-brand));
 }

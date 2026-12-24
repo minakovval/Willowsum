@@ -173,6 +173,10 @@ describe("CMP-73@poc SelectionBar", () => {
     expect(plain(screen.getByRole("toolbar").textContent)).toContain(
       "Вибрано 2· Списання приблизно 300,00 €1 без курсу· Надходження 250,00 €· Сума —2 без курсу",
     );
+    // The reader hears that an operation is left out of the sum (FR 34), as the eye sees it.
+    expect(plain(screen.getByRole("status").textContent)).toBe(
+      "Вибрано 2 · Списання приблизно 300,00 €, 1 без курсу · Надходження 250,00 € · Сума —, 2 без курсу",
+    );
   });
 
   it("CMP-73@poc: a sum without a label and without an amount is not shown", () => {

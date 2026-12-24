@@ -449,7 +449,50 @@ describe("IMP-03@poc FR 34: the total of a part of «Пари»", () => {
       proposals: [{ pairKind: "exchange", inflowTransactionId: into.id }],
     });
     expect(picked.statusCode, picked.body).toBe(200);
-    expect(picked.json().directions).toMatchObject([{ direction: "all", count: 1 }]);
+    expect(picked.json().directions).toMatchObject([
+      { direction: "all", count: 1, amount: { currency: "EUR" }, approximate: false, withoutRateCount: 0 },
+    ]);
+    // The sent −1 000,00 UAH by the rate of its date (50 UAH for 1 EUR), once also when the card is named twice.
+    const sent = { pairKind: "exchange", inflowTransactionId: into.id };
+    const twice = await call(space, "POST", "/v1/pair-totals/selection", {
+      part: "proposals",
+      proposals: [sent, sent, { ...sent, pairKind: "transfer" }],
+    });
+    for (const res of [picked, twice]) {
+      expect(res.statusCode, res.body).toBe(200);
+      expect(Number(res.json().directions[0].amount.amount)).toBe(20);
+      expect(res.json().directions[0].count).toBe(1);
+    }
+    expect(await only(space, "proposals")).toMatchObject({ amount: 20, count: 1 });
+  });
+
+  it("IMP-03@poc FR 34: the chosen exchange counts the sent side, not the received one; another space and a scoped member get nothing", async () => {
+    await rates("2026-10-07");
+    const space = await newSpace();
+    const opened = await call(space, "POST", "/v1/accounts", {
+      kind: "current",
+      name: "Картка мультивалютна",
+      balance: { amount: "5000.00", currency: "UAH" },
+      balanceDate: "2026-01-01",
+      extraCurrencies: [{ amount: "0.00", currency: "EUR", date: "2026-01-01" }],
+    });
+    expect(opened.statusCode, opened.body).toBe(201);
+    const card = opened.json().id as string;
+    // Within 3 % of the reference rate: 1 000,00 UAH is 20,00 EUR, the bank gave 19,80.
+    await add(space, card, "-1000.00", "2026-10-07", "Олена Синтетична", { currency: "UAH" });
+    const into = await add(space, card, "19.80", "2026-10-07", "Олена Синтетична");
+    const body = { part: "proposals", proposals: [{ pairKind: "exchange", inflowTransactionId: into.id }] };
+    const own = await call(space, "POST", "/v1/pair-totals/selection", body);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(Number(own.json().directions[0].amount.amount)).toBe(20);
+    const other = await call(await newSpace(), "POST", "/v1/pair-totals/selection", body);
+    expect(other.statusCode, other.body).toBe(200);
+    expect(other.json().directions[0].count).toBe(0);
+    for (const role of ["editor", "viewer", "advisor"]) {
+      const scoped = await call(space, "POST", "/v1/pair-totals/selection", body, { role, scoped: true });
+      expect(scoped.statusCode, role).toBe(404);
+      expect(leakText(scoped.body)).not.toContain('"directions"');
+    }
   });
 
   it("IMP-03@poc FR 34: one-sided transfers past the 200 rows of the lists are in the total", async () => {
