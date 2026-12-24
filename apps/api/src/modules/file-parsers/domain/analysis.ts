@@ -13,7 +13,6 @@ import {
   isAmbiguousInteger,
   numberCell,
   numberFormatLabel,
-  holdsNoSum,
   isCompactDateColumn,
   readDate,
   readNumber,
@@ -1364,19 +1363,21 @@ const TITLE_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
 /** The side a header names and nothing else but words of a sum; null — neither. */
 function sideTitle(header: string): { side: "debit" | "credit"; word: string; sum: boolean } | null {
   const words = normalizeHeaderCell(header).split(" ");
-  const rest = words.filter((w) => !TITLE_SUM_WORDS.has(w) && !TITLE_FILLERS.has(w)).join(" ");
-  for (const side of ["debit", "credit"] as const) {
-    const word = TITLE_WORDS[side].find((p) => normalizeHeaderCell(p) === rest);
-    if (word) return { side, word, sum: words.some((w) => TITLE_SUM_WORDS.has(w)) };
-  }
+  const bare = words.filter((w) => !TITLE_SUM_WORDS.has(w));
+  // #2459: the whole name first — the «in» of «Money in» and «Paid in» is no filler.
+  for (const rest of [bare.join(" "), bare.filter((w) => !TITLE_FILLERS.has(w)).join(" ")])
+    for (const side of ["debit", "credit"] as const) {
+      const word = TITLE_WORDS[side].find((p) => normalizeHeaderCell(p) === rest);
+      if (word) return { side, word, sum: words.some((w) => TITLE_SUM_WORDS.has(w)) };
+    }
   return null;
 }
 
 /**
  * IMP-02@PoC FR 9 (#2283): «Debit Amount» beside «Credit Amount» («Expense amount» and «Income amount») are a debit and
  * a credit column: the word «amount» alone would make the first one the amount and read an outflow as money in or as a
- * zero. Only for exactly one column of each side, no plain «Amount» beside them and no dated row with a sum in
- * both.
+ * zero. Only for exactly one column of each side and no plain «Amount» beside them. A row with a sum in both is marked
+ * by itself (`readEvents`, #2432), and takes the pair from no other row.
  */
 function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): boolean {
   const titled = facts.flatMap((f, i) => {
@@ -1391,12 +1392,6 @@ function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): b
   const [first, second] = [facts[a.i]!, facts[b.i]!];
   if (first.kind.kind !== "number" && second.kind.kind !== "number") return false;
   if (facts.some((f) => f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null))
-    return false;
-  // A total row or a repeated header fills both sides and is no operation: only a dated row speaks against the pair.
-  const dates = facts.filter((f) => f.kind.kind === "date");
-  const operation = (row: number) =>
-    dates.length === 0 || dates.some((f) => dateCell(f.cells[row] ?? "") !== null);
-  if (first.cells.some((c, row) => !holdsNoSum(c) && !holdsNoSum(second.cells[row] ?? "") && operation(row)))
     return false;
   for (const scores of scored) drop(scores, ["amount", "debit", "credit"]);
   // The pair leaves the amount's role free: «Fee Amount» is still the fee and «BALANCE_AMOUNT» the balance.
@@ -1508,25 +1503,47 @@ function drop(scores: Scores, roles: readonly Role[]): void {
   for (const role of roles) if (!scores.get(role)?.word) scores.delete(role);
 }
 
+/** Sums of the row by another name than the amount's and the sides' («Amount Paid»; #2427). */
+const PAID_WORDS: ReadonlySet<string> = new Set(
+  "amount paid|paid amount|amount debited|debited amount|amount credited|credited amount".split("|"),
+);
+/** A header that names the row's own sum, a side of it included. */
+const namesRowSum = (header: string): boolean =>
+  onlyAmount(header) !== null || sideTitle(header) !== null || PAID_WORDS.has(normalizeHeaderCell(header));
+
+/** #2427: a sum that is not the operation's: a tax, a commission, a balance or what is still available. */
+const OTHER_SUM =
+  /(?:^| )(?:tax|vat|gst|tds|пдв|податок|податку|available|доступно|outstanding|limit|ліміт)(?: |$)/u;
+const namesOtherSum = (header: string): boolean =>
+  OTHER_SUM.test(normalizeHeaderCell(header)) ||
+  (["balance", "fee"] as const).some((r) => roleHeaderWord(header, r) !== null);
+
 /**
  * #2290: a column named as the amount whose cells did not read («฿ 450») leaves the rows unread — no numbers under
- * another name take its place, as the amount or as a balance. Not beside debit and credit columns.
+ * another name take its place, as the amount or as a balance. Not beside debit and credit columns. #2427: the same for
+ * an unread side or «Amount Paid» with no sum of the row that reads; a tax or an available balance is no amount then.
  */
 function noStandIn(facts: readonly ColumnFacts[], scored: readonly Scores[]): void {
-  const unread = facts.some(
-    (f) =>
-      !f.part &&
-      f.header !== null &&
-      onlyAmount(f.header) !== null &&
-      guards.unreadNumbers(f, (c) => numberCell(c) !== null),
-  );
+  const lost = (f: ColumnFacts, names: (header: string) => boolean): boolean =>
+    !f.part &&
+    f.kind.kind !== "date" &&
+    f.header !== null &&
+    names(f.header) &&
+    guards.unreadNumbers(f, (c) => numberCell(c) !== null);
+  const readSum = facts.some((f) => f.kind.kind === "number" && !!f.header && namesRowSum(f.header));
+  const unread = facts.some((f) => lost(f, namesRowSum));
+  // Beside a sum of the row that reads, only a number's column («UTR No») or another sum may not stand in for the unread.
+  const whole = !readSum || facts.some((f) => lost(f, (h) => onlyAmount(h) !== null));
   // Both sides: «Debit Card No» alone is no pair.
   const sides = (["debit", "credit"] as const).every((side) =>
     facts.some((f) => f.kind.kind === "number" && !!f.header && namesSide(f.header, side)),
   );
   if (!unread || sides) return;
   facts.forEach((f, i) => {
-    if (f.kind.kind !== "number" || namesSum(f.header) || guards.codeHeader(f.header) !== null) return;
+    if (f.kind.kind !== "number" || guards.codeHeader(f.header) !== null) return;
+    if (f.header !== null && !namesRowSum(f.header) && namesOtherSum(f.header))
+      for (const role of ["amount", "debit", "credit", "original-amount"] as const) scored[i]!.delete(role);
+    else if (namesSum(f.header) || (!whole && !guards.numberNamed(f.header))) return;
     drop(scored[i]!, ["amount", "debit", "credit", "balance", "fee", "exchange-rate", "original-amount"]);
   });
 }

@@ -245,11 +245,18 @@ describe("IMP-02@PoC FR 9: amount columns named by their side are a pair (#2283)
     expect(amounts(p)).toEqual(SIDED_SUMS);
   });
 
+  it("IMP-02@PoC FR 9: a row that fills both sides is marked and the other rows keep the pair (#2432)", () => {
+    const p = parse([
+      "Date,Description,Debit Amount,Credit Amount",
+      "2026-04-01,A,10.00,10.00",
+      "2026-04-02,B,5.00,",
+    ]);
+    expect(roles(p).slice(2)).toEqual(["debit", "credit"]);
+    expect(amounts(p)[1]).toBe("-5.00");
+    expect(flags(p)[0]).toContain("sign-unclear");
+  });
+
   it.each([
-    [
-      "a row fills both sides",
-      ["Date,Description,Debit Amount,Credit Amount", "2026-04-01,A,10.00,10.00", "2026-04-02,B,5.00,"],
-    ],
     ["one side alone", ["Date,Description,Debit Amount", "2026-04-01,A,10.00", "2026-04-02,B,5.00"]],
     [
       "«Amount» beside «Debit»/«Credit» marks",

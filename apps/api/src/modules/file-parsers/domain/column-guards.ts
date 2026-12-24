@@ -25,7 +25,8 @@ const CURRENCY_NAME =
 const OTHER_CONTENT: ReadonlySet<string> = new Set(
   (
     "cheque check chq чек чека number no num nr номер numero account acc рахунок рахунку card картки mcc operation " +
-    "операції операціі ref reference id branch terminal atm phone tel телефон філії відділення"
+    "операції операціі ref reference id branch terminal atm phone tel телефон філії відділення " +
+    "country країна країни страна страны"
   )
     .split(" ")
     .map((w) => normalizeHeaderCell(w)),

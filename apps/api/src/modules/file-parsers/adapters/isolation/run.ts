@@ -40,9 +40,13 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * pair (#2283). "14": a row read from the operation's amount is marked so, and its amount is asked about by that cell
  * (#2391). "15": the transfer mark of a history file is read past row 1000 and among many values (#2296). "16": a
  * currency the amount column's name writes in any form is checked against the row's (#2410), a history row's sum and
- * currency come from one side (#2408), «Debit»/«Credit» beside «Transaction Currency» keep the printed currency (#2435).
+ * currency come from one side (#2408), «Debit»/«Credit» beside «Transaction Currency» keep the printed currency (#2435). "17": an unread side,
+ * «Amount Paid» or «Amount» takes no identifier, tax or available balance in its place, and a «Country Code» is no
+ * currency (#2427); a row with money on both sides is marked and takes the pair from no other row (#2432); the
+ * operation column's decimal mark is proven by its own pairs (#2446); «Money out»/«Money in» beside «Transaction
+ * Currency» keep the printed currency (#2459).
  */
-export const PARSE_ENGINE_VERSION = "16";
+export const PARSE_ENGINE_VERSION = "17";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
