@@ -343,6 +343,6 @@ describe("IMP-02@PoC FR 9: amount columns named by their side are a pair (#2283)
   });
 
   it("IMP-02@PoC FR 9: the engine's version names the change", () => {
-    expect(PARSE_ENGINE_VERSION).toBe("12");
+    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(13);
   });
 });

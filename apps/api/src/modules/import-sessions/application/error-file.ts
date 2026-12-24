@@ -1,6 +1,8 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { errorFileCsv, type ErrorFileLocale, type ErrorReason, type ErrorRow } from "../domain/index.ts";
 import { fileRows, type ApplyBatchesTx } from "./apply.ts";
+import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
+import type { Decided } from "./review.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
 import { readiness, type FilePlan, type FileReview } from "./review.ts";
@@ -95,6 +97,7 @@ interface AppliedBatch {
   readonly reviews: Awaited<ReturnType<ApplyBatchesTx["reviews"]>>;
   readonly parses: Awaited<ReturnType<ApplyBatchesTx["parses"]>>;
   readonly plans: readonly FilePlan[];
+  readonly decisions: readonly Decided[];
 }
 
 /** The states of a batch on the step «Перевірка» (IMP-14@main-flows FR 2). */
@@ -111,8 +114,9 @@ async function appliedBatch(tx: ApplyBatchesTx, batchId: string): Promise<Applie
     throw new BatchStateErrorFor(batch.state);
   const reviews = await tx.reviews(batchId);
   const parses = await tx.parses(batchId, "all");
-  const plans = readiness(reviews, await tx.decisions(batchId)).files;
-  return { reviews, parses, plans };
+  const decisions = await tx.decisions(batchId);
+  const plans = readiness(reviews, decisions).files;
+  return { reviews, parses, plans, decisions };
 }
 
 async function errorRowsIn(
@@ -127,7 +131,11 @@ async function errorRowsIn(
   if (!plan) throw new BatchNotFoundError();
   const plain = await io.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  return errorRowsOf(sealed.events.events, plan, review);
+  return errorRowsOf(
+    eventsInAccountCurrency(sealed.events.events, review, loaded.decisions, sealed.analysis),
+    plan,
+    reviewUnderChoice(review, loaded.decisions),
+  );
 }
 
 async function errorRowsOfApplied(

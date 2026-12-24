@@ -1,3 +1,4 @@
+import { balanceCurrency } from "./account-currency.ts";
 import { joinFiles, judgeFiles, type JoinGroup, type JoinReason } from "./account-join.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
@@ -255,12 +256,17 @@ function joinRows(
     const files = ids.map((id) => byFile.get(id)!);
     const all = ids.map((id) => own.get(id)!).reduce(combine);
     const { status, reasons, gaps } = judgeFiles(files);
+    // FR 7: the row's currency is the one chosen on the head file, also before the other files are put into it.
+    const choice = at.get(`account-currency:${fileId}:${OWN_ACCOUNT}`);
+    const only = choice?.kind === "account-currency" ? choice.currency : null;
+    const suggested = all.suggestedBalance;
     return [
       {
         ...all,
         // The decision on the head file is the row's.
         balances: row.balances,
         balanceMissing: row.balanceMissing,
+        suggestedBalance: only !== null && suggested?.currency !== only ? null : suggested,
         previousAccountId: oneEarlier(ids.map((id) => own.get(id)!)),
         joined: { status, reasons, gaps },
         suggestedName: suggestedName(files),
@@ -307,7 +313,10 @@ export function accountRows(
         balances: decided?.balances ?? [],
         addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
         suggestedBalance:
-          f.checks.bounds.end && f.checks.bounds.closing !== null && f.checks.currency
+          f.checks.bounds.end &&
+          f.checks.bounds.closing !== null &&
+          f.checks.currency &&
+          balanceCurrency(f, decisions) !== null
             ? {
                 amount: f.checks.bounds.closing,
                 currency: f.checks.bounds.currency ?? f.checks.currency,

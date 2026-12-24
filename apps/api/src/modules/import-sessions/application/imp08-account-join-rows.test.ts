@@ -63,6 +63,26 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
     });
   });
 
+  it("IMP-08@main-flows FR 7, FR 21: a balance in another currency than the one chosen on the first file is not offered", () => {
+    const chosen = (currency: string | null) =>
+      stored({
+        kind: "account-currency",
+        fileId: id(1),
+        account: "own",
+        currency,
+        multiCurrency: currency === null,
+      });
+    const balance = (decisions: Decided[]) => {
+      const rows = accountRows([jan, feb], decisions, forms);
+      expect(rows).toHaveLength(1);
+      return rows[0]!.suggestedBalance;
+    };
+    expect(balance([chosen("UAH")])).toBeNull();
+    expect(balance([chosen("UAH"), create(1), into(2, 1)])).toBeNull();
+    expect(balance([chosen("EUR")])).toMatchObject({ amount: "180.00" });
+    expect(balance([chosen(null)])).toMatchObject({ amount: "180.00" });
+  });
+
   it("IMP-08@main-flows AC53: an offered group keeps separate rows, each with the offer and its reason", () => {
     const other = review(2, ["2026-02-01", "2026-02-28"], ["251.00", "180.00"]);
     const rows = accountRows([jan, other], [], forms);
