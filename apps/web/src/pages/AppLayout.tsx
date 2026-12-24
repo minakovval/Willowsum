@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { AppShell, Toast, type MenuItem, type NavSection } from "@willowsum/ui";
 import { useSignOut } from "../auth/signOut.ts";
-import { useProfile } from "../settings/api.ts";
+import { useProfileName } from "../settings/api.ts";
 import {
   BUDGET,
   childPath,
@@ -44,8 +44,7 @@ export function AppLayout({
   // ACC-08@PoC FR 2: the space's name in the profile; the placeholder until it is known.
   const spaceName = useSpaceName();
   // UX-09@ds FR 17: the user's name as the profile holds it; only the role until it is known.
-  const { load: profileLoad } = useProfile();
-  const userName = profileLoad.state === "ready" ? profileLoad.profile.name : null;
+  const userName = useProfileName();
   const [adding, setAdding] = useState(false);
   const [helping, setHelping] = useState(false);
   const { signOut, failed: signOutFailed, dismiss: dismissSignOut } = useSignOut();
