@@ -142,7 +142,7 @@ const refusalKey = (issue: string): MessageKey =>
   issue === CURRENCY_OF_ACCOUNT ? "importAccounts.cur.refused.account" : "importAccounts.cur.refused.other";
 
 /** The currencies a person can choose for an account: fiat money the product still takes. */
-const SUPPORTED = knownCurrencies()
+export const SUPPORTED = knownCurrencies()
   .filter((c) => c.kind === "fiat" && currencyAcceptedBefore(c.code) === null)
   .map((c) => c.code);
 

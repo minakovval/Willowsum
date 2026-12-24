@@ -1432,3 +1432,18 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* IMP-05@main-flows FR 7: the dialog of a row typed by hand. */
+.imp-type {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--ws-space-1) * 56)), 1fr));
+  align-items: start;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imp-type-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}

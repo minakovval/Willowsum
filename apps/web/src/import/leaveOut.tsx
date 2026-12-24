@@ -4,6 +4,7 @@ import { Button, Dialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import type { operations } from "@willowsum/api-contract";
 import { loadActiveAccounts } from "./api.ts";
+import type { TypedRow } from "./typedFields.ts";
 import { rowsText } from "./model.ts";
 import { decide } from "./reviewApi.ts";
 import { bounded } from "./useReviewStep.ts";
@@ -86,6 +87,7 @@ export function LeaveOutErrors({
   ref,
   inCards = false,
   onCounted,
+  onTyped,
   only,
 }: {
   batchId: string;
@@ -103,6 +105,8 @@ export function LeaveOutErrors({
   inCards?: boolean;
   /** How many skipped rows with an error each file has. */
   onCounted?: (leftOut: ReadonlyMap<string, number>) => void;
+  /** IMP-05@main-flows FR 7: the rows typed by hand of each file that has them. Keep it stable between renders. */
+  onTyped?: (typed: ReadonlyMap<string, readonly TypedRow[]>) => void;
   /** By file: the only rows that may be skipped, where the server's list holds more. Keep it stable between renders. */
   only?: ReadonlyMap<string, ReadonlySet<number>>;
 }) {
@@ -183,6 +187,11 @@ export function LeaveOutErrors({
     if (summary && summary !== "failed")
       onCounted?.(new Map(summary.files.map((f) => [f.fileId, f.leftOut.length])));
   }, [summary, onCounted]);
+
+  useEffect(() => {
+    if (summary && summary !== "failed")
+      onTyped?.(new Map(summary.files.flatMap((f) => (f.typed ? [[f.fileId, f.typed] as const] : []))));
+  }, [summary, onTyped]);
 
   const send = async ({ action, summary: s }: Asked) => {
     const decisions = s.files.flatMap((f) =>
