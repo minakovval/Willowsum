@@ -1608,3 +1608,105 @@ describe("ARC-04: with `pendingWork` the sweep of all spaces runs beside the pas
     expect(t.scouted).toEqual(["h1"]);
   });
 });
+
+describe("ARC-04: a started worker on an installation with no spaces waits pollMs between passes", () => {
+  const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
+  const pause = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
+  /** `read` holds the answer of one reading of the spaces list: it answers what the list was when the reading began. */
+  function setup(options: { wakeups: boolean; pendingWork: boolean; pollMs?: number }) {
+    const store = memoryStore("reports");
+    if (options.pendingWork)
+      store.pendingWork = async (h) => ({
+        events: false,
+        jobs: [...store.jobs.values()].some((j) => j.householdId === h && j.state === "queued"),
+      });
+    const spaces: string[] = [];
+    const households = { calls: 0, read: undefined as Promise<void> | undefined };
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [{ store, handlers: [defineJobHandler({ job: sum, run: async () => undefined })] }],
+      households: async () => {
+        households.calls++;
+        const listed = [...spaces];
+        await households.read;
+        return listed;
+      },
+      ...(options.wakeups ? { wakeups: { subscribe: (l) => ((wake = l), () => undefined) } } : {}),
+      sweepMs: 60_000,
+      pollMs: options.pollMs ?? 60_000,
+    });
+    const state = (id: string) => store.jobs.get(id)?.state;
+    return { store, spaces, households, worker, state, wake: (h: string | null) => wake?.(h) };
+  }
+
+  const kinds = [
+    { name: "with wake-ups and pendingWork", wakeups: true, pendingWork: true },
+    { name: "with wake-ups, without pendingWork", wakeups: true, pendingWork: false },
+    { name: "without wake-ups", wakeups: false, pendingWork: false },
+  ];
+
+  for (const kind of kinds)
+    it(`ARC-04@poc FR 2: an empty list is read once per pollMs, ${kind.name}`, async () => {
+      const t = setup(kind);
+      t.worker.start();
+      try {
+        await pause();
+        expect(t.households.calls).toBe(1);
+      } finally {
+        await t.worker.stop();
+      }
+    });
+
+  it("ARC-04@poc FR 2: a wake-up with an empty list gives one more reading, not one pass after another", async () => {
+    const t = setup({ wakeups: true, pendingWork: true });
+    t.worker.start();
+    try {
+      await pause();
+      t.wake("h1");
+      await pause();
+      t.wake(null);
+      await pause();
+      expect(t.households.calls).toBe(3);
+    } finally {
+      await t.worker.stop();
+    }
+  });
+
+  for (const kind of kinds)
+    it(`ARC-04@poc FR 2: the first space with no wake-up is found after pollMs, not after sweepMs, ${kind.name}`, async () => {
+      const t = setup({ ...kind, pollMs: 10 });
+      t.worker.start();
+      try {
+        await pause();
+        await t.store.enqueue("h1", job("first"));
+        t.spaces.push("h1");
+        await expect
+          .poll(() => t.state("h1/reports.sum/first"), { timeout: 1_000, interval: 10 })
+          .toBe("done");
+      } finally {
+        await t.worker.stop();
+      }
+    });
+
+  for (const woken of ["h1", null])
+    it(`ARC-04@poc FR 2: a ${woken === null ? "sweep request" : "wake-up"} that arrives while the empty list is being read is not lost`, async () => {
+      const t = setup({ wakeups: true, pendingWork: true });
+      let open!: () => void;
+      t.households.read = new Promise<void>((r) => (open = r));
+      t.worker.start();
+      try {
+        await pause();
+        await t.store.enqueue("h1", job("first"));
+        t.spaces.push("h1");
+        t.wake(woken);
+        t.households.read = undefined;
+        open();
+        await expect
+          .poll(() => t.state("h1/reports.sum/first"), { timeout: 1_000, interval: 10 })
+          .toBe("done");
+      } finally {
+        await t.worker.stop();
+      }
+    });
+});

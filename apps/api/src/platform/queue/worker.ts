@@ -175,6 +175,8 @@ export function createWorker(options: WorkerOptions): Worker {
   const wanted = new Set<string>();
   let sweepAll = true;
   let lastSweep = Number.NEGATIVE_INFINITY;
+  // How many wake-ups have come: a reading of the spaces list sees whether one arrived while it ran.
+  let wakeUps = 0;
   // The spaces that found no free slot in their last step, with the modules that waited: a job that ends wakes the
   // worker for them, and the next pass asks only those modules (#1743: a pass over every module of a space costs
   // dozens of round trips, and one such pass per freed slot kept a backlog at ~4 jobs a second on a CI runner).
@@ -188,6 +190,7 @@ export function createWorker(options: WorkerOptions): Worker {
   // The sweep that runs beside the passes now (never two).
   let scouting: Promise<void> | undefined;
   const unsubscribe = options.wakeups?.subscribe((householdId) => {
+    wakeUps += 1;
     if (householdId === null) sweepAll = true;
     else wanted.add(householdId);
     wakeNow?.();
@@ -389,9 +392,18 @@ export function createWorker(options: WorkerOptions): Worker {
 
   async function pass(): Promise<number> {
     if (stopped || byModule.size === 0) return 0;
+    const heard = wakeUps;
     let households = [...(await options.households())];
     if (households.length === 0) {
       slotWanted.clear();
+      // No space, so nothing to go on with: what was asked for is dropped, or the loop would read the list without a
+      // pause, and the first pass that finds a space sweeps. A wake-up that came during the reading is kept: the list
+      // may be older than it, so the loop reads it again at once.
+      if (wakeUps === heard) {
+        wanted.clear();
+        sweepAll = false;
+        lastSweep = Number.NEGATIVE_INFINITY;
+      }
       return 0;
     }
     // A light pass serves only the spaces with something to do; a sweep looks at them all (and sees what no wake-up
