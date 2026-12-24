@@ -51,6 +51,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener("focus", again);
       document.removeEventListener("visibilitychange", again);
+      // An answer still on its way is dropped above; a remount reads again.
+      pending.current = null;
     };
   }, [refresh]);
 
