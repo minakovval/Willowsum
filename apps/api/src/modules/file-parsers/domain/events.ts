@@ -25,6 +25,7 @@ import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
   couldBeFraction,
+  holdsNoSum,
   dateCell,
   isCalendarAmbiguous,
   numberCell,
@@ -625,12 +626,16 @@ export function readEvents(
     let currency: string | null = null;
     let currencyMark: StatementEvent["currencyMark"] = null;
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
+    // The side the money moved on: the zero of the other one («0.00» beside «$50.00») prints no mark and is not asked.
+    const sideOf = (role: "debit" | "credit") =>
+      amountOf(at(r, role), analysis.amountDecimal) || amountOf(at(r, role));
+    const debitSide = sign === "debit-credit" ? sideOf("debit") : null;
     const used =
-      sign === "debit-credit"
-        ? amountOf(at(r, "debit"), analysis.amountDecimal) || amountOf(at(r, "debit"))
+      sign !== "debit-credit"
+        ? "amount"
+        : debitSide && (!debitSide.value.isZero() || (sideOf("credit")?.value.isZero() ?? true))
           ? "debit"
-          : "credit"
-        : "amount";
+          : "credit";
     const mark = amountMark(at(r, used));
     // With a card amount beside the operation's, the row is in its account's currency — unless it prints its own: with
     // the card amount («-5.00 EUR»), or in a card currency column filled on most rows.
@@ -720,8 +725,10 @@ export function readEvents(
       const debit = movedOf(at(r, "debit"), currency);
       const credit = movedOf(at(r, "credit"), currency);
       if (debit?.value.isNegative() || credit?.value.isNegative()) flags.add("sign-unclear");
+      // #2287: a side that holds a sum and did not read is never counted as zero.
+      const lost = (!debit && !holdsNoSum(at(r, "debit"))) || (!credit && !holdsNoSum(at(r, "credit")));
       main =
-        debit || credit
+        !lost && (debit || credit)
           ? {
               value: (credit?.value ?? new Decimal("0"))
                 .abs()
