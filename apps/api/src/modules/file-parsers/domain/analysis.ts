@@ -1409,11 +1409,14 @@ function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): b
   return true;
 }
 
-/** The debit and the credit columns are both titled by their side and nothing more («Debit», «Transaction Credit»). */
+/**
+ * The debit and the credit columns are both titled by their side and nothing more («Debit», «Transaction Credit»); a side
+ * that names its currency («Debit (UAH)») is in that one, not in «Transaction Currency».
+ */
 const sideTitled = (facts: readonly ColumnFacts[], taken: ReadonlyMap<Role, number>): boolean =>
   (["debit", "credit"] as const).every((side) => {
     const header = facts[taken.get(side) ?? -1]?.header;
-    return !!header && sideTitle(header)?.side === side;
+    return !!header && sideTitle(header)?.side === side && debited.sumCurrencies(header) === null;
   });
 
 /** «Transaction Debit», «Transaction Debit Amount»: a side of the operation, never the one debited from the account. */

@@ -574,8 +574,11 @@ export function readEvents(
       (signs.some((s) => s.card?.value.isNegative()) && !signs.some((s) => s.operation?.value.isNegative())));
 
   // Read once: the header is the same for every row.
-  const nameOf = (role: "amount" | "debit" | "credit") =>
-    sumCurrencies((headerCells[column(role) - 1] ?? "").trim());
+  // A name with signs of different currencies («Amount ($/€)») settles on none: it contradicts no row.
+  const nameOf = (role: "amount" | "debit" | "credit") => {
+    const codes = sumCurrencies((headerCells[column(role) - 1] ?? "").trim());
+    return codes?.length ? codes : null;
+  };
   const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
 
   const events = data.map(({ r, i }): StatementEvent => {
@@ -678,6 +681,8 @@ export function readEvents(
     const contradicts =
       !options.fixedCurrency &&
       !options.history &&
+      // A sum of the operation's column is not one of the column whose name was read.
+      !fromOperation &&
       currencyColumn > 0 &&
       namedByHeader !== null &&
       (mark === null || recognizeCurrency(mark, rowHints) === null) &&

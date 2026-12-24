@@ -100,6 +100,30 @@ const FEE_WORDS: ReadonlySet<string> = new Set(
 );
 const HEADER_SYMBOLS = /[$€£¥₴₹]|(?<!\p{L})(?:zł|грн|kr)(?!\p{L})/giu;
 
+/** A dollar sign with its country's letters is one currency («R$», «NT$»), as `CAD$` is. */
+const LETTERED_DOLLARS: Readonly<Record<string, string>> = {
+  US: "USD",
+  R: "BRL",
+  NT: "TWD",
+  HK: "HKD",
+  C: "CAD",
+  CA: "CAD",
+  A: "AUD",
+  AU: "AUD",
+  NZ: "NZD",
+  S: "SGD",
+  SG: "SGD",
+  MX: "MXN",
+};
+/**
+ * More currencies that print a sign than the dictionary offers for a cell: a name with the sign does not contradict
+ * them («Amount ($)» of pesos).
+ */
+const ALSO_PRINTED: Readonly<Record<string, readonly string[]>> = {
+  $: ["ARS", "CLP", "COP", "UYU", "DOP", "TWD", "BRL"],
+  "£": ["EGP", "LBP", "GIP", "FKP", "SHP"],
+};
+
 /** Codes that are English words too: a currency only in brackets or after a comma («Amount ALL» names none). */
 const WORD_CODES = "ALL|TOP";
 const isWordOnly = (header: string, found: string): boolean =>
@@ -120,11 +144,12 @@ const HEADER_NAMES: readonly (readonly [RegExp, readonly string[]])[] = [
 function codeAmongSumWords(header: string): string | null {
   const words = header.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const codes = words.filter((w) => /^[A-Z]{3}$/.test(w) && code(w) !== null);
-  const rest = words.filter((w) => !codes.includes(w)).map((w) => normalizeHeaderCell(w));
+  if (codes.length !== 1) return null;
+  const rest = words.filter((w) => w !== codes[0]).map((w) => normalizeHeaderCell(w));
   const sum =
     rest.some((w) => has(PAID_WORDS, w)) &&
     rest.every((w) => has(PAID_WORDS, w) || has(PAID_QUALIFIERS, w) || w.startsWith("equiv"));
-  return codes.length === 1 && sum ? code(codes[0]!) : null;
+  return sum ? code(codes[0]!) : null;
 }
 
 /**
@@ -133,12 +158,18 @@ function codeAmongSumWords(header: string): string | null {
  * dollar; «Сума в гривнях»). Null — it says nothing.
  */
 export function sumCurrencies(header: string): readonly string[] | null {
-  const plain = header.replace(/([A-Z]{3})\$/g, "$1").replace(/_/g, " ");
+  const plain = header
+    .replace(/([A-Z]{3})\$/g, "$1")
+    .replace(/(?<!\p{L})([A-Z]{1,2})\$/gu, (sign, letters: string) =>
+      Object.hasOwn(LETTERED_DOLLARS, letters) ? ` ${LETTERED_DOLLARS[letters]!} ` : sign,
+    )
+    .replace(/_/g, " ");
   const written = namedCurrency(plain) ?? codeAmongSumWords(plain);
   if (written !== null && !isWordOnly(plain, written)) return [written];
   const marks: (readonly string[])[] = (header.match(HEADER_SYMBOLS) ?? []).flatMap((m) => {
     const seen = recognizeCurrency(m);
-    return seen?.status === "code" ? [[seen.code]] : seen?.status === "ambiguous" ? [seen.candidates] : [];
+    const codes = seen?.status === "code" ? [seen.code] : seen?.status === "ambiguous" ? seen.candidates : [];
+    return codes.length > 0 ? [[...codes, ...(ALSO_PRINTED[m] ?? [])]] : [];
   });
   for (const [name, codes] of HEADER_NAMES) if (name.test(plain)) marks.push(codes);
   return marks[0]?.filter((c) => marks.every((codes) => codes.includes(c))) ?? null;

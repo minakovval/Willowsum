@@ -210,7 +210,8 @@ export function parseHistory(
   ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
   // The charge is the engine's choice where the sum and the currency read would be of two sides (owner, 2026-12-22);
   // a purchase read beside its own currency stays.
-  const oneSide = historyCode !== undefined && historyCode === purchaseCode;
+  const readCode = userRole(given, "currency") ?? historyCode;
+  const oneSide = readCode !== undefined && readCode === purchaseCode;
   if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !oneSide)
     amounts.sort((a, b) => Number(b.column === chargeColumn) - Number(a.column === chargeColumn));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
