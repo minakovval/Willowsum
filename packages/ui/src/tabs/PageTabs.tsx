@@ -78,7 +78,8 @@ export function PageTabs({
               tabIndex={isSelected ? 0 : -1}
               onKeyDown={(e) => onKeyDown(e, index)}
             >
-              <span className="ws-page-tab__label">{tab.label}</span>
+              {/* The span lifts the label over the disabled ground; other tabs keep their text in the link itself. */}
+              {tab.disabled ? <span className="ws-page-tab__label">{tab.label}</span> : tab.label}
             </a>
           );
         })}
