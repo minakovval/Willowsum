@@ -79,7 +79,7 @@ describe("IMP-05@PoC FR 7: the charge stays the row's sum beside a purchase (#24
   });
 
   it("IMP-05@PoC FR 7: the reading's version is raised, so a stored file is read again", () => {
-    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(19);
+    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(20);
   });
 });
 
