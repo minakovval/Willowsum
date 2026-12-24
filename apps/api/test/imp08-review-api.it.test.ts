@@ -636,4 +636,62 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     expect((await call(other, "GET", errorsUrl(b.batchId))).statusCode).toBe(404);
     expect((await call(space, "GET", errorsUrl(b.batchId), undefined, true)).statusCode).toBe(404);
   });
+
+  /** What the summary lists is what the apply refuses, and leaving exactly that out lets it through. */
+  const clears = async (space: Space, b: { batchId: string; fileId: string }, expected: number[]) => {
+    const summary = (await call(space, "GET", errorsUrl(b.batchId))).json();
+    expect(summary.files[0].rows).toEqual(expected);
+    expect(summary.rowCount).toBe(expected.length);
+    const refused = await call(space, "POST", `/v1/import/batches/${b.batchId}/apply`, {});
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json().refusedRows).toBe(expected.length);
+    const out = await decide(
+      space,
+      b.batchId,
+      expected.map((row) => ({ kind: "row", fileId: b.fileId, row, action: "exclude" })),
+    );
+    expect(out.statusCode, out.body).toBe(200);
+    const applied = await call(space, "POST", `/v1/import/batches/${b.batchId}/apply`, {});
+    expect(applied.statusCode, applied.body).toBe(200);
+  };
+
+  it("IMP-01@poc FR 11: a row that cannot be written is listed also while its sign waits for a review", async () => {
+    const space = await newSpace();
+    const lines = [
+      "Дата;Сума;Опис",
+      "01.04.2026;10.00;Кава",
+      "02.04.2026;11.5555;Сир",
+      ";12.00;Хліб",
+      "04.04.2026;;Чай",
+      "05.04.2026;13.00;Сік",
+    ];
+    await clears(space, await parsed(space, text(lines), space.eur), [3, 4, 5]);
+  });
+
+  it("IMP-01@poc FR 11: a row that cannot be written is listed also while its amount waits for a reading", async () => {
+    const space = await newSpace();
+    const lines = ["Дата;Сума;Опис", "15.03.2026;-1.234;А", ";-2.500;Б", "17.03.2026;-3.750;В"];
+    await clears(space, await parsed(space, text(lines), space.kwd), [3]);
+  });
+
+  it("IMP-01@poc FR 11: left-out rows of an account with no decision yet stay listed, so they can be brought back", async () => {
+    const space = await newSpace();
+    const lines = [
+      "Дата;Сума;Валюта;Рахунок;Опис",
+      "01.04.2026;-10.00;EUR;Картка;А",
+      "02.04.2026;;EUR;Картка;Б",
+      "03.04.2026;-5.00;EUR;Готівка;В",
+      ";-6.00;EUR;Готівка;Г",
+    ];
+    const b = await parsed(space, text(lines), space.eur);
+    const list = async () => (await call(space, "GET", errorsUrl(b.batchId))).json();
+    expect(await list()).toMatchObject({ files: [{ rows: [3, 5], leftOut: [] }] });
+    const out = await decide(
+      space,
+      b.batchId,
+      [3, 5].map((row) => ({ kind: "row", fileId: b.fileId, row, action: "exclude" })),
+    );
+    expect(out.statusCode, out.body).toBe(200);
+    expect(await list()).toMatchObject({ rowCount: 0, files: [{ rows: [], leftOut: [3, 5] }] });
+  });
 });
