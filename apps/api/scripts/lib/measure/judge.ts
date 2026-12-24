@@ -50,12 +50,22 @@ function errorsOf(t: TruthOperation, r: ReadOperation): Property[] {
 const textWrong = (t: TruthOperation, r: ReadOperation): boolean =>
   t.description !== undefined && !squash(r.description).includes(squash(t.description));
 
-/** Rows may be one operation when a key field agrees, or when the engine read no value to disagree with. */
-const pairable = (t: TruthOperation, r: ReadOperation): boolean =>
-  r.date === null ||
-  r.amount === null ||
-  r.date === t.date ||
-  (t.amount !== null && same(unsigned(r.amount), unsigned(t.amount)));
+/** A key field of the row agrees with the operation. */
+const agrees = (t: TruthOperation, r: ReadOperation): boolean =>
+  (r.date !== null && r.date === t.date) ||
+  (r.amount !== null && t.amount !== null && same(unsigned(r.amount), unsigned(t.amount)));
+
+/** The engine reads this file's text: some operation has both a key field and its description right. */
+const textReads = (rows: readonly TruthOperation[], ops: readonly ReadOperation[]): boolean =>
+  rows.some((t) => t.description !== undefined && ops.some((r) => agrees(t, r) && !textWrong(t, r)));
+
+/**
+ * Rows may be one operation when a key field agrees. A row that agrees in none but was not read in full is known by its
+ * text: else an unread note of the file («balance») would stand for an operation the engine lost. Where the engine reads
+ * the whole file's text wrong, the text tells nothing, and any row not read in full may be the operation.
+ */
+const pairable = (t: TruthOperation, r: ReadOperation, byText: boolean): boolean =>
+  agrees(t, r) || ((r.date === null || r.amount === null) && !(byText && textWrong(t, r)));
 
 /** The cheapest assignment of rows to columns of a square matrix (Hungarian method): the column of each row. */
 function assign(cost: readonly (readonly number[])[]): number[] {
@@ -124,13 +134,14 @@ export function judge(truth: Truth, reading: Reading): Judgement {
 
   // The pairing is by content only; among equally good ones the one with the most silent errors is taken, so an
   // ambiguity never hides an error.
+  const byText = textReads(rows, ops);
   const size = rows.length + ops.length;
   const cost = Array.from({ length: size }, (_, i) =>
     Array.from({ length: size }, (_, j) => {
       const t = rows[i];
       const r = ops[j];
       if (t && r) {
-        if (!pairable(t, r)) return NEVER;
+        if (!pairable(t, r, byText)) return NEVER;
         const errors = errorsOf(t, r);
         return errors.length * WRONG + (textWrong(t, r) ? TEXT : 0) - uncovered(errors, r).length;
       }

@@ -81,7 +81,11 @@ function conditionProblems(conditions: unknown, rows: unknown, names: ReadonlySe
   )
     out.push("conditions.account is neither null nor an account kind");
   // The value is not printed: it may name a file of the control group.
-  if (previousStatement !== undefined && previousStatement !== null && !names.has(String(previousStatement)))
+  if (
+    previousStatement !== undefined &&
+    previousStatement !== null &&
+    !(filled(previousStatement) && names.has(previousStatement))
+  )
     out.push("conditions.previousStatement names no file of the set");
   if (memory !== undefined && memory !== null && !object(memory))
     out.push("conditions.memory is neither null nor an object");
@@ -98,6 +102,7 @@ export function markProblems(truth: unknown, names: ReadonlySet<string>): string
   if (!object(truth)) return ["the truth is not an object"];
   const { group, origin } = truth;
   const out = [...originProblems(origin), ...conditionProblems(truth.conditions, truth.rows, names)];
+  if (!Array.isArray(truth.rows)) out.push("missing rows");
   if (!(GROUPS as readonly unknown[]).includes(group)) out.push("missing group");
   else if (object(origin) && REAL_GROUPS.has(String(group)) !== (origin.kind === "open-source"))
     out.push("group and origin.kind disagree: real groups are the open-source files");
@@ -120,27 +125,41 @@ export function checkCorpus(dir: string): CorpusCheck {
     ...names,
     ...all.filter((f) => f.endsWith(SUFFIX)).map((f) => f.slice(0, -SUFFIX.length)),
   ]);
-  const named: string[] = [];
+  const red: { name: string; group: unknown; problems: string[] }[] = [];
   const files: CorpusFile[] = [];
-  let unnamed = 0;
   for (const name of [...stems].sort()) {
     let truth: unknown;
     let problems: string[];
-    if (!names.has(name)) problems = ["the statement file is missing"];
-    else if (!all.includes(`${name}${SUFFIX}`)) problems = [`missing ${SUFFIX}`];
+    if (!all.includes(`${name}${SUFFIX}`)) problems = [`missing ${SUFFIX}`];
     else {
       try {
         truth = JSON.parse(readFileSync(join(dir, `${name}${SUFFIX}`), "utf8"));
-        problems = markProblems(truth, names);
+        problems = names.has(name) ? markProblems(truth, names) : ["the statement file is missing"];
       } catch {
         problems = [`${SUFFIX} does not read as JSON`];
       }
     }
     if (problems.length === 0) files.push({ ...(truth as CorpusFile), file: name });
-    else if (object(truth) && truth.group === "new-held-out") unnamed++;
-    else named.push(...problems.map((p) => `${name}: ${p}`));
+    else red.push({ name, group: object(truth) ? truth.group : undefined, problems });
   }
-  return { named, unnamed, files };
+  const control = new Set(files.filter((f) => f.group === "new-held-out").map((f) => f.file));
+  for (const { name, group } of red) if (group === "new-held-out") control.add(name);
+  // A control file given to a file of another group would reach that file's named result or error.
+  for (const f of files)
+    if (!control.has(f.file) && control.has(f.conditions.previousStatement ?? ""))
+      red.push({
+        name: f.file,
+        group: f.group,
+        problems: ["conditions.previousStatement is of another group"],
+      });
+  // Beside a control group, a file whose group is not known may be one of it.
+  const mayName = (group: unknown): boolean =>
+    group !== "new-held-out" && (control.size === 0 || (GROUPS as readonly unknown[]).includes(group));
+  return {
+    named: red.filter((r) => mayName(r.group)).flatMap((r) => r.problems.map((p) => `${r.name}: ${p}`)),
+    unnamed: red.filter((r) => !mayName(r.group)).length,
+    files,
+  };
 }
 
 /** The lines of a red check; empty when every file is marked. */

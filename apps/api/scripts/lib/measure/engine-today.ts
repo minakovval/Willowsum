@@ -26,12 +26,14 @@ export const MARK_COVERS: Readonly<Record<string, readonly Property[]>> = {
   "row:sign-unclear": ["sign"],
   "row:sign-unconfirmed": ["sign"],
   "row:amount-unreadable": ["amount", "sign"],
+  // The debited amount includes the fee, so an unread or undecided fee leaves the amount of the row open.
   "row:fee-unreadable": ["amount"],
   "row:fee-basis-unknown": ["amount"],
   "row:date-unreadable": ["date"],
   "row:date-empty": ["date"],
   "row:year-implausible": ["date"],
-  "row:calendar-converted": ["date"],
+  // The import shows this flag to nobody: a wrong conversion stays silent.
+  "row:calendar-converted": [],
   "row:calendar-hijri": ["date"],
   "row:calendar-ambiguous": ["date"],
   "row:not-cash-movement": ["extra"],
@@ -42,7 +44,8 @@ export const MARK_COVERS: Readonly<Record<string, readonly Property[]>> = {
   "issue:no-amount": ["amount", "sign", "extra"],
   "issue:no-date-amount": ["date", "amount", "sign", "extra"],
   "issue:unreadable": ["amount", "extra"],
-  "issue:currency": ["currency", "extra"],
+  // Only the currency: the measure withholds the account's, the product lends it and writes the row.
+  "issue:currency": ["currency"],
   "issue:fee": ["amount", "extra"],
   "issue:too-precise": ["amount", "extra"],
   "file:date-order": ["date"],

@@ -74,6 +74,7 @@ describe("the marks of the corpus", () => {
       markProblems({ ...real, origin: { ...source, check: { ...checked, result: "has names" } } }, names),
     ).toEqual([`origin.check.result is not ${NO_REAL_PEOPLE}`]);
     expect(markProblems({ ...real, group: "working" }, names)).toHaveLength(1);
+    expect(markProblems({ ...real, rows: undefined }, names)).toEqual(["missing rows"]);
   });
 
   it("ENG-12@engine AC7: a new open-source file without a licence in its mark is red and named", () => {
@@ -138,6 +139,27 @@ describe("the control group is never named", () => {
     expect(String(error) + String((error as Error).cause)).not.toContain("secret-bank");
   });
 
+  it("ENG-12@engine AC5: a control file with a lost statement or an unreadable truth is counted, not named", () => {
+    const dir = folder({
+      "good.csv": secret,
+      "secret-bank.csv": secret,
+      "secret-b.csv": null,
+      "secret-c.csv": {},
+    });
+    rmSync(join(dir, "secret-bank.csv"));
+    writeFileSync(join(dir, "secret-b.csv.expected.json"), "{");
+    expect(checkLines(checkCorpus(dir))).toEqual(["new-held-out: 3 file(s) with incomplete marks"]);
+  });
+
+  it("ENG-12@engine AC5: a control file is no previous statement of a file of another group", () => {
+    const { conditions } = marks();
+    const open = marks({ conditions: { ...conditions, previousStatement: "secret-bank.csv" } });
+    const dir = folder({ "secret-bank.csv": secret, "open.csv": open });
+    expect(checkLines(checkCorpus(dir))).toEqual([
+      "open.csv: conditions.previousStatement is of another group",
+    ]);
+  });
+
   it("ENG-12@engine FR 2: files are listed for the working group and «from-imports», totals for the others", async () => {
     const open = { kind: "open-source", url: "https://example.org/r", licence: "CC0-1.0" };
     const check = { date: "2026-03-01", by: "reviewer", result: NO_REAL_PEOPLE };
@@ -166,9 +188,31 @@ describe("the strict judge", () => {
     expect(judge(truth(row), reading([wrong], coversOf(["file:date-order"]))).silent).toEqual(["amount"]);
   });
 
+  it("ENG-12@engine FR 13: an unread note of the file never stands for a lost operation", () => {
+    const lost = { ...row, date: "2026-03-02", amount: "-20.00", description: "Rent" };
+    const covers = coversOf(["issue:no-date-amount"]);
+    const note = op({ date: null, amount: null, description: "Closing balance", covers });
+    expect(judge(truth(row, lost), reading([op(), note])).silent).toEqual(["missing"]);
+    expect(judge(truth(row, lost), reading([op(), { ...note, description: "Rent" }])).silent).toEqual([]);
+  });
+
+  it("ENG-12@engine FR 13: a row not read, with its text broken as in the whole file, is not a lost operation", () => {
+    const next = { ...row, date: "2026-03-02", amount: "-20.00", description: "Rent" };
+    const covers = coversOf(["issue:no-date-amount"]);
+    const unread = op({ date: null, amount: null, description: "\u00d0\u00b5", covers });
+    const result = judge(truth(row, next), reading([op({ description: "\u00d0\u00a1" }), unread]));
+    expect(result.silent).not.toContain("missing");
+    expect(result.silent).not.toContain("extra");
+  });
+
+  it("ENG-12@engine FR 13: an open currency does not clear an invented operation", () => {
+    const open = op({ currency: null, covers: coversOf(["row:currency-missing", "issue:currency"]) });
+    expect(judge(truth(row), reading([open, open])).silent).toEqual(["extra"]);
+  });
+
   it("ENG-12@engine FR 13: each wrong, lost or invented property is silent without its own mark", () => {
     const wrong = op({ date: "2026-03-02", amount: "99.00", currency: "USD" });
-    expect(judge(truth(row), reading([wrong])).silent.sort()).toEqual(["extra", "missing"]);
+    expect(judge(truth(row), reading([wrong])).silent.toSorted()).toEqual(["extra", "missing"]);
     expect(judge(truth(row), reading([op({ amount: "10" })])).silent).toEqual(["sign"]);
     expect(judge(truth(row), reading([op({ currency: "USD" })])).silent).toEqual(["currency"]);
     expect(judge(truth(row), reading([op({ date: "2026-03-02" })])).silent).toEqual(["date"]);
@@ -213,6 +257,17 @@ describe("the strict judge", () => {
       ],
     };
     expect(judge(named, reading(two)).silent).toEqual([]);
+    const other = { ...row, date: "2026-03-04" };
+    const swapped = {
+      accounts: 2,
+      rows: [
+        { ...row, account: "x" },
+        { ...row, account: "x" },
+        { ...other, account: "y" },
+      ],
+    };
+    const crossed = [op({ account: "a0" }), op({ account: "a1" }), op({ account: "a1", date: other.date })];
+    expect(judge(swapped, reading(crossed)).silent).toContain("account");
   });
 
   it("ENG-12@engine FR 13: a mark the table does not know covers nothing", () => {
