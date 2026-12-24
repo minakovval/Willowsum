@@ -1,3 +1,4 @@
+import { judgeFiles } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
   accountDisplayName,
@@ -506,6 +507,33 @@ export async function dropIntoFile(
       if ((d.fileId === fileId || d.fileId === null) && intoFileOf(d.decision) === undefined)
         await tx.upsertDecision(batchId, d);
   }
+}
+
+/**
+ * IMP-08@main-flows FR 21: a file is about to leave the batch. The files put into it have nowhere to go and are asked
+ * again; so are the files of a proven row whose balances no longer meet without it. Files joined from an offer stay.
+ */
+export async function releaseJoined(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "reviews" | "upsertDecision">,
+  batchId: string,
+  leaving: string,
+): Promise<void> {
+  const decisions = await tx.decisions(batchId);
+  const put = (into: string) =>
+    decisions.flatMap((d) => (d.fileId !== null && intoFileOf(d.decision) === into ? [d.fileId] : []));
+  const head = decisions
+    .map((d) => (d.fileId === leaving ? intoFileOf(d.decision) : undefined))
+    .find((x) => x);
+  if (head === undefined) return dropIntoFile(tx, batchId, put(leaving));
+  const group = new Set([head, ...put(head)]);
+  const files = (await tx.reviews(batchId)).filter((r) => group.has(r.batchFileId));
+  const rest = files.filter((r) => r.batchFileId !== leaving);
+  if (judgeFiles(files).status !== "proven" || judgeFiles(rest).status === "proven") return;
+  await dropIntoFile(
+    tx,
+    batchId,
+    put(head).filter((id) => id !== leaving),
+  );
 }
 
 /**

@@ -122,6 +122,67 @@ function suggestedName(files: readonly FileReview[]): string | null {
   return [bank, last4 && `··${last4}`, first((f) => f.checks.currency)].filter(Boolean).join(" ");
 }
 
+/** The one earlier account the files name (IMP-04@main-flows FR 3); two different ones — none. */
+function oneEarlier(rows: readonly AccountRow[]): string | null {
+  const named = new Set(rows.flatMap((r) => r.previousAccountId ?? []));
+  return named.size === 1 ? [...named][0]! : null;
+}
+
+/**
+ * IMP-08@main-flows FR 21: the proven groups the person has skipped as a whole — their files are decided, so
+ * `joinFiles` leaves them out; the row stays one, or «Пропустити» would take it apart.
+ */
+function skippedGroups(
+  reviews: readonly FileReview[],
+  decisions: readonly Decided[],
+  forms: ReadonlyMap<string, string>,
+): readonly JoinGroup[] {
+  const skipped = new Set<string>();
+  const others = decisions.filter(({ decision: d }) => {
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.action !== "skip") return true;
+    skipped.add(d.fileId);
+    return false;
+  });
+  if (skipped.size === 0) return [];
+  return joinFiles(reviews, others, forms).filter(
+    (g) => g.status === "proven" && g.fileIds.every((id) => skipped.has(id)),
+  );
+}
+
+/**
+ * IMP-08@main-flows FR 21: a row of files which went to one existing account, each by its own decision, is still the
+ * joined row it was — only with the whole proof a join without asking needs (bound to no account, one currency each,
+ * one form, `judgeFiles` proven). Its parts are in the order of the periods. Without the proof the row is as it was.
+ */
+function provenShare(
+  row: AccountRow,
+  parts: readonly AccountRow[],
+  reviews: readonly FileReview[],
+  forms: ReadonlyMap<string, string>,
+): AccountRow {
+  if (parts.some((p) => p.parts[0]!.key !== null)) return row;
+  const ids = new Set(parts.flatMap((p) => p.parts.map((x) => x.fileId)));
+  const files = reviews.filter((f) => ids.has(f.batchFileId));
+  const form = forms.get(row.parts[0]!.fileId);
+  const alike = files.every(
+    (f) =>
+      f.accountId === null &&
+      (f.checks.currencies?.length ?? 0) <= 1 &&
+      form !== undefined &&
+      forms.get(f.batchFileId) === form,
+  );
+  if (files.length < 2 || !alike) return row;
+  const { fileIds, status, reasons, gaps } = judgeFiles(files);
+  if (status !== "proven") return row;
+  return {
+    ...row,
+    parts: fileIds.map((fileId) => ({ fileId, key: null })),
+    previousAccountId: oneEarlier(parts),
+    joined: { status, reasons, gaps },
+    suggestedName: suggestedName(files),
+  };
+}
+
 /** Two rows that are one account. The balance offered for today is that of the file which ends latest. */
 function combine(first: AccountRow, r: AccountRow): AccountRow {
   const end = (x: AccountRow) => x.period?.to ?? "";
@@ -195,8 +256,6 @@ function joinRows(
     const files = ids.map((id) => byFile.get(id)!);
     const all = ids.map((id) => own.get(id)!).reduce(combine);
     const { status, reasons, gaps } = judgeFiles(files);
-    // IMP-04@main-flows FR 3: the one earlier account the files name; two different ones — none.
-    const named = new Set(ids.flatMap((id) => own.get(id)!.previousAccountId ?? []));
     // FR 7: the row's currency is the one chosen on the head file, also before the other files are put into it.
     const choice = at.get(`account-currency:${fileId}:${OWN_ACCOUNT}`);
     const only = choice?.kind === "account-currency" ? choice.currency : null;
@@ -208,7 +267,7 @@ function joinRows(
         balances: row.balances,
         balanceMissing: row.balanceMissing,
         suggestedBalance: only !== null && suggested?.currency !== only ? null : suggested,
-        previousAccountId: named.size === 1 ? [...named][0]! : null,
+        previousAccountId: oneEarlier(ids.map((id) => own.get(id)!)),
         joined: { status, reasons, gaps },
         suggestedName: suggestedName(files),
       },
@@ -336,15 +395,19 @@ export function accountRows(
   }
   // FR 2: the same space account from several files — one row.
   const merged: AccountRow[] = [];
+  const shared: AccountRow[][] = [];
   const byAccount = new Map<string, number>();
-  for (const r of joinRows(rows, reviews, at, joinFiles(reviews, decisions, forms))) {
+  const groups = [...joinFiles(reviews, decisions, forms), ...skippedGroups(reviews, decisions, forms)];
+  for (const r of joinRows(rows, reviews, at, groups)) {
     const at2 = r.accountId === null ? undefined : byAccount.get(r.accountId);
     if (at2 === undefined) {
       if (r.accountId !== null) byAccount.set(r.accountId, merged.length);
       merged.push(r);
+      shared.push([r]);
       continue;
     }
     merged[at2] = combine(merged[at2]!, r);
+    shared[at2]!.push(r);
   }
-  return merged;
+  return merged.map((r, i) => (shared[i]!.length > 1 ? provenShare(r, shared[i]!, reviews, forms) : r));
 }

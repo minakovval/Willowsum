@@ -159,4 +159,66 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
       expect(rows.map((r) => r.previousAccountId)).toEqual([expected]);
     },
   );
+
+  const skip = (n: number) => own(n, { action: "skip" });
+  const existing = (n: number) => own(n, { action: "existing", accountId: MINE });
+
+  it("IMP-08@main-flows FR 21: a proven row skipped as a whole stays one skipped row", () => {
+    const rows = accountRows([mar, jan, feb], [skip(1), skip(2), skip(3)], forms);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      parts: [1, 2, 3].map((n) => ({ fileId: id(n), key: null })),
+      decision: "skip",
+      accountId: null,
+      joined: { status: "proven", reasons: [], gaps: [] },
+      offer: null,
+    });
+  });
+
+  it("IMP-08@main-flows FR 21: a skipped file of a proven group whose others are not skipped has its own row", () => {
+    const rows = accountRows([jan, feb, mar], [skip(1)], forms);
+    expect(rows.map((r) => [r.parts.length, r.decision])).toEqual([
+      [1, "skip"],
+      [2, null],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: skipped files without the proof stay separate rows", () => {
+    const other = review(2, ["2026-02-01", "2026-02-28"], ["251.00", "180.00"]);
+    const rows = accountRows([jan, other], [skip(1), skip(2)], forms);
+    expect(rows.map((r) => [r.parts.length, r.joined])).toEqual([
+      [1, null],
+      [1, null],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: proven files that go to one existing account are one joined row in the order of their periods", () => {
+    const rows = accountRows([mar, jan, feb], [existing(1), existing(2), existing(3)], forms);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      parts: [1, 2, 3].map((n) => ({ fileId: id(n), key: null })),
+      decision: "existing",
+      accountId: MINE,
+      joined: { status: "proven", reasons: [], gaps: [] },
+      suggestedBalance: { amount: "90.00" },
+    });
+  });
+
+  it.each([
+    ["the balances disagree", review(2, ["2026-02-01", "2026-02-28"], ["251.00", "180.00"]), forms],
+    ["the periods overlap", review(2, ["2026-01-15", "2026-02-28"], ["250.00", "180.00"]), forms],
+    ["the form differs", feb, new Map([...forms, [id(2), "other"]])],
+    ["the form is not known", feb, new Map([[id(1), "form"]])],
+    [
+      "a file is bound to the account",
+      review(2, ["2026-02-01", "2026-02-28"], ["250.00", "180.00"], MINE),
+      forms,
+    ],
+  ])(
+    "IMP-08@main-flows FR 21: files that only share an account are not called joined — %s",
+    (_, other, f) => {
+      const rows = accountRows([jan, other], [existing(1), existing(2)], f);
+      expect(rows.map((r) => [r.parts.length, r.joined])).toEqual([[2, null]]);
+    },
+  );
 });
