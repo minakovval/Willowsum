@@ -48694,6 +48694,119 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "joined": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "proven",
+                                      "offered"
+                                    ]
+                                  },
+                                  "reasons": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "enum": [
+                                        "bank-unknown",
+                                        "bank-mismatch",
+                                        "currency-unknown",
+                                        "currency-mismatch",
+                                        "number-mismatch",
+                                        "period-unknown",
+                                        "overlap",
+                                        "balance-unknown",
+                                        "balance-mismatch",
+                                        "zero-balance"
+                                      ]
+                                    },
+                                    "x-extensible-enum": true
+                                  },
+                                  "gaps": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {
+                                          "type": "string"
+                                        },
+                                        "to": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "from",
+                                        "to"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "reasons",
+                                  "gaps"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "offer": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "fileIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    }
+                                  },
+                                  "reasons": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "enum": [
+                                        "bank-unknown",
+                                        "bank-mismatch",
+                                        "currency-unknown",
+                                        "currency-mismatch",
+                                        "number-mismatch",
+                                        "period-unknown",
+                                        "overlap",
+                                        "balance-unknown",
+                                        "balance-mismatch",
+                                        "zero-balance"
+                                      ]
+                                    },
+                                    "x-extensible-enum": true
+                                  }
+                                },
+                                "required": [
+                                  "fileIds",
+                                  "reasons"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "suggestedName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -48715,7 +48828,10 @@
                           "mergedFrom",
                           "reissuedOf",
                           "balanceMissing",
-                          "previousAccountId"
+                          "previousAccountId",
+                          "joined",
+                          "offer",
+                          "suggestedName"
                         ],
                         "additionalProperties": false
                       }
@@ -50050,6 +50166,11 @@
                                     "type": "string",
                                     "pattern": "^a\\d{1,3}$"
                                   },
+                                  "intoFile": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
                                   "name": {
                                     "type": "string",
                                     "minLength": 1,
@@ -50636,6 +50757,11 @@
                               "type": "string",
                               "pattern": "^a\\d{1,3}$"
                             },
+                            "intoFile": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
                             "name": {
                               "type": "string",
                               "minLength": 1,
@@ -51099,6 +51225,11 @@
                                   "into": {
                                     "type": "string",
                                     "pattern": "^a\\d{1,3}$"
+                                  },
+                                  "intoFile": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                   },
                                   "name": {
                                     "type": "string",

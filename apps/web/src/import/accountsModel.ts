@@ -317,8 +317,11 @@ export function decisionsOf(
   fallback: string | null = null,
 ): readonly FileAccountDecision[] {
   const into = c.into ? rows.find((x) => rowId(x) === c.into) : undefined;
-  return r.parts.map((p) => {
+  return r.parts.map((p, i) => {
     const base = { kind: "file-account" as const, fileId: p.fileId, account: p.key ?? OWN, action: c.action };
+    // IMP-08@main-flows FR 21: a joined row is one new account — its first file makes it, the rest go into that file.
+    if (c.action === "create" && r.joined && i > 0)
+      return { ...base, action: "merge", intoFile: r.parts[0]!.fileId };
     if (c.action === "existing" && c.accountId)
       return {
         ...base,
