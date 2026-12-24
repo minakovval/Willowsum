@@ -7,6 +7,10 @@ import { ListToolbar } from "./ListToolbar.tsx";
 
 /** «· Сума ±X €» of the selection: the exact sum in the reporting currency, or `null` while there is none. */
 export interface SelectionSum {
+  /** The sum's own word instead of «Сума» («Надходження»); the amount is then shown without a sign. */
+  readonly label?: string | undefined;
+  /** Words seen after the amount: «1 без курсу». */
+  readonly note?: string | undefined;
   readonly amount: { readonly value: string; readonly currency: string } | null;
   /** A record was converted at the nearest available rate: the sum is marked «приблизно». */
   readonly approximate?: boolean | undefined;
@@ -19,7 +23,8 @@ export interface SelectionSum {
 export interface SelectionBarProps {
   /** How many records are selected (with «усі за фільтром» — the filter's count without the unticked ones). */
   count: number;
-  sum?: SelectionSum | undefined;
+  /** Several when money out and money in are told apart. */
+  sum?: SelectionSum | readonly SelectionSum[] | undefined;
   /** The number of records by the filter, when the whole page is ticked and there are more: «Вибрати всі M за фільтром». */
   filterCount?: number | undefined;
   /** «Усі за фільтром» is selected. */
@@ -60,29 +65,43 @@ export function SelectionBar({
       ? t("selection.byFilter", { count })
       : t("selection.allByFilter", { count })
     : t("selection.count", { count });
-  const money = sum?.amount
-    ? formatMoney(locale, sum.amount.value, sum.amount.currency, { signed: true })
-    : null;
-  const sumText =
-    money === null ? null : t(sum?.approximate ? "selection.sumApprox" : "selection.sum", { amount: money });
-  const announce = sumText === null ? counted : `${counted} · ${sumText}`;
+  const sums = ([] as SelectionSum[]).concat(sum ?? []).flatMap((each) => {
+    const { label, amount, approximate } = each;
+    // A named sum without any rate keeps its place with a dash, so that its note has something to speak of.
+    if (!amount && !label) return [];
+    const money = amount
+      ? formatMoney(locale, amount.value, amount.currency, { signed: label === undefined })
+      : "—";
+    const text =
+      label === undefined
+        ? t(approximate ? "selection.sumApprox" : "selection.sum", { amount: money })
+        : t(approximate ? "selection.namedApprox" : "selection.named", { label, amount: money });
+    return [{ ...each, text }];
+  });
+  const announce = [
+    counted,
+    ...sums.map((each) => (each.note ? `${each.text}, ${each.note}` : each.text)),
+  ].join(" · ");
 
-  const sumNode =
-    sumText === null ? null : (
-      <span className={sum?.updating ? "ws-selection-sum ws-selection-sum-updating" : "ws-selection-sum"}>
-        {"· "}
-        {sum?.hint ? (
-          <Tooltip text={sum.hint}>
-            <span className="ws-tabular" tabIndex={0} data-toolbar-item="">
-              {sumText}
-            </span>
-          </Tooltip>
-        ) : (
-          <span className="ws-tabular">{sumText}</span>
-        )}
-        {sum?.updating ? <span className="ws-selection-updating">{t("selection.updating")}</span> : null}
-      </span>
-    );
+  const sumNodes = sums.map((each) => (
+    <span
+      key={each.label ?? ""}
+      className={each.updating ? "ws-selection-sum ws-selection-sum-updating" : "ws-selection-sum"}
+    >
+      {"· "}
+      {each.hint ? (
+        <Tooltip text={each.hint}>
+          <span className="ws-tabular" tabIndex={0} data-toolbar-item="">
+            {each.text}
+          </span>
+        </Tooltip>
+      ) : (
+        <span className="ws-tabular">{each.text}</span>
+      )}
+      {each.note ? <span>{each.note}</span> : null}
+      {each.updating ? <span className="ws-selection-updating">{t("selection.updating")}</span> : null}
+    </span>
+  ));
 
   const actionsLabel = (
     <>
@@ -125,7 +144,7 @@ export function SelectionBar({
       }
     >
       <span className="ws-selection-count">{counted}</span>
-      {sumNode}
+      {sumNodes}
       {allSelected && onSelectPage ? (
         <button type="button" className="ws-selection-link" onClick={onSelectPage}>
           {t("selection.selectPage")}
