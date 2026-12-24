@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-08@import
-- Залежить від: IMP-01@import, IMP-03@family, IMP-04@family, IMP-05@import, IMP-06@family, IMP-07@import, UX-09@accounts
+- Залежить від: IMP-01@import, IMP-03@family, IMP-04@family, IMP-05@import, IMP-06@family, IMP-07@import, UX-09@ds
 - Дизайн: S-162, S-025, S-163, S-170, S-171, S-174
 - Спільні правила: П-13, П-15, П-16, NFR-08, NFR-09
 - Сценарії: UC-IMP-01, UC-IMP-03, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21

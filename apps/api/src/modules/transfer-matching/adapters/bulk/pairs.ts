@@ -37,15 +37,15 @@ import { proposalId, type PairFamily } from "../proposal-ids.ts";
 /**
  * IMP-03@PoC FR 32, FR 33 (DAT-03@PoC FR 2): «Підтвердити» and «Не пара» of the ticked cards of «Пропозиції», and
  * «Підтвердити всі» (the filter `unambiguous.eq:true`: every unambiguous proposal of the space, not only the listed
- * ones). A record is one card; its values are what it is now (`state`) and its transactions (`pair`), so «Відмінити»
- * knows what to take back. Pairs are written by the rules of the single actions; the action's one group entry is their
- * audit.
+ * ones). A record is one card; its values are what it is now (`state`), its transactions (`pair`), so «Відмінити»
+ * knows what to take back, and whether an open card is ambiguous (`ambiguous`: not planned, stored or audited). Pairs
+ * are written by the rules of the single actions; the action's one group entry is their audit.
  */
 export const PROPOSALS_ENTITY = "transfer-proposals";
 export const CONFIRM_PROPOSALS_ACTION = "proposals.confirm";
 export const REJECT_PROPOSALS_ACTION = "proposals.not-pair";
 const UNAMBIGUOUS_FILTER = "unambiguous.eq:true";
-type State = "proposed" | "ambiguous" | "pair" | "dismissed";
+type State = "proposed" | "pair" | "dismissed";
 
 interface Card {
   readonly family: PairFamily;
@@ -53,6 +53,8 @@ interface Card {
   /** The first transaction of the pair; a refund card with a list — every purchase of it, the suggested one first. */
   readonly firstIds: readonly string[];
   readonly state: State;
+  /** An open card only: «Підтвердити» skips it. Another card's action can change it, so the version does not hold it. */
+  readonly ambiguous?: boolean;
   /** When a confirmed refund or hold pair was stored: the same two confirmed again are another pair. */
   readonly since?: string | undefined;
 }
@@ -93,8 +95,9 @@ function versionOf(card: Card, facts: ReadonlyMap<string, PairingFacts>): number
     if (!row) return "";
     return card.state === "pair" ? String(row.version) : `${row.amount}@${row.date}`;
   };
-  // A dismissed card reads as the ambiguous one it was: a retry writes the rest of its list again, not a conflict.
-  const state = card.state === "dismissed" ? "ambiguous" : card.state;
+  // An open and a dismissed card read alike: a retry writes the rest of its list again, not a conflict. The text is
+  // the one the versions stored by earlier actions were made of.
+  const state = card.state === "pair" ? "pair" : "ambiguous";
   const text = [card.family, state, card.firstIds[0]!, card.secondId];
   text.push(of(card.firstIds[0]!), of(card.secondId), card.since ?? "");
   return 1 + parseInt(createHash("sha256").update(text.join("|")).digest("hex").slice(0, 7), 16);
@@ -154,7 +157,8 @@ export function createPairBulkActions(deps: {
         // The shown pair first, then the other purchases of its list.
         firstIds: [...new Set([link.firstId, ...(listed ?? []).map((c) => c.outflow.transactionId)])],
         secondId: link.secondId,
-        state: unambiguous.has(idOfProposal(p)) ? "proposed" : "ambiguous",
+        state: "proposed",
+        ambiguous: !unambiguous.has(idOfProposal(p)),
       });
     }
     for (const t of transfers)
@@ -297,7 +301,11 @@ export function createPairBulkActions(deps: {
       return new Map(
         asked.map(([id, card]): [string, BulkRecord] => [
           id,
-          { id, version: versionOf(card, facts), values: { state: card.state, pair: refOf(card) } },
+          {
+            id,
+            version: versionOf(card, facts),
+            values: { state: card.state, pair: refOf(card), ambiguous: card.ambiguous ? "yes" : null },
+          },
         ]),
       );
     },
@@ -312,7 +320,7 @@ export function createPairBulkActions(deps: {
         versionOf({ ...card, state, since }, await factsOf(householdId, [card]));
       let done: boolean;
       if (next === "pair") {
-        // State, amounts and dates again; the ambiguity was read with the rest of this part.
+        // State, amounts and dates again; the ambiguity was asked of this part's read (`stillHolds`).
         if (now !== null || (await versionAs("proposed")) !== expectedVersion) return { kind: "conflict" };
         done = await confirm(caller, card);
       } else if (next === "dismissed") {
@@ -339,11 +347,13 @@ export function createPairBulkActions(deps: {
         if (state === to) return { kind: "unchanged" };
         if (state === "pair") return { kind: "invalid", issue: "proposal.confirmed" };
         if (state === "dismissed") return { kind: "invalid", issue: "proposal.rejected" };
-        if (to === "pair" && state === "ambiguous") return { kind: "invalid", issue: "proposal.ambiguous" };
+        if (to === "pair" && record.values["ambiguous"] === "yes")
+          return { kind: "invalid", issue: "proposal.ambiguous" };
         return { kind: "change", after: { state: to, pair: record.values["pair"] ?? null } };
       };
       return Promise.resolve(new Map(records.map((r) => [r.id, planned(r)])));
     },
+    ...(to === "pair" && { stillHolds: (record: BulkRecord) => record.values["ambiguous"] !== "yes" }),
   });
 
   return {
