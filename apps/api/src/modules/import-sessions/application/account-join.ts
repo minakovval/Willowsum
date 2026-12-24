@@ -30,6 +30,8 @@ export interface JoinGroup {
   readonly reasons: readonly JoinReason[];
   /** The days between two periods which no file of the group covers. */
   readonly gaps: readonly { readonly from: string; readonly to: string }[];
+  /** Operations proven to be in two files of the group, on the borders where the later one repeats a day. */
+  readonly repeatedRows: number;
 }
 
 /** A control which failed makes the file's balances prove nothing. */
@@ -123,20 +125,31 @@ function repeats(previous: Candidate, next: Candidate): boolean | null {
   });
 }
 
-/** The balance at the border of two statements: why it does not prove them one account; null — it does. */
-function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
-  if (!previous.end || !next.start) return "period-unknown";
-  if (next.start < previous.end) return "overlap";
+interface Border {
+  /** Why the balance does not prove the two statements one account; null — it does. */
+  readonly reason: JoinReason | null;
+  /** The operations of a day both files hold, proven by the balance before it; 0 — none proven. */
+  readonly repeatedRows: number;
+}
+
+/** The border of two statements, the earlier one first. */
+function atBorder(previous: Candidate, next: Candidate): Border {
+  const unproven = (reason: JoinReason): Border => ({ reason, repeatedRows: 0 });
+  if (!previous.end || !next.start) return unproven("period-unknown");
+  if (next.start < previous.end) return unproven("overlap");
   // The later file may repeat the earlier one's last day: its opening is then the balance before that day.
   const repeated = next.start === previous.end && repeats(previous, next);
   const earlier = repeated ? previous.beforeLastDay : previous.closing;
-  if (next.opening === null || earlier === null) return "balance-unknown";
+  if (next.opening === null || earlier === null) return unproven("balance-unknown");
   const opening = new Decimal(next.opening);
-  if (!opening.eq(earlier)) return "balance-mismatch";
+  if (!opening.eq(earlier)) return unproven("balance-mismatch");
   // The day may be repeated, its operations are not known: the closing balance may already have them.
-  if (repeated === null) return "balance-unknown";
-  // Two cards both at 0.00 agree by chance: nothing moved between them that could tell them apart.
-  return opening.isZero() ? "zero-balance" : null;
+  if (repeated === null) return unproven("balance-unknown");
+  return {
+    // Two cards both at 0.00 agree by chance: nothing moved between them that could tell them apart.
+    reason: opening.isZero() ? "zero-balance" : null,
+    repeatedRows: repeated ? previous.lastDayAmounts!.length : 0,
+  };
 }
 
 const differ = (files: readonly Candidate[], of: (c: Candidate) => string | null): boolean =>
@@ -156,9 +169,11 @@ function judge(files: Candidate[]): JoinGroup {
   if (sorted.some((f) => !f.start || !f.end)) reasons.add("period-unknown");
   // The file covering the latest day so far: the one the next file has to follow.
   let last = sorted[0]!;
+  let repeatedRows = 0;
   for (const next of sorted.slice(1)) {
-    const reason = atBorder(last, next);
-    if (reason) reasons.add(reason);
+    const border = atBorder(last, next);
+    if (border.reason) reasons.add(border.reason);
+    repeatedRows += border.repeatedRows;
     const gap = historyGap(last, next);
     if (gap.status === "gap" && gap.range) gaps.push(gap.range);
     if (next.end && (!last.end || next.end >= last.end)) last = next;
@@ -168,6 +183,7 @@ function judge(files: Candidate[]): JoinGroup {
     status: reasons.size === 0 ? "proven" : "offered",
     reasons: JOIN_REASONS.filter((r) => reasons.has(r)),
     gaps,
+    repeatedRows,
   };
 }
 

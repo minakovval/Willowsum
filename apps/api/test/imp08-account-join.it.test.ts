@@ -405,8 +405,8 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(row!.parts.map((p) => p.fileId)).toEqual([jan, feb, mar]);
     expect(row).toMatchObject({
       decision: null,
-      // The files' rows summed (3 + 3 + 2), the border day that two files print counted in both.
-      rowCount: 8,
+      // The files' rows summed (3 + 3 + 2) less the two of the border day that two files print: counted once.
+      rowCount: 6,
       period: { from: "2026-01-10", to: "2026-03-02" },
       suggestedBalance: { amount: "98.54", date: "2026-03-02" },
       suggestedName: "Приклад Банк EUR",

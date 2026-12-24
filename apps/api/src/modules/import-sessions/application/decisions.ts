@@ -549,11 +549,31 @@ export async function releaseJoined(
   const files = (await tx.reviews(batchId)).filter((r) => group.has(r.batchFileId));
   const rest = files.filter((r) => r.batchFileId !== leaving);
   if (judgeFiles(files).status !== "proven" || judgeFiles(rest).status === "proven") return;
-  await dropIntoFile(
+  await releaseFromHead(
     tx,
     batchId,
+    head,
     put(head).filter((id) => id !== leaving),
   );
+}
+
+/**
+ * IMP-08@main-flows FR 21: asks the files put into `headId` again, and lets the head be offered with them: its
+ * «Створити рахунок» stays as written but becomes a default (`byDefault`), which `joinFiles` does not count as an answer.
+ * Another answer of the head («Це мій наявний», «Пропустити») stays.
+ */
+async function releaseFromHead(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  headId: string,
+  released: readonly string[],
+): Promise<void> {
+  if (released.length === 0) return;
+  await dropIntoFile(tx, batchId, released);
+  const head = (await tx.decisions(batchId)).find((d) => d.slot === `file-account:${headId}:${OWN_ACCOUNT}`);
+  const d = head?.decision;
+  if (d?.kind !== "file-account" || d.action !== "create" || d.intoFile !== undefined) return;
+  await tx.upsertDecision(batchId, { ...head!, decision: { ...d, byDefault: true } });
 }
 
 /**
@@ -583,9 +603,10 @@ export async function splitDisproved(
       ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
       : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
   if (status(reviews) !== "proven" || status(now) === "proven") return;
-  await dropIntoFile(
+  await releaseFromHead(
     tx,
     batchId,
+    headId,
     after.accountId !== null ? joined.filter((id) => id !== after.batchFileId) : joined,
   );
 }

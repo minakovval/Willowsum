@@ -1,4 +1,5 @@
 import {
+  isReadRow,
   looksLikeHistory,
   type FileCard,
   type StatementEvent,
@@ -24,8 +25,8 @@ export function fileCard(input: {
   readonly bank: boolean;
 }): FileCard {
   const dates = input.events.flatMap((e) => (e.date === null ? [] : [e.date])).sort();
-  // A row is parsed when it has a date and an amount; a flagged row the engine could not read does not count.
-  const parsed = input.events.filter((e) => e.date !== null && e.legs.length > 0).length;
+  // A flagged row the engine could not read does not count.
+  const parsed = input.events.filter(isReadRow).length;
   const category = input.userColumns.some((c) => c.role === "category");
   // A statement of a bank — also with a column of categories — stays a statement; a file that names no bank and has
   // user's categories or several accounts is the user's own table.

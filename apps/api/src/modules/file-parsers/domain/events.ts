@@ -116,6 +116,10 @@ export interface EventLeg {
   readonly currency: string | null;
 }
 
+/** A row is read when it has a date and an amount: what a count of a file's transactions counts. */
+export const isReadRow = (e: Pick<StatementEvent, "date" | "legs">): boolean =>
+  e.date !== null && e.legs.length > 0;
+
 export interface StatementEvent {
   /** The row of the file, from 1. */
   readonly row: number;

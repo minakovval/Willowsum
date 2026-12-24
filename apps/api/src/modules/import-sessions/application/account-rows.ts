@@ -34,7 +34,10 @@ export interface AccountRow {
    */
   readonly currencies: readonly string[];
   readonly period: { readonly from: string; readonly to: string } | null;
-  /** Rows of the account; null — not known (a file with its one account whose checks were recorded without its card). */
+  /**
+   * Rows of the account; null — not known (a file with its one account whose checks were recorded without its card).
+   * A joined row counts a day two of its files repeat once (IMP-08@main-flows FR 21).
+   */
   readonly rowCount: number | null;
   /** The person's decision; null — none yet. */
   readonly decision: FileAccountAction | null;
@@ -172,16 +175,28 @@ function provenShare(
       forms.get(f.batchFileId) === form,
   );
   if (files.length < 2 || !alike) return row;
-  const { fileIds, status, reasons, gaps } = judgeFiles(files);
+  const { fileIds, status, reasons, gaps, repeatedRows } = judgeFiles(files);
   if (status !== "proven") return row;
   return {
     ...row,
+    // Counted from the files: a part that is a joined row already had its own borders taken off.
+    rowCount: less(
+      files.reduce<number | null>((n, f) => {
+        const parsed = f.checks.card?.rows.parsed;
+        return n === null || parsed === undefined ? null : n + parsed;
+      }, 0),
+      repeatedRows,
+    ),
     parts: fileIds.map((fileId) => ({ fileId, key: null })),
     previousAccountId: oneEarlier(parts),
     joined: { status, reasons, gaps },
     suggestedName: suggestedName(files),
   };
 }
+
+/** The count without the operations two files both hold; unknown stays unknown. */
+const less = (rows: number | null, repeated: number): number | null =>
+  rows === null ? null : rows - repeated;
 
 /** Two rows that are one account. The balance offered for today is that of the file which ends latest. */
 function combine(first: AccountRow, r: AccountRow): AccountRow {
@@ -255,7 +270,7 @@ function joinRows(
     if (!ids) return [{ ...row, offer: offers.get(fileId) ?? null }];
     const files = ids.map((id) => byFile.get(id)!);
     const all = ids.map((id) => own.get(id)!).reduce(combine);
-    const { status, reasons, gaps } = judgeFiles(files);
+    const { status, reasons, gaps, repeatedRows } = judgeFiles(files);
     // FR 7: the row's currency is the one chosen on the head file, also before the other files are put into it.
     const choice = at.get(`account-currency:${fileId}:${OWN_ACCOUNT}`);
     const only = choice?.kind === "account-currency" ? choice.currency : null;
@@ -263,6 +278,7 @@ function joinRows(
     return [
       {
         ...all,
+        rowCount: less(all.rowCount, repeatedRows),
         // The decision on the head file is the row's.
         balances: row.balances,
         balanceMissing: row.balanceMissing,
