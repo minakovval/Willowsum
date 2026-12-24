@@ -811,7 +811,7 @@ function postedCurrency(
 }
 
 /**
- * IMP-05@PoC FR 7, BUD-21@PoC FR 28: whose currency a column of a pair holds, its name decides. One named as the
+ * IMP-05@PoC FR 4, BUD-21@PoC FR 28: whose currency a column of a pair holds, its name decides. One named as the
  * purchase's («Operation currency») is never the charge's: the only one, or beside a column not named so («Account
  * currency»), which then is the charge's. Returns the roles to exchange; null — they stand.
  */
@@ -828,7 +828,11 @@ function purchaseCurrency(
     );
   };
   const charge = taken.get("original-currency");
-  return saysPurchase(column) && !saysPurchase(charge) ? { purchase: column, charge } : null;
+  // «Account currency» beside a bare «Currency»: the account's name says whose it is as well as the purchase's does.
+  const saysAccount = (i: number | undefined): boolean =>
+    i !== undefined && headerMatch(facts[i]!.header ?? "", PAYMENT_CURRENCY_WORDS) !== null;
+  const swapped = saysPurchase(column) ? !saysPurchase(charge) : saysAccount(charge) && !saysAccount(column);
+  return swapped ? { purchase: column, charge } : null;
 }
 
 /** The operation's currency column beside a card amount whose header names the card's currency. */
@@ -895,7 +899,7 @@ function fullerAmount(
     const own = headerMatch(f.header, named)?.score ?? 0;
     const other = Math.max(0, ...NOT_AMOUNT_ROLES.map((r) => roleHeaderWord(f.header!, r)?.score ?? 0));
     if (own === 0 || other >= own || fillOf(f) < fillOf(facts[a]!) + 0.2) continue;
-    // IMP-05@PoC FR 7, BUD-21@PoC FR 28: a purchase's column never stands in for the charge, however many of the
+    // IMP-05@PoC FR 4, BUD-21@PoC FR 28: a purchase's column never stands in for the charge, however many of the
     // charge's cells are empty, so a row's sum and currency stay on one side.
     if (purchaseBeside(facts[a]!.header, f.header)) continue;
     if (best === null || fillOf(f) > fillOf(facts[best]!)) best = j;
@@ -911,24 +915,36 @@ function fullerAmount(
 
 const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
 
+const withoutCurrency = (header: string): string =>
+  headerWords(header)
+    .filter((w) => currenciesOf(w).length === 0)
+    .join(" ");
+
+const namesPurchase = (header: string): boolean =>
+  headerMatch(header, [...HEADER_WORDS["original-amount"], ...debited.PURCHASE_AMOUNT_WORDS]) !== null;
+
 /** `charge` names the account's sum (a currency in it aside) and `other` the purchase's. */
-export function purchaseBeside(charge: string | null, other: string): boolean {
-  const words = headerWords(charge ?? "").filter((w) => currenciesOf(w).length === 0);
-  return (
-    namesAccountAmount(words.join(" ")) &&
-    headerMatch(other, [...HEADER_WORDS["original-amount"], ...debited.PURCHASE_AMOUNT_WORDS]) !== null
-  );
-}
+export const purchaseBeside = (charge: string | null, other: string): boolean =>
+  namesAccountAmount(withoutCurrency(charge ?? "")) && namesPurchase(other);
 
 /**
- * IMP-05@PoC FR 7, BUD-21@PoC FR 28 (#2491, #2494): the charge beside a purchase is a column of numbers also where any
+ * IMP-05@PoC FR 4, BUD-21@PoC FR 28 (#2491, #2494): the charge beside a purchase is a column of numbers also where any
  * number of its cells are empty or hold words («pending») — those rows are unread; the purchase does not stand in.
+ * Only a header with a sum's word: «Payment», «Paid», «Total» may head a text («card», «Coffee», «yes»).
  */
 function chargesBeside(facts: readonly ColumnFacts[]): readonly ColumnFacts[] {
-  const sums = facts.filter((f) => f.kind.kind === "number" && f.header !== null);
+  if (!facts.some((f) => f.kind.kind === "number" && f.header !== null && namesPurchase(f.header)))
+    return facts;
+  const amount = [
+    ...HEADER_WORDS.amount,
+    ...(MORE_HEADER_WORDS.amount ?? []),
+    ...debited.ACCOUNT_AMOUNT_WORDS,
+    ...TITLE_SUM_WORDS,
+  ];
   return facts.map((f) => {
     const words = f.kind.kind === "text" || f.kind.kind === "empty";
-    if (!words || f.part || !sums.some((o) => purchaseBeside(f.header, o.header!))) return f;
+    if (!words || f.part || !f.header || headerMatch(f.header, amount) === null) return f;
+    if (!namesAccountAmount(withoutCurrency(f.header))) return f;
     const values = f.cells.map((c) => c.trim()).filter((c) => c !== "");
     const read = values.filter((c) => numberCell(c) !== null);
     if (!values.every((c) => numberCell(c) !== null || WORDS_ONLY.test(c))) return f;
@@ -1923,12 +1939,15 @@ function decideCurrency(columns: readonly ColumnAnalysis[], facts: readonly Colu
       })),
     };
   }
+  const pair = columns.some((c) => c.role.chosen.value === "original-amount");
   for (const f of facts) {
     const code = f.header ? headerCurrency(f.header) : null;
-    if (
-      code &&
-      ["amount", "balance", "debit", "credit"].includes(columns[facts.indexOf(f)]!.role.chosen.value)
-    )
+    const role = columns[facts.indexOf(f)]!.role;
+    // Beside a purchase, a converted sum («SUM in EUR») taken for a balance by its cells alone does not say the
+    // charge's currency: it is asked.
+    const converted =
+      pair && role.chosen.value === "balance" && namesAccountAmount(withoutCurrency(f.header!));
+    if (code && !converted && ["amount", "balance", "debit", "credit"].includes(role.chosen.value))
       return { mode: "file", code, evidence: [{ code: "currency-in-header", column: f.column, word: code }] };
   }
   return { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };

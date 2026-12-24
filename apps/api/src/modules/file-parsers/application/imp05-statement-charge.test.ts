@@ -4,7 +4,7 @@ import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * IMP-05@PoC FR 7 (#2491), BUD-21@PoC FR 28 (#2494): beside a purchase, a charge that is empty or printed as words in
+ * IMP-05@PoC AC 9 (#2491), BUD-21@PoC FR 28 (#2494): beside a purchase, a charge that is empty or printed as words in
  * any number of rows stays the row's sum. Every name, amount and date is invented.
  */
 const bytes = (lines: readonly string[]) => new TextEncoder().encode(lines.join("\n") + "\n");
@@ -38,13 +38,13 @@ const PAIRS = [
   ],
 ] as const;
 
-describe("IMP-05@PoC FR 7: the charge stays the row's sum beside a purchase (#2491)", () => {
+describe("IMP-05@PoC AC 9: the charge stays the row's sum beside a purchase (#2491)", () => {
   for (const [cell, name] of [
     ["", "empty"],
     ["pending", "words"],
   ] as const)
     for (const n of [1, 5, 10, 19, 20])
-      it(`IMP-05@PoC FR 7: ${n} of 20 charged cells ${name} leave the pair as it is`, () => {
+      it(`IMP-05@PoC AC 9: ${n} of 20 charged cells ${name} leave the pair as it is`, () => {
         for (const [header, row] of PAIRS) {
           const got = legs(lines(header, row, n, cell));
           expect(got.slice(0, n)).toEqual(Array(n).fill([null, "USD", "-8.34", "CAD"]));
@@ -54,7 +54,7 @@ describe("IMP-05@PoC FR 7: the charge stays the row's sum beside a purchase (#24
         }
       });
 
-  it("IMP-05@PoC FR 7: the only currency column named as the purchase's is not the charge's", () => {
+  it("IMP-05@PoC AC 9: the only currency column named as the purchase's is not the charge's", () => {
     const header = "Date,Description,Original amount,Amount,Operation currency";
     const got = statement(lines(header, (_, c) => `-8.34,${c},CAD`, 5, ""));
     expect(got.map(money)).toEqual([
@@ -64,21 +64,21 @@ describe("IMP-05@PoC FR 7: the charge stays the row's sum beside a purchase (#24
     expect(got[19]!.flags).toContain("currency-missing");
   });
 
-  it("IMP-05@PoC FR 7: a row without the charge can be filled from a column of the file", () => {
+  it("IMP-05@PoC AC 9: a row without the charge can be filled from a column of the file", () => {
     const header = "Date,Description,Original amount,Original currency,Amount,Currency,Cashback";
     const got = statement(lines(header, (i, c) => `-8.34,CAD,${c},USD,${i + 3}.50`, 5, ""));
     expect(sum(got[0]!)).toBeNull();
     expect(got[0]!.fillers?.map((f) => f.header)).toEqual(["Cashback"]);
   });
 
-  it("IMP-05@PoC FR 7: a file without a purchase reads words in the sum's column as before", () => {
+  it("IMP-05@PoC AC 9: a file without a purchase reads words in the sum's column as before", () => {
     const got = statement(lines("Date,Description,Amount,Currency", (_, c) => `${c},USD`, 10, "pending"));
     // Half of the cells are words: no column is the amount, as on main.
     expect(got.filter((e) => sum(e) === null)).toHaveLength(20);
     expect(got.every((e) => e.original == null)).toBe(true);
   });
 
-  it("IMP-05@PoC FR 7: the reading's version is raised, so a stored file is read again", () => {
+  it("IMP-05@PoC AC 9: the reading's version is raised, so a stored file is read again", () => {
     expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(20);
   });
 });
@@ -97,11 +97,11 @@ describe("BUD-21@PoC FR 28: words in the charged cells do not move a history row
     });
 });
 
-describe("IMP-05@PoC FR 7: of two currency columns each sum keeps the one its name gives it (#2491)", () => {
+describe("IMP-05@PoC AC 9: of two currency columns each sum keeps the one its name gives it (#2491)", () => {
   const PURCHASE = ["Operation currency", "Foreign currency", "Purchase currency", "Валюта покупки"];
   const ACCOUNT = ["Account currency", "Card currency", "Billing currency", "Валюта картки"];
   it.each(PURCHASE.flatMap((p) => ACCOUNT.map((a) => [p, a] as const)))(
-    "IMP-05@PoC FR 7: «%s» beside «%s»: the charge is in the account's currency",
+    "IMP-05@PoC AC 9: «%s» beside «%s»: the charge is in the account's currency",
     (p, a) => {
       for (const n of [0, 5, 20]) {
         for (const [header, row] of [
