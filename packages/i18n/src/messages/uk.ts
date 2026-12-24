@@ -4204,7 +4204,9 @@ export const uk = {
   "importAccounts.status.lacking": "Буде створено рахунків: {count} · без залишку: {lacking}",
   "importAccounts.card": "картка ··{tail}",
   "importAccounts.balance.label": "Залишок на сьогодні, {currency}, для рахунку {name}",
-  "importAccounts.balance.placeholder": "Залишок на сьогодні",
+  "importAccounts.balance.title": "Залишок на сьогодні",
+  "importAccounts.balance.titleCurrency": "Залишок на сьогодні, {currency}",
+  "importAccounts.count.unknown": "кількість невідома",
   "importAccounts.balance.fromFile": "З виписки, на {date}",
   "importAccounts.balance.multi":
     "Кілька валют: {currencies}. Буде створено один рахунок із залишком у кожній.",
