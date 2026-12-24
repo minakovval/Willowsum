@@ -18,10 +18,10 @@ import { holdTx } from "./db/hold-store.ts";
 import type { PairFamily } from "./proposal-ids.ts";
 import { refundTx } from "./db/refund-store.ts";
 
-export type OpenProposal = ChosenProposal | RefundProposal | HoldProposal;
+type OpenProposal = ChosenProposal | RefundProposal | HoldProposal;
 
 /** A candidate of any kind as the confidence reads it (domain obvious.ts). */
-export function linkOf(
+function linkOf(
   first: { readonly transactionId: string },
   second: { readonly transactionId: string },
   score: number,

@@ -15,14 +15,13 @@ import {
   dismissHold,
   dismissRefund,
   holdingSides,
-  pairKey,
   unpairHold,
   unpairRefund,
   type HoldDeps,
   type ProposalDeps,
   type RefundDeps,
 } from "../../application/index.ts";
-import { deleteDismissal } from "../db/dismissal-store.ts";
+import { deleteDismissal, isDismissed } from "../db/dismissal-store.ts";
 import { holdTx } from "../db/hold-store.ts";
 import { refundTx } from "../db/refund-store.ts";
 import { familyOf, linkOfProposal, openProposals } from "../open-proposals.ts";
@@ -76,6 +75,25 @@ async function confirmedPairs(q: HouseholdQueryRunner, householdId: string) {
     [householdId],
   );
   return rows;
+}
+
+/** When this one refund or hold pair was confirmed; null — it is not (now). */
+async function confirmedSince(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  family: "refund" | "hold",
+  firstId: string,
+  secondId: string,
+): Promise<string | null> {
+  const [table, first, second] =
+    family === "refund"
+      ? ["refund_pairs", "purchase_id", "refund_id"]
+      : ["hold_pairs", "hold_id", "charge_id"];
+  const { rows } = await q.query<{ since: string }>(
+    `SELECT created_at::text AS since FROM ${table} WHERE household_id = $1 AND ${first} = $2 AND ${second} = $3`,
+    [householdId, firstId, secondId],
+  );
+  return rows[0]?.since ?? null;
 }
 
 /**
@@ -175,17 +193,12 @@ export function createPairBulkActions(deps: {
     card: Card,
   ): Promise<{ readonly state: "pair" | "dismissed"; readonly since?: string } | null> {
     const [firstId, secondId] = [card.firstIds[0]!, card.secondId];
-    if (card.family === "transfer") {
-      const all = await pairing.transferPairs(householdId);
-      return all.find((t) => t.outflowId === firstId && t.inflowId === secondId) ?? null;
-    }
+    const family = card.family;
+    if (family === "transfer") return pairing.transferPair(householdId, firstId, secondId);
     return db.inHousehold(householdId, async (q) => {
-      const tx = card.family === "refund" ? refundTx(q) : holdTx(q);
-      if ((await tx.dismissed(householdId)).has(pairKey(firstId, secondId))) return { state: "dismissed" };
-      const found = (await confirmedPairs(q, householdId)).find(
-        (p) => p.family === card.family && p.first_id === firstId && p.second_id === secondId,
-      );
-      return found ? { state: "pair", since: found.since } : null;
+      if (await isDismissed(q, householdId, family, firstId, secondId)) return { state: "dismissed" };
+      const since = await confirmedSince(q, householdId, family, firstId, secondId);
+      return since === null ? null : { state: "pair", since };
     });
   }
 
@@ -198,7 +211,7 @@ export function createPairBulkActions(deps: {
       if (card.family === "hold") {
         await db.inHousehold(householdId, async (q) => {
           const tx = holdTx(q);
-          if ((await tx.dismissed(householdId)).has(pairKey(firstId, secondId))) throw new Refused();
+          if (await isDismissed(q, householdId, "hold", firstId, secondId)) throw new Refused();
           const r = await confirmHold(holds, tx, who, { holdId: firstId, chargeId: secondId });
           if (r.kind !== "ok") throw new Refused();
         });
@@ -209,7 +222,7 @@ export function createPairBulkActions(deps: {
       await holdingSides(refunds, householdId, pair, (held) =>
         db.inHousehold(householdId, async (q) => {
           const tx = refundTx(q);
-          if ((await tx.dismissed(householdId)).has(pairKey(firstId, secondId))) throw new Refused();
+          if (await isDismissed(q, householdId, "refund", firstId, secondId)) throw new Refused();
           const r = await confirmRefund(held, tx, who, pair);
           if (r.kind !== "ok") throw new Refused();
         }),

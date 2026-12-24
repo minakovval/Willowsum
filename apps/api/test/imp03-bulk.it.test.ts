@@ -874,13 +874,6 @@ describe("IMP-03@PoC FR 34: the sum of a selection", () => {
   });
 });
 
-const CONFIRM = "proposals.confirm";
-const REJECT = "proposals.not-pair";
-const every = (action: string, excluded: readonly string[] = []) => ({
-  action,
-  selection: { kind: "filter", filter: ["unambiguous.eq:true"], excluded },
-});
-
 interface Listed {
   id: string;
   unambiguous: boolean;
@@ -892,15 +885,7 @@ interface Listed {
 const listed = async (space: Space) => {
   const res = await call(space, "GET", "/v1/transfer-proposals");
   expect(res.statusCode, res.body).toBe(200);
-  return res.json() as { items: Listed[]; count: number; unambiguousCount: number };
-};
-/** `debit:credit` of every open proposal, sorted. */
-const openSides = async (space: Space) =>
-  (await listed(space)).items.map((p) => `${p.outflow.transactionId}:${p.inflow.transactionId}`).sort();
-const idOf = (items: readonly Listed[], inflow: string) => {
-  const found = items.find((p) => p.inflow.transactionId === inflow);
-  expect(found, inflow).toBeDefined();
-  return found!.id;
+  return res.json() as { items: Listed[]; count: number; unambiguousCount: number; more: boolean };
 };
 
 /** Two clear pairs and a debit two credits fit equally: three proposals, one of them ambiguous. */
@@ -916,6 +901,109 @@ async function three() {
   expect([one, two]).toContain(doubted.inflow.transactionId);
   return { ...s, clear, out, doubted, items, ids: items.map((p) => p.id) };
 }
+
+/** A refund two purchases of the same merchant fit: one card with their list. */
+async function refundCard() {
+  const s = await setup();
+  const older = await add(s.space, s.current, "-40.00", "2026-09-01", "Магазин Ромашка");
+  const newer = await add(s.space, s.current, "-40.00", "2026-09-15", "Магазин Ромашка");
+  const refund = await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
+  const { items, unambiguousCount } = await listed(s.space);
+  expect(items).toHaveLength(1);
+  expect(items[0]!.purchases?.map((p) => p.transactionId)).toEqual([newer, older]);
+  expect(unambiguousCount).toBe(0);
+  return { ...s, older, newer, refund, id: items[0]!.id };
+}
+
+/** `n` clear pairs, a week apart, written straight to the table. */
+async function many(n: number) {
+  const s = await setup();
+  const [pair] = await pairs(s, ["11.00"]);
+  for (const id of [pair!.out, pair!.into])
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on)
+       SELECT household_id, gen_random_uuid(), account_id, subaccount_id, amount, currency, date '2000-01-01' + n * 7
+         FROM transactions.transactions, generate_series(1, $3::int) n
+        WHERE household_id = $1 AND id = $2`,
+      [s.space.householdId, id, n - 1],
+    );
+  return s;
+}
+
+describe("IMP-03@PoC FR 32, FR 33: the list of «Пропозиції»", () => {
+  beforeEach(() => {
+    flagOn = true;
+  });
+  const idsOf = (items: readonly Listed[]) => items.map((p) => p.id).sort();
+
+  it("IMP-03@PoC FR 33: a proposal keeps its id between reads; a transfer and a refund of one credit have different ids", async () => {
+    const s = await setup();
+    await add(s.space, s.current, "-25.00", "2026-09-10", "Крамниця Липа");
+    const credit = await add(s.space, s.current, "25.00", "2026-09-12", "Крамниця Липа");
+    await add(s.space, s.savings, "-25.00", "2026-09-12");
+    const { items, unambiguousCount } = await listed(s.space);
+    expect(items.map((p) => [p.pairKind, p.inflow.transactionId]).sort()).toEqual([
+      ["refund", credit],
+      ["transfer", credit],
+    ]);
+    expect(new Set(idsOf(items)).size).toBe(2);
+    expect(idsOf((await listed(s.space)).items)).toEqual(idsOf(items));
+    // The two share the credit: the transfer, which scores more than 5 points less, is the doubted one.
+    expect(items.filter((p) => p.unambiguous).map((p) => p.pairKind)).toEqual(["refund"]);
+    expect(unambiguousCount).toBe(1);
+  });
+
+  it("IMP-03@PoC FR 32: a pair with another candidate as good is not unambiguous", async () => {
+    const t = await three();
+    expect(t.items.filter((p) => !p.unambiguous).map((p) => p.id)).toEqual([t.doubted.id]);
+    expect((await listed(t.space)).unambiguousCount).toBe(2);
+  });
+
+  it("IMP-03@PoC FR 32: a refund card with a list of purchases is not unambiguous", async () => {
+    const t = await refundCard();
+    expect((await listed(t.space)).items).toMatchObject([{ id: t.id, unambiguous: false }]);
+  });
+
+  it("IMP-03@PoC FR 32: `unambiguousCount` counts the whole space when the list leaves some out", async () => {
+    const s = await many(501);
+    const list = await listed(s.space);
+    expect(list.more).toBe(true);
+    expect(list.count).toBeLessThan(501);
+    expect(list.unambiguousCount).toBe(501);
+  }, 180_000);
+
+  it("IMP-03@PoC FR 33 (security): another space counts none of these proposals; a scoped member gets no list", async () => {
+    const t = await three();
+    const other = await setup();
+    const [theirs] = await pairs(other, ["44.00"]);
+    const list = await listed(other.space);
+    expect(list).toMatchObject({ count: 1, unambiguousCount: 1 });
+    expect(list.items.map((p) => p.outflow.transactionId)).toEqual([theirs!.out]);
+    expect(t.ids).not.toContain(list.items[0]!.id);
+    for (const role of ["editor", "viewer"]) {
+      const res = await call(t.space, "GET", "/v1/transfer-proposals", undefined, { role, scoped: true });
+      expect(res.statusCode, role).toBe(404);
+      expect(leakText(res.body)).not.toContain('"unambiguousCount"');
+      expect(leakText(res.body)).not.toContain(t.out);
+    }
+  });
+});
+
+const CONFIRM = "proposals.confirm";
+const REJECT = "proposals.not-pair";
+const every = (action: string, excluded: readonly string[] = []) => ({
+  action,
+  selection: { kind: "filter", filter: ["unambiguous.eq:true"], excluded },
+});
+
+/** `debit:credit` of every open proposal, sorted. */
+const openSides = async (space: Space) =>
+  (await listed(space)).items.map((p) => `${p.outflow.transactionId}:${p.inflow.transactionId}`).sort();
+const idOf = (items: readonly Listed[], inflow: string) => {
+  const found = items.find((p) => p.inflow.transactionId === inflow);
+  expect(found, inflow).toBeDefined();
+  return found!.id;
+};
 
 const preview = async (space: Space, body: unknown) => {
   const res = await call(space, "POST", "/v1/bulk-actions/preview", body);
@@ -1001,18 +1089,6 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     expect(byHand.changed).toBe(1);
   });
 
-  async function refundCard() {
-    const s = await setup();
-    const older = await add(s.space, s.current, "-40.00", "2026-09-01", "Магазин Ромашка");
-    const newer = await add(s.space, s.current, "-40.00", "2026-09-15", "Магазин Ромашка");
-    const refund = await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
-    const { items, unambiguousCount } = await listed(s.space);
-    expect(items).toHaveLength(1);
-    expect(items[0]!.purchases?.map((p) => p.transactionId)).toEqual([newer, older]);
-    expect(unambiguousCount).toBe(0);
-    return { ...s, older, newer, refund, id: items[0]!.id };
-  }
-
   it("IMP-03@PoC AC60: bulk «Не пара» of a refund card rejects the refund with every purchase of its list", async () => {
     const t = await refundCard();
     expect(await preview(t.space, byIds(CONFIRM, [t.id]))).toMatchObject({
@@ -1029,6 +1105,35 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     expect(back[0]!.purchases?.map((p) => p.transactionId)).toEqual([t.newer, t.older]);
     await search(t.space);
     expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@PoC FR 33: a purchase a person rejected stays rejected after bulk «Не пара» of the card and its undo", async () => {
+    const s = await setup();
+    const rejected = await add(s.space, s.current, "-40.00", "2026-09-01", "Магазин Ромашка");
+    const middle = await add(s.space, s.current, "-40.00", "2026-09-10", "Магазин Ромашка");
+    const newer = await add(s.space, s.current, "-40.00", "2026-09-15", "Магазин Ромашка");
+    const refund = await add(s.space, s.current, "40.00", "2026-09-20", "Магазин Ромашка");
+    const byHand = await call(s.space, "POST", "/v1/refund-pairs/dismiss", {
+      purchaseId: rejected,
+      refundId: refund,
+    });
+    expect(byHand.statusCode, byHand.body).toBe(200);
+    const card = async () => {
+      const { items } = await listed(s.space);
+      expect(items).toHaveLength(1);
+      expect(items[0]!.purchases?.map((p) => p.transactionId)).toEqual([newer, middle]);
+      return items[0]!.id;
+    };
+    const done = await run(s.space, byIds(REJECT, [await card()]));
+    expect(done.changed).toBe(1);
+    expect((await listed(s.space)).items).toEqual([]);
+    expect((await undo(s.space, done.id)).undo).toMatchObject({ restored: 1 });
+    await card();
+    const { rows } = await db.owner.query<{ first_id: string }>(
+      `SELECT first_id::text FROM transfer_matching.pair_dismissals WHERE household_id = $1`,
+      [s.space.householdId],
+    );
+    expect(rows.map((r) => r.first_id)).toEqual([rejected]);
   });
 
   /** A purchase and its refund, and a pending hold with its charge: one proposal of each other kind. */
@@ -1132,20 +1237,6 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     expect((await confirmed(s.space)).map((p) => p.outflow.transactionId)).toEqual([b!.out]);
   });
 
-  /** `n` clear pairs, a week apart, written straight to the table. */
-  async function many(n: number) {
-    const s = await setup();
-    const [pair] = await pairs(s, ["11.00"]);
-    for (const id of [pair!.out, pair!.into])
-      await db.owner.query(
-        `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on)
-         SELECT household_id, gen_random_uuid(), account_id, subaccount_id, amount, currency, date '2000-01-01' + n * 7
-           FROM transactions.transactions, generate_series(1, $3::int) n
-          WHERE household_id = $1 AND id = $2`,
-        [s.space.householdId, id, n - 1],
-      );
-    return s;
-  }
   const pairCount = async (space: Space) =>
     (
       await db.owner.query<{ n: number }>(

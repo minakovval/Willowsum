@@ -16,6 +16,21 @@ export async function dismissedKeys(
   return new Set(rows.map((r) => pairKey(r.first_id, r.second_id)));
 }
 
+/** Whether this one pair is dismissed. */
+export async function isDismissed(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  kind: DismissalKind,
+  firstId: string,
+  secondId: string,
+): Promise<boolean> {
+  const { rowCount } = await q.query(
+    `SELECT 1 FROM pair_dismissals WHERE household_id = $1 AND kind = $2 AND first_id = $3 AND second_id = $4`,
+    [householdId, kind, firstId, secondId],
+  );
+  return rowCount === 1;
+}
+
 /** A new dismissal; false when the pair was dismissed already. */
 export async function insertDismissal(
   q: HouseholdQueryRunner,

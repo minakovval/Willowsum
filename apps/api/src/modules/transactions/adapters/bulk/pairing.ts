@@ -36,6 +36,8 @@ export interface TransactionPairing {
   facts(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, PairingFacts>>;
   /** Every confirmed transfer and every «Не пара» of one in the space. */
   transferPairs(householdId: string): Promise<readonly TransferPairState[]>;
+  /** What `transferPairs` says of this one pair; null — neither confirmed nor dismissed. */
+  transferPair(householdId: string, outflowId: string, inflowId: string): Promise<TransferPairState | null>;
   /** False — refused by the rules of «Поєднати в пару», or the pair was dismissed meanwhile. */
   join(householdId: string, actorId: string, outflowId: string, inflowId: string): Promise<boolean>;
   unjoin(householdId: string, actorId: string, outflowId: string, inflowId: string): Promise<boolean>;
@@ -128,6 +130,20 @@ export function createPairing(deps: {
           [householdId],
         );
         return rows.map((r) => ({ outflowId: r.outflow_id, inflowId: r.inflow_id, state: r.state }));
+      });
+    },
+    async transferPair(householdId, outflowId, inflowId) {
+      return db.inHousehold(householdId, async (q) => {
+        const { rows } = await q.query<{ state: "pair" | "dismissed" }>(
+          `SELECT 'pair' AS state FROM transfers
+            WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3
+           UNION ALL
+           SELECT 'dismissed' FROM transfer_dismissals
+            WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3`,
+          [householdId, outflowId, inflowId],
+        );
+        const found = rows.find((r) => r.state === "pair") ?? rows[0];
+        return found ? { outflowId, inflowId, state: found.state } : null;
       });
     },
     async join(householdId, actorId, outflowId, inflowId) {
