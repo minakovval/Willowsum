@@ -174,6 +174,15 @@ export function isTransferMark(value: string, transferHeader: boolean): boolean 
   return TRANSFER_WORD.test(v) || (transferHeader && YES_MARKS.has(v));
 }
 
+/**
+ * Whether «1», «+», «x» in a transfer column of a statement mean «yes»: under a header that says «переказ», or in a
+ * column the person chose — but never under a header that names the kind of operation («Тип»), where they are codes.
+ */
+export function readsYesMarks(header: string | null, chosenByPerson: boolean): boolean {
+  if (header !== null && headerMatch(header, HEADER_WORDS["transfer-flag"]) !== null) return true;
+  return chosenByPerson && (header === null || headerMatch(header, TYPE_WORDS) === null);
+}
+
 export interface HistoryColumn {
   readonly column: number;
   readonly header: string | null;
@@ -259,6 +268,8 @@ interface Scored {
   readonly role: HistoryRole;
   readonly score: number;
   readonly word?: string;
+  /** The transfer marks counted over every data row (`typeColumnTransfer`); absent — over the first ones. */
+  readonly seen?: { readonly count: number; readonly of: number };
 }
 
 /** The scores of the user's roles for one column: its header word, else what its cells hold. */
@@ -289,6 +300,30 @@ function historyScores(
   return scored;
 }
 
+/**
+ * FR 31: a «Тип» column with a transfer mark in any data row, however many values it has — for a column the first rows
+ * and the limit on values did not give the transfer mark. One pass; only a header that names the kind of operation.
+ */
+function typeColumnTransfer(
+  header: string | null,
+  rows: readonly (readonly string[])[],
+  column: number,
+): Scored | null {
+  const type = header ? headerMatch(header, TYPE_WORDS) : null;
+  if (!type) return null;
+  let count = 0;
+  let of = 0;
+  for (const r of rows) {
+    // As much of the cell as a row's mark keeps (`historyRows`): the work is bounded, and a mark counted is a mark read.
+    const cell = (r[column - 1] ?? "").trim().slice(0, HISTORY_LIMITS.valueChars);
+    if (cell === "") continue;
+    of++;
+    if (isTransferMark(cell, false)) count++;
+  }
+  if (count === 0) return null;
+  return { role: "transfer-flag", score: type.score + 0.1, word: type.word, seen: { count, of } };
+}
+
 const round2 = (x: number): number => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
 
 /**
@@ -305,10 +340,10 @@ export function analyzeHistoryColumns(
 ): HistoryColumn[] {
   const from = headerRow === null ? firstRow : headerRow + 1;
   const header = headerRow === null ? null : (rows[headerRow] ?? []);
-  const sample = rows
+  const data = rows
     .slice(from)
-    .filter((r) => filled(r) >= 2 && (header === null || !repeatsHeader(r, header)))
-    .slice(0, ANALYSIS_LIMITS.sampleRows);
+    .filter((r) => filled(r) >= 2 && (header === null || !repeatsHeader(r, header)));
+  const sample = data.slice(0, ANALYSIS_LIMITS.sampleRows);
   const scored = analysis.columns.map((c) => {
     const cells = sample.map((r) => r[c.column - 1] ?? "");
     const text = c.role.evidence.some((e) => e.code === "content" && e.word === "text");
@@ -326,6 +361,26 @@ export function analyzeHistoryColumns(
     if (h.score <= scored[i]!.c.role.chosen.score) continue;
     assigned.set(i, h);
     taken.add(h.role);
+  }
+  // After the choice above, so that a column read as the transfer mark from the first rows keeps the role.
+  if (!taken.has("transfer-flag")) {
+    // The only column the operation is described by stays its description: without one no rule is derived (FR 4), and a
+    // file imported as a statement would lose the text. The transfer mark is then an alternative.
+    const described = (i: number) =>
+      scored.some(
+        ({ c }, j) =>
+          j !== i && !assigned.has(j) && ["description", "counterparty"].includes(c.role.chosen.value),
+      );
+    let best: { i: number; h: Scored } | null = null;
+    for (const [i, s] of scored.entries()) {
+      if (s.scores.some((h) => h.role === "transfer-flag")) continue;
+      const h = typeColumnTransfer(s.c.header, data, s.c.column);
+      if (!h) continue;
+      s.scores.push(h);
+      if (assigned.has(i) || h.score <= s.c.role.chosen.score || !described(i)) continue;
+      if (!best || h.score > best.h.score) best = { i, h };
+    }
+    if (best) assigned.set(best.i, best.h);
   }
   return scored.map(({ c, cells, scores }, i) => {
     const examples = cells.filter((x) => x.trim() !== "").slice(0, ANALYSIS_LIMITS.examples);
@@ -351,8 +406,10 @@ export function analyzeHistoryColumns(
                 {
                   code: "transfer-values" as const,
                   column: c.column,
-                  count: cells.filter((x) => isTransferMark(x, true)).length,
-                  of: cells.filter((x) => x.trim() !== "").length,
+                  ...(mine.seen ?? {
+                    count: cells.filter((x) => isTransferMark(x, true)).length,
+                    of: cells.filter((x) => x.trim() !== "").length,
+                  }),
                 },
               ]
             : []),
@@ -626,6 +683,14 @@ export function historyRows(
   });
 }
 
+/** The values shown, at most the limit; over it the transfer ones are kept first, so none is cut and left unmarked. */
+const shownValues = <T>(all: readonly T[], isTransfer: (v: T) => boolean): T[] =>
+  all.length <= HISTORY_LIMITS.transferValues
+    ? [...all]
+    : [...all]
+        .sort((a, b) => Number(isTransfer(b)) - Number(isTransfer(a)))
+        .slice(0, HISTORY_LIMITS.transferValues);
+
 /** FR 5: the transfer column's values with their counts and whether each marks a transfer (the engine's suggestion). */
 export function transferValues(
   rows: readonly HistoryRow[],
@@ -642,7 +707,7 @@ export function transferValues(
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .map(([value, count]) => ({ value, count, transfer: isTransferMark(value, transferHeader) }));
   return {
-    values: all.slice(0, HISTORY_LIMITS.transferValues),
+    values: shownValues(all, (v) => v.transfer),
     more: all.length > HISTORY_LIMITS.transferValues,
   };
 }
@@ -710,7 +775,7 @@ export function operationTypes(
   return {
     column: column.column,
     signed,
-    values: all.slice(0, HISTORY_LIMITS.transferValues),
+    values: shownValues(all, (v) => v.kind === "transfer"),
     more: all.length > HISTORY_LIMITS.transferValues,
   };
 }
