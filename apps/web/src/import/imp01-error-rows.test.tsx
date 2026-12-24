@@ -155,6 +155,14 @@ const title = async () => (await screen.findByRole("heading", { level: 3 })).tex
 const list = () => screen.getByRole("table", { name: /Рядки з помилкою/ });
 const listed = () => screen.findByRole("table", { name: /Рядки з помилкою/ });
 const bodyRows = () => within(list()).getAllByRole("row").slice(1);
+const applyButton = () => screen.getByText("Застосувати").closest("a, button")!;
+const skip = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Пропустити ці рядки" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Пропустити" }));
+  return dialog;
+};
+
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
@@ -239,13 +247,28 @@ describe("IMP-01@poc FR 11: all the rows of the question", () => {
 });
 
 describe("IMP-01@poc FR 11: skipping", () => {
+  it("IMP-01@poc FR 11: every error row is a fee-basis row: after the skip «Застосувати» is active and nothing asks to skip", async () => {
+    const { sent } = open(range(3).map(fee));
+    await screen.findByRole("heading", { level: 3 });
+    expect(applyButton().getAttribute("aria-disabled")).toBe("true");
+    await skip();
+    await waitFor(() => expect(applyButton().getAttribute("aria-disabled")).not.toBe("true"));
+    expect(sent).toHaveLength(3);
+    expect(document.body.textContent).not.toMatch(/пропустіть|Пропустити/);
+    expect(screen.queryByRole("table", { name: /Рядки з помилкою/ })).toBeNull();
+  });
+
   it("IMP-01@poc FR 11: a row that only waits for the account's currency is neither counted, listed nor skipped", async () => {
     const { sent } = open([{ row: 2, issue: "currency", flags: ["currency-missing"] }, fee(3)], {
       accountId: null,
     });
     expect(await title()).toBe("1 рядок: не видно, чи сума вже містить комісію");
     await waitFor(() => expect(bodyRows()).toHaveLength(1));
-    fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Пропустити ці рядки" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent!.replace(/\s/g, " ")).toContain("Буде пропущено: 1 рядок");
+    expect(dialog.textContent).not.toMatch(/2\sрядки/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Пропустити" }));
     await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 3, action: "exclude" }]));
   });
 });
