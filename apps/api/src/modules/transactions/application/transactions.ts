@@ -40,7 +40,7 @@ export interface ObviousFacts {
   readonly description: string | null;
   /** Posted, shown, not split, not merged, in no transfer, not rolled back, not marked «Це переказ». */
   readonly free: boolean;
-  /** The person said «Це не переказ». */
+  /** A person marked it «Це не переказ», or a bulk action of «Односторонні» changed it (FR 33). */
   readonly notTransfer: boolean;
 }
 

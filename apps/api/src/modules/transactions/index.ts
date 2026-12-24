@@ -1,4 +1,5 @@
 // Public interface of the transactions module (ARC-01 FR 2). Other modules import only this file.
+import { createOneSidedBulkActions } from "./adapters/bulk/one-sided.ts";
 import type { Money } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
@@ -1720,3 +1721,23 @@ export { createTagBulkActions as createTransactionTagBulkActions } from "./adapt
  * `transactions.confirm-category` for module bulk-actions (`db`: the transactions module's own database).
  */
 export { createReviewBulkActions as createTransactionReviewBulkActions } from "./adapters/bulk/review.ts";
+/**
+ * IMP-03@PoC FR 33 (src/wiring.ts `bulkActionsServicesFor`): the bulk actions of «Пари → Односторонні». `db`: the
+ * transactions module's own database.
+ */
+export function createTransactionOneSidedBulkActions(
+  db: ModuleDatabase,
+  ports: {
+    readonly accounts: HandOffDeps["accounts"];
+    readonly ledger: HandOffDeps["ledger"];
+    readonly audit: Pick<AuditLog, "record">;
+    /** The release flag of transfers for the space. */
+    readonly enabled: (householdId: string) => Promise<boolean>;
+  },
+): ReturnType<typeof createOneSidedBulkActions> {
+  return createOneSidedBulkActions({
+    db,
+    enabled: ports.enabled,
+    handOff: { accounts: ports.accounts, ledger: ports.ledger, audit: transactionAudit(ports.audit) },
+  });
+}

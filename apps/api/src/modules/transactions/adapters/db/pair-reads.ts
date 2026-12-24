@@ -108,6 +108,10 @@ export async function pairingSingles(
   }));
 }
 
+/** IMP-03@PoC FR 33: a bulk action of «Односторонні» changed the row: the system joins no pair with it. */
+const BLOCKED = `EXISTS (SELECT 1 FROM auto_join_blocks b
+                          WHERE b.household_id = transactions.household_id AND b.transaction_id = transactions.id)`;
+
 /**
  * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the free transactions the import batch `batchId` wrote from rows its user's
  * table marked as transfers (0026_table_transfer.sql) — in no transfer, shown, posted, not split, not merged, not zero,
@@ -125,7 +129,7 @@ export async function tableTransferSides(
             NULLIF(concat_ws(' ', description, bank_description), '') AS description, import_batch_id
        FROM transactions
       WHERE household_id = $1 AND ${FREE} AND table_transfer AND import_batch_id = $2::uuid AND amount <> 0
-        AND (one_sided IS NULL OR one_sided <> 'dismissed')
+        AND (one_sided IS NULL OR one_sided <> 'dismissed') AND NOT ${BLOCKED}
       ORDER BY occurred_on, id
       LIMIT $3`,
     [householdId, batchId, limit],
@@ -170,7 +174,7 @@ export async function obviousFacts(
     `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
             NULLIF(concat_ws(' ', description, bank_description), '') AS description,
             (${FREE} AND one_sided IS DISTINCT FROM 'marked') AS free,
-            (one_sided IS NOT DISTINCT FROM 'dismissed') AS not_transfer
+            (one_sided IS NOT DISTINCT FROM 'dismissed' OR ${BLOCKED}) AS not_transfer
        FROM transactions
       WHERE household_id = $1 AND id = ANY($2::uuid[])`,
     [householdId, [...ids]],

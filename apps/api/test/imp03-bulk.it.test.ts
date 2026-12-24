@@ -1,0 +1,709 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { createBulkActionsWorkerQueue } from "../src/modules/bulk-actions/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { createAuditLog } from "../src/modules/audit/index.ts";
+import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createLedger } from "../src/modules/ledger/index.ts";
+import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import {
+  createAccountDirectory,
+  createAccountNumbers,
+  createAccountsServices,
+} from "../src/modules/accounts/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  createCategorizationServices,
+  createRefundCategories,
+  createTransactionCategories,
+} from "../src/modules/categorization/index.ts";
+import {
+  createHoldSettlement,
+  createOneSidedFlagging,
+  createTransactionLookup,
+  createTransactionsServices,
+  createTransferCandidates,
+  createTransferMarking,
+} from "../src/modules/transactions/index.ts";
+import {
+  createObviousPairs,
+  createRefundPairLookup,
+  createTransferMatchingServices,
+  type ObviousPairs,
+} from "../src/modules/transfer-matching/index.ts";
+import { bulkActionsServicesFor } from "../src/wiring.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+
+/**
+ * IMP-03@PoC FR 33, FR 34 (AC43, AC50): the bulk actions of «Односторонні» and the sum of a selection of «Пари» through the real API on a real
+ * PostgreSQL. Every name and amount is synthetic; the clock is fixed.
+ */
+const WEB = "http://localhost:5173";
+const NOW = Date.parse("2026-11-20T10:00:00Z");
+/** The clock of the bulk actions alone: moved to pass the 24 hours of «Відмінити». */
+let bulkNow = NOW;
+const OWN = "Переказ між своїми рахунками";
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let app: ReturnType<typeof buildServer>;
+let audit: ReturnType<typeof createAuditLog>;
+let obvious: ObviousPairs;
+let flagOn = true;
+let transfersOn = true;
+const cardAccounts = new Set<string>();
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+}
+
+const newSpace = async (): Promise<Space> => {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  return { accountId, householdId };
+};
+
+const call = (
+  space: Space,
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  url: string,
+  body?: unknown,
+  principal: { role?: string; scoped?: boolean; userId?: string } = {},
+  extra: Record<string, string> = {},
+) =>
+  app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...principal }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...extra,
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+
+async function account(space: Space): Promise<string> {
+  const res = await call(space, "POST", "/v1/accounts", {
+    kind: "current",
+    name: `Рахунок ${randomUUID().slice(0, 6)}`,
+    balance: { amount: "5000.00", currency: "EUR" },
+    balanceDate: "2026-01-01",
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json().id as string;
+}
+
+async function setup() {
+  const space = await newSpace();
+  return { space, current: await account(space), savings: await account(space) };
+}
+
+async function add(
+  space: Space,
+  accountId: string,
+  amount: string,
+  date: string,
+  text = "Крамниця Тест",
+  status?: "pending",
+  description = text,
+) {
+  const res = await call(space, "POST", "/v1/transactions", {
+    accountId,
+    amount: { amount, currency: "EUR" },
+    date,
+    counterparty: text,
+    // Transfer words are read in the description only (FR 25); the merchant of a refund is the counterparty.
+    description,
+    ...(status ? { status } : {}),
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json().id as string;
+}
+
+async function search(space: Space) {
+  const res = await call(space, "POST", "/v1/transfer-proposals/search");
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as { count: number; joined?: number };
+}
+
+interface Confirmed {
+  id: string;
+  pairKind: string;
+  outflow: { transactionId: string };
+  inflow: { transactionId: string };
+  joinedBySystem: boolean;
+}
+const confirmed = async (space: Space) =>
+  (await call(space, "GET", "/v1/transfer-pairs")).json().items as Confirmed[];
+
+interface Proposal {
+  outflow: { transactionId: string };
+  inflow: { transactionId: string };
+  pairKind: string;
+  score: number;
+  confidence: string;
+}
+
+/** The ports of «Очевидна пара» over `databases`, wired as main.ts does. */
+function portsOver(databases: RealModulesDatabase["databases"]) {
+  const trail = createAuditLog(databases.for("audit"));
+  const directory = createCategoryDirectory({
+    db: databases.for("categories"),
+    audit: trail,
+    newId: randomUUID,
+  });
+  const fx = createFxRates({ db: databases.for("fx-rates"), now: () => NOW });
+  const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
+  const lookup = createRefundPairLookup(databases.for("transfer-matching"));
+  const candidates = createTransferCandidates(databases.for("transactions"));
+  const marking = createTransferMarking(databases.for("transactions"), {
+    inRefundPair: lookup.inPair,
+    accounts: createAccountDirectory(databases.for("accounts")),
+    ledger: createLedger(databases.for("ledger")),
+    audit: trail,
+    newId: randomUUID,
+    rates,
+  });
+  return {
+    db: databases.for("transfer-matching"),
+    enabled: async () => flagOn,
+    candidates,
+    marking,
+    rates,
+    refunds: {
+      audit: trail,
+      sides: candidates,
+      categories: createRefundCategories(databases.for("categorization"), directory),
+    },
+    holds: { sides: candidates },
+  };
+}
+
+beforeAll(async () => {
+  db = await setupRealModules(6);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  const ledger = createLedger(db.databases.for("ledger"));
+  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
+  const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
+  const isEnabled = async (_h: string, flag: string) =>
+    flag === "transactions.obvious-pairs" ? flagOn : flag !== "transactions.transfers" || transfersOn;
+  const accounts = createAccountDirectory(db.databases.for("accounts"));
+  const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
+  const ports = portsOver(db.databases);
+  const { candidates, refunds } = ports;
+  const oneSided = {
+    singles: candidates.singles,
+    oneSided: candidates.oneSided,
+    confirmed: candidates.confirmed,
+    cards: async () => cardAccounts,
+    ownNumbers: (h: string) =>
+      createAccountNumbers(
+        db.databases.for("accounts"),
+        createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+      ).numbers(h),
+    flag: (
+      h: string,
+      actor: string,
+      items: Parameters<ReturnType<typeof createOneSidedFlagging>["flag"]>[2],
+    ) =>
+      createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
+        h,
+        actor,
+        items,
+      ),
+    today: async () => "2026-11-20",
+  };
+  obvious = createObviousPairs(ports);
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: { ...fakeFlags(), isEnabled },
+        authenticate: testAuthenticate,
+        accounts: createAccountsServices({
+          walletUsage: [],
+          pendingPostings: [],
+          ledger,
+          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+        }),
+        transactions: createTransactionsServices({
+          inRefundPair: lookup.inPair,
+          accounts,
+          ledger,
+          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+          categories: directory,
+          flags: { isEnabled },
+          rates,
+          duplicates: createDuplicateCheck(),
+        }),
+        transferMatching: createTransferMatchingServices({
+          candidates,
+          rates,
+          paired: lookup.pairedIds,
+          // As main.ts wires it: what says which operation a side is (IMP-03 FR 35).
+          sideFacts: {
+            texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
+            categories: (householdId, ids) =>
+              createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
+          },
+          oneSided,
+          refunds,
+          holds: {
+            audit,
+            sides: candidates,
+            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+          },
+          obvious,
+          totals: (amounts) =>
+            createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }).total(amounts),
+        }),
+        categories: createCategoriesServices({
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+          usage: [],
+        }),
+        categorization: createCategorizationServices({
+          transactions: createTransactionLookup(db.databases.for("transactions")),
+          categories: directory,
+          audit,
+        }),
+        bulkActions: bulkActionsServicesFor(
+          audit,
+          db.databases,
+          { now: () => bulkNow },
+          {
+            isEnabled,
+          },
+        ),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+/** The worker as main.ts wires it for bulk actions (no flags), until no job of the space is left. */
+async function drain(space: Space): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createBulkActionsWorkerQueue(
+        db.databases.for("bulk-actions"),
+        bulkActionsServicesFor(audit, db.databases, { now: () => bulkNow }),
+      ),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 100; i++) {
+      await worker.tick();
+      await worker.idle();
+      const { rows } = await db.owner.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM bulk_actions.jobs WHERE household_id = $1 AND state = 'queued'`,
+        [space.householdId],
+      );
+      if (rows[0]!.n === 0) return;
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+const audited = (space: Space, type: string, id: string) => audit.entriesFor(space.householdId, { type, id });
+
+interface Report {
+  id: string;
+  status: string;
+  count: number;
+  changed: number;
+  processed: number;
+  skipped: Record<string, number>;
+  skippedRecords: { id: string; reason: string; issue: string | null }[];
+  undo: { restored: number; notRestored: number };
+}
+const MARK = "transactions.mark-transfer";
+const NOT = "transactions.not-a-transfer";
+const byIds = (action: string, ids: readonly string[]) => ({ action, selection: { kind: "ids", ids } });
+async function run(space: Space, body: unknown) {
+  const res = await call(space, "POST", "/v1/bulk-actions", body);
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json() as Report;
+}
+async function undo(space: Space, id: string) {
+  const res = await call(space, "POST", `/v1/bulk-actions/${id}/undo`);
+  expect(res.statusCode, res.body).toBeLessThan(300);
+  return res.json() as Report;
+}
+const report = async (space: Space, id: string) =>
+  (await call(space, "GET", `/v1/bulk-actions/${id}`)).json() as Report;
+const states = async (space: Space, ids: readonly string[]) => {
+  const { rows } = await db.owner.query<{ state: string | null }>(
+    `SELECT one_sided AS state FROM transactions.transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[]) ORDER BY amount`,
+    [space.householdId, [...ids]],
+  );
+  return rows.map((r) => r.state);
+};
+
+/** Two flagged one-sided transfers: a debit and a credit that are no pair of each other. */
+async function two() {
+  const s = await setup();
+  const debit = await add(s.space, s.current, "-30.00", "2026-10-10", OWN);
+  const credit = await add(s.space, s.current, "40.00", "2026-10-20", OWN);
+  await search(s.space);
+  return { ...s, debit, credit, ids: [debit, credit] };
+}
+
+describe("IMP-03@PoC FR 33: bulk actions on «Односторонні»", () => {
+  beforeEach(() => {
+    flagOn = true;
+    bulkNow = NOW;
+  });
+
+  it.each([
+    ["AC43: «Це переказ»", MARK, "marked"],
+    ["FR 33: «Це не переказ»", NOT, "dismissed"],
+  ])("IMP-03@PoC %s on two, then undo", async (_name, action, state) => {
+    const t = await two();
+    expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
+    const preview = await call(t.space, "POST", "/v1/bulk-actions/preview", byIds(action, t.ids));
+    expect(preview.json()).toMatchObject({ count: 2, changes: 2, background: false });
+    expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
+    const done = await run(t.space, byIds(action, t.ids));
+    expect(done).toMatchObject({ changed: 2, status: "completed" });
+    expect(await states(t.space, t.ids)).toEqual([state, state]);
+    // FR 22: only a marked one is out of income and expense.
+    await drain(t.space);
+    for (const id of t.ids) {
+      const entries = await audited(t.space, "transactions.transaction", id);
+      // DAT-03 FR 11: the flag's own entry only; the action writes one group entry.
+      expect(entries.filter((e) => e.changes.some((c) => c.field === "oneSidedTransfer"))).toHaveLength(1);
+    }
+    expect(await audited(t.space, "bulk-actions.action", done.id)).toHaveLength(1);
+    expect((await undo(t.space, done.id)).undo).toMatchObject({ restored: 2, notRestored: 0 });
+    expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
+  });
+
+  it.each([
+    ["«Це переказ», undone", MARK, true],
+    ["«Це не переказ», undone", NOT, true],
+    ["«Це не переказ»", NOT, false],
+  ])("IMP-03@PoC FR 33: after %s the system joins no pair with the operation", async (_n, action, undone) => {
+    const s = await setup();
+    const debit = await add(s.space, s.current, "-500.00", "2026-10-10", OWN);
+    await search(s.space);
+    const done = await run(s.space, byIds(action, [debit]));
+    if (undone) await undo(s.space, done.id);
+    // The other side arrives later: an obvious pair (FR 25) but for the bulk action.
+    await add(s.space, s.savings, "500.00", "2026-10-11", OWN);
+    expect(await search(s.space)).toMatchObject({ joined: 0 });
+    expect(await confirmed(s.space)).toEqual([]);
+  });
+
+  it("IMP-03@PoC FR 25: without a bulk action the same two are joined (the control of the test above)", async () => {
+    const s = await setup();
+    await add(s.space, s.current, "-500.00", "2026-10-10", OWN);
+    await search(s.space);
+    await add(s.space, s.savings, "500.00", "2026-10-11", OWN);
+    expect(await search(s.space)).toMatchObject({ joined: 1 });
+  });
+
+  it("IMP-03@PoC FR 33: undo leaves what was changed after the action", async () => {
+    const t = await two();
+    const done = await run(t.space, byIds(MARK, t.ids));
+    const changed = await call(t.space, "PUT", `/v1/transactions/${t.debit}/one-sided-transfer`, {
+      isTransfer: false,
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((await undo(t.space, done.id)).undo).toMatchObject({ restored: 1, notRestored: 1 });
+    expect(await states(t.space, t.ids)).toEqual(["dismissed", "flagged"]);
+  });
+
+  it("IMP-03@PoC FR 33: no undo 24 hours after the action", async () => {
+    const t = await two();
+    const done = await run(t.space, byIds(MARK, t.ids));
+    bulkNow = NOW + 25 * 3_600_000;
+    const res = await call(t.space, "POST", `/v1/bulk-actions/${done.id}/undo`);
+    expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    expect(await states(t.space, t.ids)).toEqual(["marked", "marked"]);
+  });
+
+  it("IMP-03@PoC FR 33: another space's and an unknown operation are skipped alike; the audit holds nothing of theirs", async () => {
+    const t = await two();
+    const other = await two();
+    const unknown = randomUUID();
+    const done = await run(t.space, byIds(NOT, [t.debit, other.debit, unknown]));
+    expect(done).toMatchObject({ changed: 1, skipped: { unavailable: 2 } });
+    expect(done.skippedRecords.map((r) => [r.reason, r.issue])).toEqual([
+      ["unavailable", null],
+      ["unavailable", null],
+    ]);
+    expect(await states(other.space, other.ids)).toEqual(["flagged", "flagged"]);
+    await drain(t.space);
+    const [entry] = await audited(t.space, "bulk-actions.action", done.id);
+    expect(JSON.stringify(entry)).not.toContain(other.debit);
+    expect(JSON.stringify(entry)).not.toContain(unknown);
+    const none = await call(t.space, "POST", "/v1/bulk-actions", byIds(NOT, [other.debit, unknown]));
+    expect(none.statusCode, none.body).toBe(404);
+  });
+
+  it("IMP-03@PoC FR 33: a side of a pair and a closed account are skipped with the reason", async () => {
+    const t = await two();
+    const [p] = await pairs(t, ["90.00"]);
+    const paired = await call(t.space, "POST", `/v1/transactions/${p!.out}/transfer`, {
+      counterpartId: p!.into,
+    });
+    expect(paired.statusCode, paired.body).toBeLessThan(300);
+    const closedAccount = await account(t.space);
+    const closed = await add(t.space, closedAccount, "-10.00", "2026-10-02");
+    const res = await call(t.space, "POST", `/v1/accounts/${closedAccount}/close`, {
+      closedOn: "2026-11-19",
+      settlement: { kind: "adjustment" },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const done = await run(t.space, byIds(MARK, [t.debit, p!.out, closed]));
+    expect(done).toMatchObject({ changed: 1, skipped: { invalid: 2 } });
+    expect(done.skippedRecords.map((r) => r.issue).sort()).toEqual([
+      "account.closed",
+      "transaction.in_transfer",
+    ]);
+  });
+
+  it("IMP-03@PoC FR 33: the same Idempotency-Key runs the action once", async () => {
+    const t = await two();
+    const key = { "idempotency-key": randomUUID() };
+    const first = await call(t.space, "POST", "/v1/bulk-actions", byIds(MARK, t.ids), {}, key);
+    const again = await call(t.space, "POST", "/v1/bulk-actions", byIds(MARK, t.ids), {}, key);
+    expect([first.statusCode, again.statusCode]).toEqual([201, 201]);
+    expect(again.json().id).toBe(first.json().id);
+  });
+
+  it("IMP-03@PoC FR 33 (concurrency): two «Це переказ» at once change each operation once", async () => {
+    const t = await two();
+    const both = await Promise.all(
+      [0, 1].map(() => call(t.space, "POST", "/v1/bulk-actions", byIds(MARK, t.ids))),
+    );
+    const changed = both.filter((r) => r.statusCode === 201).map((r) => (r.json() as Report).changed);
+    expect(changed.reduce((a, b) => a + b, 0)).toBe(2);
+    expect(await states(t.space, t.ids)).toEqual(["marked", "marked"]);
+  });
+
+  /** `n` copies of one stored operation, written straight to the table. */
+  async function copies(space: Space, id: string, n: number) {
+    const { rows } = await db.owner.query<{ id: string }>(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on)
+       SELECT household_id, gen_random_uuid(), account_id, subaccount_id, amount - n, currency, occurred_on
+         FROM transactions.transactions, generate_series(1, $3::int) n
+        WHERE household_id = $1 AND id = $2
+       RETURNING id`,
+      [space.householdId, id, n],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  it("IMP-03@PoC FR 33: more than 50 operations are marked and undone by the worker", async () => {
+    const s = await setup();
+    const one = await add(s.space, s.current, "-10.00", "2026-10-10");
+    const ids = [one, ...(await copies(s.space, one, 50))];
+    const started = await run(s.space, byIds(MARK, ids));
+    expect(started).toMatchObject({ count: 51, status: "running", processed: 0 });
+    await drain(s.space);
+    expect(await report(s.space, started.id)).toMatchObject({ status: "completed", changed: 51 });
+    await undo(s.space, started.id);
+    await drain(s.space);
+    expect((await report(s.space, started.id)).undo).toMatchObject({ restored: 51, notRestored: 0 });
+    expect(new Set(await states(s.space, ids))).toEqual(new Set([null]));
+  }, 120_000);
+
+  it("IMP-03@PoC FR 33: 501 operations are refused and nothing changes", async () => {
+    const s = await setup();
+    const one = await add(s.space, s.current, "-10.00", "2026-10-10");
+    const ids = [one, ...(await copies(s.space, one, 500))];
+    const res = await call(s.space, "POST", "/v1/bulk-actions", byIds(MARK, ids));
+    expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    expect(new Set(await states(s.space, ids))).toEqual(new Set([null]));
+  });
+
+  it("IMP-03@PoC FR 33: without the release flag the actions do not exist", async () => {
+    const t = await two();
+    flagOn = false;
+    transfersOn = false;
+    const res = await call(t.space, "POST", "/v1/bulk-actions", byIds(MARK, t.ids));
+    transfersOn = true;
+    expect(res.statusCode, res.body).toBe(400);
+    expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
+  });
+
+  it.each(["owner", "admin", "editor"])(
+    "IMP-03@PoC FR 33: «%s» runs and undoes both actions",
+    async (role) => {
+      const t = await two();
+      for (const action of [MARK, NOT]) {
+        const preview = await call(t.space, "POST", "/v1/bulk-actions/preview", byIds(action, t.ids), {
+          role,
+        });
+        expect(preview.statusCode, preview.body).toBe(200);
+        const res = await call(t.space, "POST", "/v1/bulk-actions", byIds(action, t.ids), { role });
+        expect(res.statusCode, res.body).toBe(201);
+        const back = await call(t.space, "POST", `/v1/bulk-actions/${res.json().id}/undo`, undefined, {
+          role,
+        });
+        expect(back.statusCode, back.body).toBeLessThan(300);
+      }
+      expect(await states(t.space, t.ids)).toEqual(["flagged", "flagged"]);
+    },
+  );
+
+  it.each([
+    ["viewer", { role: "viewer" }],
+    ["advisor", { role: "advisor" }],
+    ["a scoped editor", { role: "editor", scoped: true }],
+    ["a scoped viewer", { role: "viewer", scoped: true }],
+  ])("IMP-03@PoC FR 33: %s runs, previews and undoes nothing", async (_n, principal) => {
+    const t = await two();
+    const done = await run(t.space, byIds(MARK, t.ids));
+    for (const action of [MARK, NOT])
+      for (const url of ["/v1/bulk-actions/preview", "/v1/bulk-actions"]) {
+        const res = await call(t.space, "POST", url, byIds(action, t.ids), principal);
+        expect(res.statusCode, res.body).toBe(403);
+      }
+    const back = await call(t.space, "POST", `/v1/bulk-actions/${done.id}/undo`, undefined, principal);
+    expect(back.statusCode, back.body).toBe(403);
+    expect(await states(t.space, t.ids)).toEqual(["marked", "marked"]);
+  });
+});
+
+/** `n` transfer pairs, each on its own day, of different amounts — no pair is another's candidate. */
+async function pairs(s: Awaited<ReturnType<typeof setup>>, amounts: readonly string[]) {
+  const made: { out: string; into: string }[] = [];
+  for (const [i, amount] of amounts.entries()) {
+    const date = `2026-${String(i + 3).padStart(2, "0")}-10`;
+    made.push({
+      out: await add(s.space, s.current, `-${amount}`, date),
+      into: await add(s.space, s.savings, amount, date),
+    });
+  }
+  return made;
+}
+
+describe("IMP-03@PoC FR 34: the sum of a selection", () => {
+  beforeEach(() => {
+    flagOn = false;
+  });
+  const URL_ = "/v1/pair-totals/selection";
+  const chosen = (...of: readonly (readonly [string, string])[]) => ({
+    part: "proposals",
+    proposals: of.map(([pairKind, inflowTransactionId]) => ({ pairKind, inflowTransactionId })),
+  });
+  const sumOf = async (space: Space, body: unknown) => {
+    const res = await call(space, "POST", URL_, body);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().directions as { direction: string; amount: unknown; count: number }[];
+  };
+
+  /** AC45's three proposals: a transfer, a refund and a hold. */
+  async function three() {
+    const s = await setup();
+    const out = await add(s.space, s.current, "-500.00", "2026-05-10");
+    const into = await add(s.space, s.savings, "498.00", "2026-05-10");
+    await add(s.space, s.current, "-80.00", "2026-08-01", "Крамниця Друга");
+    const refund = await add(s.space, s.current, "80.00", "2026-08-05", "Крамниця Друга");
+    await add(s.space, s.current, "-45.20", "2026-10-10", "Кавʼярня Тест", "pending");
+    const charge = await add(s.space, s.current, "-46.00", "2026-10-11", "Кавʼярня Тест");
+    return { ...s, out, into, refund, charge };
+  }
+
+  it("IMP-03@PoC AC50: two ticked of 500, 80 and 46 sum to 580; the part's total stays 626", async () => {
+    const t = await three();
+    expect(await sumOf(t.space, chosen(["transfer", t.into], ["refund", t.refund]))).toMatchObject([
+      { direction: "all", amount: { amount: "580", currency: "EUR" }, count: 2 },
+    ]);
+    expect(await sumOf(t.space, chosen(["hold", t.charge]))).toMatchObject([
+      { amount: { amount: "46", currency: "EUR" }, count: 1 },
+    ]);
+    const all = await call(t.space, "GET", "/v1/pair-totals?part=proposals");
+    expect(all.json().directions[0]).toMatchObject({ amount: { amount: "626" }, count: 3 });
+  });
+
+  it("IMP-03@PoC FR 34: an operation in two ticked proposals counts once", async () => {
+    const s = await setup();
+    await add(s.space, s.current, "-80.00", "2026-10-01");
+    await add(s.space, s.savings, "-80.00", "2026-10-30");
+    const credit = await add(s.space, s.current, "80.00", "2026-10-31");
+    const listed = (await call(s.space, "GET", "/v1/transfer-proposals")).json().items as Proposal[];
+    expect(listed.map((p) => [p.pairKind, p.inflow.transactionId]).sort()).toEqual([
+      ["refund", credit],
+      ["transfer", credit],
+    ]);
+    const [sum] = await sumOf(s.space, chosen(["transfer", credit], ["refund", credit]));
+    expect(sum).toMatchObject({ amount: { amount: "80" }, count: 1 });
+  });
+
+  it("IMP-03@PoC FR 34: ticked one-sided transfers sum apart, debits and credits", async () => {
+    const t = await two();
+    await add(t.space, t.current, "-100.00", "2026-10-02", OWN);
+    await search(t.space);
+    const sums = await sumOf(t.space, { part: "one-sided", ids: [t.debit, t.credit, t.debit] });
+    expect(sums).toMatchObject([
+      { direction: "out", amount: { amount: "30" }, count: 1 },
+      { direction: "in", amount: { amount: "40" }, count: 1 },
+    ]);
+  });
+
+  it("IMP-03@PoC FR 34: another space's and unknown elements add nothing", async () => {
+    const t = await three();
+    const other = await three();
+    const mixed = chosen(
+      ["transfer", t.into],
+      ["transfer", other.into],
+      ["refund", other.refund],
+      ["hold", randomUUID()],
+    );
+    expect(await sumOf(t.space, mixed)).toMatchObject([{ amount: { amount: "500" }, count: 1 }]);
+    const theirs = await two();
+    expect(await sumOf(t.space, { part: "one-sided", ids: theirs.ids })).toMatchObject([
+      { count: 0 },
+      { count: 0 },
+    ]);
+  });
+
+  it("IMP-03@PoC FR 34: every role reads the sum of a selection; a scoped member gets nothing", async () => {
+    const t = await three();
+    const body = chosen(["transfer", t.into]);
+    for (const role of ["owner", "admin", "editor", "viewer", "advisor"]) {
+      const res = await call(t.space, "POST", URL_, body, { role });
+      expect(res.statusCode, role).toBe(200);
+      expect(res.json().directions[0]).toMatchObject({ count: 1 });
+      // As GET /v1/pair-totals: a scoped member gets nothing (an owner or admin is never scoped).
+      const scoped = await call(t.space, "POST", URL_, body, { role, scoped: true });
+      expect(scoped.statusCode, role).toBe(["owner", "admin"].includes(role) ? 403 : 404);
+      expect(scoped.body).not.toContain("directions");
+    }
+  });
+});
