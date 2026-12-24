@@ -5,6 +5,7 @@ import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
+import { useColumnFit } from "./useColumnFit.ts";
 
 export type TableSortDirection = "asc" | "desc";
 
@@ -172,7 +173,8 @@ function countText(
 
 /**
  * CMP-26@PoC Table: a dense, semantic table (`table`, `th scope`, a sort button with `aria-sort`) that never
- * scrolls sideways: in a container narrower than 520 px every row is a card (CSS container query, `.ws-dtable`).
+ * scrolls sideways: in a container narrower than 520 px every row is a card (CSS container query, `.ws-dtable`), and
+ * so it is in a wider one where the columns do not fit (`useColumnFit`, `data-cards`).
  * The consumer owns the rows, the order and the money: amounts arrive as cells, nothing is calculated here.
  * Loading is a skeleton, empty and error are states in the frame.
  */
@@ -208,6 +210,9 @@ export function Table({
     }
   }, [sort, announce]);
   const shown = columns.filter((c) => !c.hidden);
+  const wrap = useRef<HTMLDivElement | null>(null);
+  // A `flat` widget keeps its rows as rows at every width.
+  useColumnFit(wrap, !flat);
 
   const rowKeys = (e: KeyboardEvent<HTMLTableRowElement>, row: TableRow) => {
     // Enter on the row itself opens it; Enter on a checkbox or a link inside keeps its own meaning.
@@ -233,10 +238,11 @@ export function Table({
     const prev = shown[i - 1];
     return Boolean(sides && c.side && prev && prev.side !== c.side);
   };
+  const sideName = (id: string) => sides?.find((x) => x.id === id)?.label ?? id;
   const showSummary = summary && (state === "ready" || state === "empty");
 
   return (
-    <div className={cls}>
+    <div className={cls} ref={wrap}>
       <div className="ws-dtable-frame">
         {showSummary && (
           <p className="ws-dtable-summary" data-testid="table-summary">
@@ -384,7 +390,9 @@ export function Table({
                           <td
                             key={c.key}
                             data-label={c.label}
-                            data-first={i === 0 ? "true" : undefined}
+                            // A card has no heading row: a mirrored column names its side as well.
+                            data-side={c.side ? sideName(c.side) : undefined}
+                            data-first={i === 0 && !c.side ? "true" : undefined}
                             data-diff={row.marks?.[c.key] === "diff" ? "true" : undefined}
                             data-side-start={sideStart(c, i) ? "true" : undefined}
                             className={
