@@ -58,6 +58,11 @@
 Ланцюжок залишків, де всі суми нуль і розривів немає, — `not-checked`: він не підтверджує рядків і не дає кінців для
 «початковий + рядки = кінцевий»; надруковані вхідний і кінцевий залишки звіряються, як завжди.
 
+Суми двох сторін (IMP-02@PoC FR 9, IMP-05@PoC FR 7, #2283, #2287): індійське групування («1,25,000.00») читається з десятковою
+крапкою; непорожня клітинка дебету чи кредиту, що не прочиталася, ніколи не стає нулем; «Debit Amount» і «Credit Amount»
+(«Expense amount» і «Income amount») — дебет і кредит, коли сторін рівно по одній, немає колонки «Amount» і жоден рядок
+не має сум в обох.
+
 Частина 5 (IMP-05@poc частина 1, рядок 42): перевірка виписки її власними підсумками — чистий домен, результат у
 `StatementParse.checks` (`StatementChecks`). Контрольні числа з підписаних рядків до, всередині й після таблиці
 («Вхідний залишок:», «Кінцевий залишок:», «Разом» у колонках дебету й кредиту, «Сума списань», «Кількість операцій»,
@@ -189,7 +194,7 @@ BUD-01@poc (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   чи питати майстру (категорія, підкатегорія чи позначка переказу). `StatementOptions.userColumns: "ignore"` —
   «імпортувати як виписку»: ці колонки мають роль «ігнорувати» і не читаються.
 - `historyGap(previous, next)` → `HistoryGap`; `readingFits(value, currency)`; `CHECK_KINDS`, `SIGN_BASES`,
-  `FLAG_SEVERITY`; типи `ControlCheck`, `StatementBounds`, `BatchFlag`, `Clarification`, `SignReview` та інші з `index.ts`.
+  `FLAG_SEVERITY`; `headerCurrencies`, `namesOperationCurrency`, `namesAccountAmount`, `mayHoldUnreadAmount` (валюта й сума з назви колонки, IMP-08@main-flows FR 7); типи `ControlCheck`, `StatementBounds`, `BatchFlag`, `Clarification`, `SignReview` та інші з `index.ts`.
   `ReadOptions` — файлові правила рецепта (рядки з 0); `StatementOptions` — рахунок (`currencies`, `multiCurrency`,
   `kind` з `ACCOUNT_KINDS` для ознак картки), символи валют рецепта, країна IBAN; `EVENT_LIMITS`. Результат містить клітинки файлу: не логувати й не аудитувати; `READ_LIMITS`, `TABLE_LIMITS`, `ANALYSIS_LIMITS`, `ROLES`,
   `DATE_ORDERS`.

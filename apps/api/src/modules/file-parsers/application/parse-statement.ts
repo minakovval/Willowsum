@@ -35,6 +35,7 @@ import {
   withLabelColumns,
   alignSecondHeaders,
   blankEmptyMarks,
+  withCutSums,
   applyRules,
   RULE_GROUPS,
   ruleRows,
@@ -196,9 +197,16 @@ export function parseStatement(
     ? read0
     : settleAmountDecimal(rows, headerRow, firstRow, read0, options2, statement.account?.kind, labelled);
   const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis, above);
+  // #2287: «####» in a debit or credit column is a sum the sheet cut, never a zero.
+  const sides = analysis.columns.filter((c) => ["debit", "credit"].includes(c.role.chosen.value));
+  const summed = withCutSums(
+    rows,
+    alignSecondHeaders(kept, firstRow, headerRow),
+    sides.map((c) => c.column),
+  );
   const zero = rules?.filters?.skipZeroAmounts
     ? zeroAmountRows(
-        rows,
+        summed,
         headerRow === null ? firstRow : headerRow + 1,
         analysis,
         new Set([...labelled, ...exclude]),
@@ -226,7 +234,7 @@ export function parseStatement(
     statement.userColumns === "ignore" ? [] : userColumns.filter((c) => !chosen.has(c.column)),
   );
   const extracted = readEvents(
-    rows,
+    summed,
     headerRow,
     firstRow,
     analysis,

@@ -1633,6 +1633,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/account-currency/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** IMP-08@main-flows FR 7: what another currency of an account of a file would change — counts, up to 3 examples and the balance check. Stores nothing; the choice is the decision «account-currency» */
+        post: operations["previewImportAccountCurrency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/accounts": {
         parameters: {
             query?: never;
@@ -2587,6 +2604,23 @@ export type paths = {
         get: operations["getPairSummary"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pair-totals/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The sum of the ticked elements of «Пропозиції» or «Односторонні» by the rules of the part's total (IMP-03 FR 34, AC50). A proposal is named by its `pairKind` and `inflow.transactionId`, a one-sided transfer by its `transactionId`; an unknown one adds nothing. Reads only */
+        post: operations["sumPairSelection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22027,6 +22061,165 @@ export interface operations {
             };
         };
     };
+    previewImportAccountCurrency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    account: string;
+                    currency: string | null;
+                    /** Format: uuid */
+                    fileId: string;
+                    multiCurrency: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The effect of the choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        balanceCheck: "matches" | "differs" | "unknown";
+                        examples: {
+                            after: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            before: {
+                                amount: string;
+                                currency: string;
+                            };
+                            date: string;
+                            description: string;
+                            purchase: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                        }[];
+                        next: {
+                            currency: string | null;
+                            /** @enum {string} */
+                            currencyBasis: "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
+                            currencyBasisColumn: string | null;
+                            multiCurrency: boolean;
+                        };
+                        previous: {
+                            currency: string | null;
+                            /** @enum {string} */
+                            currencyBasis: "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
+                            currencyBasisColumn: string | null;
+                            multiCurrency: boolean;
+                        };
+                        rowsChanged: number;
+                        rowsToAsk: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The decision does not fit the batch (IMPORT_DECISION_INVALID) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listImportBatchAccounts: {
         parameters: {
             query?: never;
@@ -22056,6 +22249,9 @@ export interface operations {
                             }[];
                             currencies: string[];
                             currency: string | null;
+                            /** @enum {string} */
+                            currencyBasis?: "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
+                            currencyBasisColumn?: string | null;
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
                             joined: {
@@ -22069,6 +22265,7 @@ export interface operations {
                             } | null;
                             mergedFrom: string[];
                             mergedRows: number;
+                            multiCurrency?: boolean;
                             name: string | null;
                             offer: {
                                 fileIds: string[];
@@ -22735,6 +22932,14 @@ export interface operations {
                                 /** @constant */
                                 kind: "account";
                             } | {
+                                account: string;
+                                currency: string | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "account-currency";
+                                multiCurrency: boolean;
+                            } | {
                                 /** @enum {string} */
                                 choice: "update" | "keep";
                                 /** Format: uuid */
@@ -22929,6 +23134,14 @@ export interface operations {
                         /** @constant */
                         kind: "account";
                     } | {
+                        account: string;
+                        currency: string | null;
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "account-currency";
+                        multiCurrency: boolean;
+                    } | {
                         /** @enum {string} */
                         choice: "update" | "keep";
                         /** Format: uuid */
@@ -23041,6 +23254,14 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "account";
+                            } | {
+                                account: string;
+                                currency: string | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "account-currency";
+                                multiCurrency: boolean;
                             } | {
                                 /** @enum {string} */
                                 choice: "update" | "keep";
@@ -24438,7 +24659,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -24616,7 +24837,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -32867,6 +33088,130 @@ export interface operations {
                 };
             };
             /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sumPairSelection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    part: "proposals";
+                    proposals: {
+                        /** Format: uuid */
+                        inflowTransactionId: string;
+                        /** @enum {string} */
+                        pairKind: "transfer" | "refund" | "hold";
+                    }[];
+                } | {
+                    ids: string[];
+                    /** @constant */
+                    part: "one-sided";
+                };
+            };
+        };
+        responses: {
+            /** @description The sums, as those of GET /v1/pair-totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        directions: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            approximate: boolean;
+                            count: number;
+                            /** @enum {string} */
+                            direction: "all" | "out" | "in";
+                            withoutRateCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
             403: {
                 headers: {
                     [name: string]: unknown;

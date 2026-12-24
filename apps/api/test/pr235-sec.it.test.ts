@@ -208,6 +208,8 @@ describe("PR #235 security: isolation, whitelists, idempotency, erasure", () => 
         WHERE n.nspname = 'transactions' AND c.relkind = 'r' ORDER BY 1`,
     );
     expect(rls).toEqual([
+      // Operations a bulk action of «Односторонні» changed (IMP-03 FR 33, migrations/0032_join_blocks.sql).
+      { relname: "auto_join_blocks", relrowsecurity: true, relforcerowsecurity: true },
       // The copies of deleted transactions kept for «Відмінити» (DS-03@poc AC10, migrations/0020_deleted_transactions.sql).
       { relname: "deleted_transactions", relrowsecurity: true, relforcerowsecurity: true },
       // The doubtful pairs an import left to decide (IMP-04@main-flows AC12, migrations/0025_doubtful_pairs.sql).
