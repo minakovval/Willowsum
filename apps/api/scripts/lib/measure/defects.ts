@@ -10,8 +10,8 @@ export interface Defect {
   readonly title: string;
   /** Of `import-corpus/`: a corpus file or an invented fixture under `defects/`. */
   readonly file: string;
-  /** Of `apps/api/`: the test file and the whole name of its test; null until the new engine exists. */
-  readonly newEngineTest: { readonly file: string; readonly name: string } | null;
+  /** Of `apps/api/`: the test file and the whole name of its test; absent until the new engine exists. */
+  readonly newEngineTest?: { readonly file: string; readonly name: string };
 }
 
 export interface DefectCheck {
@@ -53,7 +53,7 @@ export function checkDefects(
     if (seen.has(issue!)) problems.push(`${defect}: the issue is listed twice`);
     seen.add(issue!);
     if (!fileIn(roots.corpus, file)) problems.push(`${defect}: its file does not exist`);
-    if (newEngineTest === null) {
+    if (newEngineTest === undefined) {
       waiting++;
       if (newEngine) problems.push(`${defect}: no test of the new engine`);
       continue;

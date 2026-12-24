@@ -21,7 +21,6 @@ const defect = (over: Partial<Defect> = {}): Defect => ({
   issue: 1,
   title: "a sum is read 1000 times larger",
   file: "defects/a.csv",
-  newEngineTest: null,
   ...over,
 });
 const tested = (name: string, file = "new.test.ts") => defect({ newEngineTest: { file, name } });
