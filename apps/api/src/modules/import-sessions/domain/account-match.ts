@@ -20,7 +20,8 @@ export interface AccountCandidate {
 }
 
 export type AccountPick =
-  | { readonly kind: "picked"; readonly accountId: string }
+  /** `by`: the file's number names the account, or it is only the one account of its bank (FR 7: the reason). */
+  | { readonly kind: "picked"; readonly accountId: string; readonly by: "number" | "only-bank" }
   | { readonly kind: "several" }
   | { readonly kind: "none" };
 
@@ -84,7 +85,11 @@ export function accountFor(
   if (tail === null && bank === "") return null;
   const ofBank =
     bank === "" ? [] : candidates.filter((c) => c.institution !== null && folded(c.institution) === bank);
-  const picked = (c: AccountCandidate): AccountPick => ({ kind: "picked", accountId: c.accountId });
+  const picked = (c: AccountCandidate, by: "number" | "only-bank"): AccountPick => ({
+    kind: "picked",
+    accountId: c.accountId,
+    by,
+  });
   if (tail !== null) {
     const byTail = candidates.filter((c) => c.last4 !== null && c.last4.toUpperCase() === tail);
     if (byTail.length === 1) {
@@ -94,15 +99,17 @@ export function accountFor(
       const only = byTail[0]!;
       const otherBank =
         bank !== "" && only.institution !== null && !mayBeSameBank(folded(only.institution), bank);
-      return otherBank ? { kind: "none" } : picked(only);
+      return otherBank ? { kind: "none" } : picked(only, "number");
     }
     if (byTail.length > 1) {
       const both = byTail.filter((c) => ofBank.includes(c));
-      return both.length === 1 ? picked(both[0]!) : { kind: "several" };
+      return both.length === 1 ? picked(both[0]!, "number") : { kind: "several" };
     }
-    return ofBank.length === 1 && ofBank[0]!.last4 === null ? picked(ofBank[0]!) : { kind: "none" };
+    return ofBank.length === 1 && ofBank[0]!.last4 === null
+      ? picked(ofBank[0]!, "only-bank")
+      : { kind: "none" };
   }
-  if (ofBank.length === 1) return picked(ofBank[0]!);
+  if (ofBank.length === 1) return picked(ofBank[0]!, "only-bank");
   return ofBank.length > 1 ? { kind: "several" } : { kind: "none" };
 }
 
