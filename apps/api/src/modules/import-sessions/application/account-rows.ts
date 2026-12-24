@@ -1,5 +1,5 @@
 import { balanceCurrency } from "./account-currency.ts";
-import { joinFiles, judgeFiles, type JoinGroup, type JoinReason } from "./account-join.ts";
+import { joinFiles, judgeFiles, overtakenDefaults, type JoinGroup, type JoinReason } from "./account-join.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
 import { reissuedOf } from "./decisions.ts";
@@ -284,9 +284,9 @@ export function accountRows(
   // FR 21: files which only the screen's defaults speak of and which are proven one account now are one undecided row,
   // so the step saves that row's own default in their place; kept, the defaults would make an account per file.
   const groups = [...joinFiles(reviews, decisions, forms), ...skippedGroups(reviews, decisions, forms)];
-  const proven = new Set(groups.flatMap((g) => (g.status === "proven" ? g.fileIds : [])));
+  const overtaken = overtakenDefaults(decisions, groups);
   const standing = decisions.filter(
-    ({ decision: d }) => !(d.kind === "file-account" && d.byDefault && proven.has(d.fileId)),
+    ({ decision: d }) => !(d.kind === "file-account" && d.byDefault && overtaken.has(d.fileId)),
   );
   const at = new Map(standing.map((d) => [d.slot, d.decision]));
   const rows: AccountRow[] = [];

@@ -1287,6 +1287,51 @@ describe("IMP-08@main-flows FR 21: an offer to join which was not answered comes
     expect(await applied({ byDefault: true })).toEqual(plain);
   });
 
+  it("IMP-08@main-flows FR 21: defaults of files proven since, applied without opening «Рахунки» again, ask for the account; nothing is written until the one row is saved", async () => {
+    const space = await newSpace();
+    // Begins with another balance than any file closes with: the three are offered, not proven.
+    const odd = statement(["01.03.2026;-1.00;EUR;10.00;Інше"]);
+    const batch = await parsed(space, [JAN, FEB, odd]);
+    const [jan, feb, other] = batch.fileIds as [string, string, string];
+    const { batchId } = batch;
+    const saved = await decide(space, batchId, creates([jan, feb, other], { byDefault: true }));
+    expect(saved.statusCode, saved.body).toBe(200);
+    const removed = await call(space, "DELETE", `/v1/import/batches/${batchId}/files/${other}`);
+    expect(removed.statusCode, removed.body).toBe(200);
+
+    const ready = await call(space, "GET", `/v1/import/batches/${batchId}/readiness`);
+    expect(ready.json()).toMatchObject({
+      ready: false,
+      refusals: [
+        {
+          code: "confirm-account",
+          files: [
+            { fileId: jan, missing: true },
+            { fileId: feb, missing: true },
+          ],
+        },
+      ],
+    });
+    const refused = await apply(space, batchId);
+    expect(refused.statusCode, refused.body).toBe(409);
+    await work(space.householdId);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await written(space.householdId)).toEqual([]);
+
+    const again = await decide(space, batchId, [create(jan, "Один"), into(feb, jan)]);
+    expect(again.statusCode, again.body).toBe(200);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    await work(space.householdId);
+    expect((await accountsOfSpace(space.householdId)).map((a) => a.name)).toEqual(["Один"]);
+    expect((await written(space.householdId)).map((t) => t.amount)).toEqual([
+      "-10.1",
+      "-5.25",
+      "-5.25",
+      "-20.15",
+    ]);
+  });
+
   it("IMP-08@main-flows FR 21: saved defaults of files that are proven now give one undecided row, and saving it makes ONE account", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);

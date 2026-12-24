@@ -1,4 +1,4 @@
-import { judgeFiles } from "./account-join.ts";
+import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
   accountDisplayName,
@@ -696,10 +696,15 @@ export interface BatchReadiness extends Readiness {
  * FR 11, AC3, AC8, AC9: whether the batch may be applied, with each refusal's explanation, and what the apply does with
  * each file. The batch must be «розібрано» or «потребує перегляду» with every accepted file checked.
  */
-export async function readinessOf(tx: ReviewBatchesTx, batchId: string): Promise<BatchReadiness> {
+export async function readinessOf(
+  tx: ReviewBatchesTx & { parses(batchId: string): Promise<readonly FormedParse[]> },
+  batchId: string,
+): Promise<BatchReadiness> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (!DECIDING.has(batch.state)) throw new BatchStateErrorFor(batch.state);
   const reviews = await checkedFiles(tx, batchId);
-  return { ...readiness(reviews, await tx.decisions(batchId)), reviews };
+  const decisions = await tx.decisions(batchId);
+  const groups = joinFiles(reviews, decisions, formsOf(await tx.parses(batchId)));
+  return { ...readiness(reviews, decisions, overtakenDefaults(decisions, groups)), reviews };
 }

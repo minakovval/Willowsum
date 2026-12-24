@@ -109,7 +109,7 @@ import {
   BatchStateError,
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
-import { formKey, JOIN_REASONS } from "../../application/account-join.ts";
+import { formsOf, JOIN_REASONS } from "../../application/account-join.ts";
 import { namedAccounts, proposalOfRow, type SpaceAccounts } from "../../application/account-proposals.ts";
 import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
@@ -1433,11 +1433,7 @@ export const listImportAccountsRoute = defineRoute({
         const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
         // FR 21: the form of each file, as its parse recorded it (no file's rows are read).
-        const forms = new Map(
-          (await tx.parses(params.batchId)).flatMap((p) =>
-            p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [],
-          ),
-        );
+        const forms = formsOf(await tx.parses(params.batchId));
         const decisions = await tx.decisions(params.batchId);
         const r = accountRows(reviews, decisions, forms);
         const readings = await currencyReadings(tx, open, params.batchId, r, decisions);

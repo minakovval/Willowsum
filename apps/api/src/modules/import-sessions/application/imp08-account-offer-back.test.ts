@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
-import { joinFiles } from "./account-join.ts";
+import { joinFiles, overtakenDefaults } from "./account-join.ts";
 import { accountRows } from "./account-rows.ts";
 import {
   checkDecision,
+  readiness,
   slotOf,
   type Decided,
   type DecisionInput,
@@ -130,5 +131,41 @@ describe("IMP-08@main-flows FR 21: an unanswered offer comes back", () => {
     ];
     for (const [d, known] of refused)
       expect(() => checkDecision(d, known, 0)).toThrow(expect.objectContaining({ issue: "NOT_IN_CHECKS" }));
+  });
+});
+
+describe("IMP-08@main-flows FR 21: a saved default of files proven since answers nothing at the apply", () => {
+  const applied = (r: FileReview) =>
+    ({
+      ...r,
+      checks: { ...r.checks, clarifications: [], flags: [], signs: { rows: [], unconfirmed: [] } },
+    }) as unknown as FileReview;
+  const files = [applied(jan), applied(meets)];
+  const defaults = [byDefault(1), byDefault(2)];
+  const asked = (of: readonly FileReview[], decisions: readonly Decided[]) =>
+    readiness(of, decisions, overtakenDefaults(decisions, joinFiles(of, decisions, forms)));
+
+  it("IMP-08@main-flows FR 21: readiness asks for the account of each such file and changes no plan", () => {
+    const r = asked(files, defaults);
+    expect(r.ready).toBe(false);
+    expect(r.refusals).toMatchObject([
+      {
+        code: "confirm-account",
+        files: [
+          { fileId: id(1), missing: true },
+          { fileId: id(2), missing: true },
+        ],
+      },
+    ]);
+    expect(r.files).toEqual(readiness(files, defaults).files);
+    expect(accountRows(files, defaults, forms).map((x) => x.decision)).toEqual([null]);
+  });
+
+  it.each([
+    ["a choice of the person", files, [create(1), create(2)]],
+    ["defaults of files only offered", [applied(jan), applied(apart)], defaults],
+    ["the saved row", files, [byDefault(1), own(2, { action: "merge", intoFile: id(1) })]],
+  ] as const)("IMP-08@main-flows FR 21: %s stays ready", (_, of, decisions) => {
+    expect(asked(of, decisions).ready).toBe(true);
   });
 });
