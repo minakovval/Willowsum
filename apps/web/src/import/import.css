@@ -1320,3 +1320,42 @@
 .imp-draft-cancel {
   margin-inline-start: calc(-1 * var(--ws-space-3));
 }
+
+/* IMP-01 FR 11: the reasons and all the rows with an error inside their question. */
+.imp-q-reasons {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imp-q-errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.imp-q-errors > .ws-disclosure-toggle {
+  align-self: flex-start;
+}
+
+.imp-q-errors-scroll {
+  max-block-size: calc(var(--ws-space-1) * 96);
+  overflow: auto;
+}
+
+/* The frame's clipping would make it the scrolling box of its own sticky header. */
+.imp-q-errors-scroll .ws-dtable-frame {
+  overflow: visible;
+}
+
+.imp-q-errors-scroll .ws-dtable thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--ws-layer-local-1);
+  background: var(--ws-surface-300);
+}
+
+.imp-q-errors-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
