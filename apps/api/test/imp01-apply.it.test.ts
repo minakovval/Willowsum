@@ -859,6 +859,40 @@ describe("IMP-01@poc FR 16: a row the bank marked «Невдала» through the
   });
 });
 
+describe("IMP-02@PoC FR 9, IMP-05@PoC FR 7: amount columns named by their side reach the books (#2283, #2287)", () => {
+  beforeAll(() => {
+    uploadFrom = "203.0.113.11";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
+  it.each([
+    [
+      "net-credit-debit.csv",
+      "NET_CREDIT_AMOUNT,NET_DEBIT_AMOUNT",
+      ["1900.00,0.00", "3800.00,0.00", "0.00,5000.00"],
+      ["1900", "3800", "-5000"],
+    ],
+    [
+      "indian.csv",
+      "Deposit Amt.,Withdrawal Amt.",
+      ['"1,25,000.00",0.00', '"12,34,567.00",0.00', '0.00,"3,250.00"'],
+      ["125000", "1234567", "-3250"],
+    ],
+  ])("IMP-02@PoC FR 9: %s — every row is in the books with its sign", async (name, sides, cells, sums) => {
+    const space = await newSpace();
+    const bytes = text([
+      `RELEASE_DATE,DESCRIPTION,${sides}`,
+      ...cells.map((c, i) => `2026-04-0${i + 1},operation ${i + 1},${c}`),
+    ]);
+    const batch = await parsedBatch(space, [{ name, bytes }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 3, excluded: 0 });
+    expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(sums);
+  });
+});
+
 describe("IMP-01@poc FR 9: the record of an applied batch in the history of imports", () => {
   beforeAll(() => {
     uploadFrom = "203.0.113.9";

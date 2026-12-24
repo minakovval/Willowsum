@@ -13,6 +13,7 @@ import {
   isAmbiguousInteger,
   numberCell,
   numberFormatLabel,
+  holdsNoSum,
   isCompactDateColumn,
   readDate,
   readNumber,
@@ -1241,17 +1242,23 @@ function cardAndOperation(
  * IMP-06@main-flows FR 1: the currency of the rows is the currency column filled where the amount is. A column of the
  * card's currency printed for some rows beside the operation's currency printed for all of them: the second is the
  * rows' currency, whatever the order of their headers' words. Not for a file with a separate original amount (FR 3 of
- * IMP-02: there the bare currency column is the posted one).
+ * IMP-02: there the bare currency column is the posted one). `titled` — the amounts are a pair titled by its sides
+ * (`titledPair`): «Transaction Currency» beside it is the rows' currency, as beside the one amount column.
  */
 function currencyOfRows(
   facts: readonly ColumnFacts[],
   scored: readonly Map<Role, { score: number; word?: string }>[],
   assigned: Map<number, Role>,
   taken: Map<Role, number>,
+  titled: boolean,
 ): void {
-  const amount = taken.get("amount");
-  if (amount === undefined || taken.has("original-amount")) return;
-  const rows = facts[amount]!.cells.map((c) => c.trim() !== "");
+  const amounts = (titled ? (["debit", "credit"] as const) : (["amount"] as const)).flatMap(
+    (role) => taken.get(role) ?? [],
+  );
+  if (amounts.length === 0 || taken.has("original-amount")) return;
+  const rows = facts[amounts[0]!]!.cells.map((_, r) =>
+    amounts.some((i) => (facts[i]!.cells[r] ?? "").trim() !== ""),
+  );
   const cover = (j: number): number => {
     const total = rows.filter(Boolean).length;
     if (total === 0) return 0;
@@ -1335,6 +1342,77 @@ function pairWords(
     }),
   );
 }
+
+/** Words that name a sum, and words that may stand beside it and a side's name («NET_CREDIT_AMOUNT»). */
+const TITLE_SUM_WORDS: ReadonlySet<string> = new Set(
+  ["amount", "sum", "сума", "сумма", "importe", "kwota"].map((w) => normalizeHeaderCell(w)),
+);
+const TITLE_FILLERS: ReadonlySet<string> = new Set([
+  "net",
+  "transaction",
+  "currency",
+  "local",
+  "in",
+  "of",
+  "the",
+]);
+/** #2283: the names a side has in a title; «expense» and «income» only here, where both sides are asked for. */
+const TITLE_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
+  debit: [...HEADER_WORDS.debit, ...PAIR_WORDS.debit, "expense", "expenses"],
+  credit: [...HEADER_WORDS.credit, ...PAIR_WORDS.credit, "income"],
+};
+
+/** The side a header names and nothing else but words of a sum; null — neither. */
+function sideTitle(header: string): { side: "debit" | "credit"; word: string; sum: boolean } | null {
+  const words = normalizeHeaderCell(header).split(" ");
+  const rest = words.filter((w) => !TITLE_SUM_WORDS.has(w) && !TITLE_FILLERS.has(w)).join(" ");
+  for (const side of ["debit", "credit"] as const) {
+    const word = TITLE_WORDS[side].find((p) => normalizeHeaderCell(p) === rest);
+    if (word) return { side, word, sum: words.some((w) => TITLE_SUM_WORDS.has(w)) };
+  }
+  return null;
+}
+
+/**
+ * IMP-02@PoC FR 9 (#2283): «Debit Amount» beside «Credit Amount» («Expense amount» and «Income amount») are a debit and
+ * a credit column: the word «amount» alone would make the first one the amount and read an outflow as money in or as a
+ * zero. Only for exactly one column of each side, no plain «Amount» beside them and no dated row with a sum in
+ * both.
+ */
+function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): boolean {
+  const titled = facts.flatMap((f, i) => {
+    const title =
+      !f.part && f.header && (f.kind.kind === "number" || f.kind.kind === "empty")
+        ? sideTitle(f.header)
+        : null;
+    return title ? [{ i, ...title }] : [];
+  });
+  const [a, b] = titled;
+  if (titled.length !== 2 || !a || !b || a.side === b.side || !(a.sum || b.sum)) return false;
+  const [first, second] = [facts[a.i]!, facts[b.i]!];
+  if (first.kind.kind !== "number" && second.kind.kind !== "number") return false;
+  if (facts.some((f) => f.kind.kind === "number" && !!f.header && onlyAmount(f.header) !== null))
+    return false;
+  // A total row or a repeated header fills both sides and is no operation: only a dated row speaks against the pair.
+  const dates = facts.filter((f) => f.kind.kind === "date");
+  const operation = (row: number) =>
+    dates.length === 0 || dates.some((f) => dateCell(f.cells[row] ?? "") !== null);
+  if (first.cells.some((c, row) => !holdsNoSum(c) && !holdsNoSum(second.cells[row] ?? "") && operation(row)))
+    return false;
+  for (const scores of scored) drop(scores, ["amount", "debit", "credit"]);
+  // The pair leaves the amount's role free: «Fee Amount» is still the fee and «BALANCE_AMOUNT» the balance.
+  for (const scores of scored)
+    if ((["fee", "balance"] as const).some((role) => scores.get(role)?.word)) scores.delete("amount");
+  for (const { i, side, word } of titled) {
+    scored[i]!.clear();
+    scored[i]!.set(side, { score: 0.95, word });
+  }
+  return true;
+}
+
+/** «Transaction Debit Amount»: a side titled as a sum of the operation, never the one debited from the account. */
+export const namesOperationSide = (header: string): boolean =>
+  sideTitle(header)?.sum === true && normalizeHeaderCell(header).split(" ").includes("transaction");
 
 /** The roles whose header words name the amounts of a table: with one of them no pair is guessed from the cells. */
 const NAMED_AMOUNT: readonly Role[] = ["amount", "debit", "credit", "original-amount"];
@@ -1484,6 +1562,7 @@ function decideColumns(
   const purchase = hasAccountSide(facts);
   const scored = facts.map((f) => roleScores(f, purchase, history));
   pairWords(facts, scored);
+  const titled = !history && titledPair(facts, scored);
   noIdentifierBalance(facts, scored, (c) => readCell("amount", c));
   if (!history) {
     codeAmounts(facts, scored);
@@ -1511,7 +1590,7 @@ function decideColumns(
   if (!cardBeside) {
     fullerAmount(facts, scored, assigned, taken);
     if (!history) notZeros(facts, scored, assigned, taken, (c) => readCell("amount", c));
-    currencyOfRows(facts, scored, assigned, taken);
+    currencyOfRows(facts, scored, assigned, taken, titled);
     if (!history) notConverted(facts, scored, assigned, taken, readCell);
   }
   if (!history) noZeroBalance(facts, scored, assigned, taken, (c) => readCell("amount", c));
