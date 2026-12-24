@@ -21,6 +21,7 @@ import {
   move,
   PARSE_FILES_PER_HOUR,
   PARSE_REFUSALS,
+  takesNamedParse,
   takesParse,
   type BatchState,
   type AccountCandidate,
@@ -41,9 +42,9 @@ import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
 import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
-import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
+import { recordChecks, releaseJoined, splitDisproved, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import type { DecisionInput, FileReview } from "./review.ts";
+import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /**
  * The parse step of a batch (IMP-01@PoC FR 5, FR 6, FR 9, FR 10, FR 13, FR 15, FR 19, FR 21; IMP-19@PoC FR 3–5;
@@ -126,8 +127,10 @@ export interface ParseTx {
   enqueueParse(job: ParseJob): Promise<void>;
   /** Parse jobs of the space queued in the last hour (the database's clock). */
   parsesInLastHour(): Promise<number>;
-  /** A new parse makes the batch's review stale: its checks and decisions go. */
+  /** A new parse of the whole batch makes its review stale: its checks and decisions go. */
   dropReview(batchId: string): Promise<void>;
+  /** IMP-01@main-flows FR 11: one file's checks and own decisions go (its new read was refused). */
+  dropFileReview(batchId: string, batchFileId: string): Promise<void>;
   /** BUD-21 FR 2 (row 243): a file leaves the batch, with its parse, checks and decisions. */
   removeFile(batchId: string, batchFileId: string): Promise<void>;
 }
@@ -137,7 +140,9 @@ export type ParseBatchesTx = ReviewBatchesTx & ParseTx;
 /** The person's choice for one file (FR 1: the account of each file; IMP-06 FR 1: the recipe). */
 export interface ParseRequest {
   readonly fileId: string;
+  /** Absent — the choice of the file's previous parse; null — none. */
   readonly recipeId?: string | null;
+  /** Absent — the account of the file's previous parse; null — none. */
   readonly accountId?: string | null;
   /**
    * BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» for a file that looks like a history file (true), or its
@@ -181,10 +186,19 @@ async function handOff(
   return full;
 }
 
+const sameId = (a: string | null, b: string | null): boolean => a?.toLowerCase() === b?.toLowerCase();
+
 /**
- * «Розібрати» (FR 5, FR 21): every accepted file of the batch is queued, with the request's recipe and account where
- * it names the file. The recipes and accounts are checked by the caller first (`ParseRequestRefused`). A batch parsed
- * before is parsed again from the start: its checks and decisions go.
+ * «Розібрати» (FR 5, FR 21). With no file named, every accepted file of the batch is queued, with no recipe or account
+ * chosen; a batch parsed before is parsed again from the start: its checks and decisions go.
+ *
+ * With files named (IMP-01@main-flows FR 11), only those are queued: every other file keeps its parse, checks and
+ * decisions. A recipe, account or answer the request leaves out is the one of the file's previous parse; null clears it.
+ * The queued file's own decisions go as a new record of its checks would drop them (`recordChecks`: its `own` account
+ * decision stays), and the batch's decisions go when the file had been read: they were taken over its rows too. A
+ * named file whose parse is still pending is left to it — the same choice queues nothing, another one is refused (409):
+ * the running job holds the parse's row, so it is never superseded under it. The batch stays «в обробці» until every
+ * queued file is done. The recipes and accounts are checked by the caller first (`ParseRequestRefused`).
  */
 export async function requestParse(
   deps: BatchesDeps & { readonly engineVersion: string },
@@ -195,7 +209,9 @@ export async function requestParse(
 ): Promise<Handed<Batch>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
-  if (!takesParse(batch.state)) throw new BatchStateErrorFor(batch.state);
+  const named = requests.length > 0;
+  if (!(named ? takesNamedParse(batch.state) : takesParse(batch.state)))
+    throw new BatchStateErrorFor(batch.state);
   const accepted = (await tx.files(batchId)).filter((f) => f.fileId !== null);
   if (accepted.length === 0) throw new BatchStateErrorFor(batch.state);
   const chosen = new Map<string, ParseRequest>();
@@ -204,26 +220,51 @@ export async function requestParse(
       throw new ParseRequestRefused("UNKNOWN_FILE", i, "fileId");
     chosen.set(r.fileId, r);
   });
-  if ((await tx.parsesInLastHour()) + accepted.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
   const at = deps.now();
-  const stored = await tx.parses(batchId);
-  const before = new Map(stored.map((p) => [p.batchFileId, p.asStatement ?? false]));
-  // IMP-08 FR 4: a file never parsed yet — no parse, or one that failed or is still pending with the default not taken —
-  // has no answer to keep, so its next parse takes the default.
-  const unread = new Set(
-    stored.filter((p) => p.state !== "parsed" && p.asStatement !== true).map((p) => p.batchFileId),
-  );
-  await tx.dropReview(batchId);
-  for (const f of accepted) {
+  const stored = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p]));
+  const todo = accepted.flatMap((f) => {
+    if (named && !chosen.has(f.id)) return [];
     const r = chosen.get(f.id);
+    const prior = stored.get(f.id);
+    const recipeId = r?.recipeId !== undefined ? r.recipeId : named ? (prior?.recipeId ?? null) : null;
+    const accountId = r?.accountId !== undefined ? r.accountId : named ? (prior?.accountId ?? null) : null;
+    const asStatement = r?.asStatement ?? prior?.asStatement ?? false;
+    if (prior?.state === "pending") {
+      const same =
+        sameId(recipeId, prior.recipeId) &&
+        sameId(accountId, prior.accountId) &&
+        asStatement === (prior.asStatement ?? false);
+      if (!same) throw new BatchStateErrorFor(batch.state);
+      return [];
+    }
+    // IMP-08 FR 4: a file never parsed yet — no parse, or one that failed with the default not taken — has no answer to
+    // keep, so its next parse takes the default.
+    const initial =
+      r?.asStatement === undefined && (!prior || (prior.state !== "parsed" && prior.asStatement !== true));
+    return [{ fileId: f.id, recipeId, accountId, asStatement, initial }];
+  });
+  // Every named file is being read already: nothing changes, so nothing is written or audited.
+  if (todo.length === 0) return { result: batch, handOffs: [] };
+  if ((await tx.parsesInLastHour()) + todo.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+  if (named)
+    await dropStaleDecisions(
+      tx,
+      batchId,
+      todo.map((t) => ({
+        fileId: t.fileId,
+        cleared: t.accountId === null ? (stored.get(t.fileId)?.accountId ?? null) : null,
+      })),
+    );
+  else await tx.dropReview(batchId);
+  for (const t of todo) {
     const parse: FileParse = {
-      batchFileId: f.id,
+      batchFileId: t.fileId,
       batchId,
       parseId: deps.newId(),
-      recipeId: r?.recipeId ?? null,
+      recipeId: t.recipeId,
       usedRecipeId: null,
       recipeFormat: null,
-      accountId: r?.accountId ?? null,
+      accountId: t.accountId,
       state: "pending",
       refusalCode: null,
       engineVersion: deps.engineVersion,
@@ -232,24 +273,25 @@ export async function requestParse(
       requestedBy: actorId,
       requestedAt: at,
       parsedAt: null,
-      asStatement: r?.asStatement ?? before.get(f.id) ?? false,
+      asStatement: t.asStatement,
     };
     await tx.upsertParse(parse);
     await tx.enqueueParse({
       batchId,
-      batchFileId: f.id,
+      batchFileId: t.fileId,
       parseId: parse.parseId,
-      ...(r?.asStatement === undefined && (!before.has(f.id) || unread.has(f.id)) ? { initial: true } : {}),
+      ...(t.initial ? { initial: true } : {}),
     });
   }
-  const processing = await tx.updateBatch(batchId, move(batch.state, "processing"), at);
+  const state = batch.state === "processing" ? batch.state : move(batch.state, "processing");
+  const processing = await tx.updateBatch(batchId, state, at);
   const h = await handOff(tx, deps, {
     entityId: batchId,
     actorAccountId: actorId,
     action: "update",
     changes: [
       { field: "state", before: batch.state, after: processing.state },
-      { field: "files.parse", before: null, after: String(accepted.length) },
+      { field: "files.parse", before: null, after: String(todo.length) },
       {
         field: "files.recipes",
         before: null,
@@ -258,6 +300,40 @@ export async function requestParse(
     ],
   });
   return { result: processing, handOffs: [h] };
+}
+
+/**
+ * IMP-01@main-flows FR 11: before files are read again, the decisions their new rows make stale go — each file's, and the
+ * batch's when the file had been read — with its checks. The file's own account and its currency stay for `recordChecks`
+ * to keep or drop. Its checks stay with them, and while another file is put into this one (IMP-08 FR 21): they give the
+ * decision its currency, and the proof of the joined files, until the new ones are recorded. An account the request
+ * clears is not kept by the file's decision either: the file is read without it, so it is asked again.
+ */
+async function dropStaleDecisions(
+  tx: ParseBatchesTx,
+  batchId: string,
+  files: readonly { readonly fileId: string; readonly cleared: string | null }[],
+): Promise<void> {
+  const read = new Set((await tx.reviews(batchId)).map((r) => r.batchFileId));
+  const joined = new Set(
+    (await tx.decisions(batchId)).flatMap(({ decision: d }) =>
+      d.kind === "file-account" && d.intoFile !== undefined ? [d.intoFile] : [],
+    ),
+  );
+  for (const { fileId, cleared } of files) {
+    if (!read.has(fileId)) continue;
+    const slots = [`file-account:${fileId}:${OWN_ACCOUNT}`, `account-currency:${fileId}:${OWN_ACCOUNT}`];
+    const kept = await tx.decisions(batchId, { limit: slots.length, slots });
+    const names = ({ decision: d }: Decided) =>
+      cleared !== null &&
+      d.kind === "file-account" &&
+      d.action === "existing" &&
+      sameId(d.accountId ?? null, cleared);
+    const own = kept.some(names) ? [] : kept;
+    await tx.dropDecisions(batchId, fileId);
+    if (own.length === 0 && !joined.has(fileId)) await tx.dropFileReview(batchId, fileId);
+    for (const d of own) await tx.upsertDecision(batchId, d);
+  }
 }
 
 /** The kinds of account whose balances a statement is read against (a card's and a loan's debt is printed positive). */
@@ -551,7 +627,15 @@ export async function runParse(
     handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
     return handOffs;
   };
-  const refuse = (code: string) => done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
+  const refuse = async (code: string) => {
+    // IMP-01@main-flows FR 11: a file read again and refused keeps no checks or decisions of the earlier read — the
+    // apply takes a batch's checks, and this file has no rows now. The files joined with it are judged without it.
+    // The batch first: a joined file's own job may be changing the same decisions (as `finishBatch`: parse, then batch).
+    await tx.lockBatch(job.batchId);
+    await releaseJoined(tx, job.batchId, job.batchFileId);
+    await tx.dropFileReview(job.batchId, job.batchFileId);
+    return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
+  };
   if (!file?.fileId) return refuse("FILE_MISSING");
   // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
   // own reason, never guessed.
@@ -643,6 +727,12 @@ export async function runParse(
   });
   // IMP-07 FR 12: the template's usage, in import-recipes' own transaction; a retried job counts once.
   if (recipe) await ports.recordUse(householdId, recipe.id, parse.parseId, deps.now());
+  // IMP-08@main-flows FR 21: a file read before may be one row with others; its new reading must still prove that.
+  await tx.lockBatch(job.batchId);
+  const reviews = await tx.reviews(job.batchId);
+  const joined = reviews.some((r) => r.batchFileId === job.batchFileId)
+    ? await tx.decisions(job.batchId)
+    : [];
   const recorded = await recordChecks(deps, tx, {
     actorId: parse.requestedBy,
     batchId: job.batchId,
@@ -667,6 +757,7 @@ export async function runParse(
       (ids) => tx.statementEnds(ids, job.batchId),
     ),
   });
+  await splitDisproved(tx, job.batchId, reviews, recorded.result, joined);
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
@@ -918,16 +1009,22 @@ export function withRecipe(
   );
 }
 
-/** The batch's state from its files' parses and checks (FR 6, FR 10, IMP-19 FR 5); null — a file pending, or none. */
+/**
+ * The batch's state from its files' parses and checks (FR 6, FR 10, IMP-19 FR 5); null — a file pending, or none parsed.
+ * IMP-01@main-flows FR 11: an accepted file added and not parsed yet keeps the batch from «розібрано» and «не вдалося
+ * розібрати» — it is «потребує перегляду», and not ready to apply (`checkedFiles`).
+ */
 export async function stateOfParses(tx: ParseBatchesTx, batchId: string): Promise<BatchState | null> {
   const parses = await tx.parses(batchId);
   const reviews = new Map((await tx.reviews(batchId)).map((r) => [r.batchFileId, r]));
-  return batchStateAfterParse(
-    parses.map((p) => {
-      const review = reviews.get(p.batchFileId);
-      return { state: p.state, needsReview: review ? needsReview(review.checks, review.accountId) : false };
-    }),
-  );
+  const read = parses.map((p) => {
+    const review = reviews.get(p.batchFileId);
+    return { state: p.state, needsReview: review ? needsReview(review.checks, review.accountId) : false };
+  });
+  const parsed = new Set(parses.map((p) => p.batchFileId));
+  const unparsed =
+    parses.length > 0 && (await tx.files(batchId)).some((f) => f.fileId !== null && !parsed.has(f.id));
+  return batchStateAfterParse(unparsed ? [...read, { state: "parsed", needsReview: true }] : read);
 }
 
 /** The last file done moves the batch out of «в обробці» (FR 6, FR 10, IMP-19 FR 5). */

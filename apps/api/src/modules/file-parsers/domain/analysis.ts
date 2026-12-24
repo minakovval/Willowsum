@@ -883,17 +883,12 @@ function fullerAmount(
   taken.set("amount", best);
 }
 
-/** «Rs» as a header prints it: no mark of the dictionary, several currencies share it. */
-const RUPEES: Readonly<Record<string, readonly string[]>> = {
-  rs: ["INR", "PKR", "LKR", "NPR", "MUR"],
-};
-
 const headerWords = (header: string): readonly string[] => header.split(/[\s()[\],/]+/).filter(Boolean);
 
 /** The currencies a word of a header may name; none — it names no currency. */
 function currenciesOf(word: string): readonly string[] {
   const key = word.toLowerCase().replace(/\.$/, "");
-  if (Object.hasOwn(RUPEES, key)) return RUPEES[key]!;
+  if (key === "rs") return debited.RUPEES;
   const c = recognizeCurrency(word);
   return c?.status === "code" ? [c.code] : c?.status === "ambiguous" ? c.candidates : [];
 }
@@ -913,13 +908,15 @@ function onlyAmount(header: string): { readonly named: readonly string[] } | nul
 
 /**
  * #2327: the sums would be written in another currency than their header names: the replaced header names a currency of
- * its own, or a currency column of the table is not in this one's.
+ * its own, or a currency column of the table is not in this one's. Where the replaced column holds nothing but zeros
+ * (`empty`), the column's mismatch is no refusal (#2410): the rows are asked about, never left as zeros.
  */
 function otherCurrency(
   facts: readonly ColumnFacts[],
   assigned: ReadonlyMap<number, Role>,
   from: string | null,
   named: readonly string[],
+  empty: boolean,
 ): boolean {
   const replaced = from ? headerCurrency(from) : null;
   if (replaced !== null && !named.includes(replaced)) return true;
@@ -929,7 +926,7 @@ function otherCurrency(
   return facts.some((f, i) => {
     if (f.part || !(f.kind.kind === "currency" || f.codeLike)) return false;
     if (named.length === 0) return assigned.get(i) !== "currency";
-    return f.cells.some((c) => c.trim() !== "" && !named.includes(currencyOf(c) ?? ""));
+    return !empty && f.cells.some((c) => c.trim() !== "" && !named.includes(currencyOf(c) ?? ""));
   });
 }
 
@@ -959,7 +956,8 @@ function notZeros(
   });
   const best = zeros.insteadOfZeros(facts, a, candidates, read);
   const own = best === null ? null : onlyAmount(facts[best]!.header!);
-  if (best === null || own === null || otherCurrency(facts, assigned, facts[a]!.header, own.named)) return;
+  if (best === null || own === null) return;
+  if (otherCurrency(facts, assigned, facts[a]!.header, own.named, zeros.allZero(facts[a]!, read))) return;
   // A sum that holds the fee would have it counted twice.
   const fee = taken.get("fee");
   if (fee !== undefined && zeros.holdsFee(facts[a]!, facts[best]!, facts[fee]!, read)) return;
@@ -1243,7 +1241,8 @@ function cardAndOperation(
  * card's currency printed for some rows beside the operation's currency printed for all of them: the second is the
  * rows' currency, whatever the order of their headers' words. Not for a file with a separate original amount (FR 3 of
  * IMP-02: there the bare currency column is the posted one). `titled` — the amounts are a pair titled by its sides
- * (`titledPair`): «Transaction Currency» beside it is the rows' currency, as beside the one amount column.
+ * (`titledPair`, or «Debit» and «Credit» alone, #2435): «Transaction Currency» beside it is the rows' currency, as
+ * beside the one amount column.
  */
 function currencyOfRows(
   facts: readonly ColumnFacts[],
@@ -1410,9 +1409,19 @@ function titledPair(facts: readonly ColumnFacts[], scored: readonly Scores[]): b
   return true;
 }
 
-/** «Transaction Debit Amount»: a side titled as a sum of the operation, never the one debited from the account. */
+/**
+ * The debit and the credit columns are both titled by their side and nothing more («Debit», «Transaction Credit»); a side
+ * that names its currency («Debit (UAH)») is in that one, not in «Transaction Currency».
+ */
+const sideTitled = (facts: readonly ColumnFacts[], taken: ReadonlyMap<Role, number>): boolean =>
+  (["debit", "credit"] as const).every((side) => {
+    const header = facts[taken.get(side) ?? -1]?.header;
+    return !!header && sideTitle(header)?.side === side && debited.sumCurrencies(header) === null;
+  });
+
+/** «Transaction Debit», «Transaction Debit Amount»: a side of the operation, never the one debited from the account. */
 export const namesOperationSide = (header: string): boolean =>
-  sideTitle(header)?.sum === true && normalizeHeaderCell(header).split(" ").includes("transaction");
+  sideTitle(header) !== null && normalizeHeaderCell(header).split(" ").includes("transaction");
 
 /** The roles whose header words name the amounts of a table: with one of them no pair is guessed from the cells. */
 const NAMED_AMOUNT: readonly Role[] = ["amount", "debit", "credit", "original-amount"];
@@ -1590,7 +1599,8 @@ function decideColumns(
   if (!cardBeside) {
     fullerAmount(facts, scored, assigned, taken);
     if (!history) notZeros(facts, scored, assigned, taken, (c) => readCell("amount", c));
-    currencyOfRows(facts, scored, assigned, taken, titled);
+    const sides = !history && !taken.has("amount") && sideTitled(facts, taken);
+    currencyOfRows(facts, scored, assigned, taken, titled || sides);
     if (!history) notConverted(facts, scored, assigned, taken, readCell);
   }
   if (!history) noZeroBalance(facts, scored, assigned, taken, (c) => readCell("amount", c));

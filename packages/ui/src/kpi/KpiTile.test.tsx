@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HideAmountsProvider } from "../privacy/HideAmounts.tsx";
 import { KpiTile, KpiTileRow, type KpiRowItem } from "./KpiTile.tsx";
+import { componentTypeScale } from "../tokens/index.ts";
 
 afterEach(cleanup);
 
@@ -78,12 +79,13 @@ describe("CMP-70@main-flows KpiTile", () => {
     expect(norm(screen.getByRole("region", { name: "Витрати" }).textContent)).toContain("845 100");
   });
 
-  it("CMP-70@main-flows AC5: the value is amount-l (Inter Tight 600 24/30) and the change 14/20 in 500; no other sizes", () => {
+  it("CMP-70@main-flows AC5: the value is kpi-value (in v1 the metrics of amount-l, Inter Tight 600 24/30) and the change 14/20 in 500; no other sizes", () => {
     const value = rule(".ws-kpi-value");
-    expect(value).toMatch(/font-family:\s*var\(--ws-text-amount-l-family\)/);
-    expect(value).toMatch(/font-size:\s*var\(--ws-text-amount-l-size\)/);
-    expect(value).toMatch(/line-height:\s*var\(--ws-text-amount-l-line\)/);
-    expect(value).toMatch(/font-weight:\s*600/);
+    expect(value).toMatch(/font-family:\s*var\(--ws-text-kpi-value-family\)/);
+    expect(value).toMatch(/font-size:\s*var\(--ws-text-kpi-value-size\)/);
+    expect(value).toMatch(/line-height:\s*var\(--ws-text-kpi-value-line\)/);
+    expect(value).toMatch(/font-weight:\s*var\(--ws-text-kpi-value-weight\)/);
+    expect(componentTypeScale["kpi-value"]).toMatchObject({ size: 24, lineHeight: 30, weight: 600 });
     const change = rule(".ws-kpi-change");
     expect(change).toMatch(/font-size:\s*var\(--ws-text-body-sm-size\)/);
     expect(change).toMatch(/line-height:\s*var\(--ws-text-body-sm-line\)/);

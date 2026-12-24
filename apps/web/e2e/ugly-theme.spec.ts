@@ -91,6 +91,7 @@ test("U1: the garish set covers the colour, spacing and radius tokens of tokens.
   expect(
     ugliedTokens("--ws-space-2: 8px;\n--ws-brand: #fff;\n--ws-x: var(--ws-brand);").map((t) => t.name),
   ).toEqual(["--ws-space-2", "--ws-brand"]);
+  expect(names).toContain("--ws-tab-gap");
 });
 
 test("U1: a new hard-coded value fails the check; a baseline entry that is gone fails it too, so the list only shrinks", () => {

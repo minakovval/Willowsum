@@ -63,7 +63,7 @@
 }
 
 .imp-drop-formats {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-banner {
@@ -137,7 +137,7 @@
 
 .imp-note,
 .imp-tech {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-note-warn {
@@ -166,31 +166,56 @@
 }
 
 .imp-summary {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
-/* A file being uploaded or parsed: the state in words above an empty track (the API reports no progress by rows). */
+/*
+ * A file being uploaded or parsed: a moving bar of unknown length beside the state in words (IMP-01@main-flows FR 11) —
+ * a 6 px `surface-300` pill with a `link` segment. With reduced motion the segment stands still.
+ */
 .imp-busy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-1);
-  inline-size: 100%;
-  font-size: var(--ws-text-label-size);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+  font-size: var(--ws-text-caption-size);
 }
 
-/* On the card the state stands beside the name: the track keeps a fixed width there. */
-.imp-file-head .imp-busy {
-  inline-size: calc(var(--ws-space-8) * 4);
-  max-inline-size: 100%;
-}
-
-.imp-busy .ws-progress-track {
+.imp-bar {
   flex: none;
   display: block;
-  inline-size: 100%;
-  block-size: var(--ws-space-2);
+  overflow: hidden;
+  inline-size: calc(var(--ws-space-8) * 5 / 2);
+  max-inline-size: 100%;
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
   border-radius: var(--ws-radius-pill);
   background: var(--ws-surface-300);
+}
+
+.imp-bar-fill {
+  display: block;
+  inline-size: 40%;
+  block-size: 100%;
+  margin-inline-start: 30%;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-link);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .imp-bar-fill {
+    animation: imp-bar-move var(--ws-duration-skeleton) var(--ws-easing-in-out) infinite;
+  }
+}
+
+/* From past the start of the track to past its end: the segment rests at 30% and is 40% wide. */
+@keyframes imp-bar-move {
+  from {
+    translate: -175% 0;
+  }
+
+  to {
+    translate: 175% 0;
+  }
 }
 
 /*
@@ -609,7 +634,7 @@
 
 .imp-result-tile-label {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-result-tile-n {
@@ -689,7 +714,7 @@
   gap: var(--ws-space-2);
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 /* IMP-04@PoC FR 8, IMP-16@PoC FR 4: «Залишити змінені вручну» in the rollback dialog; a 44 px target, the long label wraps. */
@@ -775,7 +800,7 @@
 /* BUD-21@PoC FR 2 (S-300 on S-170): the question about a history file and the rows it leaves behind. */
 .imp-q-counter {
   margin: 0 0 var(--ws-space-3);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .imp-q-options {

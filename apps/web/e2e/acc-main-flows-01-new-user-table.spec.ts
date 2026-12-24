@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
 import { answerQuestions, questionsLoaded } from "./acc-poc-support.ts";
 import { mainFlowsFiles, type MainFlowsFiles } from "./main-flows-files.ts";
-import { addFiles, createAccounts, toAccountsStep } from "./main-flows-support.ts";
+import { addFiles, chooseCurrencies, createAccounts, toAccountsStep } from "./main-flows-support.ts";
 
 /**
  * Acceptance scenario 1 of the release card `main-flows` (G20 part 3): «Новий користувач, таблиця з розбором (С1)» —
@@ -154,6 +154,7 @@ test("IMP-08@main-flows FR 3, AC30: a table without an account column is ready o
     const decisions = page.getByRole("combobox", { name: /Що зробити з рахунком/ });
     await expect(decisions).toHaveCount(1);
     await expect(decisions).toHaveValue("create");
+    await chooseCurrencies(page, 1);
     await expect(page.getByText("Буде створено рахунків: 1")).toBeVisible({ timeout: 25_000 });
     const before = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     await page.getByRole("button", { name: /^Далі: (категорії|перевірка)/ }).click();

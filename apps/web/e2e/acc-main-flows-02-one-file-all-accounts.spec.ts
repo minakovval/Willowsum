@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { World } from "./world.ts";
 import { apply } from "./acc-poc-support.ts";
 import { mainFlowsFiles, type MainFlowsFiles } from "./main-flows-files.ts";
-import { addFiles, createAccounts, toAccountsStep } from "./main-flows-support.ts";
+import { addFiles, chooseCurrencies, createAccounts, toAccountsStep } from "./main-flows-support.ts";
 
 /**
  * Acceptance scenario 2 of the release card `main-flows` (G20 part 3): «Один файл з усіма рахунками (С2)» — the account
@@ -87,6 +87,7 @@ test("IMP-15@main-flows scenario 2, the sheets: «Застосувати» write
   try {
     const file = "sheets-by-account.xlsx";
     await walk(world, data, file);
+    await chooseCurrencies(world.page, data.entry(file).accounts.length);
     await applied(world, data, file);
     expect(await batches(world)).toHaveLength(1);
   } finally {
@@ -108,7 +109,10 @@ test("IMP-15@main-flows AC7, AC8: a wide table gives a row per account column, n
     // AC8: before the confirmation no account exists and the way to «Перевірка» is closed.
     const accounts = async () => (await world.api<{ items: unknown[] }>("GET", "/v1/accounts")).items;
     expect(await accounts()).toHaveLength(0);
+    // The currencies are said first, so only the missing confirmation still keeps «Далі» closed.
+    await chooseCurrencies(page, data.entry(file).accounts.length);
     await expect(page.getByRole("button", { name: /^Далі: перевірка/ })).toBeDisabled();
+    expect(await accounts()).toHaveLength(0);
     await page.getByRole("button", { name: "Підтвердити рахунки" }).click();
     await expect(page.getByRole("button", { name: /^Далі: перевірка/ })).toBeEnabled();
   } finally {
@@ -135,6 +139,7 @@ test("IMP-15@main-flows AC9: removing the column «Synthetic Cash» from the acc
     await page.getByRole("button", { name: "Підтвердити рахунки" }).click();
     const kept = data.entry(file).accounts.filter((a) => a.name !== removed);
     expect(kept).toHaveLength(2);
+    await chooseCurrencies(page, kept.length);
     await createAccounts(page, kept.length);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     await apply(page);
@@ -182,6 +187,7 @@ test("IMP-15@main-flows scenario 2, accounts as columns: after «Підтвер�
     const file = "accounts-as-columns.csv";
     await walk(world, data, file);
     await world.page.getByRole("button", { name: "Підтвердити рахунки" }).click();
+    await chooseCurrencies(world.page, data.entry(file).accounts.length);
     await applied(world, data, file);
   } finally {
     await world.close();

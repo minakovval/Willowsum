@@ -243,4 +243,29 @@ describe("«Скасувати імпорт» on the draft banner", () => {
     await entry();
     expect(screen.queryByText("Незавершеного імпорту вже немає")).toBeNull();
   });
+
+  it("IMP-01@main-flows FR 7: with no clear answer and an unreadable batch the dialog keeps the error", async () => {
+    open(problem(500, "INTERNAL"), [draft, none], problem(503, "X"));
+    const dialog = await press();
+    confirm(dialog);
+    await within(dialog).findByRole("alert");
+    expect(banner()).not.toBeNull();
+  });
+
+  it("IMP-01@main-flows FR 7: a failed reply for a draft closed elsewhere does not say it was applied", async () => {
+    const closed: Reply = { status: 200, body: { ...batch, state: "cancelled", fileList: [] } };
+    open(problem(500, "INTERNAL"), [draft, none], closed);
+    confirm(await press());
+    expect(await screen.findByText("Незавершеного імпорту вже немає")).toBeTruthy();
+    expect(screen.queryByText("Імпорт не скасовано")).toBeNull();
+  });
+
+  it("IMP-01@main-flows FR 7: a clear «not found» stays «deleted elsewhere» after a retry", async () => {
+    open(problem(404, "NOT_FOUND"), [draft, problem(503, "X"), none]);
+    const dialog = await press();
+    confirm(dialog);
+    await within(dialog).findByRole("alert");
+    confirm(dialog);
+    expect(await screen.findByText("Незавершеного імпорту вже немає")).toBeTruthy();
+  });
 });
