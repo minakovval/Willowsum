@@ -56,11 +56,14 @@ interface Candidate {
   readonly lastDayAmounts: readonly string[] | null;
 }
 
-/** Ids of the files a decision of this batch already speaks of: they are never regrouped. */
+/**
+ * Ids of the files a decision of this batch already speaks of: they are never regrouped. A default the screen saved
+ * (`byDefault`) is no answer of the person and speaks of none.
+ */
 function decidedFiles(decisions: readonly Decided[]): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const { decision: d } of decisions) {
-    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.byDefault) continue;
     ids.add(d.fileId);
     if (d.intoFile !== undefined) ids.add(d.intoFile);
   }
@@ -203,4 +206,33 @@ export function joinFiles(
 /** The form of a file: what its columns are, as its parse recorded them (the labels of its head may differ). */
 export function formKey(format: { readonly columns: unknown; readonly header: readonly string[] }): string {
   return JSON.stringify([format.columns, format.header]);
+}
+
+/** What of a file's parse tells its form. */
+export interface FormedParse {
+  readonly batchFileId: string;
+  readonly fileFormat?: Parameters<typeof formKey>[0] | null;
+}
+
+/** The forms {@link joinFiles} groups by, from the batch's parses: the step and the apply read the same ones. */
+export function formsOf(parses: readonly FormedParse[]): ReadonlyMap<string, string> {
+  return new Map(
+    parses.flatMap((p) => (p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [])),
+  );
+}
+
+/**
+ * The files whose saved default (`byDefault`) no longer stands: each is proven one account with others now (`groups`),
+ * and kept, the defaults would make an account per file. One rule for the step's rows and for the readiness.
+ */
+export function overtakenDefaults(
+  decisions: readonly Decided[],
+  groups: readonly JoinGroup[],
+): ReadonlySet<string> {
+  const proven = new Set(groups.flatMap((g) => (g.status === "proven" ? g.fileIds : [])));
+  return new Set(
+    decisions.flatMap(({ decision: d }) =>
+      d.kind === "file-account" && d.byDefault && proven.has(d.fileId) ? [d.fileId] : [],
+    ),
+  );
 }
