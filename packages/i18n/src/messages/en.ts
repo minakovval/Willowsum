@@ -4320,12 +4320,9 @@ export const en: Messages = {
   "importAccounts.cur.asked": "becomes a question",
   "importAccounts.cur.purchase": "Purchase: {amount}",
   "importAccounts.cur.why": "Why it was read otherwise:",
-  "importAccounts.cur.why.column":
-    "the system relied on the column “{column}”, which holds the purchase currency, not the account’s.",
-  "importAccounts.cur.why.header":
-    "the system relied on the header of the column “{column}”, which holds the purchase currency, not the account’s.",
-  "importAccounts.cur.why.unnamed":
-    "the system relied on a column holding the purchase currency, not the account’s.",
+  "importAccounts.cur.why.column": "the system relied on the column “{column}”.",
+  "importAccounts.cur.why.header": "the system relied on the header of the column “{column}”.",
+  "importAccounts.cur.why.unnamed": "the system relied on a currency column of the file.",
   "importAccounts.cur.why.equal":
     "the amounts in the rows were equal, which does not prove the account currency.",
   "importAccounts.cur.why.account": "the existing account had it so.",

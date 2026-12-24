@@ -380,6 +380,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Збережені рядки не змінюються: `eventsInAccountCurrency`
 застосовує вибір щоразу, коли їх читають. Коли з файлу не видно, що сума в обраній валюті, рядок стає питанням.
 Файл із рішенням `intoFile` читається за вибором цільового файлу; власний вибір діє знову, коли файли розділено.
+`POST /v1/import/batches/{batchId}/account-currency/preview` показує наслідки (до 3 прикладів) і нічого не зберігає.
 
 Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC51–AC56), рядки: `application/account-join.ts` — чиста функція
 (`judgeFiles`, `joinFiles`) ділить файли без свого рішення на групи `proven` / `offered` за банком, формою файлу (`formKey`),

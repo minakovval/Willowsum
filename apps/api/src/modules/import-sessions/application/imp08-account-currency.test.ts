@@ -4,9 +4,15 @@ import {
   type StatementAnalysis,
   type StatementEvent,
 } from "../../file-parsers/index.ts";
-import { eventsInAccountCurrency, existingAccountOf, reviewUnderChoice } from "./account-currency.ts";
+import {
+  currencyReadingOf,
+  eventsInAccountCurrency,
+  existingAccountOf,
+  reviewUnderChoice,
+} from "./account-currency.ts";
 import { fileRows } from "./apply.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
+import type { SealedParse } from "./parse.ts";
 
 /** IMP-08@main-flows FR 7: the pure rule every reader of a file takes its rows through. Invented rows. */
 const event = (over: Record<string, unknown> = {}): StatementEvent =>
@@ -166,6 +172,37 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
     expect(read([event({ account: "a1", currency: null })], [merged, choice("EUR", false, "a0")])).toEqual([
       ["EUR", "EUR", "-210.00"],
     ]);
+  });
+
+  it("IMP-08@main-flows AC44: the ground of the reading — chosen, account, header, derived from equal amounts, unknown, none", () => {
+    const sealed = (events: StatementEvent[], table: StatementAnalysis, derived?: string[]) =>
+      ({
+        analysis: table,
+        events: { events, ...(derived ? { derivedCurrencies: derived } : {}) },
+      }) as unknown as SealedParse;
+    const own = sealed([event()], analysis({ amount: "Сума (EUR)" }));
+    expect(currencyReadingOf(own, "own", { currency: "UAH", multiCurrency: false }, null)).toMatchObject({
+      currency: "UAH",
+      currencyBasis: "chosen",
+    });
+    expect(currencyReadingOf(own, "own", null, ["UAH", "EUR"])).toMatchObject({
+      currency: null,
+      multiCurrency: true,
+      currencyBasis: "account",
+    });
+    expect(currencyReadingOf(own, "own", null, null)).toMatchObject({
+      currencyBasis: "header",
+      currencyBasisColumn: "Сума (EUR)",
+    });
+    expect(currencyReadingOf(sealed([event()], PLAIN, [""]), "own", null, null)).toMatchObject({
+      currencyBasis: "equal-amounts",
+    });
+    const silent = [event({ currency: null })];
+    expect(currencyReadingOf(sealed(silent, PLAIN), "own", null, null)).toMatchObject({
+      currency: null,
+      currencyBasis: "unknown",
+    });
+    expect(currencyReadingOf(sealed(silent, analysis({ amount: "Сума" })), "own", null, null)).toBeNull();
   });
 });
 

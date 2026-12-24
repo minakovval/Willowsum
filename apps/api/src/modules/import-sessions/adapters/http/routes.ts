@@ -42,6 +42,9 @@ import {
   ReviewFilterRefused,
   accountRowCounts,
   accountRows,
+  CURRENCY_BASES,
+  currencyFieldsOf,
+  currencySources,
   existingAccountOf,
   ApplyUnsupported,
   BALANCE_CHOICES,
@@ -112,6 +115,7 @@ import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
 import { handOffNow, importSessionsServices } from "./services.ts";
+import { opener } from "./opener.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 
 /**
@@ -1204,7 +1208,7 @@ export const importBatchReadinessRoute = defineRoute({
 });
 
 /** The currencies of each account of the space by lower-case id; an unknown or another space's one has none. */
-async function walletsOf(
+export async function walletsOf(
   ctx: ProtectedContext,
   accountIds: readonly (string | null)[],
 ): Promise<ReadonlyMap<string, readonly string[]>> {
@@ -1293,6 +1297,13 @@ export const accountRowSchema = z.object({
    */
   previousAccountId: z.uuid().nullable(),
   /**
+   * IMP-08@main-flows FR 7: how `currency` was read — with it, `multiCurrency` and the column the reading came from.
+   * All absent — the file's operations have no currency at all: no choice is offered.
+   */
+  multiCurrency: z.boolean().optional(),
+  currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),
+  currencyBasisColumn: z.string().nullable().optional(),
+  /**
    * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
    * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between
    * the files' periods which none of them covers.
@@ -1350,10 +1361,10 @@ export const listImportAccountsRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    importSessionsServices(ctx);
-    const r = await guarded(() =>
+    const open = opener(ctx);
+    const { r, sources, decisions } = await guarded(() =>
       inSpace(ctx, async (q) => {
-        const tx = batchesTx(q);
+        const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
         // FR 21: the form of each file, as its parse recorded it (no file's rows are read).
         const forms = new Map(
@@ -1361,12 +1372,20 @@ export const listImportAccountsRoute = defineRoute({
             p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [],
           ),
         );
-        return accountRows(reviews, await tx.decisions(params.batchId), forms);
+        const decisions = await tx.decisions(params.batchId);
+        const r = accountRows(reviews, decisions, forms);
+        const files = r.map((a) => a.parts[0]!.fileId);
+        return { r, decisions, sources: await currencySources(tx, open, params.batchId, files) };
       }),
+    );
+    const wallets = await walletsOf(
+      ctx,
+      r.map((a) => a.accountId),
     );
     return {
       accounts: r.map((a) => ({
         ...a,
+        ...currencyFieldsOf(a, sources, decisions, wallets),
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
