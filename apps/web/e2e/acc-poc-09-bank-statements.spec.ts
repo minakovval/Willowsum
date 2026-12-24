@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { apply, family, upload } from "./acc-poc-support.ts";
+import { apply, family, upload, uploadKnown } from "./acc-poc-support.ts";
 import { test } from "./fixtures.ts";
 import { World } from "./world.ts";
 import type { Family } from "./acc-poc-support.ts";
@@ -229,9 +229,9 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
       timeout: 60_000,
     });
 
-    // The same file again: every row is a duplicate and nothing is created.
+    // The same file again: its account is known by its operations, every row is a duplicate and nothing is created.
     const again = PLAN[0]!;
-    await upload(page, again.file.split("/").pop()!, data.read(again.file), label(again));
+    await uploadKnown(page, again.file.split("/").pop()!, data.read(again.file));
     await expect(
       page.getByRole("heading", { name: `${data.transactions(again.file)} дублів` }),
     ).toBeVisible();

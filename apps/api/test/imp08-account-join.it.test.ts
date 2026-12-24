@@ -321,6 +321,7 @@ const create = (fileId: string, name: string) =>
 interface Row {
   parts: { fileId: string }[];
   decision: string | null;
+  rowCount: number | null;
   period: { from: string; to: string } | null;
   suggestedBalance: { amount: string; date: string } | null;
   suggestedName: string | null;
@@ -403,6 +404,8 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(row!.parts.map((p) => p.fileId)).toEqual([jan, feb, mar]);
     expect(row).toMatchObject({
       decision: null,
+      // The files' rows summed (3 + 3 + 2), the border day that two files print counted in both.
+      rowCount: 8,
       period: { from: "2026-01-10", to: "2026-03-02" },
       suggestedBalance: { amount: "98.54", date: "2026-03-02" },
       suggestedName: "Приклад Банк EUR",
@@ -439,6 +442,22 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(cancelled.json().rollback.counts).toMatchObject({ rolledBack: 6, accountsRemoved: 1 });
     const after = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
     expect(after.json()).toMatchObject({ state: "closed" });
+  });
+
+  it("IMP-08@main-flows FR 6: each file's row of its own counts its operations from the recorded checks", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const decided = await decide(space, batchId, [
+      create(jan, "Перший"),
+      create(feb, "Другий"),
+      create(mar, "Третій"),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts[0]!.fileId, r.rowCount])).toEqual([
+      [mar, 2],
+      [jan, 3],
+      [feb, 3],
+    ]);
   });
 
   it("IMP-08@main-flows AC52: two copies of a one-day statement are one proven row; each operation is written once and the balance is right to the cent", async () => {
@@ -915,6 +934,150 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     const rows = await rowsOfStep(space, batchId);
     expect(rows.map((r) => [r.parts.map((p) => p.fileId), r.decision])).toEqual([[[feb, mar], null]]);
     expect((await apply(space, batchId)).statusCode).toBe(409);
+  });
+
+  it("IMP-01@main-flows FR 11, IMP-08@main-flows FR 21: the target file read again for an existing account — the files put into it are asked again and can be answered", async () => {
+    const space = await newSpace();
+    const earlier = await parsed(space, [statement(["01.12.2025;100.00;EUR;100.00;Старт"])]);
+    const made = await decide(space, earlier.batchId, [create(earlier.fileIds[0]!, "Наявний")]);
+    expect(made.statusCode, made.body).toBe(200);
+    expect((await apply(space, earlier.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const [account] = await accountsOfSpace(space.householdId);
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+      files: [{ fileId: jan, accountId: account!.id }],
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const undecided = (await rowsOfStep(space, batchId)).filter((r) => r.decision === null);
+    expect(undecided.map((r) => r.parts.map((p) => p.fileId))).toContainEqual([feb, mar]);
+    expect((await apply(space, batchId)).statusCode).toBe(409);
+    const answered = await decide(space, batchId, [create(feb, "Два"), into(mar, feb)]);
+    expect(answered.statusCode, answered.body).toBe(200);
+  });
+
+  it("IMP-01@main-flows FR 11: an account cleared by the request is not kept by the file's own decision either; another file's decision stays", async () => {
+    const space = await newSpace();
+    const earlier = await parsed(space, [statement(["01.12.2025;100.00;EUR;100.00;Старт"])]);
+    expect((await decide(space, earlier.batchId, [create(earlier.fileIds[0]!, "Наявний")])).statusCode).toBe(
+      200,
+    );
+    expect((await apply(space, earlier.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const [account] = await accountsOfSpace(space.householdId);
+    const { batchId, jan, feb } = await uploaded(space);
+    const saved = await decide(
+      space,
+      batchId,
+      [jan, feb].map((id) => own(id, { action: "existing", accountId: account!.id })),
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    const again = async (accountId: string | null) => {
+      const res = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+        files: [{ fileId: jan, accountId }],
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      await work(space.householdId);
+      const { rows } = await db.owner.query<{ id: string }>(
+        `SELECT decision->>'fileId' AS id FROM import_sessions.decisions
+          WHERE batch_id = $1 AND decision->>'action' = 'existing'`,
+        [batchId],
+      );
+      return rows.map((r) => r.id).sort();
+    };
+    expect(await again(account!.id)).toEqual([jan, feb].sort());
+    expect(await again(null)).toEqual([feb]);
+  });
+
+  it("IMP-08@main-flows FR 21: a target with no decision of its own read again, its balances no longer meet — the joined file is asked again", async () => {
+    const space = await newSpace();
+    const apart = statement(["05.02.2026;-1.00;EUR;50.00;Хліб", "06.02.2026;-1.00;EUR;49.00;Сир"]);
+    const { batchId, fileIds } = await parsed(space, [FIRST, apart]);
+    const [head, next] = fileIds as [string, string];
+    await closedAt(head, "51.00");
+    expect((await decide(space, batchId, [into(next, head)])).statusCode).toBe(200);
+    await readAgain(space, batchId, head);
+    expect((await decide(space, batchId, [create(head, "Один")])).statusCode).toBe(200);
+    expect((await apply(space, batchId)).statusCode).toBe(409);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 21: a joined file retried while the read of its target is being refused is asked again", async () => {
+    const space = await newSpace();
+    const apart = statement(["05.02.2026;-1.00;EUR;50.00;Хліб", "06.02.2026;-1.00;EUR;49.00;Сир"]);
+    const { batchId, fileIds } = await parsed(space, [FIRST, apart]);
+    const [head, next] = fileIds as [string, string];
+    await closedAt(head, "51.00");
+    expect((await rowsOfStep(space, batchId)).map((r) => r.joined?.status)).toEqual(["proven"]);
+    expect((await decide(space, batchId, [create(head, "Один"), into(next, head)])).statusCode).toBe(200);
+    const again = (fileId: string) =>
+      call(space, "POST", `/v1/import/batches/${batchId}/parse`, { files: [{ fileId }] });
+    const waiting = async (n: number) => {
+      for (let i = 0; i < 200; i++) {
+        await db.owner.query(`SELECT pg_stat_clear_snapshot()`);
+        const { rows } = await db.owner.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        if (rows[0]!.n >= n) return;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      throw new Error(`fewer than ${n} sessions wait for a lock`);
+    };
+    await db.owner.query(`UPDATE import_sessions.batch_files SET format = 'xls' WHERE id = $1`, [head]);
+    expect((await again(head)).statusCode).toBe(200);
+    // Holds the retry of the second file after it rewrote its decision and before its commit.
+    const gate = db.owner;
+    await gate.query("BEGIN");
+    await gate.query(`SELECT 1 FROM import_sessions.file_parses WHERE batch_file_id = $1 FOR UPDATE`, [next]);
+    const retried = again(next).then((r) => r);
+    await waiting(1);
+    const working = work(space.householdId);
+    await waiting(2);
+    await gate.query("ROLLBACK");
+    expect((await retried).statusCode).toBe(200);
+    await working;
+    await work(space.householdId);
+    const joins = await db.owner.query(
+      `SELECT decision FROM import_sessions.decisions WHERE batch_id = $1 AND decision ? 'intoFile'`,
+      [batchId],
+    );
+    // The target is read again, now well; its balances never met the second file's.
+    await db.owner.query(`UPDATE import_sessions.batch_files SET format = 'csv' WHERE id = $1`, [head]);
+    expect((await again(head)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect((await decide(space, batchId, [create(head, "Один")])).statusCode).toBe(200);
+    const applied = await apply(space, batchId);
+    expect(joins.rows).toEqual([]);
+    expect(applied.statusCode).toBe(409);
+  });
+
+  it("IMP-01@main-flows FR 11, IMP-08@main-flows FR 21: the file between two joined ones read again for an existing account — the others, whose balances no longer meet, are asked again", async () => {
+    const space = await newSpace();
+    const earlier = await parsed(space, [statement(["01.12.2025;100.00;EUR;100.00;Старт"])]);
+    const made = await decide(space, earlier.batchId, [create(earlier.fileIds[0]!, "Наявний")]);
+    expect(made.statusCode, made.body).toBe(200);
+    expect((await apply(space, earlier.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const [account] = await accountsOfSpace(space.householdId);
+    const before = await written(space.householdId);
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+      files: [{ fileId: feb, accountId: account!.id }],
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const rows = await rowsOfStep(space, batchId);
+    expect(rows.find((r) => r.parts.some((p) => p.fileId === mar))).toMatchObject({
+      parts: [{ fileId: mar }],
+      decision: null,
+    });
+    expect((await apply(space, batchId)).statusCode).toBe(409);
+    expect(await written(space.householdId)).toEqual(before);
   });
 
   it("IMP-08@main-flows FR 21: removing the target file proposes the remaining files again", async () => {

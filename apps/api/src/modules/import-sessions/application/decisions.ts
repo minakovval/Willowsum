@@ -441,6 +441,8 @@ export async function decide(
   tails?: ReadonlyMap<string, AccountIbanTails>,
   currencies?: ReadonlyMap<string, string | null>,
   wallets?: ReadonlyMap<string, readonly string[]>,
+  /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
+  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -454,7 +456,7 @@ export async function decide(
     : [];
   const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
   const decided = inputs.map((d, i): Decided => {
-    const decision = checkDecision(d, files, i, tails, bound, several);
+    const decision = checkDecision(d, files, i, tails, bound, several, eventRows);
     if (decision.kind === "account-currency") {
       // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
       const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
@@ -569,14 +571,22 @@ export async function splitDisproved(
   const headId = (own && target(own)) ?? after.batchFileId;
   const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
   if (joined.length === 0) return;
+  // The target now belongs to a space account: nothing can be put into it (`refuseChains`, `checkDecision`).
+  if (headId === after.batchFileId && after.accountId !== null) return dropIntoFile(tx, batchId, joined);
   const status = (all: readonly FileReview[]) =>
     judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
-  if (
-    status(reviews) !== "proven" ||
-    status(reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r))) === "proven"
-  )
-    return;
-  await dropIntoFile(tx, batchId, joined);
+  // A joined file now read for a space account left the row (`recordChecks`): the others are judged without it, as when
+  // a file leaves the batch (`releaseJoined`).
+  const now =
+    after.accountId !== null
+      ? reviews.filter((r) => r.batchFileId !== after.batchFileId)
+      : reviews.map((r) => (r.batchFileId === after.batchFileId ? after : r));
+  if (status(reviews) !== "proven" || status(now) === "proven") return;
+  await dropIntoFile(
+    tx,
+    batchId,
+    after.accountId !== null ? joined.filter((id) => id !== after.batchFileId) : joined,
+  );
 }
 
 /**

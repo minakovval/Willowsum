@@ -49,6 +49,7 @@ import {
   ApplyUnsupported,
   BALANCE_CHOICES,
   decide,
+  eventRowsOf,
   reissuedOf,
   DecisionRefused,
   DECISIONS_PER_REQUEST,
@@ -256,8 +257,10 @@ export function refusal(error: unknown): unknown {
       errors: error.rows.map((r) => ({
         in: "path",
         path: r.row === null ? `files[${r.fileId}]` : `files[${r.fileId}].rows[${r.row}]`,
-        issue: r.issue,
+        // «unreadable» says what the row misses.
+        issue: r.issue === "unreadable" ? (r.detail ?? r.issue) : r.issue,
       })),
+      extensions: { refusedRows: error.refusedRows },
     });
   if (error instanceof ImportWriteRefused) {
     if (error.issue === "account-closed") return new ApiProblem("ACCOUNT_CLOSED");
@@ -898,6 +901,16 @@ export const decideImportBatchRoute = defineRoute({
         const tx = batchesTx(q);
         // IMP-05 FR 10: the files whose account came from their own decision, before this request replaces it.
         const bound = await ownBoundFiles(tx, params.batchId, await tx.reviews(params.batchId));
+        // IMP-01 FR 11: a row the checks do not list (no amount) is left out by what the parse holds.
+        const eventRows = await eventRowsOf(
+          tx,
+          (purpose, sealed) => {
+            if (!parse) throw new ApiProblem("INTERNAL");
+            return parse.keys.openBytes(householdId, purpose, sealed);
+          },
+          params.batchId,
+          body.decisions as DecisionInput[],
+        );
         const handed = await decide(
           deps,
           tx,
@@ -907,6 +920,7 @@ export const decideImportBatchRoute = defineRoute({
           tails,
           currencies,
           wallets,
+          eventRows,
         );
         // IMP-08@main-flows FR 7: a file bound to a card or a loan here is read again for it (the debt's sign).
         const again = await rereadForKind(
@@ -1323,7 +1337,7 @@ export const accountRowSchema = z.object({
     .nullable(),
   /**
    * IMP-08@main-flows FR 7: how `currency` was read — with it, `multiCurrency` and the column the reading came from.
-   * All absent — the file's operations have no currency at all: no choice is offered.
+   * «unknown» — nothing names a currency: the person says it. All absent — the row's file has no stored rows.
    */
   multiCurrency: z.boolean().optional(),
   currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),

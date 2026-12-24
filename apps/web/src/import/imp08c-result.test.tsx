@@ -659,6 +659,22 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
   });
 
+  it("IMP-01@poc FR 11: a row that misses its date, its amount or both is told in words, not as a code", async () => {
+    const missing = ["no-date", "no-amount", "no-date-amount"].map((issue, i) => ({
+      path: `files[${F1}].rows[${i + 2}]`,
+      issue,
+    }));
+    const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => refused(missing) });
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Партію не застосовано" });
+    const items = screen.getAllByRole("listitem").filter((li) => li.classList.contains("imp-result-issue"));
+    expect(items.map((li) => plain(li.textContent))).toEqual([
+      `${NAME1} · рядок 2Не вдалося прочитати дату.`,
+      `${NAME1} · рядок 3Не вдалося прочитати суму.`,
+      `${NAME1} · рядок 4Не вдалося прочитати ні дату, ні суму.`,
+    ]);
+  });
+
   it("IMP-05@poc FR 11: the way back is the review; the retry applies again and shows the outcome when it goes through", async () => {
     let n = 0;
     const { client, calls } = api({

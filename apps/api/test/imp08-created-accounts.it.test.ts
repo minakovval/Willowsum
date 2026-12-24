@@ -1011,7 +1011,7 @@ describe("IMP-02@main-flows FR 1 (owner, 2026-12-22): the account's currency is 
             "03.03.2026;c;-3.00;-3.00;UAH",
             "04.03.2026;d;—;-4.00;",
           ],
-          "unreadable",
+          "no-amount",
         ],
       ] as const) {
         const space = await newSpace();
