@@ -24,7 +24,6 @@ import {
   type IdentityRow,
 } from "../domain/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import { judgeFiles } from "./account-join.ts";
 import { lentCurrency, movementOf, type RowIssue, type RowIssueDetail } from "./apply.ts";
 import { matchAccounts, type AccountMatch } from "./reparse-accounts.ts";
 import {
@@ -35,7 +34,7 @@ import {
   type Handed,
 } from "./batches.ts";
 import { withAccountBalances } from "./account-balances.ts";
-import { dropIntoFile, maskedChecks, recordChecks, type ReviewBatchesTx } from "./decisions.ts";
+import { maskedChecks, recordChecks, splitDisproved } from "./decisions.ts";
 import {
   checkedDetected,
   finishBatch,
@@ -873,28 +872,6 @@ function unreadOf(parsed: StatementParse): ReturnType<typeof unreadRows> {
 export interface ReparseConfirmation {
   readonly confirmed: boolean;
   readonly formatChangeReviewed: boolean;
-}
-
-/**
- * IMP-08@main-flows FR 21: files one row held as proven, and the new reading does not prove any more, are not kept
- * together silently — each file put into the other is asked again. Files the person joined from an offer stay.
- */
-async function splitDisproved(
-  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
-  batchId: string,
-  reviews: readonly FileReview[],
-  after: FileReview,
-  decisions: readonly Decided[],
-): Promise<void> {
-  const target = (d: Decided) => (d.decision.kind === "file-account" ? d.decision.intoFile : undefined);
-  const own = decisions.find((d) => d.fileId === after.batchFileId && target(d) !== undefined);
-  const headId = (own && target(own)) ?? after.batchFileId;
-  const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
-  if (joined.length === 0) return;
-  const status = (all: readonly FileReview[]) =>
-    judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
-  if (status(reviews) !== "proven" || status([...filesWith(reviews, after).values()]) === "proven") return;
-  await dropIntoFile(tx, batchId, joined);
 }
 
 /**

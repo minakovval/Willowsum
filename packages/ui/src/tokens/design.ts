@@ -8,7 +8,8 @@
  *
  * v2 (release ds, row C1) is the `@ds` requirement tables: DS-06 (the disabled field), DS-07 item 16 (asset
  * category colours), DS-08 (Onest, `label` 12/16, `amount-s` 400; the wordmark stays Inter Tight), DS-09
- * (`radius-control`, `radius-card`, `radius-banner`); row C3a: DS-06@ds `danger-hover` and `danger-pressed` (the
+ * (`radius-control`, `radius-card`, `radius-banner`); owner decision 2026-12-22: the scale and the shadows of the
+ * board DS11; row C3a: DS-06@ds `danger-hover` and `danger-pressed` (the
  * filled `danger` button of a confirmation dialog, CMP-01@ds FR 2, 3) and DS-08@ds `action` weight 500.
  * Tokens v1 has no counterpart for are `added*`: only v2 defines them, so v1 stays as it was (decision log
  * 2026-12-20-ds-c1-tokens).
@@ -108,6 +109,20 @@ export const designOverrides: DesignSource = {
       "inverse-loss": { light: "#FF8E8E", dark: colors.loss.light },
       "inverse-link": { light: "#AFC4E8", dark: colors.link.light },
       "skeleton-highlight": { light: "#F6F7F9", dark: "#24497A" },
+      /** CMP-26@ds FR 2: the column headings of a table (board DS11); dark: the `ink-muted` and `surface-100` values. */
+      "table-head-ink": { light: "#374151", dark: colors["ink-muted"].dark },
+      "table-head-bg": { light: "#FBFBFC", dark: colors["surface-100"].dark },
+    },
+    /** DS-09@ds FR 5 (board DS11): a card's light shadow and the deeper one of menus and tooltips; dark as in v1. */
+    shadows: {
+      "shadow-raised": {
+        light: "0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05)",
+        dark: shadows["shadow-raised"].dark,
+      },
+      "shadow-popover": {
+        light: "0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10)",
+        dark: shadows["shadow-popover"].dark,
+      },
     },
     addedShadows: {
       "shadow-toast": {
@@ -118,7 +133,24 @@ export const designOverrides: DesignSource = {
     motion: { "duration-toast": 5000, "duration-skeleton-delay": 300 },
     addedRadii: { "radius-control": 12, "radius-card": 20, "radius-banner": 24 },
     fontFamilies: { display: ONEST_STACK, sans: ONEST_STACK },
-    typeStyles: { label: { size: 12 }, "amount-s": { weight: 400 }, action: { weight: 500 } },
+    /** DS-08@ds item 3: the scale of the board DS11 (owner decision 2026-12-22). */
+    typeStyles: {
+      "heading-1": { size: 26, lineHeight: 32, tracking: -0.01 },
+      "heading-2": { size: 20, lineHeight: 26, tracking: 0 },
+      "heading-3": { tracking: 0 },
+      body: { size: 15, lineHeight: 22 },
+      label: { size: 11, lineHeight: 14, tracking: 0.14 },
+      action: { weight: 500 },
+      "amount-xl": { size: 50, lineHeight: 52, weight: 300 },
+      "amount-l": { size: 32, lineHeight: 40, weight: 300, tracking: 0 },
+      "amount-m": { size: 20, lineHeight: 26, weight: 500, tracking: 0 },
+      "amount-s": { weight: 400 },
+      caption: { lineHeight: 18, weight: 400, tracking: 0 },
+      "table-head": { lineHeight: 18, weight: 600, tracking: 0 },
+      "page-tab": { size: 14.5 },
+      "kpi-value": { weight: 500, tracking: 0 },
+      subline: { size: 13, lineHeight: 18 },
+    },
   },
 };
 
