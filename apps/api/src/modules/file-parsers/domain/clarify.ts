@@ -166,7 +166,9 @@ function zeroTails(
     const units = shortUnits(currency);
     if (units === null || !isAmbiguousInteger(n) || isZeroCell(n)) return null;
     const mark = `${currency} ${markOf(n)}`;
-    if (proven.has(mark) || (fromOperation && provenByOperation.has(mark))) return null;
+    // #2446: the card's column proves a row read from the operation's amount only where both are written alike.
+    const byCard = !fromOperation || statement.operationAsCard === true;
+    if ((byCard && proven.has(mark)) || (fromOperation && provenByOperation.has(mark))) return null;
     const readings = (["," as const, "." as const] as const).map((decimal) => {
       const value = readNumber(n, decimal)?.value;
       if (value === undefined) return null;
@@ -218,6 +220,8 @@ export function clarifications(
   if (numbersAssumed(analysis)) {
     const zeroTail = zeroTails(rows, analysis, statement, sources, chainRows);
     for (const e of statement.events) {
+      // #2446: the operation column's own pairs prove its mark.
+      if (e.amountFromOperation && statement.operationMark !== undefined) continue;
       for (const cell of amountCells(rows, analysis, e, sources)) {
         const n = numberCell(cell);
         if (!n || !isAmbiguousInteger(n)) continue;

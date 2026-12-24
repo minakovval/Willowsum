@@ -103,6 +103,11 @@ export type DecisionInput =
        * each one a currency the file has. Absent — none.
        */
       readonly addCurrencies?: readonly string[];
+      /**
+       * IMP-08@main-flows FR 21, only a file's own account with `create` and no `intoFile`: the screen saved its default
+       * and the person did not answer. The apply does the same with it; an offer to join the file comes back.
+       */
+      readonly byDefault?: true;
     }
   /**
    * IMP-08@main-flows FR 7: the currency of one account of a file as the person says it — in one currency (`currency`)
@@ -419,6 +424,7 @@ export function checkDecision(
           // IMP-05 FR 10: the account came from the file's own decision — that decision is replaced like any.
           ownBound.has(d.fileId));
       if (!listed && !own) return refuse();
+      if (d.byDefault && (!own || d.action !== "create" || d.intoFile !== undefined)) return refuse();
       if (d.intoFile !== undefined) {
         // FR 21: two files with one account each; this one bound to none. Chains are refused by `decide`.
         if (!own || d.action !== "merge" || d.into !== undefined || file!.accountId !== null) return refuse();
@@ -465,6 +471,7 @@ export function checkDecision(
           name: made,
           currency,
           ...balances,
+          ...(d.byDefault ? { byDefault: true as const } : {}),
         };
       }
       if (d.action === "existing") {
@@ -886,8 +893,15 @@ export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecisi
  * blocks: an unanswered clarification, an unconfirmed sign, the order of day and month and the other flags are
  * questions with the system's chosen variant; the plan counts them in `system` (what the system answered).
  * With no mismatch it is ready with no decision at all (AC9).
+ *
+ * IMP-08@main-flows FR 21: `unanswered` — files whose saved default no longer stands (`overtakenDefaults`), given where
+ * the answer lets an apply start: each is asked for its account, as the step asks. The plans do not depend on it.
  */
-export function readiness(files: readonly FileReview[], decisions: readonly Decided[]): Readiness {
+export function readiness(
+  files: readonly FileReview[],
+  decisions: readonly Decided[],
+  unanswered: ReadonlySet<string> = new Set(),
+): Readiness {
   const at = slotsOf(decisions);
   const accounts: Extract<Refusal, { code: "confirm-account" }>["files"][number][] = [];
   const flagsLeft: Extract<Refusal, { code: "flags" }>["files"][number][] = [];
@@ -911,7 +925,8 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     // IMP-08@main-flows FR 8 (G3): a file with no account of its own yet goes where the person decided («Це мій
     // наявний» or «Створити рахунок»).
     const own = several || f.accountId !== null ? null : ownAccountOf(f, at);
-    if (several || own !== null) {
+    // IMP-08@main-flows FR 21: a default saved for this file alone answers nothing once it is proven one of several.
+    if (!unanswered.has(id) && (several || own !== null)) {
       // Decided above.
     } else if (f.accountId === null)
       accounts.push({ fileId: id, missing: true, reasons: [], suggestedAccountId: f.suggestedAccountId });
@@ -935,7 +950,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     // read or excluded (its own decision or the group's).
     const fileReading = at.get(`reading:${id}:file`);
     const readings: { row: number; value: string }[] = [];
-    const unanswered: number[] = [];
+    const unread: number[] = [];
     for (const c of checks.clarifications) {
       if (c.kind !== "amount") continue;
       const own = at.get(`reading:${id}:${c.row}`);
@@ -948,7 +963,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
           : c.readings.find((r) => r.decimal === decimal && readingFits(r.value, currencyOf(f)));
       if (reading) readings.push({ row: c.row, value: reading.value });
       else {
-        if (!closesQuestion(answer(c.row, "clarify")) && !amountTyped(c.row)) unanswered.push(c.row);
+        if (!closesQuestion(answer(c.row, "clarify")) && !amountTyped(c.row)) unread.push(c.row);
       }
     }
     const order = at.get(`date-order:${id}`);
@@ -1009,7 +1024,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       readings,
       dateOrder,
       system: {
-        reading: unanswered.length,
+        reading: unread.length,
         "date-order": dateOpen ? 1 : 0,
         sign: unreviewed.length,
         flag: open.filter((flag) => flag.code !== "checksum-mismatch").length,

@@ -3,6 +3,7 @@ import { preambleRows, repeatsHeader } from "./format.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
 import { accountCurrencies } from "./account-currency.ts";
+import { operationMark } from "./operation-mark.ts";
 import {
   IN_VALUES,
   isCardAmountHeader,
@@ -27,6 +28,7 @@ import {
   couldBeFraction,
   holdsNoSum,
   dateCell,
+  isAmbiguousInteger,
   isCalendarAmbiguous,
   numberCell,
   isCompactDateColumn,
@@ -265,6 +267,10 @@ export interface StatementEvents {
    * an assumption the person sees and can change. Absent — none.
    */
   readonly derivedCurrencies?: readonly string[];
+  /** The decimal mark of the operation's amount column, where its own pairs prove it (#2446); absent — none. */
+  readonly operationMark?: DecimalSeparator;
+  /** The operation's amount column prints its cells as the card's one does (#2446). */
+  readonly operationAsCard?: boolean;
   /** The country an ambiguous symbol was read by, and where it came from. Never the IBAN itself. */
   readonly country: { readonly code: string; readonly from: "options" | "file" } | null;
 }
@@ -536,6 +542,32 @@ export function readEvents(
       )
     : null;
 
+  // #2446: the operation's amounts are written their own way where their pairs with the card's prove it.
+  const written = cardPair
+    ? operationMark(
+        data.flatMap(({ r, i }) => {
+          const card = amountOf(at(r, "amount"));
+          const operation = recognizeCurrency(at(r, "original-currency"), hints);
+          const told = currencies?.get(accounts.get(i) ?? "")?.code ?? null;
+          return card && (told === null || (operation?.status === "code" && operation.code === told))
+            ? [{ card: at(r, "amount"), sum: card.value.toFixed(), operation: at(r, "original-amount") }]
+            : [];
+        }),
+      )
+    : { mark: null, asCard: false };
+  const opMark = written.mark;
+  /** An operation's amount under its column's proven mark: the zeros past the currency's decimals are no decimals. */
+  const operationOf = (cell: string, currency: string | null): Amount | null => {
+    const n = opMark === null ? null : numberCell(cell);
+    if (!n || !isAmbiguousInteger(n)) return null;
+    const read = amountOf(cell, opMark!);
+    if (!read || currency === null || !isCurrencyCode(currency)) return read;
+    const units = currencyInfo(currency).minorUnits;
+    return read.value.decimalPlaces() <= units
+      ? { value: read.value, scale: Math.min(read.scale, units) }
+      : read;
+  };
+
   // A code in a card currency column that is mostly empty is the row's own, unless the balances say otherwise: the row
   // moves its account's balance by the card amount, next to a row of the same account.
   const provedByBalance = new Set<number>();
@@ -734,6 +766,9 @@ export function readEvents(
       if (debit?.value.isNegative() || credit?.value.isNegative()) flags.add("sign-unclear");
       // #2287: a side that holds a sum and did not read is never counted as zero.
       const lost = (!debit && !holdsNoSum(at(r, "debit"))) || (!credit && !holdsNoSum(at(r, "credit")));
+      // #2432: a row with money on both sides says no one direction; history files keep their reading (BUD-21).
+      if (!options.history && debit && credit && !debit.value.isZero() && !credit.value.isZero())
+        flags.add("sign-unclear");
       main =
         !lost && (debit || credit)
           ? {
@@ -745,7 +780,9 @@ export function readEvents(
           : null;
     } else {
       amountFromOperation = fromOperation;
-      const amount = movedOf(at(r, amountFromOperation ? "original-amount" : "amount"), currency);
+      const amount = amountFromOperation
+        ? (operationOf(at(r, "original-amount"), currency) ?? movedOf(at(r, "original-amount"), currency))
+        : movedOf(at(r, "amount"), currency);
       const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
       const out = outWords.has(word);
       if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
@@ -802,7 +839,6 @@ export function readEvents(
     });
     const currencyPrinted = marked[0]?.filter((c) => marked.every((codes) => codes.includes(c)));
 
-    const originalAmount = amountOf(at(r, "original-amount"));
     // The original currency: its column, else the mark printed with the original amount («1 000,00 UAH»).
     const originalMark = amountMark(at(r, "original-amount"));
     const originalCurrency =
@@ -820,6 +856,8 @@ export function readEvents(
         candidates: originalCurrency.status === "ambiguous" ? originalCurrency.candidates : [],
       };
     }
+    const originalAmount =
+      operationOf(at(r, "original-amount"), originalCode) ?? amountOf(at(r, "original-amount"));
     precise(originalAmount, originalCode);
     // The operation's amount is the row's own here: no separate original one.
     const original = fromOperation ? null : originalAmount;
@@ -912,6 +950,8 @@ export function readEvents(
       ...new Set(events.flatMap((e) => (e.currency === null || e.currencyOfOperation ? [] : [e.currency]))),
     ].sort(),
     ...(derived.length > 0 ? { derivedCurrencies: derived.sort() } : {}),
+    ...(opMark !== null ? { operationMark: opMark } : {}),
+    ...(written.asCard ? { operationAsCard: true } : {}),
     country,
   };
 }

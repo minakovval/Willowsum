@@ -23010,6 +23010,8 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 }[];
+                                /** @constant */
+                                byDefault?: true;
                                 currency?: string;
                                 /** Format: uuid */
                                 fileId: string;
@@ -23226,6 +23228,8 @@ export interface operations {
                             amount: string;
                             currency: string;
                         }[];
+                        /** @constant */
+                        byDefault?: true;
                         currency?: string;
                         /** Format: uuid */
                         fileId: string;
@@ -23361,6 +23365,8 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 }[];
+                                /** @constant */
+                                byDefault?: true;
                                 currency?: string;
                                 /** Format: uuid */
                                 fileId: string;
