@@ -155,6 +155,31 @@ describe("CMP-73@poc SelectionBar", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Інша масова дія ще виконується");
   });
 
+  it("IMP-03@poc FR 34: several named sums stand apart, unsigned, each with its note; one without a rate shows a dash", () => {
+    render(
+      bar({
+        sum: [
+          {
+            label: "Списання",
+            amount: { value: "300.00", currency: "EUR" },
+            approximate: true,
+            note: "1 без курсу",
+          },
+          { label: "Надходження", amount: { value: "250.00", currency: "EUR" } },
+          { label: "Сума", amount: null, note: "2 без курсу" },
+        ],
+      }),
+    );
+    expect(plain(screen.getByRole("toolbar").textContent)).toContain(
+      "Вибрано 2· Списання приблизно 300,00 €1 без курсу· Надходження 250,00 €· Сума —2 без курсу",
+    );
+  });
+
+  it("CMP-73@poc: a sum without a label and without an amount is not shown", () => {
+    render(bar({ sum: { amount: null } }));
+    expect(screen.getByRole("toolbar").textContent).not.toContain("Сума");
+  });
+
   it("CMP-73@poc FR «Розміри і стиль»: on-brand text on brand and the brand-on-white button keep their contrast", () => {
     const light = (name: keyof typeof colors) => colors[name].light;
     expect(contrastRatio(light("on-brand"), light("brand"))).toBeGreaterThanOrEqual(4.5);
