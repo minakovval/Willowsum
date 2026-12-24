@@ -15,6 +15,8 @@ import {
   reviewStatement,
   settleAmountDecimal,
   withoutZeroTailFees,
+  balanceDoubt,
+  isCreditCard,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
@@ -308,11 +310,20 @@ export function parseStatement(
     analysis.sign.evidence.some((e) => e.code === "negative-amounts");
   const words = printedBoth && !signChosen && multi.wide === null ? wordSigns(kept, analysis, events) : null;
   const moved = (e: typeof events) => (feeReading?.basis === "excluded" ? feesTaken(e) : e);
-  // A card's debt the chain does not confirm: that chain proves no sign (FR 6).
+  // A card's debt the chain does not confirm (FR 6), or a balance that may be a debt or a running total (FR 5): that
+  // chain proves no sign.
+  const chainOfSigns = () => {
+    const controls = checkControls(figures, moved(events));
+    const kind = statement.account?.kind;
+    const doubt = balanceDoubt(moved(events), analysis, {
+      creditCard: isCreditCard(kind, hasCardMask(preamble) || binding?.by === "mask"),
+      signChosen,
+      startsAtZero: controls.startsAtZero,
+    });
+    return doubt.balance ? new Set<number>() : controls.chainRows;
+  };
   const proven =
-    words && words.denied.size > 0 && debt?.status !== "unconfirmed"
-      ? checkControls(figures, moved(events)).chainRows
-      : new Set<number>();
+    words && words.denied.size > 0 && debt?.status !== "unconfirmed" ? chainOfSigns() : new Set<number>();
   const marked =
     words === null || words.denied.size === 0
       ? events

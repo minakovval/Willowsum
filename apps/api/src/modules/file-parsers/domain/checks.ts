@@ -58,8 +58,12 @@ export interface ControlResult {
   readonly bounds: StatementBounds;
   /** Rows (from 1) whose sign the balance chain confirms (FR 5, the strongest basis). */
   readonly chainRows: ReadonlySet<number>;
-  /** The statement's own totals (not only the chain) agree with the rows (FR 5, the second basis). */
+  /** The statement's debit and credit totals agree with the rows (FR 5, the second basis). */
   readonly totalsVerified: boolean;
+  /** «Opening + rows = closing» holds against a printed balance; like the chain, it ties columns, not directions. */
+  readonly equationVerified: boolean;
+  /** The oldest balance equals its amount: the balance column starts from zero, as a running total does (#2487). */
+  readonly startsAtZero: boolean;
 }
 
 /**
@@ -475,9 +479,11 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
       currency,
     },
     chainRows: new Set([...(chain?.confirmed ?? []), ...series.flatMap((x) => [...x.chain.confirmed])]),
-    totalsVerified:
-      equationFromStatement ||
-      (status("debit-total") === "verified" && status("credit-total") === "verified"),
+    totalsVerified: status("debit-total") === "verified" && status("credit-total") === "verified",
+    equationVerified: equationFromStatement,
+    startsAtZero: [chain, ...series.map((x) => x.chain)].some(
+      (x) => x !== null && !x.idle && !!x.opening?.isZero(),
+    ),
   };
 }
 

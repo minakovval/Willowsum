@@ -197,17 +197,24 @@ export function accountEvidence(
   return { status: match?.status === "match" ? "match" : "not-checked", reasons };
 }
 
+/** The account's kind says whether it is a credit card; without one, a card shown by the file does. */
+export const isCreditCard = (kind: string | undefined, cardShown: boolean): boolean =>
+  kind === undefined ? cardShown : kind === "credit-card";
+
 export function reviewStatement(input: ReviewInput): StatementChecks {
   const { rows, analysis, events, figures } = input;
   const controls = checkControls(figures, events);
   const kind = input.account?.kind;
   const card = input.cardInFile || kind === "credit-card" || input.match?.by === "mask";
+  const creditCard = isCreditCard(kind, card);
   const signs = reviewSigns(events, analysis, {
     chainRows: controls.chainRows,
     totalsVerified: controls.totalsVerified,
+    equationVerified: controls.equationVerified,
+    startsAtZero: controls.startsAtZero,
     profile: input.profileSign ?? false,
     card,
-    creditCard: kind === undefined ? card : kind === "credit-card",
+    creditCard,
     debtUnconfirmed: input.cardDebt?.status === "unconfirmed",
     signChosen: input.signChosen ?? false,
     ...(input.wordRows ? { wordRows: input.wordRows } : {}),
