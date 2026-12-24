@@ -38,6 +38,8 @@ describe("IMP-02@PoC FR 9: the currency column beside a pair titled by its sides
     ["Debit Amount,Credit Amount,Transaction Currency", ""],
     ["Debit Amount,Credit Amount,Original Currency", "0.00"],
     ["Transaction Debit Amount,Transaction Credit Amount,Transaction Currency", "0.00"],
+    ["Debit,Credit,Transaction Currency", "0.00"],
+    ["Transaction Debit,Transaction Credit,Transaction Currency", ""],
   ])(
     "IMP-02@PoC FR 9: «%s» (other side «%s») — never silently in the account's currency",
     async (h, blank) => {
@@ -56,6 +58,22 @@ describe("IMP-02@PoC FR 9: the currency column beside a pair titled by its sides
     const read = eventsInAccountCurrency(p.events.events, review, [inUah], p.analysis);
     expect(read.map((e) => e.currency)).toEqual([null, null, null]);
     for (const e of read) expect(e.flags).toContain("currency-missing");
+  });
+
+  it("IMP-08@main-flows AC47: «Transaction Debit»/«Transaction Credit» are asked under a chosen currency", async () => {
+    const p = await parse("Transaction Debit,Transaction Credit,Transaction Currency", "0.00");
+    const read = eventsInAccountCurrency(p.events.events, review, [inUah], p.analysis);
+    expect(read.map((e) => e.currency)).toEqual([null, null, null]);
+  });
+
+  it("IMP-02@PoC FR 9: «Debit»/«Credit» answer a chosen currency as «Debit Amount»/«Credit Amount» do", async () => {
+    const chosen = async (h: string) => {
+      const p = await parse(h, "0.00");
+      return eventsInAccountCurrency(p.events.events, review, [inUah], p.analysis).map((e) => e.currency);
+    };
+    expect(await chosen("Debit,Credit,Transaction Currency")).toEqual(
+      await chosen("Debit Amount,Credit Amount,Transaction Currency"),
+    );
   });
 
   it.each(["Credit Amount,Debit Amount", "Debit Amount,Credit Amount", "Debit,Credit"])(

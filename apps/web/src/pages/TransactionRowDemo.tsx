@@ -134,7 +134,7 @@ export function TransactionRowDemo() {
       </div>
 
       {caption("gallery.transactionRow.table")}
-      <div className="ws-card gallery-rows__list" data-case="tx-table">
+      <div className="ws-card gallery-rows__list" data-case="tx-table" data-ds-width="1168">
         <TransactionTableHead selectable />
         <TransactionRow
           layout="table"

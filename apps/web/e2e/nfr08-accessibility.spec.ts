@@ -146,6 +146,11 @@ test.describe("NFR-08@poc edge cases", () => {
     await page.setViewportSize({ width: 560, height: 800 });
     await page.goto(GALLERY);
     await expect(page.locator("main")).toBeVisible();
+    // Nothing in the gallery overflows by itself: a tab row, the one deliberate sideways scroll, is made too narrow.
+    await page
+      .locator(".ws-page-tabs")
+      .first()
+      .evaluate((el: HTMLElement) => el.style.setProperty("max-inline-size", "calc(var(--ws-space-8) * 4)"));
     const marked = await page.evaluate(() => {
       const scrolls = [...document.querySelectorAll<HTMLElement>("main *")].filter((el) => {
         const o = getComputedStyle(el).overflowX;
@@ -155,6 +160,14 @@ test.describe("NFR-08@poc edge cases", () => {
       return scrolls.length;
     });
     expect(marked).toBeGreaterThan(0);
+    // The rows stand hundreds of stops down the gallery: Tab starts from the control before the first one.
+    await page.evaluate(() => {
+      const area = document.querySelector("[data-nfr08-scroll]") as HTMLElement;
+      const before = [
+        ...document.querySelectorAll<HTMLElement>("main :is(a[href], button, input):enabled"),
+      ].filter((el) => el.compareDocumentPosition(area) === Node.DOCUMENT_POSITION_FOLLOWING);
+      before.at(-1)?.focus();
+    });
     const reached = new Set<string>();
     for (let i = 0; i < 400 && reached.size < marked; i += 1) {
       await page.keyboard.press("Tab");

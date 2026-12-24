@@ -333,6 +333,7 @@ export function BulkError({
         {limitText ? limitText(failure.limit) : t("bulk.error.limit", { limit: failure.limit })}
       </p>
     );
+  if (failure.kind === "forbidden") return <p className="bulk-error">{t("pairs.error.forbidden")}</p>;
   if (failure.kind === "running") return <p className="bulk-error">{t("selection.busy")}</p>;
   return (
     <div className="bulk-error">

@@ -50505,6 +50505,70 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
+                                    "const": "row-fields",
+                                    "x-extensible-enum": true
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000000
+                                  },
+                                  "fields": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "date": {
+                                            "type": "string",
+                                            "maxLength": 10
+                                          },
+                                          "amount": {
+                                            "type": "string",
+                                            "maxLength": 50
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "maxLength": 10
+                                          },
+                                          "description": {
+                                            "type": "string",
+                                            "maxLength": 4000
+                                          },
+                                          "counterparty": {
+                                            "type": "string",
+                                            "maxLength": 1000
+                                          },
+                                          "fee": {
+                                            "type": "string",
+                                            "maxLength": 50
+                                          }
+                                        },
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId",
+                                  "row",
+                                  "fields"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
                                     "const": "date-order",
                                     "x-extensible-enum": true
                                   },
@@ -51146,6 +51210,69 @@
                           "properties": {
                             "kind": {
                               "type": "string",
+                              "const": "row-fields"
+                            },
+                            "fileId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "row": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000000
+                            },
+                            "fields": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "date": {
+                                      "type": "string",
+                                      "maxLength": 10
+                                    },
+                                    "amount": {
+                                      "type": "string",
+                                      "maxLength": 50
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "maxLength": 10
+                                    },
+                                    "description": {
+                                      "type": "string",
+                                      "maxLength": 4000
+                                    },
+                                    "counterparty": {
+                                      "type": "string",
+                                      "maxLength": 1000
+                                    },
+                                    "fee": {
+                                      "type": "string",
+                                      "maxLength": 50
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "fileId",
+                            "row",
+                            "fields"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
                               "const": "date-order"
                             },
                             "fileId": {
@@ -51644,6 +51771,70 @@
                                   "row",
                                   "value",
                                   "applyToFile"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "row-fields",
+                                    "x-extensible-enum": true
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000000
+                                  },
+                                  "fields": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "date": {
+                                            "type": "string",
+                                            "maxLength": 10
+                                          },
+                                          "amount": {
+                                            "type": "string",
+                                            "maxLength": 50
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "maxLength": 10
+                                          },
+                                          "description": {
+                                            "type": "string",
+                                            "maxLength": 4000
+                                          },
+                                          "counterparty": {
+                                            "type": "string",
+                                            "maxLength": 1000
+                                          },
+                                          "fee": {
+                                            "type": "string",
+                                            "maxLength": 50
+                                          }
+                                        },
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId",
+                                  "row",
+                                  "fields"
                                 ],
                                 "additionalProperties": false
                               },
@@ -52268,6 +52459,59 @@
                               "maximum": 9007199254740991
                             },
                             "description": "The rows that cannot be written, left out by their own decision"
+                          },
+                          "typed": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "row": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "fields": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "field": {
+                                        "type": "string",
+                                        "enum": [
+                                          "date",
+                                          "amount",
+                                          "currency",
+                                          "description",
+                                          "counterparty",
+                                          "fee"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      "value": {
+                                        "type": "string"
+                                      },
+                                      "original": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "field",
+                                      "value",
+                                      "original"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "row",
+                                "fields"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -55127,6 +55371,7 @@
                               "account",
                               "balance",
                               "row",
+                              "row-fields",
                               "reading",
                               "date-order",
                               "group",
@@ -55699,6 +55944,7 @@
                               "account",
                               "balance",
                               "row",
+                              "row-fields",
                               "reading",
                               "date-order",
                               "group",
@@ -58432,6 +58678,41 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "typed": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "enum": [
+                                    "date",
+                                    "amount",
+                                    "currency",
+                                    "description",
+                                    "counterparty",
+                                    "fee"
+                                  ],
+                                  "x-extensible-enum": true
+                                },
+                                "value": {
+                                  "type": "string"
+                                },
+                                "original": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "value",
+                                "original"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -81137,6 +81418,7 @@
                               "type": "string",
                               "enum": [
                                 "transfer",
+                                "exchange",
                                 "refund",
                                 "hold"
                               ]
@@ -91365,7 +91647,7 @@
         },
         "responses": {
           "200": {
-            "description": "signed-in: the session cookie is set; a device (user agent) not in the account's sign-in history gets a security letter with «Це був не я» (not on the account's first sign-in). email-not-confirmed: no session; «Надіслати лист ще раз» uses registrationToken. 403 PASSWORD_RESET_REQUIRED: the right password, but «Це був не я» requires a new one first",
+            "description": "signed-in: the session cookie is set; a device (user agent) not in the account's sign-in history gets a security letter with «Це був не я» (not on the account's first sign-in). email-not-confirmed: no session; «Надіслати лист ще раз» uses registrationToken. 403 PASSWORD_RESET_REQUIRED: the right password, but «Це був не я» requires a new one first. signed-in also ends the session of the cookie the request carried (signed out); any other answer leaves it alive",
             "content": {
               "application/json": {
                 "schema": {

@@ -101,7 +101,7 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     const table = within(screen.getByRole("table"));
     expect(table.getAllByText(/аркуш · EUR/)).toHaveLength(2);
     expect(
-      table.getByRole("textbox", { name: "Залишок на сьогодні, EUR, для рахунку Synthetic Cash" }),
+      table.getByRole("group", { name: "Залишок на сьогодні, EUR, для рахунку Synthetic Cash" }),
     ).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });

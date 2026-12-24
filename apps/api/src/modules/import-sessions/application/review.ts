@@ -10,6 +10,7 @@ import {
 } from "../../file-parsers/index.ts";
 import { isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
+import { typedRows, checkedFields, type RowFacts, type RowFields } from "./typed-fields.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, cutLabel } from "./category-ids.ts";
 import { ibanVerdict, type AccountIbanTails } from "../domain/iban-tail.ts";
@@ -36,6 +37,13 @@ export const DATE_ORDER_CHOICES = ["dmy", "mdy"] as const;
 
 /** A decision as the person sends it. `fileId` is the batch file's id; null in a group or flag decision — the batch. */
 export type DecisionInput =
+  /** IMP-05@main-flows FR 7: the fields of a row the person typed by hand; `fields: null` takes them back. */
+  | {
+      readonly kind: "row-fields";
+      readonly fileId: string;
+      readonly row: number;
+      readonly fields: RowFields | null;
+    }
   | { readonly kind: "row"; readonly fileId: string; readonly row: number; readonly action: RowAction }
   | {
       readonly kind: "reading";
@@ -206,11 +214,16 @@ export const historyOf = (previous: StatementBounds | null, checks: StatementChe
   historyGap(previous, checks.bounds);
 
 /** The slot a decision fills; a new decision in the same slot replaces the old one (FR 10). */
+/** The rows of each file's parse; a map also says what was read of a row. */
+export type EventRows = ReadonlyMap<string, ReadonlySet<number> | ReadonlyMap<number, RowFacts>>;
+
 export function slotOf(d: DecisionInput): string {
   const scope = d.fileId ?? "batch";
   switch (d.kind) {
     case "row":
       return `row:${scope}:${d.row}`;
+    case "row-fields":
+      return `row-fields:${scope}:${d.row}`;
     case "reading":
       return d.applyToFile ? `reading:${scope}:file` : `reading:${scope}:${d.row}`;
     case "date-order":
@@ -309,7 +322,11 @@ export type DecisionIssue =
   /** IMP-02@main-flows FR 3 (G14 part 2): a currency to add that is not a known code, not one the file has, repeated beyond use, or too many. */
   | "ADD_CURRENCY_INVALID"
   /** IMP-08@main-flows FR 9: «Створити категорію» with no value, a name or group name that is too long or empty, or with no group (or both). */
-  | "CATEGORY_INVALID";
+  | "CATEGORY_INVALID"
+  /** IMP-05@main-flows FR 7: a typed field that is not a value of its kind (a date, an amount, a text), or none at all. */
+  | "FIELD_INVALID"
+  /** IMP-05@main-flows FR 7: a typed currency that is not known, or not accepted on the row's date. */
+  | "FIELD_CURRENCY_INVALID";
 
 export class DecisionRefused extends Error {
   readonly issue: DecisionIssue;
@@ -341,7 +358,7 @@ export function checkDecision(
   ownBound: ReadonlySet<string> = new Set(),
   /** The accounts («file:key») the person said are in several currencies. */
   several: ReadonlySet<string> = new Set(),
-  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
+  eventRows?: EventRows,
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -356,6 +373,15 @@ export function checkDecision(
       // IMP-01 FR 11: leaving a row out (and back) is for any row of the file, also one with no amount (not in the checks).
       const any = d.action === "exclude" || d.action === "include";
       return rows.has(d.row) || (any && eventRows?.get(d.fileId)?.has(d.row)) ? d : refuse();
+    }
+    case "row-fields": {
+      const rows = eventRows?.get(d.fileId);
+      if (!rows?.has(d.row)) return refuse();
+      if (d.fields === null) return d;
+      const fields = checkedFields(d.fields, "get" in rows ? rows.get(d.row) : undefined);
+      if (fields === "precision") return refuse("READING_TOO_PRECISE");
+      if (fields === "currency") return refuse("FIELD_CURRENCY_INVALID");
+      return fields === "invalid" ? refuse("FIELD_INVALID") : { ...d, fields };
     }
     case "reading": {
       if (!readingFits(d.value, currencyOf(file!))) return refuse("READING_TOO_PRECISE");
@@ -916,6 +942,10 @@ export function readiness(
         suggestedAccountId: f.suggestedAccountId,
       });
 
+    // IMP-05@main-flows FR 8: a typed amount answers the row's reading and sign.
+    const typed = typedRows(id, decisions);
+    const amountTyped = (row: number) => typed.get(row)?.amount !== undefined;
+
     // FR 7, FR 8, AC6, AC8: a row's own reading, else the file's («застосувати до файлу»), else the row is accepted as
     // read or excluded (its own decision or the group's).
     const fileReading = at.get(`reading:${id}:file`);
@@ -933,7 +963,7 @@ export function readiness(
           : c.readings.find((r) => r.decimal === decimal && readingFits(r.value, currencyOf(f)));
       if (reading) readings.push({ row: c.row, value: reading.value });
       else {
-        if (!closesQuestion(answer(c.row, "clarify"))) unread.push(c.row);
+        if (!closesQuestion(answer(c.row, "clarify")) && !amountTyped(c.row)) unread.push(c.row);
       }
     }
     const order = at.get(`date-order:${id}`);
@@ -944,7 +974,9 @@ export function readiness(
     // IMP-05@main-flows FR 6: not blocking; the engine's reading and order stand, and the history says so.
 
     // FR 5, AC4: every row of «потребує перегляду» has a decision.
-    const unreviewed = checks.signs.unconfirmed.filter((row) => answer(row, "review") === null);
+    const unreviewed = checks.signs.unconfirmed.filter(
+      (row) => answer(row, "review") === null && !amountTyped(row),
+    );
 
     // FR 2, FR 6, FR 9: every flag but the account's is confirmed; a control-sum mismatch by its balance choice.
     const balanceDecision = at.get(`balance:${id}`);

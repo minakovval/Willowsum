@@ -23,6 +23,7 @@ import {
 import {
   ADD_CURRENCIES_MAX,
   checkDecision,
+  type EventRows,
   DecisionRefused,
   historyOf,
   readiness,
@@ -442,7 +443,7 @@ export async function decide(
   currencies?: ReadonlyMap<string, string | null>,
   wallets?: ReadonlyMap<string, readonly string[]>,
   /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
-  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
+  eventRows?: EventRows,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();

@@ -16,7 +16,7 @@ export function SelectionBarDemo() {
     { id: "confirm", label: t("bulk.action.confirmCategory"), icon: "check", onSelect: () => undefined },
   ];
   return (
-    <div className="ws-card" data-case="selection-bar">
+    <div className="ws-card" data-case="selection-bar" data-ds-width="736">
       {shown ? (
         <SelectionBar
           count={all ? 42 : 10}

@@ -628,12 +628,12 @@ code {
 }
 
 /* CMP-07 demo: boxes of fixed widths (may scroll sideways on a phone, inside their own row). */
+/* The samples of the four widths wrap onto the next row: none hides behind a sideways scroll. */
 .gallery-fit__grid {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--ws-space-4);
-  overflow-x: auto;
-  padding-block-end: var(--ws-space-2);
 }
 
 .gallery-fit__case {
@@ -1217,6 +1217,12 @@ code {
   gap: var(--ws-space-2);
   margin: 0;
   min-inline-size: 0;
+}
+
+/* One series with value labels, up and below zero: the whole row, or the labels do not fit and are dropped. */
+.gallery-charts__case[data-case="bar-single"],
+.gallery-charts__case[data-case="bar-negative"] {
+  grid-column: 1 / -1;
 }
 
 /* CHT-02@PoC v2 gallery: the full variant takes its height from the container. */
@@ -2173,9 +2179,16 @@ code {
 
 .gallery-table__case {
   display: grid;
+  /* A sample wider than the place (the 768 px one) shrinks to it instead of widening the column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
   margin: 0;
   min-width: 0;
+}
+
+/* The hint under a table stands 16 px from it (the grid gap and this). */
+.gallery-table__case > p[role="status"] {
+  margin: var(--ws-space-2) 0 0;
 }
 
 .gallery-table__box {
@@ -2408,6 +2421,11 @@ code {
   gap: var(--ws-space-4);
 }
 
+/* The slow line of a loading card lies out of flow under the skeleton: room for it above the card's edge. */
+.gallery-view-switch__case .ws-card:has(.ws-skeleton-region) {
+  padding-block-end: calc(var(--ws-space-5) + var(--ws-text-body-sm-line));
+}
+
 .gallery-view-switch__case {
   display: grid;
   align-content: start;
@@ -2427,10 +2445,6 @@ code {
   margin: 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-
-.gallery-view-switch__area {
-  min-block-size: calc(var(--ws-space-8) * 2);
 }
 
 .gallery-tabs {

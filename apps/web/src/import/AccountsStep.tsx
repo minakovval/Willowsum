@@ -212,6 +212,19 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const noCurrency = choice.action === "create" && currencyUnknown(r);
     const creating = choice.action === "create" && !noCurrency;
     const currency = currencyFact(s);
+    // FR 8: where the offered balance comes from, under its field while it is the one there.
+    const offeredBalance = r.suggestedBalance;
+    const balanceNote =
+      offeredBalance && s.choice.balances?.[offeredBalance.currency] === offeredBalance.amount
+        ? t(
+            r.joined && r.parts.length > 1
+              ? "importAccounts.joined.balance"
+              : "importAccounts.balance.fromFile",
+            {
+              date: formatDate(locale, offeredBalance.date),
+            },
+          )
+        : undefined;
     // AC30: the bank and the card of the statement's one account are data of the row.
     const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
     // IMP-02@main-flows FR 3, AC3: «Це мій наявний» with a one-currency account the file has more currencies than.
@@ -235,14 +248,6 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       // A joined row's name usually says the bank already.
       joined && fact?.bank && name.includes(fact.bank) ? "" : (fact?.bank ?? ""),
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
-      // FR 8: where the offered balance comes from, while it is the one in the field.
-      creating &&
-      r.suggestedBalance &&
-      s.choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
-        ? t(joined ? "importAccounts.joined.balance" : "importAccounts.balance.fromFile", {
-            date: formatDate(locale, r.suggestedBalance.date),
-          })
-        : "",
       s.also.length > 0 ? t("importAccounts.also", { names: s.also.join(", ") }) : "",
     ]
       .filter(Boolean)
@@ -251,8 +256,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const fileName = r.parts.length === 1 ? step.files.get(r.parts[0]!.fileId)?.name : undefined;
     const file = fileName && name !== fileName && name !== stemOf(fileName) ? fileName : "";
     const offeredAccount = proposalLine(r, choice, existing);
+    // A period of one day is one date.
     const period = s.period
-      ? `${formatDate(locale, s.period.from)} – ${formatDate(locale, s.period.to)}`
+      ? [...new Set([s.period.from, s.period.to])].map((d) => formatDate(locale, d)).join(" – ")
       : "";
     return {
       id,
@@ -302,7 +308,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         ),
         count: (
           <span className="imp-acc-count">
-            <span>{s.rowCount === null ? "—" : formatNumber(locale, String(s.rowCount))}</span>
+            {s.rowCount === null ? (
+              <span>
+                <span aria-hidden="true">—</span>
+                <span className="ws-visually-hidden">{t("importAccounts.count.unknown")}</span>
+              </span>
+            ) : (
+              <span>{formatNumber(locale, String(s.rowCount))}</span>
+            )}
             {period ? <span className="imp-note">{period}</span> : null}
           </span>
         ),
@@ -406,19 +419,28 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             ) : null}
             {creating
               ? s.currencies.map((cur) => (
-                  <AmountField
+                  // The visible label is short; the group says which account and currency it is for.
+                  <div
                     key={cur}
-                    size="cell"
-                    labelHidden
-                    label={t("importAccounts.balance.label", { name, currency: cur })}
-                    currency={cur}
-                    value={choice.balances?.[cur] ?? null}
-                    placeholder={t("importAccounts.balance.placeholder")}
-                    onChange={(v, problem) => {
-                      if (problem === null) step.setBalance(id, cur, v);
-                    }}
-                    onBlur={() => step.commitBalance(id)}
-                  />
+                    role="group"
+                    aria-label={t("importAccounts.balance.label", { name, currency: cur })}
+                  >
+                    <AmountField
+                      size="cell"
+                      label={
+                        s.currencies.length > 1
+                          ? t("importAccounts.balance.titleCurrency", { currency: cur })
+                          : t("importAccounts.balance.title")
+                      }
+                      currency={cur}
+                      value={choice.balances?.[cur] ?? null}
+                      hint={offeredBalance?.currency === cur ? balanceNote : undefined}
+                      onChange={(v, problem) => {
+                        if (problem === null) step.setBalance(id, cur, v);
+                      }}
+                      onBlur={() => step.commitBalance(id)}
+                    />
+                  </div>
                 ))
               : null}
             {choice.action === "create" && s.currencies.length > 1 ? (

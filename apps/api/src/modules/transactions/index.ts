@@ -1,4 +1,5 @@
 // Public interface of the transactions module (ARC-01 FR 2). Other modules import only this file.
+import { createPairing, type TransactionPairing } from "./adapters/bulk/pairing.ts";
 import { createOneSidedBulkActions } from "./adapters/bulk/one-sided.ts";
 import type { Money } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
@@ -417,6 +418,8 @@ export function createHoldSettlement(
     readonly accounts: HandOffDeps["accounts"];
     readonly ledger: HandOffDeps["ledger"];
     readonly audit: Pick<AuditLog, "record">;
+    /** A bulk action's: its one group entry holds the change, no hand-off writes its own (IMP-03 FR 33). */
+    readonly grouped?: boolean;
   },
 ): HoldSettlement {
   const deps: Pick<HandOffDeps, "accounts" | "ledger" | "audit"> = {
@@ -425,9 +428,17 @@ export function createHoldSettlement(
     audit: transactionAudit(ports.audit),
   };
   const set = async (householdId: string, actorAccountId: string, holdId: string, hidden: boolean) => {
-    const { outcome, result } = await db.inHousehold(householdId, (q) =>
-      setHoldHidden(deps, transactionsTx(q), { householdId, accountId: actorAccountId }, holdId, hidden),
-    );
+    const { outcome, result } = await db.inHousehold(householdId, (q) => {
+      const tx = transactionsTx(q);
+      const own = ports.grouped
+        ? {
+            ...tx,
+            enqueueHandOff: ((household, handOff) =>
+              tx.enqueueHandOff(household, { ...handOff, grouped: true })) satisfies typeof tx.enqueueHandOff,
+          }
+        : tx;
+      return setHoldHidden(deps, own, { householdId, accountId: actorAccountId }, holdId, hidden);
+    });
     if (outcome !== "ok" || result.kind !== "ok") return false;
     if (result.handOff) {
       try {
@@ -435,7 +446,7 @@ export function createHoldSettlement(
           deps,
           transactionRows((work) => db.inHousehold(householdId, work)),
           householdId,
-          result.handOff,
+          ports.grouped ? { ...result.handOff, grouped: true } : result.handOff,
         );
       } catch (error) {
         // The job is queued: the worker finishes it (class only, never a value).
@@ -1768,3 +1779,37 @@ export function createTransactionOneSidedBulkActions(
     handOff: { accounts: ports.accounts, ledger: ports.ledger, audit: transactionAudit(ports.audit) },
   });
 }
+
+export { counterpartyText, descriptionText, isCalendarDay } from "./domain/transactions.ts";
+/**
+ * IMP-03@PoC FR 32, FR 33 (src/wiring.ts `bulkActionsServicesFor`): what the bulk actions of «Пари → Пропозиції» do to
+ * the transactions. `db`: the transactions module's own database.
+ */
+export function createTransactionPairing(
+  db: ModuleDatabase,
+  ports: {
+    readonly accounts: HandOffDeps["accounts"];
+    readonly ledger: HandOffDeps["ledger"];
+    readonly audit: Pick<AuditLog, "record">;
+    readonly newId: () => string;
+    readonly rates: TransferDeps["rates"];
+    readonly inRefundPair: NonNullable<TransferDeps["inRefundPair"]>;
+  },
+): TransactionPairing {
+  return createPairing({
+    db,
+    transfers: {
+      accounts: ports.accounts,
+      ledger: ports.ledger,
+      audit: transactionAudit(ports.audit),
+      newId: ports.newId,
+      rates: ports.rates,
+      inRefundPair: ports.inRefundPair,
+      // Not read by these: no date is typed, no status set, nothing hidden.
+      today: () => Promise.reject(new Error("a pair reads no date")),
+      statesEnabled: () => Promise.resolve(false),
+      duplicates: null,
+    },
+  });
+}
+export type { PairingFacts, TransactionPairing, TransferPairState } from "./adapters/bulk/pairing.ts";

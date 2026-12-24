@@ -193,7 +193,10 @@ export function BulkBanner({
   );
 }
 
-/** «Деталі»: each skipped record with its reason; an unavailable one is never named (AC5). */
+/**
+ * «Деталі»: each skipped record with its reason; an unavailable one is never named (AC5). A proposal's id is its card's,
+ * not an operation's, so it has no link.
+ */
 function Details({ report, onClose }: { report: BulkReport; onClose: () => void }) {
   const t = useI18n().t;
   return (
@@ -210,6 +213,8 @@ function Details({ report, onClose }: { report: BulkReport; onClose: () => void 
           <li key={r.id}>
             {r.reason === "unavailable" ? (
               <span>{t("bulk.details.unavailable")}</span>
+            ) : report.action.startsWith("proposals.") ? (
+              <span>{t("pairs.bulk.details.proposal")}</span>
             ) : (
               <a href={hrefFor(transactionPath(r.id))}>{t("bulk.details.open")}</a>
             )}{" "}

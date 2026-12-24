@@ -22945,6 +22945,20 @@ export interface operations {
                                 row: number;
                                 value: string;
                             } | {
+                                fields: {
+                                    amount?: string;
+                                    counterparty?: string;
+                                    currency?: string;
+                                    date?: string;
+                                    description?: string;
+                                    fee?: string;
+                                } | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "row-fields";
+                                row: number;
+                            } | {
                                 /** Format: uuid */
                                 fileId: string;
                                 /** @constant */
@@ -23149,6 +23163,20 @@ export interface operations {
                         row: number;
                         value: string;
                     } | {
+                        fields: {
+                            amount?: string;
+                            counterparty?: string;
+                            currency?: string;
+                            date?: string;
+                            description?: string;
+                            fee?: string;
+                        } | null;
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "row-fields";
+                        row: number;
+                    } | {
                         /** Format: uuid */
                         fileId: string;
                         /** @constant */
@@ -23271,6 +23299,20 @@ export interface operations {
                                 kind: "reading";
                                 row: number;
                                 value: string;
+                            } | {
+                                fields: {
+                                    amount?: string;
+                                    counterparty?: string;
+                                    currency?: string;
+                                    date?: string;
+                                    description?: string;
+                                    fee?: string;
+                                } | null;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "row-fields";
+                                row: number;
                             } | {
                                 /** Format: uuid */
                                 fileId: string;
@@ -23505,6 +23547,15 @@ export interface operations {
                             leftOut: number[];
                             /** @description The rows that cannot be written */
                             rows: number[];
+                            typed?: {
+                                fields: {
+                                    /** @enum {string} */
+                                    field: "date" | "amount" | "currency" | "description" | "counterparty" | "fee";
+                                    original: string | null;
+                                    value: string;
+                                }[];
+                                row: number;
+                            }[];
                         }[];
                         /** @description The rows of the whole batch that cannot be written, also those that still wait for a sign or a reading */
                         rowCount: number;
@@ -24835,7 +24886,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -25013,7 +25064,7 @@ export interface operations {
                             }[];
                             count: number;
                             /** @enum {string} */
-                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
                         }[];
                         errorsAfter: number;
                         errorsFixed: number;
@@ -25786,6 +25837,12 @@ export interface operations {
                             signUnconfirmed: boolean;
                             /** @enum {string} */
                             state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
+                            typed?: {
+                                /** @enum {string} */
+                                field: "date" | "amount" | "currency" | "description" | "counterparty" | "fee";
+                                original: string | null;
+                                value: string;
+                            }[];
                             unread: ("no-date" | "no-amount" | "no-date-amount") | null;
                         }[];
                         /** @description Cursor of the next page; null on the last page. */
@@ -33329,7 +33386,7 @@ export interface operations {
                         /** Format: uuid */
                         inflowTransactionId: string;
                         /** @enum {string} */
-                        pairKind: "transfer" | "refund" | "hold";
+                        pairKind: "transfer" | "exchange" | "refund" | "hold";
                     }[];
                 } | {
                     ids: string[];
@@ -37964,7 +38021,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description signed-in: the session cookie is set; a device (user agent) not in the account's sign-in history gets a security letter with «Це був не я» (not on the account's first sign-in). email-not-confirmed: no session; «Надіслати лист ще раз» uses registrationToken. 403 PASSWORD_RESET_REQUIRED: the right password, but «Це був не я» requires a new one first */
+            /** @description signed-in: the session cookie is set; a device (user agent) not in the account's sign-in history gets a security letter with «Це був не я» (not on the account's first sign-in). email-not-confirmed: no session; «Надіслати лист ще раз» uses registrationToken. 403 PASSWORD_RESET_REQUIRED: the right password, but «Це був не я» requires a new one first. signed-in also ends the session of the cookie the request carried (signed out); any other answer leaves it alive */
             200: {
                 headers: {
                     [name: string]: unknown;
