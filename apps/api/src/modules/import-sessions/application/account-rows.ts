@@ -1,3 +1,5 @@
+import { proposalFor, type SpaceAccounts } from "./account-proposals.ts";
+import type { Proposal } from "../domain/account-proposal.ts";
 import { joinFiles, judgeFiles, type JoinGroup, type JoinReason } from "./account-join.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
@@ -73,6 +75,11 @@ export interface AccountRow {
    * rows' fingerprints, not the file's name) — the step's default «Це мій наявний»; null — a new table or none found.
    */
   readonly previousAccountId: string | null;
+  /**
+   * IMP-08@main-flows FR 7: the space's account the row is offered, how surely and why; null — none, or two reasons
+   * speak for different accounts.
+   */
+  readonly proposed: Proposal | null;
   /** IMP-08@main-flows FR 21: one row of several files of one account — why they are one; null — not such a row. */
   readonly joined: Pick<JoinGroup, "status" | "reasons" | "gaps"> | null;
   /** IMP-08@main-flows FR 21: the files this row's file may be one account with, only offered; null — no offer. */
@@ -274,6 +281,8 @@ export function accountRows(
   decisions: readonly Decided[],
   /** IMP-08@main-flows FR 21: each file's form (its columns and header), by batch file id; absent — not known. */
   forms: ReadonlyMap<string, string> = new Map(),
+  /** IMP-08@main-flows FR 7: the space's accounts a row may be offered; absent — none is offered. */
+  space: SpaceAccounts = { candidates: [], currencies: new Map() },
 ): readonly AccountRow[] {
   const at = new Map(decisions.map((d) => [d.slot, d.decision]));
   const rows: AccountRow[] = [];
@@ -322,6 +331,7 @@ export function accountRows(
         // IMP-04@main-flows FR 3: a table without an account column imported before — the account its rows went to.
         previousAccountId:
           (f.checks as FileChecks).previousAccounts?.find((p) => p.key === OWN_ACCOUNT)?.accountId ?? null,
+        proposed: null,
         joined: null,
         offer: null,
         suggestedName: suggestedName([f]),
@@ -361,6 +371,7 @@ export function accountRows(
         reissuedOf: [],
         balanceMissing: own?.action === "create" && (own.balances ?? []).length === 0,
         previousAccountId: previous.get(a.key) ?? null,
+        proposed: null,
         joined: null,
         offer: null,
         suggestedName: null,
@@ -400,5 +411,8 @@ export function accountRows(
     merged[at2] = combine(merged[at2]!, r);
     shared[at2]!.push(r);
   }
-  return merged.map((r, i) => (shared[i]!.length > 1 ? provenShare(r, shared[i]!, reviews, forms) : r));
+  return merged.map((r, i) => {
+    const row = shared[i]!.length > 1 ? provenShare(r, shared[i]!, reviews, forms) : r;
+    return { ...row, proposed: proposalFor(row.parts, row.currencies, reviews, space) };
+  });
 }

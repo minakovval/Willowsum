@@ -1,3 +1,4 @@
+import type { FoundEvidence } from "./account-evidence-of.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 import { ACCOUNT_SOURCES, type StatementChecks, type StatementEvent } from "../../file-parsers/index.ts";
 
@@ -29,6 +30,8 @@ export type FileChecks = StatementChecks & {
   readonly accountBalances?: readonly AccountBalance[];
   /** IMP-04@main-flows FR 3: the space account each account of a table imported before went to (`previousAccounts`). */
   readonly previousAccounts?: readonly { readonly key: string; readonly accountId: string }[];
+  /** IMP-08@main-flows FR 7: what the parse found about the space's accounts (`account-evidence.ts`). */
+  readonly accountEvidence?: readonly FoundEvidence[];
 };
 
 const BALANCE_CHECKS: ReadonlySet<string> = new Set([

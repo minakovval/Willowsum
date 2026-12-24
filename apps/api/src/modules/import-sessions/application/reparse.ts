@@ -44,6 +44,7 @@ import {
   sealedRowsOf,
   statementOptionsFor,
   withMatch,
+  withAccountEvidence,
   withPreviousAccounts,
   withRecipe,
   type FileParse,
@@ -587,18 +588,21 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
 }
 
 /** The new reading's checks as recorded (masked, the detected account matched among the space's accounts). */
-async function checksOf(ctx: ReparseContext, parsed: StatementParse) {
+async function checksOf(ctx: ReparseContext, parsed: StatementParse, batchId: string) {
   const institutions = ctx.ports.institutions?.() ?? [];
   const candidates = ctx.ports.candidates ? await ctx.ports.candidates(ctx.householdId) : null;
   const detected = checkedDetected(parsed.checks, institutions);
   const match = candidates ? accountFor(detected, candidates) : null;
   const reissued = candidates ? reissuedFor(detected, candidates) : [];
-  return withPreviousAccounts(
+  const checks = await withPreviousAccounts(
     ctx.ports,
     ctx.householdId,
     withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
     parsed.events.events,
     candidates,
+  );
+  return withAccountEvidence(ctx.ports, ctx.householdId, checks, parsed.events.events, candidates, (ids) =>
+    ctx.run((tx) => tx.statementEnds(ids, batchId)),
   );
 }
 
@@ -636,14 +640,15 @@ async function readFor(
   review: FileReview,
   reviews: readonly FileReview[],
   decisions: readonly Decided[],
+  batchId: string,
 ) {
   const { accountId, batchFileId } = cur.parse;
   const next = await readAgain(ctx, cur, choice);
-  const checks = await checksOf(ctx, next.parsed);
+  const checks = await checksOf(ctx, next.parsed, batchId);
   if (!boundByDecision(accountId, batchFileId, decisions) || keepsOwn(reviews, review, checks, decisions))
     return { ...next, checks, accountId };
   const free = await readAgain(ctx, { ...cur, parse: { ...cur.parse, accountId: null } }, choice);
-  return { ...free, checks: await checksOf(ctx, free.parsed), accountId: null };
+  return { ...free, checks: await checksOf(ctx, free.parsed, batchId), accountId: null };
 }
 
 /** The account and its currency stay as recorded: a file of no account keeps the currency only of a choice still kept. */
@@ -683,7 +688,7 @@ async function previewGated(
   });
   const review = before.reviews.find((r) => r.batchFileId === batchFileId);
   if (!review) throw new BatchStateErrorFor("processing");
-  const next = await readFor(ctx, before.cur, choice, review, before.reviews, before.decisions);
+  const next = await readFor(ctx, before.cur, choice, review, before.reviews, before.decisions, batchId);
   const afterReview: FileReview = {
     ...review,
     accountId: next.accountId,
@@ -767,7 +772,10 @@ export async function previewReparseRows(
     const review = before.reviews.find((r) => r.batchFileId === batchFileId);
     if (!review) throw new BatchStateErrorFor("processing");
     const next = await readAgain(ctx, before.cur, choice);
-    const checked: FileReview = { ...review, checks: maskedChecks(await checksOf(ctx, next.parsed)) };
+    const checked: FileReview = {
+      ...review,
+      checks: maskedChecks(await checksOf(ctx, next.parsed, batchId)),
+    };
     const sides = sidesOf({
       events: next.parsed.events.events,
       analysis: next.parsed.analysis,
@@ -873,7 +881,7 @@ async function applyGated(
   }));
   const read = all.find((r) => r.batchFileId === batchFileId);
   if (!read) throw new BatchStateErrorFor("processing");
-  const next = await readFor(ctx, cur, choice, read, all, made);
+  const next = await readFor(ctx, cur, choice, read, all, made, batchId);
   if (next.recipeFormat === "changed" && !confirmation.formatChangeReviewed)
     throw new ReparseNotConfirmed("formatChangeReviewed");
   const checks = next.checks;

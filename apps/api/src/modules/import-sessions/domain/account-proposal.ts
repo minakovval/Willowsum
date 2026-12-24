@@ -58,7 +58,7 @@ export function proposeAccount(evidence: readonly AccountEvidence[]): ProposalOu
   const withOperations = new Set(
     evidence.filter((e) => e.reason.kind === "operations").map((e) => e.accountId),
   );
-  const sureOf = (accountId: string, reasons: readonly ProposalReason[]): boolean =>
+  const sureOf = (reasons: readonly ProposalReason[]): boolean =>
     reasons.some(
       (r) =>
         r.kind === "earlier-import" ||
@@ -72,7 +72,7 @@ export function proposeAccount(evidence: readonly AccountEvidence[]): ProposalOu
     (reasons.some((r) => r.kind === "balance") && reasons.some((r) => r.kind !== "balance"));
   const all = [...accounts].map(([accountId, reasons]) => ({
     accountId,
-    sure: sureOf(accountId, reasons),
+    sure: sureOf(reasons),
     reasons: [...reasons].sort(order),
   }));
   const sure = all.filter((p) => p.sure);
