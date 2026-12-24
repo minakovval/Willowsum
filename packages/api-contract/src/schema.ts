@@ -17296,7 +17296,9 @@ export interface operations {
     };
     matchCategoryRule: {
         parameters: {
-            query?: never;
+            query?: {
+                otherThan?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17359,6 +17361,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         applicable: number;
+                        applicableCategories?: {
+                            categoryId: string | null;
+                            count: number;
+                        }[];
                         count: number;
                         items: {
                             /** Format: uuid */
@@ -17367,6 +17373,8 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             };
+                            bankDescription?: string | null;
+                            categoryId?: string | null;
                             counterparty: string | null;
                             date: string;
                             /** Format: uuid */
