@@ -16,3 +16,7 @@ export type {
 } from "./ledger.ts";
 export { OPERATION_OUTCOMES, OutcomeError, settleOutcomes } from "./outcomes.ts";
 export type { LedgerResults, OperationOutcome, RecordOutcome } from "./outcomes.ts";
+export { stripInvisible } from "./text/clean.ts";
+export { MAX_TEXT_BYTES, readText, tableRefusal } from "./text/read-text.ts";
+export type { FileText, TextBasis, TextReading, TextRefusal } from "./text/read-text.ts";
+export type { TextEncoding } from "./text/tables.ts";
