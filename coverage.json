@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-24T13:15:04.267Z",
-  "sha": "512ae80e024b06e89f0dcca4cb3c4016f2bfc651",
+  "generatedAt": "2026-12-24T13:21:43.508Z",
+  "sha": "272932bc394b0e5d2a5e7b599dfb2c56829f57d5",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1188
       },
       "AC": {
-        "covered": 1202,
+        "covered": 1205,
         "total": 1211
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 217
       },
       "items": {
-        "covered": 2586,
+        "covered": 2589,
         "total": 2616
       }
     },
@@ -112,7 +112,7 @@
         "total": 342
       },
       "AC": {
-        "covered": 300,
+        "covered": 303,
         "total": 419
       },
       "EC": {
@@ -120,7 +120,7 @@
         "total": 57
       },
       "items": {
-        "covered": 569,
+        "covered": 572,
         "total": 818
       }
     },
@@ -192,7 +192,7 @@
         "total": 1235
       },
       "AC": {
-        "covered": 397,
+        "covered": 400,
         "total": 1281
       },
       "EC": {
@@ -200,7 +200,7 @@
         "total": 337
       },
       "items": {
-        "covered": 895,
+        "covered": 898,
         "total": 2853
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3596,
-    "mentions": 20131
+    "covered": 3599,
+    "mentions": 20172
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3645,6 +3645,7 @@
     "IMP-03:244289c072d20083",
     "IMP-03:250b7460eecf7f8d",
     "IMP-03:25bd832e76495788",
+    "IMP-03:28d97ba2057796dc",
     "IMP-03:2acb529433842690",
     "IMP-03:308dfe0e75513b88",
     "IMP-03:3196c6542f894736",
@@ -3691,6 +3692,7 @@
     "IMP-03:9d451c0290928223",
     "IMP-03:9ebf9821c25769f4",
     "IMP-03:9f2dfa1c1e769950",
+    "IMP-03:a0435a48848fa859",
     "IMP-03:a243f6090319ac27",
     "IMP-03:a7f1ba53dcd4d364",
     "IMP-03:ac74a17954640f3d",
@@ -3728,6 +3730,7 @@
     "IMP-03:e3e0457867e4d5cf",
     "IMP-03:ea8a8e32de9725b9",
     "IMP-03:eb308839cacd5a9c",
+    "IMP-03:eb395a762e5dc440",
     "IMP-03:ecd992d83042fb83",
     "IMP-03:ed0895c44d9f645b",
     "IMP-03:f0dff0f68d097c4b",
@@ -7479,7 +7482,7 @@
         "total": 35
       },
       "AC": {
-        "covered": 60,
+        "covered": 63,
         "total": 64
       },
       "EC": {
@@ -7487,7 +7490,7 @@
         "total": 4
       },
       "items": {
-        "covered": 99,
+        "covered": 102,
         "total": 103
       },
       "fingerprintErrors": 0,
