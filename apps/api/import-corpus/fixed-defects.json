@@ -160,6 +160,16 @@
     "file": "defects/d2459-money-out-in.csv"
   },
   {
+    "issue": 2462,
+    "title": "a sign several currencies share gives a row of another currency the account's",
+    "file": "defects/d2462-shared-sign.csv"
+  },
+  {
+    "issue": 2464,
+    "title": "a fee named in another currency is taken off the sum",
+    "file": "defects/d2464-fee-currency.csv"
+  },
+  {
     "issue": 2465,
     "title": "with one side only an operation number becomes the sum",
     "file": "defects/d2465-one-side-number.csv"

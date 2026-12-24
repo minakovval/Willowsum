@@ -180,13 +180,13 @@ export function sumCurrencies(header: string, alsoPrinted = true): readonly stri
  * The codes a header lets its sums be in: `sumCurrencies`, a fee's («EUR Fee») or a code that is no current one
  * («Сума (BGN)»). Null — it says nothing.
  */
-export function headerCurrencies(header: string): readonly string[] | null {
+export function headerCurrencies(header: string, alsoPrinted = false): readonly string[] | null {
   const plain = header.replace(/([A-Z]{3})\$/g, "$1");
   const lead = /\p{Ll}/u.test(plain) ? /^\s*([A-Z]{3})\s+(\p{L}+)/u.exec(plain) : null;
   const fee = lead && FEE_WORDS.has(normalizeHeaderCell(lead[2]!)) ? code(lead[1]!) : null;
   if (fee !== null) return [fee];
   const unknown = headerUnknownCurrency(plain);
-  return unknown !== null ? [unknown] : sumCurrencies(header, false);
+  return unknown !== null ? [unknown] : sumCurrencies(header, alsoPrinted);
 }
 
 export interface ConvertedColumn {

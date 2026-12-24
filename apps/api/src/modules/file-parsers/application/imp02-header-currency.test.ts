@@ -117,13 +117,18 @@ describe("IMP-02@PoC FR 10: a currency the amount's name writes against the rows
     ]);
   });
 
-  it("IMP-02@PoC FR 9: a name with a currency and no currency column is read as before", () => {
-    const p = parse(["Date,Description,Amount_USD", "2026-10-05,shop,-6.16", "2026-10-06,shop,-7.00"]);
-    expect(money(p)).toEqual([
-      ["-6.16", "CAD"],
-      ["-7.00", "CAD"],
+  it("IMP-02@PoC FR 9: a name with a currency and no currency column takes an agreeing account only (#2462)", () => {
+    const rows = ["Date,Description,Amount_USD", "2026-10-05,shop,-6.16", "2026-10-06,shop,-7.00"];
+    expect(money(parse(rows, ["USD"]))).toEqual([
+      ["-6.16", "USD"],
+      ["-7.00", "USD"],
     ]);
-    for (const e of p.events.events) expect(e.flags).not.toContain("currency-ambiguous");
+    const p = parse(rows);
+    expect(money(p)).toEqual([
+      ["-6.16", null],
+      ["-7.00", null],
+    ]);
+    for (const e of p.events.events) expect(e.flags).toContain("currency-missing");
   });
 
   it("IMP-02@PoC FR 9: the sides of a pair are checked by their own names; a zero side asks nothing extra", () => {
