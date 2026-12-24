@@ -35,6 +35,41 @@ export function actionOf(name: string): BulkAction | null {
   return BULK_ACTIONS.find((a) => ACTION_NAME[a] === name) ?? null;
 }
 
+/** IMP-03@PoC FR 32, FR 33: the actions of «Пари», on «Пропозиції» and on «Односторонні». */
+export const PAIR_ACTIONS = {
+  "proposals.confirm": {
+    title: "pairs.bulk.title.confirm",
+    label: "pairs.confirm",
+    summary: "pairs.bulk.summary.confirm",
+    progress: "pairs.bulk.progress.confirm",
+    report: "pairs.bulk.report.confirm",
+  },
+  "proposals.not-pair": {
+    title: "pairs.bulk.title.dismiss",
+    label: "pairs.dismiss",
+    summary: "pairs.bulk.summary.dismiss",
+    progress: "pairs.bulk.progress.dismiss",
+    report: "pairs.bulk.report.dismiss",
+  },
+  "transactions.mark-transfer": {
+    title: "pairs.bulk.title.mark",
+    label: "pairs.oneWay.isTransfer",
+    summary: "pairs.bulk.summary.mark",
+    progress: "pairs.bulk.progress.mark",
+    report: "pairs.bulk.report.mark",
+  },
+  "transactions.not-a-transfer": {
+    title: "pairs.bulk.title.unmark",
+    label: "pairs.oneWay.isNotTransfer",
+    summary: "pairs.bulk.summary.unmark",
+    progress: "pairs.bulk.progress.unmark",
+    report: "pairs.bulk.report.unmark",
+  },
+} as const satisfies Readonly<Record<string, Readonly<Record<string, MessageKey>>>>;
+export type PairAction = keyof typeof PAIR_ACTIONS;
+export const pairActionOf = (name: string): PairAction | null =>
+  Object.hasOwn(PAIR_ACTIONS, name) ? (name as PairAction) : null;
+
 /** DAT-03 FR 7, NFR-15 FR 17: the most records of one action. */
 export const BULK_MAX = 500;
 /** BUD-13 FR 2 (DAT-03 FR 2): a tag is 1–60 characters; a transaction holds up to 20. */
@@ -109,15 +144,52 @@ const ISSUE_KEY: Readonly<Record<string, MessageKey>> = {
   "tags.invalid": "bulk.issue.tags",
   "transaction.not_in_review": "bulk.issue.review",
   "review.invalid": "bulk.issue.review",
+  "transaction.pending": "bulk.issue.pending",
+  "transaction.hidden": "bulk.issue.hidden",
+  "transaction.zero": "bulk.issue.zero",
+  "proposal.ambiguous": "pairs.bulk.issue.ambiguous",
+  "proposal.confirmed": "pairs.bulk.issue.confirmed",
+  "proposal.rejected": "pairs.bulk.issue.rejected",
+  "proposal.refused": "pairs.bulk.issue.refused",
   audit_size: "bulk.issue.size",
 };
 export const issueText = (t: Translate, issue: string | null) =>
   t(issue === null ? "bulk.issue.other" : (ISSUE_KEY[issue] ?? "bulk.issue.other"));
 
+/**
+ * The reasons of the skipped records in words, the validation's own instead of «невалідний»: «неоднозначна», or
+ * «без змін — 2, вже відхилена — 1». `invalid` — the issues known: all of them in a report, up to three examples in a
+ * summary; a count the examples cannot tell is not given.
+ */
+export function issueReasonsText(
+  t: Translate,
+  skipped: Readonly<Record<SkipReason, number>>,
+  invalid: readonly (string | null)[],
+): string {
+  const issues = new Map<string | null, number>();
+  for (const issue of invalid) issues.set(issue, (issues.get(issue) ?? 0) + 1);
+  if (issues.size === 0) return reasonsText(t, skipped);
+  const known = invalid.length === skipped.invalid;
+  const parts = (Object.keys(REASON_KEY) as SkipReason[])
+    .filter((r) => skipped[r] > 0)
+    .flatMap((r): [string, number | null][] =>
+      r !== "invalid"
+        ? [[reasonText(t, r), skipped[r]]]
+        : issues.size === 1
+          ? [[issueText(t, invalid[0]!), skipped[r]]]
+          : [...issues].map(([issue, count]) => [issueText(t, issue), known ? count : null]),
+    );
+  if (parts.length === 1) return parts[0]![0];
+  return parts
+    .map(([reason, count]) => (count === null ? reason : t("bulk.reason.count", { reason, count })))
+    .join(", ");
+}
+
 /** What a failed bulk request shows: the limit (AC10), another action running (AC7), or «Дію не виконано» with a code. */
 export type BulkFailure =
   | { readonly kind: "limit"; readonly limit: number }
   | { readonly kind: "running" }
+  | { readonly kind: "forbidden" }
   | { readonly kind: "failed"; readonly code?: string | undefined };
 export function bulkFailure(o: Exclude<Outcome<unknown>, { ok: true }>): BulkFailure {
   if (o.kind === "problem") {
@@ -126,6 +198,7 @@ export function bulkFailure(o: Exclude<Outcome<unknown>, { ok: true }>): BulkFai
       return { kind: "limit", limit: typeof limit === "number" ? limit : BULK_MAX };
     }
     if (o.problem.code === "BULK_ACTION_RUNNING") return { kind: "running" };
+    if (o.problem.code === "FORBIDDEN") return { kind: "forbidden" };
     return { kind: "failed", code: o.supportId };
   }
   return { kind: "failed" };

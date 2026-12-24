@@ -430,6 +430,28 @@ describe("IMP-03@poc FR 34: the total of a part of «Пари»", () => {
     expect(await only(space, "proposals")).toMatchObject({ amount: 80, count: 1 });
   });
 
+  it("IMP-03@poc FR 34: a ticked «обмін валют» proposal can be summed", async () => {
+    await rates("2026-10-07");
+    const space = await newSpace();
+    const res = await call(space, "POST", "/v1/accounts", {
+      kind: "current",
+      name: "Картка мультивалютна",
+      balance: { amount: "5000.00", currency: "UAH" },
+      balanceDate: "2026-01-01",
+      extraCurrencies: [{ amount: "0.00", currency: "EUR", date: "2026-01-01" }],
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const card = res.json().id as string;
+    await add(space, card, "-1000.00", "2026-10-07", "Олена Синтетична", { currency: "UAH" });
+    const into = await add(space, card, "20.00", "2026-10-07", "Олена Синтетична");
+    const picked = await call(space, "POST", "/v1/pair-totals/selection", {
+      part: "proposals",
+      proposals: [{ pairKind: "exchange", inflowTransactionId: into.id }],
+    });
+    expect(picked.statusCode, picked.body).toBe(200);
+    expect(picked.json().directions).toMatchObject([{ direction: "all", count: 1 }]);
+  });
+
   it("IMP-03@poc FR 34: one-sided transfers past the 200 rows of the lists are in the total", async () => {
     const space = await newSpace();
     await manyPairs(space, 210);

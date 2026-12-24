@@ -299,3 +299,41 @@
     grid-column: 2;
   }
 }
+
+/* FR 32–34: «Вибрати всі» and «Підтвердити всі» above the list; the panel of the selection stays in view while it scrolls. */
+.pairs-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
+.pairs-selection {
+  position: sticky;
+  top: var(--ws-space-2);
+  z-index: var(--ws-layer-sticky);
+}
+
+/* Two sums do not fit a narrow column: the bar takes more lines rather than widen the page. */
+.pairs-selection .ws-toolbar.ws-selection-bar,
+.pairs-selection .ws-toolbar-start,
+.pairs-selection .ws-selection-sum {
+  flex-wrap: wrap;
+}
+
+.pairs-selection .ws-toolbar.ws-selection-bar {
+  padding-block: var(--ws-space-1);
+  row-gap: var(--ws-space-1);
+}
+
+/* The box is small, its target is not. */
+.pairs-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ws-touch-target);
+  min-height: var(--ws-touch-target);
+  margin-block: calc((var(--ws-space-5) - var(--ws-touch-target)) / 2);
+  cursor: pointer;
+}
