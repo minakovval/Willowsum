@@ -54,7 +54,7 @@ function samples(
     const { rows } = fileRows(events, plan, { accountCurrency: a.currency, checks });
     const distinct = new Map<string, SampledOperation>();
     for (const r of [...rows].sort((x, y) => x.date.localeCompare(y.date) || x.row - y.row)) {
-      const operation = { date: r.date, amount: r.amount.toString(), currency: r.amount.currency };
+      const operation = { date: r.date, amount: r.amount.toDecimalString(), currency: r.amount.currency };
       distinct.set(`${operation.date} ${operation.amount} ${operation.currency}`, operation);
     }
     return { key: a.key, operations: spread([...distinct.values()], sample) };
