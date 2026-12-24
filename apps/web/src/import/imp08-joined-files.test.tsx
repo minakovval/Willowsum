@@ -49,6 +49,8 @@ type Decision = {
   name?: string;
   accountId?: string;
   balances?: { currency: string; amount: string }[];
+  currency?: string;
+  byDefault?: boolean;
 };
 
 function server(setup: Setup = {}) {
@@ -109,7 +111,8 @@ function server(setup: Setup = {}) {
       const target = own.get(id)?.intoFile;
       if (target) into.set(target, [...(into.get(target) ?? [ids.indexOf(target)]), i]);
     });
-    const free = ids.map((_, i) => i).filter((i) => !own.has(ids[i]!));
+    // As the real server: a default the screen saved (`byDefault`) is no decision on the file.
+    const free = ids.map((_, i) => i).filter((i) => !own.has(ids[i]!) || own.get(ids[i]!)!.byDefault);
     const group = setup.group && free.length > 1 ? free : [];
     const byAccount = new Map<string, number[]>();
     ids.forEach((id, i) => {
@@ -360,7 +363,95 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     fireEvent.click(nextButton());
     await waitFor(() => expect(s.own.size).toBe(3));
     expect([...s.own.values()].every((d) => d.action === "create" && !d.intoFile)).toBe(true);
+    expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
     await waitFor(() => expect(window.location.hash).not.toBe(at));
+  });
+
+  it("IMP-08@main-flows FR 21: an unanswered offer comes back with the saved choice, and «Далі» again changes nothing", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    const view = await open(s);
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(window.location.hash).not.toBe(at));
+    view.unmount();
+    await open(s);
+    expect(rowCount()).toBe(3);
+    expect(screen.getByRole("button", { name: "Об’єднати" })).toBeTruthy();
+    for (const choice of table().getAllByRole("combobox", { name: /^Що зробити з рахунком/ }))
+      expect((choice as HTMLSelectElement).value).toBe("create");
+    const sent = posted(s.calls).length;
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(window.location.hash).not.toBe(at));
+    expect(posted(s.calls)).toHaveLength(sent);
+    expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
+  });
+
+  it("IMP-08@main-flows FR 21: a balance typed on a row is the person's answer — only the untouched rows are saved as defaults", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    await open(s);
+    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
+    fireEvent.change(field, { target: { value: "5,00" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(s.own.size).toBe(1));
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(s.own.size).toBe(3));
+    expect(s.ids.map((id) => s.own.get(id)!.byDefault)).toEqual([undefined, true, true]);
+  });
+
+  it("IMP-08@main-flows FR 21: a save of the defaults that failed is sent again still as defaults", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    const path = `POST /v1/import/batches/${BATCH}/decisions`;
+    const accept = s.routes[path]!;
+    let failures = 1;
+    s.routes[path] = (c) => (failures-- > 0 ? { status: 500, body: {} } : accept(c));
+    await open(s);
+    fireEvent.click(nextButton());
+    await screen.findByRole("alert");
+    expect(s.own.size).toBe(0);
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(s.own.size).toBe(3));
+    expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
+  });
+
+  it("IMP-08@main-flows FR 21: passing through a balance field without a change is no answer", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    await open(s);
+    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(s.own.size).toBe(3));
+    expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
+  });
+
+  it("IMP-08@main-flows FR 21: a typed balance whose save failed is sent again when the field is left again", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    const path = `POST /v1/import/batches/${BATCH}/decisions`;
+    const accept = s.routes[path]!;
+    let failures = 1;
+    s.routes[path] = (c) => (failures-- > 0 ? { status: 500, body: {} } : accept(c));
+    await open(s);
+    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
+    fireEvent.change(field, { target: { value: "5,00" } });
+    fireEvent.blur(field);
+    await screen.findByRole("alert");
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+    await waitFor(() => expect(s.own.size).toBe(1));
+    expect(s.own.get(s.ids[0]!)!.balances).toEqual([{ currency: "UAH", amount: "5.00" }]);
+  });
+
+  it("IMP-08@main-flows FR 21: «Розділити» sends no currency for files whose currency nobody knows", async () => {
+    const s = server({ group: "proven", currency: null });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    fireEvent.click(table().getByRole("button", { name: /^Розділити/ }));
+    await waitFor(() => expect(rowCount()).toBe(3));
+    const split = posted(s.calls)[1]!;
+    expect(split.map((d) => d.action)).toEqual(["create", "create", "create"]);
+    for (const d of split) {
+      expect(d).not.toHaveProperty("currency");
+      expect(d).not.toHaveProperty("byDefault");
+    }
   });
 
   it("IMP-08@main-flows FR 21: after a reload «Це мій наявний» → «Створити рахунок» still makes one account", async () => {

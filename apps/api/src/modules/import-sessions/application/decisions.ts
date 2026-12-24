@@ -1,4 +1,5 @@
-import { judgeFiles } from "./account-join.ts";
+import { sameFill, underFill } from "./fill-amount.ts";
+import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
   accountDisplayName,
@@ -429,6 +430,33 @@ async function checkedFiles(tx: ReviewBatchesTx, batchId: string): Promise<FileR
 }
 
 /**
+ * IMP-05@main-flows FR 11: another column or currency (or none) gives the rows other amounts, so what the person said of
+ * the sign or the repeat of the old one («перевернути знак», «прийняти», «імпортувати все одно») is taken back: it would
+ * turn an amount nobody was asked about. «Виключити» stays.
+ */
+function answersOfOldFill(
+  decided: readonly Decided[],
+  stored: readonly Decided[],
+  eventRows: EventRows | undefined,
+): readonly Decided[] {
+  const changed = new Set(
+    decided.flatMap((d) =>
+      d.decision.kind === "fill-amount" && !sameFill(d.decision.fileId, [d], stored)
+        ? [d.decision.fileId]
+        : [],
+    ),
+  );
+  return stored.flatMap((d) => {
+    const { decision } = d;
+    if (decision.kind !== "row" || !changed.has(decision.fileId)) return [];
+    if (decision.action === "exclude" || decision.action === "include") return [];
+    const rows = eventRows?.get(decision.fileId);
+    const filled = rows && "get" in rows && (rows.get(decision.row)?.fillers?.length ?? 0) > 0;
+    return filled ? [{ ...d, decision: { ...decision, action: "include" as const } }] : [];
+  });
+}
+
+/**
  * FR 10: the person's decisions on rows, groups, files and the batch, all or none. A decision replaces the one in its
  * slot, so each can be repeated until the batch is applied. AC7: a reading with more decimals than the currency allows
  * is refused (DecisionRefused).
@@ -452,12 +480,19 @@ export async function decide(
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);
   const at = deps.now();
-  const stored = inputs.some((d) => d.kind === "account-currency" || d.kind === "file-account")
+  const stored = inputs.some((d) =>
+    ["account-currency", "file-account", "row", "fill-amount"].includes(d.kind),
+  )
     ? await tx.decisions(batchId)
     : [];
   const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
+  // A filled row whose direction is unconfirmed takes «прийняти» and «перевернути знак» as any other, and the chosen
+  // currency «+ додати ще валюту»; this request's choice counts before the stored one. Its rows are not known yet:
+  // «перевернути знак» of a row it fills is refused in the same request and is sent after it.
+  const filled = [...inputs.map((decision) => ({ decision })), ...stored];
+  const checked = new Map([...files].map(([id, r]) => [id, underFill(r, filled)]));
   const decided = inputs.map((d, i): Decided => {
-    const decision = checkDecision(d, files, i, tails, bound, several, eventRows);
+    const decision = checkDecision(d, checked, i, tails, bound, several, eventRows);
     if (decision.kind === "account-currency") {
       // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
       const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
@@ -465,13 +500,20 @@ export async function decide(
       const held = id === null ? undefined : wallets?.get(id);
       if (held && !sameAsAccount(decision, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", i);
     }
-    return { slot: slotOf(d), fileId: d.fileId, decision, decidedBy: actorId, decidedAt: at };
+    // The same choice of a column again keeps its time: the group's decision made after it still answers its rows.
+    const kept =
+      d.kind === "fill-amount" && sameFill(d.fileId, [{ decision }], stored)
+        ? stored.find((s) => s.slot === slotOf(d))?.decidedAt
+        : undefined;
+    return { slot: slotOf(d), fileId: d.fileId, decision, decidedBy: actorId, decidedAt: kept ?? at };
   });
   // IMP-08@main-flows FR 21: the files' own decisions as they stand after this request.
   const own = inputs.some((d) => d.kind === "file-account" && d.account === OWN_ACCOUNT)
     ? await ownDecisionsAfter(tx, batchId, reviews, decided)
     : new Map<string, StoredDecision>();
   refuseChains(decided, own);
+  for (const d of answersOfOldFill(decided, stored, eventRows))
+    await tx.upsertDecision(batchId, { ...d, decidedBy: actorId, decidedAt: at });
   for (const d of decided) await tx.upsertDecision(batchId, d);
   const changed = new Map(ownCurrencies(files, decided, currencies, bound).map((r) => [r.batchFileId, r]));
   for (const r of mergedCurrencies(files, own)) changed.set(r.batchFileId, r);
@@ -697,10 +739,15 @@ export interface BatchReadiness extends Readiness {
  * FR 11, AC3, AC8, AC9: whether the batch may be applied, with each refusal's explanation, and what the apply does with
  * each file. The batch must be «розібрано» or «потребує перегляду» with every accepted file checked.
  */
-export async function readinessOf(tx: ReviewBatchesTx, batchId: string): Promise<BatchReadiness> {
+export async function readinessOf(
+  tx: ReviewBatchesTx & { parses(batchId: string): Promise<readonly FormedParse[]> },
+  batchId: string,
+): Promise<BatchReadiness> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (!DECIDING.has(batch.state)) throw new BatchStateErrorFor(batch.state);
   const reviews = await checkedFiles(tx, batchId);
-  return { ...readiness(reviews, await tx.decisions(batchId)), reviews };
+  const decisions = await tx.decisions(batchId);
+  const groups = joinFiles(reviews, decisions, formsOf(await tx.parses(batchId)));
+  return { ...readiness(reviews, decisions, overtakenDefaults(decisions, groups)), reviews };
 }

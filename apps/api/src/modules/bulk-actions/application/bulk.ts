@@ -17,6 +17,7 @@ import type {
   BulkActionHandler,
   BulkCaller,
   BulkJobs,
+  BulkRecord,
   BulkRegistry,
   BulkStore,
   BulkTarget,
@@ -228,6 +229,9 @@ export async function runPart(
 ): Promise<void> {
   const action = await store.lock(job.actionId);
   if (!action || action.status !== "running" || action.run !== job.run) return;
+  const handler = deps.registry.actions.get(action.action);
+  const stillHolds = (record: BulkRecord | undefined) =>
+    record === undefined || (handler?.stillHolds?.(record) ?? true);
   if (job.attempt > 1) {
     // EC2, FR 11, FR 9: a record the failed try already wrote (its outcome rolled back with the part) is «changed» now,
     // so the run's group entry lists it and «Відмінити» restores it, even when nobody presses «Продовжити».
@@ -245,7 +249,8 @@ export async function runPart(
         const turn = decideTurn({ versionBefore: item.versionBefore ?? 0, after }, now);
         let version = turn.kind === "already" ? turn.version : null;
         // A record of several writes that the failed try began (IMP-03 FR 33, a card with a list) is finished first.
-        if (turn.kind === "write" && isBegun(item.before ?? {}, now)) {
+        // Not one whose plan no longer holds: a card that got a purchase list differs from its snapshot though unbegun.
+        if (turn.kind === "write" && isBegun(item.before ?? {}, now) && stillHolds(now)) {
           const written = await target.write(caller, item.recordId, item.versionBefore ?? 0, after);
           if (written.kind === "changed") version = written.version;
         }
@@ -273,6 +278,10 @@ export async function runPart(
         { versionBefore: item.versionBefore ?? 0, after: item.after ?? {} },
         current.get(item.recordId),
       );
+      if (turn.kind === "write" && !stillHolds(current.get(item.recordId))) {
+        await store.setOutcome(action.id, item.position, "conflict", {});
+        continue;
+      }
       if (turn.kind === "skip") {
         await store.setOutcome(action.id, item.position, turn.reason, {});
         continue;

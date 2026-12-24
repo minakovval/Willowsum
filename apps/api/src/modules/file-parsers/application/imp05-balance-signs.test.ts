@@ -117,6 +117,6 @@ describe("IMP-05@poc FR 5: a balance that may be a debt or a running total confi
   });
 
   it("IMP-05@poc FR 5: the parse engine's version grows with the change", () => {
-    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(19);
+    expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(21);
   });
 });

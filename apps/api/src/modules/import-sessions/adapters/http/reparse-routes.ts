@@ -47,6 +47,7 @@ const LOST_KINDS = [
   "balance",
   "row",
   "row-fields",
+  "fill-amount",
   "reading",
   "date-order",
   "group",

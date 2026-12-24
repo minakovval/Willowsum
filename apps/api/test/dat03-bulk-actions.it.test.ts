@@ -119,6 +119,14 @@ const setRaw: BulkActionHandler = {
   },
 };
 
+/** Records whose plan no longer holds though their version is the same. */
+const lost = new Set<string>();
+const setHeld: BulkActionHandler = {
+  ...setLabel,
+  name: "test-records.set-held",
+  stillHolds: (record) => !lost.has(record.id),
+};
+
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
 let audit: AuditLog;
@@ -243,7 +251,7 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   services = createBulkActionsServices({
     targets: [target],
-    actions: [setLabel, setRaw],
+    actions: [setLabel, setRaw, setHeld],
     audit,
     clock: { now: () => now },
     newId: randomUUID,
@@ -494,6 +502,22 @@ describe("DAT-03@poc FR 8, FR 9: the report and «Відмінити»", () => {
     expect(r.undo.available).toBe(false);
     expect((await call(space, "POST", `/v1/bulk-actions/${r.id}/undo`)).statusCode).toBe(409);
     await drain(space.householdId);
+  });
+});
+
+describe("DAT-03@poc FR 5: what the plan relied on beyond the version", () => {
+  it("DAT-03@poc FR 5: a record whose plan no longer holds at its turn is a conflict and is not written", async () => {
+    const space = await newSpace();
+    const ids = seed(space, 60);
+    const r = await start(space, { ...byIds(ids), action: "test-records.set-held" });
+    lost.add(ids[59]!);
+    await drain(space.householdId);
+    expect(await report(space, r.id)).toMatchObject({
+      status: "completed",
+      changed: 59,
+      skipped: { conflict: 1 },
+    });
+    expect(label(space, ids[59]!)).toBeNull();
   });
 });
 

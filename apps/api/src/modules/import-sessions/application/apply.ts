@@ -57,6 +57,7 @@ import {
   type CreatedCategoriesTx,
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { formsOf, joinFiles, overtakenDefaults } from "./account-join.ts";
 import { balanceCurrency, eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { typedOf } from "./typed-fields.ts";
@@ -871,12 +872,17 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   if (accepted.some((f) => !reviews.some((r) => r.batchFileId === f.id)))
     throw new BatchStateErrorFor(batch.state);
   const decisions = await tx.decisions(batchId);
-  const r = readiness(reviews, decisions);
+  const read = await tx.parses(batchId, "all");
+  // IMP-08@main-flows FR 21: an apply already started is finished as it was accepted — the question is asked before one only.
+  const unanswered = stored
+    ? undefined
+    : overtakenDefaults(decisions, joinFiles(reviews, decisions, formsOf(read)));
+  const r = readiness(reviews, decisions, unanswered);
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
   // IMP-08@main-flows FR 8: an account the apply makes has no stored currency yet — the one it is made in stands for it.
   const creates = accountsToCreate(reviews, decisions);
   const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
-  const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
+  const parses = new Map(read.map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   const idle: ParsedOf[] = [];
   for (const review of reviews) {

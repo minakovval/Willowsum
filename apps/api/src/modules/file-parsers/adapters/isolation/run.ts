@@ -46,10 +46,11 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * (#2432); the operation column's decimal mark is proven by its own pairs (#2446); «Money out»/«Money in» beside
  * «Transaction Currency» keep the printed currency (#2459); a column of numbers is no sum beside one side, and a side
  * beside an empty one is a pair (#2465). "18": a history file with a purchase beside the charge takes the charge, and a
- * chosen purchase column keeps the currency in its name. "19": the balance chain and «opening + rows = closing» confirm
- * no sign where the balance may be a debt or a running total (#2487).
+ * chosen purchase column keeps the currency in its name; empty charge cells, however many, do not turn such a row to the
+ * purchase (#2477). "21": the balance chain and «opening + rows = closing» confirm no sign where the balance may be a
+ * debt or a running total (#2487).
  */
-export const PARSE_ENGINE_VERSION = "19";
+export const PARSE_ENGINE_VERSION = "21";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's

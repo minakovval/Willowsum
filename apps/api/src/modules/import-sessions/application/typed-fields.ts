@@ -1,3 +1,4 @@
+import { usableFillers } from "./fill-amount.ts";
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { counterpartyText, descriptionText, isCalendarDay } from "../../transactions/index.ts";
@@ -45,7 +46,16 @@ export function typedRows(
 export interface RowFacts {
   readonly date: string | null;
   readonly currency: string | null;
+  /** Only on a row whose amount cells are empty (`fill-amount`). */
+  readonly fillers?: StatementEvent["fillers"];
 }
+
+/** What a decision's check takes from a row as read. */
+export const rowFacts = (e: StatementEvent): RowFacts => ({
+  date: e.date,
+  currency: e.legs[0]?.currency ?? e.currency,
+  ...(e.fillers ? { fillers: usableFillers(e) } : {}),
+});
 
 const AMOUNT = /^-?\d{1,20}(\.\d{1,18})?$/;
 const FEE = /^\d{1,20}(\.\d{1,18})?$/;
@@ -163,5 +173,9 @@ export function withTypedFields(read: StatementEvent, fields: RowFields, feesApa
   if (fields.description !== undefined)
     e = { ...e, description: fields.description, legacyDescription: null };
   if (fields.counterparty !== undefined) e = { ...e, counterparty: fields.counterparty };
-  return { ...e, typed: { fields, read } };
+  // A typed amount is the person's own: the row is no longer shown as filled from a column.
+  return {
+    ...(fields.amount === undefined ? e : without<TypedEvent>(e, "filled" as never)),
+    typed: { fields, read },
+  };
 }

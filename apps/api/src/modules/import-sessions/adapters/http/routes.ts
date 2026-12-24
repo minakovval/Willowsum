@@ -109,7 +109,7 @@ import {
   BatchStateError,
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
-import { formKey, JOIN_REASONS } from "../../application/account-join.ts";
+import { formsOf, JOIN_REASONS } from "../../application/account-join.ts";
 import { namedAccounts, proposalOfRow, type SpaceAccounts } from "../../application/account-proposals.ts";
 import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
@@ -758,6 +758,24 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .array(z.string().regex(/^[A-Z]{3,10}$/))
       .max(ADD_CURRENCIES_MAX)
       .optional(),
+    /**
+     * IMP-08@main-flows FR 21, only with «create» on the file's own account (`own`) and no `intoFile`: the screen saved
+     * its default, the person did not answer; an offer to join the file is made again.
+     */
+    byDefault: z.literal(true).optional(),
+  }),
+  /**
+   * IMP-05@main-flows: an empty amount of the file's rows is taken from the column `column` (one the preview offers), in
+   * `currency`; both null — the choice is taken back.
+   */
+  z.strictObject({
+    kind: z.literal("fill-amount"),
+    fileId,
+    column: z.number().int().min(1).max(1000).nullable(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3,10}$/)
+      .nullable(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
@@ -806,13 +824,20 @@ function presentDecided(d: Decided): z.input<typeof decidedSchema> {
           value: decision.value,
           applyToFile: decision.applyToFile,
         }
-      : decision.kind === "file-account" && (decision.balances || decision.addCurrencies)
-        ? ({
-            ...decision,
-            ...(decision.balances ? { balances: decision.balances.map((b) => ({ ...b })) } : {}),
-            ...(decision.addCurrencies ? { addCurrencies: [...decision.addCurrencies] } : {}),
-          } as z.input<typeof decidedSchema>["decision"])
-        : (decision as z.input<typeof decidedSchema>["decision"]);
+      : decision.kind === "fill-amount"
+        ? {
+            kind: decision.kind,
+            fileId: decision.fileId,
+            column: decision.column,
+            currency: decision.currency,
+          }
+        : decision.kind === "file-account" && (decision.balances || decision.addCurrencies)
+          ? ({
+              ...decision,
+              ...(decision.balances ? { balances: decision.balances.map((b) => ({ ...b })) } : {}),
+              ...(decision.addCurrencies ? { addCurrencies: [...decision.addCurrencies] } : {}),
+            } as z.input<typeof decidedSchema>["decision"])
+          : (decision as z.input<typeof decidedSchema>["decision"]);
   return { decision: sent, decidedAt: d.decidedAt.toISOString() };
 }
 
@@ -1448,11 +1473,7 @@ export const listImportAccountsRoute = defineRoute({
         const tx = applyTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
         // FR 21: the form of each file, as its parse recorded it (no file's rows are read).
-        const forms = new Map(
-          (await tx.parses(params.batchId)).flatMap((p) =>
-            p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [],
-          ),
-        );
+        const forms = formsOf(await tx.parses(params.batchId));
         const decisions = await tx.decisions(params.batchId);
         const r = accountRows(reviews, decisions, forms);
         const readings = await currencyReadings(tx, open, params.batchId, r, decisions);
