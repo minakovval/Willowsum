@@ -27,6 +27,8 @@ export interface KpiTileProps {
   emptyText?: string | undefined;
   /** `error`: what to do again; the tile shows «✕ Помилка» and this button. */
   onRetry?: (() => void) | undefined;
+  /** `error`: what happened, in place of the word «Помилка» («Не вдалося прочитати»). */
+  errorText?: string | undefined;
   /** An estimate that is out of date: «≈» before the value and this text («Оновлено 12 днів тому») under the label. */
   staleText?: string | undefined;
   /** A link tile: the whole tile is one link. */
@@ -89,7 +91,7 @@ export function KpiTile(props: KpiTileProps & { toggle?: Toggle | undefined }) {
         <span className="ws-kpi-error">
           <span className="ws-kpi-error-title" role="alert">
             <span aria-hidden="true">{t("state.error.title").split(" ")[0]} </span>
-            {t("state.error.title").split(" ").slice(1).join(" ")}
+            {props.errorText ?? t("state.error.title").split(" ").slice(1).join(" ")}
           </span>
           <IconButton icon="play" label={t("state.error.retry")} compact onClick={props.onRetry} />
         </span>
