@@ -29,7 +29,7 @@ test('CICD-05@cloud FR 2, FR 3: restore point, then migrations, then the new slo
   assert.equal(at(r.lines, /stop api-b|up[^\n]*api-a$/), -1, 'the live slot a is never restarted, and the new slot is not stopped');
   assert.equal(r.live, 'b');
   assert.equal(r.current, `abcdef0 ${NEW}\n`);
-  assert.match(r.route, /^reverse_proxy api-b:8080 \{$/m);
+  assert.match(r.route, /^\treverse_proxy api-b:8080 \{$/m);
   assert.equal(r.previousFile, `abc1234 ${OLD}\n`, 'the release left is the manual rollback target (C5e)');
   assert.match(r.env, new RegExp(`^WS_API_IMAGE_A=${REPO}@${OLD}\nWS_API_IMAGE_B=${REPO}@${NEW}\nWS_API_IMAGE=${REPO}@${NEW}\nWS_RELEASE_IMAGE=${REPO}@${NEW}\n$`));
   // The next release takes the other slot.
@@ -72,7 +72,7 @@ test('CICD-05@cloud FR 3: a new version that is not «готовий» never get
 test('CICD-05@cloud FR 3: a proxy reload that fails leaves the route file and the live slot as they were', () => {
   const r = release({ env: { FAIL_RELOAD: '1' } });
   assert.equal(r.status, 1);
-  assert.match(r.route, /^reverse_proxy api-a:8080 \{$/m);
+  assert.match(r.route, /^\treverse_proxy api-a:8080 \{$/m);
   assert.equal(at(r.lines, /stop api-a|worker scheduler/), -1);
   assert.match(r.lines.at(-1), /^RECORD failed: proxy switch; abc1234 still serves/);
 });
@@ -109,10 +109,10 @@ test('CICD-05@cloud FR 3: two API slots on the application network, the proxy on
   assert.match(proxyCompose, /- \.\/upstream:\/etc\/caddy\/upstream:ro/);
   assert.match(proxyCompose, /networks:\n(?:\s+#[^\n]*\n)*\s+default:\n\s+gw_priority: 1\n\s+app: \{\}\n/);
   assert.match(proxyCompose, /name: willowsum-app\n\s+external: true/);
-  assert.match(caddyfile, /@app path \/v1\/\* \/health\/live\n\s*handle @app \{\n\s*import \/etc\/caddy\/upstream\/active\.caddy\n\s*\}/);
+  assert.match(caddyfile, /@app path \/v1\/\* \/health\/live\n\s*import \/etc\/caddy\/upstream\/active\.caddy\n\}/);
   assert.match(deployCode, /docker exec willowsum-caddy caddy reload --config \/etc\/caddy\/Caddyfile/);
   assert.match(setup, /docker network inspect willowsum-app >\/dev\/null 2>&1 \|\| docker network create willowsum-app/);
-  assert.match(setup, /if \[ ! -f "\$target\/upstream\/active\.caddy" \]; then/, 'a re-run of setup.sh keeps the live route');
+  assert.match(setup, /if ! grep -q '\^handle @app \{\$' "\$route" 2>\/dev\/null; then/, 'a re-run of setup.sh keeps the live route');
   assert.match(setup, /-v "\$target\/upstream:\/etc\/caddy\/upstream:ro" "\$image" \\\n\s+caddy validate/);
 });
 
