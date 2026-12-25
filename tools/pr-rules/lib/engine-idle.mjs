@@ -5,7 +5,12 @@
 //
 // Live files: every engine file that a quoted relative path in code outside the engine folder points to (import, import
 // type, export from, import(), new URL, new Worker, a read path), and everything those reach the same way, test helpers
-// included. Code outside is apps/, packages/ and tools/; evaluator/ is never read.
+// included. Code outside is apps/, packages/ and tools/, and the engine's own `.it.test.ts` files (the shards run
+// them); evaluator/ is never read.
+//
+// Known limits (no such code today; the nightly run on main is the backstop): a listing of the file's own folder
+// (`new URL(".", import.meta.url)`, `import.meta.dirname`) or of a parent of the engine; a path assembled from parts; a
+// path written from the repository root that starts with `./` (`"./apps/api/…"`); a `package.json` `imports` alias.
 //
 // Why the checkout of the head alone is enough: a PR that passes changes files of the engine folder only, so the importers
 // outside it are those of the base. Take a chain outside → F1 → F2 … that made a changed file live on the base: the
@@ -45,7 +50,9 @@ const statOf = (file) => fs.statSync(file, { throwIfNoEntry: false });
 function walk(root, dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
     const rel = `${dir}/${e.name}`;
-    if (e.isDirectory()) return SKIP_DIRS.has(e.name) || rel === ENGINE_DIR ? [] : walk(root, rel);
+    if (e.isDirectory()) return SKIP_DIRS.has(e.name) ? [] : walk(root, rel);
+    // Inside the engine only its integration tests are a start: the shards run them.
+    if (rel.startsWith(`${ENGINE_DIR}/`) && !rel.endsWith('.it.test.ts')) return [];
     return e.isFile() && CODE.test(e.name) ? [rel] : [];
   });
 }

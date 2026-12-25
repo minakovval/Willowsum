@@ -6,7 +6,7 @@ name: Integration tests on main
 # services, env, timeout and steps of job `api-integration` of pr-checks.yml (a test in tools/pr-rules/test keeps them
 # equal); their check names start with «main», so no merge tool takes them for the shards of a PR.
 # Least privilege as e2e-main.yml: the shards run repository code with a read-only token; only `alert`, which runs no
-# repository code, may write issues. It comments on (or opens) the issue labelled `main-check`.
+# repository code, may write issues. It comments on (or opens) its own issue labelled `main-check`.
 
 on:
   schedule:
@@ -97,9 +97,13 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           text="Integration tests on main failed or ran out of time at ${SHA}: ${RUN_URL}"
-          n=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=main-check&state=open&per_page=1" --jq '.[0].number // empty')
+          # This check's own issue, by the marker: another check's green run closes its issue, not this one.
+          marker="<!-- main-check:integration-main -->"
+          found=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?labels=main-check&state=open&per_page=100" \
+            --jq '.[] | select((.html_url | contains("/issues/")) and .user.login=="github-actions[bot]" and ((.body // "") | contains("<!-- main-check:integration-main -->"))) | .number')
+          n=$(printf '%s\n' "$found" | head -n 1)
           if [ -n "$n" ]; then
             gh api "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" -f body="$text"
           else
-            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="integration tests on main failed" -f body="$text" -f 'labels[]=main-check'
+            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="integration tests on main failed" -f body="${marker}"$'\n'"$text" -f 'labels[]=main-check'
           fi

@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-11
+// Створено: 2026-11-27 · Оновлено: 2026-12-25
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, unreadVerdict, verdictOf } from './daily.mjs';
-import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred } from './ci-paths.mjs';
+import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred, olderPrRun } from './ci-paths.mjs';
 import { isLightPr } from './light.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
@@ -134,7 +134,8 @@ async function ciBeforeVerdict(gh, sha, ciOptions) {
 
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
- * the same name and app on the same head succeeded and started later: a newer replacement. An older
+ * the same name and app on the same head succeeded and started later: a newer replacement (never one of an older run of
+ * pr-checks.yml, `olderPrRun`: the draft's run goes on next to the full one). An older
  * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
  * later event's green run only with `acceptSuperseded` (PRC-02; off by default; the merge-ready CLI sets it, automerge does not; sec1575: `acceptCancelled` alone, which automerge
  * passes, never turns it on). For the check `merge-gate` of `.github/workflows/merge-gate.yml` only (same `acceptSuperseded` switch):
@@ -156,7 +157,8 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
   if (open.length) return { done: false, ok: false, text: `CI: ${open.length} of ${runs.length} check runs not completed on ${short(sha)} (${open.map((r) => r.name).join(', ')})` };
   const startedAt = (r) => (r.started_at ? Date.parse(r.started_at) : NaN);
   const newer = (o, r) => Number.isFinite(startedAt(o)) && Number.isFinite(startedAt(r)) && startedAt(o) > startedAt(r);
-  const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
+  const older = olderPrRun(runs);
+  const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r) && !older(o, r));
   // PRC-02 (lead decision 2026-12-11): with `acceptSuperseded` only (sec1575), an older failure/timed_out/cancelled
   // run is replaced by a later-started success of the same name and app on the same head (a re-run of an old PR-body
   // event fails with the old body while the newest run is green). Security jobs (sec1027) stay red on failure/timed_out.
