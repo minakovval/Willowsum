@@ -59,8 +59,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * an amount word inside one word may say net (#2375). "25": beside a column named as expenses or income, a column of
  * numbers whose name names no sum («Total», «Points») is no sum (#2510). "26": a history file with a purchase not
  * named «original amount» («Foreign amount», «Сума покупки») takes a row's sum and currency from one side (#2458).
+ * "27": the balance chain proves a reading of «0.500» only where it confirms fewer rows under the other (#2378); a short
+ * file of valid UTF-8 is not read as a legacy encoding (#2460).
  */
-export const PARSE_ENGINE_VERSION = "26";
+export const PARSE_ENGINE_VERSION = "27";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
