@@ -70,6 +70,20 @@ describe("ENG-07@engine FR 6: security review — no account or card number leav
     expect(maskCells(row)).toEqual(row);
   });
 
+  it("ENG-07@engine AC7: a number before words of 4 letters is no account, an IBAN with a bank's letters is", () => {
+    const row = [
+      "24 Hour Shop Kyiv",
+      "10 days from your card",
+      "15 Main Road East 12",
+      "No 25 Park Lane City Cafe",
+    ];
+    expect(maskCells(row)).toEqual(row);
+    expect(maskCells(["GB00/ABCD/1234/5678/9012/34", "GB 00/ABCD/1234/5678/9012/34"])).toEqual([
+      "…1234",
+      "GB …1234",
+    ]);
+  });
+
   it.each([13, 16, 19])("ENG-07@engine FR 6: an unparted card number of %i digits in a text", (n) => {
     expect(maskCells([`Synth ${digits(n)}`])).toEqual([`Synth …${digits(n).slice(-4)}`]);
   });

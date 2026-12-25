@@ -21,9 +21,10 @@ const LONG_NUMBER =
   /[A-Zａ-ｚＡ-Ｚ]{2}[\d０-９]{2}(?:[\s.-]{0,2}[A-Z0-9ａ-ｚＡ-Ｚ０-９]){11,30}(?![A-Z0-9])|(?<![\d０-９])[\d０-９](?:[\s-]{0,2}[\d０-９]){23,33}(?![\d０-９])/gi;
 // A card number whose groups of 4 are parted by any other sign («4111.2222…», «4111/2222…», a dash of any kind).
 const PARTED_CARD = /(?<![\p{L}\d])\d{4}(?:[^\p{L}\d]{1,3}\d{4}){3}(?![\p{L}\d])/gu;
-// The same for an IBAN or a long account: a head of 2 digits, then groups of 4 parted by one and the same sign.
+// The same for an IBAN or a long account: a head of 2 digits, then groups of 4 parted by one and the same sign. Without
+// the country's letters only the first group may be a bank's letters: «24 Hour Shop Kyiv» is a name, not a number.
 const PARTED_ACCOUNT =
-  /(?<![\p{L}\d])(?:[A-Z]{2})?\d{2}([^\p{L}\d]{1,3})[A-Z\d]{4}(?:\1[A-Z\d]{4}){2,7}(?:\1[A-Z\d]{1,3})?(?![\p{L}\d])/giu;
+  /(?<![\p{L}\d])(?:[A-Z]{2}\d{2}([^\p{L}\d]{1,3})[A-Z\d]{4}(?:\1[A-Z\d]{4}){2,7}(?:\1[A-Z\d]{1,3})?|\d{2}([^\p{L}\d]{1,3})[A-Z\d]{4}(?:\2\d{4}){2,7}(?:\2\d{1,3})?)(?![\p{L}\d])/giu;
 // A number of 5 digits or more in an account's column, its groups parted or not, full-width digits too.
 const ACCOUNT_NUMBER = /[\d０-９](?:[^\p{L}\d０-９]{0,3}[\d０-９]){4,}/gu;
 // A number of 8 digits or more that the text itself calls an account or a card.
