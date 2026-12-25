@@ -15,9 +15,10 @@ export function isNoValue(cell: string): boolean {
 
 export const valueShape = (cell: string): CellShape => (isNoValue(cell) ? "empty" : cellShape(cell));
 
-// The sign, a word of two letters, the digits with their separators, and a word of four letters.
+// The sign, a currency sign, a code or a short word, the digits with their separators, and a currency sign or a word of
+// four letters. A longer word before the digits that is no code needs a sign («грн -5»): «Fee 1» is a header's.
 const WORDED_AMOUNT =
-  /^\(?[+\-−]?\s?(?:\p{L}{1,2}[.$]?\s)?[+\-−]?\d[\d \u00a0\u202f'’.,]*[-–—]?\s?(?:\p{L}{1,4}\.?)?\)?$/u;
+  /^\(?[+\-−]?\s?(?:\p{Sc}\s?|[A-Z]{3}\s?|\p{L}{1,2}[.$]?\s|\p{L}{3,4}\.?\s?(?=[+\-−]))?[+\-−]?\d[\d \u00a0\u202f'’.,]*[-–—]?\s?(?:\p{Sc}|\p{L}{1,4}\.?)?\)?$/u;
 
 const DAY_AND_MONTH = /^\d{1,2}[ -]\p{L}{3,9}\.?$/u;
 

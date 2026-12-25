@@ -114,7 +114,7 @@ interface TableFacts {
   /** The cells up to the last one that is not blank in any record of the table, its header lines included. */
   readonly used: number;
   readonly cut: ReadonlySet<number>;
-  /** What most records have, trailing empty cells included. */
+  /** What most records that do not look cut have, trailing empty cells included. */
   readonly usual: number;
   /** Whether a record outside the table has a date and a figure where its rows have them. */
   readonly isShapedAsRow: (cells: readonly string[]) => boolean;
@@ -130,6 +130,8 @@ function factsOf(cells: readonly (readonly string[])[], layout: TableLayout): Ta
     if (layout.headerRecords.has(index) || isBlank(record)) continue;
     used = Math.max(used, extentOf(record));
     data.push(record);
+    // Cut records have the extra cell themselves: when they are the most, they must not set what is usual.
+    if (layout.amountColumns.some((column) => looksCutAt(record, column))) continue;
     lengths.set(record.length, (lengths.get(record.length) ?? 0) + 1);
   }
   let usual = layout.columns;

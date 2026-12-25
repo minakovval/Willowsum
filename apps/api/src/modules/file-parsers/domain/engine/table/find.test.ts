@@ -828,3 +828,62 @@ describe("ENG-02@engine FR 4, FR 7, FR 8: guards against a lost or changed row",
     expect(ledger.records.slice(0, 5).map((record) => record.class)).toEqual(Array(5).fill("intro"));
   });
 });
+
+describe("ENG-02@engine FR 4, FR 8: a money row is never lost or changed without a mark", () => {
+  it.each([
+    ["Fee", ["-1,200.00,", "-2,300.00,", "-4.50,0.50"], [2]],
+    ["Credit", ["1,200.00,", "2,300.00,", ",40.50"], [2, 3]],
+  ])(
+    "ENG-02@engine edge case 9: cut amounts are no operations when most records are cut, «%s» column",
+    (name, rests, amountColumns) => {
+      const rows = rests.map((rest, i) => `${day(i)},Shop,${rest}`);
+      const { ledger } = read(file(`Date,Description,Amount,${name}`, ...rows), { amountColumns });
+      expect(verdict(ledger, 1)).toEqual(["unrecognised", "cell-count-differs"]);
+      expect(verdict(ledger, 2)).toEqual(["unrecognised", "cell-count-differs"]);
+      expect(ledger.counts).toMatchObject({ operation: 1, unrecognised: 2 });
+    },
+  );
+
+  it.each(["€ 5,-", "€5.-", "CHF 5.-", "грн -5", "5,- €"])(
+    "ENG-02@engine FR 5: a row with the amount «%s» is not a header line, repeated or not",
+    (amount) => {
+      const row = `;Bakery;${amount}`;
+      const { found, ledger } = read(file(HEADER, row, ...operations(3), row, ...operations(3)));
+      expect(ranges(found)).toEqual([[[0], 1, 8, 3]]);
+      expect([1, 5].map((index) => ledger.records[index]!.class)).toEqual(["unrecognised", "unrecognised"]);
+    },
+  );
+
+  it.each(["~5", "-4 гривні"])(
+    "ENG-02@engine FR 4: a header line with «%s» is marked, for it may be a row",
+    (amount) => {
+      const row = `;Bakery;${amount}`;
+      const { ledger } = read(file(HEADER, row, ...operations(3), row, ...operations(3)));
+      for (const index of [1, 5]) {
+        expect(ledger.records[index]).toMatchObject({ class: "header", marks: ["possible-header"] });
+      }
+      expect(ledger.records[0]).toMatchObject({ class: "header", marks: [] });
+    },
+  );
+
+  it("ENG-02@engine FR 5: a short word with a number stays a header's", () => {
+    const { found } = read(file("Date;Payee;Fee 1", ...operations(3)));
+    expect(found[0]!.headerRecords).toEqual([0]);
+  });
+
+  it.each([
+    ["two rows without a date", ["Payee;State;Amount", "Shop;hold;-10.00", "Bar;hold;-11.00"]],
+    ["one row with a day and a month", [HEADER, "03 Mar;Shop;-10.00"]],
+  ])("ENG-02@engine AC4: a first table of %s is not intro of a dated one", (_, first) => {
+    const { found, ledger } = read(file(...first, "", ...CARD), {}, CARD_ROLES);
+    expect(found.map((t) => t.headerRecords)).toEqual([[0], [first.length + 1]]);
+    expect(ledger.counts).toMatchObject({ intro: 0, unrecognised: first.length - 1, operation: 2 });
+  });
+
+  it("ENG-02@engine FR 7: the time for many numbered titles in a row does not grow with their square", () => {
+    const run = Array.from({ length: 100_000 }, () => ["Date", "Payee", "Total 2026"]);
+    const start = performance.now();
+    findTables([HEADER.split(";"), ["2026-03-01", "Shop", "-1"], ...run, ["2026-03-02", "Bar", "-2"]]);
+    expect(performance.now() - start).toBeLessThan(5000);
+  }, 60_000);
+});
