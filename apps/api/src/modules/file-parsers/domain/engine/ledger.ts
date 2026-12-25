@@ -66,6 +66,9 @@ export interface LedgerRecord {
   readonly date: string | null;
   /** For a continuation, the index of its operation. */
   readonly continuationOf: number | null;
+  /** The figures read from the record's cells, whatever its class; null where none was read. */
+  readonly amount: Decimal | null;
+  readonly balance: Decimal | null;
 }
 
 export interface OpenState {
@@ -458,7 +461,7 @@ function accountFor(
       account.openChoices.push({ record: index, variants: ["total", "operation"] });
     }
     if (verdict.reason === "total-does-not-match") account.failedChecks.push(index);
-    account.records.push({ index, ...verdict });
+    account.records.push({ index, ...verdict, amount: row?.amount ?? null, balance: row?.balance ?? null });
   }
 }
 
