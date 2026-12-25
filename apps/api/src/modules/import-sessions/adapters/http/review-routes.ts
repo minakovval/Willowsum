@@ -280,10 +280,21 @@ const duplicateSchema = z.object({
   batchId: z.uuid().nullable(),
   /** `duplicate`: the row is written and the manual transaction is merged into it (FR 5). */
   merge: z.boolean(),
+  /** IMP-05@main-flows FR 12: the row is held and «імпортувати все одно» on it would write it. */
+  importable: z.literal(true).optional(),
 });
 
-function presentDuplicate(o: DuplicatePreview): z.input<typeof duplicateSchema> {
-  const base = { row: o.row, occurrence: o.occurrence, kind: o.kind, batchId: null, merge: false };
+function presentDuplicate(
+  o: DuplicatePreview & { readonly importable: boolean },
+): z.input<typeof duplicateSchema> {
+  const base = {
+    row: o.row,
+    occurrence: o.occurrence,
+    kind: o.kind,
+    batchId: null,
+    merge: false,
+    ...(o.importable && { importable: true as const }),
+  };
   switch (o.kind) {
     case "repeat":
       return { ...base, transactionIds: [] };

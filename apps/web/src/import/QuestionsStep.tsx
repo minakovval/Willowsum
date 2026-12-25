@@ -422,20 +422,26 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 repeats: rowsText(t, locale, q.repeats),
               })
             : t("importQ.dups.text", { doubtful: num(q.doubtful) }),
-          group(
-            t("importQ.dups.title", { count: num(q.pairs) }),
-            "one",
-            [
-              { value: "one", label: t("importQ.dups.one", { count: num(q.kept) }), system: true },
-              {
-                value: "both",
-                label: t("importQ.dups.both"),
-                disabled: true,
-                reason: t("importQ.dups.bothWaits"),
-              },
-            ],
-            () => undefined,
-          ),
+          <>
+            {group(
+              t("importQ.dups.title", { count: num(q.pairs) }),
+              "one",
+              [
+                { value: "one", label: t("importQ.dups.one", { count: num(q.kept) }), system: true },
+                {
+                  value: "both",
+                  label: t("importQ.dups.both"),
+                  disabled: true,
+                  reason: t("importQ.dups.bothWaits"),
+                },
+              ],
+              () => undefined,
+            )}
+            {view.data.get(q.fileId)?.duplicates.some((d) => d.importable) &&
+            fillChoiceOf(view.data.get(q.fileId)?.decisions ?? [], q.fileId) ? (
+              <p className="imp-note">{t("importQ.dups.fillNote")}</p>
+            ) : null}
+          </>,
           <Button
             key="cmp"
             label={t("importQ.dups.compare")}
@@ -742,6 +748,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 file={f.name}
                 choice={choice}
                 again={view.data}
+                duplicates={view.data.get(f.fileId)?.duplicates ?? []}
+                decisions={view.data.get(f.fileId)?.decisions ?? []}
+                onDecided={step.refresh}
                 onChange={() => setFilling(f.fileId)}
                 onReturned={() => {
                   focusBlock.current = { id: `errors:${f.fileId}-h`, from: view };
