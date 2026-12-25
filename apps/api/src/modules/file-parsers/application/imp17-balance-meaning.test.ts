@@ -43,6 +43,17 @@ describe("IMP-17@poc FR 3: the closing balance whose meaning is not known", () =
       expect(bounds(rows)).not.toHaveProperty("balanceUnclear");
   });
 
+  it("IMP-17@poc FR 3: both signs but mostly positive amounts are marked on a credit card and from zero, not on an account that had a balance", () => {
+    const from = (opening: number) => [
+      `01.03.2026;Зарплата;1000,00;${opening + 1000},00`,
+      `02.03.2026;Подарунок;50,00;${opening + 1050},00`,
+      `03.03.2026;Магазин;-20,00;${opening + 1030},00`,
+    ];
+    expect(bounds(from(0))).toMatchObject({ closing: "1030.00", balanceUnclear: true });
+    expect(bounds(from(2000), card)).toMatchObject({ closing: "3030.00", balanceUnclear: true });
+    expect(bounds(from(2000))).not.toHaveProperty("balanceUnclear");
+  });
+
   it("IMP-17@poc FR 3: a figure the file labels the closing balance is not marked, also beside money in only", () => {
     const read = parse([
       "Вхідний залишок:;5129,99 EUR",

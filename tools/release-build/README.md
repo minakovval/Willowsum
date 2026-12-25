@@ -8,6 +8,7 @@
 ```bash
 node tools/release-build/index.mjs verify     # у CI: HEAD на origin/main, запуск з main, обов'язкові завдання PR зелені; друкує sha= і tag=
 node tools/release-build/index.mjs captcha-key  # у job web до встановлення: VITE_CAPTCHA_SITE_KEY задана і має правильну форму
+node tools/release-build/index.mjs web-site <dir>  # у job api-image: артефакт web — збірка саме цього коміту (index.html, version.json, без посилань і source maps)
 node tools/release-build/index.mjs image-ref  # REGISTRY_HOST, REGISTRY_PATH, TAG → <host>/<path>/api:<tag>
 node tools/release-build/index.mjs approve [file]  # у delivery.yml: ініціатор — власник, CONFIRM = 7 символів хешу, DIGEST; запис схвалення в опис запуску і file
 node tools/release-build/index.mjs journal         # у delivery.yml, задача journal: запис журналу випусків (journal.mjs) в опис запуску і розгортання GitHub

@@ -53,7 +53,8 @@ async function written(
   );
   return events.map((e) => {
     const row = out.rows.find((r) => r.row === e.row);
-    return row ? `${row.amount.amount.toFixed(2)} ${row.amount.currency}` : "currency";
+    const issue = out.issues.find((i) => i.row === e.row)?.issue ?? "none";
+    return row ? `${row.amount.amount.toFixed(2)} ${row.amount.currency}` : issue;
   });
 }
 
@@ -80,6 +81,19 @@ describe("IMP-08@main-flows AC47: a code printed in the row outweighs a sign sev
     async (own) => {
       const lines = file("Amount ($)", ["-6.00", "-7.00"], "");
       expect(await written(lines, own, [chosen(own)])).toEqual([`-6.00 ${own}`, `-7.00 ${own}`]);
+    },
+  );
+
+  it.each(["USD", "COP"])(
+    "IMP-08@main-flows AC47: an empty currency beside USD and COP rows is asked when %s is chosen",
+    async (own) => {
+      const lines = file("Amount ($)", ["-6.00,USD", "-7.00,COP", "-8.00,"]);
+      expect((await written(lines, own, [chosen(own)]))[2]).toBe("currency");
+      // A currency column with no currency at all says nothing against the choice.
+      expect(await written(file("Amount ($)", ["-6.00,", "-7.00,"]), own, [chosen(own)])).toEqual([
+        `-6.00 ${own}`,
+        `-7.00 ${own}`,
+      ]);
     },
   );
 
@@ -111,6 +125,11 @@ describe("IMP-02@PoC FR 9: a name that contradicts the account's currency is a q
     ["Сума (грн)", "UAH"],
     ["Amount(in Rs)", "PKR"],
     ["Amount", "UAH"],
+    ["Amount ($)", "JMD"],
+    ["Amount ($)", "XCD"],
+    ["Amount (£)", "SYP"],
+    ["Amount (Rs)", "SCR"],
+    ["Amount (NET)", "EUR"],
   ])("IMP-02@PoC FR 9: «%s» in an account in %s is read as before", async (h, account) => {
     const read = [`-6.16 ${account}`, `-7.20 ${account}`];
     expect(await written(lines(h), account, [], account)).toEqual(read);
@@ -136,8 +155,11 @@ describe("IMP-02@PoC FR 5: a fee in another currency than the amount is never ta
 
   it("IMP-05@main-flows FR 8: a typed currency keeps the question; a typed fee answers it", async () => {
     const uah = typed(2, { currency: "UAH" });
-    expect((await written(eur(), "UAH", [chosen("UAH"), uah]))[0]).toBe("currency");
-    expect((await written(eur("UAH"), "UAH", [uah]))[0]).toBe("currency");
+    // The typed currency settles the currency: what is still asked is the fee.
+    expect((await written(eur(), "UAH", [chosen("UAH"), uah]))[0]).toBe("fee");
+    expect((await written(eur("UAH"), "UAH", [uah]))[0]).toBe("fee");
+    const both = typed(2, { currency: "UAH", fee: "1" });
+    expect((await written(eur(), "UAH", [chosen("UAH"), both]))[0]).toBe("-6.00 UAH");
     expect((await written(eur("UAH"), "UAH", [typed(2, { fee: "1" })]))[0]).toBe("-6.00 UAH");
   });
 
@@ -146,6 +168,9 @@ describe("IMP-02@PoC FR 5: a fee in another currency than the amount is never ta
     ["Комісія (UAH)", "UAH"],
     ["Комісія", "UAH"],
     ["Fee ($)", "COP"],
+    ["Fee ($)", "JMD"],
+    ["Комісія (RUR)", "RUB"],
+    ["Fee (VAT)", "UAH"],
   ])("IMP-02@PoC FR 5: «%s» in %s is taken off as before", async (fee, currency) => {
     const lines = table(fee, ["1,00", ""], currency);
     expect(await written(lines, currency)).toEqual([`-6.00 ${currency}`, `-5.00 ${currency}`]);

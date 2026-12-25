@@ -1,6 +1,6 @@
-# CICD-05 FR1, NFR-11 FR1, CICD-12 (release cloud C5b, C5c part 1): the production build of the web app and the API
-# image (arm64) from `main`, tagged with the first 7 characters of the commit hash, and the push of the API image to
-# the private registry repository (infra/start/registry.tf).
+# CICD-05 FR1, NFR-11 FR1, CICD-12 (release cloud C5, C5b, C5c part 1): the production build of the web app and the API
+# image (arm64), which carries that build, from `main`, tagged with the first 7 characters of the commit hash, and
+# the push of the API image to the private registry repository (infra/start/registry.tf).
 #
 # Registry login (CICD-12@cloud FR 11, owner decision 2026-12-19 «Без ключа, запасний — секрет»,
 # docs/decisions/log/2026-12-19-c5c-registry-login.md): in this file only the job `api-push` logs in, in the GitHub
@@ -88,8 +88,9 @@ jobs:
           if-no-files-found: error
 
   api-image:
-    # One image for every backend role (ARC-02 FR 1), linux/arm64 for the Ampere server (QEMU on the amd64 runner).
-    needs: verify
+    # One image for every backend role (ARC-02 FR 1), linux/arm64 for the Ampere server (QEMU on the amd64 runner). The web
+    # app of this run travels inside it (release cloud C5): no second image, repository or cloud right.
+    needs: [verify, web]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -110,6 +111,14 @@ jobs:
           node-version: 22
       - name: Build version (tools/build-version)
         run: node tools/build-version/index.mjs --github-env
+      - name: The web build of this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: web-${{ needs.verify.outputs.tag }}
+          path: ${{ runner.temp }}/web
+      # No site, or one of another commit, is no image (release cloud C5).
+      - name: The web app is the build of this commit
+        run: node tools/release-build/index.mjs web-site "$RUNNER_TEMP/web"
       # Privileged containers run only by digest (security review of #2039): a repointed tag cannot reach the runner.
       - name: Emulator for arm64
         run: docker run --privileged --rm tonistiigi/binfmt:qemu-v8.1.5@sha256:2d2918e86e5327d0661f7083d67a95280b0f7be8f77ed79a8418f81d7d90ce6f --install arm64
@@ -121,6 +130,7 @@ jobs:
       - name: Build the API image (not pushed)
         run: |
           docker buildx build --platform linux/arm64 -f apps/api/Dockerfile \
+            --build-context site="$RUNNER_TEMP/web" \
             --build-arg WS_VERSION="$WS_VERSION" --build-arg WS_COMMIT="$WS_COMMIT" \
             --tag "willowsum-api:$TAG" --output "type=oci,dest=$RUNNER_TEMP/api-$TAG.tar" .
       # The hand-over to the push job: the image digest (the one manifest of the OCI layout), the hash of the tarball

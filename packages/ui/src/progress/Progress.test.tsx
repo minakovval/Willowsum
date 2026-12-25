@@ -169,6 +169,12 @@ describe("CMP-74@poc Progress", () => {
     expect(norm(live().textContent)).toBe("Помилка, 4 з 12");
   });
 
+  it("IMP-08@main-flows FR 13: `announce={false}` — the bar keeps its name, value and text, nothing is read out", () => {
+    render(<Progress label="Записуємо" value={3} max={9} announce={false} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("progressbar", { name: "Записуємо" }).getAttribute("aria-valuenow")).toBe("3");
+  });
+
   it("CMP-74@poc AC5: with reduced motion the fill changes without animation (no shimmer, no animated element)", () => {
     const { container, rerender } = render(<Progress label="Розібрано" value={31} max={103} />);
     rerender(<Progress label="Розібрано" value={62} max={103} />);

@@ -173,7 +173,7 @@ test('CICD-05@cloud FR 4: the proxy counts answers per status code without a log
   const noUnit = release({ env: { FAIL_WATCH: '1' } });
   assert.equal(noUnit.status, 0, 'the release itself stands');
   assert.ok(at(noUnit.lines, /^ALERT release abcdef0 is live but the 5xx watch could not be started/) >= 0, noUnit.log);
-  assert.match(code(deploy), /^\[ "\$1" = rollback \] \|\| systemctl stop willowsum-watch/m, 'the watch of the release before ends when a release starts');
+  assert.match(code(deploy), /^\[ "\$action" = rollback \] \|\| check_db_passwords\n\[ "\$action" = rollback \] \|\| systemctl stop willowsum-watch/m, 'the watch of the release before ends when a release starts');
 });
 
 test('CICD-05@cloud FR 4: when the old slot is never ready after a failed smoke test, the failed image does not keep serving — 503, the new slot, the worker and the scheduler stop, a journal line and an alert', () => {

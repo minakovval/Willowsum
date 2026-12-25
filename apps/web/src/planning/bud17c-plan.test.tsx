@@ -330,8 +330,11 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     await edit("Продукти", "вересень", "700");
     const alert = await screen.findByRole("alert");
     expect(plain(alert.textContent ?? "")).toContain(
-      "Значення змінено в іншому вікні: Продукти, вересень: 700 € → 750 €",
+      "Значення змінено в іншому вікні: Продукти, вересень: було 700 € → стало 750 €",
     );
+    // CMP-79@ds: the entered value is <del>, the saved one <ins>.
+    expect(plain(alert.querySelector("del")!.textContent ?? "")).toBe("було 700 €");
+    expect(plain(alert.querySelector("ins")!.textContent ?? "")).toBe("стало 750 €");
     expect(val(await cellOf("Продукти", "вересень"))).toBe("750");
     // The user may enter their own value again: it goes with the version just read.
     fake.calls.length = 0;

@@ -1,3 +1,4 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import type { UserAnalysisColumn } from "./history.ts";
 import type { DetectedAccount } from "./detect.ts";
 import type { AccountBindingKind, AccountMatch } from "./account.ts";
@@ -222,9 +223,18 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
   });
   // IMP-17@poc FR 3 (#2492): what the closing balance means is not known. A figure the file labels the closing balance
   // says what it is; only one taken from a balance column may be a debt or a running total.
+  // A debt is printed positive here and a running total of money in is positive: a closing balance of zero or below, on a
+  // chain that holds and does not start from zero, is money.
+  const chains = controls.checks.filter((c) => c.kind === "balance-chain");
+  const owedOrEmpty =
+    controls.bounds.closing !== null &&
+    !new Decimal(controls.bounds.closing).greaterThan(0) &&
+    !controls.startsAtZero &&
+    chains.every((c) => c.status === "verified");
   const balanceUnclear =
     input.cardDebt?.status === "unconfirmed" ||
     (figures.closing === null &&
+      !owedOrEmpty &&
       balanceDoubt(events, analysis, {
         creditCard,
         signChosen: input.signChosen ?? false,

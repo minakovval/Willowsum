@@ -2,13 +2,15 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
+  keepNumbersTogether,
   useI18n,
   useT,
   type Locale,
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Skeleton } from "@willowsum/ui";
+import { ChangedValue, Skeleton } from "@willowsum/ui";
+import type { ReactNode } from "react";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { NotFoundPage } from "../pages/NotFoundPage.tsx";
 import { TRANSACTIONS, transactionHistoryIdOf, transactionPath } from "../routing/routes.ts";
@@ -112,26 +114,41 @@ function whenOf(locale: Locale, instant: string, zone: string): string | undefin
   }
 }
 
+type ChangeLine = { key: string; content: ReactNode };
+
 /** The lines of one entry: «Сума: −42,80 € → −40,00 €»; a created record lists what it was created with. */
-function changeLines(t: Translate, locale: Locale, data: DetailData, entry: HistoryEntry): string[] {
+function changeLines(t: Translate, locale: Locale, data: DetailData, entry: HistoryEntry): ChangeLine[] {
   if (entry.action === "delete") return [];
-  const lines: string[] = [];
+  // By what a line says: several parts of one transfer or split read as one.
+  const lines = new Map<string, ReactNode>();
+  const add = (content: ReactNode, ...said: string[]) => lines.set(JSON.stringify(said), content);
   for (const c of entry.changes) {
     const field = fieldLabel(t, c.field);
     const after = c.masked ? undefined : shownValue(t, locale, data, c.field, c.after);
     if (entry.action === "create") {
-      if (c.after !== null && after !== undefined) lines.push(t("txHistory.value", { field, value: after }));
+      if (c.after !== null && after !== undefined) {
+        const line = t("txHistory.value", { field, value: after });
+        add(line, line);
+      }
       continue;
     }
     const before = c.masked ? undefined : shownValue(t, locale, data, c.field, c.before);
-    lines.push(
-      before === undefined || after === undefined
-        ? t("txHistory.changed", { field })
-        : t("txHistory.change", { field, before, after }),
-    );
+    if (before === undefined || after === undefined) {
+      const line = t("txHistory.changed", { field });
+      add(line, line);
+    } else {
+      add(
+        <>
+          {t("txHistory.change", { field })}{" "}
+          <ChangedValue before={keepNumbersTogether(before)} after={keepNumbersTogether(after)} />
+        </>,
+        field,
+        before,
+        after,
+      );
+    }
   }
-  // Several parts of one transfer or split read as one line.
-  return [...new Set(lines)];
+  return [...lines].map(([key, content]) => ({ key, content }));
 }
 
 /**
@@ -220,7 +237,7 @@ function Entries({ data }: { data: DetailData }) {
               {lines.length > 0 ? (
                 <ul>
                   {lines.map((l) => (
-                    <li key={l}>{l}</li>
+                    <li key={l.key}>{l.content}</li>
                   ))}
                 </ul>
               ) : null}

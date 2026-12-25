@@ -2,3 +2,4 @@
 // Uses ports; adapters are wired in ../index.ts.
 export * from "./summary-snapshots.ts";
 export * from "./calculators.ts";
+export { readSnapshotOn } from "./served.ts";
