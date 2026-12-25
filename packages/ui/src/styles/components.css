@@ -2135,6 +2135,85 @@ a.ws-goal-line:focus-visible {
 }
 
 /*
+ * CMP-49@ds: the goal ring — an 8 px track on `surface-300` and an arc with round caps in the colour the component
+ * sets (goal scale or `brand`); the percent 22/28 600 in the amount font; the name 14/20 500 under it, 8 px apart.
+ * No motion.
+ */
+.ws-ring {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  max-inline-size: 100%;
+  border-radius: var(--ws-radius-md);
+  color: var(--ws-ink);
+  text-decoration: none;
+}
+
+a.ws-ring:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-ring-graphic {
+  position: relative;
+}
+
+.ws-ring-graphic svg {
+  display: block;
+}
+
+.ws-ring-track,
+.ws-ring-arc {
+  fill: none;
+  stroke-width: var(--ws-space-2);
+}
+
+.ws-ring-track {
+  stroke: var(--ws-surface-300);
+}
+
+.ws-ring-arc {
+  stroke: var(--ws-ring-arc);
+  stroke-linecap: round;
+}
+
+.ws-ring-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ws-text-ring-value-family);
+  font-size: var(--ws-text-ring-value-size);
+  line-height: var(--ws-text-ring-value-line);
+  font-weight: var(--ws-text-ring-value-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-ring-label {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  text-align: center;
+}
+
+.ws-ring .ws-ring-skeleton {
+  border-radius: var(--ws-radius-pill);
+}
+
+@media (forced-colors: active) {
+  /* System palettes may give two dark colours: the track is also thinner than the arc. */
+  .ws-ring-track {
+    stroke: GrayText;
+    stroke-width: calc(var(--ws-space-1) / 2);
+  }
+
+  .ws-ring-arc {
+    stroke: Highlight;
+  }
+}
+
+/*
  * CMP-74@PoC: Progress — a 6 px pill on a `surface-300` track with no border, the fill in `link` (`gain` when done,
  * `loss` where an error stopped it), the status text Inter 13/18 (the `tooltip` type size) beside the bar (12 px)
  * or above it (6 px). No shimmer in any mode; the fill eases its width in the DS-13 interaction time, and not at all
