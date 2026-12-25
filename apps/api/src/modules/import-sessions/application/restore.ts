@@ -10,6 +10,7 @@ import {
   type ApplyBatchesTx,
   type ApplyPorts,
   type ApplyRow,
+  currenciesToAdd,
 } from "./apply.ts";
 import type { BatchesDeps, BatchHandOff } from "./batches.ts";
 import { accountsToCreate } from "./created-accounts.ts";
@@ -154,7 +155,7 @@ export async function restoreSkippedRows(
       }
     }
     // The wallets the rolled-back batch added and that are not there now, for the rows about to be written (#1802).
-    const gone = await missingWallets(tx, ports, job.batchId, files);
+    const gone = await missingWallets(tx, ports, job.batchId, files, currenciesToAdd(reviews, decisions));
     if (gone.wallets.length > 0) await tx.recordAddedWallets(batchId, gone.wallets, deps.now());
     // Every account written to and the bound accounts of those files (the lock a rollback of this batch takes); a closed
     // account of a file nothing is written from must not refuse these rows.
@@ -191,6 +192,10 @@ export async function restoreSkippedRows(
               return page;
             },
           };
+          // IMP-05@main-flows FR 12 (#2485): the batch rolled back is not «застосовано» any more, so it is not among them.
+          const filledBefore = files.some((f) => f.rows.some((r) => r.filled))
+            ? await tx.filledBefore(batchId)
+            : [];
           for (const f of files) {
             const planned = await ports.plan(
               { candidates },
@@ -200,6 +205,8 @@ export async function restoreSkippedRows(
                 rows: f.rows,
                 sameFileAppliedIn: null,
                 creditCard: context.creditCard(f.accountId),
+                filledBefore,
+                restoredFile: f.fileId,
               },
             );
             const byRow = new Map(f.rows.map((r) => [r.row, r]));
@@ -285,17 +292,22 @@ async function takeBack(
  * #1802: of the wallets the rolled-back batch `from` added, those the rows `files` (of one later batch) need and the
  * account does not have now. `add` is what the write may add to a single-currency account (the person's decision is not
  * asked again: the batch's own record is the decision).
+ *
+ * IMP-05@main-flows FR 12 (#2485): a filled row may be held in another currency than the rolled-back batch wrote, so no
+ * record of that batch names it. Its wallet is the one the later batch's own apply would have made (`own`, the person's
+ * «+ додати ще валюту» of that batch; an account in several currencies takes it without one).
  */
 async function missingWallets(
   tx: Pick<AddedWalletsTx, "addedWallets">,
   ports: Pick<RestorePorts, "walletCurrencies">,
   from: string,
   files: readonly { accountId: string; rows: readonly ApplyRow[] }[],
+  own: Readonly<Record<string, readonly string[]>>,
 ): Promise<{ readonly wallets: readonly AddedWallet[]; readonly add: Record<string, string[]> }> {
   const none = { wallets: [], add: {} };
   if (!ports.walletCurrencies) return none;
   const recorded = await tx.addedWallets(from, ADDED_WALLETS_MAX);
-  if (recorded.length === 0) return none;
+  if (recorded.length === 0 && !files.some((f) => f.rows.some((r) => r.filled))) return none;
   const wallets: AddedWallet[] = [];
   const add: Record<string, string[]> = {};
   for (const accountId of [...new Set(files.map((f) => f.accountId))].sort()) {
@@ -303,16 +315,22 @@ async function missingWallets(
     const decided = recorded.filter((w) => w.accountId.toLowerCase() === id).map((w) => w.currency);
     const have = await ports.walletCurrencies(accountId);
     if (have === null) return none;
-    const currencies = files
-      .filter((f) => f.accountId === accountId)
-      .flatMap((f) => f.rows.map((r) => r.amount.currency));
+    const rows = files.filter((f) => f.accountId === accountId).flatMap((f) => f.rows);
+    const currencies = rows.map((r) => r.amount.currency);
     const missing = [...new Set(currencies)].filter((c) => !have.includes(c));
+    const mine = Object.entries(own).find(([k]) => k.toLowerCase() === id)?.[1] ?? [];
+    const chosen = walletsAdded(
+      accountId,
+      have,
+      missing.filter((c) => !decided.includes(c) && rows.some((r) => r.filled && r.amount.currency === c)),
+      mine,
+    );
     // sec1809 round 2: a currency the record does not name refuses the whole write (module transactions). The wallets
     // are made in module accounts' own transaction and the record in the job's, so a wallet made before that refusal
     // would stay without a record: then nothing is made at all.
-    if (missing.some((c) => !decided.includes(c))) return none;
+    if (missing.some((c) => !decided.includes(c) && !chosen.some((w) => w.currency === c))) return none;
     if (missing.length === 0) continue;
-    const made = walletsAdded(accountId, have, currencies, decided);
+    const made = [...walletsAdded(accountId, have, currencies, decided), ...chosen];
     wallets.push(...made);
     add[accountId] = made.map((w) => w.currency);
   }
