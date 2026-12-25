@@ -2423,6 +2423,11 @@ export const uk = {
   "gallery.goalProgress.sums.paused": "1 200,00 € з 3 000,00 €",
   "gallery.goalProgress.sums.empty": "0,00 € з 3 000,00 €",
   "gallery.goalProgress.sums.long": "2 250,00 € з 3 000,00 €",
+  "gallery.shell.title": "Верхнє меню",
+  "gallery.shell.pages": "Із рядком сторінок",
+  "gallery.shell.noRow": "Розділ без рядка сторінок",
+  "gallery.shell.noName": "Ім’я ще не завантажене",
+  "gallery.shell.scrolled": "Після прокручування",
   "gallery.ring.title": "Кільце прогресу",
   "gallery.ring.intro":
     "Дизайн v2: кільце прогресу однієї цілі — доріжка й дуга 8 px, відсоток у центрі, назва під кільцем. Ціль — колір шкали цілі, не ціль — фірмовий.",

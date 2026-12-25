@@ -194,15 +194,17 @@ describe("/gallery/tokens (DS-22)", () => {
     askForV1();
     // The app itself at `#/gallery/tokens`: only the router shows that the page opens outside the app shell.
     render(<App />);
-    // The only `nav` landmarks are the Pagination demos (CMP-13); there is no app navigation.
+    // The only `nav` landmarks are the Pagination demos (CMP-13) and the samples of the header (CMP-69, each named
+    // apart, ShellHeader.test.tsx); there is no app navigation.
     // DOM selectors, not `*ByRole`: a role query computes the accessible tree of the whole page (4 350 elements) and
     // took about 0.4 s of this test's 2 s; the page has no hidden navigation or heading, so the lists are the same.
     // A DOM selector would still match an element whose role was overridden, so the explicit role is asserted too
     // (no explicit role, or the one the query looked for): what `*ByRole` checked, without the accessible tree.
     for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
       expect(nav.getAttribute("role") ?? "navigation").toBe("navigation");
-      expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
+      if (!nav.closest(".gallery-shell")) expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
     }
+    expect(document.querySelector(".ws-shell, #ws-nav")).toBeNull();
     const h1s = [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')];
     expect(h1s.map((h) => h.getAttribute("role") ?? "heading")).toEqual(["heading"]);
     expect(h1s.map((h) => h.textContent)).toEqual(["Дизайн-токени"]);
