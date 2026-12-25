@@ -17,8 +17,8 @@ function encode(text: string, encoding: SingleByteEncoding): Uint8Array {
 }
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
-function read(bytes: Uint8Array, declared?: string): FileText {
-  const reading = readText(bytes, { declared: declared ?? null });
+function read(bytes: Uint8Array, declared: string | null = null): FileText {
+  const reading = readText(bytes, { declared });
   if (reading.kind !== "text") throw new Error(`refused: ${reading.reason}`);
   return reading;
 }
@@ -128,6 +128,42 @@ describe("ENG-01@engine: encoding and text of the file", () => {
     expect(read(encode("Café;1\u00a0250,00\n", "windows-1252")).alternatives).not.toContain("cp866");
   });
 
+  it("ENG-01@engine FR 1, FR 3: control bytes kill every single-byte reading and a stray NUL is not UTF-16", () => {
+    const cut = utf16(statement("Café Nord"), "le", false).subarray(0, -1);
+    expect(read(cut).basis).toBe("open");
+    expect(read(cut, "windows-1252").basis).toBe("open");
+    const text = statement("Сільпо\0 Київ", "Аптека");
+    const even = text.length % 2 ? `${text}\n` : text;
+    expect(read(encode(even, "windows-1251"))).toMatchObject({
+      text: even,
+      encoding: "windows-1251",
+      basis: "open",
+    });
+  });
+
+  it("ENG-01@engine FR 1, FR 3: a control character in valid UTF-8, in UTF-16 or after a mark, is an open field", () => {
+    for (const text of ["Дата;1\u00012\n", "Дата;1\u007f\n", "\ufeffДата;1\0\n"]) {
+      expect(read(utf8(text))).toMatchObject({ encoding: "utf-8", basis: "open", namesReadAs: null });
+    }
+    expect(read(utf16("Дата;1\u00012\n", "le", true)).basis).toBe("open");
+    expect(read(utf8("Дата;1\t2\r\n")).basis).toBe("proof");
+  });
+
+  it.each<[string, SingleByteEncoding, string | null]>([
+    ["5 мая 2026;-1.50", "windows-1251", null],
+    ["5 грудня 2026;-1.50", "windows-1251", null],
+    ["5 únor 2026;-1.50", "cp852", null],
+    ["5 únor 2026;-1.50", "cp852", "windows-1252"],
+    ["5. říjen;-1.50", "mac-centraleurope", null],
+    ["Kraków;-321.50 zł", "windows-1250", "windows-1252"],
+  ])("ENG-01@engine FR 3: «%s» in %s, declared %s, is an open field", (row, encoding, declared) => {
+    expect(read(encode(`Date;Payee;Sum\n${row}\n`, encoding), declared).basis).toBe("open");
+  });
+
+  it.each(["constructor", "__proto__"])("ENG-01@engine FR 5: an unknown declared name «%s»", (declared) => {
+    expect(read(utf8("a;1\n"), declared)).toMatchObject({ text: "a;1\n", contradictsDeclared: true });
+  });
+
   it("ENG-01@engine AC8: XML declares windows-1252, the bytes are UTF-8", () => {
     const file = read(utf8("<v>Сільпо</v>"), "windows-1252");
     expect(file).toMatchObject({ encoding: "utf-8", text: "<v>Сільпо</v>", contradictsDeclared: true });
@@ -195,6 +231,8 @@ describe("ENG-01@engine: encoding and text of the file", () => {
   it("ENG-01@engine FR 3, edge case 4: U+FFFD with no other reading marks the row, no question", () => {
     const file = read(utf8("a;1\nb\ufffd\ufffd;2\nc;3\n\ufffd;4"));
     expect(file).toMatchObject({ basis: "proof", replacementLines: [2, 4] });
+    // Line ends of a lone CR count too.
+    expect(read(utf8("a;1\rb\ufffd;2\rc\ufffd\ufffd;3\r")).replacementLines).toEqual([2, 3]);
   });
 
   it.each(["le", "be"] as const)("ENG-01@engine FR 1, edge case 5: UTF-16%s without a mark", (order) => {

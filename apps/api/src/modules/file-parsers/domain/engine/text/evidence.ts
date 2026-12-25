@@ -178,21 +178,29 @@ export function figuresDepend(
   evidence: Evidence,
   chosen: SingleByteEncoding,
   others: readonly SingleByteEncoding[],
+  /** The chosen text is none of these readings (UTF-8): every byte outside ASCII differs, and only figures and words count. */
+  allDiffer = false,
 ): boolean {
   const readings = [chosen, ...others].map((encoding) => chars(encoding));
   const differs = new Uint8Array(256);
   for (let b = 128; b < 256; b++) {
     const text = readings[0]![b]!.text;
-    if (evidence.count[b] !== 0 && readings.some((list) => list[b]!.text !== text)) differs[b] = 1;
+    if (evidence.count[b] !== 0 && (allDiffer || readings.some((list) => list[b]!.text !== text)))
+      differs[b] = 1;
   }
-  const letter = (b: number) => readings[0]![b]!.letter;
+  // A letter in any reading: «мая» is a word although the chosen reading prints «ма€».
+  const letters = Uint8Array.from({ length: 256 }, (_, b) =>
+    readings.some((list) => list[b]!.letter) ? 1 : 0,
+  );
+  const letter = (b: number) => letters[b] === 1;
   const decides = evidence.contexts.some((key) => {
     const [before, b, after] = [previousOf(key), byteOf(key), nextOf(key)];
     if (!differs[b]) return false;
     if (isDigit(before) || isDigit(after)) return true;
+    if (allDiffer) return false;
     const signs = readings.map((list) => list[b]!).filter((c) => !c.letter);
     if (signs.some((c) => DELIMITERS.has(c.text))) return true;
-    return signs.length > 0 && !letter(before) && !letter(after);
+    return signs.length > 0 && !readings[0]![before]!.letter && !readings[0]![after]!.letter;
   });
   if (decides) return true;
   const words = new Set<string>();
@@ -207,7 +215,10 @@ export function figuresDepend(
       if (!words.has(word)) {
         if (words.size === MAX_WORDS) return true;
         words.add(word);
-        const read = (list: readonly Char[]) => Array.from(word, (c) => list[c.charCodeAt(0)]!.text).join("");
+        const read = (list: readonly Char[]) =>
+          Array.from(word, (c) => list[c.charCodeAt(0)]!.text)
+            .join("")
+            .replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, "");
         if (readings.some((list) => namesFigure(read(list)))) return true;
       }
     }

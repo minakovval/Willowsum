@@ -105,7 +105,7 @@ function unmarkedUtf16(bytes: Uint8Array): "utf-16le" | "utf-16be" | null {
     else odd++;
   }
   const zeros = even + odd;
-  if (zeros === 0 || bytes.length % 2 !== 0 || zeros < bytes.length / 100) return null;
+  if (zeros === 0 || bytes.length % 2 !== 0 || zeros < bytes.length / 20) return null;
   if (odd >= 0.9 * zeros) return "utf-16le";
   return even >= 0.9 * zeros ? "utf-16be" : null;
 }
@@ -145,7 +145,10 @@ type Declared = TextEncoding | "utf-16" | "ascii" | "unknown" | null;
 function declaredAs(label: string | null | undefined): Declared {
   if (!label) return null;
   const name = label.trim().toLowerCase();
-  return TEXT_ENCODINGS.find((encoding) => encoding === name) ?? ALIASES[name] ?? "unknown";
+  return (
+    TEXT_ENCODINGS.find((encoding) => encoding === name) ??
+    (Object.hasOwn(ALIASES, name) ? ALIASES[name]! : "unknown")
+  );
 }
 
 /** Which reading goes first among equal scores: the common pages of Europe and the USA, then the order of FR 2. */
@@ -188,19 +191,18 @@ function choose(bytes: Uint8Array, evidence: Evidence, declared: Declared): Choi
 }
 
 function replacementLines(text: string): number[] {
+  if (!text.includes("\ufffd")) return [];
   const lines: number[] = [];
   let line = 1;
-  let at = 0;
-  for (let found = text.indexOf("\ufffd"); found >= 0; found = text.indexOf("\ufffd", at)) {
-    for (let i = text.indexOf("\n", at); i >= 0 && i < found; i = text.indexOf("\n", i + 1)) line++;
-    lines.push(line);
-    const end = text.indexOf("\n", found);
-    if (end < 0) break;
-    line++;
-    at = end + 1;
+  for (const [found] of text.matchAll(/\r\n?|\n|\ufffd/g)) {
+    if (found !== "\ufffd") line++;
+    else if (lines.at(-1) !== line) lines.push(line);
   }
   return lines;
 }
+
+/** FR 3: a control character is no text, in any encoding: a cut UTF-16 file leaves zero bytes, for one. */
+const CONTROL = /[^\P{Cc}\t\n\r]/u;
 
 function result(
   text: string,
@@ -219,13 +221,18 @@ function result(
       declared !== null && declared !== encoding && !(declared === "utf-16" && encoding.startsWith("utf-16")),
     replacementLines: replacementLines(text),
     ...rest,
+    ...(CONTROL.test(text) ? { basis: "open", namesReadAs: null } : {}),
   };
 }
 
 /** FR 1 keeps UTF-8; FR 3 offers the living single-byte readings beside it with the names mark. */
 function doubtful(bytes: Uint8Array): Partial<FileText> {
-  const { encoding, alternatives } = choose(bytes, collectEvidence(bytes), null);
-  return { basis: "strong", namesReadAs: "utf-8", alternatives: [encoding, ...alternatives] };
+  const evidence = collectEvidence(bytes);
+  const { encoding, alternatives } = choose(bytes, evidence, null);
+  const readings = [encoding, ...alternatives];
+  return figuresDepend(bytes, evidence, encoding, alternatives, true)
+    ? { basis: "open", alternatives: readings }
+    : { basis: "strong", namesReadAs: "utf-8", alternatives: readings };
 }
 
 /** The text of a file, in the order of FR 1: mark, UTF-16 by zeros, strict UTF-8, the declared encoding, statistics. */
@@ -243,13 +250,10 @@ export function readText(bytes: Uint8Array, options: { declared?: string | null 
     // ASCII reads the same in every ASCII-based encoding: the declared one is not contradicted.
     const ascii = !bytes.some((b) => b > 127);
     const same = ascii && declared !== null && declared !== "unknown" && !declared.startsWith("utf-16");
-    // A zero byte is no text: a cut UTF-16 file, for one. A person sees it instead of a silent proof.
-    const zero = bytes.includes(0) ? ({ basis: "open" } as const) : {};
     const doubt = isDoubtfulUtf8(utf8) ? doubtful(bytes) : {};
     return result(utf8, "utf-8", declared, {
       ...(same ? { contradictsDeclared: false } : {}),
       ...doubt,
-      ...zero,
     });
   }
   const evidence = collectEvidence(bytes);
