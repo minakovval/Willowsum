@@ -54586,7 +54586,8 @@
                             "type": "boolean"
                           },
                           "importable": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "const": true
                           }
                         },
                         "required": [
@@ -54595,8 +54596,7 @@
                           "kind",
                           "transactionIds",
                           "batchId",
-                          "merge",
-                          "importable"
+                          "merge"
                         ],
                         "additionalProperties": false
                       }

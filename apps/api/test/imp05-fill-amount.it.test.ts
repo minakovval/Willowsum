@@ -620,9 +620,9 @@ describe("IMP-05@main-flows (#2485): the same rows filled from another column or
   async function importable(space: Space, b: { batchId: string; fileId: string }) {
     const res = await call(space, "GET", fileUrl(b, "duplicates"));
     expect(res.statusCode, res.body).toBe(200);
-    return (res.json().items as { row: number; importable: boolean }[])
+    return (res.json().items as { row: number; importable?: true }[])
       .filter((r) => r.row === 3 || r.row === 4)
-      .map((r) => [r.row, r.importable]);
+      .map((r) => [r.row, r.importable === true]);
   }
 
   /** The first import: rows 3 and 4 filled from «SUM in EUR» in EUR. */

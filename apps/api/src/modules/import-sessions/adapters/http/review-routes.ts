@@ -281,7 +281,7 @@ const duplicateSchema = z.object({
   /** `duplicate`: the row is written and the manual transaction is merged into it (FR 5). */
   merge: z.boolean(),
   /** IMP-05@main-flows FR 12: the row is held and «імпортувати все одно» on it would write it. */
-  importable: z.boolean(),
+  importable: z.literal(true).optional(),
 });
 
 function presentDuplicate(
@@ -293,7 +293,7 @@ function presentDuplicate(
     kind: o.kind,
     batchId: null,
     merge: false,
-    importable: o.importable,
+    ...(o.importable && { importable: true as const }),
   };
   switch (o.kind) {
     case "repeat":
