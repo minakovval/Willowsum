@@ -45,17 +45,40 @@ export const TOTAL_PHRASES: readonly string[] = [
   "celkom", "součet", "összesen", "summa", "totalt", "i alt", "yhteensä",
 ];
 
+/**
+ * Words of a direction, by the side each one SUGGESTS for the holder of the account (ENG-03 FR 3, FR 5): a suggestion
+ * orders the variants and proves nothing. One dictionary for totals and for the direction of an operation.
+ */
+// prettier-ignore
+export const DIRECTION_WORDS: Readonly<Record<"in" | "out", readonly string[]>> = {
+  in: [
+    "надходження", "надходжень", "зарахування", "зарахувань", "кредит", "credit", "credits", "deposits", "income",
+    "paid in", "money in", "in", "incoming", "received", "crédit", "crédits", "recettes", "haben", "einnahmen",
+    "créditos", "abonos", "ingresos", "avere", "entrate", "accrediti", "uznania", "wpływy", "bij", "inkomsten",
+  ],
+  out: [
+    "витрати", "витрат", "списання", "списань", "дебет", "debit", "debits", "withdrawals", "payments", "charges",
+    "expense", "expenses", "spending", "paid out", "money out", "out", "outgoing", "débit", "débits", "dépenses",
+    "soll", "ausgaben", "débitos", "cargos", "gastos", "dare", "uscite", "addebiti", "obciążenia", "wydatki", "af",
+    "uitgaven",
+  ],
+};
+
+/**
+ * The marks that may stand beside a number («250,00 DR») or in a column of marks. An exact list: nothing else may be
+ * read away from a number. «neutral»: the bank says the row is neither income nor expense (ENG-03 FR 6).
+ */
+// prettier-ignore
+export const DIRECTION_MARKS: Readonly<Record<"in" | "out" | "neutral", readonly string[]>> = {
+  in: ["cr", "h", "haben", "credit", "crédit", "kredit", "кредит"],
+  out: ["dr", "s", "soll", "debit", "débit", "debet", "дебет"],
+  neutral: ["neutral", "neutre", "neutro", "neutraal", "neutralny", "нейтральна"],
+};
+
 /** Names of a direction, a currency or a period: a total may carry them and stay a pure total. */
 // prettier-ignore
 export const TOTAL_QUALIFIERS: readonly string[] = [
-  // direction
-  "витрати", "витрат", "надходження", "надходжень", "списання", "списань", "зарахування", "зарахувань",
-  "дебет", "кредит", "debit", "debits", "credit", "credits", "withdrawals", "deposits", "payments", "charges",
-  "income", "expense", "expenses", "spending", "paid in", "paid out", "money in", "money out", "in", "out",
-  "incoming", "outgoing", "received", "débit", "débits", "crédit", "crédits", "dépenses", "recettes", "soll",
-  "haben", "einnahmen", "ausgaben", "débitos", "créditos", "cargos", "abonos", "ingresos", "gastos", "dare",
-  "avere", "entrate", "uscite", "addebiti", "accrediti", "obciążenia", "uznania", "wpływy", "wydatki", "af",
-  "bij", "inkomsten", "uitgaven",
+  ...DIRECTION_WORDS.in, ...DIRECTION_WORDS.out,
   // currency
   "uah", "грн", "гривень", "eur", "euro", "euros", "usd", "dollars", "gbp", "cad", "chf", "pln", "zł", "czk",
   "kč", "sek", "nok", "dkk", "huf", "ron", "lei",
