@@ -1190,7 +1190,10 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
     expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(at("one").queryByRole("radiogroup")).toBeNull();
-    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    act(() => at("disabled").getByRole("button", { name: "Параметри" }).click());
+    expect(at("disabled").getByRole("menuitemradio", { name: "Картки" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
     expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
   });

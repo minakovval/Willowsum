@@ -61,7 +61,7 @@ export function s3ObjectStorage(options: S3Options): ObjectStorage {
   const refused = (op: keyof typeof OBJECT_STORAGE_PORT.operations) =>
     new ProviderError("rejected", OBJECT_STORAGE_PORT.name, op);
 
-  return {
+  const storage: ObjectStorage = {
     async put(key, body) {
       checkObjectKey(key);
       const response = await call("put", objectUrl(key), {
@@ -89,7 +89,11 @@ export function s3ObjectStorage(options: S3Options): ObjectStorage {
       checkObjectKey(key);
       const response = await call("delete", objectUrl(key), { method: "DELETE" });
       await response.body?.cancel();
-      if (!response.ok && response.status !== 404) throw refused("delete");
+      if (response.ok) return;
+      // 404 reads as «nothing to delete», but a store may answer a refused deletion with it too (#2257): it is believed
+      // only when a listing does not show the key. A listing is in key order, so the key itself, if there, is on the
+      // first page, before every key that starts with it. A refused listing fails the deletion.
+      if (response.status !== 404 || (await storage.list(key)).includes(key)) throw refused("delete");
     },
     async list(prefix) {
       checkPrefix(prefix);
@@ -107,6 +111,7 @@ export function s3ObjectStorage(options: S3Options): ObjectStorage {
       return [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)].map((m) => m[1]!).sort();
     },
   };
+  return storage;
 }
 
 /** Creates the bucket when it does not exist (local environment and tests; a deployment provisions it). */

@@ -154,8 +154,8 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
 
 /**
  * The rows of the parses of the files a decision needs them for, for `decide`: a «виключити» / «повернути» of a row the
- * checks do not list (a row with no readable amount), and every typed row (`row-fields`), whose date and currency as read
- * its check takes. Empty — nothing to open.
+ * checks do not list (a row with no readable amount), of an «імпортувати все одно» of a row a column may fill, and every
+ * typed row (`row-fields`), whose date and currency as read its check takes. Empty — nothing to open.
  */
 export async function eventRowsOf(
   tx: Tx,
@@ -166,9 +166,7 @@ export async function eventRowsOf(
   const out = new Map<string, ReadonlyMap<number, RowFacts>>();
   const wanted = inputs.filter(
     (d) =>
-      d.kind === "row-fields" ||
-      d.kind === "fill-amount" ||
-      (d.kind === "row" && (d.action === "exclude" || d.action === "include")),
+      d.kind === "row-fields" || d.kind === "fill-amount" || (d.kind === "row" && d.action !== "flip-sign"),
   ) as Extract<DecisionInput, { kind: "row" | "row-fields" | "fill-amount" }>[];
   if (wanted.length === 0 || !(await tx.findBatch(batchId))) return out;
   for (const review of await tx.reviews(batchId)) {

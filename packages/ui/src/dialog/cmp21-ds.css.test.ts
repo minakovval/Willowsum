@@ -32,16 +32,18 @@ describe("CMP-21@ds dialog in design v2", () => {
   });
 
   it.each(THEMES)(
-    "CMP-21@ds AC2 (%s): the danger button is control-md, weight 500, solid loss, no border, surface-200 text at 4.5 : 1",
+    "CMP-21@ds AC2 (%s): the danger button is touch-target tall (CMP-01@ds `lg`), weight 500, solid loss, no border, surface-200 text at 4.5 : 1",
     (theme) => {
       expect(rule(DANGER)).toMatchObject({
         background: "var(--ws-loss)",
         color: "var(--ws-surface-200)",
         border: `${1}px solid transparent`,
       });
-      expect(rule(".ws-button")["min-height"]).toContain("var(--ws-button-md,");
+      expect(rule(`${V2} .ws-button-lg, ${V2} .ws-dialog-actions > .ws-button`)["min-height"]).toBe(
+        "var(--ws-touch-target)",
+      );
       expect(rule(".ws-button")["font-weight"]).toContain("var(--ws-button-weight,");
-      expect([layout["control-md"], v2.typeStyles.action?.weight]).toEqual([40, 500]);
+      expect([layout["touch-target"], v2.typeStyles.action?.weight]).toEqual([44, 500]);
       const tone = (name: string) => colorValue(v2, name, theme)!;
       expect(contrastRatio(tone("surface-200"), tone("loss"))).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
     },
