@@ -5,7 +5,7 @@ name: PR checks
 #
 # CI time (lead decision 2026-11-12). The repository is public, so minutes are free; the limit that bites is 20 jobs
 # running at once for the whole account (2026-12-21), so the heavy tests run once per PR (below):
-# - a new push cancels the PR's run still in progress (concurrency, keyed by the PR);
+# - a new push cancels the PR's run still in progress (concurrency, keyed by the PR and by draft or ready);
 # - the pnpm store is cached, keyed by the lockfile;
 # - the `changes` job decides from the PR's changed paths (tools/pr-rules/lib/ci-paths.mjs) which heavy jobs
 #   (web, api, local-env, infra, e2e) are needed (e2e: the specs affected by sign-in, money entry and import screens only,
@@ -18,7 +18,8 @@ name: PR checks
 # Heavy tests once per PR, before the merge (owner 2026-12-21, docs/decisions/log/2026-12-21-owner-heavy-tests-once.md):
 # on a draft PR `changes` says `deferred=true`, and `api-integration` and `e2e` are skipped; the job
 # `heavy-tests-deferred` then succeeds as a mark that they have not run, and no merge tool takes such a head as green.
-# «Ready for review» starts the whole run, and so does every later push to a PR that is not a draft.
+# «Ready for review» starts the whole run at once (owner 2026-12-25: it does not wait for the draft's run of the same
+# commit), and so does every later push to a PR that is not a draft.
 
 on:
   pull_request:
@@ -28,9 +29,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
-  # «Ready for review» waits for the draft's run instead of cancelling it: both are of one commit, and a cancelled job
-  # without a later success of the same name (the matrix `api-parts` before it expands) would block the merge tools.
+  group: pr-checks-${{ github.event.pull_request.number }}-${{ github.event.pull_request.draft && 'draft' || 'ready' }}
+  # Draft and ready runs are separate groups (owner 2026-12-25), so the run of «Ready for review» starts at once next to
+  # the draft's run of the same commit; the merge tools take the newer workflow run (`olderPrRun`, ci-paths.mjs). It
+  # still does not cancel an earlier ready run of the commit (ready → draft → ready): a cancelled job without a later
+  # success of the same name (the matrix `api-parts` before it expands) would block the merge tools.
   cancel-in-progress: ${{ github.event.action != 'ready_for_review' }}
 
 jobs:

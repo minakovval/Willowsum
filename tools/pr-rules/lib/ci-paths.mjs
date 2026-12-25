@@ -149,6 +149,18 @@ export function heavyDeferred({ event, live, needed }) {
   return true;
 }
 
+/**
+ * «Is check run `o` of an older run of pr-checks.yml than `r`?» for the runs of one head (owner 2026-12-25: the full
+ * run after «Ready for review» starts next to the draft's run of the same commit). Check suite ids grow with the runs;
+ * start times and check run ids do not: the older run's jobs may start and finish after the newer one's. So an older
+ * run's result never stands in for a newer run's. A run of pr-checks.yml is known by its `changes` or marker job;
+ * anything else (another workflow, no suite id) is not ordered here.
+ */
+export function olderPrRun(runs) {
+  const suites = new Set(runs.filter((r) => r.name === 'changes' || r.name === HEAVY_DEFERRED_JOB).map((r) => r.check_suite?.id).filter(Number.isSafeInteger));
+  return (o, r) => suites.has(o.check_suite?.id) && suites.has(r.check_suite?.id) && o.check_suite.id < r.check_suite.id;
+}
+
 const HEAVY_RUN = /^(e2e|api integration \d+\/\d+)$/;
 const HEAVY_SKIP = /^(e2e|api (integration \d+\/\d+|\$\{\{ matrix\.part \}\}))$/;
 

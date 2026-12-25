@@ -1,16 +1,17 @@
-// Створено: 2026-11-28 · Оновлено: 2026-12-21
+// Створено: 2026-11-28 · Оновлено: 2026-12-25
 // One-call state of open PRs for the lead (owner, 2026-11-28, token review, proposal 3): one line per PR instead of
 // several `gh api` calls each. REST only, through `gh api` and the helpers of tools/pr-rules/lib/merge-ready.mjs.
 // `gh` is injected so the tests feed canned answers; nothing here writes to GitHub.
 import { ghApi, latestVerdict, checkRuns } from '../pr-rules/lib/merge-ready.mjs';
-import { heavyState } from '../pr-rules/lib/ci-paths.mjs';
+import { heavyState, olderPrRun } from '../pr-rules/lib/ci-paths.mjs';
 import { parseLedger } from '../token-report/lib.mjs';
 
 const OK = new Set(['success', 'skipped', 'neutral']);
 const stamp = (r) => Date.parse(r.started_at ?? r.completed_at ?? '') || 0;
 
 /**
- * CI of a head from its check runs, by check name: the latest run of a name decides. A cancelled latest run counts as
+ * CI of a head from its check runs, by check name: the latest run of a name decides (of two runs of pr-checks.yml the
+ * newer workflow run, whatever the start times: the draft's run goes on next to the full one). A cancelled latest run counts as
  * superseded (not red) when the same name succeeded in another run. Returns { state: 'green'|'running'|'red'|'none',
  * text } where text is «green 12», «green 12 (2 superseded)», «running 3: web, api» or «red: api=failure». A draft whose
  * heavy tests are put off says so: «green 9, heavy tests deferred».
@@ -19,16 +20,17 @@ export function ciSummary(runs) {
   if (runs.length === 0) return { state: 'none', text: 'none yet' };
   const byName = new Map();
   for (const r of runs) byName.set(r.name, [...(byName.get(r.name) ?? []), r]);
+  const older = olderPrRun(runs);
   let green = 0;
   let superseded = 0;
   const running = [];
   const red = [];
   for (const [name, list] of byName) {
-    const sorted = [...list].sort((a, b) => stamp(a) - stamp(b) || (a.id ?? 0) - (b.id ?? 0));
+    const sorted = [...list].sort((a, b) => (older(a, b) ? -1 : older(b, a) ? 1 : stamp(a) - stamp(b) || (a.id ?? 0) - (b.id ?? 0)));
     // A cancelled run is superseded only when the same name has a real `success` on this head; the latest of the
     // other runs then decides, so a later failure is not hidden (security review of #775).
-    const succeeded = sorted.some((r) => r.status === 'completed' && r.conclusion === 'success');
-    const live = succeeded ? sorted.filter((r) => r.conclusion !== 'cancelled') : sorted;
+    const succeeded = (c) => sorted.some((r) => r.status === 'completed' && r.conclusion === 'success' && !older(r, c));
+    const live = sorted.filter((r) => r.conclusion !== 'cancelled' || !succeeded(r));
     const last = live.at(-1);
     if (last.status !== 'completed') running.push(name);
     else if (OK.has(last.conclusion)) {
