@@ -11,7 +11,11 @@ import {
 } from "../../../../platform/queue/index.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { netWorthAccountsChanged } from "../../../accounts/index.ts";
+import { categoriesChanged } from "../../../categorization/index.ts";
 import { entryRecorded } from "../../../ledger/index.ts";
+import { liabilityTermsChanged } from "../../../liabilities/index.ts";
+import { transactionPairingChanged } from "../../../transactions/index.ts";
+import { pairsChanged } from "../../../transfer-matching/index.ts";
 import {
   onDataChanged,
   runPass,
@@ -50,16 +54,52 @@ export const ACCOUNTS_CHANGED_JOB = defineJob({
   schema: netWorthAccountsChanged.schema,
 });
 
+/** «Категорії транзакцій змінились» (categorization): the accrued loan interest may have moved (#2212). */
+export const CATEGORIES_CHANGED_JOB = defineJob({
+  name: "reports.categories-changed",
+  schema: categoriesChanged.schema,
+});
+
+/** «Пари повернень і холдів змінились» (transfer-matching): the proposed transfer pairs may have moved (#2212). */
+export const PAIRS_CHANGED_JOB = defineJob({ name: "reports.pairs-changed", schema: pairsChanged.schema });
+
+/** A transaction's change that moves the proposed pairs and writes nothing to the journal (transactions, #2212). */
+export const PAIRING_CHANGED_JOB = defineJob({
+  name: "reports.pairing-changed",
+  schema: transactionPairingChanged.schema,
+});
+
+/** The terms of a liability changed (liabilities): a loan's rate moves its accrued interest (#2212). */
+export const TERMS_CHANGED_JOB = defineJob({
+  name: "reports.terms-changed",
+  schema: liabilityTermsChanged.schema,
+});
+
 /**
  * The space's day ended: the values computed for it are yesterday's (ARC-03 FR 7). Queued by the pass for the moment
  * «today» of the space passes the date it computed; one per date and moment.
  */
 export const DAY_TURN_JOB = defineJob({ name: "reports.day-turn", schema: z.strictObject({}) });
 
-/** The worker routes the ledger's and accounts' events into the reports queue (src/wiring.ts). */
+/** The jobs that only mark the space's snapshots stale. */
+const MARK_JOBS = [
+  ENTRY_RECORDED_JOB,
+  ACCOUNTS_CHANGED_JOB,
+  CATEGORIES_CHANGED_JOB,
+  PAIRS_CHANGED_JOB,
+  PAIRING_CHANGED_JOB,
+  TERMS_CHANGED_JOB,
+  DAY_TURN_JOB,
+] as const;
+
+/** The worker routes the events of the modules a snapshot reads into the reports queue (src/wiring.ts). */
 export const reportsSubscriptions: readonly EventSubscription[] = [
   { event: entryRecorded, consumer: "reports", job: ENTRY_RECORDED_JOB },
   { event: netWorthAccountsChanged, consumer: "reports", job: ACCOUNTS_CHANGED_JOB },
+  { event: categoriesChanged, consumer: "reports", job: CATEGORIES_CHANGED_JOB },
+  { event: pairsChanged, consumer: "reports", job: PAIRS_CHANGED_JOB },
+  { event: transactionPairingChanged, consumer: "reports", job: PAIRING_CHANGED_JOB },
+  { event: liabilityTermsChanged, consumer: "reports", job: TERMS_CHANGED_JOB },
 ];
 
 /**
@@ -133,18 +173,9 @@ export function reportsWorkerQueue(
       }),
       // The time of the mark is the time the event is handled, never the entry's own: a recomputation that began before
       // the mark read the journal before the entry was handed over, so the mark must come after its start to be seen.
-      defineJobHandler({
-        job: ENTRY_RECORDED_JOB,
-        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
-      }),
-      defineJobHandler({
-        job: ACCOUNTS_CHANGED_JOB,
-        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
-      }),
-      defineJobHandler({
-        job: DAY_TURN_JOB,
-        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
-      }),
+      ...MARK_JOBS.map((job) =>
+        defineJobHandler({ job, run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now) }),
+      ),
     ],
   };
 }
@@ -162,7 +193,7 @@ export function createReportsRecovery(
     async run() {
       let requeued = 0;
       for (const householdId of await households())
-        for (const job of [REFRESH_JOB, ENTRY_RECORDED_JOB, ACCOUNTS_CHANGED_JOB, DAY_TURN_JOB])
+        for (const job of [REFRESH_JOB, ...MARK_JOBS])
           requeued += await requeueDeadJobs(db, householdId, job.name);
       return requeued;
     },
