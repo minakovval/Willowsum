@@ -455,12 +455,20 @@ export async function revokeLargeObjects(client: pg.ClientBase): Promise<void> {
 export const LARGE_OBJECT_FUNCTIONS_SQL = `SELECT p.oid FROM pg_proc p
   WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ '^(lo_|loread$|lowrite$)'`;
 
+/**
+ * First statement of every DO block of the bootstrap. The database owner (the migration role, so the image) may create
+ * objects in `public`; without this a `public.format(text, name)` or `public.~` of its own would run as the superuser
+ * when the bootstrap is repeated.
+ */
+export const BOOTSTRAP_SEARCH_PATH_SQL = `PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);`;
+
 /** The superuser's part of the isolation as SQL alone (db:bootstrap): the large-object revoke and the guard. */
 export function isolationBootstrapSql(): string {
   return `
     DO $ws$
     DECLARE f regprocedure;
     BEGIN
+      ${BOOTSTRAP_SEARCH_PATH_SQL}
       FOR f IN SELECT q.oid::regprocedure FROM (${LARGE_OBJECT_FUNCTIONS_SQL}) q
                 WHERE has_function_privilege('public', q.oid, 'EXECUTE') LOOP
         EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);

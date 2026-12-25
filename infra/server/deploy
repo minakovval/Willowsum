@@ -145,9 +145,6 @@ if [ -f "$app/migrate.env" ] && { ! grep -q '^DATABASE_URL=.' "$app/migrate.env"
   die "migrate.env has no DATABASE_URL (docs/ops/server-base.md, section 5)"
 fi
 # end of the variable files check
-# The watch of the release before this run ends: it must not read the new release's requests as the old one's. After
-# the check above, so a refused run leaves it watching.
-[ "$1" = rollback ] || systemctl stop willowsum-watch >/dev/null 2>&1 || true
 host="${repo%%/*}"
 path="${repo#*/}"
 # The metadata guard for the Run Command user again (idempotent): a firewall reload since boot drops it.
@@ -319,6 +316,9 @@ docker pull -q "$repo@$digest" >/dev/null || die "the pull of $tag failed"
 
 new_img="$repo@$digest"
 [ "$action" = rollback ] || check_db_passwords
+# The watch of the release before this run ends: it must not read the new release's requests as the old one's. After
+# every check above, so a refused run leaves it watching.
+[ "$action" = rollback ] || systemctl stop willowsum-watch >/dev/null 2>&1 || true
 serving="${prev_tag:-no release}"
 live="$(live_slot)" # the slot the proxy serves now; empty before the first release and in the C5c layout
 old_slot=""         # the slot of the previous release to go back to; empty when there is none
