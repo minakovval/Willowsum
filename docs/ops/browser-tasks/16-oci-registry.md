@@ -46,8 +46,9 @@
 
 ### Крок 2. Секрет і змінні середовища
 
+0. Перед копією секрету перевір застосунок `willowsum-github-exchange` (консоль → застосунок → OAuth configuration): з дозволених грантів лише ті, що в кроці 3 [browser-task-04](04-oci-wif-setup.md), ролей застосунку чи адміністратора домену немає (умова CICD-12@cloud FR 11). Інакше — **ЗУПИНКА**.
 1. **ЗУПИНКА — секрет вставляє власник.** `registry` → Environment secrets → Add secret, ім'я `OCI_EXCHANGE_CLIENT_SECRET`. Попроси власника: «Відкрий застосунок `willowsum-github-exchange` → Show secret → Copy, встав у поле Value і збережи, закрий показ секрету й напиши “готово”». До «готово» не роби знімків і не читай сторінки. Це те саме значення, що в `production` (рішення власника 2026-12-19 «Так, копія в 'registry'»); ротується разом з оригіналом.
-2. Environment variables (не секрети; значення з консолі OCI і зі змінних середовища `production`, у чат не повторюй): `OCI_DOMAIN_URL` = URL домену; `OCI_EXCHANGE_CLIENT_ID` = Client ID застосунку. Інших змінних задача пушу із середовища не читає (`OCI_REGION` не потрібна).
+2. Environment variables (не секрети; у чат не повторюй): `OCI_DOMAIN_URL` = URL домену, те саме значення, що `OCI_DOMAIN_URL` у `.github/workflows/infra.yml` (без `/` у кінці; у середовищі `production` такої змінної немає); `OCI_EXCHANGE_CLIENT_ID` = Client ID застосунку, як у змінній середовища `production`. Інших змінних задача пушу із середовища не читає (`OCI_REGION` не потрібна).
 3. Перевірка: у середовищі рівно один секрет і дві змінні.
 4. Скасування: Remove secret / variable.
 
@@ -80,7 +81,7 @@
 ### Крок 7. `tofu apply` (лише власник)
 
 1. Власник локально в `infra/start-owner` (вхід і ініціалізація — [інструкція](../owner-infra-apply.md), кроки 4, 6, 7): у `secrets.auto.tfvars` (поза git) задає `registry_push_group = "'Default'/'willowsum-registry-push'"`, далі `tofu plan -var-file=env/production.tfvars`.
-2. Очікуване: **create** `oci_artifacts_container_repository.api` і `oci_identity_policy.registry_push`. Інші ще не застосовані зміни кореня `plan` покаже окремо. Будь-який `replace` чи `destroy` — зупинитися. Потім `tofu apply`. Можна одним застосуванням разом із кроком 7 [browser-task-14](14-oci-production-deploy.md).
+2. Очікуване: **create** `oci_artifacts_container_repository.api` і `oci_identity_policy.registry_push`. Інші ще не застосовані зміни кореня `plan` покаже окремо, і `apply` застосує їх теж. Якщо серед них є `oci_core_public_ip.server`, спершу виконай [server-base](../server-base.md) §1, крок 1 (тимчасова адреса сервера); якщо `plan` питає `files_app_user_email`, додай його у `secrets.auto.tfvars` ([інструкція](../owner-infra-apply.md), «Ключ S3 застосунку»). Будь-який `replace` чи `destroy` — зупинитися. Потім `tofu apply`. Можна одним застосуванням разом із кроком 7 [browser-task-14](14-oci-production-deploy.md).
 3. Перевірка: консоль → Developer Services → Container Registry, compartment `willowsum-production`: сховище `willowsum-production/api`, Private, теги незмінні; повторний `plan` — без змін.
 4. Скасування: прибрати рядок `registry_push_group` і повторити `apply` (зникне лише політика). Сховище захищене `prevent_destroy`; прибрати його можна лише окремим PR.
 
@@ -88,14 +89,16 @@
 
 1. Settings → Secrets and variables → Actions → Variables, змінні **репозиторію** (не середовища: умова задачі `api-push` і задача збирання читають їх поза середовищем): `OCI_REGISTRY_HOST` = `orf.ocir.io`; `OCI_REGISTRY_PATH` = `<простір імен>/willowsum-production` (без `/api`: його додає збирання). `<простір імен>` — output `object_storage_namespace` коду `infra/start` (те саме, що `WS_BACKUP_NAMESPACE` у `/etc/willowsum/backup.env`). Задавай обидві разом.
 2. На сервері: файл `/opt/willowsum/app/release.conf` (`0600`, root) з одним рядком `WS_API_REPOSITORY=orf.ocir.io/<простір імен>/willowsum-production/api`.
-3. Перший пуш: Actions → image-build → Run workflow, гілка `main`.
+3. Перед запуском перевір, що є змінна репозиторію `VITE_CAPTCHA_SITE_KEY` (публічний ключ Turnstile, [server-base](../server-base.md)): без неї задача `web` падає і до пуша не доходить. Перший пуш: Actions → image-build → Run workflow, гілка `main`.
 4. Перевірка: задача `api-push` зелена, в сховищі є тег із 7 символів хеша коміту з тим самим дайджестом, що в описі запуску.
 5. Скасування: видалити обидві змінні (задача пушу знову пропускається); файл `release.conf` прибрати (доставка відмовить).
 
 ## Перевірить перший запуск
 
 - Чи приймає реєстр вхід токеном сесії (UPST), отриманим токен-обміном: Oracle цього не документує.
-- Чи не дозволяє право пуша перезаписати тег: повторний запуск `image-build` на тому самому коміті з іншим дайджестом має отримати відмову на пуші. Заодно — чи вистачає трьох дозволів політики (`REPOSITORY_INSPECT`, `REPOSITORY_READ`, `REPOSITORY_UPDATE`).
+- Чи вистачає політики для пуша. Вона має форму, задокументовану Oracle ([довідник дозволів](https://docs.oracle.com/en-us/iaas/Content/Identity/Reference/registrypolicyreference.htm), [приклади політик](https://docs.oracle.com/en-us/iaas/Content/Registry/Concepts/registrypolicyrepoaccess.htm)): `manage repos` з умовою на назву сховища і трьома дозволами (`REPOSITORY_INSPECT`, `REPOSITORY_READ`, `REPOSITORY_UPDATE`); чи діє умова `target.repo.name` саме для пуша, ще не перевірено. Якщо пуш усе ж відхилено — **ЗУПИНКА**: не розширюй політику в консолі й не додавай користувача до інших груп; потрібен окремий PR.
+- Чи може принципал пуша видалити образ. За довідником Oracle `DeleteContainerImage` і `RemoveContainerVersion` потребують того ж `REPOSITORY_UPDATE`, що й пуш, тож незмінність тегів сама не захищає від «видалити й запушити знову»; доставку захищає звірка дайджесту.
+- Чи не дозволяє право пуша перезаписати тег: повторний запуск `image-build` на тому самому коміті з іншим дайджестом має отримати відмову на пуші.
 
 ## Вартість
 
