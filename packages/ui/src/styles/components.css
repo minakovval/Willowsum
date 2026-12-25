@@ -435,6 +435,20 @@
   background: var(--ws-tint-negative);
 }
 
+/*
+ * CMP-01@ds FR 2, AC12: on a page the deleting button is `secondary`; design v1 keeps its red outline there, so the
+ * call sites name it and only a v1 root or frame draws it.
+ */
+[data-design="v1"] .ws-button.ws-v1-danger {
+  border: calc(var(--ws-space-1) * 3 / 8) solid var(--ws-loss);
+  color: var(--ws-loss);
+}
+
+[data-design="v1"] .ws-button.ws-v1-danger:hover,
+[data-design="v1"] .ws-button.ws-v1-danger:active {
+  background: var(--ws-tint-negative);
+}
+
 /* CMP-01 `sm`: 32 px visible, 13/20 px text, 12 px padding; the hit area still reaches 44 px (`::after`). */
 .ws-button-sm {
   --ws-button-pad: var(--ws-space-3);
@@ -645,6 +659,48 @@
   cursor: pointer;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/*
+ * CMP-07@ds, hidden amounts (design v2, canvas DS13): three round 5 px dots, 4 px apart, in the colour of the amount.
+ * Filled, and ringed by a border that forced colours keep (a background is painted out there). The button is as tall as the
+ * line of the amount it hides, so nothing moves; its 44 × 44 hit area lies around it.
+ */
+.ws-amount-dots {
+  display: inline-flex;
+  gap: var(--ws-space-1);
+  vertical-align: middle;
+}
+
+.ws-amount-dots > span {
+  box-sizing: border-box;
+  width: calc(var(--ws-space-1) * 5 / 4);
+  height: calc(var(--ws-space-1) * 5 / 4);
+  border: calc(var(--ws-space-1) * 5 / 8) solid currentColor;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ws-amount-dots + .ws-amount-currency,
+.ws-amount-currency + .ws-amount-dots {
+  margin-inline-start: var(--ws-space-1);
+}
+
+[data-design="v2"] .ws-amount-hidden {
+  display: inline-block;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+
+[data-design="v2"] .ws-amount-hidden::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--ws-touch-target));
+  height: max(100%, var(--ws-touch-target));
+  transform: translate(-50%, -50%);
 }
 
 /* DS-11 item 3: segmented three-way choice built on native radios. */
@@ -2079,6 +2135,85 @@ a.ws-goal-line:focus-visible {
 }
 
 /*
+ * CMP-49@ds: the goal ring — an 8 px track on `surface-300` and an arc with round caps in the colour the component
+ * sets (goal scale or `brand`); the percent 22/28 600 in the amount font; the name 14/20 500 under it, 8 px apart.
+ * No motion.
+ */
+.ws-ring {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  max-inline-size: 100%;
+  border-radius: var(--ws-radius-md);
+  color: var(--ws-ink);
+  text-decoration: none;
+}
+
+a.ws-ring:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-ring-graphic {
+  position: relative;
+}
+
+.ws-ring-graphic svg {
+  display: block;
+}
+
+.ws-ring-track,
+.ws-ring-arc {
+  fill: none;
+  stroke-width: var(--ws-space-2);
+}
+
+.ws-ring-track {
+  stroke: var(--ws-surface-300);
+}
+
+.ws-ring-arc {
+  stroke: var(--ws-ring-arc);
+  stroke-linecap: round;
+}
+
+.ws-ring-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ws-text-ring-value-family);
+  font-size: var(--ws-text-ring-value-size);
+  line-height: var(--ws-text-ring-value-line);
+  font-weight: var(--ws-text-ring-value-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-ring-label {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  text-align: center;
+}
+
+.ws-ring .ws-ring-skeleton {
+  border-radius: var(--ws-radius-pill);
+}
+
+@media (forced-colors: active) {
+  /* System palettes may give two dark colours: the track is also thinner than the arc. */
+  .ws-ring-track {
+    stroke: GrayText;
+    stroke-width: calc(var(--ws-space-1) / 2);
+  }
+
+  .ws-ring-arc {
+    stroke: Highlight;
+  }
+}
+
+/*
  * CMP-74@PoC: Progress — a 6 px pill on a `surface-300` track with no border, the fill in `link` (`gain` when done,
  * `loss` where an error stopped it), the status text Inter 13/18 (the `tooltip` type size) beside the bar (12 px)
  * or above it (6 px). No shimmer in any mode; the fill eases its width in the DS-13 interaction time, and not at all
@@ -3384,7 +3519,7 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
 /*
  * CMP-01@ds FR 2, 3, AC12 (design v2): `danger` stands only in the action bar of a confirmation dialog — a solid `loss`
  * fill, `surface-200` text, no border; hover `danger-hover`, pressed `danger-pressed`; disabled: the same at 35 %.
- * Outside a dialog the v1 outlined look stays until the screens use `secondary` there (PR body, follow-up).
+ * The screens use `secondary` outside a dialog; `.ws-v1-danger` above keeps design v1 as it was there.
  */
 [data-design="v2"] .ws-dialog-action[data-variant="danger"],
 [data-design="v2"] .ws-dialog-actions .ws-button-danger {
@@ -3408,6 +3543,20 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   .ws-dialog-actions
   .ws-button-danger:not([aria-disabled="true"], [aria-busy="true"]):active {
   background: var(--ws-danger-pressed);
+}
+
+/*
+ * CMP-01@ds FR 2, AC13 (canvas DS12: «lg · 44 · діалог, онбординг»): `lg` is as tall as the touch target — every button
+ * of a dialog action bar (CMP-21), and `size="lg"` on the steps of onboarding. The rest of the look is `md`.
+ */
+[data-design="v2"] .ws-button-lg,
+[data-design="v2"] .ws-dialog-actions > .ws-button {
+  min-height: var(--ws-touch-target);
+}
+
+[data-design="v2"] .ws-button-lg.ws-button-icon-only,
+[data-design="v2"] .ws-dialog-actions > .ws-button-icon-only {
+  min-width: var(--ws-touch-target);
 }
 
 /* The running main action keeps its look and shows its busy label. */
@@ -3510,9 +3659,10 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   line-height: var(--ws-text-body-sm-line);
 }
 
-/* The bar of a form keeps a line above it, as the side panel of the board. */
+/* The bar of a form keeps a line above it, as the side panel of the board. Its 44 px buttons take the 4 px this padding
+ * gave up, so the dialog stays within its limit without scrolling (DS-01@poc AC26). */
 [data-design="v2"] .ws-dialog-foot:has(> .ws-dialog-actions[data-bar="form"]) {
-  padding-block-start: var(--ws-space-4);
+  padding-block-start: var(--ws-space-3);
   border-block-start: 1px solid var(--ws-line);
 }
 

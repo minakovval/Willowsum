@@ -137,6 +137,30 @@ describe("MenuButton separators and note", () => {
   });
 });
 
+describe("MenuButton header and disabled item", () => {
+  it("CMP-61@poc: a line parts the header from a first item that has a group", () => {
+    render(
+      <MenuButton
+        menuLabel="Меню"
+        placement="down"
+        className="b"
+        header={<span>Ім'я</span>}
+        items={[{ id: "a", label: "Профіль", icon: "eye", group: "Особисте", onSelect: () => {} }]}
+      >
+        Меню
+      </MenuButton>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Меню" }));
+    expect(screen.getAllByRole("separator", { hidden: true })).toHaveLength(1);
+  });
+
+  it("CMP-61@poc: in design v2 a disabled item is `disabled-ink`, not dimmed", () => {
+    expect(shellCss).toContain(
+      '[data-design="v2"] .ws-menu-item[aria-disabled="true"] { color: var(--ws-disabled-ink); opacity: 1; }',
+    );
+  });
+});
+
 const ITEMS = [
   { id: "a", label: "Перший", icon: "edit", onSelect: () => {} },
   { id: "b", label: "Другий", icon: "eye", onSelect: () => {} },

@@ -85,6 +85,24 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       );
       return rows[0]?.batch_id ?? null;
     },
+    /**
+     * IMP-05@main-flows FR 12 (#2485): the other statement batches «застосовано» (not being deleted) that hold a choice
+     * of a column, with its currency. No join with the stored result: the transactions of an apply interrupted after its
+     * write are in the books already.
+     */
+    async filledBefore(batchId) {
+      const { rows } = await q.query<{ batch_id: string; currency: string }>(
+        `SELECT DISTINCT d.batch_id, d.decision ->> 'currency' AS currency
+           FROM decisions d
+           JOIN batches b ON b.household_id = d.household_id AND b.id = d.batch_id
+          WHERE d.household_id = $1 AND d.batch_id <> $2 AND d.slot LIKE 'fill-amount:%'
+            AND d.decision ->> 'column' IS NOT NULL AND d.decision ->> 'currency' IS NOT NULL
+            AND b.kind = 'statement' AND b.state = 'applied' AND b.deleting_at IS NULL
+          ORDER BY 1, 2`,
+        [h, batchId],
+      );
+      return rows.map((r) => ({ batchId: r.batch_id, currency: r.currency }));
+    },
     find,
     async finishedApplications(limit, after) {
       const { rows } = await q.query<Row>(

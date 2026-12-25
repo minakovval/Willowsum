@@ -586,11 +586,13 @@ export async function duplicatePreviewOf(
     const afterEarlierFile = (await tx.reviews(batchId)).some(
       (r) => earlier.has(r.batchFileId) && r.accountId === accountId,
     );
+    const rows = fileRows(f.sealed.events.events, f.plan, review).rows;
     return {
       accountId,
       afterEarlierFile,
-      rows: fileRows(f.sealed.events.events, f.plan, review).rows,
+      rows,
       sameFileAppliedIn: await tx.sameFileApplied(batchFileId, accountId),
+      filledBefore: rows.some((r) => r.filled) ? await tx.filledBefore(batchId) : [],
     };
   });
   if (read === null) return { accountId: null, afterEarlierFile: false, rows: [] };
@@ -601,6 +603,7 @@ export async function duplicatePreviewOf(
       accountId: read.accountId,
       rows: read.rows,
       sameFileAppliedIn: read.sameFileAppliedIn,
+      filledBefore: read.filledBefore,
       creditCard: await ports.creditCard(read.accountId),
     },
   );

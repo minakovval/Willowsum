@@ -47,23 +47,8 @@ const focusTarget = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
 
 const initial = (name: string) => name.trim().charAt(0).toUpperCase();
 
-/**
- * The application shell (CMP-69@ds, UX-09@ds FR 4, 16–17, 23–25, GRID-00@ds FR 10): skip links, a header with the
- * brand, the L1 sections, search, «Приховати суми», notifications, «+ Додати» and the space block (profile menu),
- * then a row with the L2 pages of the current section when it has more than one, and the main area. The header stays
- * at the top while the window scrolls, with a shadow once it has scrolled; the row does not stay.
- * No side panel, bottom bar or width-driven rail.
- */
-export function AppShell({
-  sections,
-  currentSectionId,
-  currentPageId,
-  brand,
-  add,
-  profile,
-  searchHref,
-  children,
-}: {
+/** What the header and the row of pages show. */
+export interface ShellHeaderProps {
   sections: readonly NavSection[];
   currentSectionId: string | null;
   currentPageId: string | null;
@@ -81,28 +66,31 @@ export function AppShell({
   };
   /** Where search already exists, offered while the search of the header is not built. */
   searchHref: string;
-  children: ReactNode;
-}) {
+}
+
+/**
+ * The header of the shell and the row of L2 pages under it, presentational: the scrolled state comes in. `copy` is for a
+ * second header on a page (the gallery card): it takes no `NAV_ID`, its ids get the suffix `id` and its landmarks the
+ * `name`, so neither repeats.
+ */
+export function ShellHeader({
+  sections,
+  currentSectionId,
+  currentPageId,
+  brand,
+  add,
+  profile,
+  searchHref,
+  scrolled,
+  copy,
+}: ShellHeaderProps & { scrolled: boolean; copy?: { id: string; name: string } }) {
   const t = useT();
   const current = sections.find((s) => s.id === currentSectionId);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 0);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
   const who = profile.name ? `${profile.name} · ${profile.role}` : profile.role;
+  const named = (label: string) => (copy ? `${label}, ${copy.name}` : label);
 
   return (
-    <div className="ws-shell" data-nav="top">
-      <a className="ws-skip" href={`#${MAIN_ID}`} onClick={focusTarget(MAIN_ID)}>
-        {t("shell.skipToContent")}
-      </a>
-      <a className="ws-skip" href={`#${NAV_ID}`} onClick={focusTarget(NAV_ID)}>
-        {t("shell.skipToNav")}
-      </a>
-
+    <>
       <header className="ws-header" data-scrolled={scrolled || undefined}>
         <a className="ws-header-brand" href={brand.href} aria-label={brand.label}>
           <span className="ws-wordmark">
@@ -111,7 +99,7 @@ export function AppShell({
           </span>
         </a>
 
-        <nav id={NAV_ID} className="ws-nav" aria-label={t("shell.mainNav")}>
+        <nav id={copy ? undefined : NAV_ID} className="ws-nav" aria-label={named(t("shell.mainNav"))}>
           <ul className="ws-nav-list">
             {sections.map((section) => (
               <li key={section.id} className="ws-nav-section">
@@ -128,7 +116,7 @@ export function AppShell({
         </nav>
 
         <div className="ws-header-actions">
-          <HeaderTools searchHref={searchHref} />
+          <HeaderTools searchHref={searchHref} idSuffix={copy ? `-${copy.id}` : ""} />
           <MenuButton
             menuLabel={add.label}
             kicker={add.kicker}
@@ -178,7 +166,7 @@ export function AppShell({
       </header>
 
       {current && current.pages.length > 1 ? (
-        <nav className="ws-subnav" aria-label={current.label}>
+        <nav className="ws-subnav" aria-label={named(current.label)}>
           <ul className="ws-nav-pages">
             {current.pages.map((page) => {
               const badge = page.badge && page.badge.count > 0 ? page.badge : null;
@@ -206,6 +194,37 @@ export function AppShell({
           </ul>
         </nav>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * The application shell (CMP-69@ds, UX-09@ds FR 4, 16–17, 23–25, GRID-00@ds FR 10): skip links, a header with the
+ * brand, the L1 sections, search, «Приховати суми», notifications, «+ Додати» and the space block (profile menu),
+ * then a row with the L2 pages of the current section when it has more than one, and the main area. The header stays
+ * at the top while the window scrolls, with a shadow once it has scrolled; the row does not stay.
+ * No side panel, bottom bar or width-driven rail.
+ */
+export function AppShell({ children, ...header }: ShellHeaderProps & { children: ReactNode }) {
+  const t = useT();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <div className="ws-shell" data-nav="top">
+      <a className="ws-skip" href={`#${MAIN_ID}`} onClick={focusTarget(MAIN_ID)}>
+        {t("shell.skipToContent")}
+      </a>
+      <a className="ws-skip" href={`#${NAV_ID}`} onClick={focusTarget(NAV_ID)}>
+        {t("shell.skipToNav")}
+      </a>
+
+      <ShellHeader {...header} scrolled={scrolled} />
 
       <main id={MAIN_ID} className="ws-main" tabIndex={-1}>
         <div className="ws-main-inner">{children}</div>

@@ -4,7 +4,7 @@ import { Icon, type IconName } from "../icons/Icon.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 
 export type ButtonVariant = "primary" | "tonal" | "secondary" | "quiet" | "danger";
-export type ButtonSize = "md" | "sm";
+export type ButtonSize = "lg" | "md" | "sm";
 
 interface ButtonBase {
   /** The action: a verb in sentence case, up to about 24 characters («Додати рахунок», «Видалити рахунок»). */
@@ -63,7 +63,7 @@ interface Availability {
 export type ButtonProps = ButtonBase & Availability & DataAttributes;
 
 /**
- * CMP-01@PoC Button: starts an action. Five variants and two sizes on the `.ws-button` styles; the visible
+ * CMP-01@PoC Button: starts an action. Five variants and three sizes on the `.ws-button` styles; the visible
  * height is 36 (or 32) px, the hit area at least 44 × 44 px. A disabled button keeps its place in the focus order
  * (`aria-disabled`, not `disabled`); a non-obvious reason is its tooltip. Text comes from the caller.
  */
@@ -100,6 +100,7 @@ export function Button({
     "ws-button",
     variant !== "secondary" && `ws-button-${variant}`,
     size === "sm" && "ws-button-sm",
+    size === "lg" && "ws-button-lg",
     icon && "ws-button-with-icon",
     iconOnly && "ws-button-icon-only",
     className,
