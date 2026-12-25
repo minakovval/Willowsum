@@ -1,7 +1,8 @@
 // Records of one delimiter (ENG-02 FR 3): quoted fields hold delimiters, doubled quotes and line breaks. A quote opens
 // a field only at its start; elsewhere it is text. A quote that opens a field and finds its closing quote on a later
 // line is stray, and only its own line is read, when a quote on a line in between opens another field (inside a written
-// field every quote is doubled) or a line in between reads as a record.
+// field every quote is doubled) or a line in between reads as a record. Where the opening line has too few cells to be a
+// record itself, a line that only starts with a date is no record: `"Trip\n04.03.2026, Kyiv"` is one description.
 // Otherwise the field is kept whole. A record that does not read as one shortly after a stray quote, or one with a
 // closing quote nothing opens, may be the end of a cut field, and the records before it its inside; so may the records
 // after a stray quote that left its own record short. Whatever stays uncertain either way has a mark. Quotes and lines
@@ -100,10 +101,14 @@ function startsField(text: string, at: number, delimiter: string): boolean {
   return before === undefined || before === delimiter || before === "\r" || before === "\n";
 }
 
-/** The cells of one line read alone; null where its quotes do not pair or it is wider than any table may be. */
-function cellsAlone(text: string, line: Line, delimiter: string): string[] | null {
+/** The cells of one line, read as if it began inside a quoted field or not; null when wider than any table may be. */
+function cellsOf(
+  text: string,
+  line: Line,
+  delimiter: string,
+  quoted: boolean,
+): { cells: string[]; quoted: boolean } | null {
   const cells: string[] = [];
-  let quoted = false;
   let from = line.start;
   for (let i = line.start; i < line.end; i++) {
     if (text[i] === '"') quoted = !quoted;
@@ -114,21 +119,50 @@ function cellsAlone(text: string, line: Line, delimiter: string): string[] | nul
     }
   }
   cells.push(text.slice(from, line.end));
-  return quoted ? null : cells.map((cell) => cell.replace(/^\s*"|"\s*$/g, ""));
+  return { cells: cells.map((cell) => cell.replace(/^\s*"|"\s*$/g, "")), quoted };
 }
 
-/** The most frequent number of cells among the lines that split; 0 when none does. */
+/** The cells of one line read alone; null where its quotes do not pair or it is wider than any table may be. */
+function cellsAlone(text: string, line: Line, delimiter: string): string[] | null {
+  const read = cellsOf(text, line, delimiter, false);
+  return read && !read.quoted ? read.cells : null;
+}
+
+/**
+ * The most frequent number of cells; 0 when no line splits. Lines of descriptions (`Kyiv, Ukraine`) may outnumber the
+ * rows, so rows with a date and a figure are asked first, then those with one of them. A row cut by a quoted field is
+ * counted too: the line that opens the field together with the next line whose quotes do not pair.
+ */
 function usualWidth(text: string, lines: readonly Line[], delimiter: string): number {
-  const seen = new Map<number, number>();
-  let best = 0;
+  const seen = [new Map<number, number>(), new Map<number, number>(), new Map<number, number>()];
+  const best = [0, 0, 0];
+  const add = (cells: readonly string[], width: number): void => {
+    if (width < 2) return;
+    let date = 0;
+    let figure = 0;
+    for (const cell of cells) {
+      if (date + figure === 2) break;
+      if (date === 0 && isDateCell(cell)) date = 1;
+      else if (figure === 0 && cellShape(cell) === "figure") figure = 1;
+    }
+    const rank = date + figure;
+    const count = (seen[rank]!.get(width) ?? 0) + 1;
+    seen[rank]!.set(width, count);
+    if (count > (seen[rank]!.get(best[rank]!) ?? 0)) best[rank] = width;
+  };
+  let opened: string[] | null = null;
   for (const line of lines) {
-    const width = cellsAlone(text, line, delimiter)?.length ?? 0;
-    if (width < 2) continue;
-    const count = (seen.get(width) ?? 0) + 1;
-    seen.set(width, count);
-    if (count > (seen.get(best) ?? 0)) best = width;
+    const read = cellsOf(text, line, delimiter, false);
+    if (!read) continue;
+    if (!read.quoted) {
+      add(read.cells, read.cells.length);
+      continue;
+    }
+    const rest = opened && cellsOf(text, line, delimiter, true);
+    if (opened && rest) add([...opened, ...rest.cells], opened.length + rest.cells.length - 1);
+    opened = read.cells;
   }
-  return best;
+  return best[2] || best[1] || best[0]!;
 }
 
 /** Dates `cellShape` calls a figure or text, since only their column tells: `20260305`, `05032026`, `Mar 5, 2026`. */
@@ -158,6 +192,11 @@ function readsAsOperation(cells: readonly string[], width: number): boolean {
  */
 function readsAsRecord(text: string, line: Line, delimiter: string, width: number): boolean {
   if (startsWithDate(text, line, delimiter)) return true;
+  return readsAsFullRecord(text, line, delimiter, width);
+}
+
+/** The second half of `readsAsRecord`: the line has the usual cells, a date at its start is not enough. */
+function readsAsFullRecord(text: string, line: Line, delimiter: string, width: number): boolean {
   const cells = cellsAlone(text, line, delimiter);
   return cells !== null && readsAsOperation(cells, width);
 }
@@ -306,9 +345,9 @@ export function splitByDelimiter(
   const closerAfter = quoteFinder(text, (_, end) => endsField(text, end, delimiter));
   const openerAfter = quoteFinder(text, (start) => startsField(text, start, delimiter));
   let width: number | null = null;
-  /** The first line that reads as a record at or after the last one asked for. */
-  let recordLine = -1;
-  let checkedTo = 0;
+  /** The line `opensShort` was last asked about, and its answer: many stray quotes may stand on one long line. */
+  let measured = -1;
+  let isShort = false;
   /** Up to this line the records may be the inside of a quoted field that was read as opened by a stray quote. */
   let doubtfulTo = -1;
   /** The last closing quote `mayCloseEarlier` was asked about: many stray quotes may meet the same one on a long line. */
@@ -329,15 +368,29 @@ export function splitByDelimiter(
     line = 1;
   }
 
-  const nextRecordLine = (after: number): number => {
-    width ??= usualWidth(text, lines, delimiter);
-    if (recordLine <= after) {
-      let i = Math.max(checkedTo, after + 1);
-      while (i < lines.length && !readsAsRecord(text, lines[i]!, delimiter, width)) i++;
-      recordLine = i;
-      checkedTo = i;
+  /** Finds the first line after a position that `reads` takes; the positions only grow, so each line is read once. */
+  const lineFinder = (reads: typeof readsAsRecord) => {
+    let found = -1;
+    return (after: number): number => {
+      width ??= usualWidth(text, lines, delimiter);
+      if (found <= after) {
+        found = after + 1;
+        while (found < lines.length && !reads(text, lines[found]!, delimiter, width)) found++;
+      }
+      return found;
+    };
+  };
+  const nextRecordLine = lineFinder(readsAsRecord);
+  const nextFullRecordLine = lineFinder(readsAsFullRecord);
+
+  /** Whether the record has too few cells when it ends with this line and the quote is text. */
+  const opensShort = (open: number, cellsBefore: number): boolean => {
+    if (measured !== line) {
+      width ??= usualWidth(text, lines, delimiter);
+      measured = line;
+      isShort = cellsBefore + rawWidth(text, open, lines[line]!.end, delimiter) < width;
     }
-    return recordLine;
+    return isShort;
   };
 
   while (at < text.length) {
@@ -357,7 +410,8 @@ export function splitByDelimiter(
         let close = closed ? open + run - 1 : closerAfter(open + run - 1);
         const last = close === Infinity ? line : lineAt(lines, close, line);
         if (last > line) {
-          if (openerAfter(lines[line]!.end) < close || nextRecordLine(line) <= last) {
+          const next = opensShort(open, row.length) ? nextFullRecordLine : nextRecordLine;
+          if (openerAfter(lines[line]!.end) < close || next(line) <= last) {
             // The field may be real all the same, with such lines in it.
             if (last > doubtfulTo && close !== asked) {
               asked = close;

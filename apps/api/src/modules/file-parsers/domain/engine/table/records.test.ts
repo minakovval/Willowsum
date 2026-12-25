@@ -33,6 +33,20 @@ describe("ENG-02@engine FR 3: quoted fields", () => {
     expect(records[2]!.line).toBe(4);
   });
 
+  it.each([
+    ["a date", `"Trip\n04.03.2026, Kyiv"`, "Trip\n04.03.2026, Kyiv"],
+    ["a time", `"Trip\n12:30, Kyiv"`, "Trip\n12:30, Kyiv"],
+    ["a date in the middle", `"Trip\n04.03.2026, Kyiv\nthanks"`, "Trip\n04.03.2026, Kyiv\nthanks"],
+  ])("ENG-02@engine AC 3: a line of a quoted description may start with %s", (_, written, payee) => {
+    const row = (day: number, cell: string) => `${DAY(day)},${cell},-5.00`;
+    const text = ["Date,Payee,Amount", row(0, "Shop"), row(1, "Cafe"), row(2, written), row(3, "Gym")];
+    const { records } = read(text.join("\n"), ",");
+    expect(records).toHaveLength(5);
+    // The mark stays: the line may be a record all the same.
+    expect(records[3]).toMatchObject({ cells: [DAY(2), payee, "-5.00"], marks: ["doubtful-quote"] });
+    expect(records[4]).toMatchObject({ cells: [DAY(3), "Gym", "-5.00"], marks: [] });
+  });
+
   it.each(["\n", "\r\n", "\r"])("ENG-02@engine FR 3: a break %j inside quotes stays in the cell", (end) => {
     const text = [`a;"x${end}y";1`, "b;z;2"].join(end);
     expect(cells(text)).toEqual([
@@ -294,6 +308,29 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
     ]);
   });
 
+  describe("most descriptions have a line with a delimiter, so the rows are not the most frequent lines", () => {
+    const rows = Array.from(
+      { length: 8 },
+      (_, i) => `"Shop ${i}\nKyiv; Ukraine\nflat; 5";${DAY(i)};-${i + 1},50`,
+    );
+    const file = (...field: string[]) => read(["Payee;Date;Amount", ...rows, ...field].join("\n"));
+
+    it("ENG-02@engine AC 3: an undamaged file has no marks", () => {
+      const reading = file();
+      expect(reading.records).toHaveLength(9);
+      expect(marked(reading)).toEqual([]);
+    });
+
+    it.each([
+      ["the opening one", ["Booking", `Hotel;${DAY(9)};-12,50`, `end";${DAY(8)};-5,00`]],
+      ["the closing one", ['"Booking', `Hotel;${DAY(9)};-12,50`, `end;${DAY(8)};-5,00`]],
+    ])("ENG-02@engine FR 3: a lost quote, %s: no row from the text is an unmarked operation", (_, field) => {
+      const { records } = file(...field);
+      expect(records.slice(9).flatMap((r) => r.cells)).toContain("-12,50");
+      expect(records.slice(9).filter((r) => r.cells.length === 3 && r.marks.length === 0)).toEqual([]);
+    });
+  });
+
   it("ENG-02@engine FR 3: an inch mark in a file with a title line leaves no mark", () => {
     const text = ["Statement", HEADER, ...operations(3), `${DAY(3)};Pipe 12";-4,50`, ...operations(3)];
     expect(marked(read(text.join("\n")))).toEqual([]);
@@ -354,6 +391,10 @@ describe("ENG-02@engine FR 3: random quotes", () => {
 });
 
 describe("ENG-01@engine FR 7: ceilings of one reading", () => {
+  it("ENG-01@engine FR 7: exactly 100 000 rows are read", () => {
+    expect(read("2026-03-01;a;1\n".repeat(100_000)).records).toHaveLength(100_000);
+  });
+
   it("ENG-01@engine FR 7: a reading over a ceiling is a refusal, not a part of the file", () => {
     const refusal = (text: string) => splitByDelimiter(text, linesOf(text) as Line[], ";", false);
     expect(refusal("2026-03-01;a;1\n".repeat(100_001))).toBe("too-many-rows");
