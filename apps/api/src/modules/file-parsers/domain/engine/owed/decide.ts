@@ -10,10 +10,10 @@ import {
   type Direction,
   type DirectionInput,
 } from "../direction/decide.ts";
-import type { Side } from "../direction/words.ts";
+import { sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import { stripInvisible } from "../text/clean.ts";
-import { LINE_PHRASES, PURCHASE_PHRASES, type LineSign } from "./words.ts";
+import { ACCENT_MATTERS, LINE_PHRASES, PURCHASE_PHRASES, type LineSign } from "./words.ts";
 
 /** Rows of one piece of the chain: a balance that breaks the whole chain spoils only its own pieces. */
 const PIECE_ROWS = 4;
@@ -24,9 +24,9 @@ export interface OwedInput extends Omit<DirectionInput, "balanceMeans"> {
   /** The type the file names: it only orders the variants. */
   readonly named?: BalanceMeaning | null;
   /** Every text of the file that is no operation: lines around the table, other records, column names. */
-  readonly lines?: readonly string[];
+  readonly lines: readonly string[];
   /** The description of each row. */
-  readonly descriptions?: readonly (string | null)[];
+  readonly descriptions: readonly (string | null)[];
 }
 
 /** Why a chosen money account does not prove money. */
@@ -72,27 +72,57 @@ export class OwedError extends DomainError {
 
 const other = (meaning: BalanceMeaning): BalanceMeaning => (meaning === "money" ? "debt" : "money");
 
+/** Longer runs of accents are cut: normalising them takes time that grows with the square of their length. */
+const LONG_ACCENTS = /(\p{M}{8})\p{M}+/gu;
+const LATIN = "aceiopxy";
+const CYRILLIC = "асеіорху";
+
 /** Words only, one space apart and around, so that a phrase matches whole words. */
 const words = (text: string): string =>
   ` ${stripInvisible(text)
-    .normalize("NFC")
+    .replace(/\u00ad(?=\p{Ll})/gu, "")
+    .replace(LONG_ACCENTS, "$1")
+    .normalize("NFKC")
     .toLowerCase()
-    .split(/[^\p{L}\p{M}]+/u)
+    // The Ukrainian apostrophe U+02BC is a letter to Unicode; the others are not.
+    .split(/[^\p{L}\p{M}]+|\u02bc/u)
     .filter(Boolean)
     .join(" ")} `;
 
-const phrases = (list: readonly string[]): RegExp =>
-  new RegExp(`(?:${list.map((phrase) => words(phrase)).join("|")})`, "u");
+/** The same without accents, and with Latin letters inside a Cyrillic word read as the Cyrillic ones they look like. */
+const plain = (spaced: string): string =>
+  spaced
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/ł/gu, "l")
+    .replace(/ø/gu, "o")
+    .replace(/ς/gu, "σ")
+    .replace(/[^ ]+/gu, (word) =>
+      /\p{Script=Cyrillic}/u.test(word)
+        ? word.replace(/[aceiopxy]/gu, (letter) => CYRILLIC[LATIN.indexOf(letter)]!)
+        : word,
+    );
+
+/** Whether a text names one of the phrases: as written, or without accents where that makes no other word. */
+function phrases(list: readonly string[]): (text: string) => boolean {
+  const any = (spaced: readonly string[]) => new RegExp(`(?:${spaced.join("|")})`, "u");
+  const exact = any(list.map(words));
+  const loose = any(
+    list.filter((phrase) => !ACCENT_MATTERS.has(phrase)).map((phrase) => plain(words(phrase))),
+  );
+  return (text) => {
+    const spaced = words(text);
+    return exact.test(spaced) || loose.test(plain(spaced));
+  };
+}
 
 const LINE_SIGNS = Object.entries(LINE_PHRASES).map(
   ([sign, list]) => [sign as LineSign, phrases(list)] as const,
 );
-const PURCHASE = phrases(PURCHASE_PHRASES);
+const isPurchase = phrases(PURCHASE_PHRASES);
 
-function lineSigns(lines: readonly string[]): LineSign[] {
-  const texts = lines.map(words);
-  return LINE_SIGNS.filter(([, pattern]) => texts.some((text) => pattern.test(text))).map(([sign]) => sign);
-}
+const lineSigns = (lines: readonly string[]): LineSign[] =>
+  LINE_SIGNS.filter(([, named]) => lines.some(named)).map(([sign]) => sign);
 
 /** Where a row would fall under the rule of the table, or else its own: the proven value, else the likelier one. */
 function likelySide(direction: Direction, index: number): Side | null {
@@ -113,29 +143,55 @@ interface Tallies {
   readonly purchase: Tally;
 }
 
+const tallies = (): Tallies => ({ expense: { rows: 0, in: 0 }, purchase: { rows: 0, in: 0 } });
+
 const count = (tally: Tally, side: Side | null): void => {
   tally.rows++;
   if (side === "in") tally.in++;
 };
 
+/** What the words of each row say, whatever the direction is read from. */
+interface Shown {
+  /** The type, or the header of the filled column, names an expense. */
+  readonly spent: readonly boolean[];
+  /** The description, the type, or the header of the filled one of two columns names a purchase. */
+  readonly bought: readonly boolean[];
+}
+
+function shownBy(input: OwedInput): Shown {
+  const pair = input.headers.length === 2;
+  const outHeader = input.headers.map((header) => pair && sideOfHeader(header) === "out");
+  const buyHeader = input.headers.map((header) => pair && isPurchase(header));
+  const filled = input.rows.map(({ cells }) => cells.findIndex((cell) => cell && !cell.value.isZero()));
+  return {
+    spent: input.rows.map(({ type }, i) => (!!type && sideOfWord(type) === "out") || !!outHeader[filled[i]!]),
+    bought: input.rows.map(
+      ({ type }, i) =>
+        !!buyHeader[filled[i]!] || [input.descriptions[i], type].some((text) => !!text && isPurchase(text)),
+    ),
+  };
+}
+
 /**
  * Which rows that the file itself shows as spending (a minus, a mark, a word or a column of expenses), or that name a
  * purchase, a money reading takes as income.
  */
-function tally(to: Tallies, direction: Direction, bought: readonly boolean[], first: number): void {
-  // Only rows the balances have checked vote: what a rule says of the others could outvote them. When none is checked,
-  // as with opening and closing balances alone, every row a table rule reads votes.
+function tally(to: Tallies, direction: Direction, shown: Shown, first: number): void {
+  // Rows the balances have checked vote, and so does every row whose amount is proven: those are the amounts applied
+  // without a question. When none is checked, as with opening and closing balances alone, every row a table rule reads
+  // votes.
   const none = direction.unlinked.length === direction.rows.length;
   const silent = new Set(none && direction.rule ? [] : direction.unlinked);
   direction.rows.forEach((row, i) => {
-    if (silent.has(i)) return;
+    if (silent.has(i) && (row.amount === null || row.rule.basis !== "proof")) return;
     if (!row.magnitude || row.magnitude.isZero()) return;
     // `side` is the file's own «spent»: a minus, a mark, a word or a column of expenses.
-    const expense = row.side === "out";
-    if (!expense && !bought[first + i]) return;
+    const expense = row.side === "out" || shown.spent[first + i]!;
+    const bought = shown.bought[first + i]!;
+    if (!expense && !bought) return;
     const side = likelySide(direction, i);
     if (expense) count(to.expense, side);
-    if (bought[first + i]) count(to.purchase, side);
+    if (bought) count(to.purchase, side);
   });
 }
 
@@ -168,20 +224,18 @@ function pieceOf(input: OwedInput, first: number, order: RowOrder | null): Direc
  * pieces, since one balance that breaks the chain would otherwise hide what every other link says.
  */
 function balanceSigns(input: OwedInput, whole: Direction): OwedSign[] {
-  const bought = input.rows.map((row, i) =>
-    [input.descriptions?.[i], row.type].some((text) => !!text && PURCHASE.test(words(text))),
-  );
-  const all: Tallies = { expense: { rows: 0, in: 0 }, purchase: { rows: 0, in: 0 } };
-  tally(all, whole, bought, 0);
+  const shown = shownBy(input);
+  const all = tallies();
+  tally(all, whole, shown, 0);
   const found = incomeSigns(all);
   if (found.length > 0 || input.rows.length <= PIECE_ROWS) return found;
   const order = rowOrder(input.dateColumns);
-  const pieces: Tallies = { expense: { rows: 0, in: 0 }, purchase: { rows: 0, in: 0 } };
+  const pieces = tallies();
   // Neighbouring pieces share a row, so that no link is left out.
   for (let first = 0; first + 1 < input.rows.length; first += PIECE_ROWS - 1) {
     const piece = decideDirection(pieceOf(input, first, order));
     // A piece in which no link holds reads nothing: its default reading must not outvote the others.
-    if (piece.unlinked.length < piece.rows.length) tally(pieces, piece, bought, first);
+    if (piece.unlinked.length < piece.rows.length) tally(pieces, piece, shown, first);
   }
   return incomeSigns(pieces);
 }
@@ -214,11 +268,12 @@ const meansRule = (
 
 const freeze = (owed: Owed): Owed => Object.freeze({ ...owed, signs: Object.freeze([...owed.signs]) });
 
-export function decideOwed(input: OwedInput): Owed {
-  if (input.descriptions && input.descriptions.length !== input.rows.length)
-    throw new OwedError("OWED_INPUT_INVALID");
+export function decideOwed(given: OwedInput): Owed {
+  // The answer reads the same figures the question showed, whatever the caller does with its list of rows.
+  const input: OwedInput = Object.freeze({ ...given, rows: Object.freeze([...given.rows]) });
+  if (input.descriptions.length !== input.rows.length) throw new OwedError("OWED_INPUT_INVALID");
   const { chosen, named = null } = input;
-  const texts = lineSigns(input.lines ?? []);
+  const texts = lineSigns([...input.lines, ...input.headers]);
   const example = exampleOf(input);
   const balances =
     input.opening !== null || input.closing !== null || input.rows.some((row) => row.balance !== null);
@@ -266,6 +321,7 @@ export function decideOwed(input: OwedInput): Owed {
 export function answerOwed(owed: Owed, value: BalanceMeaning): Owed {
   const { balanceMeans, input } = owed;
   if (!balanceMeans) throw new OwedError("OWED_NO_FIELD");
+  if (value !== "money" && value !== "debt") throw new OwedError("OWED_INPUT_INVALID");
   if (balanceMeans.basis === "proof") {
     if (balanceMeans.value !== value) throw new OwedError("OWED_PROVEN");
     return owed;

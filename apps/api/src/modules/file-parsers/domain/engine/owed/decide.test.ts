@@ -39,6 +39,8 @@ function input(rows: readonly DirectionRow[], more: Partial<OwedInput> = {}): Ow
     dateColumns: [[rows.map((_, i) => day(i))]],
     others: [],
     chosen: null,
+    lines: [],
+    descriptions: rows.map(() => null),
     ...more,
   };
 }
@@ -378,6 +380,70 @@ describe("money or debt: a money account and a sign of the opposite", () => {
     expect(decideOwed(input(rows, { chosen: "money", descriptions: names })).signs).toEqual([
       "purchase-rows-come-in",
     ]);
+  });
+
+  // A card printed above zero: purchases raise the balance, the payment of 200 lowers it.
+  const CARD_SIZES = ["54.20", "12.00", "33.10", "7.45", "200.00", "81.00", "19.99", "5.00", "6.10"];
+  const cardMoves = CARD_SIZES.map((a) => (a === "200.00" ? `-${a}` : a));
+  const typedCard = (bought: string, paid: string, last = bought) =>
+    chained(CARD_SIZES, cardMoves).map((r, i) => ({
+      ...r,
+      type: CARD_SIZES[i] === "200.00" ? paid : i === 8 ? last : bought,
+    }));
+  const ends = { opening: dec("300"), closing: dec("318.84") };
+
+  it("ENG-05@engine FR 7: types proven by the opening and closing balances alone vote too", () => {
+    const rows = typedCard("Purchase", "Repayment").map((r) => ({ ...r, balance: null }));
+    const owed = decideOwed(input(rows, { chosen: "money", ...ends }));
+    expect(owed.signs).toEqual(["purchase-rows-come-in"]);
+    opened(owed);
+  });
+
+  it("ENG-05@engine FR 7: a type that names an expense votes beside types the dictionary lacks", () => {
+    const rows = typedCard("Debit", "Credit", "Interest");
+    for (const file of [
+      input(rows, { chosen: "money" }),
+      input(
+        rows.map((r) => ({ ...r, balance: null })),
+        { chosen: "money", ...ends },
+      ),
+    ]) {
+      const owed = decideOwed(file);
+      expect(owed.signs).toEqual(["expense-rows-come-in"]);
+      opened(owed);
+    }
+  });
+
+  it.each([
+    [["Payments", "Purchases"], "purchase-rows-come-in"],
+    [["Purchases", "Payments"], "purchase-rows-come-in"],
+    [["Payments", "Charges"], "expense-rows-come-in"],
+  ])("ENG-05@engine FR 7: a card with the columns %j opens the field", (headers, sign) => {
+    const rows = chained(CARD_SIZES, cardMoves).map((r) => {
+      const paid = r.cells[0]!.value.equals("200");
+      return {
+        ...r,
+        cells: paid === (headers[0] === "Payments") ? [r.cells[0]!, null] : [null, r.cells[0]!],
+      };
+    });
+    const owed = decideOwed(input(rows, { chosen: "money", headers }));
+    expect(owed.signs).toEqual([sign]);
+    opened(owed);
+  });
+
+  it("ENG-05@engine FR 7: purchases after the last printed balance vote, since the rule signs them", () => {
+    const moved = ["10", "-20", "30", "-40", "50", "-60", "70", "11", "12", "13", "14"];
+    const rows = chained(moved, moved).map((r, i) => (i > 7 ? { ...r, balance: null } : r));
+    const descriptions = moved.map((_, i) => (i > 7 ? "Purchase" : "Transfer"));
+    const owed = decideOwed(input(rows, { chosen: "money", descriptions }));
+    expect(owed.signs).toEqual(["purchase-rows-come-in"]);
+    opened(owed);
+  });
+
+  it("ENG-05@engine FR 7: a phrase printed without its accents, or as a column name, counts", () => {
+    for (const line of ["LIMITE DE CREDITO 5000", "Zadluzenie", "Мінімальна сума платежу"])
+      expect(decideOwed(input(money(), { chosen: "money", lines: [line] })).signs, line).toHaveLength(1);
+    expect(decideOwed(input(money(), { chosen: "money", headers: ["Debt"] })).signs).toEqual(["debt-line"]);
   });
 
   it("ENG-05@engine FR 7: a few refunds named as purchases are no sign", () => {

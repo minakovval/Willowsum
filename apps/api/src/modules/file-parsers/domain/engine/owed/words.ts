@@ -1,5 +1,5 @@
 // Words that speak of a debt or a purchase (ENG-05 FR 7) as data: a language is added here, not in code. Written in
-// lower case; case, punctuation and spaces of a file do not matter, and only whole words count.
+// lower case; case, accents, punctuation and spaces of a file do not matter, and only whole words count.
 
 export type LineSign = "credit-limit" | "minimum-payment" | "debt-line";
 
@@ -16,8 +16,8 @@ export const LINE_PHRASES: Readonly<Record<LineSign, readonly string[]>> = {
     "kreditno ograničenje", "kredito limitas", "kredītlimits", "krediidilimiit",
   ],
   "minimum-payment": [
-    "мінімальний платіж", "мінімального платежу", "обов'язковий платіж", "обов’язковий платіж", "minimum payment",
-    "minimum amount due", "payment due", "paiement minimum", "minimum à payer", "mindestbetrag", "mindestzahlung",
+    "мінімальний платіж", "мінімального платежу", "мінімальна сума платежу", "обов'язковий платіж", "обов’язковий платіж", "minimum payment",
+    "minimum amount due", "min payment", "payment due", "paiement minimum", "minimum à payer", "mindestbetrag", "mindestzahlung",
     "mindestrate", "pago mínimo", "pagamento minimo", "pagamento mínimo", "minimumbedrag", "minimale betaling",
     "minimalna spłata", "kwota minimalna", "minimální splátka", "minimálna splátka", "lägsta belopp",
     "minimibelopp", "minste beløp", "minimumsbeløb", "vähimmäismaksu", "minimum fizetendő", "plată minimă",
@@ -25,9 +25,9 @@ export const LINE_PHRASES: Readonly<Record<LineSign, readonly string[]>> = {
     "minimali įmoka", "minimālais maksājums", "minimaalne makse",
   ],
   "debt-line": [
-    "борг", "боргу", "заборгованість", "заборгованості", "debt", "amount owed", "balance owed", "balance owing",
+    "борг", "боргу", "заборгованість", "заборгованості", "заборгованістю", "debt", "amount owed", "balance owed", "balance owing",
     "outstanding balance", "dette", "montant dû", "solde dû", "encours", "schulden", "schuldsaldo", "schuld",
-    "deuda", "saldo deudor", "debito residuo", "saldo a debito", "dívida", "saldo devedor", "zadłużenie", "dluh",
+    "deuda", "saldo deudor", "debito residuo", "saldo a debito", "dívida", "saldo devedor", "zadłużenie", "dług", "dluh",
     "dlužná částka", "dlh", "dlžná suma", "skuld", "gjeld", "gæld", "velka", "tartozás", "datorie", "χρέος",
     "οφειλή", "дълг", "задължение", "dug", "dugovanje", "dolg", "skola", "įsiskolinimas", "parāds", "võlg",
     "võlgnevus",
@@ -36,9 +36,12 @@ export const LINE_PHRASES: Readonly<Record<LineSign, readonly string[]>> = {
 
 // prettier-ignore
 export const PURCHASE_PHRASES: readonly string[] = [
-  "покупка", "покупки", "купівля", "придбання", "purchase", "pos", "point of sale", "card payment", "achat",
-  "paiement carte", "paiement par carte", "kauf", "einkauf", "kartenzahlung", "compra", "pago con tarjeta",
-  "acquisto", "pagamento pos", "aankoop", "betaalautomaat", "zakup", "płatność kartą", "nákup", "platba kartou",
+  "покупка", "покупки", "купівля", "купівлі", "придбання", "purchase", "purchases", "pos", "point of sale", "card payment", "achat", "achats",
+  "paiement carte", "paiement par carte", "kauf", "einkauf", "einkäufe", "kartenzahlung", "compra", "compras", "pago con tarjeta",
+  "acquisto", "acquisti", "pagamento pos", "aankoop", "betaalautomaat", "zakup", "zakupy", "płatność kartą", "nákup", "platba kartou",
   "köp", "kortköp", "køb", "kjøp", "varekjøp", "ostos", "korttiosto", "vásárlás", "cumpărare", "αγορά", "ost",
   "kupnja", "kupovina", "nakup", "pirkimas", "pirkums",
 ];
+
+/** Phrases that say something else without their accents: «solde du mois» is no debt. */
+export const ACCENT_MATTERS: ReadonlySet<string> = new Set(["montant dû", "solde dû"]);

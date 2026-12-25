@@ -1,5 +1,6 @@
 // Random accounts with a known truth (ENG-05 FR 7): money or debt is never proven other than the true one, and no row
-// gets a proven direction other than the true one, except where the file cannot tell (`Hidden` below says when).
+// gets a proven direction other than the true one, except where the file cannot tell (`Hidden` below says when). Even there, most rows the file shows as spending or as
+// purchases are never applied as income without a question.
 // PROPERTY_RUNS × 20 tables, from seed PROPERTY_FROM.
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
@@ -28,8 +29,8 @@ function random(seed: number) {
   };
 }
 
-/** `natural`: an expense has a minus; `inverted`: it is printed above zero; `unsigned`: no sign at all. */
-const FORMS = ["natural", "inverted", "unsigned", "columns", "marks"] as const;
+/** `natural`: an expense has a minus; `inverted`: it is printed above zero; `unsigned`: no sign at all; `types`: a column of types says it. */
+const FORMS = ["natural", "inverted", "unsigned", "columns", "marks", "types"] as const;
 
 function table(seed: number) {
   const r = random(seed);
@@ -86,6 +87,11 @@ function table(seed: number) {
     sign: v.isNegative() ? "minus" : null,
     word,
   });
+  const typeNames = r.pick([
+    ["Purchase", "Repayment"],
+    ["Debit", "Returned"],
+    ["Kind 1", "Kind 2"],
+  ]);
   const purchaseShare = r.pick([0, 0, 1, 2]);
   let rows: (DirectionRow & { description: string; linked: boolean; marked: boolean; spending: boolean })[] =
     operations.map(({ out, size, still, reversal }, i) => {
@@ -101,7 +107,7 @@ function table(seed: number) {
       const bought = out && !reversal && purchaseShare > 0 && (purchaseShare === 2 || r.chance(2));
       return {
         cells,
-        type: still ? "Neutral" : null,
+        type: still ? "Neutral" : form === "types" ? (out ? typeNames[0]! : typeNames[1]!) : null,
         // No link looks at the oldest row.
         linked: i > 0,
         balance: balances[i]!,
@@ -110,6 +116,7 @@ function table(seed: number) {
         marked:
           cells.some((c) => c?.value.isNegative()) ||
           (form === "marks" && out) ||
+          (form === "types" && out && !still && typeNames[0] === "Debit") ||
           (form === "columns" && columnNames[0] === "Debit" && !!cells[0]),
         // Raises what is owed.
         spending: out && !reversal && !still,
@@ -159,7 +166,11 @@ function table(seed: number) {
       links >= 6 &&
       new Set(truth.map((t) => t.abs().toFixed())).size >= 3 &&
       (most((row) => row.marked) || most((row) => row.description !== "Transfer 4471")));
-  return { input, truth, truthMeans, shows };
+  const says = rows.map((row) => ({
+    marked: row.marked,
+    bought: row.description !== "Transfer 4471" || row.type === "Purchase",
+  }));
+  return { input, truth, truthMeans, shows, says };
 }
 
 /** What the person, knowing the account, says of the figure the card shows. */
@@ -180,7 +191,7 @@ describe("property: money or debt is never proven wrong where the file tells", (
         if (!row.amount.equals(truth[i]!)) wrong.push(`${at} row ${i}: proven ${row.amount.toFixed()}`);
       });
     for (let seed = FROM; seed < FROM + RUNS * 20 && wrong.length === 0; seed++) {
-      const { input, truth, truthMeans, shows } = table(seed);
+      const { input, truth, truthMeans, shows, says } = table(seed);
       const owed = decideOwed(input);
       const at = `seed ${seed}`;
       if (owed.signs.length > 0) seen.signs++;
@@ -193,7 +204,17 @@ describe("property: money or debt is never proven wrong where the file tells", (
         seen.proven++;
         if (owed.balanceMeans.value === truthMeans) check(owed, truth, at);
         else if (shows) wrong.push(`${at}: proven ${owed.balanceMeans.value}`);
-        else seen.hidden++;
+        else {
+          seen.hidden++;
+          // Hidden from the file, not from these rules: no majority of spending or purchases may be applied as income.
+          for (const sign of ["marked", "bought"] as const) {
+            const applied = owed.direction.rows.filter(
+              (row, i) => says[i]![sign] && row.amount?.isZero() === false,
+            );
+            if (applied.filter((row) => row.amount!.isPositive()).length * 2 > applied.length)
+              wrong.push(`${at}: most ${sign} rows come in unasked`);
+          }
+        }
       } else {
         seen.none++;
         check(owed, truth, at);
