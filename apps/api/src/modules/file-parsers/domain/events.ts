@@ -18,11 +18,10 @@ import {
   headerCurrency,
   headerUnknownCurrency,
   ibanCountry,
-  purchaseCurrencies,
   recognizeCurrency,
   type CurrencyHints,
 } from "./currency.ts";
-import { sumCurrencies } from "./debited.ts";
+import { purchaseCurrencies, sumCurrencies } from "./debited.ts";
 import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
@@ -217,6 +216,8 @@ export interface StatementEvent {
    * («$45.00»; empty for «BGN»), narrowed by the import's reading to the ones the columns' names allow.
    */
   readonly currencyOneOf?: readonly string[];
+  /** Set by the import's reading only: the currencies the columns' names alone allow, whatever the purchase is in. */
+  readonly currencyHeaded?: readonly string[];
   /**
    * The row prints no card amount and the account's currency is not known: its amount and currency are the
    * operation's. Such a row never tells the account's currency.
@@ -776,9 +777,8 @@ export function readEvents(
       : hints;
     // The original currency: its column, else the mark printed with the original amount («1 000,00 UAH»).
     const originalMark = amountMark(at(r, "original-amount"));
-    const originalCurrency =
-      recognizeCurrency(at(r, "original-currency"), rowHints) ??
-      (originalMark ? recognizeCurrency(originalMark, rowHints) : null);
+    const inOriginal = recognizeCurrency(at(r, "original-currency"), rowHints);
+    const originalCurrency = inOriginal ?? (originalMark ? recognizeCurrency(originalMark, rowHints) : null);
     const originalCode = originalCurrency?.status === "code" ? originalCurrency.code : null;
     let currency: string | null = null;
     /** The currencies a purchase of the amount's size can be in, where the row names none for the amount itself. */
@@ -867,7 +867,10 @@ export function readEvents(
       // A purchase of the same size is the amount itself (`debitedIn` of import-sessions): the account's currency is
       // not lent over another one of the purchase. The file's own word stands: a header that names the amount's
       // currency by a code or a sign («Amount (₴)») is not outweighed by a purchase in none of its currencies.
-      const purchase = purchaseCurrencies(originalCurrency);
+      const purchase = purchaseCurrencies(
+        (inOriginal ? at(r, "original-currency") : (originalMark ?? "")).trim(),
+        originalCurrency,
+      );
       const possible = namedByHeader ? purchase?.filter((c) => namedByHeader.includes(c)) : purchase;
       if (
         !options.history &&
@@ -900,9 +903,11 @@ export function readEvents(
           !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
         (named?.length ?? 0) > 1);
     const bought = currencyAbsent ? null : boughtIn;
-    const onlyNamed = named?.length === 1 ? named[0]! : originalCode !== null ? (bought?.[0] ?? null) : null;
+    // A sign read as one code («£») that other currencies print too stays a choice of them.
+    const boughtCode = originalCode !== null && bought?.length === 1 ? bought[0]! : null;
+    const onlyNamed = named?.length === 1 ? named[0]! : boughtCode;
     const currencyNamed = currency === null ? onlyNamed : null;
-    const currencyOneOf = currency === null && originalCode === null ? bought : null;
+    const currencyOneOf = currency === null && boughtCode === null ? bought : null;
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
 

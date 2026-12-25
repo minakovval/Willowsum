@@ -127,6 +127,41 @@ describe("IMP-08@main-flows FR 8: a row beside a purchase of the same size is th
     expect(row("-45.00;-45.00;грн").currency).toBe("UAH");
   });
 
+  it("IMP-08@main-flows FR 8: a sign is lent to every currency that prints it, as in a header", () => {
+    const signed = (sign: string) => `Date;Description;Amount (${sign});Original amount;Original currency`;
+    for (const [sign, code] of [
+      ["$", "COP"],
+      ["$", "ARS"],
+      ["$", "BRL"],
+      ["£", "EGP"],
+      ["£", "GBP"],
+    ] as const) {
+      expect(row(`-45.00;${sign}45.00;`, HEADER, single(code)).currency).toBe(code);
+      expect(row(`-45.00;${sign}45.00;`, signed(sign), single(code)).currency).toBe(code);
+    }
+    const pound = row("-45.00;£45.00;");
+    expect(pound.currency).toBeNull();
+    expect(pound.currencyNamed).toBeUndefined();
+    expect(pound.currencyOneOf).toEqual(expect.arrayContaining(["GBP", "EGP"]));
+    expect(pound.currencyOneOf).not.toContain("UAH");
+  });
+
+  it("IMP-08@main-flows FR 8: a currency's name and a word for «none» in a column of codes refuse no correct row", () => {
+    const beside = (mark: string, code: string) =>
+      events(
+        [
+          HEADER,
+          `2026-11-13;x;-45.00;-45.00;${mark}`,
+          ...[14, 15, 16, 17, 18].map((d) => `2026-11-${d};y;-9.00;-2.00;PLN`),
+        ],
+        single(code),
+      )[0]!.currency;
+    for (const mark of ["гривня", "Hryvnia", "0", "n.a.", "немає"]) expect(beside(mark, "UAH")).toBe("UAH");
+    expect(beside("R$", "BRL")).toBe("BRL");
+    expect(beside("US$", "USD")).toBe("USD");
+    for (const mark of ["R$", "BGN", "933", "US Dollar"]) expect(beside(mark, "UAH")).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 8: a currency the balance's header names stands with no card amount in the table", () => {
     const balance = "Date;Description;Amount;Original amount;Original currency;Balance (UAH)";
     const e = row("-45.00;-45.00;USD;955.00", balance);

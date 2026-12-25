@@ -1311,6 +1311,15 @@ describe("IMP-08@main-flows FR 8: a file with several accounts and no currency c
     { name: "a sign", header: "Amount", cells: "$45.00;", code: "UAH", asked: true },
     { name: "an unknown code", header: "Amount", cells: "-45.00;BGN", code: "UAH", asked: true },
     { name: "the account's own sign", header: "Amount", cells: "$45.00;", code: "USD", asked: false },
+    {
+      name: "a sign the account's currency prints too",
+      header: "Amount",
+      cells: "$45.00;",
+      code: "COP",
+      asked: false,
+    },
+    { name: "the pound of Egypt", header: "Amount", cells: "£45.00;", code: "EGP", asked: false },
+    { name: "a pound beside the hryvnia", header: "Amount", cells: "£45.00;", code: "UAH", asked: true },
     { name: "a header's sign", header: "Amount (₴)", cells: "-45.00;USD", code: "UAH", asked: false },
   ])(
     "IMP-08@main-flows FR 8: a purchase of the same size, $name: asked $asked — bound, created and existing",
@@ -1382,6 +1391,49 @@ describe("IMP-08@main-flows FR 8: a file with several accounts and no currency c
     const second = await apply(space, later.batchId);
     expect(second.statusCode, second.body).toBe(200);
     expect(second.json().result.counts).toMatchObject({ failed: 1, revert: 1 });
+  });
+
+  it("IMP-01@poc FR 16, IMP-08@main-flows FR 8: a «Невдала» sum the header names in dollars never reverses a payment in the account's hryvnias", async () => {
+    const before = uploadFrom;
+    uploadFrom = "127.0.8.59";
+    onTestFinished(() => {
+      uploadFrom = before;
+    });
+    const space = await newSpace();
+    space.eur = await held(space, "Моно", "UAH");
+    const pending = await parsedBatch(space, [
+      {
+        name: "a.csv",
+        bytes: text([
+          "Date;Description;Amount;Status",
+          "13.03.2026;Кава;-45.00;В обробці",
+          "14.03.2026;Хліб;-30.00;Виконано",
+        ]),
+      },
+    ]);
+    await decide(space, pending.batchId, [flag(pending.fileIds[0]!)]);
+    const first = await apply(space, pending.batchId);
+    expect(first.statusCode, first.body).toBe(200);
+
+    const later = await parsedBatch(space, [
+      {
+        name: "b.csv",
+        bytes: text([
+          "Date;Description;Amount ($);Status",
+          "13.03.2026;Кава;-45.00;Невдала",
+          "15.03.2026;Чай;-9.00;Виконано",
+        ]),
+      },
+    ]);
+    const said = await decide(space, later.batchId, [
+      { kind: "row-fields", fileId: later.fileIds[0]!, row: 3, fields: { currency: "UAH" } },
+      flag(later.fileIds[0]!),
+    ]);
+    expect(said.statusCode, said.body).toBe(200);
+    const second = await apply(space, later.batchId);
+    expect(second.statusCode, second.body).toBe(200);
+    expect(second.json().result.counts).toMatchObject({ failed: 1, revert: 0 });
+    expect(await currenciesWritten(space.householdId)).toContain("Моно UAH -45");
   });
 });
 

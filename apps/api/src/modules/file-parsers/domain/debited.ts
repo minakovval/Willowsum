@@ -3,7 +3,12 @@
  * currency of the account. The header words of a purchase and of the account's side, and the test that tells a converted
  * column from the paid one. Pure; `analysis.ts` passes in its own readings of the cells.
  */
-import { headerCurrency, headerUnknownCurrency, recognizeCurrency } from "./currency.ts";
+import {
+  headerCurrency,
+  headerUnknownCurrency,
+  recognizeCurrency,
+  type CurrencyRecognition,
+} from "./currency.ts";
 import { normalizeHeaderCell } from "./format.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 
@@ -193,6 +198,26 @@ export function headerCurrencies(header: string, alsoPrinted = false): readonly 
   if (fee !== null) return [fee];
   const unknown = headerUnknownCurrency(plain);
   return unknown !== null ? [unknown] : sumCurrencies(header, alsoPrinted);
+}
+
+/** Marks of «no currency» in a purchase's column: a short number, or letters that are no currency's name. */
+const NO_CURRENCY = /^(?:\d{1,2}|n\/?a|n\.\s?a\.?|none|null|nil|немає|нет)$/iu;
+
+/**
+ * The currencies a purchase can be in, by its mark (`text`) and how it was read: its code; those its sign is printed for,
+ * as a header's sign is taken (`sumCurrencies`: «$» of pesos, «£» of Egypt); a currency's name («гривня»); none the
+ * engine holds for an unknown one («BGN»); null — the cell names no currency at all (empty, «—», «N/A»).
+ */
+export function purchaseCurrencies(text: string, read: CurrencyRecognition | null): readonly string[] | null {
+  if (read === null) return null;
+  if (read.status === "code" && read.via !== "symbol") return [read.code];
+  const printed = sumCurrencies(text) ?? [];
+  if (read.status === "code") return printed.includes(read.code) ? printed : [read.code];
+  if (read.status === "ambiguous") return [...new Set([...read.candidates, ...printed])];
+  if (printed.length > 0) return printed;
+  const named = recognizeCurrency(text, { legacy: true });
+  if (named?.status === "code" && (named.via === "name" || named.via === "renamed")) return [named.code];
+  return /[\p{L}\p{Sc}\p{N}]/u.test(read.mark) && !NO_CURRENCY.test(read.mark) ? [] : null;
 }
 
 export interface ConvertedColumn {
