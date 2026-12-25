@@ -584,8 +584,10 @@ export function readEvents(
   const headerCells = headerRow === null ? [] : (rows[headerRow] ?? []);
   const tradeJournal = isTradeJournal(headerCells);
   const account = options.account;
-  // The caller's account currency is checked like a file's: a code the kernel does not hold is no currency.
+  // The caller's account currency is checked like a file's: a code the kernel does not hold is no currency. In a file
+  // with several accounts it is one of them only: the review lends it to that one's rows.
   const accountCode =
+    accounts.size === 0 &&
     account &&
     !account.multiCurrency &&
     account.currencies.length === 1 &&

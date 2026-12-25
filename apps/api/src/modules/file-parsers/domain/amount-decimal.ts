@@ -35,6 +35,8 @@ export function settleAmountDecimal(
   accountKind: Parameters<typeof readCardDebt>[2],
   /** The rows left out of the table (the statement's figures). */
   labelled: ReadonlySet<number>,
+  /** The account key of each row in a file with several: the rows are lent currencies as the final reading does. */
+  accounts: ReadonlyMap<number, string>,
 ): StatementAnalysis {
   const numbers = analysis.numbers;
   // A file that is already asked about stays as it is.
@@ -65,7 +67,8 @@ export function settleAmountDecimal(
   const judge = (reading: StatementAnalysis) => {
     // `labelled` holds every figure line above a second table's header: they stay figures here too.
     const { figures, exclude } = readFigures(rows, headerRow, firstRow, reading, labelled);
-    const read = readEvents(rows, headerRow, firstRow, reading, options, new Set([...labelled, ...exclude]));
+    const left = new Set([...labelled, ...exclude]);
+    const read = readEvents(rows, headerRow, firstRow, reading, options, left, accounts);
     const card = readCardDebt(read, figures, accountKind);
     const fees = readFeeBasis(card.events, card.figures, reading);
     const events = withFeeBasis(card.events, fees);

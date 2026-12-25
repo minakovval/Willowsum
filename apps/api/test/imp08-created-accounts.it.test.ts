@@ -1190,6 +1190,47 @@ describe("IMP-08@main-flows FR 8: a file with several accounts and no currency c
       else expect(await written(space.householdId)).toEqual([]);
     },
   );
+
+  /** The same lines uploaded for the space's EUR account «Моно». */
+  async function boundTo(space: Space, lines: readonly string[] = BARE) {
+    space.eur = await held(space, "Моно", "EUR");
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], true);
+    return { batchId, file: fileIds[0]!, mono: space.eur };
+  }
+
+  it("IMP-08@main-flows FR 8: the account a file is uploaded for lends nothing to another account in several currencies", async () => {
+    const space = await newSpace();
+    const { batchId, file, mono } = await boundTo(space);
+    const cash = await held(space, "Готівка", "USD", "EUR");
+    await decide(space, batchId, [existing(file, "a0", mono), existing(file, "a1", cash)]);
+    expect(await refusedBy(space, batchId, file)).toEqual([3, 5]);
+    expect((await apply(space, batchId)).statusCode).toBe(422);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it.each(["existing", "create"] as const)(
+    "IMP-08@main-flows FR 8: %s — another account of a file uploaded for a EUR one is written in its own PLN",
+    async (how) => {
+      const space = await newSpace();
+      const { batchId, file, mono } = await boundTo(space);
+      const res = await decide(space, batchId, [
+        existing(file, "a0", mono),
+        how === "existing"
+          ? existing(file, "a1", await held(space, "Готівка", "PLN"))
+          : create(file, "a1", { name: "Готівка", currency: "PLN" }),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual([]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(200);
+      expect(await currenciesWritten(space.householdId)).toEqual([
+        "Готівка PLN -120.5",
+        "Готівка PLN -30",
+        "Моно EUR -45",
+        "Моно EUR -80",
+      ]);
+    },
+  );
 });
 
 describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {

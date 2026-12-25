@@ -105,6 +105,12 @@ function withoutZeroTail(value: string, units: number): string | null {
   return /^0*$/.test(value.slice(end)) ? value.slice(0, units === 0 ? dot : end) : null;
 }
 
+/**
+ * `shortUnits` of a row; one with no currency yet (the review lends its account's later) may be in a currency of two
+ * decimals: the balances alone never take the question off «13,300» (IMP-05 FR 7).
+ */
+const tailUnits = (currency: string | null): number | null => (currency === null ? 2 : shortUnits(currency));
+
 /** Decimals of a known currency that prints fractions, but fewer than three; else null (#2318 changes nothing). */
 function shortUnits(currency: string | null): number | null {
   if (currency === null || !isCurrencyCode(currency)) return null;
@@ -150,7 +156,7 @@ function zeroTails(
   const provenByOperation = new Set<string>();
   for (const e of statement.events) {
     const marks = e.amountFromOperation ? provenByOperation : proven;
-    const units = shortUnits(e.currency);
+    const units = tailUnits(e.currency);
     for (const cell of amountCells(rows, analysis, e, sources)) {
       const n = numberCell(cell);
       if (!n || isZeroCell(n)) continue;
@@ -161,12 +167,15 @@ function zeroTails(
       if (units === null || !isAmbiguousInteger(n)) continue;
       const fraction = readNumber(n, markOf(n))?.value;
       const thousand =
-        fraction !== undefined && withoutZeroTail(fraction, units) === null && chosen !== markOf(n);
+        e.currency !== null &&
+        fraction !== undefined &&
+        withoutZeroTail(fraction, units) === null &&
+        chosen !== markOf(n);
       if (thousand || settles(e.row)) marks.add(`${e.currency} ${markOf(n)}`);
     }
   }
   return (n, currency, fromOperation = false) => {
-    const units = shortUnits(currency);
+    const units = tailUnits(currency);
     if (units === null || !isAmbiguousInteger(n) || isZeroCell(n)) return null;
     const mark = `${currency} ${markOf(n)}`;
     // #2446: the card's column proves a row read from the operation's amount only where both are written alike.
@@ -175,7 +184,9 @@ function zeroTails(
     const readings = (["," as const, "." as const] as const).map((decimal) => {
       const value = readNumber(n, decimal)?.value;
       if (value === undefined) return null;
-      return { decimal, value: decimal === markOf(n) ? withoutZeroTail(value, units) : value };
+      const tail = decimal === markOf(n) ? withoutZeroTail(value, units) : value;
+      // Without a currency the reading stays as printed: which decimals it has is not known yet.
+      return { decimal, value: tail !== null && currency === null ? value : tail };
     });
     return readings.every((r): r is AmountReading => r !== null && r.value !== null) ? readings : null;
   };
@@ -241,7 +252,7 @@ export function unprovenChainRows(
         return leg;
       });
       // Only where `zeroTails` takes the chain's word: a currency that prints fewer than three decimals.
-      if (changed && shortUnits(e.currency) !== null) flipped.push(e);
+      if (changed && tailUnits(e.currency) !== null) flipped.push(e);
       const otherBalance = e.balance === null ? null : other(e.balance, balance);
       const otherFee = e.fee ? other(e.fee.amount, fee) : null;
       return {

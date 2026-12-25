@@ -32,10 +32,16 @@ export const BECAUSE = [
   "no-column",
   "no-proof",
   "person-answer",
+  "one-reading",
+  "same-both-ways",
+  "currency-without-fraction",
+  "other-column",
+  "excel-number",
+  "conflicting-notation",
 ] as const;
 export type Because = (typeof BECAUSE)[number];
 
-/** What a rule can be about: the role of a column, or a field of an operation. */
+/** What a rule can be about: the role of a column, a field of an operation, or how a column writes numbers. */
 export const RULE_FIELDS = [
   "role",
   "date",
@@ -45,6 +51,7 @@ export const RULE_FIELDS = [
   "account",
   "state",
   "description",
+  "number",
 ] as const;
 export type RuleField = (typeof RULE_FIELDS)[number];
 
