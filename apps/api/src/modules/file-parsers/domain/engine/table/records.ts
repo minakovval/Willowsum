@@ -282,7 +282,8 @@ function quotesAfter(text: string, line: Line, close: number, delimiter: string)
 
 /** Whether the quote may close a field opened on an earlier line: it closes none of its own, and the rest reads on. */
 function mayCloseEarlier(text: string, line: Line, close: number, delimiter: string): boolean {
-  for (let i = text.indexOf('"', line.start); i < close; i = text.indexOf('"', i)) {
+  // The closing quote may be the end of a run (`""Rose"""`) and the last quote of the text: then there is no next one.
+  for (let i = text.indexOf('"', line.start); i >= 0 && i < close; i = text.indexOf('"', i)) {
     const run = quoteRun(text, i);
     if (run % 2 === 1 && i + run <= close && startsField(text, i, delimiter)) return false;
     i += run;
