@@ -40,7 +40,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { isolatedInspector } from "../src/modules/file-storage/adapters/index.ts";
 import { FileRejectedError } from "../src/modules/file-storage/index.ts";
-import { fileRows } from "../src/modules/import-sessions/application/apply.ts";
+import { fileRows, lentCurrency } from "../src/modules/import-sessions/application/apply.ts";
 import { readsAsStatement } from "../src/modules/import-sessions/application/parse.ts";
 import type { FilePlan } from "../src/modules/import-sessions/application/review.ts";
 import { prettyJson } from "./lib/corpus/json.ts";
@@ -315,7 +315,27 @@ async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> 
         today,
       },
     );
-    const events = parsed.events.events;
+    // The parse lends a row of a file that lists accounts no currency: the review lends the account's after the account
+    // decision (account-currency-service.ts), so the measure does the same for a file of one currency.
+    const listed = parsed.checks.accounts;
+    const events = parsed.events.events.map((e) => {
+      const lend =
+        listed !== undefined &&
+        listed.source !== "wide" &&
+        !truth.multiCurrency &&
+        e.currency === null &&
+        e.flags.includes("currency-missing") &&
+        !e.flags.includes("currency-ambiguous") &&
+        !e.flags.includes("currency-unknown");
+      const code = lend ? lentCurrency(e, truth.accountCurrency) : null;
+      if (code === null) return e;
+      return {
+        ...e,
+        currency: code,
+        legs: e.legs.map((l) => ({ ...l, currency: l.currency ?? code })),
+        flags: e.flags.filter((f) => f !== "currency-missing"),
+      };
+    });
     // What the engine says about the file, for the report: flags and the questions that stop the import.
     const questions = new Set<string>();
     for (const c of parsed.checks.clarifications) questions.add(`уточнення:${c.kind}`);
