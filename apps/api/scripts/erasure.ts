@@ -9,8 +9,9 @@
 import { readFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import pg from "pg";
-import { createDataErasure } from "../src/modules/data-erasure/index.ts";
+import { createDataErasure, ErasureError } from "../src/modules/data-erasure/index.ts";
 import { erasureLog } from "../src/platform/adapters/erasure-log/index.ts";
+import { ProviderError } from "../src/platform/adapters/errors.ts";
 import {
   directoryObjectStorage,
   memoryObjectStorage,
@@ -92,10 +93,22 @@ if (fromStdin && !email) {
   process.exit(2);
 }
 
+/**
+ * What went wrong, for a terminal and the journal. The errors of the providers and of this module name no data; any
+ * other message (a database's may quote a value) is left out: the class and the error code only.
+ */
+function failure(error: unknown): string {
+  if (error instanceof ProviderError || error instanceof ErasureError)
+    return `${error.name}: ${error.message}`;
+  if (!(error instanceof Error)) return "Erasure failed";
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? `${error.name} (${code})` : error.name;
+}
+
 const admin = new pg.Client({ connectionString: adminUrl });
-await admin.connect();
 let exitCode = 0;
 try {
+  await admin.connect();
   const result = await withErasureDatabases(
     { admin, connectionAs: (user, password) => ({ ...connection, user, password }), context },
     async (erasureDatabases) => {
@@ -115,7 +128,9 @@ try {
   // Ids, times and states only: never the address.
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {
-  console.error(error instanceof Error ? `${error.name}: ${error.message}` : "Erasure failed");
+  console.error(failure(error));
+  if (command.kind === "reapply")
+    console.error("reapply NOT completed: treat no erasure as applied again; fix the cause and run it again");
   exitCode = 1;
 } finally {
   await databases.end();

@@ -50,6 +50,10 @@ COPY apps/api/scripts/ops-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/ops-alert.ts apps/api/scripts/lib/
 # The weekly scan of the logs for personal data (CICD-07@cloud FR 7): /opt/willowsum/log-scan runs `docker compose run logscan`.
 COPY apps/api/scripts/log-scan.ts apps/api/scripts/
+# The owner's erasure script (NFR-16@cloud FR 9; ADR-0013): after a restore, `docker compose run erasure reapply`, by
+# hand only (docs/ops/restore-runbook.md).
+COPY apps/api/scripts/erasure.ts apps/api/scripts/
+COPY apps/api/scripts/lib/erasure-cli.ts apps/api/scripts/lib/
 # The static files of the web app; the server copies them out and serves them, the application never reads them.
 COPY --from=site / /app/site/
 WORKDIR /app/apps/api

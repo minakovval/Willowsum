@@ -2,6 +2,7 @@
 // owner) reaches only the one-off `release` service; the API slots, the worker and the scheduler run with api.env only,
 // so the running application never holds the owner's credentials (least privilege, ARC-03). One exception (#2190,
 // ADR-0013): the worker alone reads worker.env, whose WS_ERASURE_ADMIN_URL lets the erasure roles log in for one run.
+// Since #2266 the one-off `erasure` service reads migrate.env too: only the owner's hand starts it, after a restore.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,8 +19,10 @@ const block = (name) => {
   return end < 0 ? rest : rest.slice(0, end);
 };
 
-test('CICD-05@cloud FR 2: the migration role\'s connection is in the release service only, never in the running application', () => {
-  assert.equal([...compose.matchAll(/migrate\.env/g)].length, 1, 'migrate.env is named once, by the release service');
+test('CICD-05@cloud FR 2: the migration role\'s connection is in the one-off release and erasure services only, never in the running application', () => {
+  assert.equal([...compose.matchAll(/migrate\.env/g)].length, 2, 'migrate.env is named twice: by release and by erasure');
+  assert.match(block('erasure'), /- path: \.\/migrate\.env\n\s+required: true/);
+  for (const name of ['release', 'erasure']) assert.match(block(name), /profiles: \["release"\]\n\s+restart: "no"/, `${name} is one-off`);
   assert.match(block('release'), /- path: \.\/migrate\.env\n\s+required: true/);
   assert.doesNotMatch(block('release'), /api\.env/, 'the release steps do not get the application configuration');
   for (const role of ['api-a', 'api-b', 'scheduler'])
