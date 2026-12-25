@@ -30,3 +30,19 @@ export { findSheetTables, findTables, layoutOf } from "./table/find.ts";
 export type { FoundTable, SheetTables, TableDoubt, TableRoles } from "./table/find.ts";
 export type { SplitRecord } from "./table/records.ts";
 export { NO_VALUE_MARKS } from "./table/values.ts";
+export { checkBalanceChain, CHECK_KINDS, compareFigures, isPassed } from "./facts/checks.ts";
+export type {
+  Check,
+  CheckKind,
+  CheckState,
+  FigureComparison,
+  Reference,
+  Unavailable,
+} from "./facts/checks.ts";
+export { COLUMN_ROLES, columnFacts } from "./facts/columns.ts";
+export type { ColumnFacts, ColumnRole } from "./facts/columns.ts";
+export { ENGINE_VERSION, fileFacts, type FileFacts } from "./facts/file.ts";
+export { OPERATION_FIELDS, operationFactsBuilder, ruleAt } from "./facts/operations.ts";
+export type { OperationFacts, OperationFactsBuilder, OperationField } from "./facts/operations.ts";
+export { BECAUSE, FactsError, makeRule } from "./facts/rule.ts";
+export type { Basis, Because, Rejected, Rule, RuleInput } from "./facts/rule.ts";
