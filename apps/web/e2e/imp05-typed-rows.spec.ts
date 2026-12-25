@@ -5,7 +5,7 @@ import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
  * IMP-05@main-flows FR 7 in a real browser: a person types the amount of a row without one on «Перевірка», applies and
- * finds it in «Транзакції»; a typed description is opened again and returned to the read one. The real API, worker and PostgreSQL;
+ * finds it in «Транзакції»; a typed description is returned to the read one. The real API, worker and PostgreSQL;
  * invented data only.
  */
 const ACCOUNT = "Синтетичний поточний рахунок";
@@ -71,7 +71,12 @@ test("IMP-05@main-flows FR 7: an amount typed for a row without one is applied a
     await counterparty.fill("");
     await dialog.getByRole("button", { name: "Зберегти" }).click();
     await expect(dialog).toBeHidden({ timeout: 25_000 });
-    await expect(page.getByRole("table", { name: /^Рядки з помилкою/ })).toHaveCount(0, { timeout: 25_000 });
+    await expect(page.getByRole("heading", { name: "Ви вписали вручну: 1" })).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(page.getByRole("table", { name: /^Рядки з помилкою/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Змінити, рядок / })).toBeFocused();
+    await expect(page.getByText("2 рядки прочитано без сумнівів, 1 вписано вами.")).toBeVisible();
     await shot(world, "4-typed");
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(world, "5-narrow");
@@ -105,13 +110,12 @@ test("IMP-05@main-flows FR 7: a typed field is returned to the read value", asyn
     await description.fill("Сніданок");
     await dialog.getByRole("button", { name: "Зберегти" }).click();
     await expect(dialog).toBeHidden({ timeout: 25_000 });
+    const list = page.getByRole("list", { name: /^Рядки, вписані вручну/ });
+    await expect(list).toContainText("Сніданок", { timeout: 25_000 });
+    await page.getByRole("button", { name: /^Повернути прочитане/ }).click();
+    await expect(list).toHaveCount(0, { timeout: 25_000 });
     await original.getByRole("button", { name: "Вписати, рядок 2" }).click();
-    await expect(description).toHaveValue("Сніданок", { timeout: 25_000 });
-    await description.fill("");
-    await dialog.getByRole("button", { name: "Зберегти" }).click();
-    await expect(dialog).toBeHidden({ timeout: 25_000 });
-    await original.getByRole("button", { name: "Вписати, рядок 2" }).click();
-    await expect(description).toHaveValue("Пекарня «Вигадка»", { timeout: 25_000 });
+    await expect(description).toHaveValue("Пекарня «Вигадка»");
   } finally {
     await world.close();
   }

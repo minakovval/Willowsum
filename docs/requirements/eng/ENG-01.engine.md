@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: —
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/text/read-text.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/text/tables.test.ts`
 
 **Мета.** Як учасник простору, я хочу завантажити файл у поширеному кодуванні, щоб назви й описи читалися без зіпсованих символів.
 
