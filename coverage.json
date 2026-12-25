@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-25T06:41:12.273Z",
-  "sha": "7ed6d6b787ede9b79159e4b479d78df1c4a19049",
+  "generatedAt": "2026-12-25T07:15:30.772Z",
+  "sha": "2f14eb879e4511ba186a804944b69277fa03386d",
   "releases": [
     {
       "release": "PoC",
@@ -32,16 +32,16 @@
         "total": 180
       },
       "AC": {
-        "covered": 238,
-        "total": 240
+        "covered": 239,
+        "total": 241
       },
       "EC": {
         "covered": 7,
         "total": 7
       },
       "items": {
-        "covered": 425,
-        "total": 427
+        "covered": 426,
+        "total": 428
       }
     },
     {
@@ -132,16 +132,16 @@
         "total": 348
       },
       "AC": {
-        "covered": 294,
-        "total": 438
+        "covered": 295,
+        "total": 439
       },
       "EC": {
         "covered": 36,
         "total": 57
       },
       "items": {
-        "covered": 551,
-        "total": 843
+        "covered": 552,
+        "total": 844
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3698,
-    "mentions": 21181
+    "covered": 3699,
+    "mentions": 21252
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3907,6 +3907,7 @@
     "IMP-05:5595404896f8bc6c",
     "IMP-05:598b1ee558a3bd59",
     "IMP-05:5f62b9cf5215e246",
+    "IMP-05:61fe1e45ea563c7b",
     "IMP-05:685ba5251cbc5b1e",
     "IMP-05:6cfad42c9f686a88",
     "IMP-05:775b81be83b126c1",
@@ -3929,7 +3930,6 @@
     "IMP-05:b83ffa033d892029",
     "IMP-05:c846fc672da8c4f1",
     "IMP-05:c9463b5a5fbf6b92",
-    "IMP-05:d2c0f0d354a0c749",
     "IMP-05:d3d8482c458d7661",
     "IMP-05:dc1e65472e279987",
     "IMP-05:e03468eae9078359",
@@ -3939,6 +3939,7 @@
     "IMP-05:fba3b2ef86b84e91",
     "IMP-05:fdab5cd4f6a09157",
     "IMP-05:ff5f3c22bc618e20",
+    "IMP-05:ffa113d8222992fe",
     "IMP-06:05344171e50353c2",
     "IMP-06:10e1aa72ebc843df",
     "IMP-06:13dc2f408b8ab2cf",
