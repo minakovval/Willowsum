@@ -91,25 +91,34 @@ describe("operations whose values were never stored", () => {
     }
   });
 
-  it("ENG-13@engine FR 6: without formulas the ledger is the same, and a text «=» is no formula", () => {
-    let seed = 7;
-    const pick = <T>(of: readonly T[]): T => of[(seed = (seed * 48271) % 2147483647) % of.length]!;
-    const CELLS = ["", "2026-04-05", "-5", "12.50", "Total", "Date", "Amount", '="00123"', "====", "=A1"];
-    for (let n = 0; n < 500; n++) {
-      const rows = Array.from({ length: pick([2, 4, 7, 9]) }, (_, i) => {
-        const cells = ["A", "B", "C"].map((name) => ({ name, value: pick(CELLS) }));
-        return row(i + 1, ...cells.filter((c) => c.value !== "").map((c) => text(c.name + (i + 1), c.value)));
-      }).join("");
-      const outcome = (gap: boolean): unknown => {
-        try {
-          return ledgerOf(rows, gap).records;
-        } catch (error) {
-          return (error as Error).message;
-        }
-      };
-      expect(outcome(true)).toEqual(outcome(false));
-    }
-  });
+  it(
+    "ENG-13@engine FR 6: without formulas the ledger is the same, and a text «=» is no formula",
+    {
+      timeout: 30_000,
+    },
+    () => {
+      let seed = 7;
+      const pick = <T>(of: readonly T[]): T => of[(seed = (seed * 48271) % 2147483647) % of.length]!;
+      const CELLS = ["", "2026-04-05", "-5", "12.50", "Total", "Date", "Amount", '="00123"', "====", "=A1"];
+      for (let n = 0; n < 2000; n++) {
+        const rows = Array.from({ length: pick([2, 4, 7, 9]) }, (_, i) => {
+          const cells = ["A", "B", "C"].map((name) => ({ name, value: pick(CELLS) }));
+          return row(
+            i + 1,
+            ...cells.filter((c) => c.value !== "").map((c) => text(c.name + (i + 1), c.value)),
+          );
+        }).join("");
+        const outcome = (gap: boolean): unknown => {
+          try {
+            return ledgerOf(rows, gap).records;
+          } catch (error) {
+            return (error as Error).message;
+          }
+        };
+        expect(outcome(true)).toEqual(outcome(false));
+      }
+    },
+  );
 });
 
 describe("account numbers", () => {

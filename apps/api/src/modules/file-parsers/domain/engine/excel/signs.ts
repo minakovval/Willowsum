@@ -2,22 +2,17 @@
 // the file stores a bare number. What they mean is for the proof of direction or the person to say.
 import { Decimal } from "@willowsum/domain-kernel";
 
+import type { DirectionCell } from "../direction/decide.ts";
+import { sideOfWord } from "../direction/words.ts";
 import type { ParsedNumber } from "../numbers/parse.ts";
 import type { CellStyle } from "./styles.ts";
 import { CELL_KINDS, type CellKind } from "./values.ts";
-
-/** The shape of a number cell of the proof of direction. */
-export interface SignedAmount {
-  readonly value: Decimal;
-  readonly sign: ParsedNumber["sign"];
-  readonly word: string | null;
-}
 
 export type SignedColumn =
   | {
       readonly state: "read";
       /** Null where the cell is no stored number. */
-      readonly cells: readonly (SignedAmount | null)[];
+      readonly cells: readonly (DirectionCell | null)[];
       /** The format added a sign or letters to some cell: the column carries a mark. */
       readonly marked: boolean;
     }
@@ -107,11 +102,6 @@ const CURRENCY_WORDS: ReadonlySet<string> = new Set([
   "лв",
   "р",
 ]);
-// prettier-ignore
-const DIRECTION_LETTERS: ReadonlySet<string> = new Set([
-  "dr", "cr", "db", "d", "c", "debit", "credit", "debet", "kredit", "s", "h", "soll", "haben",
-  "д", "к", "дт", "кт", "деб", "кред", "дебет", "кредит",
-]);
 const DASH = /[-−–—]/g;
 const BETWEEN_DIGITS = /\uE000[^]*[-−–—][^]*\uE000/;
 const PLAIN = /^[\s\uE000()+\-−–—.,:'/!]*$/;
@@ -130,8 +120,9 @@ function addedBy({ text, digits }: Section): Added | null {
   const rest = text.replace(CURRENCY_SIGN, " ").replace(/\p{L}+\.?/gu, (printed) => {
     const plain = printed.replace(".", "");
     if (CURRENCY_CODES.has(plain) || CURRENCY_WORDS.has(plain.toLowerCase())) return " ";
-    if (word !== null || !DIRECTION_LETTERS.has(plain.toLowerCase())) unknown = true;
-    word = printed;
+    if (word !== null || sideOfWord(plain) === null) unknown = true;
+    // Without its dot, so the dictionary finds it again.
+    word = plain;
     return " ";
   });
   if (unknown || !PLAIN.test(rest) || BETWEEN_DIGITS.test(rest)) return null;
@@ -170,7 +161,7 @@ function sectionFor(sections: readonly Section[], value: Decimal): Section | und
 const ZERO = new Decimal("0");
 
 /** A stored number as the format shows it; null when the format cannot be told. */
-export function signedAmount(code: string | null, stored: Decimal): SignedAmount | null {
+export function signedAmount(code: string | null, stored: Decimal): DirectionCell | null {
   if (code === null) return null;
   const sections = sectionsOf(code);
   if (!sections) return null;

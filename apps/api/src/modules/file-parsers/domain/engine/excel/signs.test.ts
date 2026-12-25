@@ -1,6 +1,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
+import { sideOfWord } from "../direction/words.ts";
 import { signedAmount, signedColumn } from "./signs.ts";
 import { CELL_KINDS } from "./values.ts";
 
@@ -41,7 +42,7 @@ describe("signs in number formats", () => {
     ["#,##0.00;(#,##0.00)", "-50", "-50.00", "minus", null],
     ['0.00" DR";0.00" CR"', "50", "50.00", null, "DR"],
     ['0.00" DR";0.00" CR"', "-50", "-50.00", "minus", "CR"],
-    ['0.00 "Dr."', "50", "50.00", null, "Dr."],
+    ['0.00 "Dr."', "50", "50.00", null, "Dr"],
     ["0.00 D\\R", "50", "50.00", null, "DR"],
     ["#,##0.00 S;#,##0.00 H", "-7", "-7.00", "minus", "H"],
     ['(0.00) "CR"', "5", "-5.00", "parentheses", "CR"],
@@ -64,7 +65,24 @@ describe("signs in number formats", () => {
     expect(shown(code, stored)).toEqual([value, sign, word]);
   });
 
+  it("ENG-13@engine FR 7: the letters go out as the direction's dictionary finds them", () => {
+    for (const [code, side] of [
+      ['0.00 "DR."', "out"],
+      ['0.00 "Cr"', "in"],
+      ['0.00 "кредит"', "in"],
+    ] as const) {
+      expect(sideOfWord(signedAmount(code, new Decimal("5"))!.word!), code).toBe(side);
+    }
+  });
+
   it.each([
+    ['0.00 "d"'],
+    ['0.00 "c"'],
+    ['0.00 "db"'],
+    ['0.00 "д"'],
+    ['0.00 "к"'],
+    ['0.00 "дт"'],
+    ['0.00 "кт"'],
     ['0.00 "Refund"'],
     ['0.00 "DR CR"'],
     ['0.00 "▲"'],

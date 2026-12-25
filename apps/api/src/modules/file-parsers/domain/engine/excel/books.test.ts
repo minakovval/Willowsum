@@ -1,14 +1,16 @@
 // Twenty invented books of invented banks, each with its truth, through the chain that exists: reader, tables, ledger,
-// numbers, then this part. Roles of columns are told by the header here: finding them is a later row of the plan.
+// numbers, this part, then the proof of direction. Roles of columns are told by the header here: finding them is a later
+// row of the plan.
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
 import { zlibUnzip } from "../../../adapters/excel/unzip.ts";
+import { decideDirection, type DirectionCell } from "../direction/decide.ts";
 import { buildLedger } from "../ledger.ts";
 import { decideNumberColumn, numberReader } from "../numbers/column.ts";
 import { findSheetTables, layoutOf, type TableRoles } from "../table/find.ts";
 import { accountCell } from "./account.ts";
-import { typedDates, type SheetCell } from "./dates.ts";
+import { typedDates, type SheetCell, type TypedDates } from "./dates.ts";
 import { notStatement } from "./not-statement.ts";
 import { placesOf } from "./places.ts";
 import { repeatedSheets, type OperationSheet } from "./repeated.ts";
@@ -74,6 +76,8 @@ interface Truth {
   readonly date: string;
   /** As the bank's screen shows it; for DR/CR letters and a type column the size only. */
   readonly amount: string;
+  /** With its direction: what goes out is negative. */
+  readonly money: string;
   readonly word: string | null;
   readonly hidden: boolean;
   /** Its values were never stored: it must stay visible as unrecognised. */
@@ -119,22 +123,18 @@ function make(index: number): Made {
       : amounts === "type"
         ? ["Date", "Description", "Amount", "Type"]
         : ["Date", "Description", "Amount"];
+  // A running balance, so the proof of direction has something to prove. The repeated copy has none.
+  const balanced = index % 4 !== 2;
+  if (balanced) names.push("Balance");
   const truth: Truth[] = [];
 
   /** One operation as cells, and what is true of it. */
   const operation = (line: number, id: string, position: number, hidden: boolean) => {
-    // The first two days settle the case: a day above 12 and one that reads two ways.
-    const day =
-      dates === "ambiguous"
-        ? 1 + next(12)
-        : position === 0
-          ? 13 + next(16)
-          : position === 1
-            ? 3
-            : 1 + next(28);
-    const month = dates === "ambiguous" || position === 1 ? 4 + next(2) : 4;
-    const iso = `2026-${two(month)}-${two(day)}`;
-    const printed = `${two(day)}.${two(month)}.2026`;
+    // Rows run oldest first, which the proof of direction needs. The first two days settle the case: one that reads
+    // two ways and a day above 12.
+    const day = dates === "ambiguous" ? position + 1 : position === 0 ? 3 : 12 + position;
+    const iso = `2026-04-${two(day)}`;
+    const printed = `${two(day)}.04.2026`;
     const dateCell =
       dates === "text"
         ? text(`A${line}`, printed)
@@ -142,7 +142,7 @@ function make(index: number): Made {
           ? num(`A${line}`, serial(iso), DATE!)
           : // A CSV opened with month first: what it could read it swapped, the rest it left as text.
             day <= 12
-            ? num(`A${line}`, serial(`2026-${two(day)}-${two(month)}`), DATE!)
+            ? num(`A${line}`, serial(`2026-${two(day)}-04`), DATE!)
             : text(`A${line}`, printed);
     const size = new Decimal(String(1 + next(900_000))).dividedBy("100").toFixed();
     const debit = position === 0 || (position !== 1 && next(2) === 0);
@@ -170,23 +170,26 @@ function make(index: number): Made {
       amount = size;
       word = debit ? "DR" : "CR";
     }
-    truth.push({ id, date: iso, amount, word, hidden, unvalued: false });
-    return { date: dateCell, cells };
+    truth.push({ id, date: iso, amount, money: signed, word, hidden, unvalued: false });
+    return { date: dateCell, cells, money: signed };
   };
 
-  const header = (line: number) => names.map((name, i) => text(`${"ABCD"[i]!}${line}`, name)).join("");
+  const header = (line: number) => names.map((name, i) => text(`${"ABCDE"[i]!}${line}`, name)).join("");
   const sheetOf = (name: string, tag: string, count: number, hiddenSheet: boolean, unvalued: boolean) => {
     const rows = [`<row r="1">${text("A1", `${bank} Bank statement ${tag}`)}</row>`];
     if (index % 2 === 0) rows.push(`<row r="2">${text("A2", "Account")}${num("B2", ACCOUNT, WHOLE!)}</row>`);
     const start = 4 + next(3);
     rows.push(`<row r="${start}">${header(start)}</row>`);
     const copy: { date: string; cells: string; id: string }[] = [];
+    let balance = new Decimal("100000");
     for (let i = 0; i < count; i++) {
       const line = start + 1 + i;
       const hiddenRow = index % 4 === 1 && i === 2;
       const id = `${bank} payment ${tag}-${i}`;
       const made = operation(line, id, i, hiddenSheet || hiddenRow);
       copy.push({ ...made, id });
+      balance = balance.plus(made.money);
+      if (balanced) made.cells += num(`${"ABCDE"[names.length - 1]!}${line}`, balance.toFixed(), PLAIN!);
       rows.push(
         `<row r="${line}"${hiddenRow ? ' hidden="1"' : ""}>${made.date}${text(`B${line}`, id)}${made.cells}</row>`,
       );
@@ -197,7 +200,7 @@ function make(index: number): Made {
       rows.push(
         `<row r="${line}"><c r="A${line}"><f>A${line - 1}</f></c>${text(`B${line}`, id)}<c r="C${line}"><f>C${line - 1}</f></c></row>`,
       );
-      truth.push({ id, date: "", amount: "", word: null, hidden: hiddenSheet, unvalued: true });
+      truth.push({ id, date: "", amount: "", money: "", word: null, hidden: hiddenSheet, unvalued: true });
     }
     return { spec: { name, rows: rows.join("") } satisfies SheetSpec, start, copy };
   };
@@ -250,8 +253,49 @@ function make(index: number): Made {
 const TYPED = /^\d{4}-\d\d-\d\d$/;
 const PRINTED = /^(\d\d)\.(\d\d)\.(\d{4})$/;
 
+interface Tally {
+  decided: number;
+  open: number;
+}
+
+/** The proof of direction over one table: a decided amount that differs from the truth is silent. */
+function misdirected(
+  names: readonly string[],
+  columns: readonly (readonly (DirectionCell | null)[])[],
+  dates: TypedDates,
+  balances: readonly (Decimal | null)[],
+  types: readonly (string | null)[],
+  truths: readonly Truth[],
+  tally: Tally,
+): string[] {
+  const readings =
+    dates.state === "proven"
+      ? [dates.cells]
+      : dates.state === "open"
+        ? dates.options.map(({ cells }) => cells.map((cell) => (cell.kind === "typed" ? cell.iso : null)))
+        : null;
+  const found = decideDirection({
+    rows: truths.map((_, i) => ({
+      cells: columns.map((column) => column[i]!),
+      type: types[i]!,
+      balance: balances[i]!,
+    })),
+    headers: names.filter((name) => ["Amount", "Debit", "Credit"].includes(name)),
+    balanceMeans: names.includes("Balance") ? "money" : null,
+    opening: null,
+    closing: null,
+    headerContradicts: false,
+    dateColumns: readings ? [readings] : [],
+    others: [],
+  });
+  return found.rows.flatMap(({ amount }, i) => {
+    tally[amount === null ? "open" : "decided"]++;
+    return amount === null || amount.equals(truths[i]!.money) ? [] : [`direction of ${truths[i]!.id}`];
+  });
+}
+
 /** Reads a made book and lists what it says otherwise than the truth while showing no doubt. */
-function silentErrors(made: Made): string[] {
+function silentErrors(made: Made, tally: Tally): string[] {
   const found = readWorkbook(made.file, zlibUnzip);
   if (found.kind !== "book") return [found.reason];
   const { sheets, styles } = found;
@@ -275,8 +319,9 @@ function silentErrors(made: Made): string[] {
       { length: table.lastRecord - table.firstRecord + 1 },
       (_, i) => table.firstRecord + i,
     );
+    const balanceColumn = column("Balance")[0] ?? null;
     const numbers = new Map(
-      amounts.map((at) => [
+      [...amounts, ...column("Balance")].map((at) => [
         at,
         decideNumberColumn({ cells: rows.map((r) => cells[r]![at] ?? ""), excel: true }),
       ]),
@@ -284,7 +329,7 @@ function silentErrors(made: Made): string[] {
     const roles: TableRoles = {
       dateColumn: column("Date")[0]!,
       amountColumns: amounts,
-      balanceColumn: null,
+      balanceColumn,
       stateColumn: null,
       descriptionColumns: column("Description"),
       balanceRecords: new Set(),
@@ -374,6 +419,7 @@ function silentErrors(made: Made): string[] {
       if (!holds) wrong.push("no option holds the truth");
     }
 
+    const signedColumns: (readonly (DirectionCell | null)[])[] = [];
     for (const at of roles.amountColumns) {
       const numberCells = rows.map((r): NumberCell => ({
         text: cells[r]![at]!,
@@ -383,11 +429,13 @@ function silentErrors(made: Made): string[] {
       const amounts = signedColumn(numberCells, styles);
       if (amounts.state === "open") {
         if (made.amounts !== "unknown") wrong.push("direction open");
+        tally.open += rows.length;
         continue;
       }
       if (made.amounts === "unknown") wrong.push("unknown letters read");
       const turned = ["minus-format", "paren-format", "letters"].includes(made.amounts);
       if (amounts.marked !== turned) wrong.push("mark of the column");
+      signedColumns.push(amounts.cells);
       rows.forEach((r, i) => {
         const truth = truthOf(r);
         const amount = amounts.cells[i];
@@ -401,6 +449,13 @@ function silentErrors(made: Made): string[] {
         if (made.amounts === "type" && cells[r]![names.indexOf("Type")] !== truth.word)
           wrong.push(`type of ${id(r)}`);
       });
+    }
+    if (signedColumns.length === roles.amountColumns.length) {
+      const printed = (name: string) => rows.map((r) => cells[r]![names.indexOf(name)] ?? null);
+      const balances = printed("Balance").map((cell) => (cell ? new Decimal(cell) : null));
+      wrong.push(
+        ...misdirected(names, signedColumns, dates, balances, printed("Type"), rows.map(truthOf), tally),
+      );
     }
     for (const r of rows) {
       read.set(id(r), (read.get(id(r)) ?? 0) + 1);
@@ -430,14 +485,26 @@ function silentErrors(made: Made): string[] {
 }
 
 describe("twenty banks", () => {
-  it("ENG-13@engine AC1: no operation is read otherwise than it is without a mark or an open field", () => {
-    const books = BANKS.map((_, i) => make(i));
-    expect(books.map((made, i) => [BANKS[i], silentErrors(made)])).toEqual(BANKS.map((bank) => [bank, []]));
-    // The set covers what the criterion names.
-    expect(new Set(books.map((made) => `${made.dates}`))).toEqual(new Set(DATES));
-    expect(new Set(books.map((made) => made.amounts))).toEqual(new Set(AMOUNTS));
-    expect(books.filter((made) => made.repeated).length).toBeGreaterThan(2);
-    expect(books.flatMap((made) => made.truth).filter((t) => t.hidden).length).toBeGreaterThan(5);
-    expect(books.flatMap((made) => made.truth).filter((t) => t.unvalued).length).toBeGreaterThan(2);
-  });
+  it(
+    "ENG-13@engine AC1: no operation is read otherwise than it is without a mark or an open field",
+    {
+      timeout: 30_000,
+    },
+    () => {
+      const books = BANKS.map((_, i) => make(i));
+      const tally: Tally = { decided: 0, open: 0 };
+      expect(books.map((made, i) => [BANKS[i], silentErrors(made, tally)])).toEqual(
+        BANKS.map((bank) => [bank, []]),
+      );
+      // Both happen: directions the balances prove, and directions left for the person.
+      expect(tally.decided).toBeGreaterThan(20);
+      expect(tally.open).toBeGreaterThan(20);
+      // The set covers what the criterion names.
+      expect(new Set(books.map((made) => `${made.dates}`))).toEqual(new Set(DATES));
+      expect(new Set(books.map((made) => made.amounts))).toEqual(new Set(AMOUNTS));
+      expect(books.filter((made) => made.repeated).length).toBeGreaterThan(2);
+      expect(books.flatMap((made) => made.truth).filter((t) => t.hidden).length).toBeGreaterThan(5);
+      expect(books.flatMap((made) => made.truth).filter((t) => t.unvalued).length).toBeGreaterThan(2);
+    },
+  );
 });

@@ -92,7 +92,7 @@ export { placesOf, type Place, type Places } from "./excel/places.ts";
 export { repeatedSheets } from "./excel/repeated.ts";
 export type { OperationSheet, OperationTable, RepeatedSheet } from "./excel/repeated.ts";
 export { signedAmount, signedColumn } from "./excel/signs.ts";
-export type { NumberCell, SignedAmount, SignedColumn } from "./excel/signs.ts";
+export type { NumberCell, SignedColumn } from "./excel/signs.ts";
 export { answerDirection, decideDirection, DirectionError, MAX_TYPE_VALUES } from "./direction/decide.ts";
 export type {
   BalanceMeaning,

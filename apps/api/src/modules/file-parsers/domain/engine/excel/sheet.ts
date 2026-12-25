@@ -68,6 +68,8 @@ interface Range {
   readonly bottom: number;
   readonly right: number;
   readonly text: string;
+  /** A what-if data table: only its stored zeros are affected, no cell is filled in. */
+  readonly zerosOnly: boolean;
 }
 
 const rowAt = (line: number, hidden: boolean): Row => ({
@@ -99,13 +101,13 @@ function placeOf(reference: string): { column: number; line: number } {
 /** `XFD1048576:XFD1048576` has 21 characters; splitting many million colons would abort the whole process. */
 const MAX_RANGE_CHARS = 21;
 
-function rangeOf(reference: string, text: string): Range {
+function rangeOf(reference: string, text: string, zerosOnly: boolean): Range {
   if (reference.length > MAX_RANGE_CHARS) refuse();
   const [first, last = first, ...more] = reference.split(":");
   const from = placeOf(first!);
   const to = placeOf(last!);
   if (more.length > 0 || to.line < from.line || to.column < from.column) refuse();
-  return { top: from.line, left: from.column, bottom: to.line, right: to.column, text };
+  return { top: from.line, left: from.column, bottom: to.line, right: to.column, text, zerosOnly };
 }
 
 /** The parts of the cell being read; null where the element is not there. */
@@ -117,6 +119,7 @@ interface Raw {
   formula: string[] | null;
   /** The range the formula fills, as written. */
   range: string | null;
+  dataTable: boolean;
   inline: string[] | null;
   /** A value or a formula stands deeper than the cell's own children, where none is looked for. */
   buried: boolean;
@@ -195,12 +198,16 @@ function fillRanges(
   hiddenLines: ReadonlySet<number>,
   book: BookContext,
 ): void {
-  for (const { top, left, bottom, right, text } of ranges) {
+  for (const { top, left, bottom, right, text, zerosOnly } of ranges) {
+    if (zerosOnly && !book.uncounted) continue;
     const value: Value = { text, kind: CELL_KINDS.formula };
     for (let line = top; line <= bottom; line++) {
       let row = rows.get(line);
-      if (!row) rows.set(line, (row = rowAt(line, hiddenLines.has(line))));
-      row.taken ??= new Set([...row.columns, ...(blanks.get(line) ?? [])]);
+      if (!row) {
+        if (zerosOnly) continue;
+        rows.set(line, (row = rowAt(line, hiddenLines.has(line))));
+      }
+      if (!zerosOnly) row.taken ??= new Set([...row.columns, ...(blanks.get(line) ?? [])]);
       if (book.uncounted) row.zeros ??= zerosOf(row);
       for (let column = left; column <= right; column++) {
         const zero = row.zeros?.get(column);
@@ -211,8 +218,8 @@ function fillRanges(
           row.texts[zero] = text;
           row.kinds[zero] = CELL_KINDS.formula;
         }
-        if (row.taken.has(column)) continue;
-        row.taken.add(column);
+        if (zerosOnly || row.taken!.has(column)) continue;
+        row.taken!.add(column);
         fill(row, column, value, 0, book);
       }
     }
@@ -287,14 +294,25 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
         const stated = xml.get("s") ?? "0";
         const style = /^\d{1,5}$/.test(stated) && Number(stated) <= 65_535 ? Number(stated) : refuse();
         const type = xml.get("t") ?? "n";
-        cell = { type, style, column, value: null, formula: null, range: null, inline: null, buried: false };
+        cell = {
+          type,
+          style,
+          column,
+          value: null,
+          formula: null,
+          range: null,
+          dataTable: false,
+          inline: null,
+          buried: false,
+        };
         cellDepth = depth;
       } else if (cell && depth === cellDepth + 1) {
         if (name === "v") into = cell.value = cell.value === null ? [] : refuse();
         else if (name === "f") {
           into = cell.formula = cell.formula === null ? [] : refuse();
-          // Only an array formula's range: each cell of a shared formula has its own `<f>`.
-          cell.range = xml.get("t") === "array" ? (xml.get("ref") ?? null) : null;
+          // The ranges of an array formula and of a data table: each cell of a shared formula has its own `<f>`.
+          cell.dataTable = xml.get("t") === "dataTable";
+          cell.range = cell.dataTable || xml.get("t") === "array" ? (xml.get("ref") ?? null) : null;
         } else if (name === "is") cell.inline ??= [];
       } else if (cell?.inline) {
         if (name === "rPh") phonetic++;
@@ -308,7 +326,7 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
         // Read as empty it would be lost in silence.
         if (cell.buried && value.kind === CELL_KINDS.empty) refuse();
         if (cell.range !== null) {
-          const range = rangeOf(cell.range, formulaText(cell.formula!));
+          const range = rangeOf(cell.range, formulaText(cell.formula!), cell.dataTable);
           // A range is a few bytes that may name billions of cells: the area of all of them is bounded first.
           book.used.ranged += (range.bottom - range.top + 1) * (range.right - range.left + 1);
           if (book.used.ranged > TABLE_LIMITS.maxCells) refuse("too-many-cells");
