@@ -169,6 +169,12 @@ function table(r: Random) {
     const written = (time: number) =>
       r.below(3) === 0 ? write(r, isoOf(time), { ...s, time: false }) : isoOf(time);
     period = [written(from), written(to)];
+    // Or one calendar month, with the dates outside it that such a file may hold. Without years only a short table:
+    // a day a year away from the period is written like one of it, and FR 5 gives it the year of the period.
+    if (r.below(3) === 0 && (s.year !== 0 || span <= 90)) {
+      const [y, m] = r.pick(dates).split("-").map(Number) as [number, number];
+      period = [written(Date.UTC(y, m - 1, 1)), written(Date.UTC(y, m, 0))];
+    }
   }
 
   // A second date column: the posting date in ISO or in the same writing, close or unrelated.

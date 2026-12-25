@@ -576,3 +576,84 @@ describe("boundaries", () => {
     expect(two(["2026-03-03"], ["2026-03-03", "2026-03-04"]).primary!.basis).toBe("open");
   });
 });
+
+describe("review round 1", () => {
+  const april = ["2026-04-01", "2026-04-30"] as const;
+
+  it("ENG-04@engine FR 1: a date that fits in two orders is no vote for the period or the second column", () => {
+    // «04/04/26» is 4 April day first and month first alike: one date alone is left to tell the two apart.
+    expect(rule(decide(["04/04/26", "05/04/26"], { period: april })).basis).toBe("open");
+    const columns = [{ cells: ["04/04/26", "05/04/26"] }, { cells: ["2026-04-05", "2026-04-06"] }];
+    expect(rule(decideDates({ columns, uploadedOn: UPLOADED })).basis).toBe("open");
+    expect(rule(decide(["04/04/26", "05/04/26", "06/04/26"], { period: april })).value).toBe("dmy");
+    // A day-first file with two dates of February before its period must not turn into a month-first one.
+    const march = ["2026-03-01", "2026-03-31"] as const;
+    expect(rule(decide(["23.02.26", "03.02.26", "03.03.26"], { period: march })).basis).toBe("open");
+  });
+
+  it("ENG-04@engine FR 1: one date repeated is one date for the period", () => {
+    expect(rule(decide(["05/04/2026", "05/04/2026"], { period: april })).basis).toBe("open");
+  });
+
+  it("ENG-04@engine FR 1: a date with one reading speaks against another order", () => {
+    const decision = decide(["11/01/27", "10/01/27", "01/13/27"], { period: ["2026-12-01", "2027-01-31"] });
+    expect(rule(decision).basis).toBe("open");
+  });
+
+  it("ENG-04@engine FR 2: a mistyped date does not take the true order out of the question", () => {
+    for (const typo of ["31/04/26", "29/02/26", "30/02/12"]) {
+      const decision = decide(["03/04/26", "05/06/26", typo]);
+      expect(rule(decision).alive, typo).toContain("dmy");
+      expect(read(answerDateOrder(decision, "dmy"), "03/04/26")).toBe("2026-04-03");
+    }
+  });
+
+  it("ENG-04@engine FR 1: two identical rows are one date for the period", () => {
+    expect(rule(decide(["03.04.2026", "03.04.2026"], { period: april })).basis).toBe("open");
+  });
+
+  it("ENG-04@engine FR 1: a month that is another one in Croatian is never read silently", () => {
+    for (const cell of ["15. listopada 2026", "15 lip 2026", "15 srp 2026", "15 lis 2026"]) {
+      expect(marks(decide([cell]), cell), cell).toContain("month-doubtful");
+    }
+    expect(marks(decide(["15 lipca 2026"]), "15 lipca 2026")).toEqual([]);
+    expect(dateReadings(decide(["15 lip 2026"]).columns[0]!)).toEqual([]);
+    // Such a month makes no period and no witness.
+    const period = ["1 lip 2026", "31 lip 2026"] as const;
+    expect(rule(decide(["03.07.2026", "05.07.2026"], { period })).basis).toBe("open");
+    const columns = [{ cells: ["03/07/2026", "05/07/2026"] }, { cells: ["3 lip 2026", "5 lip 2026"] }];
+    expect(rule(decideDates({ columns, uploadedOn: UPLOADED })).basis).toBe("open");
+  });
+
+  it("ENG-04@engine FR 5: a month and a year of the period are asked, not taken as a day", () => {
+    const march = ["2026-03-01", "2026-03-31"] as const;
+    for (const cell of ["Mar-26", "Mar 26", "03/26"]) {
+      const decision = decide([cell, cell], { period: march });
+      expect(read(decision, cell), cell).toBe("unreadable");
+      expect(dateQuestion(decision) ?? yearQuestion(decision), cell).not.toBeNull();
+      expect(rule(decision).because, cell).not.toBe("statement-period");
+      expect(rule(decision).because, cell).not.toBe("one-reading");
+    }
+    // Another day beside it shows that the numbers are days.
+    const days = decide(["Mar 25", "Mar 26"], { period: march });
+    expect(read(days, "Mar 26")).toBe("2026-03-26");
+    expect(read(decide(["26.03", "25.03"], { period: march }), "26.03")).toBe("2026-03-26");
+  });
+
+  it("ENG-04@engine FR 2: the question shows a row of every open column", () => {
+    const columns = [{ cells: ["03/04/2026", "05/06/2026"] }, { cells: ["07/08/2026", "09/10/2026"] }];
+    const question = dateQuestion(decideDates({ columns, uploadedOn: UPLOADED }))!;
+    expect(question.examples.map((e) => e.column)).toEqual([0, 1]);
+  });
+
+  it("ENG-04@engine FR 8: a Buddhist calendar taken from the digits is marked, a stored one is not", () => {
+    expect(marks(decide(["2526-06-05"]), "2526-06-05")).toContain("calendar-inferred");
+    const stored = decide(["2569-06-05"], { calendar: "buddhist" });
+    expect(marks(stored, "2569-06-05")).toEqual([]);
+  });
+
+  it("ENG-04@engine FR 1: a two-digit year in front of a month name is not silent", () => {
+    expect(marks(decide(["26-Mar-03"]), "26-Mar-03")).toContain("year-place-doubtful");
+    expect(marks(decide(["03-Mar-26"]), "03-Mar-26")).toEqual([]);
+  });
+});

@@ -54,6 +54,10 @@ interface Context {
   readonly calendar: DateCalendar;
   /** The person's year for dates that have none and no period to tell it. */
   readonly year: number | null;
+  /** The calendar was taken from the digits of the years, not from a stored rule. */
+  readonly inferredBuddhist: boolean;
+  /** Every yearless date of the column may as well be a month and a year of the period: none takes its year from it. */
+  readonly monthYear: boolean;
 }
 
 export interface DateColumnFacts {
@@ -89,11 +93,15 @@ interface Reading {
   /** The years an open date may have. */
   readonly years: readonly number[];
   readonly inPeriod: boolean;
+  /** The year is the person's answer, one for the whole file: another row may need another year. */
+  readonly answered: boolean;
 }
 
 interface Cell {
   readonly parsed: ParsedDate;
   readonly readings: readonly Reading[];
+  /** May be a month and a year: it proves no order. */
+  readonly monthYear: boolean;
 }
 
 const inside = (date: string, period: Period | null): boolean =>
@@ -123,12 +131,16 @@ function calendarYear(year: number, calendar: DateCalendar): number | null {
   return buddhist ? null : year;
 }
 
-function resolve(candidate: Candidate, short: boolean, context: Context): Reading | null {
+/** Calendars of stored rules whose numbers are no Gregorian dates and that this engine does not read. */
+const UNREAD_CALENDARS: ReadonlySet<DateCalendar> = new Set(["hijri", "jalali", "minguo"]);
+
+function resolve(candidate: Candidate, short: boolean, context: Context, monthYear: boolean): Reading | null {
+  if (UNREAD_CALENDARS.has(context.calendar)) return null;
   const { order, month, day } = candidate;
-  const dated = (year: number): Reading | null => {
+  const dated = (year: number, answered = false): Reading | null => {
     if (!exists(year, month, day)) return null;
     const date = isoDate(year, month, day);
-    return { order, date, key: date, years: [], inPeriod: inside(date, context.period) };
+    return { order, date, key: date, years: [], inPeriod: inside(date, context.period), answered };
   };
   if (candidate.year !== null) {
     if (short) {
@@ -147,20 +159,30 @@ function resolve(candidate: Candidate, short: boolean, context: Context): Readin
     // «29.02» where the period has no leap year is a date of no year.
     if (years.length === 0) return null;
   }
-  const within = years.filter((year) => inside(isoDate(year, month, day), period));
+  // A date that may be a month and a year («Mar-26») takes nothing from the period and casts no vote in it.
+  const within = monthYear ? [] : years.filter((year) => inside(isoDate(year, month, day), period));
   if (within.length === 1) return dated(within[0]!);
   // Two years fit, or none: nothing is guessed, the person's year decides.
-  if (context.year !== null) return dated(context.year);
-  return { order, date: null, key: monthDay(month, day), years, inPeriod: within.length > 0 };
+  if (context.year !== null) return dated(context.year, true);
+  return {
+    order,
+    date: null,
+    key: monthDay(month, day),
+    years,
+    inPeriod: within.length > 0,
+    answered: false,
+  };
 }
 
 function cellOf(text: string, context: Context): Cell | null {
   const parsed = parseDate(text);
   if (parsed === null) return null;
   const readings = parsed.candidates
-    .map((candidate) => resolve(candidate, parsed.short, context))
+    .map((candidate) =>
+      resolve(candidate, parsed.short, context, context.monthYear && parsed.trailing !== null),
+    )
     .filter((reading) => reading !== null);
-  return { parsed, readings };
+  return { parsed, readings, monthYear: context.monthYear && parsed.trailing !== null };
 }
 
 const same = (cell: Cell): boolean => cell.readings.every((r) => r.key === cell.readings[0]!.key);
@@ -169,15 +191,17 @@ const choice = (cell: Cell | null): cell is Cell =>
 /** The column has to choose for this cell: two dates, or a single one that was not enough to prove the order. */
 const doubtful = (cell: Cell): boolean => cell.readings.length === 1 || !same(cell);
 
-/** FR 1: a value with one possible order. With two digits of a year, a date no statement can hold is a typing error. */
-function provesAlone(cell: Cell, context: Context): boolean {
-  if (cell.readings.length !== 1) return false;
-  if (!cell.parsed.short) return true;
-  const { date } = cell.readings[0]!;
-  return (
-    date !== null && date >= EARLIEST && epochDay(date) <= epochDay(context.uploadedOn) + UPLOAD_SLACK_DAYS
+/** With two digits of a year, a cell that only gives dates no statement can hold is a typing error. */
+const plausible = (cell: Cell, context: Context): boolean =>
+  !cell.parsed.short ||
+  cell.readings.some(
+    ({ date }) =>
+      date !== null && date >= EARLIEST && epochDay(date) <= epochDay(context.uploadedOn) + UPLOAD_SLACK_DAYS,
   );
-}
+
+/** FR 1: a value with one possible order. */
+const provesAlone = (cell: Cell, context: Context): boolean =>
+  !cell.monthYear && cell.readings.length === 1 && plausible(cell, context);
 
 /**
  * The order that the period or another column proves: at least two dates fit in it alone, and none fits only in another.
@@ -185,18 +209,26 @@ function provesAlone(cell: Cell, context: Context): boolean {
  */
 function outsideProof(
   cells: readonly (Cell | null)[],
+  context: Context,
   fits: (reading: Reading, row: number) => boolean,
+  /** What makes two votes different: the period needs two dates, another column two records. */
+  voteOf: (key: string, row: number) => string,
 ): DateOrder | null {
   let common: readonly DateOrder[] = DATE_ORDERS;
-  let votes = 0;
+  const votes = new Map<DateOrder, Set<string>>();
   cells.forEach((cell, row) => {
-    if (!choice(cell) || same(cell)) return;
+    // A cell that proves an order alone is a proof beside this one, and a contradiction of the two is FR 7's to tell.
+    if (!choice(cell) || provesAlone(cell, context) || (cell.readings.length > 1 && same(cell))) return;
     const fitting = cell.readings.filter((reading) => fits(reading, row));
-    if (fitting.length === 0 || fitting.some((r) => r.key !== fitting[0]!.key)) return;
-    votes++;
+    if (fitting.length === 0) return;
+    // Only a date that fits in one order alone is a vote; one that fits in two still speaks against the others.
+    if (fitting.length === 1) {
+      const { order, key } = fitting[0]!;
+      votes.set(order, (votes.get(order) ?? new Set()).add(voteOf(key, row)));
+    }
     common = common.filter((order) => fitting.some((r) => r.order === order));
   });
-  return votes >= MIN_PROVING_DATES && common.length === 1 ? common[0]! : null;
+  return common.find((order) => (votes.get(order)?.size ?? 0) >= MIN_PROVING_DATES) ?? null;
 }
 
 function proofsOf(
@@ -213,7 +245,12 @@ function proofsOf(
   }
   if (context.period)
     prove(
-      outsideProof(cells, (r) => r.inPeriod),
+      outsideProof(
+        cells,
+        context,
+        (r) => r.inPeriod,
+        (key) => key,
+      ),
       "statement-period",
     );
   for (const dates of witnesses) {
@@ -223,20 +260,31 @@ function proofsOf(
         !!other && !!reading.date && Math.abs(epochDay(reading.date) - epochDay(other)) <= MAX_COLUMN_GAP_DAYS
       );
     };
-    prove(outsideProof(cells, near), "second-date-column");
+    prove(
+      outsideProof(cells, context, near, (_, row) => String(row)),
+      "second-date-column",
+    );
   }
   return proofs;
 }
 
-/** The orders that could be answered: those that read every cell, one of each that give the same dates. */
-function liveOrders(cells: readonly (Cell | null)[], prefer: DateOrder | undefined): DateOrder[] {
+/**
+ * The orders that could be answered: those that read every cell, one of each that give the same dates. A cell that is
+ * itself a typing error («31/04/26») excludes no order: the true one would be missing from the question.
+ */
+function liveOrders(
+  cells: readonly (Cell | null)[],
+  prefer: DateOrder | undefined,
+  context: Context,
+): DateOrder[] {
   const chosen = cells.filter(choice);
   const orders: DateOrder[] = prefer
     ? [prefer, ...DATE_ORDERS.filter((o) => o !== prefer)]
     : [...DATE_ORDERS];
   const reads = (order: DateOrder) => (cell: Cell) => cell.readings.some((r) => r.order === order);
   const some = orders.filter((order) => chosen.some(reads(order)));
-  const every = some.filter((order) => chosen.every(reads(order)));
+  const telling = chosen.filter((cell) => plausible(cell, context));
+  const every = some.filter((order) => telling.every(reads(order)));
   const seen = new Set<string>();
   return (every.length > 0 ? every : some).filter((order) => {
     const dates = chosen.map((cell) => cell.readings.find((r) => r.order === order)?.key ?? "").join();
@@ -250,6 +298,7 @@ function ruleOf(
   cells: readonly (Cell | null)[],
   proofs: Map<DateOrder, Because>,
   prefer: DateOrder | undefined,
+  context: Context,
 ): Rule<DateChoice> {
   const open = (because: Because, alive: readonly DateOrder[]) =>
     makeRule<DateChoice>({ field: "date", value: null, basis: "open", because, alive });
@@ -259,7 +308,7 @@ function ruleOf(
     return makeRule<DateChoice>({ field: "date", value: order, basis: "proof", because });
   }
   if (cells.some((cell) => choice(cell) && doubtful(cell)))
-    return open("no-proof", liveOrders(cells, prefer));
+    return open("no-proof", liveOrders(cells, prefer, context));
   const dated = cells.filter((cell): cell is Cell => !!cell && cell.readings.length > 0);
   const all = (own: ParsedDate["own"]) => dated.length > 0 && dated.every((cell) => cell.parsed.own === own);
   return makeRule<DateChoice>({
@@ -304,6 +353,17 @@ function calendarOf(cells: readonly string[]): DateCalendar {
   return dated > 0 && buddhist === dated ? "buddhist" : "gregorian";
 }
 
+/**
+ * «Mar-26» in every yearless row of a statement of 2026 may be March 2026, not the 26th of March: the person is asked.
+ */
+function monthAndYear(cells: readonly string[], period: Period | null): boolean {
+  if (period === null) return false;
+  const years = new Set<number>();
+  for (let year = yearOf(period.from); year <= yearOf(period.to); year++) years.add(year % 100);
+  const trailing = cells.map((text) => parseDate(text)?.trailing ?? null).filter((n) => n !== null);
+  return trailing.length > 0 && trailing.every((n) => years.has(n));
+}
+
 /** A period is written unambiguously when every way to read its two ends gives the same two dates. */
 function periodOf(input: DatesInput): Period | null {
   if (!input.period) return null;
@@ -312,9 +372,12 @@ function periodOf(input: DatesInput): Period | null {
     period: null,
     calendar: input.calendar ?? calendarOf(input.period),
     year: null,
+    inferredBuddhist: false,
+    monthYear: false,
   };
   const [from, to] = input.period.map((text) => cellOf(text, context));
-  if (!from || !to) return null;
+  // A month that may be another one gives no period: it would prove orders and years.
+  if (!from || !to || from.parsed.doubtfulMonth || to.parsed.doubtfulMonth) return null;
   const found = new Map<string, Period>();
   for (const a of from.readings) {
     for (const b of to.readings) {
@@ -334,23 +397,28 @@ export function decideDates(input: DatesInput): DateDecision {
   if (!today || month! < 1 || month! > 12 || !exists(year!, month!, day!)) throw new DatesError();
   const period = periodOf(input);
   const read = input.columns.map(({ cells }) => {
+    const calendar = input.calendar ?? calendarOf(cells);
     const context: Context = {
       uploadedOn: input.uploadedOn,
       period,
-      calendar: input.calendar ?? calendarOf(cells),
+      calendar,
       year: null,
+      inferredBuddhist: input.calendar === undefined && calendar === "buddhist",
+      monthYear: monthAndYear(cells, period),
     };
     return { context, cells: cells.map((text) => cellOf(text, context)) };
   });
   // A column that proves another one is read by its own writing only.
   const own = read.slice(0, MAX_COMPARED_COLUMNS).map(({ context, cells }) => {
-    const rule = ruleOf(cells, proofsOf(cells, { ...context, period: null }, []), input.prefer);
+    const rule = ruleOf(cells, proofsOf(cells, { ...context, period: null }, []), input.prefer, context);
     if (rule.basis !== "proof") return null;
-    return cells.map((cell) => (cell ? (pick(cell, rule)?.date ?? null) : null));
+    return cells.map((cell) =>
+      cell && !cell.parsed.doubtfulMonth ? (pick(cell, rule)?.date ?? null) : null,
+    );
   });
   const columns = read.map(({ context, cells }, i) => {
     const witnesses = own.filter((dates) => dates !== null);
-    const rule = ruleOf(cells, proofsOf(cells, context, witnesses), input.prefer);
+    const rule = ruleOf(cells, proofsOf(cells, context, witnesses), input.prefer, context);
     return facts(rule, input.columns[i]!.cells, input.columns[i]!.role ?? null, context);
   });
   return decision(columns, null);
@@ -367,7 +435,16 @@ function pick(cell: Cell, rule: Rule<DateChoice>): Reading | null {
 }
 
 export type DateMark =
-  "outside-period" | "before-1970" | "after-upload" | "not-yet-posted" | "year-open" | "conflicting-orders";
+  | "outside-period"
+  | "before-1970"
+  | "after-upload"
+  | "not-yet-posted"
+  | "year-open"
+  | "year-answered"
+  | "month-doubtful"
+  | "year-place-doubtful"
+  | "calendar-inferred"
+  | "conflicting-orders";
 
 export interface MarkedDate {
   readonly reading: CellReading<string>;
@@ -387,6 +464,12 @@ function rangeMarks(date: string, { period, uploadedOn }: Context): DateMark[] {
   return marks;
 }
 
+/** «26-Mar-03»: the first number as the year gives a later date that the statement could hold. */
+function couldBeTurned(front: Candidate, date: string, { uploadedOn }: Context): boolean {
+  const turned = isoDate(2000 + front.year!, front.month, front.day);
+  return turned > date && epochDay(turned) <= epochDay(uploadedOn) + UPLOAD_SLACK_DAYS;
+}
+
 /** One cell under the column's decision. A cell that contradicts it is unreadable, never read in another order. */
 export function readDateCell(column: DateColumnFacts, text: string): MarkedDate {
   if (isNoValue(text)) return { reading: { kind: "empty" }, marks: [] };
@@ -396,6 +479,13 @@ export function readDateCell(column: DateColumnFacts, text: string): MarkedDate 
     return { reading: { kind: "unreadable" }, marks: reading ? ["year-open"] : [] };
   }
   const marks = rangeMarks(reading.date, column.context);
+  if (reading.answered) marks.push("year-answered");
+  const { doubtfulMonth, yearInFront } = cell!.parsed;
+  if (doubtfulMonth) marks.push("month-doubtful");
+  if (yearInFront && couldBeTurned(yearInFront, reading.date, column.context)) {
+    marks.push("year-place-doubtful");
+  }
+  if (column.context.inferredBuddhist) marks.push("calendar-inferred");
   if (column.review) marks.push("conflicting-orders");
   return { reading: { kind: "value", value: reading.date }, marks };
 }
@@ -427,6 +517,8 @@ export function dateReadings(column: DateColumnFacts): DateColumn {
           because: "person-answer",
         }));
   const cells = column.cells.map((text) => (isNoValue(text) ? null : cellOf(text, context)));
+  // A doubted month could turn the order of the rows.
+  if (cells.some((cell) => cell?.parsed.doubtfulMonth)) return [];
   const readings: (string | null)[][] = [];
   for (const assumed of rules) {
     const picked = cells.map((cell) => (cell ? pick(cell, assumed) : null));
@@ -439,7 +531,7 @@ export function dateReadings(column: DateColumnFacts): DateColumn {
 /** FR 4: the columns are the same when no row differs in them. */
 function sameColumns(columns: readonly DateColumnFacts[]): boolean {
   const [first, ...others] = columns as [DateColumnFacts, ...DateColumnFacts[]];
-  const rows = Math.max(...columns.map((column) => column.cells.length));
+  const rows = columns.reduce((most, column) => Math.max(most, column.cells.length), 0);
   for (let row = 0; row < rows; row++) {
     const text = (first.cells[row] ?? "").trim();
     const value = valueAt(first, row);
@@ -499,13 +591,17 @@ function keep(found: DateExample[], example: DateExample): void {
   else if (example.text !== best.text && (!second || spread(example) > spread(second))) found[1] = example;
 }
 
-/** FR 2: one question for the file, with at most two rows: those that the variants tell apart the most. */
+/**
+ * FR 2: one question for the file, with the rows that the variants tell apart the most: two of the only open column, or
+ * one of each when there are several, so that the answer goes to no column the person has not seen.
+ */
 export function dateQuestion({ columns }: DateDecision): DateQuestion | null {
   const asked = [...columns.keys()].filter((i) => isAsked(columns[i]!));
   if (asked.length === 0) return null;
   const variants = [...new Set(asked.flatMap((i) => columns[i]!.rule.alive as readonly DateOrder[]))];
-  const found: DateExample[] = [];
+  const examples: DateExample[] = [];
   for (const column of asked) {
+    const found: DateExample[] = [];
     const { cells, context } = columns[column]!;
     cells.forEach((text, row) => {
       const cell = cellOf(text, context);
@@ -513,8 +609,9 @@ export function dateQuestion({ columns }: DateDecision): DateQuestion | null {
       const dates = variants.map((order) => cell.readings.find((r) => r.order === order)?.key ?? null);
       keep(found, { column, row, text, dates });
     });
+    examples.push(...found.slice(0, asked.length === 1 ? 2 : 1));
   }
-  return { columns: asked, variants, examples: found };
+  return { columns: asked, variants, examples };
 }
 
 /** The person's order goes to the open columns that allow it; it never overrides a proof. */

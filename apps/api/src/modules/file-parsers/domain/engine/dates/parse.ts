@@ -5,7 +5,7 @@ import { eraYear } from "../../calendars.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { exists } from "./calendar.ts";
-import { monthOfName } from "./month-names.ts";
+import { isDoubtfulMonth, monthOfName } from "./month-names.ts";
 
 export const DATE_ORDERS = ["dmy", "mdy", "ymd", "ydm"] as const;
 export type DateOrder = (typeof DATE_ORDERS)[number];
@@ -26,6 +26,15 @@ export interface ParsedDate {
   /** The year has two digits. */
   readonly short: boolean;
   readonly era: boolean;
+  /** The month's name is another month in a language outside the set. */
+  readonly doubtfulMonth: boolean;
+  /**
+   * For a date without a year whose day may stand last («Mar-26», «03/26»): that number when it has two digits, so could
+   * be a year, else -1. Null for any other writing.
+   */
+  readonly trailing: number | null;
+  /** «26-Mar-03»: the date if the first number were the year. */
+  readonly yearInFront: Candidate | null;
 }
 
 const ZONE = String.raw`(?: ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d))?`;
@@ -38,6 +47,8 @@ const TIME = new RegExp(
 const YEAR_WORD = / ?(?:р|г|r)\.$/;
 const COMPACT =
   /^(\d{4})(\d{2})(\d{2})(?:(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d(?:\.\d{1,3})?)?(?:\[[^\]]{1,12}\])?)?$/;
+/** The last year of a closed era. Heisei stays open: old programs still print it after 2019. */
+const LAST_ERA_YEAR: Readonly<Record<string, number>> = { 昭和: 64, S: 64, 大正: 15, T: 15, 明治: 45, M: 45 };
 const YEAR_FIRST = /^(\d{4})(\. ?|[./-])(\d{1,2})\2(\d{1,2})\.?$/;
 const YEAR_FIRST_CJK = /^(\d{4})年(\d{1,2})月(\d{1,2})日$/;
 const ERA = /^(令和|平成|昭和|大正|明治|[RHSTM])\.?(\d{1,2})[./年-](\d{1,2})[./月-](\d{1,2})日?$/;
@@ -55,7 +66,18 @@ const own = (
   why: ParsedDate["own"],
   candidates: Candidate[],
   more: Partial<ParsedDate> = {},
-): ParsedDate => ({ candidates, own: why, short: false, era: false, ...more });
+): ParsedDate => ({
+  candidates,
+  own: why,
+  short: false,
+  era: false,
+  doubtfulMonth: false,
+  trailing: null,
+  yearInFront: null,
+  ...more,
+});
+
+const trailingYear = (digits: string): number => (digits.length === 2 ? Number(digits) : -1);
 
 /** A year of four digits; fewer than a thousand is no year of a statement. */
 const fullYear = (digits: string): number => (Number(digits) >= 1000 ? Number(digits) : -1);
@@ -76,7 +98,10 @@ function yearFirst(core: string): ParsedDate | null {
   }
   const era = ERA.exec(core);
   if (!era) return null;
-  const year = eraYear(era[1]!, Number(era[2]))!;
+  const n = Number(era[2]);
+  // A year the era never had is no date, not a year of the next era.
+  if (n < 1 || n > (LAST_ERA_YEAR[era[1]!] ?? 99)) return null;
+  const year = eraYear(era[1]!, n)!;
   return own("year-first", candidate("ymd", year, Number(era[3]), Number(era[4])), { era: true });
 }
 
@@ -86,7 +111,13 @@ function named(core: string): ParsedDate | null {
     if (month === null) return null;
     const short = year?.length === 2;
     const value = year === undefined ? null : short ? Number(year) : fullYear(year);
-    return own("month-name", candidate(order, value, month, Number(day)), { short });
+    const turned = order === "dmy" && short && day.length === 2;
+    return own("month-name", candidate(order, value, month, Number(day)), {
+      short,
+      doubtfulMonth: isDoubtfulMonth(name),
+      trailing: order === "mdy" && year === undefined ? trailingYear(day) : null,
+      yearInFront: turned ? (candidate("ymd", Number(day), month, Number(year))[0] ?? null) : null,
+    });
   };
   const dayFirst = DAY_NAME.exec(core);
   if (dayFirst) return build("dmy", dayFirst[2]!, dayFirst[1]!, dayFirst[3]);
@@ -101,12 +132,9 @@ function numeric(core: string): ParsedDate | null {
   const yearless = YEARLESS.exec(core);
   if (yearless) {
     const [a, b] = [Number(yearless[1]), Number(yearless[2] ?? yearless[3])];
-    return {
-      candidates: [...candidate("dmy", null, b, a), ...candidate("mdy", null, a, b)],
-      own: null,
-      short: false,
-      era: false,
-    };
+    return own(null, [...candidate("dmy", null, b, a), ...candidate("mdy", null, a, b)], {
+      trailing: trailingYear(yearless[2] ?? yearless[3]!),
+    });
   }
   const found = NUMERIC.exec(core);
   if (!found) return null;
@@ -121,7 +149,7 @@ function numeric(core: string): ParsedDate | null {
       candidates.push(...candidate("ymd", a, b, c), ...candidate("ydm", a, c, b));
     }
   }
-  return { candidates, own: null, short: third.length !== 4, era: false };
+  return own(null, candidates, { short: third.length !== 4 });
 }
 
 /** Null for a cell that is no date: unknown writing, a look-alike or an invisible character inside. */

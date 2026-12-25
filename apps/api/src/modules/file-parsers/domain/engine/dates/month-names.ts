@@ -54,3 +54,9 @@ const MONTHS: ReadonlyMap<string, number | null> = (() => {
 
 /** The month (1–12) a whole word names, or null for no month and for two. */
 export const monthOfName = (word: string): number | null => MONTHS.get(fold(word)) ?? null;
+
+/** Words of a language outside the set, where they name another month: Croatian «listopad» and «lis» are October,
+ * «lip» June, «srp» July. The month of the set is still read, but never silently. */
+const DOUBTFUL: ReadonlySet<string> = new Set(["listopad", "listopada", "lis", "lip", "srp"]);
+
+export const isDoubtfulMonth = (word: string): boolean => DOUBTFUL.has(fold(word));
