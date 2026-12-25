@@ -91,7 +91,9 @@ describe("IMP-08@main-flows FR 21: the decision `intoFile`", () => {
 
   it("IMP-08@main-flows FR 21: the merged file goes to the account made for the target; otherwise it is undecided", () => {
     const at = (...all: Decided[]) => new Map(all.map((d) => [d.slot, d.decision]));
-    expect(ownAccountOf(feb, at(create(1), into(2, 1)))).toBe(createdAccountId(BATCH, id(1), "own"));
+    expect(ownAccountOf(feb, at(create(1), into(2, 1)))).toBe(
+      createdAccountId(BATCH, id(1), "own", undefined),
+    );
     expect(ownAccountOf(feb, at(into(2, 1)))).toBeNull();
     expect(ownAccountOf(feb, at(own(1, { action: "skip" }), into(2, 1)))).toBeNull();
     expect(ownAccountOf(feb, at(own(1, { action: "existing", accountId: MINE }), into(2, 1)))).toBeNull();

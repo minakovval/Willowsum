@@ -218,5 +218,25 @@
     "issue": 2494,
     "title": "a history file with words in several charged sums gives the purchase the charged currency",
     "file": "defects/d2494-text-charge.csv"
+  },
+  {
+    "issue": 2510,
+    "title": "an unnamed column of numbers becomes the sum beside a column of expenses",
+    "file": "defects/d2510-running-total-beside-expenses.csv"
+  },
+  {
+    "issue": 2458,
+    "title": "a history file with a «Foreign amount» takes the purchase sum with the account's currency",
+    "file": "defects/d2458-history-foreign-amount.csv"
+  },
+  {
+    "issue": 2378,
+    "title": "a balance chain of rows in reverse order proves thousands and the sum is read 1000 times larger",
+    "file": "defects/d2378-chain-reversed-thousands.csv"
+  },
+  {
+    "issue": 2460,
+    "title": "a short UTF-8 file with only a currency sign in a column name is read as Windows-1251",
+    "file": "defects/d2460-yen-only-utf8.csv"
   }
 ]

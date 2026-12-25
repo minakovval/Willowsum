@@ -646,7 +646,7 @@ describe("IMP-07@poc FR 8: whatever the apply would do otherwise is listed", () 
         new Map([mine, other].map((f) => [f.batchFileId, f])),
       ).changes.map((c) => [c.before?.currency, c.before?.state, c.after?.currency, c.after?.state]);
     expect(shown([made(FILE, "a0", "USD")])).toEqual([["USD", "ok", "USD", "ok"]]);
-    const accountId = createdAccountId(other.batchId, other.batchFileId, "a0");
+    const accountId = createdAccountId(other.batchId, other.batchFileId, "a0", other.checks.accounts);
     expect(shown([made(other.batchFileId, "a0", "UAH"), chosen("a0", { accountId })])).toEqual([
       ["UAH", "ok", "UAH", "ok"],
     ]);

@@ -711,7 +711,7 @@ describe("IMP-16@poc AC3: the file got its account by a decision, not at the upl
   });
 
   it("IMP-16@poc AC3: «Створити рахунок» — the rows go to the account the batch made, in the currency it was made in", async () => {
-    const made = createdAccountId(LATER, FILE, "own");
+    const made = createdAccountId(LATER, FILE, "own", undefined);
     expect(
       await run({
         checks: checks(),

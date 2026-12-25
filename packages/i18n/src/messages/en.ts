@@ -2442,6 +2442,11 @@ export const en: Messages = {
   "gallery.goalProgress.sums.paused": "€1,200.00 of €3,000.00",
   "gallery.goalProgress.sums.empty": "€0.00 of €3,000.00",
   "gallery.goalProgress.sums.long": "€2,250.00 of €3,000.00",
+  "gallery.shell.title": "Top menu",
+  "gallery.shell.pages": "With the row of pages",
+  "gallery.shell.noRow": "Section without the row",
+  "gallery.shell.noName": "Name not loaded yet",
+  "gallery.shell.scrolled": "After scrolling",
   "gallery.ring.title": "Progress ring",
   "gallery.ring.intro":
     "Design v2: the progress ring of one goal — an 8 px track and arc, the percent in the centre, the name under the ring. A goal takes the goal scale colour, anything else the brand colour.",

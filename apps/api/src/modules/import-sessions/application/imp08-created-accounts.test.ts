@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
 import { accountsToCreate, createdAccountId, last4Of, OWN_ACCOUNT } from "./created-accounts.ts";
+import { balancesToSet } from "./opening-balances.ts";
 import {
   checkDecision,
   DecisionRefused,
@@ -132,8 +133,8 @@ describe("IMP-08@main-flows FR 8: «Створити рахунок» is a decis
     );
     expect(out.refusals).toEqual([]);
     expect(out.files[0]!.accounts).toEqual([
-      { key: "a0", accountId: createdAccountId(BATCH, FILE, "a0") },
-      { key: "a1", accountId: createdAccountId(BATCH, FILE, "a1") },
+      { key: "a0", accountId: createdAccountId(BATCH, FILE, "a0", f.checks.accounts) },
+      { key: "a1", accountId: createdAccountId(BATCH, FILE, "a1", f.checks.accounts) },
       { key: "a2", accountId: null },
     ]);
   });
@@ -150,7 +151,7 @@ describe("IMP-08@main-flows AC33: «Додати до іншого…»", () => 
         { kind: "file-account", fileId: FILE, account: "a2", action: "existing", accountId: MINE },
       ]),
     );
-    const made = createdAccountId(BATCH, FILE, "a0");
+    const made = createdAccountId(BATCH, FILE, "a0", f.checks.accounts);
     expect(out.files[0]!.accounts).toEqual([
       { key: "a0", accountId: made },
       { key: "a1", accountId: made },
@@ -176,7 +177,7 @@ describe("IMP-08@main-flows FR 7, FR 8: a file's one account", () => {
     ]);
     const made = readiness([f], decide(f, [create(OWN_ACCOUNT, { name: "Моно" })]));
     expect(made.ready).toBe(true);
-    expect(made.files[0]!.ownAccountId).toBe(createdAccountId(BATCH, FILE, OWN_ACCOUNT));
+    expect(made.files[0]!.ownAccountId).toBe(createdAccountId(BATCH, FILE, OWN_ACCOUNT, undefined));
     const mine = readiness(
       [f],
       decide(f, [
@@ -192,7 +193,7 @@ describe("IMP-08@main-flows FR 7, FR 8: a file's one account", () => {
     expect(c).toEqual({
       fileId: FILE,
       key: OWN_ACCOUNT,
-      accountId: createdAccountId(BATCH, FILE, OWN_ACCOUNT),
+      accountId: createdAccountId(BATCH, FILE, OWN_ACCOUNT, undefined),
       name: "Моно чорна",
       bank: "Монобанк",
       currency: "UAH",
@@ -219,13 +220,81 @@ describe("IMP-08@main-flows FR 7, FR 8: a file's one account", () => {
 });
 
 describe("IMP-16@main-flows FR 3: the account's id says which batch made it", () => {
-  it("IMP-16@main-flows FR 3: the id is the same for the same batch, file and key, a UUID, and another for any other", () => {
-    const a = createdAccountId(BATCH, FILE, "a0");
-    expect(a).toBe(createdAccountId(BATCH, FILE, "a0"));
+  it("IMP-16@main-flows FR 3: the id is the same for the same batch, file and account, a UUID, and another for any other", () => {
+    const found = review().checks.accounts;
+    const a = createdAccountId(BATCH, FILE, "a0", found);
+    expect(a).toBe(createdAccountId(BATCH, FILE, "a0", found));
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(new Set([a, createdAccountId(BATCH, FILE, "a1"), createdAccountId(MINE, FILE, "a0")]).size).toBe(
-      3,
+    expect(
+      new Set([a, createdAccountId(BATCH, FILE, "a1", found), createdAccountId(MINE, FILE, "a0", found)])
+        .size,
+    ).toBe(3);
+  });
+
+  const of = (source: "column" | "block", ...accounts: ReturnType<typeof acc>[]) =>
+    ({ source, accounts, unassigned: 0 }) as const;
+  const id = (found: ReturnType<typeof of>, key: string) => createdAccountId(BATCH, FILE, key, found);
+
+  it("IMP-08@main-flows FR 8: the id follows the account to another place in the file, whatever the case of its name", () => {
+    const before = of("column", acc("a0", "Моно"), acc("a1", "Готівка"));
+    const after = of("column", acc("a0", "готівка"), acc("a1", "Моно"));
+    expect(id(after, "a1")).toBe(id(before, "a0"));
+    expect(id(after, "a0")).toBe(id(before, "a1"));
+    expect(id(of("column", acc("a0", "Готівка")), "a0")).toBe(id(before, "a1"));
+    // A file read as one account before and as several after (or back) never takes the other's account.
+    expect([id(before, "a0"), id(before, "a1")]).not.toContain(
+      createdAccountId(BATCH, FILE, OWN_ACCOUNT, undefined),
     );
+  });
+
+  it("IMP-08@main-flows FR 8: another currency, another way of finding or an equal account is another account", () => {
+    const two = of("column", acc("a0", "Моно", "EUR"), acc("a1", "Моно", "USD"), acc("a2", "Моно", "EUR"));
+    const ids = [
+      id(two, "a0"),
+      id(two, "a1"),
+      id(two, "a2"),
+      id(of("block", acc("a0", "Моно", "EUR")), "a0"),
+    ];
+    expect(new Set(ids).size).toBe(4);
+    // Equal ones are told apart by their number among equals, not by their place.
+    const moved = of("column", acc("a0", "Моно", "USD"), acc("a1", "Моно", "EUR"), acc("a2", "Моно", "EUR"));
+    expect([id(moved, "a1"), id(moved, "a0"), id(moved, "a2")]).toEqual(ids.slice(0, 3));
+  });
+
+  it("IMP-08@main-flows FR 8: of accounts the file shows alike the person's name is part of the id; of any other it is not", () => {
+    const alike = of("column", acc("a0", "…1234"), acc("a1", "…1234"), acc("a2", "Готівка"));
+    const named = (key: string, name: string) => createdAccountId(BATCH, FILE, key, alike, name);
+    expect(named("a0", "Картка Івана")).not.toBe(named("a0", "Картка Олени"));
+    expect(named("a0", "…1234")).not.toBe(named("a1", "…1234"));
+    expect(named("a2", "Готівка дома")).toBe(named("a2", "Готівка"));
+    // Only one of them left in the file: not the account made for the other.
+    expect(createdAccountId(BATCH, FILE, "a0", of("column", acc("a0", "…1234")), "Картка Івана")).not.toBe(
+      named("a0", "Картка Олени"),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8: the same account in two files of the batch is two accounts", () => {
+    const found = review().checks.accounts;
+    expect(createdAccountId(BATCH, MINE, "a0", found)).not.toBe(createdAccountId(BATCH, FILE, "a0", found));
+  });
+
+  it("IMP-08@main-flows FR 8: of accounts shown alike the plan, the accounts made and the balances name the same ids", () => {
+    const f = review();
+    const same = {
+      ...f,
+      checks: { ...f.checks, accounts: of("column", acc("a0", "…1234"), acc("a1", "…1234")) },
+    } as FileReview;
+    const d = decide(same, [
+      create("a0", { name: "Картка Олени", balances: [{ currency: "UAH", amount: "10" }] }),
+      create("a1", { name: "Картка Івана", balances: [{ currency: "UAH", amount: "20" }] }),
+    ]);
+    const made = accountsToCreate([same], d).map((c) => c.accountId);
+    expect(new Set(made).size).toBe(2);
+    expect(readiness([same], d).files[0]!.accounts!.map((a) => a.accountId)).toEqual(made);
+    expect(balancesToSet([same], d).map((b) => [b.accountId, b.amount])).toEqual([
+      [made[0], "10"],
+      [made[1], "20"],
+    ]);
   });
 
   it("IMP-15@main-flows FR 7: a column of a wide file is made only once the person confirmed the accounts", () => {

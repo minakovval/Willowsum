@@ -53,6 +53,7 @@ import { GALLERY_TOKENS_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
+import { ShellDemo } from "./ShellDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { IconSetV2Demo } from "./IconSetV2Demo.tsx";
@@ -590,7 +591,7 @@ export function AmountsSection() {
   return (
     <Section id="g-amounts" component="CMP-07 CMP-08" title={t("gallery.section.amounts")}>
       <dl className="gallery-amounts">
-        <div>
+        <div className="gallery-amounts__total">
           <dt className="ws-text-label ws-muted">{t("gallery.amounts.total")}</dt>
           <dd>
             <Amount value={SAMPLE.total} size="amount-xl" />
@@ -752,6 +753,10 @@ export function GalleryTokensPage() {
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
         </PageTabs>
         <TabsDemo />
+      </Section>
+
+      <Section id="g-shell" component="CMP-69" title={t("gallery.shell.title")}>
+        <ShellDemo />
       </Section>
 
       <Section id="g-changed" component="CMP-79" title={t("gallery.changedValue.title")}>

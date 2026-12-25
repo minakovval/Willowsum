@@ -3,6 +3,16 @@
 import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import type { TableLayout } from "./layout.ts";
+import type { RecordMarkOfSplit } from "./table/records.ts";
+import {
+  cutColumns,
+  extentOf,
+  isNoValue,
+  looksCutAt,
+  looksLikeData,
+  looksLikeRow,
+  rowShapeOf,
+} from "./table/values.ts";
 
 export const RECORD_CLASSES = [
   "intro",
@@ -29,6 +39,9 @@ export type RecordReason =
   | "date-of-row-above"
   | "text-of-operation-above"
   | "cell-count-differs"
+  | "maybe-thousands-comma"
+  | "stray-quote"
+  | "outside-table"
   | "date-unreadable"
   | "amount-unreadable"
   | "balance-unreadable"
@@ -36,7 +49,7 @@ export type RecordReason =
   | "no-date-above"
   | "no-amount";
 
-export type RecordMark = "date-from-row-above" | "pending";
+export type RecordMark = "date-from-row-above" | "pending" | "doubtful-quote" | "possible-header";
 
 export interface LedgerRecord {
   /** Index of the record in the file, from 0. */
@@ -96,23 +109,80 @@ interface Row {
 
 const NO_ROW = { date: null, amount: null, balance: null, pending: false, openState: null } as const;
 
-function readRow(cells: readonly string[], layout: TableLayout): Row {
+/** What the whole table says about its cells (ENG-02 FR 8). */
+interface TableFacts {
+  /** The cells up to the last one that is not blank in any record of the table, its header lines included. */
+  readonly used: number;
+  readonly cut: ReadonlySet<number>;
+  /** What most records that do not look cut have, trailing empty cells included. */
+  readonly usual: number;
+  /** Whether a record outside the table has a date and a figure where its rows have them. */
+  readonly isShapedAsRow: (cells: readonly string[]) => boolean;
+}
+
+function factsOf(cells: readonly (readonly string[])[], layout: TableLayout): TableFacts {
+  const data: (readonly string[])[] = [];
+  const lengths = new Map<number, number>();
+  let used = 0;
+  for (const index of layout.headerRecords) used = Math.max(used, extentOf(cells[index] ?? []));
+  for (let index = layout.firstRecord; index <= Math.min(layout.lastRecord, cells.length - 1); index++) {
+    const record = cells[index]!;
+    if (layout.headerRecords.has(index) || isBlank(record)) continue;
+    used = Math.max(used, extentOf(record));
+    data.push(record);
+    // Cut records have the extra cell themselves: when they are the most, they must not set what is usual.
+    if (layout.amountColumns.some((column) => looksCutAt(record, column))) continue;
+    lengths.set(record.length, (lengths.get(record.length) ?? 0) + 1);
+  }
+  let usual = layout.columns;
+  for (const [length, count] of lengths) if (count > (lengths.get(usual) ?? 0)) usual = length;
+  const looksLikeRows = rowShapeOf(data, Math.min(layout.columns, used));
+  const isShapedAsRow = (record: readonly string[]) =>
+    looksLikeRows(record) ||
+    (layout.readDate(record[layout.dateColumn] ?? "").kind === "value" &&
+      layout.amountColumns.some(
+        (column) => layout.readFigure(record[column] ?? "", column).kind === "value",
+      ));
+  return { used, usual, cut: cutColumns(data, layout.amountColumns), isShapedAsRow };
+}
+
+/** Whether the table's own readers find a date or an amount in its columns. */
+const isReadable = (cells: readonly string[], layout: TableLayout): boolean =>
+  layout.readDate(cells[layout.dateColumn] ?? "").kind === "value" ||
+  layout.amountColumns.some((column) => layout.readFigure(cells[column] ?? "", column).kind === "value");
+
+const NOTHING = { kind: "empty" } as const;
+
+function readRow(cells: readonly string[], layout: TableLayout, facts: TableFacts): Row {
+  const cut = layout.amountColumns.some((column) => facts.cut.has(column) && looksCutAt(cells, column));
+  // Trailing cells empty in the whole table are ignored; an extra cell of a record that looks cut is not.
+  // So is one more cell than the other records have, whatever stands in the next column (ENG-02 edge case 9).
+  const extra =
+    cells.length > Math.max(layout.columns, facts.usual) &&
+    layout.amountColumns.some((column) => looksCutAt(cells, column));
+  const length =
+    extra || (cut && cells.length > layout.columns) ? cells.length : Math.min(cells.length, facts.used);
   // With another number of cells the columns are not where they should be: nothing is read from them.
-  if (cells.length !== layout.columns) return { ...NO_ROW, fault: "cell-count-differs" };
-  let fault: RecordReason | null = null;
-  const date = layout.readDate(cells[layout.dateColumn] ?? "");
-  if (date.kind === "unreadable") fault = "date-unreadable";
+  if (length !== Math.min(layout.columns, facts.used)) return { ...NO_ROW, fault: "cell-count-differs" };
+  let fault: RecordReason | null = cut ? "maybe-thousands-comma" : null;
+  const dateCell = cells[layout.dateColumn] ?? "";
+  const date = isNoValue(dateCell) ? NOTHING : layout.readDate(dateCell);
+  if (date.kind === "unreadable") fault ??= "date-unreadable";
+  const figure = (column: number) => {
+    const cell = cells[column] ?? "";
+    return isNoValue(cell) ? NOTHING : layout.readFigure(cell, column);
+  };
 
   let amount: Decimal | null = null;
   for (const column of layout.amountColumns) {
-    const reading = layout.readFigure(cells[column] ?? "", column);
+    const reading = figure(column);
     if (reading.kind === "unreadable") fault ??= "amount-unreadable";
     if (reading.kind === "value") amount = (amount ?? new Decimal("0")).plus(reading.value);
   }
 
   let balance: Decimal | null = null;
   if (layout.balanceColumn !== null) {
-    const reading = layout.readFigure(cells[layout.balanceColumn] ?? "", layout.balanceColumn);
+    const reading = figure(layout.balanceColumn);
     if (reading.kind === "unreadable") fault ??= "balance-unreadable";
     if (reading.kind === "value") balance = reading.value;
   }
@@ -199,13 +269,13 @@ const continuesChain = (older: Row, newer: Row): boolean =>
  * both ways count. What cannot be read in such a line does not keep it a header: `classifyRow` makes it unrecognised,
  * which a person sees.
  */
-function misreadHeaders(rows: readonly (Row | null)[], layout: TableLayout): ReadonlySet<number> {
+function misreadHeaders(rows: ReadonlyMap<number, Row>, layout: TableLayout): ReadonlySet<number> {
   const misread = new Set<number>();
   const pass = (indexes: Iterable<number>): void => {
     let neighbour: Row | null = null;
     for (const index of indexes) {
-      const row = rows[index] ?? null;
-      if (row === null) continue;
+      const row = rows.get(index);
+      if (row === undefined) continue;
       if (layout.headerRecords.has(index)) {
         const chained =
           neighbour !== null && (continuesChain(neighbour, row) || continuesChain(row, neighbour));
@@ -223,55 +293,122 @@ function misreadHeaders(rows: readonly (Row | null)[], layout: TableLayout): Rea
   return misread;
 }
 
-/**
- * Gives every record one class. Throws `NothingToImportError` for a non-empty file without any operation and balance.
- */
-export function buildLedger(cells: readonly (readonly string[])[], layout: TableLayout): RecordLedger {
-  const rows = cells.map((record) => (isBlank(record) ? null : readRow(record, layout)));
-  const misread = misreadHeaders(rows, layout);
-  const isHeader = (index: number) => layout.headerRecords.has(index) && !misread.has(index);
-  const undated = rows.filter(
-    (row, index) =>
-      row !== null && isUndatedCandidate(row) && (misread.has(index) || isDataRecord(index, layout)),
-  ).length;
+export class TableOrderError extends DomainError {
+  constructor() {
+    super("TABLES_OVERLAP", "Tables of one file follow one another");
+  }
+}
 
-  const counts = Object.fromEntries(RECORD_CLASSES.map((name) => [name, 0])) as Record<RecordClass, number>;
-  const openStates = new Map<string, number[]>();
+interface Account {
+  readonly records: LedgerRecord[];
+  readonly openStates: Map<string, number[]>;
+}
+
+/**
+ * The records from `from` up to `to`: one table with what stands before it and, for the last, after it. Without a layout
+ * the file has no table at all.
+ */
+function accountFor(
+  cells: readonly (readonly string[])[],
+  layout: TableLayout | null,
+  marks: readonly (readonly RecordMarkOfSplit[])[],
+  span: { readonly from: number; readonly to: number; readonly previous: TableLayout | null },
+  account: Account,
+): void {
+  const facts = layout ? factsOf(cells, layout) : null;
+  const rows = new Map<number, Row>();
+  for (let index = span.from; layout && facts && index < span.to; index++) {
+    const record = cells[index]!;
+    if (isBlank(record)) continue;
+    const row = readRow(record, layout, facts);
+    rows.set(index, marks[index]?.includes("stray-quote") ? { ...row, fault: "stray-quote" } : row);
+  }
+  const misread = layout ? misreadHeaders(rows, layout) : new Set<number>();
+  let undated = 0;
+  for (const [index, row] of rows) {
+    if (layout && isUndatedCandidate(row) && (misread.has(index) || isDataRecord(index, layout))) undated++;
+  }
   let dateAbove: string | null = null;
   let operationAbove: number | null = null;
 
-  const records = cells.map((record, index): LedgerRecord => {
-    const row = rows[index] ?? null;
-    const outside = !misread.has(index) && (index < layout.firstRecord || index > layout.lastRecord);
+  for (let index = span.from; index < span.to; index++) {
+    const record = cells[index]!;
+    const row = rows.get(index) ?? null;
+    const before = !layout || index < layout.firstRecord;
+    const outside = !layout || (!misread.has(index) && (before || index > layout.lastRecord));
+    // Outside a table only the intro of the first one may hold figures; elsewhere they may be a lost row, also when only
+    // the readers of a table next to it know the date or the amount («120,50 грн» has no shape of a figure).
+    const lost = () =>
+      layout && before && !span.previous
+        ? facts!.isShapedAsRow(record) || looksLikeRow(record)
+        : looksLikeData(record) ||
+          [span.previous, layout].some((table) => table !== null && isReadable(record, table)) ||
+          ((marks[index]?.length ?? 0) > 0 && record.some((cell) => /\d/.test(cell)));
 
     let verdict: Verdict;
-    if (row === null) verdict = plain("empty", "blank");
-    else if (isHeader(index)) verdict = plain("header", "header-line");
-    else if (layout.balanceRecords.has(index)) verdict = plain("balance", "known-balance");
-    else if (layout.totalRecords.has(index)) verdict = plain("total", "known-total");
-    else if (outside && index < layout.firstRecord) verdict = plain("intro", "before-table");
+    if (isBlank(record)) verdict = plain("empty", "blank");
+    else if (layout?.headerRecords.has(index) && !misread.has(index))
+      verdict = plain("header", "header-line");
+    else if (row?.fault === "stray-quote" && (!outside || lost()))
+      verdict = plain("unrecognised", "stray-quote");
+    else if (layout?.balanceRecords.has(index)) verdict = plain("balance", "known-balance");
+    else if (layout?.totalRecords.has(index)) verdict = plain("total", "known-total");
+    else if (outside && (lost() || (marks[index]?.includes("off-grid") && looksLikeData(record))))
+      verdict = plain("unrecognised", "outside-table");
+    else if (outside && before) verdict = plain("intro", "before-table");
     else if (outside) verdict = plain("footer", "after-table");
-    else verdict = classifyRow(record, row, layout, { undated, dateAbove, operationAbove });
+    else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
+    if (marks[index]?.includes("doubtful-quote")) {
+      verdict = { ...verdict, marks: [...verdict.marks, "doubtful-quote"] };
+    }
+    if (layout?.doubtfulHeaders?.has(index)) {
+      verdict = { ...verdict, marks: [...verdict.marks, "possible-header"] };
+    }
 
-    counts[verdict.class] += 1;
     // Empty and header lines (a page break) do not part an operation from its text.
     if (verdict.class === "operation") operationAbove = index;
     else if (!["continuation", "empty", "header"].includes(verdict.class)) operationAbove = null;
 
     if (row !== null && !outside && !["header", "continuation"].includes(verdict.class)) {
       // A data record whose date cannot be told hides which date is the nearest one: none is passed down.
-      const unknown = row.fault === "date-unreadable" || row.fault === "cell-count-differs";
+      const unknown = ["date-unreadable", "cell-count-differs", "stray-quote"].includes(row.fault ?? "");
       if (row.date !== null) dateAbove = row.date;
       else if (unknown && verdict.class === "unrecognised") dateAbove = null;
     }
     if ((verdict.class === "operation" || verdict.class === "unrecognised") && row?.openState != null) {
-      const seen = openStates.get(row.openState);
-      if (seen === undefined) openStates.set(row.openState, [index]);
+      const seen = account.openStates.get(row.openState);
+      if (seen === undefined) account.openStates.set(row.openState, [index]);
       else seen.push(index);
     }
-    return { index, ...verdict };
-  });
+    account.records.push({ index, ...verdict });
+  }
+}
 
+/**
+ * Gives every record one class. Several tables of one file (ENG-02 FR 7) are each read by their own layout, in file
+ * order, into one account; the lines between two belong to the one that follows. `marks` are the splitter's, by record.
+ * Throws `NothingToImportError` for a non-empty file without any operation and balance.
+ */
+export function buildLedger(
+  cells: readonly (readonly string[])[],
+  layout: TableLayout | readonly TableLayout[],
+  marks: readonly (readonly RecordMarkOfSplit[])[] = [],
+): RecordLedger {
+  const layouts: readonly TableLayout[] = [layout].flat();
+  const account: Account = { records: [], openStates: new Map() };
+  let from = 0;
+  layouts.forEach((table, k) => {
+    if (k > 0 && table.firstRecord < from) throw new TableOrderError();
+    const to = k === layouts.length - 1 ? cells.length : Math.min(cells.length, table.lastRecord + 1);
+    accountFor(cells, table, marks, { from, to, previous: layouts[k - 1] ?? null }, account);
+    from = to;
+  });
+  if (layouts.length === 0)
+    accountFor(cells, null, marks, { from: 0, to: cells.length, previous: null }, account);
+
+  const { records, openStates } = account;
+  const counts = Object.fromEntries(RECORD_CLASSES.map((name) => [name, 0])) as Record<RecordClass, number>;
+  for (const record of records) counts[record.class] += 1;
   const ledger: RecordLedger = {
     records,
     counts,
