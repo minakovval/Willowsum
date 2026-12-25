@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -16,7 +17,10 @@ import {
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
+import { addedWalletsTx } from "../src/modules/import-sessions/adapters/db/added-wallets.ts";
+import { applicationsTx } from "../src/modules/import-sessions/adapters/db/applications.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
+import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
 import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
@@ -175,6 +179,41 @@ async function parsed(space: Space, bytes: Buffer, accountId: string) {
   return { batchId: batch.batchId, fileId: batch.fileIds[0]! };
 }
 
+/** The restore of skipped rows after a rollback, as src/wiring.ts runs it. */
+async function restore(householdId: string): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, {
+        keys,
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          wallets,
+          ledger: createLedger(db.databases.for("ledger")),
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+        }),
+        accounts: {
+          walletCurrencies: async (h, id) =>
+            accountsOf.get(`${h}/${id}`)?.subaccounts.map((x) => x.currency) ?? null,
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
 const fileUrl = (b: { batchId: string; fileId: string }, tail: string) =>
   `/v1/import/batches/${b.batchId}/files/${b.fileId}/${tail}`;
 
@@ -221,6 +260,7 @@ beforeAll(async () => {
               audit,
               newId: randomUUID,
               now: clock.now,
+              categories: createTransactionCategoryRead(db.databases.for("categorization")),
             }),
           },
           preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
@@ -523,5 +563,186 @@ describe("IMP-05@main-flows (sec2482): the choice of a column and the decisions 
     const before = await written(space);
     expect((await decide(space, b.batchId, [fill(b, FILL_COLUMN, "EUR")])).statusCode).toBe(409);
     expect(await written(space)).toEqual(before);
+  });
+});
+
+describe("IMP-05@main-flows (#2485): the same rows filled from another column or in another currency", () => {
+  /** STATEMENT with one more spare column «Value two», put before «SUM in EUR», its figures doubled. */
+  const WIDE = Buffer.from(
+    STATEMENT.toString("utf8")
+      .trimEnd()
+      .split("\r\n")
+      .map((line, i) => {
+        const cells = line.split(";");
+        const eur = cells[FILL_COLUMN - 1]!;
+        cells.splice(
+          FILL_COLUMN - 1,
+          0,
+          i === 0 ? "Value two" : eur === "—" ? eur : new Decimal(eur).times(2).toFixed(2),
+        );
+        return cells.join(";");
+      })
+      .join("\r\n") + "\r\n",
+  );
+  /** Other bytes, the same operations. */
+  const COPY = Buffer.concat([STATEMENT, Buffer.from("\r\n")]);
+
+  /** The statement into `accountId`, filled in `currency`, the two unreadable rows left out. */
+  async function chosen(space: Space, bytes: Buffer, currency: string, accountId = space.uah) {
+    const b = await parsed(space, bytes, accountId);
+    const account = accountsOf.get(`${space.householdId}/${accountId}`)!;
+    const has = account.subaccounts.some((s) => s.currency === currency);
+    const sent = await decide(space, b.batchId, [
+      fill(b, FILL_COLUMN, currency),
+      ...(has ? [] : [{ ...addEur(space, b), accountId, addCurrencies: [currency] }]),
+      ...[5, 6].map((row) => ({ kind: "row", fileId: b.fileId, row, action: "exclude" })),
+    ]);
+    expect(sent.statusCode, sent.body).toBe(200);
+    return b;
+  }
+
+  async function apply(space: Space, b: { batchId: string }) {
+    const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/apply`, {});
+    expect(res.statusCode, res.body).toBe(200);
+  }
+
+  async function duplicates(space: Space, b: { batchId: string; fileId: string }) {
+    const res = await call(space, "GET", fileUrl(b, "duplicates"));
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json().items as { row: number; kind: string }[])
+      .filter((r) => r.row === 3 || r.row === 4)
+      .map((r) => [r.row, r.kind]);
+  }
+
+  /** The first import: rows 3 and 4 filled from «SUM in EUR» in EUR. */
+  async function first(space: Space) {
+    const b = await chosen(space, STATEMENT, "EUR");
+    await apply(space, b);
+    return { b, rows: await written(space) };
+  }
+
+  const BOTH = [
+    [3, "duplicate"],
+    [4, "duplicate"],
+  ];
+
+  it.each([
+    ["another currency", COPY, "USD"],
+    ["another column", WIDE, "EUR"],
+  ])(
+    "IMP-05@main-flows FR 12, AC13: %s — shown before the apply, nothing written",
+    async (_name, bytes, currency) => {
+      const space = await newSpace();
+      const { rows } = await first(space);
+      const again = await chosen(space, bytes, currency);
+      expect(await duplicates(space, again)).toEqual(BOTH);
+      await apply(space, again);
+      expect(await written(space)).toEqual(rows);
+    },
+  );
+
+  it("IMP-05@main-flows FR 12, AC13: «імпортувати все одно» writes that one row; the same choice again stays silent", async () => {
+    const space = await newSpace();
+    const { rows } = await first(space);
+    const again = await chosen(space, COPY, "USD");
+    const anyway = { kind: "row", fileId: again.fileId, row: 3, action: "import-anyway" };
+    const sent = await decide(space, again.batchId, [anyway]);
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await duplicates(space, again)).toEqual([[4, "duplicate"]]);
+    await apply(space, again);
+    const after = await written(space);
+    expect(after).toHaveLength(rows.length + 1);
+    expect(after).toEqual(expect.arrayContaining([...rows, { row: 3, amount: "-5", currency: "USD" }]));
+
+    const same = await chosen(space, Buffer.concat([COPY, Buffer.from("\r\n")]), "EUR");
+    expect(await duplicates(space, same)).toEqual(BOTH);
+    await apply(space, same);
+    expect(await written(space)).toEqual(after);
+  });
+
+  it("IMP-05@main-flows FR 12, AC13: «імпортувати все одно» is no decision for a row nothing can fill", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, STATEMENT, space.uah);
+    const res = await decide(space, b.batchId, [
+      { kind: "row", fileId: b.fileId, row: 6, action: "import-anyway" },
+    ]);
+    expect(res.statusCode, res.body).toBe(422);
+  });
+
+  it("IMP-05@main-flows FR 12, AC13: the cancel of the first import brings the rows back once", async () => {
+    const space = await newSpace();
+    const { b } = await first(space);
+    const again = await chosen(space, COPY, "USD");
+    await apply(space, again);
+    const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/rollback`, { mode: "all" });
+    expect(res.statusCode, res.body).toBe(200);
+    const live = async () =>
+      (
+        await db.owner.query<{ row: number; amount: string; currency: string }>(
+          `SELECT import_row AS row, amount::float8::text AS amount, currency FROM transactions.transactions
+            WHERE household_id = $1 AND import_batch_id = $2 AND rolled_back_at IS NULL
+              AND import_row IN (3, 4) ORDER BY import_row`,
+          [space.householdId, again.batchId],
+        )
+      ).rows;
+    expect(await live()).toEqual([]);
+    const restored = [
+      { row: 3, amount: "-5", currency: "USD" },
+      { row: 4, amount: "7", currency: "USD" },
+    ];
+    await restore(space.householdId);
+    expect(await live()).toEqual(restored);
+    // #1802: the wallet the restore made is recorded for the later batch, so its own cancel takes it back.
+    const made = await db.databases
+      .for("import-sessions")
+      .inHousehold(space.householdId, (q) => addedWalletsTx(q).addedWallets(again.batchId, 10));
+    expect(made.map((w) => w.currency)).toContain("USD");
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'queued', attempts = 0
+        WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    await restore(space.householdId);
+    expect(await live()).toEqual(restored);
+  });
+
+  it("IMP-05@main-flows FR 12, AC13: another account's and another space's choices do not matter", async () => {
+    const other = await newSpace();
+    await first(other);
+    const space = await newSpace();
+    const { b } = await first(space);
+    const facts = (householdId: string) =>
+      db.databases
+        .for("import-sessions")
+        .inHousehold(householdId, (q) => applicationsTx(q).filledBefore(randomUUID()));
+    expect(await facts(space.householdId)).toEqual([{ batchId: b.batchId, currency: "EUR" }]);
+
+    const second = randomUUID();
+    accountsOf.set(`${space.householdId}/${second}`, {
+      accountId: second,
+      kind: "current",
+      status: "active",
+      subaccounts: [{ subaccountId: randomUUID(), currency: "UAH", ledgerAccountId: randomUUID() }],
+    });
+    const again = await chosen(space, COPY, "USD", second);
+    expect(await duplicates(space, again)).toEqual([]);
+  });
+
+  it("IMP-05@main-flows FR 12: ordinary rows are judged as before; an apply interrupted after its write still counts", async () => {
+    const space = await newSpace();
+    const { b, rows } = await first(space);
+    // The bank prints an amount of its own for row 3: an ordinary row, never held back by the earlier choice.
+    const printed = Buffer.from(
+      STATEMENT.toString("utf8").replace("16.03.2026;;;", "16.03.2026;-9.00;-9.00;"),
+    );
+    const ordinary = await parsed(space, printed, space.uah);
+    expect(await duplicates(space, ordinary)).not.toContainEqual([3, "duplicate"]);
+    await db.owner.query(
+      `UPDATE import_sessions.batch_applications SET in_progress = true WHERE batch_id = $1`,
+      [b.batchId],
+    );
+    const again = await chosen(space, COPY, "USD");
+    expect(await duplicates(space, again)).toEqual(BOTH);
+    expect(await written(space)).toEqual(rows);
   });
 });

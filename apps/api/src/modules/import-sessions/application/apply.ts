@@ -5,6 +5,7 @@ import {
   outcomeCounts,
   PlanTooLargeError,
   ROW_OUTCOMES,
+  type FilledBatch,
   type IncomingRow,
   type PlanDeps,
   type PlanRequest,
@@ -62,6 +63,7 @@ import { progressTracker, type ApplyProgress } from "./apply-progress.ts";
 import { balanceCurrency, eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { typedOf } from "./typed-fields.ts";
+import { filledOf } from "./fill-amount.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
@@ -219,6 +221,11 @@ export interface ApplicationTx extends SkippedTx {
   stuckApplications(before: Date, limit: number): Promise<readonly StoredApplication[]>;
   /** FR 3: the applied batch with a file of the same content for the same account; null — none. */
   sameFileApplied(batchFileId: string, accountId: string): Promise<string | null>;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): the space's other applied statement batches with a column chosen for empty amounts
+   * (decision `fill-amount`), one entry for each currency chosen.
+   */
+  filledBefore(batchId: string): Promise<FilledBatch[]>;
 }
 
 export type ApplyBatchesTx = ReviewBatchesTx &
@@ -466,6 +473,8 @@ export function fileRows(
   const raw = new Map<number, string>();
   const excluded = new Set(plan.excluded);
   const flipped = new Set(plan.flipped);
+  // IMP-05@main-flows FR 12 (#2485): «імпортувати все одно» is the person's consent to write a filled row.
+  const forced = new Set(plan.forced);
   const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
   // IMP-15 FR 3: of a file with several accounts, only the rows of the accounts of this part (a row in no account — an
   // empty account column — and the rows of a skipped account are left out, counted as excluded).
@@ -598,6 +607,13 @@ export function fileRows(
       // keeps that origin, so the completed row of a later statement replaces it and a «Невдала» one reverses it.
       status: "posted",
       ...(e.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
+      // IMP-05@main-flows FR 12 (#2485): a typed amount or currency is the person's own, not the column's.
+      ...(filledOf(e) !== undefined &&
+      !forced.has(e.row) &&
+      typed?.fields.amount === undefined &&
+      typed?.fields.currency === undefined
+        ? { filled: true as const }
+        : {}),
       ...(legacy !== undefined && legacy !== null && legacy !== description
         ? { legacyDescription: legacy }
         : {}),
@@ -1287,6 +1303,10 @@ export async function applyBatch(
             const accountId = p.file.review.accountId;
             // IMP-15: the parts of one file each replace only their own account's skipped rows.
             const only = p.file.plan.accounts ? accountId : undefined;
+            // IMP-05@main-flows FR 12 (#2485): read only for a file with a filled row.
+            const filledBefore = p.rows.some((r) => r.filled)
+              ? await ports.run((tx) => tx.filledBefore(batchId))
+              : [];
             const planOf = (sameFileAppliedIn: string | null) =>
               ports.plan(
                 { candidates },
@@ -1298,6 +1318,7 @@ export async function applyBatch(
                   sameFileAppliedIn,
                   // FR 4 (#655): a card's balance also matches by its size (either basis); any other account by value.
                   creditCard: context.creditCard(accountId),
+                  filledBefore,
                 },
               );
             let planned = await planOf(p.file.sameFileAppliedIn);

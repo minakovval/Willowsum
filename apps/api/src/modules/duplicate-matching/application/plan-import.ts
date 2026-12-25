@@ -6,6 +6,7 @@ import {
   planBatch,
   planWindow,
   withDoubts,
+  type FilledBatch,
   type IncomingRow,
   type KnownTransaction,
   type RowOutcome,
@@ -51,6 +52,8 @@ export interface PlanRequest {
   readonly sameFileAppliedIn: string | null;
   /** FR 4 (#655): the account is a credit card — a balance also matches by its size (`PlanInput.creditCard`). */
   readonly creditCard?: boolean;
+  /** IMP-05@main-flows FR 12 (#2485): the earlier choices of a column (`PlanInput.filledBefore`). */
+  readonly filledBefore?: readonly FilledBatch[];
 }
 
 /**

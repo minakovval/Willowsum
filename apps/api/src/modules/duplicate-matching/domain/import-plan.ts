@@ -22,6 +22,9 @@ import { decideIncoming, MATCH_WINDOW_DAYS, type ExistingTransaction } from "./m
  *    match with a manual one not matched yet keeps the row merged into it as its link (`merge`, FR 5; #637 item 6); a
  *    transaction merged into another (`merged`) is a key match of its own row and nothing else. A row the key does not
  *    match is then tried with its legacy description (`legacyDescription`, #696) by the same rules.
+ * 2a. IMP-05@main-flows FR 12 (#2485) — a row whose amount was filled from a column the person chose (`filled`) and no
+ *    key matched is the duplicate of a transaction an earlier batch with such a choice wrote (`PlanInput.filledBefore`):
+ *    the same date and description, another amount or currency. One to one.
  * 3. FR 2 — rows with the same key in the file (the balance left out) are all kept; the second and later get «повтор у
  *    файлі» and their occurrence number (`occurrence`, from 1 in file order, the duplicates of step 2 counted).
  * 4. FR 6 — a posted row replaces a pending one of a previous import on the account: the same currency and sign,
@@ -107,6 +110,17 @@ export interface IncomingRow {
    * statement's completed or «Невдала» row of the operation replaces or reverses it. Absent or null — none.
    */
   readonly bankStatus?: "processing" | null;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): the amount came from the column the person chose, and the person did not say
+   * «імпортувати все одно». Absent — an amount of the file or typed.
+   */
+  readonly filled?: true;
+}
+
+/** IMP-05@main-flows FR 12 (#2485): an applied batch with a column chosen for empty amounts, in this currency. */
+export interface FilledBatch {
+  readonly batchId: string;
+  readonly currency: string;
 }
 
 /** A transaction of the account (transactions' `ImportCandidate`). */
@@ -241,6 +255,11 @@ export interface PlanInput {
    * by value only.
    */
   readonly creditCard?: boolean;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): the space's other applied batches that filled empty amounts from a column, one
+   * entry for each currency chosen; read only for a file with a `filled` row. Absent — none.
+   */
+  readonly filledBefore?: readonly FilledBatch[];
 }
 
 /** FR 1: the description as compared — Unicode NFKC, lower case, inner whitespace as one space, trimmed. */
@@ -451,6 +470,69 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       duplicateOf.set(r.row, match.transactionId);
     }
 
+  let work = 0;
+  const spend = (n: number) => {
+    work += n;
+    if (work > PLAN_WORK_MAX) throw new PlanTooLargeError();
+  };
+  // IMP-05@main-flows FR 12 (#2485): a filled row the key did not match may be recorded under another choice. After every
+  // key pass, so a key match keeps its transaction. Only a transaction of a batch that chose a column, in the currency it
+  // chose, so an ordinary recorded row of another currency is never taken for a filled one.
+  const chosen = new Set(
+    (input.filledBefore ?? []).map((b) => JSON.stringify([b.batchId.toLowerCase(), b.currency])),
+  );
+  const unmatched = chosen.size === 0 ? [] : ordered.filter((r) => r.filled && !duplicateOf.has(r.row));
+  if (unmatched.length > 0) {
+    const textKey = (date: string, description: string | null) =>
+      JSON.stringify([date, normalizeDescription(description)]);
+    const recorded = new Map<string, KnownTransaction[]>();
+    const eligible = new Map<string, KnownTransaction>();
+    for (const t of existing) {
+      if (t.source !== "imported" || pendingLike(t) || t.merged || t.importBatchId === null) continue;
+      if (!chosen.has(JSON.stringify([t.importBatchId.toLowerCase(), bankAmount(t).currency]))) continue;
+      push(recorded, textKey(t.date, t.description), t);
+      eligible.set(t.transactionId, t);
+    }
+    const free = (r: IncomingRow, t: KnownTransaction) =>
+      !used.has(t.transactionId) &&
+      // The same amount and currency is the key's question (a balance may tell two operations apart).
+      !bankSide(r).amount.equals(bankAmount(t)) &&
+      // IMP-18@import FR 4: two identifiers are two operations.
+      (!r.operationKey || !t.operationKey || r.operationKey === t.operationKey);
+    const take = (r: IncomingRow, t: KnownTransaction) => {
+      used.add(t.transactionId);
+      duplicateOf.set(r.row, t.transactionId);
+      otherAmount.delete(r.row);
+    };
+    // The transaction the row's own identifier names, then by date and description, then by the legacy one (#696).
+    for (const r of unmatched) {
+      const named = eligible.get(otherAmount.get(r.row) ?? "");
+      if (named && free(r, named)) take(r, named);
+    }
+    const heads = new Map<string, number>();
+    const texts = [
+      (r: IncomingRow) => bankSide(r).description,
+      (r: IncomingRow) => r.legacyDescription ?? undefined,
+    ];
+    for (const textOf of texts)
+      for (const r of unmatched) {
+        const description = textOf(r);
+        if (duplicateOf.has(r.row) || description === undefined) continue;
+        const k = textKey(bankSide(r).date, description);
+        const list = recorded.get(k);
+        if (!list) continue;
+        let i = heads.get(k) ?? 0;
+        while (i < list.length && used.has(list[i]!.transactionId)) i++;
+        heads.set(k, i);
+        for (; i < list.length; i++) {
+          spend(1);
+          if (!free(r, list[i]!)) continue;
+          take(r, list[i]!);
+          break;
+        }
+      }
+  }
+
   // FR 6: the pending ones of previous imports by day; FR 5: the shown ones by amount and day.
   const pendingByDay = new Map<number, KnownTransaction[]>();
   const shownByAmountDay = new Map<string, KnownTransaction[]>();
@@ -475,7 +557,6 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   );
   const sheetIds = new Set(sheetOnly.map((t) => t.transactionId));
   for (const t of sheetOnly) push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
-  let work = 0;
   const around = <K>(
     map: Map<K, KnownTransaction[]>,
     before: number,
@@ -486,8 +567,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     const found: KnownTransaction[] = [];
     for (let d = dayNumber(date) - before; d <= dayNumber(date) + after; d++) {
       const list = map.get(keyOfDay(d)) ?? [];
-      work += list.length;
-      if (work > PLAN_WORK_MAX) throw new PlanTooLargeError();
+      spend(list.length);
       for (const t of list) if (!used.has(t.transactionId)) found.push(t);
     }
     return found;

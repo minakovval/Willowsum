@@ -679,3 +679,116 @@ describe("IMP-04@poc FR 5: only a manual transaction takes a link (sec #658)", (
     expect(out[0]).not.toHaveProperty("merge");
   });
 });
+
+describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded under another chosen column or currency (#2485)", () => {
+  const USD = (a: string) => Money.of(a, "USD");
+  const day = { date: "2026-03-16", description: "Книга" };
+  const recordedIn = (amount: Money, over: Partial<KnownTransaction> = {}) => tx({ amount, ...day, ...over });
+  const filled = (amount: Money, over: Partial<IncomingRow> = {}) =>
+    row({ amount, ...day, filled: true, ...over });
+  const planFilled = (
+    rows: readonly IncomingRow[],
+    existing: readonly KnownTransaction[],
+    filledBefore = [{ batchId: "batch-old", currency: "EUR" }],
+  ) =>
+    planBatch({
+      batchId: BATCH,
+      accountId: ACCOUNT,
+      rows,
+      existing,
+      sameFileAppliedIn: null,
+      filledBefore,
+    });
+
+  it("IMP-05@main-flows FR 12, AC13: another currency or another amount is a duplicate of the recorded one, never a merge", () => {
+    for (const amount of [USD("-5.00"), EUR("-6.00")]) {
+      const e = recordedIn(EUR("-5.00"));
+      const [out] = planFilled([filled(amount)], [e]);
+      expect(out).toMatchObject({ kind: "duplicate", of: e.transactionId });
+      expect(out).not.toHaveProperty("merge");
+    }
+  });
+
+  it("IMP-05@main-flows FR 12, AC13: k identical rows against n recorded — min(k, n) matched in row and (date, id) order, the rest written", () => {
+    const existing = [recordedIn(EUR("-5.00")), recordedIn(EUR("-5.00"))];
+    const rows = [1, 2, 3].map(() => filled(USD("-5.00")));
+    const out = planFilled(rows, existing);
+    expect(out.map((o) => (o.kind === "duplicate" ? o.of : o.kind))).toEqual([
+      existing[0]!.transactionId,
+      existing[1]!.transactionId,
+      expect.stringMatching(/^(repeat|possible-duplicate)$/),
+    ]);
+    expect(kinds(planFilled([filled(USD("-5.00"))], existing))).toEqual(["duplicate"]);
+  });
+
+  it("IMP-05@main-flows FR 12: a key match takes its transaction first", () => {
+    const e = recordedIn(EUR("-5.00"));
+    const out = planFilled([filled(USD("-5.00")), filled(EUR("-5.00"))], [e]);
+    expect(out[1]).toMatchObject({ kind: "duplicate", of: e.transactionId });
+    expect(out[0]!.kind).not.toBe("duplicate");
+  });
+
+  it("IMP-05@main-flows FR 12: ordinary rows, no earlier choice, another batch or currency — planned as before", () => {
+    const e = recordedIn(EUR("-5.00"));
+    const notHeld = (out: readonly RowOutcome[]) => expect(kinds(out)).not.toContain("duplicate");
+    notHeld(planFilled([row({ amount: USD("-5.00"), ...day })], [e]));
+    notHeld(plan([filled(USD("-5.00"))], [e]));
+    notHeld(planFilled([filled(USD("-5.00"))], [e], []));
+    notHeld(planFilled([filled(USD("-5.00"))], [e], [{ batchId: "batch-other", currency: "EUR" }]));
+    // An ordinary recorded row in the account's currency is not taken by a row filled from a EUR column.
+    notHeld(planFilled([filled(EUR("-5.00"))], [recordedIn(Money.of("-200.00", "UAH"))]));
+  });
+
+  it("IMP-05@main-flows FR 12: only an imported, posted, not merged transaction of the same date and text", () => {
+    for (const over of [
+      { source: "manual" as const, importBatchId: null },
+      { status: "pending" as const },
+      { bankStatus: "processing" as const },
+      { merged: true },
+      { date: "2026-03-17" },
+      { description: "Кава" },
+      { accountId: "acc-2" },
+    ])
+      expect(kinds(planFilled([filled(USD("-5.00"))], [recordedIn(EUR("-5.00"), over)]))).not.toContain(
+        "duplicate",
+      );
+  });
+
+  it("IMP-05@main-flows FR 12: the bank's values are compared — corrected by hand, typed or legacy text, an empty text", () => {
+    const corrected = recordedIn(EUR("-9.00"), { bankAmount: EUR("-5.00") });
+    expect(planFilled([filled(USD("-5.00"))], [corrected])[0]).toMatchObject({ kind: "duplicate" });
+    const e = recordedIn(EUR("-5.00"));
+    const typed = filled(USD("-5.00"), {
+      description: "Інше",
+      asRead: { date: day.date, amount: USD("-5.00"), description: "Книга" },
+    });
+    expect(planFilled([typed], [e])[0]).toMatchObject({ kind: "duplicate", of: e.transactionId });
+    const joined = filled(USD("-5.00"), { description: "Книга Київ", legacyDescription: "Книга" });
+    expect(planFilled([joined], [e])[0]).toMatchObject({ kind: "duplicate", of: e.transactionId });
+    const silent = recordedIn(EUR("-5.00"), { description: null });
+    expect(planFilled([filled(USD("-5.00"), { description: null })], [silent])[0]).toMatchObject({
+      kind: "duplicate",
+    });
+    expect(kinds(planFilled([filled(USD("-5.00"))], [silent]))).not.toContain("duplicate");
+  });
+
+  it("IMP-05@main-flows FR 12: two bank identifiers are two operations; the same identifier names its transaction", () => {
+    const other = recordedIn(EUR("-5.00"), { operationKey: "op-1" });
+    expect(kinds(planFilled([filled(USD("-5.00"), { operationKey: "op-2" })], [other]))).not.toContain(
+      "duplicate",
+    );
+    const first = recordedIn(EUR("-5.00"));
+    const named = recordedIn(EUR("-5.00"), { operationKey: "op-3", date: day.date });
+    const [out] = planFilled([filled(EUR("-6.00"), { operationKey: "op-3" })], [first, named]);
+    expect(out).toMatchObject({ kind: "duplicate", of: named.transactionId });
+    expect(out).not.toHaveProperty("doubtful");
+  });
+
+  it("IMP-05@main-flows FR 12: many identical texts stay within the plan's work bound, never quadratic without end", () => {
+    const existing = Array.from({ length: 1_000 }, () =>
+      recordedIn(EUR("-5.00"), { operationKey: `op-${nextTx}` }),
+    );
+    const rows = Array.from({ length: 1_000 }, (_, i) => filled(USD("-5.00"), { operationKey: `new-${i}` }));
+    expect(() => planFilled(rows, existing)).toThrow(PlanTooLargeError);
+  });
+});

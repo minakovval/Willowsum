@@ -82,3 +82,18 @@ describe("IMP-04@poc FR 1: the plan reads the account's window through transacti
     ).rejects.toBeInstanceOf(PlanTooLargeError);
   });
 });
+
+describe("IMP-05@main-flows FR 12, AC13: the earlier choices of a column reach the plan over every page (#2485)", () => {
+  it("IMP-05@main-flows FR 12, AC13: a filled row finds the transaction of a later page", async () => {
+    const { deps, calls } = port(PLAN_PAGE + 1);
+    const [out] = await planImport(deps, "h", {
+      batchId: "new",
+      accountId: "acc",
+      rows: [{ ...row(1, "2026-05-04"), amount: Money.of("-2.00", "USD"), filled: true }],
+      sameFileAppliedIn: null,
+      filledBefore: [{ batchId: "old", currency: "EUR" }],
+    });
+    expect(calls).toHaveLength(2);
+    expect(out).toMatchObject({ kind: "duplicate", of: known(0).transactionId });
+  });
+});
