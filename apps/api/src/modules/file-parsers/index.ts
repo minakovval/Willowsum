@@ -49,6 +49,7 @@ export {
   checkPattern,
   compareSignatures,
   DATE_ORDERS,
+  rowShowsEvent,
   DELIMITERS,
   ENCODINGS,
   PATTERN_LIMITS,

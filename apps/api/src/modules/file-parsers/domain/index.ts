@@ -89,6 +89,7 @@ export {
 } from "./history-sources.ts";
 export type { AmountVariant, DateSourceVariant, SourceColumn } from "./history-sources.ts";
 export { DATE_ORDERS } from "./values.ts";
+export { rowShowsEvent } from "./row-match.ts";
 export type { DateOrder, DecimalSeparator, ThousandsSeparator } from "./values.ts";
 export { amountMark, headerCurrency, ISO_NUMERIC, recognizeCurrency } from "./currency.ts";
 export type { CurrencyHints, CurrencyRecognition } from "./currency.ts";

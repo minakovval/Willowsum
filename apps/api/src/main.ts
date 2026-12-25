@@ -132,6 +132,7 @@ import {
   createReviewQueueState,
   createTransactionTexts,
   createImportBatchTransactions,
+  createImportOrigins,
   createImportCandidates,
   createSheetFingerprintAccounts,
   createAccountOperations,
@@ -1098,6 +1099,8 @@ const server = buildServer({
                       // BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column.
                       merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
                     },
+                    // ENG-07@engine FR 6: the batch, file and row an operation came from.
+                    origin: { transactions: createImportOrigins(databases.for("transactions")) },
                     // IMP-08 FR 6: the duplicate preview reads the accounts' transactions as the apply's plan does.
                     preview: { candidates: createImportCandidates(databases.for("transactions")) },
                     // IMP-08 FR 11: the step «Результат» — the batch's transactions (transactions), their categories

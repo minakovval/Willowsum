@@ -5,6 +5,7 @@ import { importSessionsRoutes as batchRoutes } from "./http/routes.ts";
 import { historyFileRoutes } from "./http/history-routes.ts";
 import { importDraftRoutes } from "./http/draft-routes.ts";
 import { importErrorFileRoutes } from "./http/error-file-routes.ts";
+import { importOriginRoutes } from "./http/origin-routes.ts";
 import { importHistoryRoutes } from "./http/record-routes.ts";
 import { importReparseRoutes } from "./http/reparse-routes.ts";
 import { importReviewRoutes } from "./http/review-routes.ts";
@@ -18,6 +19,7 @@ export const importSessionsRoutes = [
   ...importReparseRoutes,
   ...historyFileRoutes,
   ...importHistoryRoutes,
+  ...importOriginRoutes,
   ...importErrorFileRoutes,
 ];
 export {
