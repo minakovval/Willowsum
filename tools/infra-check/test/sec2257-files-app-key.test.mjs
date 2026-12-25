@@ -60,3 +60,10 @@ test('#2257: no credential of any user is a resource, so no secret lands in the 
   const credentials = /^oci_identity_(domains_\w+|customer_secret_key|api_key|auth_token|smtp_credential|ui_password|db_credential|o_auth_client_credential)$/;
   for (const b of allBlocks(OWNER_DIR).filter((x) => x.kind === 'resource')) assert.doesNotMatch(b.labels[0], credentials);
 });
+
+test('#2257: the address of the key user is marked sensitive, so a plan does not print it', () => {
+  const [email] = allBlocks(OWNER_DIR).filter((b) => b.kind === 'variable' && b.labels[0] === 'files_app_user_email');
+  assert.ok(email, 'the variable exists');
+  assert.equal(attr(email.body, 'sensitive'), 'true');
+  assert.doesNotMatch(email.body, /^\s*default\s*=/m, 'no address in the repository');
+});

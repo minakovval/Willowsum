@@ -11,7 +11,7 @@
 | Корінь | Що в ньому | Хто застосовує | Стан |
 | --- | --- | --- | --- |
 | `infra/start` | Vault, ключі, відра (файли, копії) | CI (`willowsum-ci`): `plan` після злиття в `main`, `apply` вручну із двома схваленнями | ключ `start/production.tfstate` |
-| `infra/start-owner` | Динамічна група сервера, політики (`willowsum-production-server`, `-services`), бюджет, квота | **власник, локально**; CI його не запускає й не бачить | відро `willowsum-tofu-state-owner`, ключ `owner/production.tfstate` |
+| `infra/start-owner` | Динамічна група сервера, політики (`willowsum-production-server`, `-services`), користувач, група й політика ключа файлів (`willowsum-production-files-app`), бюджет, квота | **власник, локально**; CI його не запускає й не бачить | відро `willowsum-tofu-state-owner`, ключ `owner/production.tfstate` |
 
 Чому так: група `willowsum-ci` навмисно не має `manage policies` і прав на рівні орендатора, тож CI не може застосувати IAM, бюджет і квоту. Тепер вони окремо, і CI не потрібні ні права на політики, ні OCID сервера, ні адреса пошти для сповіщень. Стан власницького кореня лежить в **окремому** відрі `willowsum-tofu-state-owner` (`eu-madrid-3`, приватне, з версіями), до якого немає доступу в жодного суб'єкта CI: ні ключа S3 `willowsum-state`, ні групи `willowsum-ci`; CI не може ні прочитати, ні підмінити чи видалити цей стан. Додатково стан шифрується **власною** ключ-фразою власника з менеджера паролів (не секретом із Vault, який читає CI). Відро створює **власник** (не CI і не OpenTofu) до першого `apply`; доступ до нього має лише окремий користувач `willowsum-state-owner`, а не особистий ключ адміністратора.
 
@@ -67,10 +67,17 @@
    - `oci_identity_policy.files_app`
 
    Інші ще не застосовані зміни цього кореня `plan` покаже окремо. `replace` чи `destroy` — стоп. Далі `apply` (крок 7).
-3. **Ключ (консоль, вручну).** Identity & Security → Domains → Default → Users → `willowsum-production-files-app` → Customer secret keys → Generate secret key, назва `willowsum-files-app`. OpenTofu ключа не створює, щоб секрет не потрапив у стан. Секрет показують один раз: скопіюй його одразу в менеджер паролів.
+3. **Ключ (консоль, вручну).** Identity & Security → Domains → Default → Users → `willowsum-production-files-app`.
+   - Спершу Edit user capabilities: увімкнено має бути лише **Customer secret keys**; решту (Local password, API keys, Auth token, SMTP credentials, OAuth 2.0 client credentials, Database passwords) вимкни. Якщо прийде лист активації, пароль не задавай.
+   - Далі Customer secret keys → Generate secret key, назва `willowsum-files-app`.
+   - OpenTofu ключа не створює, щоб секрет не потрапив у стан. Секрет показують один раз: скопіюй його одразу в менеджер паролів.
 4. **Куди.** На сервері, `sudoedit /opt/willowsum/app/api.env`: `WS_S3_ACCESS_KEY_ID=<Access key зі списку ключів>` і `WS_S3_SECRET_ACCESS_KEY=<секрет>`, без лапок. Потрібні також `WS_S3_ENDPOINT=https://<простір імен>.compat.objectstorage.eu-madrid-3.oraclecloud.com`, `WS_S3_REGION=eu-madrid-3`, `WS_S3_BUCKET=willowsum-production-files` і `WS_FILE_LINK_KEY`. Потім запусти доставку ще раз.
+   - `<простір імен>` — output `object_storage_namespace` коду `infra/start` (те саме значення, що `WS_BACKUP_NAMESPACE` у `/etc/willowsum/backup.env`).
+   - `WS_FILE_LINK_KEY`: якщо рядок уже є, не міняй; якщо немає, значення дає `openssl rand -base64 32`.
 
-Ключ будь-якого іншого користувача (зокрема твій особистий, `willowsum-ci`, `willowsum-state`, `willowsum-state-owner`) в `api.env` не став: його права ширші або інші. Інших користувачів у групу `willowsum-production-files-app` не додавай. Якщо такий ключ уже стоїть, заміни його і видали старий у консолі.
+Ключ будь-якого іншого користувача (зокрема твій особистий, `willowsum-ci`, `willowsum-state`, `willowsum-state-owner`) в `api.env` не став: його права ширші або інші. Інших користувачів у групу `willowsum-production-files-app` не додавай.
+
+Якщо такий ключ уже стоїть: виконай кроки 1–4, дочекайся `result=ok`, завантаж у застосунку пробний файл і видали його, і лише тоді видали старий ключ у консолі. Не вийшло — поверни старі значення в `api.env` і запусти доставку ще раз.
 
 ## Зарезервована адреса сервера (C3)
 
