@@ -476,14 +476,59 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(entries[0]!.head).toMatch(/^2 лист\. 2026.* · Ви · Створено$/);
     expect(entries[0]!.lines).toEqual(["Рахунок: Поточний ··4417", "Сума: −42,80 €"]);
     expect(entries[1]!.head).toMatch(/ · Ви · Змінено$/);
-    expect(entries[1]!.lines).toEqual(["Сума: −40,00 € → −42,80 €", "Опис: змінено", "Переказ: змінено"]);
+    expect(entries[1]!.lines).toEqual([
+      "Сума: було −40,00 € → стало −42,80 €",
+      "Опис: змінено",
+      "Переказ: змінено",
+    ]);
+    // CMP-79@ds: the old value is <del>, the new one <ins>; a masked or unreadable line has neither.
+    const changed = dialog.querySelectorAll(".txd-history > li")[1]!.querySelectorAll("ul > li");
+    expect(plain(changed[0]!.querySelector("del")!.textContent)).toBe("було −40,00 €");
+    expect(plain(changed[0]!.querySelector("ins")!.textContent)).toBe("стало −42,80 €");
+    expect(changed[1]!.querySelector("del, ins")).toBeNull();
+    expect(changed[2]!.querySelector("del, ins")).toBeNull();
     expect(entries[2]!.head).toMatch(/ · Система · Змінено$/);
     expect(entries[2]!.lines).toEqual([
-      "Категорія: — → Продукти",
-      "Джерело категорії: Без категорії → за правилом",
+      "Категорія: було — → стало Продукти",
+      "Джерело категорії: було Без категорії → стало за правилом",
     ]);
     expect(dialog.textContent).not.toContain("•••");
     expect(dialog.textContent).not.toContain(OTHER);
+  });
+
+  it("CMP-79@ds FR 1: a masked change in «Історія змін» shows no value, in hidden text either; equal lines read once", async () => {
+    const change = (field: string, before: string, after: string, masked: boolean) => ({
+      field,
+      before,
+      after,
+      masked,
+    });
+    const history = {
+      items: [
+        {
+          id: "00000000-0000-4000-8000-000000000201",
+          occurredAt: "2026-11-03T10:00:00Z",
+          actor: "you",
+          channel: "web",
+          action: "update",
+          changes: [
+            change("amount", "-11.11", "-22.22", true),
+            change("date", "2026-11-01", "2026-11-02", false),
+            change("date", "2026-11-01", "2026-11-02", false),
+          ],
+        },
+      ],
+      truncated: false,
+    };
+    open(handlers({ [`GET /v1/transactions/${TX}/history`]: { status: 200, body: history } }));
+    await loaded();
+    const dialog = await historyPage();
+    await waitFor(() => expect(dialog.querySelector(".txd-history ul")).not.toBeNull());
+    const lines = dialog.querySelectorAll(".txd-history ul > li");
+    expect(lines).toHaveLength(2);
+    expect(plain(lines[0]!.textContent)).toBe("Сума: змінено");
+    expect(lines[0]!.querySelector("del, ins, [title], [aria-label]")).toBeNull();
+    expect(dialog.innerHTML).not.toMatch(/11[,.]11|22[,.]22/);
   });
 
   it("BUD-01@poc AC13 (the details): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", async () => {
@@ -527,7 +572,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     let dialog = await historyPage();
     await waitFor(() => expect(plain(dialog.textContent)).toContain("Показано лише останні 2 змін."));
     expect(plain(dialog.querySelector(".txd-history ul")?.textContent)).toMatch(
-      /^Дата: 1 лист\. 2026.* → 2 лист\. 2026/,
+      /^Дата: було 1 лист\. 2026.* → стало 2 лист\. 2026/,
     );
     answer = { items: [], truncated: false };
     await act(async () => within(dialog).getByRole("link", { name: "Назад до транзакції" }).click());

@@ -1,6 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { formatMoneyWhole, useI18n, type Locale } from "@willowsum/i18n";
-import { Button, currencyPlaces, displayAmount, Icon, parseAmountInput, Skeleton } from "@willowsum/ui";
+import {
+  Button,
+  ChangedValue,
+  currencyPlaces,
+  displayAmount,
+  Icon,
+  parseAmountInput,
+  Skeleton,
+} from "@willowsum/ui";
 import { Decimal } from "@willowsum/domain-kernel";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { BUDGET, childPath } from "../../routing/routes.ts";
@@ -203,12 +211,14 @@ function BudgetPlanPageBody({ today }: { today: string }) {
             {notice ? (
               <p className="plan-notice" role="alert">
                 <Icon name="warning" size={16} />{" "}
-                {noticeText(
-                  notice,
-                  t,
-                  locale,
-                  notice.kind === "changed" ? view.currency : (notice.currency ?? view.currency),
-                )}
+                <span>
+                  {noticeText(
+                    notice,
+                    t,
+                    locale,
+                    notice.kind === "changed" ? view.currency : (notice.currency ?? view.currency),
+                  )}
+                </span>
               </p>
             ) : null}
             <PlanTable view={view} pending={pending} onCommit={commit} />
@@ -229,15 +239,20 @@ function isPast(
   );
 }
 
-function noticeText(n: Notice, t: ReturnType<typeof useI18n>["t"], locale: Locale, currency: string): string {
+function noticeText(
+  n: Notice,
+  t: ReturnType<typeof useI18n>["t"],
+  locale: Locale,
+  currency: string,
+): ReactNode {
   switch (n.kind) {
     case "changed":
-      return t("planning.plan.error.changed", {
-        category: n.category,
-        month: n.month,
-        from: n.from,
-        to: n.to,
-      });
+      return (
+        <>
+          {t("planning.plan.error.changed", { category: n.category, month: n.month })}{" "}
+          <ChangedValue before={n.from} after={n.to} />
+        </>
+      );
     case "past":
       return t("planning.plan.error.past");
     case "invalid":
