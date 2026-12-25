@@ -82,6 +82,7 @@ export type { PopoverProps } from "./popover/Popover.tsx";
 export { Progress } from "./progress/Progress.tsx";
 export { GoalProgress, type GoalProgressProps } from "./progress/GoalProgress.tsx";
 export type { ProgressProps, ProgressState } from "./progress/Progress.tsx";
+export { RingProgress, type RingProgressProps } from "./progress/RingProgress.tsx";
 export { PageTabs } from "./tabs/PageTabs.tsx";
 export type { PageTab } from "./tabs/PageTabs.tsx";
 export { PillTabs } from "./tabs/PillTabs.tsx";

@@ -30,7 +30,7 @@ import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
-import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./pages/DataV2Demo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo, RingProgressDemo } from "./pages/DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./pages/FieldV2Demo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -1032,6 +1032,23 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
     expect(en.container.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
     expect(en.container.querySelector(".ws-goal-home")!.textContent).toBe("★ Main");
+  });
+
+  it("CMP-49@ds AC1, AC2, AC3, AC4 gallery: rings at 0, 53, 62, 100 and 130 %, one not a goal, a link, a long name and the skeleton", () => {
+    const { container } = renderDemo("g-ring", "gallery.ring.title", <RingProgressDemo />);
+    const values = [...container.querySelectorAll(".ws-ring-value")].map((v) => norm(v.textContent));
+    expect(values).toEqual(["0 %", "53 %", "62 %", "Готово", "Готово", "70 %", "62 %", "75 %"]);
+    const arcs = [...container.querySelectorAll<SVGCircleElement>(".ws-ring-arc")];
+    expect(arcs.map((a) => a.style.getPropertyValue("--ws-ring-arc"))[4]).toBe("var(--ws-brand)");
+    expect(within(container).getByRole("link", { name: /Відпустка,\s62\s%/ })).toBeTruthy();
+    expect(container.querySelectorAll(".ws-ring-skeleton")).toHaveLength(1);
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <RingProgressDemo />
+      </I18nProvider>,
+    );
+    expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
   });
 
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

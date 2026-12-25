@@ -408,6 +408,14 @@ button.app-quiet-link {
   max-inline-size: 16rem;
 }
 
+.gallery-ring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4) var(--ws-space-5);
+  margin-block-start: var(--ws-space-4);
+}
+
 .gallery-type {
   display: grid;
   gap: var(--ws-space-4);
