@@ -327,12 +327,9 @@ function heldToNames(
       : asQuestion(e);
   }
   if (e.currencyAbsent) return e;
-  const headed = [realCodes(column().codes), fee].filter((codes) => codes !== null);
-  if (headed.length === 0) return e;
-  const currencyHeaded = headed[0]!.filter((c) => headed.every((codes) => codes.includes(c)));
-  const bought = e.currencyOneOf;
-  const currencyOneOf = bought ? currencyHeaded.filter((c) => bought.includes(c)) : currencyHeaded;
-  return { ...e, currencyOneOf, currencyHeaded };
+  const names = [realCodes(column().codes), fee].filter((codes) => codes !== null);
+  if (names.length === 0) return e;
+  return { ...e, currencyOneOf: names[0]!.filter((c) => names.every((codes) => codes.includes(c))) };
 }
 
 /** The keys whose rows are read in one currency (or none at all): their amount column is one account's. */
@@ -426,7 +423,6 @@ function accountReading(
       e.currency === null &&
       !e.currencyAbsent &&
       (e.currencyNamed ?? code) === code &&
-      (e.currencyOneOf?.includes(code) ?? true) &&
       !e.flags.includes("currency-unknown") &&
       !e.flags.includes("currency-ambiguous");
     // #2462: nor the account's where the amount's name writes other currencies.

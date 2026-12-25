@@ -324,7 +324,6 @@ async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> 
         listed.source !== "wide" &&
         !truth.multiCurrency &&
         e.currency === null &&
-        // The amount names none; a purchase's own sign or code («currency-ambiguous») is judged by `lentCurrency`.
         e.flags.includes("currency-missing");
       const code = lend ? lentCurrency(e, truth.accountCurrency) : null;
       if (code === null) return e;

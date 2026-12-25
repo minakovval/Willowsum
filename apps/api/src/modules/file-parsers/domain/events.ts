@@ -21,7 +21,7 @@ import {
   recognizeCurrency,
   type CurrencyHints,
 } from "./currency.ts";
-import { purchaseCurrencies, sumCurrencies } from "./debited.ts";
+import { sumCurrencies } from "./debited.ts";
 import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
@@ -206,18 +206,10 @@ export interface StatementEvent {
    * account's one. Absent — it is not so.
    */
   readonly currencyAbsent?: true;
-  /**
-   * The currency is not settled, and this is the one code the file names for the account (or for a purchase of the
-   * amount's size beside it): never another one's.
-   */
+  /** The currency is not settled, and this is the one code the file names for the account: never another one's. */
   readonly currencyNamed?: string;
-  /**
-   * The only currencies the row may be lent: those of a purchase of the amount's size whose sign or code settles on none
-   * («$45.00»; empty for «BGN»), narrowed by the import's reading to the ones the columns' names allow.
-   */
+  /** Set by the import's reading only: the currencies the columns' names allow to lend the row. */
   readonly currencyOneOf?: readonly string[];
-  /** Set by the import's reading only: the currencies the columns' names alone allow, whatever the purchase is in. */
-  readonly currencyHeaded?: readonly string[];
   /**
    * The row prints no card amount and the account's currency is not known: its amount and currency are the
    * operation's. Such a row never tells the account's currency.
@@ -775,14 +767,7 @@ export function readEvents(
     const rowHints: CurrencyHints = options.legacyCurrencies
       ? { ...hints, date: dateIn(r, "date").iso }
       : hints;
-    // The original currency: its column, else the mark printed with the original amount («1 000,00 UAH»).
-    const originalMark = amountMark(at(r, "original-amount"));
-    const inOriginal = recognizeCurrency(at(r, "original-currency"), rowHints);
-    const originalCurrency = inOriginal ?? (originalMark ? recognizeCurrency(originalMark, rowHints) : null);
-    const originalCode = originalCurrency?.status === "code" ? originalCurrency.code : null;
     let currency: string | null = null;
-    /** The currencies a purchase of the amount's size can be in, where the row names none for the amount itself. */
-    let boughtIn: readonly string[] | null = null;
     let currencyMark: StatementEvent["currencyMark"] = null;
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
     // The side the money moved on: the zero of the other one («0.00» beside «$50.00») prints no mark and is not asked.
@@ -864,29 +849,7 @@ export function readEvents(
       // #2462: a name that writes other currencies than the account's («Amount ($)», UAH) never lends it one.
       const lent = columnMixed || settled ? null : (fileCode ?? accountCode);
       const against = !options.history && lent !== null && namedByHeader?.includes(lent) === false;
-      // A purchase of the same size is the amount itself (`debitedIn` of import-sessions): the account's currency is
-      // not lent over another one of the purchase. The file's own word stands: a header that names the amount's
-      // currency by a code or a sign («Amount (₴)») is not outweighed by a purchase in none of its currencies.
-      const purchase = purchaseCurrencies(
-        (inOriginal ? at(r, "original-currency") : (originalMark ?? "")).trim(),
-        originalCurrency,
-      );
-      const possible = namedByHeader ? purchase?.filter((c) => namedByHeader.includes(c)) : purchase;
-      if (
-        !options.history &&
-        settled === null &&
-        !fromOperation &&
-        possible &&
-        (namedByHeader === null || possible.length > 0)
-      ) {
-        const moved = movedOf(at(r, used), lent);
-        const bought =
-          operationOf(at(r, "original-amount"), originalCode) ?? amountOf(at(r, "original-amount"));
-        if (moved && bought && !moved.value.isZero() && moved.value.abs().eq(bought.value.abs()))
-          boughtIn = possible;
-      }
-      const foreign = fileCode === null && boughtIn !== null && lent !== null && !boughtIn.includes(lent);
-      currency = against || foreign ? null : lent;
+      currency = against ? null : lent;
     }
     if (!recognized && currency === null) flags.add("currency-missing");
     // An empty currency cell of a table that names currencies: only an amount of the card's column is in the account's
@@ -895,6 +858,7 @@ export function readEvents(
     // The file names codes for the account and does not settle on one: the apply never lends an account's currency
     // against them.
     const named = settled !== null && settled.code === null ? settled.named : null;
+    const currencyNamed = currency === null && named?.length === 1 ? named[0]! : null;
     const currencyAbsent =
       currency === null &&
       (contradicts ||
@@ -902,12 +866,6 @@ export function readEvents(
           recognizeCurrency(cell, hints) === null &&
           !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
         (named?.length ?? 0) > 1);
-    const bought = currencyAbsent ? null : boughtIn;
-    // A sign read as one code («£») that other currencies print too stays a choice of them.
-    const boughtCode = originalCode !== null && bought?.length === 1 ? bought[0]! : null;
-    const onlyNamed = named?.length === 1 ? named[0]! : boughtCode;
-    const currencyNamed = currency === null ? onlyNamed : null;
-    const currencyOneOf = currency === null && boughtCode === null ? bought : null;
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
 
@@ -1000,6 +958,12 @@ export function readEvents(
     });
     const currencyPrinted = marked[0]?.filter((c) => marked.every((codes) => codes.includes(c)));
 
+    // The original currency: its column, else the mark printed with the original amount («1 000,00 UAH»).
+    const originalMark = amountMark(at(r, "original-amount"));
+    const originalCurrency =
+      recognizeCurrency(at(r, "original-currency"), rowHints) ??
+      (originalMark ? recognizeCurrency(originalMark, rowHints) : null);
+    const originalCode = originalCurrency?.status === "code" ? originalCurrency.code : null;
     if (originalCurrency?.status === "code" && originalCurrency.withdrawn) {
       flags.add("currency-withdrawn");
       currencyMark ??= { text: originalCurrency.code, candidates: [originalCurrency.withdrawn.successor] };
@@ -1095,7 +1059,6 @@ export function readEvents(
       ...(bankStatus ? { bankStatus } : {}),
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
       ...(currencyNamed !== null ? { currencyNamed } : {}),
-      ...(currencyOneOf !== null ? { currencyOneOf } : {}),
       ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
       ...(amountFromOperation ? { amountFromOperation: true as const } : {}),
       ...(currencyPrinted ? { currencyPrinted } : {}),

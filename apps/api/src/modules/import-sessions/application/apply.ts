@@ -734,20 +734,7 @@ function withSheetFingerprints(
  */
 function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
   const leg = e.legs.length === 1 ? e.legs[0]! : null;
-  // #2558: nothing is written in it, so a row whose currency is asked (a purchase of the amount's size) is compared in
-  // the account's, as its «в обробці» one was written: a reversal not found leaves the payment in the balance unseen.
-  // Only for that question: a sum the file prints or names in another currency is no payment of the account's.
-  const sameSize =
-    leg !== null &&
-    e.original !== null &&
-    new Decimal(leg.amount).abs().equals(new Decimal(e.original.amount).abs());
-  const asked =
-    sameSize &&
-    !e.currencyAbsent &&
-    accountCurrency !== null &&
-    [e.currencyPrinted, e.currencyHeaded].every((codes) => codes?.includes(accountCurrency) !== false);
-  const lent = lentCurrency(e, accountCurrency) ?? (asked ? accountCurrency : null);
-  const currency = leg?.currency ?? e.currency ?? lent;
+  const currency = leg?.currency ?? e.currency ?? lentCurrency(e, accountCurrency);
   if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
   try {
     let amount = new Decimal(leg.amount);
