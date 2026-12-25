@@ -83,4 +83,24 @@ describe("ENG-07@engine FR 6: the source cells show numbers by their last 4 only
     ])
       expect(maskCells([cell], [date])).toEqual([cell]);
   });
+
+  it("ENG-07@engine AC7: a sum under a header that names an account stays as written, a number there does not", () => {
+    const col = (header: string, role: string) => ({ column: 1, role, header, named: false });
+    for (const header of ["Списано з рахунку", "Amount in account currency", "Сума в валюті рахунку"])
+      for (const sum of ["12500.75", "-1500.75", "-12 500,75", "1,234,567.89", "1.234.567,89"])
+        expect(maskCells([sum], [col(header, "exchange-rate")])).toEqual([sum]);
+    for (const number of ["26001234567", "12-3456-7", "1234.567.89", "2600123456.78"])
+      expect(maskCells([number], [col("Рахунок", "ignore")])[0]).toMatch(/^…\d{4}$/);
+    expect(maskCells(["12345.67"], [col("Рахунок", "account")])).toEqual(["…4567"]);
+  });
+
+  it("ENG-07@engine FR 6: «р/р» and «a/c» name an account in a header and in a text", () => {
+    const col = (header: string) => ({ column: 1, role: "ignore", header, named: false });
+    for (const header of ["Р/р контрагента", "Р / р", "A/C No"])
+      expect(maskCells(["26001234567"], [col(header)])).toEqual(["…4567"]);
+    expect(maskCells(["Оплата на р/р 26001234567", "To a/c 12345678"])).toEqual([
+      "Оплата на р/р …4567",
+      "To a/c …5678",
+    ]);
+  });
 });
