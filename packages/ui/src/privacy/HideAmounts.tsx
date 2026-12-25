@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { keepNumbersTogether, useT } from "@willowsum/i18n";
+import { splitCurrency } from "../amount/splitCurrency.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { motion } from "../tokens/motion.ts";
 import type { TypeStyleName } from "../tokens/typography.ts";
@@ -55,6 +56,32 @@ export function useHideAmounts(): HideAmountsValue {
   const value = useContext(HideAmountsContext);
   if (!value) throw new Error("useHideAmounts must be used inside <HideAmountsProvider>");
   return value;
+}
+
+/**
+ * What a hidden amount looks like (CMP-07@ds FR, state «Приховане»). Design v2 draws three round dots (canvas DS13) and
+ * keeps the currency sign on the side the value had it; several currencies in one text keep none. Design v1 keeps
+ * «•••». Nothing of the digits reaches the DOM. Read by screen readers through the text of its caller.
+ */
+export function AmountMask({ value = "" }: { value?: string }) {
+  const signs = value.match(/\p{Sc}/gu);
+  const { sign, after } = splitCurrency(signs?.length === 1 ? value : "");
+  const currency = sign ? <span className="ws-amount-currency">{sign}</span> : null;
+  const signFirst = /\d/.test(after);
+  return (
+    <span aria-hidden="true">
+      <span className="ws-glyph-v1">{HIDDEN_AMOUNT}</span>
+      <span className="ws-glyph-main">
+        {signFirst ? currency : null}
+        <span className="ws-amount-dots">
+          <span />
+          <span />
+          <span />
+        </span>
+        {signFirst ? null : currency}
+      </span>
+    </span>
+  );
 }
 
 type AmountStyle = Extract<TypeStyleName, "amount-xl" | "amount-l" | "amount-m" | "amount-s"> | "inherit";
@@ -139,7 +166,7 @@ export function Amount({
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {revealed ? keepNumbersTogether(value) : <span aria-hidden="true">{HIDDEN_AMOUNT}</span>}
+      {revealed ? keepNumbersTogether(value) : <AmountMask value={value} />}
     </button>
   );
 }

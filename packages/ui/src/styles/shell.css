@@ -534,6 +534,12 @@ button.ws-menu-item {
   background: var(--ws-surface-300);
 }
 
+/* A choice that cannot be made now («Вигляд» while the data is not ready): it keeps its place, the menu's note says why. */
+.ws-menu-item[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* A dangerous item (CMP-61@PoC «Стани пункту»): `loss` text and icon, after a 1 px `line` separator. */
 .ws-menu-item[data-tone="danger"] {
   color: var(--ws-loss);
