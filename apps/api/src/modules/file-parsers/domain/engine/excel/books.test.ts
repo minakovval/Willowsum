@@ -375,6 +375,7 @@ function silentErrors(made: Made, tally: Tally): string[] {
       headers: names,
       dateColumn: roles.dateColumn,
       amountColumns: roles.amountColumns,
+      identityColumns: roles.descriptionColumns,
       rows: rows.map((r) =>
         cells[r]!.map((cell, at) => {
           if (!roles.amountColumns.includes(at) || kindAt(r, at) !== CELL_KINDS.number) return cell;
@@ -473,7 +474,7 @@ function silentErrors(made: Made, tally: Tally): string[] {
   }
   if (read.size !== made.truth.filter((t) => !t.unvalued).length) wrong.push("operations made up");
 
-  if (notStatement(cells, tables) !== null) wrong.push("refused");
+  if (notStatement(cells, tables, places.unvalued) !== null) wrong.push("refused");
   for (const sheet of sheets) {
     sheet.records.forEach((record, i) => {
       if (record.cells[0] !== "Account" || sheet.kinds[i]![1] !== CELL_KINDS.number) return;

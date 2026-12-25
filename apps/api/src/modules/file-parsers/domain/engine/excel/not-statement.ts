@@ -3,6 +3,7 @@
 import type { FoundTable } from "../table/find.ts";
 import { wordingOf } from "../table/totals.ts";
 import { looksLikeData, looksUnsplit, valueShape } from "../table/values.ts";
+import type { UnvaluedCell } from "../ledger.ts";
 
 export type NotStatement = "investment-without-money" | "loan-schedule" | "no-transactions";
 
@@ -10,16 +11,16 @@ const QUANTITY =
   /(?<!\p{L})(?:quantity|qty|shares|units|кількість|к-сть|ilość|anzahl|stück|quantité|cantidad)(?!\p{L})/iu;
 /** Any of these may head money, so none of them may stand in a file refused for having none. */
 const MONEY =
-  /amount|sum|total|value|price|cost|proceeds|fee|commission|cash|debit|credit|balance|paid|payment|currency|net|gross|tax|сум|ціна|варт|дебет|кредит|залиш|коміс|плат|валют|kwota|wartość|cena|betrag|preis|wert|montant|prix|importe|precio/i;
-const MONEY_SIGN = /\p{Sc}|(?<![A-Z])(?:USD|EUR|UAH|GBP|CHF|PLN)(?![A-Z])/u;
+  /dividend|coupon|дивіденд|купон|amount|sum|total|value|price|cost|proceeds|fee|commission|cash|debit|credit|balance|paid|payment|currency|net|gross|tax|сум|ціна|варт|дебет|кредит|залиш|коміс|плат|валют|kwota|wartość|cena|betrag|preis|wert|montant|prix|importe|precio/i;
+const MONEY_SIGN = /\p{Sc}|(?<!\p{L})(?:USD|EUR|UAH|GBP|CHF|PLN|грн|гривень|zł|kč|kr|ft|lei)(?!\p{L})/iu;
 
-const PRINCIPAL = /principal|тіл[оа] (?:кредиту|позики)|основн\p{L}* (?:борг|сум)\p{L}*|kapitał|tilgung/iu;
+const PRINCIPAL = /principal|тіл[оа] (?:кредиту|позики)|основн\p{L}{0,8} (?:борг|сум)|kapitał|tilgung/iu;
 const INTEREST = /interest|відсотк|процент|odsetk|zins/iu;
 const DEBT_LEFT =
-  /(?:remaining|outstanding) (?:principal|debt|balance|loan)|(?:principal|debt|loan) (?:remaining|outstanding)|залиш\p{L}* (?:боргу|заборгованості|кредиту|тіла)|restschuld|pozostało do spłaty/iu;
+  /(?:remaining|outstanding) (?:principal|debt|balance|loan)|(?:principal|debt|loan) (?:remaining|outstanding)|залиш\p{L}{0,8} (?:боргу|заборгованості|кредиту|тіла)|restschuld|pozostało do spłaty/iu;
 /** A statement of a loan account names who and what; a schedule does not. */
 const NARRATIVE =
-  /description|details|payee|merchant|counterparty|narrative|reference|опис|призначення|контрагент|деталі|opis|verwendungszweck/iu;
+  /operation|transaction|type|операц|транзакц|тип|status|статус|description|details|payee|merchant|counterparty|narrative|reference|опис|призначення|контрагент|деталі|opis|verwendungszweck/iu;
 
 type Cells = readonly (readonly string[])[];
 
@@ -48,6 +49,26 @@ function hasNoMoney(table: FoundTable, cells: Cells): boolean {
   return true;
 }
 
+/**
+ * Cash rows of a broker stand beside the table of quantities, or are drawn into it: those files are read (ENG-06 FR 10).
+ */
+function hasMoneyBeside(cells: Cells, tables: readonly FoundTable[]): boolean {
+  const headers = new Set<number>();
+  // Marked once: asking every table about every record would cost their product.
+  const inTable = new Set<number>();
+  for (const table of tables) {
+    for (const line of table.headerRecords) headers.add(line);
+    for (let i = table.firstRecord; i <= table.lastRecord; i++) inTable.add(i);
+  }
+  return cells.some(
+    (record, i) =>
+      !headers.has(i) &&
+      ((!inTable.has(i) && mayHoldFigures(record)) ||
+        record.some((cell) => MONEY_SIGN.test(cell)) ||
+        (record.some((cell) => MONEY.test(cell)) && record.some((cell) => /\d/.test(cell)))),
+  );
+}
+
 function isSchedule(table: FoundTable, cells: Cells): boolean {
   const headings = headingsOf(table, cells);
   const has = (word: RegExp) => headings.some((heading) => word.test(heading));
@@ -67,9 +88,20 @@ function mayHoldFigures(record: readonly string[]): boolean {
   return filled.length === 1 && /\d\D+\d/.test(filled[0]!) && looksLikeData(filled);
 }
 
-/** `cells` and `tables` as `findSheetTables` or `findTables` gave them. */
-export function notStatement(cells: Cells, tables: readonly FoundTable[]): NotStatement | null {
-  if (tables.length === 0) return cells.some(mayHoldFigures) ? null : "no-transactions";
-  if (tables.every((table) => hasNoMoney(table, cells))) return "investment-without-money";
+/**
+ * `cells` and `tables` as `findSheetTables` or `findTables` gave them; `unvalued` as `buildLedger` takes it, for a book.
+ */
+export function notStatement(
+  cells: Cells,
+  tables: readonly FoundTable[],
+  unvalued?: UnvaluedCell,
+): NotStatement | null {
+  if (tables.length === 0) {
+    const mayBeOperation = (record: readonly string[], i: number) =>
+      mayHoldFigures(record) || (unvalued !== undefined && record.some((_, column) => unvalued(i, column)));
+    return cells.some(mayBeOperation) ? null : "no-transactions";
+  }
+  if (tables.every((table) => hasNoMoney(table, cells)) && !hasMoneyBeside(cells, tables))
+    return "investment-without-money";
   return tables.every((table) => isSchedule(table, cells)) ? "loan-schedule" : null;
 }

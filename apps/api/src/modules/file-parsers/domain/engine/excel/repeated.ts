@@ -6,6 +6,8 @@ export interface OperationTable {
   readonly headers: readonly string[];
   readonly dateColumn: number;
   readonly amountColumns: readonly number[];
+  /** Description, currency, account: what tells two operations of one day and amount apart. */
+  readonly identityColumns: readonly number[];
   /**
    * The cells of the operation rows. The caller gives an amount with the sign and letters its format shows
    * (`signedColumn`): rows stored alike but shown otherwise are different operations.
@@ -45,6 +47,8 @@ function columnsOf(headers: readonly string[]): Map<string, number> {
 
 interface Read {
   readonly tables: readonly (OperationTable & { readonly columns: Map<string, number> })[];
+  /** The names of the date, amount and identity columns of all its tables; null where one has no name. */
+  readonly needed: ReadonlySet<string> | null;
   readonly names: readonly string[];
   readonly size: number;
 }
@@ -55,19 +59,35 @@ function readOf({ tables }: OperationSheet): Read {
   const names = [...(first?.columns.keys() ?? [])].filter((name) =>
     rest.every((table) => table.columns.has(name)),
   );
-  return { tables: read, names, size: read.reduce((sum, table) => sum + table.rows.length, 0) };
+  const needed = new Set<string>();
+  let named = true;
+  for (const table of read) {
+    const nameAt = new Map([...table.columns].map(([name, column]) => [column, name]));
+    if (table.amountColumns.length === 0) named = false;
+    for (const column of [table.dateColumn, ...table.amountColumns, ...table.identityColumns]) {
+      const name = nameAt.get(column);
+      if (name === undefined) named = false;
+      else needed.add(name);
+    }
+  }
+  return {
+    tables: read,
+    needed: named ? needed : null,
+    names,
+    size: read.reduce((sum, table) => sum + table.rows.length, 0),
+  };
 }
 
-/** The columns compared: named alike in every table of both, with each table's date and an amount among them. */
+/**
+ * The columns compared: named alike in every table of both, with each table's date, all its amounts and all its identity
+ * columns among them.
+ */
 function sharedColumns(hidden: Read, other: Read): string[] | null {
   const known = new Set(other.names);
   const names = hidden.names.filter((name) => known.has(name)).sort();
   const shared = new Set(names);
-  const enough = hidden.tables.every((table) => {
-    const at = new Set([...shared].map((name) => table.columns.get(name)));
-    return at.has(table.dateColumn) && table.amountColumns.some((column) => at.has(column));
-  });
-  return enough ? names : null;
+  // What the other sheet does not have could not be compared, and an operation that differs in it would be lost.
+  return hidden.needed && [...hidden.needed].every((name) => shared.has(name)) ? names : null;
 }
 
 /** How many times over the cells of the book may be looked at: a hostile book must not cost its square. */
@@ -78,6 +98,13 @@ export function repeatedSheets(sheets: readonly OperationSheet[]): RepeatedSheet
   const cellsOf = ({ size, names }: Read) => (size + 1) * (names.length + 1);
   let budget = 10_000 + WORK_PER_CELL * read.reduce((sum, sheet) => sum + cellsOf(sheet), 0);
   const counts = new Map<string, Map<string, number>>();
+  /** Each different text once: a key of a row holds numbers, not copies of its cells, which may be long. */
+  const texts = new Map<string, number>();
+  const idOf = (text: string): number => {
+    let id = texts.get(text);
+    if (id === undefined) texts.set(text, (id = texts.size));
+    return id;
+  };
   /** The rows of a sheet by their compared cells, counted once for each set of columns. */
   const countOf = (index: number, names: readonly string[], key: string) => {
     const id = `${index}\u0000${key}`;
@@ -86,8 +113,10 @@ export function repeatedSheets(sheets: readonly OperationSheet[]): RepeatedSheet
       counts.set(id, (count = new Map()));
       for (const table of read[index]!.tables) {
         const at = names.map((name) => table.columns.get(name)!);
+        // A table costs its columns also when it has no rows.
+        budget -= names.length;
         for (const row of table.rows) {
-          const cells = JSON.stringify(at.map((column) => (row[column] ?? "").trim()));
+          const cells = at.map((column) => idOf((row[column] ?? "").trim())).join();
           count.set(cells, (count.get(cells) ?? 0) + 1);
           budget -= names.length;
         }
@@ -98,7 +127,8 @@ export function repeatedSheets(sheets: readonly OperationSheet[]): RepeatedSheet
   const repeats = (index: number, other: number): boolean => {
     const names = sharedColumns(read[index]!, read[other]!);
     if (!names) return false;
-    const key = JSON.stringify(names);
+    // Numbers, not the headings themselves: a key is kept for every set of columns.
+    const key = names.map(idOf).join();
     const theirs = countOf(other, names, key);
     for (const [cells, count] of countOf(index, names, key)) {
       budget -= names.length;

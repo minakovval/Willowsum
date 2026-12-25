@@ -52,4 +52,27 @@ describe("reader notes", () => {
     );
     expect(found).toMatchObject({ kind: "book", styles: [{}, { code: "(0.00)" }] });
   });
+
+  it("ENG-13@engine FR 7: two codes for one format id leave the signs unknown, a date stays a date", () => {
+    const wrapped = (first: string, second: string) =>
+      `<mc:AlternateContent><mc:Choice><numFmt numFmtId="164" formatCode="${first}"/></mc:Choice>` +
+      `<mc:Fallback><numFmt numFmtId="164" formatCode="${second}"/></mc:Fallback></mc:AlternateContent>`;
+    const parts = partsOf({ sheets: [{ name: "S", rows: row(1, num("A1", "50", 1)) }], formats: ["0"] });
+    const styleOf = (numFmt: string) => {
+      const found = read(
+        zip(
+          parts.map((part) =>
+            part.name === "xl/styles.xml"
+              ? { ...part, content: String(part.content).replace(/<numFmt [^>]*\/>/, numFmt) }
+              : part,
+          ),
+        ),
+      );
+      if (found.kind !== "book") throw new Error(found.reason);
+      return found.styles[1];
+    };
+    expect(styleOf(wrapped("(0)", "0"))).toEqual({ code: null, shows: null });
+    expect(styleOf(wrapped("d mmm yy", "yyyy-mm-dd"))).toEqual({ code: null, shows: "date" });
+    expect(styleOf(wrapped("(0)", "(0)"))).toEqual({ code: "(0)", shows: null });
+  });
 });

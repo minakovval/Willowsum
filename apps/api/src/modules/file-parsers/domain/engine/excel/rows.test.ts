@@ -81,6 +81,29 @@ describe("operations whose values were never stored", () => {
     expect(classes(rows)).toEqual(["header", "unrecognised", "operation", "operation"]);
   });
 
+  it("ENG-13@engine FR 6: such a row under a table stays visible when the next table has other columns", () => {
+    const first = two + row(4, formula("A4", "A3"), text("B4", "Rent"), formula("C4"));
+    const second = [1, 2, 3].map((line) =>
+      line === 1
+        ? row(1, text("A1", "Description"), text("B1", "Date"), text("D1", "Amount"))
+        : row(line, text(`A${line}`, "Tea"), num(`B${line}`, String(46000 + line), 1), num(`D${line}`, "-6")),
+    );
+    const { sheets } = read(
+      book({
+        sheets: [
+          { name: "A", rows: first },
+          { name: "B", rows: second.join("") },
+        ],
+        formats: [14],
+      }),
+    );
+    const found = findSheetTables(sheets.map((s) => s.records.map((record) => record.cells)));
+    const other = { ...roles, dateColumn: 1, amountColumns: [3], descriptionColumns: [0] };
+    const layouts = found.tables.map((table, i) => layoutOf(table, i === 0 ? roles : other));
+    const ledger = buildLedger(found.cells, layouts, [], placesOf(sheets).unvalued);
+    expect(ledger.records[3]).toMatchObject({ class: "unrecognised", reason: "outside-table" });
+  });
+
   it("ENG-13@engine FR 6: totals, intro and footer lines are not flagged", () => {
     const after = two + row(5, formula("C5", "SUM(C2:C3)"));
     const worded = two + row(4, text("A4", "Printed by the bank"));
@@ -153,7 +176,9 @@ const sheet = (name: string, hidden: boolean, rows: string[][], more: Partial<Op
   name,
   hidden,
   unrecognised: 0,
-  tables: [{ headers: ["Date", "Details", "Amount"], dateColumn: 0, amountColumns: [2], rows }],
+  tables: [
+    { headers: ["Date", "Details", "Amount"], dateColumn: 0, amountColumns: [2], identityColumns: [1], rows },
+  ],
   ...more,
 });
 
@@ -178,6 +203,7 @@ describe("hidden rows and sheets", () => {
       headers: ["Amount", "Note", "date "],
       dateColumn: 2,
       amountColumns: [0],
+      identityColumns: [],
       rows: rowsOf(20)
         .reverse()
         .map(([date, , amount]) => [amount!, "copy", date!]),
@@ -197,13 +223,37 @@ describe("hidden rows and sheets", () => {
     expect(repeatedSheets([visible, sheet("H", true, rowsOf(12), { unrecognised: 1 })])).toEqual([]);
   });
 
+  it("ENG-13@engine FR 4: an amount, text or currency column the other sheet lacks keeps the hidden sheet", () => {
+    const table = (headers: string[], row: string[], amountColumns: number[], identityColumns: number[]) => ({
+      tables: [{ headers, dateColumn: 0, amountColumns, identityColumns, rows: [row] }],
+    });
+    const day = "2026-04-05";
+    const pairs = [
+      [
+        table(["Date", "Text", "Debit", "Money in"], [day, "Pay", "", "100"], [2, 3], [1]),
+        table(["Date", "Text", "Debit", "Credit"], [day, "Pay", "", "250"], [2, 3], [1]),
+      ],
+      [
+        table(["Date", "Text", "Amount"], [day, "Coffee", "-5"], [2], [1]),
+        table(["Date", "Merchant", "Amount"], [day, "Taxi", "-5"], [2], [1]),
+      ],
+      [
+        table(["Date", "Text", "Amount"], [day, "Fee", "-5"], [2], [1]),
+        table(["Date", "Text", "Amount", "Currency"], [day, "Fee", "-5", "USD"], [2], [1, 3]),
+      ],
+    ];
+    for (const [visible, hidden] of pairs) {
+      expect(repeatedSheets([sheet("V", false, [], visible), sheet("H", true, [], hidden)])).toEqual([]);
+    }
+  });
+
   it("ENG-13@engine FR 4: without a shared date and amount nothing is compared", () => {
     for (const headers of [
       ["Date", "Details", "Sum"],
       ["When", "Details", "Amount"],
       ["", "", ""],
     ]) {
-      const tables = [{ headers, dateColumn: 0, amountColumns: [2], rows: rowsOf(3) }];
+      const tables = [{ headers, dateColumn: 0, amountColumns: [2], identityColumns: [], rows: rowsOf(3) }];
       expect(repeatedSheets([sheet("V", false, rowsOf(3)), sheet("H", true, [], { tables })])).toEqual([]);
     }
   });

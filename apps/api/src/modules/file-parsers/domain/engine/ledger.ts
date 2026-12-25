@@ -404,13 +404,13 @@ function hidesOperation(
   layout: TableLayout,
   unvalued: UnvaluedCell,
   under: boolean,
+  /** The first header line of the table; found once, not for every line. */
+  firstHeader: number,
 ): boolean {
-  const after = index > layout.lastRecord;
   if (unvalued(index, layout.dateColumn) && layout.amountColumns.some((column) => unvalued(index, column))) {
     return true;
   }
-  let belowHeader = false;
-  for (const header of after ? [] : layout.headerRecords) belowHeader ||= header < index;
+  const belowHeader = index <= layout.lastRecord && firstHeader < index;
   return (under || belowHeader) && record.every((cell, column) => cell === "" || unvalued(index, column));
 }
 
@@ -453,6 +453,8 @@ function accountFor(
   let operationAbove: number | null = null;
   /** The last line found to stand right under a table. */
   let lastUnder = -2;
+  let firstHeader = Infinity;
+  for (const header of layout?.headerRecords ?? []) firstHeader = Math.min(firstHeader, header);
 
   for (let index = span.from; index < span.to; index++) {
     const record = cells[index]!;
@@ -486,7 +488,13 @@ function accountFor(
     else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
     if (unvalued && layout && ["intro", "header", "footer"].includes(verdict.class)) {
       const under = [layout.lastRecord, span.previous?.lastRecord, lastUnder].includes(index - 1);
-      if (hidesOperation(record, index, layout, unvalued, under)) {
+      // A line between two tables may be a lost row of the one above, whose columns differ.
+      const above = span.previous;
+      if (
+        hidesOperation(record, index, layout, unvalued, under, firstHeader) ||
+        // Every line here is after that table: its header lines do not count.
+        (above !== null && hidesOperation(record, index, above, unvalued, under, Infinity))
+      ) {
         verdict = plain("unrecognised", "outside-table");
         if (under) lastUnder = index;
       }

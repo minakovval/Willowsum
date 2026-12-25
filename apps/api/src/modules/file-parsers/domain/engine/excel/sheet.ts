@@ -314,10 +314,11 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
           cell.dataTable = xml.get("t") === "dataTable";
           cell.range = cell.dataTable || xml.get("t") === "array" ? (xml.get("ref") ?? null) : null;
         } else if (name === "is") cell.inline ??= [];
-      } else if (cell?.inline) {
-        if (name === "rPh") phonetic++;
-        else if (name === "t" && !phonetic) into = cell.inline;
-      } else if (cell && (name === "v" || name === "f")) cell.buried = true;
+      } else if (cell) {
+        if (name === "v" || name === "f" || name === "is") cell.buried = true;
+        if (cell.inline && name === "rPh") phonetic++;
+        else if (cell.inline && name === "t" && !phonetic) into = cell.inline;
+      }
     } else {
       if (name === "rPh" && phonetic) phonetic--;
       into = null;

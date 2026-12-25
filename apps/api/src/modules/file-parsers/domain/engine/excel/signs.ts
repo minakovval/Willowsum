@@ -81,12 +81,13 @@ function sectionsOf(code: string): Section[] | null {
       section.text += "\uE000";
       i += 6;
     } else if ((c === "E" || c === "e") && (code[i + 1] === "+" || code[i + 1] === "-")) i++;
-    else section.text += ".,%@".includes(c) ? " " : c;
+    else section.text += "%@".includes(c) ? " " : c;
   }
   return sections;
 }
 
-const CURRENCY_SIGN = /(?:(?:US|AU|CA|NZ|HK|SG|NT|MX|R|C|A)(?=\$))?\p{Sc}/gu;
+/** A sign of money; `S/` of the sol is one, not the «S» of «Soll». */
+const CURRENCY_SIGN = /(?:(?:US|AU|CA|NZ|HK|SG|NT|MX|R|C|A)(?=\$))?\p{Sc}|(?<!\p{L})S\/\.?/gu;
 const CURRENCY_CODES: ReadonlySet<string> = new Set(Intl.supportedValuesOf("currency"));
 const CURRENCY_WORDS: ReadonlySet<string> = new Set([
   "грн",
@@ -103,7 +104,8 @@ const CURRENCY_WORDS: ReadonlySet<string> = new Set([
   "р",
 ]);
 const DASH = /[-−–—]/g;
-const BETWEEN_DIGITS = /\uE000[^]*[-−–—][^]*\uE000/;
+/** «5.-», «5,-», «500/-»: the dash may close a whole amount, as `parseNumber` doubts it. */
+const DOUBTFUL_DASH = /[.,/:]\s*[-−–—]|[-−–—]\s*[.,/:]/;
 const PLAIN = /^[\s\uE000()+\-−–—.,:'/!]*$/;
 
 interface Added {
@@ -112,6 +114,10 @@ interface Added {
 }
 
 const NOTHING: Added = { sign: null, word: null };
+
+/** One pass: a pattern would try every pair of digits around every dash, for each cell of a column. */
+const dashBetweenDigits = (text: string): boolean =>
+  /[-−–—]/.test(text.slice(text.indexOf("\uE000"), text.lastIndexOf("\uE000") + 1));
 
 /** What the section shows beside the digits; null when it cannot be told. */
 function addedBy({ text, digits }: Section): Added | null {
@@ -125,7 +131,7 @@ function addedBy({ text, digits }: Section): Added | null {
     word = plain;
     return " ";
   });
-  if (unknown || !PLAIN.test(rest) || BETWEEN_DIGITS.test(rest)) return null;
+  if (unknown || !PLAIN.test(rest) || dashBetweenDigits(rest) || DOUBTFUL_DASH.test(rest)) return null;
   // A section without digits hides the value: it may show nothing at all, but no sign in its place.
   if (!digits) return rest.trim() === "" && word === null ? NOTHING : null;
   const dashes = rest.match(DASH)?.length ?? 0;
@@ -153,27 +159,58 @@ function sectionFor(sections: readonly Section[], value: Decimal): Section | und
   if (!numeric.some((section) => section.condition)) {
     return value.isNegative() ? (numeric[1] ?? numeric[0]) : numeric[0];
   }
+  // Which of the two others a value outside the only condition takes is not certain.
+  if (numeric.length === 3 && numeric[0]!.condition && !numeric[1]!.condition && !numeric[2]!.condition) {
+    return undefined;
+  }
   return numeric.find(
     ({ condition }) => !condition || HOLDS[condition.operator]!(value.comparedTo(condition.bound)),
   );
 }
 
 const ZERO = new Decimal("0");
+const isTurned = (added: Added | null) => added?.sign === "minus" || added?.sign === "parentheses";
 
-/** A stored number as the format shows it; null when the format cannot be told. */
-export function signedAmount(code: string | null, stored: Decimal): DirectionCell | null {
+/**
+ * Whether the screen may show a stored minus as it shows a plus: the format turns positive values over, and the minus has
+ * no sign in a section of its own.
+ */
+function losesMinus(sections: readonly Section[], stored: Decimal, section: Section, added: Added): boolean {
+  if (isTurned(added)) return sectionFor(sections, stored.negated()) === section;
+  return sections.slice(0, 3).some((other) => isTurned(addedBy(other)));
+}
+
+interface Shown {
+  readonly amount: DirectionCell;
+  /** The screen shows a minus or parentheses: the section's own, or the one Excel adds where there is but one section. */
+  readonly minus: boolean;
+}
+
+function shownAs(code: string | null, stored: Decimal): Shown | null {
   if (code === null) return null;
   const sections = sectionsOf(code);
   if (!sections) return null;
   // Zero has no side to show.
-  if (stored.isZero()) return { value: ZERO, ...NOTHING };
+  if (stored.isZero()) return { amount: { value: ZERO, ...NOTHING }, minus: false };
   const section = sectionFor(sections, stored);
   const added = section && addedBy(section);
   if (!added) return null;
-  // A stored minus is the file's own: the format never turns it over.
-  if (stored.isNegative()) return { value: stored, sign: "minus", word: added.word };
-  const turned = added.sign === "minus" || added.sign === "parentheses";
-  return { value: turned ? stored.negated() : stored, ...added };
+  // A stored minus is the file's own, unless the format makes it look like a plus.
+  if (stored.isNegative()) {
+    if (losesMinus(sections, stored, section, added)) return null;
+    const implicit = sections.length === 1 && !section.condition;
+    return {
+      amount: { value: stored, sign: "minus", word: added.word },
+      minus: isTurned(added) || implicit,
+    };
+  }
+  const turned = isTurned(added);
+  return { amount: { value: turned ? stored.negated() : stored, ...added }, minus: turned };
+}
+
+/** A stored number as the format shows it; null when the format cannot be told. */
+export function signedAmount(code: string | null, stored: Decimal): DirectionCell | null {
+  return shownAs(code, stored)?.amount ?? null;
 }
 
 export interface NumberCell {
@@ -186,17 +223,28 @@ export interface NumberCell {
 export function signedColumn(cells: readonly NumberCell[], styles: readonly CellStyle[]): SignedColumn {
   const stored = cells.map(({ text, kind }) => (kind === CELL_KINDS.number ? new Decimal(text) : null));
   const rows: number[] = [];
+  /** Negative values the screen shows without a minus. */
+  const bare: number[] = [];
   let marked = false;
+  let turned = false;
   const signed = stored.map((value, row) => {
     if (value === null) return null;
     const { style } = cells[row]!;
     // A book without styles has only the plain style 0.
     const code = style === 0 && styles.length === 0 ? "General" : (styles[style]?.code ?? null);
-    const amount = signedAmount(code, value);
-    if (amount === null) rows.push(row);
-    else if (amount.word !== null || (amount.sign !== null && !value.isNegative())) marked = true;
+    const shown = shownAs(code, value);
+    if (shown === null) {
+      rows.push(row);
+      return null;
+    }
+    const { amount } = shown;
+    if (value.isNegative() && !shown.minus) bare.push(row);
+    if (value.greaterThan(0) && shown.minus) turned = true;
+    if (amount.word !== null || (amount.sign !== null && !value.isNegative())) marked = true;
     return amount;
   });
-  if (rows.length > 0) return { state: "open", stored, rows };
+  // Beside a positive value another style turns over, such a minus is shown as a plus.
+  if (turned) for (const row of bare) rows.push(row);
+  if (rows.length > 0) return { state: "open", stored, rows: rows.sort((a, b) => a - b) };
   return { state: "read", cells: signed, marked };
 }

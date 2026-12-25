@@ -33,7 +33,6 @@ describe("signs in number formats", () => {
     [ACCOUNTING, "-50", "-50.00", "minus", null],
     ['_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', "50", "50.00", null, null],
     ["-0.00;0.00", "50", "-50.00", "minus", null],
-    ["-0.00;0.00", "-50", "-50.00", "minus", null],
     ['"-"#,##0.00', "50", "-50.00", "minus", null],
     ["0.00-", "50", "-50.00", "minus", null],
     ["\\-0.00", "50", "-50.00", "minus", null],
@@ -98,9 +97,44 @@ describe("signs in number formats", () => {
     ["[<100]0.00"],
     ["[h]:mm"],
     ["0;0;0;@;0"],
+    ['#,##0".-"'],
+    ['#,##0",-"'],
+    ["#,##0.-"],
+    ['#,##0"/-"'],
+    ["[>=100]0.00;-0.00;0.00"],
   ])("ENG-13@engine edge case 7: %s cannot be told, so the direction is open", (code) => {
     const found = column([code], ["500"]);
     expect(found.state).toBe("open");
+  });
+
+  it("ENG-13@engine FR 7: a stored minus that a turning format does not tell from a plus leaves the column open", () => {
+    for (const code of ["-0.00;0.00", "(0.00)", "-0.00"]) {
+      expect(
+        signedColumn(
+          ["50", "-20"].map((text) => ({ text, kind: CELL_KINDS.number, style: 0 })),
+          [{ code, shows: null }],
+        ),
+        code,
+      ).toMatchObject({ state: "open", rows: [1] });
+    }
+    expect(shown("-0.00;-0.00", "-50")).toEqual(["-50.00", "minus", null]);
+  });
+
+  it("ENG-13@engine FR 7: the «S/» of the sol is a currency sign, no «Soll»", () => {
+    for (const code of ['"S/" #,##0.00', '"S/." #,##0.00', "[$S/-280A] #,##0.00"]) {
+      expect(shown(code, "50"), code).toEqual(["50.00", null, null]);
+    }
+    expect(shown('"S/"-#,##0.00', "50")).toEqual(["-50.00", "minus", null]);
+  });
+
+  it("ENG-13@engine FR 7: a minus without a sign of its own is not read where another section turns", () => {
+    expect(signedAmount("[>=100]-0.00;0.00", new Decimal("-20"))).toBeNull();
+    expect(shown("[<0]-0.00;0.00", "-20")).toEqual(["-20.00", "minus", null]);
+  });
+
+  it("ENG-13@engine FR 7: a turning style beside a style that shows no minus leaves the column open", () => {
+    expect(column(["(0.00)", "0.00;0.00"], ["50", "-20"])).toMatchObject({ state: "open", rows: [1] });
+    expect(column(["(0.00)", "0.00"], ["50", "-20"]).state).toBe("read");
   });
 
   it("ENG-13@engine edge case 7: an unknown code or a style out of range leaves the whole column open", () => {
