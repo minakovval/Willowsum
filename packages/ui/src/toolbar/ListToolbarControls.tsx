@@ -4,6 +4,7 @@ import { ColumnPicker, type ColumnChoice } from "../columns/ColumnPicker.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { MenuButton, type MenuItem } from "../shell/MenuButton.tsx";
 import { readStorage, writeStorage } from "../storage.ts";
+import { useDesign } from "../theme/useDesign.ts";
 import { ViewSwitch, type ViewOption } from "../viewswitch/ViewSwitch.tsx";
 
 const COLUMNS_PREFIX = "ws.columns.";
@@ -62,13 +63,33 @@ export interface ListToolbarControlsProps {
 /**
  * CMP-60@accounts «Будова»: the quiet controls at the end of the list toolbar, composed of the shared pieces — the sort
  * menu (CMP-62: in the cards view; in the table view only in design v2, CMP-62@ds FR 1 — hidden by the `hidden`
- * attribute that the v2 stylesheet overrides), the ColumnPicker (CMP-63, only in the table view), the ViewSwitch group
- * (CMP-58) and «Параметри». Put it in `ListToolbar`'s `end`; ← and → walk through its buttons.
+ * attribute that the v2 stylesheet overrides), the ColumnPicker (CMP-63, only in the table view), and «Параметри», the
+ * small «…». In design v2 the view (CMP-58) is a radio choice in that menu under «Вигляд» (CMP-32@ds FR 1); design v1
+ * keeps the ViewSwitch group before it. Put it in `ListToolbar`'s `end`; ← and → walk through its buttons.
  */
 export function ListToolbarControls(p: ListToolbarControlsProps) {
   const t = useT();
   const table = p.view === (p.tableView ?? "table");
-  const items: MenuItem[] = [
+  const [design, designRef] = useDesign();
+  const [announced, setAnnounced] = useState("");
+  const reason = p.viewDisabledReason;
+  const viewItems: MenuItem[] =
+    design === "v1" || p.views.length < 2
+      ? []
+      : p.views.map((v, i) => ({
+          id: `view-${v.id}`,
+          label: v.label,
+          icon: v.icon,
+          selected: v.id === p.view,
+          disabled: reason !== undefined,
+          ...(i === 0 ? { group: t("toolbar.view") } : {}),
+          onSelect: () => {
+            if (v.id === p.view) return;
+            p.onView(v.id);
+            setAnnounced(t("viewSwitch.shown", { view: v.label }));
+          },
+        }));
+  const rest: MenuItem[] = [
     ...(p.originalCurrencies?.enabled
       ? [
           {
@@ -81,6 +102,10 @@ export function ListToolbarControls(p: ListToolbarControlsProps) {
         ]
       : []),
     ...(p.options ?? []),
+  ];
+  const items: MenuItem[] = [
+    ...viewItems,
+    ...rest.map((item, i) => (i === 0 && viewItems.length > 0 ? { ...item, separator: true } : item)),
   ];
   return (
     <>
@@ -110,14 +135,24 @@ export function ListToolbarControls(p: ListToolbarControlsProps) {
           onReset={p.onResetColumns}
         />
       ) : null}
-      <ViewSwitch
-        variant="group"
-        views={p.views}
-        value={p.view}
-        onChange={p.onView}
-        disabled={p.viewDisabledReason !== undefined}
-        {...(p.viewDisabledReason !== undefined ? { disabledReason: p.viewDisabledReason } : {})}
-      />
+      {design === "v1" ? (
+        <ViewSwitch
+          variant="group"
+          views={p.views}
+          value={p.view}
+          onChange={p.onView}
+          disabled={reason !== undefined}
+          {...(reason !== undefined ? { disabledReason: reason } : {})}
+        />
+      ) : null}
+      {/* The status of a view chosen in «…»; design v1 has no view there and keeps only the hidden probe. */}
+      {design === "v1" ? (
+        <span ref={designRef} hidden />
+      ) : (
+        <span ref={designRef} className="ws-visually-hidden" role="status" aria-live="polite">
+          {announced}
+        </span>
+      )}
       {items.length > 0 ? (
         <MenuButton
           menuLabel={t("tx.params")}
@@ -127,6 +162,7 @@ export function ListToolbarControls(p: ListToolbarControlsProps) {
           align="end"
           className="ws-icon-button"
           items={items}
+          note={viewItems.length > 0 ? reason : undefined}
         >
           <Icon name="options" size={16} inButton />
         </MenuButton>

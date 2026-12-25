@@ -60,7 +60,7 @@ function measure(dialog: Locator) {
         space3: token("space-3"),
         space5: token("space-5"),
         space6: token("space-6"),
-        controlMd: token("control-md"),
+        touchTarget: token("touch-target"),
       },
     };
   });
@@ -82,7 +82,7 @@ test("CMP-21@ds AC1, AC6: a confirmation is `dialog-width-confirm` wide, left-al
   same(remove!.left - cancel!.right, m.token.space3);
   expect(cancel!.bordered).toBe(true);
   expect(cancel!.width).toBeLessThan(remove!.width);
-  same(remove!.height, m.token.controlMd);
+  same(remove!.height, m.token.touchTarget);
   same(m.close!.width, m.token.space6);
   same(m.close!.height, m.token.space6);
 });

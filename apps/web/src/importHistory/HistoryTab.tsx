@@ -389,7 +389,8 @@ function rowOf(
             <dt className="ws-visually-hidden">{t("importHistory.details.rollback")}</dt>
             <dd>
               <Button
-                variant="danger"
+                variant="secondary"
+                className="ws-v1-danger"
                 label={t("importDone.cancel.action")}
                 onClick={() => actions.startRollback(r.batch.id)}
               />
