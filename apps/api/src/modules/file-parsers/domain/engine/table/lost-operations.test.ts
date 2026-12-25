@@ -72,6 +72,30 @@ describe("ENG-02@engine: no operation is lost without a mark", () => {
     }
   });
 
+  it.each([
+    [";", "a comma in the text"],
+    ["|", "a comma in the text"],
+    ["   ", "a comma in the text"],
+    [":", "no comma"],
+  ])("ENG-02@engine FR 2: rows parted by «%s» with %s are not hidden by a proof", (delimiter, text) => {
+    const shop = text === "no comma" ? "Shop" : "Shop, Kyiv";
+    const rows = [2, 3, 4].map((day) => [`2026-03-0${day}`, shop, `-${day}.50`].join(delimiter));
+    for (const summary of [
+      ["2026-03-01,Opening balance,500.00", "2026-03-31,Closing balance,500.00"],
+      ["2026-03-01,a,-5.00", "2026-03-31,b,-6.00", ",Total,-11.00"],
+    ]) {
+      for (const lines of [
+        [HEADER, ...summary, "", ...rows],
+        [...rows, "", HEADER, ...summary],
+      ]) {
+        const readings = readAll(...lines).map(({ reading }) => reading);
+        const choice = chooseReading(readings);
+        const taken = choice.kind === "decided" ? readings[choice.reading]!.operations.length : choice.kind;
+        expect(["open", 3]).toContain(taken);
+      }
+    }
+  });
+
   it("ENG-02@engine FR 6: purchases in the shop «New Balance» do not become balances in silence", () => {
     const rows = ["2026-03-01;Rent;-10.00", "2026-03-02;NEW BALANCE;-120.00", "2026-03-03;Food;-7.00"];
     const { ledger } = readAll("Date;Payee;Amount", ...rows)[0]!;
