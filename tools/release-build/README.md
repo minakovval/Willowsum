@@ -1,6 +1,6 @@
 # tools/release-build — збірка образів для випуску
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-20 (дія `rollback`, команда `journal`)
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-25 (сховище образу в корені власника; раніше 2026-12-20: дія `rollback`, команда `journal`)
 
 Правила збірки випуску (CICD-05 FR1, NFR-11 FR1, CICD-12; рядок C5b плану хвилі 9). Чисті функції `lib.mjs` і тонка
 обгортка `index.mjs`; нічого не пише в хмару.
@@ -19,7 +19,8 @@ node tools/release-build/index.mjs journal         # у delivery.yml, задач
   входу в реєстр; `api-image` передає задачі пушу дайджест образу, хеш tar-архіву і перевірене `image-ref` посилання
   (`OCI_REGISTRY_HOST`, `OCI_REGISTRY_PATH` — змінні репозиторію). Пушить лише задача `api-push` у середовищі `registry`
   (CICD-12@cloud FR 11, C5c), без коду репозиторію; без `OCI_REGISTRY_HOST` вона пропускається. Реєстр —
-  `infra/start/registry.tf` (вимкнений, доки `registry_enabled` = false).
+  `infra/start-owner/registry.tf`: приватне сховище `willowsum-production/api`, його створює власник своїм `apply`; CI права
+  створювати сховища не має.
 - Доставка: `.github/workflows/delivery.yml`, лише вручну з `main`. Задача `approve` (без секретів і середовища) перевіряє
   `verify`, ініціатора і ввід і пише запис схвалення (правило власника 2026-12-19 «Лише при запуску»: ручний запуск
   власника і є схваленням). Виклик Run Command (`sudo /opt/willowsum/deploy <тег> <дайджест>`) додається після рішення

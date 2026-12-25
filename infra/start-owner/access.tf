@@ -74,10 +74,17 @@ resource "oci_identity_policy" "services" {
 # CICD-12@cloud FR 11 (release cloud C5c): the push-only principal of the registry login. A group in the identity
 # domain holding only the service user that the trust rule of the environment `registry` maps to (primary variant) or
 # whose registry auth token is the fallback secret; not the group of infra.yml. It may push to the one API repository
-# of infra/start/registry.tf and nothing else: no repository create or delete, no image delete, no other resource.
+# of registry.tf and no other resource. It cannot create, delete or reconfigure a repository.
 # Off until the owner names the group (registry_push_group); the owner applies this root by hand.
-# Verify on the first apply: that `use repos` with REPOSITORY_INSPECT, REPOSITORY_READ and REPOSITORY_UPDATE is what a
-# push needs, and that REPOSITORY_UPDATE does not allow overwriting a tag of the immutable repository.
+# Documented by Oracle (docs.oracle.com/en-us/iaas/Content): a push to an existing repository needs REPOSITORY_READ and
+# REPOSITORY_UPDATE; `use repos` adds no permission over `read`, REPOSITORY_UPDATE belongs only to `manage`, and the
+# narrowed push example is `manage repos ... where ANY {request.permission = ...}`:
+#   /Identity/Reference/registrypolicyreference.htm
+#   /Registry/Concepts/registrypolicyrepoaccess.htm
+# Verify on the first run: that target.repo.name works for a push, and that REPOSITORY_UPDATE does not allow overwriting
+# a tag of the immutable repository.
+# Limit: Oracle covers image deletion by the same REPOSITORY_UPDATE, so by the documents this principal can also delete
+# an image of this repository. The delivery is protected by the digest check.
 resource "oci_identity_policy" "registry_push" {
   count          = var.registry_push_group == "" ? 0 : 1
   compartment_id = local.compartment_id
@@ -86,7 +93,7 @@ resource "oci_identity_policy" "registry_push" {
   freeform_tags  = local.tags
 
   statements = [
-    "Allow group ${var.registry_push_group} to use repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}}",
+    "Allow group ${var.registry_push_group} to manage repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}}",
   ]
 }
 
