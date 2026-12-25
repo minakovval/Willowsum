@@ -1190,6 +1190,122 @@ describe("IMP-08@main-flows FR 8: a file with several accounts and no currency c
       else expect(await written(space.householdId)).toEqual([]);
     },
   );
+
+  /** The same lines uploaded for the space's EUR account «Моно». */
+  async function boundTo(space: Space, lines: readonly string[] = BARE) {
+    space.eur = await held(space, "Моно", "EUR");
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], true);
+    return { batchId, file: fileIds[0]!, mono: space.eur };
+  }
+
+  it("IMP-08@main-flows FR 8: the account a file is uploaded for lends nothing to another account in several currencies", async () => {
+    const space = await newSpace();
+    const { batchId, file, mono } = await boundTo(space);
+    const cash = await held(space, "Готівка", "USD", "EUR");
+    await decide(space, batchId, [existing(file, "a0", mono), existing(file, "a1", cash)]);
+    expect(await refusedBy(space, batchId, file)).toEqual([3, 5]);
+    expect((await apply(space, batchId)).statusCode).toBe(422);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it.each(["existing", "create"] as const)(
+    "IMP-08@main-flows FR 8: %s — another account of a file uploaded for a EUR one is written in its own PLN",
+    async (how) => {
+      const space = await newSpace();
+      const { batchId, file, mono } = await boundTo(space);
+      const res = await decide(space, batchId, [
+        existing(file, "a0", mono),
+        how === "existing"
+          ? existing(file, "a1", await held(space, "Готівка", "PLN"))
+          : create(file, "a1", { name: "Готівка", currency: "PLN" }),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual([]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(200);
+      expect(await currenciesWritten(space.householdId)).toEqual([
+        "Готівка PLN -120.5",
+        "Готівка PLN -30",
+        "Моно EUR -45",
+        "Моно EUR -80",
+      ]);
+    },
+  );
+
+  const SAME = [
+    "Date;Account;Description;Amount;Original amount;Original currency",
+    "13.03.2026;Моно;Кава;-45.00;-45.00;USD",
+    // A second row: the column is read as the accounts' one.
+    "14.03.2026;Моно;Хліб;-30.00;;",
+  ];
+
+  it.each([
+    ["existing", "UAH", false],
+    ["create", "UAH", false],
+    ["existing", "USD", true],
+    ["create", "USD", true],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — a purchase in USD of the amount's size goes to an account in %s: %s",
+    async (how, currency, taken) => {
+      const space = await newSpace();
+      const { batchId, file } = await uploaded(space, SAME);
+      const res = await decide(space, batchId, [
+        how === "existing"
+          ? existing(file, "a0", await held(space, "Моно", currency))
+          : create(file, "a0", { name: "Моно", currency }),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual(taken ? [] : [2]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(taken ? 200 : 422);
+      const rows = [`Моно ${currency} -30`, `Моно ${currency} -45`];
+      if (taken) {
+        expect(await currenciesWritten(space.householdId)).toEqual(rows);
+        return;
+      }
+      expect(await written(space.householdId)).toEqual([]);
+      // The person says the currency, and the row goes in.
+      const typed = await decide(space, batchId, [
+        { kind: "row-fields", fileId: file, row: 2, fields: { currency } },
+      ]);
+      expect(typed.statusCode, typed.body).toBe(200);
+      const then = await apply(space, batchId);
+      expect(then.statusCode, then.body).toBe(200);
+      expect(await currenciesWritten(space.householdId)).toEqual(rows);
+    },
+  );
+
+  it.each([
+    ["bound at the upload", "bound"],
+    ["«Створити»", "create"],
+    ["«Це мій наявний»", "existing"],
+  ] as const)(
+    "IMP-08@main-flows FR 8: a file with one account, %s — a purchase in USD of the amount's size is not written as UAH",
+    async (_name, how) => {
+      const space = await newSpace();
+      const lines = [
+        "Date;Description;Amount;Original amount;Original currency",
+        "13.03.2026;Кава;-45.00;-45.00;USD",
+      ];
+      const account = await held(space, "Моно", "UAH");
+      if (how === "bound") space.eur = account;
+      const { batchId, fileIds } = await parsedBatch(
+        space,
+        [{ name: "a.csv", bytes: text(lines) }],
+        how === "bound",
+      );
+      const file = fileIds[0]!;
+      const res = await decide(space, batchId, [
+        ...(how === "create" ? [create(file, "own", { name: "Картка", currency: "UAH" })] : []),
+        ...(how === "existing" ? [existing(file, "own", account)] : []),
+        flag(file),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual([2]);
+      expect((await apply(space, batchId)).statusCode).toBe(422);
+      expect(await written(space.householdId)).toEqual([]);
+    },
+  );
 });
 
 describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {
