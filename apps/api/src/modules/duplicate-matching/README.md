@@ -61,7 +61,7 @@ IMP-04@poc a) (хвиля 2, рядок 43): п. 1–6 — план партії
   інакше лише за значенням)
   (IMP-04 п. 1–6): читає транзакції рахунку у вікні дат рядків ± 10 днів через публічний `ImportCandidates` модуля
   transactions сторінками по `PLAN_PAGE` (1 000) за індексом рахунку й дати; понад `PLAN_EXISTING_MAX` (50 000) —
-  `PlanTooLargeError`; з `sameFileAppliedIn` (import-sessions `sameFileApplied`) нічого не читає. Нічого не пише.
+  `PlanTooLargeError`; з `sameFileAppliedIn` (import-sessions `sameFileApplied`) нічого не читає. Виняток — рядки зі згодою «імпортувати все одно» (IMP-05@main-flows п. 12): їх планує з рештою звичайних як файл іншого вмісту, і рядок тримає транзакцію, записану з нього самого (`sameFileIds` — файли тієї партії з тим самим вмістом). Нічого не пише.
   Викликає крок застосування import-sessions у транзакції запису transactions (кандидати бачать уже записані рядки партії).
   Рядки з `sheetFingerprint` (файл-таблиця, IMP-04@main-flows FR 3) спершу порівнює `compareSheet` з відомими рядками таблиці
   рахунку (`isKnownSheetRow`: імпортовані з відбитком, не приховані, не злиті): «без змін» і «змінені» стають `duplicate` з
