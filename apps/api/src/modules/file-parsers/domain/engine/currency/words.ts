@@ -112,7 +112,7 @@ export const CURRENCY_WORDS: ReadonlySet<string> = new Set(
 /** In a column header «in <code>» also does. */
 export const IN_WORDS: ReadonlySet<string> = new Set(["in", "en", "в", "у", "w"]);
 
-/** Header phrases. They never prove: at most they make the account column the strong choice. */
+/** Header phrases. They never prove: they only put the account column first among the variants. */
 export const ACCOUNT_HEADERS: readonly string[] = [
   "billing",
   "account currency",

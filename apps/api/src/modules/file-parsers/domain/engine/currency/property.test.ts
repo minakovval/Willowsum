@@ -137,14 +137,13 @@ function table(seed: number) {
 describe("amounts and currencies over random tables", () => {
   it("never proves a wrong column or currency and never leaves a gap without a mark", () => {
     const wrong: string[] = [];
-    const seen = { chain: 0, equal: 0, header: 0, open: 0, currency: 0, openCurrency: 0, contradiction: 0 };
+    const seen = { chain: 0, equal: 0, open: 0, currency: 0, openCurrency: 0, contradiction: 0 };
     for (let seed = 1; seed <= RUNS * 20; seed++) {
       const { input, truth, rowCurrency } = table(seed);
       const reading = decideAmounts(input);
       const { column, currency } = reading;
       if (column.because === "balance-chain") seen.chain++;
       else if (column.because === "same-in-all-rows") seen.equal++;
-      else if (column.basis === "strong") seen.header++;
       else if (column.basis === "open") seen.open++;
       if (currency.basis === "proof") seen.currency++;
       else seen.openCurrency++;
@@ -154,8 +153,6 @@ describe("amounts and currencies over random tables", () => {
         const value = truth[i]!;
         if (column.basis === "proof" && !(row.amount === null ? !value : value?.equals(row.amount)))
           wrong.push(`${at}: proven amount`);
-        if (column.basis === "strong" && !row.marks.includes("column-by-header"))
-          wrong.push(`${at}: silent header`);
         if (currency.basis === "proof" && row.currency !== null && row.currency !== rowCurrency[i])
           wrong.push(`${at}: proven ${row.currency}, true ${rowCurrency[i]}`);
         if ((row.amount === null || row.currency === null) && row.marks.length === 0)

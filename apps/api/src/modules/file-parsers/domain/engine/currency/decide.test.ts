@@ -26,7 +26,9 @@ const column = (header: string, texts: readonly (string | null)[], beside?: stri
 });
 const texts = (header: string, cells: readonly string[]) => ({ header, cells });
 const shown = (value: Decimal | null | undefined) => value?.toFixed() ?? null;
-const amountsOf = (input: AmountsInput) => decideAmounts(input).rows.map((row) => shown(row.amount));
+/** The person says which column changed the account. */
+const answered = (input: AmountsInput, value = 1) =>
+  answerAmounts(decideAmounts(input), { field: "column", value });
 
 /** Spent amounts and the balances they give, oldest first. */
 const SPENT = ["18.4", "5", "7.25", "31", "2.5", "11", "9", "40"];
@@ -153,11 +155,13 @@ describe("ENG-05@engine", () => {
       chosenCurrency: "UAH",
     };
     const reading = decideAmounts(input);
-    expect(reading.column).toMatchObject({ value: "1", basis: "strong" });
+    // The names put the card's amount first; they do not choose it.
+    expect(reading.column).toMatchObject({ value: null, basis: "open", alive: ["1", "0"] });
     expect(amountQuestions(reading)).toEqual([
+      expect.objectContaining({ field: "column", variants: ["1", "0"] }),
       expect.objectContaining({ field: "currency", prefill: "UAH" }),
     ]);
-    const done = answerAmounts(reading, { field: "currency", value: "UAH" });
+    const done = answerAmounts(answered(input), { field: "currency", value: "UAH" });
     expect(done.currency.basis).toBe("person");
     const [row] = done.rows;
     expect([shown(row!.amount), row!.currency]).toEqual(["1000", "UAH"]);
@@ -391,7 +395,7 @@ describe("ENG-05@engine", () => {
 
   it("ENG-05@engine FR 4: the rate is tried both ways with a tolerance of one percent", () => {
     const marked = (debited: string, rate: string) =>
-      decideAmounts({
+      answered({
         amounts: [column("Original amount", ["100"]), column("Billing amount", [debited])],
         rates: [new Decimal(rate)],
       }).rows[0]!.marks.includes("rate-mismatch");
@@ -429,7 +433,10 @@ describe("ENG-05@engine", () => {
     const started = performance.now();
     const reading = decideAmounts({
       amounts: [
-        column("Original amount", rows),
+        column(
+          "Original amount",
+          rows.map((_, i) => String((i % 97) + 2)),
+        ),
         column(
           "Billing amount",
           rows.map((v) => `-${v}`),
@@ -445,7 +452,7 @@ describe("ENG-05@engine", () => {
       dateColumns: dates(rows.length),
       rates: rows.map(() => new Decimal("1")),
     });
-    expect(reading.column.value).toBe("1");
+    expect(reading.column).toMatchObject({ value: "1", because: "balance-chain" });
     expect(performance.now() - started).toBeLessThan(20_000);
   }, 60_000);
 });
@@ -455,7 +462,7 @@ describe("IMP-06@engine", () => {
     expect(headerKind("Billing amount")).toBe("account");
     expect(headerKind("Original amount")).toBe("original");
     expect(headerKind("SUM in EUR")).toBe("converted");
-    const [row] = decideAmounts(card).rows;
+    const [row] = answered(card).rows;
     expect([shown(row!.amount), shown(row!.original!.amount), row!.original!.currency]).toEqual([
       "1000",
       "20",
@@ -464,17 +471,19 @@ describe("IMP-06@engine", () => {
   });
 
   it("IMP-06@engine AC4 (FR 3): the card amount is the amount, the conversion only checks it", () => {
-    const reading = decideAmounts(card);
-    expect(reading.column).toMatchObject({ value: "1", basis: "strong", because: "header-word" });
-    expect(amountsOf(card)).toEqual(["1000", "1750"]);
-    expect(reading.rows.every((row) => row.marks.includes("column-by-header"))).toBe(true);
-    const inEuros = decideAmounts({
-      amounts: [column("Billing amount", ["100", "100"]), column("SUM in EUR", ["100.5", "120"])],
-      lines: ["Currency: EUR"],
-    });
+    expect(decideAmounts(card).column).toMatchObject({ basis: "open", alive: ["1", "0", "2"] });
+    const reading = answered(card);
+    expect(reading.rows.map((row) => shown(row.amount))).toEqual(["1000", "1750"]);
+    const inEuros = answered(
+      {
+        amounts: [column("Billing amount", ["100", "100"]), column("SUM in EUR", ["100.5", "120"])],
+        lines: ["Currency: EUR"],
+      },
+      0,
+    );
     expect(inEuros.rows.map((row) => row.marks.includes("rate-mismatch"))).toEqual([false, true]);
     // A conversion into a third currency is no check of an amount in another one.
-    expect(decideAmounts(card).rows.flatMap((row) => row.marks)).not.toContain("rate-mismatch");
+    expect(reading.rows.flatMap((row) => row.marks)).not.toContain("rate-mismatch");
   });
 
   it("IMP-06@engine AC5 (FR 3): a purchase without an account amount is no operation until the person types it", () => {
@@ -483,7 +492,7 @@ describe("IMP-06@engine", () => {
       currencies: [texts("Original currency", ["GBP"])],
       lines: ["Currency: EUR"],
     };
-    const reading = decideAmounts(input);
+    const reading = answered(input);
     expect(reading.rows[0]!.amount).toBeNull();
     expect(reading.rows[0]!.marks).toContain("no-amount");
     expect(reading.rows[0]!.original!.currency).toBe("GBP");
@@ -495,22 +504,21 @@ describe("IMP-06@engine", () => {
   });
 
   it.each([5, 19])("IMP-06@engine FR 3: issue #2505, billing empty in %i of 20 rows stays empty", (empty) => {
-    const reading = decideAmounts(billing(empty));
-    expect(reading.column.value).toBe("1");
+    expect(decideAmounts(billing(empty)).column).toMatchObject({ basis: "open", alive: ["1", "0"] });
+    // An answer given on a row with a billing amount extends to no row where it is empty.
+    const reading = answered(billing(empty));
     expect(reading.rows.filter((row) => row.amount === null)).toHaveLength(empty);
     reading.rows.forEach((row, i) => {
       expect(shown(row.amount)).toBe(i < empty ? null : `${i + 9}`);
       expect(row.marks.includes("no-amount")).toBe(i < empty);
       expect(shown(row.original!.amount)).toBe(`${i + 10}.5`);
     });
-    // An answer given on a row with a billing amount extends to no row where it is empty.
-    let answered = answerAmounts(reading, { field: "column", value: 1 });
-    answered = answerAmounts(answered, { field: "currency", value: "EUR" });
-    expect(answered.rows.filter((row) => row.amount === null)).toHaveLength(empty);
-    expect(() => answerAmounts(answered, { field: "amount", row: 19, value: new Decimal("1") })).toThrow(
+    const inEuros = answerAmounts(reading, { field: "currency", value: "EUR" });
+    expect(inEuros.rows.filter((row) => row.amount === null)).toHaveLength(empty);
+    expect(() => answerAmounts(inEuros, { field: "amount", row: 19, value: new Decimal("1") })).toThrow(
       AmountsError,
     );
-    const typed = answerAmounts(answered, { field: "amount", row: 0, value: new Decimal("3") });
+    const typed = answerAmounts(inEuros, { field: "amount", row: 0, value: new Decimal("3") });
     expect(typed.rows.filter((row) => row.amount === null)).toHaveLength(empty - 1);
   });
 });

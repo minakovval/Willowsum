@@ -47,7 +47,6 @@ export interface AmountsInput {
 
 export type AmountMark =
   | "amount-column-open"
-  | "column-by-header"
   | "no-amount"
   | "currency-open"
   | "no-code-in-row"
@@ -255,21 +254,10 @@ interface ColumnVerdict {
 
 function columnRule(input: AmountsInput, kinds: readonly HeaderKind[], answer?: number): ColumnVerdict {
   const all = input.amounts.map((_, i) => i);
-  const rule = (
-    index: number,
-    basis: "proof" | "strong" | "person",
-    because: Because,
-    chain: number[] = [],
-  ) => ({
+  const rule = (index: number, basis: "proof" | "person", because: Because, chain: number[] = []) => ({
     index,
     chain,
-    rule: makeRule<string>({
-      field: "amount",
-      value: String(index),
-      basis,
-      because,
-      alive: basis === "strong" ? all.filter((i) => i !== index).map(String) : [],
-    }),
+    rule: makeRule<string>({ field: "amount", value: String(index), basis, because }),
   });
   // Of equal columns any gives the amounts; the one named as the account's names them best.
   const rank = (i: number) => (kinds[i] === "account" ? 0 : kinds[i] === null ? 1 : 2);
@@ -285,8 +273,7 @@ function columnRule(input: AmountsInput, kinds: readonly HeaderKind[], answer?: 
   if (sure !== undefined)
     return rule(sure, "proof", input.amounts.length > 1 ? "same-in-all-rows" : "one-reading");
   if (answer !== undefined) return rule(answer, "person", "person-answer");
-  const headed = all.filter((i) => kinds[i] === "account");
-  if (headed.length === 1) return rule(headed[0]!, "strong", "header-word");
+  // A name never proves which amount changed the account: it only puts that variant first.
   const alive = byRank(all).map(String);
   const open = makeRule<string>({ field: "amount", value: null, basis: "open", because: "no-proof", alive });
   return { rule: open, index: null, chain: [] };
@@ -416,7 +403,6 @@ function read(input: AmountsInput, answers: Answers): AmountsReading {
     else {
       amount = input.amounts[debited]!.cells[row]?.value ?? answers.entered?.get(row) ?? null;
       if (amount === null) marks.push("no-amount");
-      if (column.rule.basis === "strong") marks.push("column-by-header");
     }
     let code = currency.value;
     const codes = rowSources.map((source) => source.rows[row]).filter((c): c is string => !!c);
@@ -519,7 +505,6 @@ export function amountQuestions(reading: AmountsReading): readonly AmountQuestio
   const chosen = reading.input.chosenCurrency ?? null;
   return (["column", "currency"] as const).flatMap((field) => {
     const rule = reading[field];
-    // A strong choice of the column is shown with its row marks, not asked.
     if (rule.basis !== "open") return [];
     const differ = (row: number) =>
       reading.input.amounts.some((c) => !same(c.cells[row]!, reading.input.amounts[0]!.cells[row]!));
