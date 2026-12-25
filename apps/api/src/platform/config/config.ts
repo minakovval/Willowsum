@@ -610,7 +610,6 @@ export function loadConfig(
   if (parsed.success) {
     // ARC-04 (#1191, #1281): the worker's module pools hold concurrency + 1 connections; the budget must cover what its
     // jobs hold at once (JOB_CONNECTIONS each) and the dispatch connection, or they wait for each other's slots.
-    // Not counted: the sweep beside the passes holds one connection for one query and may wait briefly for it.
     const c = parsed.data.WS_WORKER_CONCURRENCY;
     const budget =
       parsed.data.WS_DB_CONNECTION_BUDGET ??
