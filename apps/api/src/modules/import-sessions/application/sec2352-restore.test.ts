@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ImportedRowInput } from "../../transactions/index.ts";
 import { createdAccountId } from "./account-ids.ts";
+import type { FileAccounts } from "../../file-parsers/index.ts";
 import { accountParts } from "./apply.ts";
 import { restoreSkippedRows, RestoreNotReady, type RestorePorts } from "./restore.ts";
 
@@ -22,7 +23,15 @@ const checks = (keys?: readonly string[], table = false) => ({
   signs: { unconfirmed: [], rows: [] },
   flags: [],
   ...(table ? { card: { kind: "table" } } : {}),
-  ...(keys ? { accounts: { source: "pdf", accounts: keys.map((key) => ({ key, currencies: [] })) } } : {}),
+  ...(keys
+    ? {
+        accounts: {
+          source: "column" as const,
+          accounts: keys.map((key) => ({ key, name: key, currencies: [] })),
+          unassigned: 0,
+        },
+      }
+    : {}),
 });
 const review = (over: object = {}) => ({
   batchFileId: FILE,
@@ -110,7 +119,12 @@ function restore(setup: {
 
 describe("IMP-16@poc FR 7 (sec2352): the account and the currency of a restored row", () => {
   it("IMP-16@poc FR 7: rows with no currency of their own get the currency of the account the batch made, not the file's", async () => {
-    const made = createdAccountId(LATER, FILE, "a1");
+    const made = createdAccountId(
+      LATER,
+      FILE,
+      "a1",
+      review({ checks: checks(["a0", "a1"]) }).checks.accounts as unknown as FileAccounts,
+    );
     const w = restore({
       reviews: [review({ checks: checks(["a0", "a1"]) })],
       decisions: [

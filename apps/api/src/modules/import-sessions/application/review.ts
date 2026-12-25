@@ -874,7 +874,7 @@ function fileAccountPlan(
   // «пропустити» — nowhere; undefined — not a place yet.
   const placeOf = (key: string, d: ReturnType<typeof decisionOf>): string | null | undefined => {
     if (d?.action === "existing" && d.accountId) return d.accountId;
-    if (d?.action === "create") return createdAccountId(batchId, fileId, key);
+    if (d?.action === "create") return createdAccountId(batchId, fileId, key, found, d.name);
     if (d?.action === "skip") return null;
     return undefined;
   };
@@ -932,13 +932,13 @@ export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecisi
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
   if (d?.kind !== "file-account") return null;
   if (d.action === "existing") return d.accountId ?? null;
-  if (d.action === "create") return createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT);
+  if (d.action === "create") return createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT, undefined);
   // IMP-08@main-flows FR 21: the account made for the target file. Anything else decided there (or nothing, or a new
   // reading dropped it) leaves this file undecided — never written elsewhere, never dropped.
   if (d.intoFile === undefined) return null;
   const target = at.get(`file-account:${d.intoFile}:${OWN_ACCOUNT}`);
   return target?.kind === "file-account" && target.action === "create"
-    ? createdAccountId(f.batchId, d.intoFile, OWN_ACCOUNT)
+    ? createdAccountId(f.batchId, d.intoFile, OWN_ACCOUNT, undefined)
     : null;
 }
 

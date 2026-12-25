@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -22,9 +22,11 @@ import {
   createImportRecipesServices,
 } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportParsePorts,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
+import { createdAccountsTx } from "../src/modules/import-sessions/adapters/db/created-accounts.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
@@ -183,6 +185,8 @@ let forced: "invalid" | "duplicate" | null = null;
 /** When set, the next creations are refused from the n-th one on (0 = the first): «the first made, the second refused». */
 let refuseFrom: number | null = null;
 let createdNow = 0;
+/** The balances for today the apply handed to module accounts. */
+const balancesGiven: { accountId: string; amount: string }[] = [];
 let handOffLedgerFails = false;
 /** The space's `accounts.manual`: its release flag and its plan feature (the gate of «Створити рахунок», IMP-08 FR 8). */
 const manual = { flag: true, plan: true };
@@ -233,8 +237,10 @@ beforeAll(async () => {
         return forced === "invalid" ? { kind: "invalid" } : { kind: "duplicate", accountId: randomUUID() };
       return (handOffLedgerFails ? failing : real).create(householdId, actor, input);
     },
-    setOpeningBalance: (householdId, actor, accountId, balance) =>
-      real.setOpeningBalance(householdId, actor, accountId, balance),
+    setOpeningBalance: (householdId, actor, accountId, balance) => {
+      balancesGiven.push({ accountId, amount: balance.amount });
+      return real.setOpeningBalance(householdId, actor, accountId, balance);
+    },
   };
   app = buildServer({
     readiness: async () => ({ ready: true }),
@@ -253,7 +259,18 @@ beforeAll(async () => {
             flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
             entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
           }),
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          parse: {
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts,
+            keys,
+            reparse: createImportParsePorts({
+              files,
+              keys,
+              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+              accounts,
+              parser: isolatedStatementParser(),
+            }),
+          },
           apply: {
             transactions: createImportedTransactions(db.databases.for("transactions"), {
               accounts,
@@ -807,7 +824,18 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): the gate of «Створи
                   }),
                 }
               : {}),
-            parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+            parse: {
+              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+              accounts,
+              keys,
+              reparse: createImportParsePorts({
+                files,
+                keys,
+                recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+                accounts,
+                parser: isolatedStatementParser(),
+              }),
+            },
             apply: {
               transactions: createImportedTransactions(db.databases.for("transactions"), {
                 accounts,
@@ -1209,5 +1237,319 @@ describe("IMP-08@main-flows FR 12, FR 13: «Перевірка» does not ask ab
     const applied = await apply(space, batchId);
     expect(applied.statusCode, applied.body).toBe(200);
     expect(await written(space.householdId)).toHaveLength(3);
+  });
+});
+
+describe("IMP-08@main-flows FR 8 (issue #2368): a made account is found by what it is in the file, not by its place", () => {
+  /** Two accounts of an account column; a re-reading from the header on line 2 puts «Готівка» first. */
+  const bytes = text([
+    "Дата;Рахунок;Опис;Сума;Валюта",
+    "13.03.2026;Моно;Кава;-45.00;EUR",
+    "14.03.2026;Готівка;Ринок;-120.50;EUR",
+    "15.03.2026;Готівка;Хліб;-30.00;EUR",
+    "16.03.2026;Моно;Аптека;-80.00;EUR",
+  ]);
+  const recipe = (headerRow: number) => ({
+    schemaVersion: 1,
+    file: { delimiter: ";", headerRow },
+    columns: [
+      { column: 1, role: "date" },
+      { column: 2, role: "account" },
+      { column: 3, role: "description" },
+      { column: 4, role: "amount" },
+      { column: 5, role: "currency" },
+    ],
+  });
+
+  /** The written rows as «account name: amount», sorted. */
+  async function placed(householdId: string) {
+    const { rows } = await db.owner.query<{ name: string; amount: string }>(
+      `SELECT a.name, trim_scale(t.amount)::text AS amount FROM transactions.transactions t
+         JOIN accounts.accounts a ON a.household_id = t.household_id AND a.id = t.account_id
+        WHERE t.household_id = $1`,
+      [householdId],
+    );
+    return rows.map((r) => `${r.name}: ${r.amount}`).sort();
+  }
+
+  async function firstMadeThenRead(source = bytes) {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: source }], false);
+    const file = batch.fileIds[0]!;
+    const url = `/v1/import/batches/${batch.batchId}/files/${file}/reparse`;
+    expect((await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")])).statusCode).toBe(
+      200,
+    );
+    createdNow = 0;
+    refuseFrom = 1;
+    try {
+      expect((await apply(space, batch.batchId)).statusCode).toBe(422);
+    } finally {
+      refuseFrom = null;
+    }
+    const read = await call(space, "POST", url, { recipe: recipe(2), confirmed: true });
+    expect(read.statusCode, read.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    return { space, read: read.json() };
+  }
+
+  it("IMP-08@main-flows FR 8: read again with the accounts in another order, each account's rows go to the account of its name", async () => {
+    const { space } = await firstMadeThenRead();
+    expect((await accountsOfSpace(space.householdId)).map((a) => a.name)).toEqual(["Готівка", "Моно"]);
+    expect(await placed(space.householdId)).toEqual(["Готівка: -120.5", "Готівка: -30", "Моно: -80"]);
+  });
+
+  it("IMP-08@main-flows FR 8: the balance for today and a new name follow the account to its new place; nothing is made twice", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [
+      create(file, "a0"),
+      create(file, "a1", { balances: [{ currency: "EUR", amount: "500" }] }),
+    ]);
+    // The first account is made, the second refused; then the file is read again.
+    createdNow = 0;
+    refuseFrom = 1;
+    try {
+      expect((await apply(space, batch.batchId)).statusCode).toBe(422);
+    } finally {
+      refuseFrom = null;
+    }
+    const read = await call(space, "POST", `/v1/import/batches/${batch.batchId}/files/${file}/reparse`, {
+      recipe: recipe(2),
+      confirmed: true,
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    // «Моно» is the second account now; the person names it anew between the tries.
+    expect((await decide(space, batch.batchId, [create(file, "a1", { name: "Моно нова" })])).statusCode).toBe(
+      200,
+    );
+    balancesGiven.length = 0;
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const made = await accountsOfSpace(space.householdId);
+    expect(made.map((a) => a.name)).toEqual(["Готівка", "Моно"]);
+    expect(balancesGiven).toEqual([{ accountId: made[0]!.id, amount: "500" }]);
+    expect((await recorded(space.householdId)).map((r) => r.account_id).sort()).toEqual(
+      made.map((a) => a.id).sort(),
+    );
+  });
+
+  it("IMP-16@main-flows FR 3: accounts another reading names in the same places are recorded beside the first ones, so the cancel finds each", async () => {
+    const space = await newSpace();
+    const named = text([
+      "Дата;Рахунок;Опис;Сума;Валюта;Куди",
+      "13.03.2026;Моно;Кава;-45.00;EUR;Сейф",
+      "14.03.2026;Готівка;Ринок;-120.50;EUR;Банка",
+      "15.03.2026;Готівка;Хліб;-30.00;EUR;Банка",
+      "16.03.2026;Моно;Аптека;-80.00;EUR;Сейф",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "kudy.csv", bytes: named }], false);
+    const file = batch.fileIds[0]!;
+    const both = [create(file, "a0"), create(file, "a1")];
+    expect((await decide(space, batch.batchId, both)).statusCode).toBe(200);
+    createdNow = 0;
+    refuseFrom = 1;
+    try {
+      expect((await apply(space, batch.batchId)).statusCode).toBe(422);
+    } finally {
+      refuseFrom = null;
+    }
+    const byColumn = {
+      ...recipe(1),
+      columns: [
+        { column: 1, role: "date" },
+        { column: 2, role: "ignore" },
+        { column: 3, role: "description" },
+        { column: 4, role: "amount" },
+        { column: 5, role: "currency" },
+        { column: 6, role: "account" },
+      ],
+    };
+    const read = await call(space, "POST", `/v1/import/batches/${batch.batchId}/files/${file}/reparse`, {
+      recipe: byColumn,
+      confirmed: true,
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    expect((await decide(space, batch.batchId, both)).statusCode).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await placed(space.householdId)).toEqual([
+      "Банка: -120.5",
+      "Банка: -30",
+      "Сейф: -45",
+      "Сейф: -80",
+    ]);
+    const listed = await recorded(space.householdId);
+    const made = await accountsOfSpace(space.householdId);
+    expect(made.map((a) => a.name)).toEqual(["Банка", "Моно", "Сейф"]);
+    // The first reading's «Готівка» was never made: its record names no account.
+    expect(listed.map((r) => r.account_key)).toEqual(["a0", "a1", "a998", "a999"]);
+    expect(listed.map((r) => r.account_id)).toEqual(expect.arrayContaining(made.map((a) => a.id)));
+  });
+
+  it("IMP-08@main-flows FR 8: read again without the first account, the other's rows do not go to the account made for it", async () => {
+    const { space } = await firstMadeThenRead(
+      text([
+        "Дата;Рахунок;Опис;Сума;Валюта",
+        "13.03.2026;Моно;Кава;-45.00;EUR",
+        "14.03.2026;Готівка;Ринок;-120.50;EUR",
+        "15.03.2026;Готівка;Хліб;-30.00;EUR",
+        "16.03.2026;Готівка;Сир;-80.00;EUR",
+      ]),
+    );
+    expect(await placed(space.householdId)).toEqual(["Готівка: -120.5", "Готівка: -30", "Готівка: -80"]);
+  });
+});
+
+describe("IMP-16@main-flows FR 3, IMP-08@main-flows FR 8 (security review of #2547): a made account always has its record", () => {
+  const FIRST = randomUUID();
+  const SECOND = randomUUID();
+
+  async function openBatch() {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    return { space, batchId: batch.batchId, fileId: batch.fileIds[0]! };
+  }
+
+  it("IMP-16@main-flows FR 3: two applies of two readings recording at once keep both accounts, under two keys", async () => {
+    const { space, batchId, fileId } = await openBatch();
+    const sessions = db.databases.for("import-sessions");
+    let written!: () => void;
+    let release!: () => void;
+    const firstWritten = new Promise<void>((r) => (written = r));
+    const held = new Promise<void>((r) => (release = r));
+    const first = sessions.inHousehold(space.householdId, async (q) => {
+      await createdAccountsTx(q).recordCreatedAccounts(
+        batchId,
+        [{ fileId, key: "a0", accountId: FIRST }],
+        new Date(now),
+      );
+      written();
+      await held;
+    });
+    await firstWritten;
+    const second = sessions.inHousehold(space.householdId, (q) =>
+      createdAccountsTx(q).recordCreatedAccounts(
+        batchId,
+        [{ fileId, key: "a0", accountId: SECOND }],
+        new Date(now),
+      ),
+    );
+    // The second one waits for the first (its row or the batch) before the first commits.
+    await expect
+      .poll(async () => {
+        const { rows } = await db.owner.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        return rows[0]!.n;
+      })
+      .toBeGreaterThan(0);
+    release();
+    await Promise.all([first, second]);
+    const rows = await recorded(space.householdId);
+    expect(rows.map((r) => r.account_id).sort()).toEqual([FIRST, SECOND].sort());
+    expect(rows.map((r) => r.account_key)).toEqual(["a0", "a999"]);
+  });
+
+  it("IMP-16@main-flows FR 3: with no key left the record is refused, never left out in silence", async () => {
+    const { space, batchId, fileId } = await openBatch();
+    await db.owner.query(
+      `INSERT INTO import_sessions.batch_created_accounts
+         (household_id, batch_id, file_id, account_key, account_id, created_at)
+       SELECT $1, $2, $3, 'a' || n, gen_random_uuid(), now() FROM generate_series(0, 999) AS n`,
+      [space.householdId, batchId, fileId],
+    );
+    await expect(
+      db.databases
+        .for("import-sessions")
+        .inHousehold(space.householdId, (q) =>
+          createdAccountsTx(q).recordCreatedAccounts(
+            batchId,
+            [{ fileId, key: "a0", accountId: FIRST }],
+            new Date(now),
+          ),
+        ),
+    ).rejects.toThrow();
+  });
+
+  it("IMP-16@main-flows FR 3: an apply whose checks are older than a new decision makes and records no account", async () => {
+    const { space, batchId, fileId } = await openBatch();
+    expect((await decide(space, batchId, [create(fileId, "a0"), create(fileId, "a1")])).statusCode).toBe(200);
+    // The apply opens the rows after its checks: the person decides anew just then.
+    const moved = vi.spyOn(keys, "openBytes").mockImplementationOnce(async (...args) => {
+      moved.mockRestore();
+      expect((await decide(space, batchId, [create(fileId, "a0", { name: "Інша" })])).statusCode).toBe(200);
+      return keys.openBytes(...args);
+    });
+    try {
+      expect((await apply(space, batchId)).statusCode).toBe(409);
+    } finally {
+      moved.mockRestore();
+    }
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await recorded(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 8: two accounts the file shows alike («…1234»), read again in another order: the rows of each go to the account the person named for it", async () => {
+    const space = await newSpace();
+    const [olena, ivan] = ["1111 2222 3333", "5555 6666 7777"].map((n) => `Картка ${n} 1234`);
+    const bytes = text([
+      "Дата;Рахунок;Опис;Сума;Валюта",
+      `13.03.2026;${olena};Кава;-45.00;EUR`,
+      `14.03.2026;${ivan};Ринок;-120.50;EUR`,
+      `15.03.2026;${ivan};Хліб;-30.00;EUR`,
+      `16.03.2026;${olena};Аптека;-80.00;EUR`,
+    ]);
+    const batch = await parsedBatch(space, [{ name: "kartky.csv", bytes }], false);
+    const file = batch.fileIds[0]!;
+    const first = await decide(space, batch.batchId, [
+      create(file, "a0", { name: "Картка Олени" }),
+      create(file, "a1", { name: "Картка Івана" }),
+    ]);
+    expect(first.statusCode, first.body).toBe(200);
+    createdNow = 0;
+    refuseFrom = 1;
+    try {
+      expect((await apply(space, batch.batchId)).statusCode).toBe(422);
+    } finally {
+      refuseFrom = null;
+    }
+    const read = await call(space, "POST", `/v1/import/batches/${batch.batchId}/files/${file}/reparse`, {
+      recipe: {
+        schemaVersion: 1,
+        file: { delimiter: ";", headerRow: 2 },
+        columns: [
+          { column: 1, role: "date" },
+          { column: 2, role: "account" },
+          { column: 3, role: "description" },
+          { column: 4, role: "amount" },
+          { column: 5, role: "currency" },
+        ],
+      },
+      confirmed: true,
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    // Ivan's card is the first one now; the person names both again.
+    const again = await decide(space, batch.batchId, [
+      create(file, "a0", { name: "Картка Івана" }),
+      create(file, "a1", { name: "Картка Олени" }),
+    ]);
+    expect(again.statusCode, again.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ name: string; amount: string }>(
+      `SELECT a.name, trim_scale(t.amount)::text AS amount FROM transactions.transactions t
+         JOIN accounts.accounts a ON a.household_id = t.household_id AND a.id = t.account_id
+        WHERE t.household_id = $1`,
+      [space.householdId],
+    );
+    expect(rows.map((r) => `${r.name}: ${r.amount}`).sort()).toEqual([
+      "Картка Івана: -120.5",
+      "Картка Івана: -30",
+      "Картка Олени: -80",
+    ]);
   });
 });
