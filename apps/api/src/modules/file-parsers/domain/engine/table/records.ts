@@ -491,6 +491,8 @@ export function splitByDelimiter(
     const first = line;
     /** The last cell that ends with a quote nothing opens. */
     let cut = -1;
+    /** The last cell that a stray quote opens. */
+    let opened = -1;
     let ended = false;
     while (!ended) {
       let open = at;
@@ -512,8 +514,10 @@ export function splitByDelimiter(
             close = Infinity;
           }
         }
-        if (close === Infinity) marks.add("stray-quote");
-        else {
+        if (close === Infinity) {
+          marks.add("stray-quote");
+          opened = row.length;
+        } else {
           value = text.slice(open + 1, close).replaceAll('""', '"');
           if (last > line) {
             width ??= usualWidth(text, lines, delimiter);
@@ -594,7 +598,8 @@ export function splitByDelimiter(
         markFrom(records, short);
         short = -1;
       }
-      // The field is in the last column: its record is full, so nothing shows where the field ends.
+      // The record is not short: the field is in the last column, or its first line holds delimiters. Nothing shows where
+      // the field ends.
       if (lastOpen >= 0 && here - lastOpen <= MAX_FIELD_RECORDS) markFrom(records, here);
       // Up to `doubtfulTo` the end is known.
       if (stray && row.length < width && line > doubtfulTo) {
@@ -602,8 +607,8 @@ export function splitByDelimiter(
         if (short >= 0) markFrom(records, short);
         short = here;
       }
-      if (stray && row.length >= width && row.at(-1)!.trimStart().startsWith('"') && line > doubtfulTo) {
-        lastOpen = here;
+      if (stray && row.length >= width && line > doubtfulTo) {
+        if (opened >= width - 1 || !readsAsOperation(row, width)) lastOpen = here;
       }
     }
     if (stray) lastStray = here;
