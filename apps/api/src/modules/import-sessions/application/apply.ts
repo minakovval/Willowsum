@@ -734,7 +734,10 @@ function withSheetFingerprints(
  */
 function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
   const leg = e.legs.length === 1 ? e.legs[0]! : null;
-  const currency = leg?.currency ?? e.currency ?? lentCurrency(e, accountCurrency);
+  // #2558: nothing is written in it, so a row whose currency is asked (a purchase of the amount's size) is compared in
+  // the account's, as its «в обробці» one was written: a reversal not found leaves the payment in the balance unseen.
+  const lent = lentCurrency(e, accountCurrency) ?? (e.currencyAbsent ? null : accountCurrency);
+  const currency = leg?.currency ?? e.currency ?? lent;
   if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
   try {
     let amount = new Decimal(leg.amount);

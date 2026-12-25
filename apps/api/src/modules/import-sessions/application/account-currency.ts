@@ -327,7 +327,7 @@ function heldToNames(
       : asQuestion(e);
   }
   if (e.currencyAbsent) return e;
-  const names = [realCodes(column().codes), fee].filter((codes) => codes !== null);
+  const names = [realCodes(column().codes), fee, e.currencyOneOf ?? null].filter((codes) => codes !== null);
   if (names.length === 0) return e;
   return { ...e, currencyOneOf: names[0]!.filter((c) => names.every((codes) => codes.includes(c))) };
 }

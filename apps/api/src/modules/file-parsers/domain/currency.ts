@@ -179,6 +179,20 @@ export function recognizeCurrency(text: string, hints: CurrencyHints = {}): Curr
   return { status: "unknown", mark };
 }
 
+/** Marks of «no currency» in a purchase's column: letters, but no currency's name. */
+const NO_CURRENCY = /^(?:n\/?a|none|null|nil)$/i;
+
+/**
+ * The currencies a purchase can be in: its code, those its sign is printed for, none the engine holds for an unknown one
+ * («BGN»); null — the cell names no currency at all (empty, «—», «N/A»).
+ */
+export function purchaseCurrencies(read: CurrencyRecognition | null): readonly string[] | null {
+  if (read === null) return null;
+  if (read.status === "code") return [read.code];
+  if (read.status === "ambiguous") return read.candidates;
+  return /[\p{L}\p{Sc}\p{N}]/u.test(read.mark) && !NO_CURRENCY.test(read.mark) ? [] : null;
+}
+
 /** A cell that reads as a currency for the column's kind: a known code, an ISO numeric code or a symbol. */
 export function isCurrencyCell(cell: string): boolean {
   const r = recognizeCurrency(cell);

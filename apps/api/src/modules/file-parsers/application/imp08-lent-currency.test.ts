@@ -55,6 +55,10 @@ describe("IMP-08@main-flows FR 8: the account a file is uploaded for lends nothi
     const unbound = parse(lines);
     expect(bound.analysis).toEqual(unbound.analysis);
     expect(bound.events.events).toEqual(unbound.events.events);
+    // An account with two decimals does not hide the doubt either: its rows are not all in its currency.
+    const other = parse(lines, single("UAH"));
+    expect(other.analysis).toEqual(unbound.analysis);
+    expect(other.events.events).toEqual(unbound.events.events);
   });
 });
 
@@ -89,6 +93,61 @@ describe("IMP-08@main-flows FR 8: a row beside a purchase of the same size is th
     expect(row("-45.00;-45.00;USD", headed).currency).toBe("UAH");
     const column = "Date;Description;Amount;Original amount;Original currency;Currency";
     expect(row("-45.00;-45.00;USD;UAH", column).currency).toBe("UAH");
+  });
+
+  it("IMP-08@main-flows FR 8: a currency the header prints by its sign stands too", () => {
+    const signed = (sign: string) => `Date;Description;Amount (${sign});Original amount;Original currency`;
+    expect(row("-45.00;-45.00;USD", signed("₴")).currency).toBe("UAH");
+    expect(row("-45.00;-45.00;USD", signed("€"), single("EUR")).currency).toBe("EUR");
+    expect(row("-45.00;-45.00;EUR", signed("$"), single("USD")).currency).toBe("USD");
+    expect(row("-45.00;-45.00;BGN", signed("₴")).currency).toBe("UAH");
+    // No account yet: the purchase's code is not named against the header's one.
+    expect(row("-45.00;-45.00;USD", signed("₴"), {}).currencyNamed).toBeUndefined();
+    // The header's sign is the purchase's too: which dollar it is, the purchase tells.
+    withheld(row("-45.00;-45.00;CAD", signed("$"), single("USD")), "CAD");
+  });
+
+  it("IMP-08@main-flows FR 8: a purchase known by its sign only, or by an unknown code, lends no other currency", () => {
+    const sign = row("-45.00;$45.00;");
+    expect(sign.currency).toBeNull();
+    expect(sign.currencyOneOf).toContain("USD");
+    expect(sign.currencyOneOf).not.toContain("UAH");
+    expect(sign.flags).toEqual(["currency-ambiguous", "currency-missing"]);
+    const unknown = row("-45.00;-45.00;BGN");
+    expect(unknown.currency).toBeNull();
+    expect(unknown.currencyOneOf).toEqual([]);
+    expect(unknown.flags).toEqual(["currency-missing", "currency-unknown"]);
+  });
+
+  it("IMP-08@main-flows FR 8: a sign the account's currency prints, another size and «no currency» are lent", () => {
+    expect(row("-45.00;$45.00;", HEADER, single("USD")).currency).toBe("USD");
+    expect(row("-1850.00;$45.00;").currency).toBe("UAH");
+    expect(row("-80.00;-45.00;BGN").currency).toBe("UAH");
+    for (const none of ["", "-", "—", "N/A"]) expect(row(`-45.00;-45.00;${none}`).currency).toBe("UAH");
+    expect(row("-45.00;-45.00;грн").currency).toBe("UAH");
+  });
+
+  it("IMP-08@main-flows FR 8: a currency the balance's header names stands with no card amount in the table", () => {
+    const balance = "Date;Description;Amount;Original amount;Original currency;Balance (UAH)";
+    const e = row("-45.00;-45.00;USD;955.00", balance);
+    expect(e.currency).toBe("UAH");
+    expect(e.currencyNamed).toBeUndefined();
+  });
+
+  it("IMP-08@main-flows FR 8: the sizes are compared as the balances prove the amounts are written", () => {
+    const read = events(
+      [
+        "Date;Description;Amount;Balance;Original amount;Original currency",
+        "2026-11-13;x;-1,234;5598.766;1.234;BHD",
+        "2026-11-14;y;-203,343;5395.423;;",
+        "2026-11-15;z;633,942;6029.365;;",
+        "2026-11-16;v;-98,495;5930.870;;",
+      ],
+      single("KWD"),
+    );
+    expect(read.map((e) => e.legs[0]!.amount)).toEqual(["-1.234", "-203.343", "633.942", "-98.495"]);
+    withheld(read[0]!, "BHD");
+    expect(read.slice(1).map((e) => e.currency)).toEqual(["KWD", "KWD", "KWD"]);
   });
 
   it("IMP-08@main-flows FR 8: debit and credit columns are judged by the side the money moved on", () => {
