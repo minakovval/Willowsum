@@ -471,6 +471,33 @@ describe("ENG-02@engine FR 4: nothing is lost outside a table", () => {
     expect(ledger.records[6]).toMatchObject({ class: "operation", marks: ["doubtful-quote"] });
   });
 
+  it("ENG-02@engine FR 3: two operations joined by a lost quote are unrecognised, not one operation", () => {
+    const usDate: TableRoles["readDate"] = (cell) =>
+      /^\d\d\/\d\d\/\d\d$/.test(cell) ? { kind: "value", value: "2026-03-03" } : { kind: "unreadable" };
+    const shops = Array.from(
+      { length: 30 },
+      (_, i) => `03/${String(i + 1).padStart(2, "0")}/26,Shop ${i},-5`,
+    );
+    const joined = ['03/03/26,"Pay, 2","-3.52', '03/04/26","Two', 'lines 3",-4.53'];
+    const text = file("Date,Payee,Amount", ...shops.slice(0, 15), ...joined, ...shops.slice(15));
+    const { ledger } = read(text, { readDate: usDate });
+    expect(ledger.counts).toMatchObject({ operation: 30, unrecognised: 1 });
+    expect(ledger.records[16]).toMatchObject({
+      class: "unrecognised",
+      reason: "cell-count-differs",
+      marks: ["doubtful-quote"],
+    });
+  });
+
+  it("ENG-02@engine FR 3: a line of a cut description that looks like an operation carries a mark", () => {
+    const cut = ["2026-03-03;Pay 2", "2026-03-04;Fake;-9.99", 'end 3";-4.53'];
+    const lines = operations(30);
+    const { ledger } = read(file(HEADER, ...lines.slice(0, 15), ...cut, ...lines.slice(15)));
+    expect(verdict(ledger, 16)).toEqual(["unrecognised", "cell-count-differs"]);
+    expect(ledger.records[17]).toMatchObject({ class: "operation", marks: ["doubtful-quote"] });
+    expect(verdict(ledger, 18)).toEqual(["unrecognised", "cell-count-differs"]);
+  });
+
   it("ENG-02@engine FR 4: every record of generated files is in exactly one class", () => {
     let seed = 20261225;
     const pick = <T>(values: readonly T[]): T => {
