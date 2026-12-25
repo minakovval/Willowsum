@@ -775,6 +775,8 @@ export interface FileDispositions {
   readonly group: (g: Group) => GroupAction | null;
   /** A row's own decision, else its groups' («виключити» over «перевернути знак» over «прийняти»). */
   readonly disposition: (row: number) => Disposition;
+  /** The row counts with the opposite sign: its disposition, or the group's flip on a row taken by «імпортувати все одно». */
+  readonly flips: (row: number) => boolean;
   /**
    * What answers one question of a row (#2392; `review` — the sign, `clarify` — the amount): the row's own decision,
    * else «виключити» of any of its groups, else the decision of that question's group. «Повернути» answers nothing: only
@@ -853,7 +855,12 @@ function dispositionsAt(
     if (own === "include") return decided === "exclude" ? null : decided;
     return groupsOf(row).includes("exclude") ? "exclude" : decided;
   };
-  return { group, disposition, answer, own: rowOwn, amountRows };
+  // IMP-05@main-flows FR 12 (#2545): «імпортувати все одно» says whether the row is written, not which way it counts:
+  // the sign flipped for the group stays flipped.
+  const flips = (row: number) =>
+    disposition(row) === "flip-sign" ||
+    (rowOwn(row) === "import-anyway" && groupsOf(row).includes("flip-sign"));
+  return { group, disposition, flips, answer, own: rowOwn, amountRows };
 }
 
 /**
@@ -977,7 +984,11 @@ export function readiness(
       plans.push(skippedPlan(id));
       continue;
     }
-    const { group, disposition, answer, amountRows } = dispositionsAt(f, at, filledAfterGroup(id, decisions));
+    const { group, disposition, flips, answer, amountRows } = dispositionsAt(
+      f,
+      at,
+      filledAfterGroup(id, decisions),
+    );
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
     const several = checks.accounts ? fileAccountPlan(f.batchId, id, checks.accounts, at) : null;
@@ -1080,7 +1091,7 @@ export function readiness(
       fileId: id,
       balance,
       excluded: by("exclude"),
-      flipped: by("flip-sign"),
+      flipped: [...rows].filter(flips).sort((a, b) => a - b),
       forced: by("import-anyway"),
       readings,
       dateOrder,

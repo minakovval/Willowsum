@@ -87,6 +87,19 @@ export async function loadDuplicates(
   return { ok: true, data: { items, afterEarlierFile } };
 }
 
+/** A recorded transaction as a duplicate is shown beside. */
+export interface RecordedTx {
+  readonly date: string;
+  readonly description: string | null;
+  readonly counterparty: string | null;
+  readonly amount: { readonly amount: string; readonly currency: string };
+}
+
+export const loadTransaction = (api: ApiClient, transactionId: string): Promise<Outcome<RecordedTx>> =>
+  outcome(api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId } } })) as Promise<
+    Outcome<RecordedTx>
+  >;
+
 /** The answers of the person (IMP-05 FR 10): a row's, a group's, a flag's, a balance choice, the order of day and month. */
 export const decide = (
   api: ApiClient,
