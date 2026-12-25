@@ -4,8 +4,8 @@ import type { Decided, FileReview } from "./review.ts";
 /**
  * IMP-08@main-flows FR 8, IMP-16@main-flows FR 3 (G3 part 1): the accounts a batch makes from its files' data. The
  * person's «Створити рахунок» is a decision (nothing is made before «Застосувати»); the apply makes the account under
- * an id derived from the batch, the file and what the account is in the file, so a retried apply finds it, and records it as made by
- * the batch (the record «створено цим пакетом» that «Скасувати імпорт» reads). Pure: no clock, no I/O.
+ * an id derived from the batch, the file and what the account is in the file, so a retried apply finds it, and records it
+ * as made by the batch (the record «створено цим пакетом» that «Скасувати імпорт» reads). Pure: no clock, no I/O.
  */
 
 /** What the apply makes: one account of one file. */
