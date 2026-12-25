@@ -36,8 +36,6 @@ interface Options {
   held?: Record<number, { importable: boolean; tx?: string }>;
   /** The rows already consented to («імпортувати все одно»). */
   consented?: number[];
-  /** The file's rows have an amount of this currency. */
-  legs?: string;
 }
 
 const TX = "00000000-0000-4000-8000-0000000000a1";
@@ -246,7 +244,8 @@ function api(o: Options = {}) {
           date: "2024-04-05",
           valueDate: null,
           currency: "UAH",
-          legs: o.legs ? [{ amount: "-12.50", currency: o.legs }] : [],
+          // A filled row has no amount of its own in the file's rows.
+          legs: [],
           fee: null,
           balance: null,
           original: null,
@@ -607,9 +606,9 @@ describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded may still
     ["UAH", ["true", "true"]],
     ["EUR", [null, null]],
   ])(
-    "«Порівняти пари»: the same number in %s beside a record in EUR — the amounts are marked only when the currency differs",
+    "«Порівняти пари»: a row filled in %s beside a record in EUR shows the filled amount, marked only when the currency differs",
     async (currency, marked) => {
-      show(api({ stored: filledIn, legs: currency, held: { 3: { importable: true, tx: TX } } }).client);
+      show(api({ stored: { column: 5, currency }, held: { 3: { importable: true, tx: TX } } }).client);
       await userEvent.click(await screen.findByRole("button", { name: "Порівняти пари" }));
       const compare = await screen.findByRole("region", { name: "Порівняння пар" });
       await waitFor(() => expect(within(compare).getAllByRole("cell").length).toBeGreaterThan(0));
