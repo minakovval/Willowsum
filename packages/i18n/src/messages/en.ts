@@ -5125,6 +5125,15 @@ export const en: Messages = {
   "importResult.applying.title": "Applying the import…",
   "importResult.applying.progress": "Writing the transactions",
   "importResult.applying.mayClose": "You can close the window, the writing goes on.",
+  "importResult.applying.rows.one": "Processed {done} of {count} row",
+  "importResult.applying.rows.few": "Processed {done} of {count} rows",
+  "importResult.applying.rows.many": "Processed {done} of {count} rows",
+  "importResult.applying.rows.other": "Processed {done} of {count} rows",
+  "importResult.applying.finishing": "All rows are processed, finishing the import.",
+  "importResult.applying.stalled":
+    "The writing has not moved for a while. You can check again or continue it: nothing is written twice.",
+  "importResult.applying.refresh": "Refresh",
+  "importResult.applying.resume": "Continue writing",
   "importResult.ready.title": "Apply the import?",
   "importResult.ready.text":
     "The import is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",
