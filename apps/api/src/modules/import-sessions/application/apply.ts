@@ -420,10 +420,11 @@ export function movementOf(
  * said so, or the one code the file names for the account is another one.
  */
 export function lentCurrency(
-  e: Pick<StatementEvent, "currencyAbsent" | "currencyNamed">,
+  e: Pick<StatementEvent, "currencyAbsent" | "currencyNamed" | "currencyOneOf">,
   accountCurrency: string | null,
 ): string | null {
   if (e.currencyAbsent) return null;
+  if (e.currencyOneOf && accountCurrency !== null && !e.currencyOneOf.includes(accountCurrency)) return null;
   return e.currencyNamed === undefined || e.currencyNamed === accountCurrency ? accountCurrency : null;
 }
 

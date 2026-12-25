@@ -45,6 +45,24 @@ export function requireCaptchaSiteKey(): Plugin {
 }
 
 /**
+ * `version.json` of the build (the same values as the footer): what the release pipeline checks before the files go into
+ * the image and what the server asks for through its proxy after the switch (release cloud C5).
+ */
+export function versionFile(): Plugin {
+  return {
+    name: "willowsum-version-file",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "version.json",
+        source: JSON.stringify(webBuildInfo(process.env)),
+      });
+    },
+  };
+}
+
+/**
  * The API is served on the web app's own origin (`/v1/…`; CSP `connect-src 'self'`). Locally the dev and preview servers
  * pass `/v1` to the API process (`WS_API_ORIGIN`, default the API's local port 8080); the browser's Origin header is kept,
  * so the API's Origin check (NFR-15 FR 5, `WS_ALLOWED_ORIGINS`) sees the page's real origin.
@@ -57,7 +75,7 @@ const API_PROXY = {
 // under any path. Routes live in the URL hash for the same reason (no server rewrites needed).
 export default defineConfig({
   base: "./",
-  plugins: [react(), securityHeaders(), requireCaptchaSiteKey()],
+  plugins: [react(), securityHeaders(), requireCaptchaSiteKey(), versionFile()],
   // Owner decision 2026-12-03: the footer's version and commit, from WS_VERSION / WS_COMMIT of the build (build-info.ts).
   define: { __WS_BUILD__: JSON.stringify(webBuildInfo(process.env)) },
   server: { proxy: API_PROXY },

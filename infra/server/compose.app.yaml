@@ -11,7 +11,8 @@
 # image in the free slot next to the old one and the proxy (network `willowsum-app`) is switched to it only once it is
 # «готовий». `release` runs the restore point and the migrations in the new image before that, as the migration role;
 # `smoke` tests the new slot after the switch (C5e).
-# The web app (static files) is a later part of C5c: it needs its own image and registry repository.
+# The web app (static files) travels inside the same image (/app/site): /opt/willowsum/deploy copies it out to the proxy
+# without running it; no container here serves it.
 # The worker and the scheduler run the live release (WS_API_IMAGE); the API slots and `release` set their own.
 # The database (#2177, F11): PostgreSQL 16 of this server, reached over the internal bridge `willowsum-db` that setup.sh
 # makes (10.213.0.0/24, the server is 10.213.0.1); only the services that connect to it join it. No TLS on purpose: the

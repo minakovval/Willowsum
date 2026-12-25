@@ -208,6 +208,8 @@ export interface StatementEvent {
   readonly currencyAbsent?: true;
   /** The currency is not settled, and this is the one code the file names for the account: never another one's. */
   readonly currencyNamed?: string;
+  /** Set by the import's reading only: the currencies the columns' names allow to lend the row. */
+  readonly currencyOneOf?: readonly string[];
   /**
    * The row prints no card amount and the account's currency is not known: its amount and currency are the
    * operation's. Such a row never tells the account's currency.
@@ -834,7 +836,12 @@ export function readEvents(
     } else if (recognized?.status === "unknown") {
       flags.add("currency-unknown");
       currencyMark = { text: recognized.mark, candidates: [] };
-    } else currency = columnMixed || settled ? null : (fileCode ?? accountCode);
+    } else {
+      // #2462: a name that writes other currencies than the account's («Amount ($)», UAH) never lends it one.
+      const lent = columnMixed || settled ? null : (fileCode ?? accountCode);
+      const against = !options.history && lent !== null && namedByHeader?.includes(lent) === false;
+      currency = against ? null : lent;
+    }
     if (!recognized && currency === null) flags.add("currency-missing");
     // An empty currency cell of a table that names currencies: only an amount of the card's column is in the account's
     // currency by definition. Any other is never written in the currency the account is given. An empty ORIGINAL currency
