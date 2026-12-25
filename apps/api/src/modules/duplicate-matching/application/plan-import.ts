@@ -6,6 +6,7 @@ import {
   planBatch,
   planWindow,
   withDoubts,
+  type FilledBatch,
   type IncomingRow,
   type KnownTransaction,
   type RowOutcome,
@@ -51,6 +52,13 @@ export interface PlanRequest {
   readonly sameFileAppliedIn: string | null;
   /** FR 4 (#655): the account is a credit card — a balance also matches by its size (`PlanInput.creditCard`). */
   readonly creditCard?: boolean;
+  /** IMP-05@main-flows FR 12 (#2485): the earlier choices of a column (`PlanInput.filledBefore`). */
+  readonly filledBefore?: readonly FilledBatch[];
+  /**
+   * IMP-16 FR 7: `rows` are only the skipped rows of this file of the batch, written after a rollback. The transactions
+   * the batch wrote from the file's other rows are those rows' operations and hold none of these. Absent — a whole file.
+   */
+  readonly restoredFile?: string;
 }
 
 /**
@@ -68,6 +76,25 @@ export async function planImport(
   householdId: string,
   request: PlanRequest,
 ): Promise<readonly RowOutcome[]> {
+  // IMP-05@main-flows FR 12 (#2485): of a file applied before, a filled row the person consented to is planned as a row of
+  // another file; the others stay «уже імпортовано».
+  const consented = request.sameFileAppliedIn === null ? [] : request.rows.filter((r) => r.consented);
+  if (consented.length > 0) {
+    const own = await planImport(deps, householdId, {
+      ...request,
+      rows: consented,
+      failed: [],
+      sameFileAppliedIn: null,
+    });
+    const byRow = new Map(own.map((o) => [o.row, o]));
+    return planBatch({ ...request, existing: [] }).map((o) => byRow.get(o.row) ?? o);
+  }
+  const restored = new Set(request.rows.map((r) => r.row));
+  const ofOtherRow = (t: KnownTransaction) =>
+    request.restoredFile !== undefined &&
+    t.importBatchId?.toLowerCase() === request.batchId.toLowerCase() &&
+    t.importRow?.fileId.toLowerCase() === request.restoredFile.toLowerCase() &&
+    !restored.has(t.importRow.row);
   const window = planWindow([...request.rows, ...(request.failed ?? [])]);
   const existing: KnownTransaction[] = [];
   if (window && request.sameFileAppliedIn === null)
@@ -78,7 +105,7 @@ export async function planImport(
         limit: PLAN_PAGE,
         ...(after ? { after } : {}),
       });
-      existing.push(...page);
+      for (const t of page) if (!ofOtherRow(t)) existing.push(t);
       if (existing.length > PLAN_EXISTING_MAX) throw new PlanTooLargeError();
       const last = page[page.length - 1];
       if (page.length < PLAN_PAGE || !last) break;

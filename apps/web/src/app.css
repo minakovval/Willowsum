@@ -627,6 +627,12 @@ code {
   font-family: var(--ws-font-sans);
 }
 
+/* The danger button sits in a dialog action bar (CMP-01@ds FR 2); in a table cell it keeps its own width. */
+.gallery-button__states .ws-dialog-actions.ws-dialog-actions:not([data-layout="column"]) {
+  display: flex;
+  justify-content: flex-start;
+}
+
 /* CMP-07 demo: boxes of fixed widths (may scroll sideways on a phone, inside their own row). */
 /* The samples of the four widths wrap onto the next row: none hides behind a sideways scroll. */
 .gallery-fit__grid {
@@ -655,6 +661,15 @@ code {
 
 .gallery-fit__box p {
   margin: 0;
+}
+
+/* A narrow box holds its amounts in a smaller size, so the abbreviated value fits above the 55 % floor of the rule. */
+.gallery-fit__box[data-box="160"] .ws-amount-fit.ws-text-amount-xl {
+  font-size: var(--ws-text-amount-l-size);
+}
+
+.gallery-fit__box[data-box="110"] .ws-amount-fit:is(.ws-text-amount-l, .ws-text-amount-xl) {
+  font-size: var(--ws-text-amount-m-size);
 }
 
 /*

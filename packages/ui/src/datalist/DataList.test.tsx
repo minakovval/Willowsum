@@ -93,10 +93,12 @@ describe("DAT-01@accounts DataList", () => {
     render(<Harness />);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(3);
-    const table = screen.getByRole("radio", { name: "Таблиця" });
-    fireEvent.click(table);
+    const rest = screen.getByRole("button", { name: "Параметри" });
+    fireEvent.click(rest);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Таблиця" }));
     expect(screen.getByRole("table")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Таблиця" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(rest);
+    expect(screen.getByRole("menuitemradio", { name: "Таблиця" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("DAT-01@accounts FR 4: the button «Фільтри · N» counts the filters and the list narrows on «Показати N»", () => {

@@ -254,6 +254,8 @@ export interface ImportCandidateRow {
   readonly status: "posted" | "pending";
   readonly source: "manual" | "imported";
   readonly importBatchId: string | null;
+  /** The file and its row it was imported from; absent — a manual one. */
+  readonly importRow?: { readonly fileId: string; readonly row: number };
   readonly hidden: boolean;
   readonly transfer: boolean;
   readonly matched: boolean;

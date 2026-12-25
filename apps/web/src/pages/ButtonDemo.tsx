@@ -57,27 +57,37 @@ export function ButtonDemo() {
           </tr>
         </thead>
         <tbody>
-          {VARIANTS.map(({ variant, label, title, icon }) => (
-            <tr key={variant} data-case={`button-${variant}`}>
-              <th scope="row" className="ws-text-label ws-muted">
-                {t(title)}
-              </th>
-              <td>
-                <Button variant={variant} label={t(label)} />
-              </td>
-              <td>
-                <Button variant={variant} label={t(label)} icon={icon} />
-              </td>
-              <td>
-                <div className="gallery-button__disabled">
-                  <Button variant={variant} label={t(label)} disabled />
-                </div>
-              </td>
-              <td>
-                <Button variant={variant} label={t(label)} loading />
-              </td>
-            </tr>
-          ))}
+          {VARIANTS.map(({ variant, label, title, icon }) => {
+            // CMP-01@ds FR 2: `danger` is drawn only in a dialog action bar, so its samples stand in one.
+            const bar = variant === "danger" ? "ws-dialog-actions" : undefined;
+            return (
+              <tr key={variant} data-case={`button-${variant}`}>
+                <th scope="row" className="ws-text-label ws-muted">
+                  {t(title)}
+                </th>
+                <td>
+                  <div className={bar}>
+                    <Button variant={variant} label={t(label)} />
+                  </div>
+                </td>
+                <td>
+                  <div className={bar}>
+                    <Button variant={variant} label={t(label)} icon={icon} />
+                  </div>
+                </td>
+                <td>
+                  <div className={bar ?? "gallery-button__disabled"}>
+                    <Button variant={variant} label={t(label)} disabled />
+                  </div>
+                </td>
+                <td>
+                  <div className={bar}>
+                    <Button variant={variant} label={t(label)} loading />
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
 
@@ -88,6 +98,7 @@ export function ButtonDemo() {
             <span className="gallery-button__sizes-v2">{t("gallery.button.sizesV2")}</span>
           </figcaption>
           <div className="gallery-button__row">
+            <Button size="lg" variant="primary" label={t("gallery.button.confirm")} />
             <Button variant="primary" label={t("gallery.button.confirm")} icon="check" />
             <Button size="sm" label={t("gallery.button.no")} />
             <Button size="sm" label={t("gallery.button.credit")} />
@@ -134,11 +145,11 @@ export function ButtonDemo() {
         <figure className="gallery-button__case" data-case="button-row">
           <figcaption className="ws-text-label ws-muted">{t("gallery.button.dialogRow")}</figcaption>
           <div className="ws-card">
-            <ButtonRow>
+            <div className="ws-dialog-actions">
               <Button variant="quiet" label={t("gallery.button.cancel")} />
               <Button variant="danger" label={t("gallery.button.dontSave")} />
               <Button variant="primary" label={t("gallery.button.saveGoal")} />
-            </ButtonRow>
+            </div>
           </div>
         </figure>
         <figure className="gallery-button__case" data-case="button-page-header">
