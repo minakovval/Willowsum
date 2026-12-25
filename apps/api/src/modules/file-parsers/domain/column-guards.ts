@@ -119,20 +119,38 @@ const NUMBER_NAMES: ReadonlySet<string> = new Set(["no", "number", "num", "nr", 
 export const numberNamed = (header: string | null): boolean =>
   headerTokens(header).some((w) => NUMBER_NAMES.has(w));
 
+/** #2472: a document a bank numbers, named without «No»: «Cheque», «Chq/Ref», «Voucher». */
+const DOCUMENT_NAMES: ReadonlySet<string> = new Set(
+  "cheque check chq чек чека voucher instrument".split(" ").map((w) => normalizeHeaderCell(w)),
+);
+
+const documentNamed = (header: string | null): boolean =>
+  headerTokens(header).some((w) => DOCUMENT_NAMES.has(w));
+
+/** #2472: whole numbers under a numbered document's name («Cheque»): numbers whatever other columns add up to. */
+export const documentNumbers = (column: Column): boolean => {
+  const values = filledCells(column);
+  return documentNamed(column.header) && values.length > 0 && values.every((c) => /^\d+$/.test(c));
+};
+
 /**
  * Of a table's number columns, those (by index) of whole numbers of nine digits or more, or of whole numbers under a
- * number's name («UTR No», «Cheque Number»): no balance unless the sums of another column add up to it. The caller sees
- * that no header names it a balance.
+ * number's or a numbered document's name («UTR No», «Cheque»): no balance unless the sums of another column add up to
+ * it, which a document's own never do: cheque numbers grow by one, as a fee of 1.00 beside them. The caller sees that no
+ * header names it a balance or a sum («Cheque Amount»).
  */
 export function identifiers(columns: readonly Column[], read: Read): ReadonlySet<number> {
   const suspects = columns.flatMap((column, i) => {
     const values = filledCells(column);
     const whole = values.length > 0 && values.every((c) => /^\d+$/.test(c));
-    return whole && (numberNamed(column.header) || values.every((c) => c.length >= 9)) ? [i] : [];
+    return whole &&
+      (numberNamed(column.header) || documentNamed(column.header) || values.every((c) => c.length >= 9))
+      ? [i]
+      : [];
   });
   if (suspects.length === 0) return new Set();
   const sums = sumsOf(columns, read);
-  return new Set(suspects.filter((i) => !chains(sums, i)));
+  return new Set(suspects.filter((i) => documentNamed(columns[i]!.header) || !chains(sums, i)));
 }
 
 /** A header that is a currency's code and nothing more («CAD», «CAD$»): the sums of that currency. */

@@ -1064,3 +1064,28 @@ describe("ACC-07@accounts (security review #1332): the 500 of GET /v1/space/clea
     }
   });
 });
+
+describe("NFR-16@cloud FR 9: «clear all data» asked after the restored moment", () => {
+  const byScript = <T>(work: (erasure: ReturnType<typeof createDataErasure>) => Promise<T>) =>
+    withTestErasureDatabases(db, (erasureDatabases) =>
+      work(
+        createDataErasure({ databases: db.databases, erasureDatabases, log: log(), objects, now: () => t }),
+      ),
+    );
+
+  it("the restored database has no job of a pending request: neither the recovery nor reapply runs it, `run` does", async () => {
+    const p = await person("restored-pending");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    // The restore to a moment before the request: the log (outside the database) knows it, the queue does not.
+    await db.owner.query(`DELETE FROM data_erasure.jobs WHERE household_id = $1`, [p.householdId]);
+    await createClearDataRecovery(db.databases.for("data-erasure"), log()).run();
+    const { rows } = await db.owner.query(`SELECT 1 FROM data_erasure.jobs WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(rows).toEqual([]);
+    await byScript((e) => e.reapply());
+    expect(await rowCount(db, p.householdId)).toBeGreaterThan(0);
+    expect(await byScript((e) => e.run(requestId))).toMatchObject({ requestId, state: "completed" });
+    expect(await leftOf(p.householdId)).toEqual([]);
+  });
+});

@@ -193,7 +193,8 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
               </div>
               <Button
                 label={t("planning.budget.settings.delete.open")}
-                variant="danger"
+                variant="secondary"
+                className="ws-v1-danger"
                 onClick={() => {
                   setDeleteFailed(false);
                   setConfirm(true);

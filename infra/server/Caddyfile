@@ -39,6 +39,10 @@
 		header Cache-Control "no-cache"
 		@hidden path_regexp (?i)((^|/)\.|\.map$)
 		respond @hidden 404
+		# Answered here: the file server's own 405 is an error answer and drops HSTS and nosniff (NFR-14 FR 2).
+		@write not method GET HEAD
+		header @write Allow "GET, HEAD"
+		respond @write 405
 		# A tab opened before the switch still loads its lazy chunks: an asset this release does not have is taken
 		# from the release before it (the file names carry a hash of their content).
 		@previous {

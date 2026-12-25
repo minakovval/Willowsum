@@ -3,8 +3,8 @@
 # from the proxy project, so a re-run of setup.sh never stops or removes the application.
 # Started only by /opt/willowsum/deploy (ADR-0016), which writes the image references into /opt/willowsum/app/.env:
 # every image runs by digest (<registry>/<path>/api@sha256:<digest>), never by a tag that could move.
-# Configuration: /opt/willowsum/app/api.env and, for the release steps only, /opt/willowsum/app/migrate.env (both root
-# only, mode 0600; the values come from the vault and the owner, never from the repository). No port is published.
+# Configuration: /opt/willowsum/app/api.env and, for the release steps and the owner's `erasure` only,
+# /opt/willowsum/app/migrate.env (both root only, mode 0600; the values come from the vault and the owner, never from the repository). No port is published.
 # The worker alone also reads /opt/willowsum/app/worker.env (same mode): WS_ERASURE_ADMIN_URL (#2190), with which the API
 # and the scheduler refuse to start. Optional: without it everything starts and /opt/willowsum/deploy says so.
 # Release cloud C5d (CICD-05@cloud FR 2, FR 3): the API runs in two slots, `api-a` and `api-b`; a release starts the new
@@ -134,6 +134,23 @@ services:
     environment: *db-env
     networks: [app, db]
     entrypoint: ["node"]
+  # Erasures repeated after a restore from a copy (NFR-16@cloud FR 9; ADR-0013), never started by `up` or by the
+  # delivery: the owner alone runs it by hand with sudo (docs/ops/restore-runbook.md, step 7):
+  # `docker compose run --rm --no-deps -T erasure reapply` (or `status`), in the live image.
+  erasure:
+    <<: *app
+    profiles: ["release"]
+    restart: "no"
+    # api.env: the worker's settings (module passwords, erasure log, file storage). The migration connection
+    # (DATABASE_URL) comes from migrate.env, listed last so that it wins over a line of the same name in api.env.
+    env_file:
+      - path: ./api.env
+        required: true
+      - path: ./migrate.env
+        required: true
+    environment: *db-env
+    networks: [app, db]
+    entrypoint: ["node", "scripts/erasure.ts"]
   # The letter about a stale copy (C6c; NFR-16@cloud FR 5), never started by `up`: /opt/willowsum/alert-send runs
   # `docker compose run --rm alert scripts/backup-alert.ts wal=22` in the live image with the app configuration
   # (api.env: the mail key and sender, WS_ALERT_EMAIL), so the letter goes through the app's own mail adapter.

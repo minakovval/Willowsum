@@ -32,6 +32,14 @@ describe("NFR-14 FR 2–4: the server sends the web app with the headers of secu
     expect({ ...headersOf(siteBlock), ...headersOf(snippet) }).toEqual(webHeaders("/", { https: true }));
   });
 
+  it("a method other than GET and HEAD is answered before the file server, whose own 405 has no HSTS", () => {
+    const refused = snippet.search(
+      /@write not method GET HEAD\n\s*header @write Allow "GET, HEAD"\n\s*respond @write 405\n/,
+    );
+    expect(refused).toBeGreaterThan(-1);
+    expect(refused).toBeLessThan(snippet.indexOf("file_server"));
+  });
+
   it("caching: the page is revalidated; only an existing hashed asset is kept for a year", () => {
     const hashed =
       /@hashed \{\n\s*path_regexp (\S+)\n\s*file\n\s*\}\n\s*header @hashed Cache-Control "([^"]*)"/.exec(
