@@ -460,7 +460,11 @@ test('CICD-12@cloud FR 11: the push-only policy is owner-root code, off until th
   assert.match(statements[0], /^Allow group \$\{var\.registry_push_group\} to use repos in \$\{local\.compartment\} where all \{target\.repo\.name = '\$\{local\.registry_repository\}', /);
   assert.doesNotMatch(statements[0], /manage|tenancy|REPOSITORY_MANAGE|REPOSITORY_DELETE|REPOSITORY_CREATE/);
   assert.match(read('infra/start-owner/locals.tf'), /registry_repository\s+= "\$\{local\.name\}\/api"/, 'the name registry.tf gives the repository');
-  assert.match(read('infra/start/registry.tf'), /display_name\s+= "\$\{local\.name\}\/api"/);
+  const repo = code(read('infra/start-owner/registry.tf'));
+  assert.match(repo, /display_name\s+= local\.registry_repository\n/);
+  assert.match(repo, /is_public\s+= false/);
+  assert.match(repo, /is_immutable\s+= true/);
+  assert.match(repo, /prevent_destroy = true/);
   assert.match(read('infra/start-owner/variables.tf'), /variable "registry_push_group" \{[^}]*default\s+= ""/s);
   assert.doesNotMatch(read('infra/start-owner/env/production.tfvars'), /registry_push_group/, 'still off in production');
   assert.doesNotMatch(tf, /\bci\b[^\n]*registry_push|registry_push[^\n]*willowsum-ci/, 'not the group of infra.yml');

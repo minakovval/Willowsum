@@ -1,6 +1,6 @@
 # CICD-05 FR1, NFR-11 FR1, CICD-12 (release cloud C5, C5b, C5c part 1): the production build of the web app and the API
 # image (arm64), which carries that build, from `main`, tagged with the first 7 characters of the commit hash, and
-# the push of the API image to the private registry repository (infra/start/registry.tf).
+# the push of the API image to the private registry repository (infra/start-owner/registry.tf).
 #
 # Registry login (CICD-12@cloud FR 11, owner decision 2026-12-19 «Без ключа, запасний — секрет»,
 # docs/decisions/log/2026-12-19-c5c-registry-login.md): in this file only the job `api-push` logs in, in the GitHub
