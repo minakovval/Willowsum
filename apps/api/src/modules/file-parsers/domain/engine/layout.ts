@@ -33,7 +33,7 @@ export interface TableLayout {
   readonly balanceColumn: number | null;
   readonly stateColumn: number | null;
   readonly descriptionColumns: readonly number[];
-  /** Records already known to print a balance or a total. */
+  /** Records the caller knows to print a balance or a total; the ledger finds the rest itself and these win. */
   readonly balanceRecords: ReadonlySet<number>;
   readonly totalRecords: ReadonlySet<number>;
   /** The date as an ISO calendar date. */

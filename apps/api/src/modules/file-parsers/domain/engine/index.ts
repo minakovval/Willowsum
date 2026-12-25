@@ -9,7 +9,9 @@ export {
 } from "./ledger.ts";
 export type {
   LedgerRecord,
+  OpenChoice,
   OpenState,
+  PrintedBalance,
   RecordClass,
   RecordLedger,
   RecordMark,
