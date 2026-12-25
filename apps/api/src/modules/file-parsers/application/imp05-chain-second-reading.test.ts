@@ -30,6 +30,60 @@ describe("IMP-05@poc FR 7: a chain that holds under both readings proves neither
     expect(readings).toContainEqual(["0.50", "500"]);
   });
 
+  // Read as thousands, the other way round and without the fee: 450 + 500 = 950.
+  it.each([
+    ["taken off: 950 − 499 − 1 = 450", "-499.000;1;450"],
+    ["taken off and printed as the amounts", "-499.000;1.000;450"],
+    ["in the amount: 950 − 500 = 450", "-500.000;1;450"],
+  ])("IMP-05@poc FR 7: the other reading holds with the fee %s, in both orders", (_name, rent) => {
+    const lines = ["2026-04-10;INTEREST;0.500;;950;EUR", `2026-04-11;RENT;${rent};EUR`];
+    for (const order of [lines, [...lines].reverse()]) {
+      const text = ["Date;Description;Amount;Fee;Balance;Currency", ...order].join("\n");
+      const p = parseStatement(new TextEncoder().encode(text));
+      expect(asked(p)).toEqual([2, 3]);
+      // A fee that may be 1 or 1000 is not taken on the word of that chain.
+      expect(p.events.events.some((e) => e.fee?.amount === "1000")).toBe(false);
+    }
+  });
+
+  it("IMP-05@poc FR 7: a balance of the same mark is read the other way too", () => {
+    // Rows are missing after the first one; 450 + 0,50 = 450,50, while 450 + 500 = 950 holds by chance.
+    const p = parse([
+      "2026-04-10;INTEREST;0.500;950;EUR",
+      "2026-04-20;SHOP;-20.000;450;EUR",
+      "2026-04-21;INTEREST;0.500;450.500;EUR",
+    ]);
+    expect(asked(p)).toEqual([2, 3, 4]);
+  });
+
+  it("IMP-05@poc FR 7: a proven chain of another currency proves nothing of these rows", () => {
+    const p = parse([
+      INTEREST,
+      RENT,
+      "2026-04-12;A;-13.000;987000;USD",
+      "2026-04-13;B;-8.000;979000;USD",
+      "2026-04-14;C;-4.000;975000;USD",
+    ]);
+    expect(asked(p)).toEqual([2, 3]);
+  });
+
+  it.each([
+    // 1450 − 499 − 1 = 950; + 0,50 = 950,50; − 450 − 2 = 498,50.
+    [
+      "beside another confirmed row",
+      ["0.500;;1450", "-499.000;1;950", "0.500;;950.500", "-450.000;2.000;498.500"],
+    ],
+    // 947 + 500 = 1447; − 500 − 2 = 945.
+    ["where no row was confirmed before", ["-0.500;2.000;947", "500.000;;1447", "-500.000;2;945"]],
+  ])(
+    "IMP-05@poc FR 7: a row the chain confirms only once a doubtful fee is left out is asked about, %s",
+    (_name, cells) => {
+      const lines = cells.map((c, i) => `2026-04-1${i};X;${c};EUR`);
+      const text = ["Date;Description;Amount;Fee;Balance;Currency", ...lines].join("\n");
+      expect(asked(parseStatement(new TextEncoder().encode(text)))).toEqual(cells.map((_, i) => i + 2));
+    },
+  );
+
   it("IMP-05@poc FR 7: a declared opening balance that links only the reading taken leaves no question", () => {
     const p = parseStatement(
       new TextEncoder().encode(

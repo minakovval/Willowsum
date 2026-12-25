@@ -64,6 +64,21 @@ describe("IMP-01@PoC FR 1: the encoding of a short file (#2460)", () => {
     expect(detectEncoding(cp1251(text)).chosen.encoding).toBe("windows-1251");
   });
 
+  it("IMP-01@PoC FR 1, IMP-02@PoC FR 10: a cp866 «ЄВРО» is no character of four bytes", () => {
+    const euro = [0xf2, 0x82, 0x90, 0x8e];
+    const [before, after] =
+      "Date;Description;Amount (|)\n2026-10-05;shop a;-600\n2026-10-06;shop b;-720\n".split("|");
+    const bytes = Uint8Array.from([...utf8(before!), ...euro, ...utf8(after!)]);
+    expect(detectEncoding(bytes).chosen.encoding).toBe("cp866");
+    const { events } = parseStatement(
+      bytes,
+      {},
+      { account: { currencies: ["UAH"], multiCurrency: false } },
+    ).events;
+    expect(events.map((e) => e.legs[0]?.currency)).toEqual([null, null]);
+    for (const e of events) expect(e.flags).toContain("currency-missing");
+  });
+
   it("IMP-01@PoC FR 1: a windows-1252 «£» is no UTF-8", () => {
     const bytes = Uint8Array.from(Array.from(file("£")), (c) => c.charCodeAt(0));
     expect(detectEncoding(bytes).chosen.encoding).not.toBe("utf-8");

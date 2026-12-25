@@ -184,9 +184,10 @@ const PROOF_CHARS = 3;
 /**
  * Valid UTF-8 to the last byte with a character outside ASCII: text in a legacy encoding practically never is, so the
  * one «¥» or «₴» of a short file is proof enough (#2460). Not one or two characters unusual in a statement: Windows-1251
- * «Ні» (CD B3) is valid UTF-8 too (`isDoubtfulUtf8`), and so is koi8-u «ні», a Greek letter — unless one takes four bytes (an emoji), which no legacy word
- * does. Several different ones prove it whatever they are, and so does «₹» (#2290). A NUL byte leaves the choice to the
- * readings (UTF-16 without a BOM is often valid UTF-8 too).
+ * «Ні» (CD B3) is valid UTF-8 too (`isDoubtfulUtf8`), and so is koi8-u «ні», a Greek letter. An emoji (F0 9F …) is no
+ * legacy word; another character of four bytes may be one, as cp866 «ЄВРО» (F2 82 90 8E). Several different ones prove
+ * it whatever they are, and so does «₹» (#2290). A NUL byte leaves the choice to the readings (UTF-16 without a BOM is
+ * often valid UTF-8 too).
  */
 function isStrictUtf8(bytes: Uint8Array): boolean {
   if (bytes.includes(0)) return false;
@@ -199,7 +200,7 @@ function isStrictUtf8(bytes: Uint8Array): boolean {
   if (text.includes("₹")) return true;
   const distinct = new Set<string>();
   for (const [c] of text.matchAll(/[^\0-\x7f]/gu))
-    if (c.codePointAt(0)! > 0xffff || distinct.add(c).size === PROOF_CHARS) return true;
+    if (/[\u{1f000}-\u{1faff}]/u.test(c) || distinct.add(c).size === PROOF_CHARS) return true;
   // A lone Greek letter is what koi8-u «ні» (CE A6) reads as.
   return (
     distinct.size > 0 && !isDoubtfulUtf8(text) && ![...distinct].some((c) => /\p{Script=Greek}/u.test(c))

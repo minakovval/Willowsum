@@ -287,7 +287,7 @@ export function parseStatement(
   // #2378: the chain proves a reading of a mark only where it confirms fewer rows under the other one.
   const unproven =
     multi.wide === null
-      ? unprovenChainRows(rows, analysis, figures, card.events, feesExcluded, chainRows)
+      ? unprovenChainRows(rows, analysis, figures, card.events, chainRows)
       : new Set<number>();
   const numberRows = new Set([...chainRows].filter((row) => !unproven.has(row)));
   // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,

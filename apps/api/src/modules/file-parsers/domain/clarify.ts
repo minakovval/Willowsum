@@ -198,18 +198,17 @@ function otherReading(value: string, cell: string, mark: DecimalSeparator): stri
 /**
  * #2378: a balance chain may hold under both readings of «0.500» (rows printed the other way round). It proves the
  * reading taken only where, with every cell of that mark read the other way, it confirms fewer rows of the currency.
- * These are the rows of `chainRows` it proves nothing of. At most a few passes of the checks: linear in the rows.
+ * These are the rows of the mark it proves nothing of. At most twelve passes of the checks: linear in the rows.
  */
 export function unprovenChainRows(
   rows: readonly (readonly string[])[],
   analysis: StatementAnalysis,
   figures: DeclaredFigures,
   statement: StatementEvents,
-  feesExcluded: boolean,
   chainRows: ReadonlySet<number>,
 ): ReadonlySet<number> {
   const unproven = new Set<number>();
-  if (!numbersAssumed(analysis) || chainRows.size === 0) return unproven;
+  if (!numbersAssumed(analysis)) return unproven;
   const balance = columnOf(analysis, "balance");
   const fee = columnOf(analysis, "fee");
   const perCurrency = (confirmed: ReadonlySet<number>): Map<string | null, number> => {
@@ -252,14 +251,16 @@ export function unprovenChainRows(
         fee: e.fee && otherFee !== null ? { ...e.fee, amount: otherFee } : e.fee,
       };
     });
-    if (!flipped.some((e) => chainRows.has(e.row))) continue;
+    if (flipped.length === 0) continue;
     const read = { ...statement, events };
-    const counts = openings.map((o) =>
-      perCurrency(checkControls({ ...figures, opening: o }, feesExcluded ? feesTaken(read) : read).chainRows),
+    // The fee basis was told under the reading taken: the other one may hold with the fees in the amounts or beside them.
+    const bases = events.some((e) => e.fee) ? [read, feesTaken(read)] : [read];
+    const counts = openings.flatMap((o) =>
+      bases.map((basis) => perCurrency(checkControls({ ...figures, opening: o }, basis).chainRows)),
     );
+    // Every row of the mark: without a doubtful fee the review's chain may confirm others than `chainRows`.
     for (const e of flipped)
-      if (chainRows.has(e.row) && counts.some((c) => (c.get(e.currency) ?? 0) >= taken.get(e.currency)!))
-        unproven.add(e.row);
+      if (counts.some((c) => (c.get(e.currency) ?? 0) >= (taken.get(e.currency) ?? 0))) unproven.add(e.row);
   }
   return unproven;
 }
