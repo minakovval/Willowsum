@@ -21,6 +21,8 @@ export interface OriginalService {
     recipeId: string | null,
     reading: ReadOptions,
     page: number,
+    /** `asParsed`: the text the parse read — a corrected error file's statement, not the file as uploaded. */
+    options?: { readonly asParsed: boolean },
   ): Promise<OriginalPage | null>;
   /**
    * IMP-09 FR 2: a window of the raw table of a stored workbook (null — the original is gone, the file is not a
@@ -35,7 +37,12 @@ export async function originalTarget(
   open: (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>,
   batchId: string,
   batchFileId: string,
-): Promise<{ readonly fileId: string; readonly recipeId: string | null; readonly reading: ReadOptions }> {
+): Promise<{
+  readonly fileId: string;
+  readonly recipeId: string | null;
+  readonly reading: ReadOptions;
+  readonly analysis: SealedParse["analysis"];
+}> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const file = (await tx.files(batchId)).find((f) => f.id === batchFileId);
@@ -43,8 +50,9 @@ export async function originalTarget(
   if (!file?.fileId || !parse) throw new BatchNotFoundError();
   if (parse.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
-  const { reading } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  const { reading, analysis } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   return {
+    analysis,
     fileId: file.fileId,
     recipeId: parse.usedRecipeId,
     reading: {

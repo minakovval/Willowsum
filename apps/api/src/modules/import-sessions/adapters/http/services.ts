@@ -16,6 +16,7 @@ import type { AccountIbanTails } from "../../domain/iban-tail.ts";
 import type { ImportRecipesReader } from "../../../import-recipes/index.ts";
 import type {
   ImportBatchTransactions,
+  ImportOrigins,
   ImportCandidates,
   ImportedTransactions,
 } from "../../../transactions/index.ts";
@@ -306,6 +307,14 @@ export interface ResultServices {
 }
 
 /**
+ * ENG-07@engine FR 6: where an operation came from (module transactions' `ImportOrigins`); the rows' cells are read
+ * through `ParseServices.original`. Omitted: the origin route answers 500.
+ */
+export interface OriginServices {
+  readonly transactions: ImportOrigins;
+}
+
+/**
  * BUD-21@PoC FR 3–6 (row 233): the history file's routes — the space's key that seals and opens its read and the
  * answers, and the accounts a value of the account column may be matched with. Omitted: those routes answer 500.
  */
@@ -387,6 +396,7 @@ export interface ImportSessionsServices {
   readonly preview?: PreviewServices;
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
+  readonly origin?: OriginServices;
   readonly accountCreation?: AccountCreationGate;
   readonly categoryCreation?: CategoryCreationGate;
 }
@@ -412,6 +422,7 @@ export function createImportSessionsServices(options: {
   readonly preview?: PreviewServices;
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
+  readonly origin?: OriginServices;
   readonly accountCreation?: AccountCreationGate;
   readonly categoryCreation?: CategoryCreationGate;
 }): ImportSessionsServices {
@@ -437,6 +448,7 @@ export function createImportSessionsServices(options: {
     ...(options.preview ? { preview: options.preview } : {}),
     ...(options.result ? { result: options.result } : {}),
     ...(options.history ? { history: options.history } : {}),
+    ...(options.origin ? { origin: options.origin } : {}),
     ...(options.accountCreation ? { accountCreation: options.accountCreation } : {}),
     ...(options.categoryCreation ? { categoryCreation: options.categoryCreation } : {}),
   };

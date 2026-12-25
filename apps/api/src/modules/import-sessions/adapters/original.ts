@@ -2,6 +2,7 @@ import { StatementParseError, type OriginalReader } from "../../file-parsers/ind
 import { FileNotFoundError, type FileStorage } from "../../file-storage/index.ts";
 import { readOptionsOf, type ImportRecipesReader } from "../../import-recipes/index.ts";
 import type { OriginalService } from "../application/index.ts";
+import { readCorrectedErrorFile } from "../domain/index.ts";
 
 /**
  * IMP-08@PoC FR 4: the original's page — file-storage's bytes, the recipe's file rules over the parse's own choice of
@@ -13,12 +14,15 @@ export function createOriginalService(modules: {
   readonly reader: OriginalReader;
 }): OriginalService {
   return {
-    async page(householdId, fileId, recipeId, reading, page) {
+    async page(householdId, fileId, recipeId, reading, page, options) {
       const recipe = recipeId ? await modules.recipes.forUsed(householdId, recipeId) : null;
       try {
         // The bytes are read in the worker's turn: a queue of page reads holds no file in memory.
         return await modules.reader.readOriginal(
-          () => modules.files.read(householdId, fileId),
+          async () => {
+            const bytes = await modules.files.read(householdId, fileId);
+            return (options?.asParsed ? readCorrectedErrorFile(bytes)?.statement : null) ?? bytes;
+          },
           { ...(recipe ? readOptionsOf(recipe.recipe) : {}), ...reading },
           page,
         );
