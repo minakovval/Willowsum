@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-25T02:13:56.765Z",
-  "sha": "dd33259f16bab88908dc7bbf37ea155bb0e71b6e",
+  "generatedAt": "2026-12-25T02:18:18.745Z",
+  "sha": "ff072253a759107092c81e57b4ae2d83cb286f8c",
   "releases": [
     {
       "release": "PoC",
@@ -108,7 +108,7 @@
       "release": "accounts",
       "slices": 69,
       "FR": {
-        "covered": 593,
+        "covered": 594,
         "total": 699
       },
       "AC": {
@@ -120,7 +120,7 @@
         "total": 83
       },
       "items": {
-        "covered": 1119,
+        "covered": 1120,
         "total": 1340
       }
     },
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3691,
-    "mentions": 20908
+    "covered": 3692,
+    "mentions": 20934
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1116,6 +1116,7 @@
     "ARC-09:6ae3c7af9e53b041",
     "ARC-09:93946a42c2350a82",
     "ARC-09:cffe73772bbc806c",
+    "ARC-10:546053ec2cb240be",
     "ARC-11:087f0ccdb3a3aa34",
     "ARC-11:0b421931557ef7bb",
     "ARC-11:10fcc6816cc2615f",
@@ -8469,7 +8470,7 @@
     "slice": "accounts",
     "slices": 69,
     "FR": {
-      "covered": 593,
+      "covered": 594,
       "total": 699
     },
     "AC": {
@@ -8481,7 +8482,7 @@
       "total": 83
     },
     "items": {
-      "covered": 1119,
+      "covered": 1120,
       "total": 1340
     },
     "features": [
@@ -8717,7 +8718,7 @@
         "sectionName": "Архітектура",
         "block": "platform",
         "FR": {
-          "covered": 0,
+          "covered": 1,
           "total": 2
         },
         "AC": {
@@ -8729,11 +8730,11 @@
           "total": 0
         },
         "items": {
-          "covered": 0,
+          "covered": 1,
           "total": 2
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "ARC-11",
