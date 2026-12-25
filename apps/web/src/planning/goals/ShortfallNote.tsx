@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
-import { Button, Dialog, Icon } from "@willowsum/ui";
+import { Button, ChangedValue, Dialog, Icon } from "@willowsum/ui";
 import type { AccountLabel } from "../../recurring/data.ts";
 import type { Goal, Money } from "./model.ts";
 import { GoalDialog } from "./GoalDialog.tsx";
@@ -100,10 +100,8 @@ export function ShortfallNote({
                 <span>
                   <b>{o.goal.name}</b>{" "}
                   <span className="ws-muted">
-                    {t("planning.goals.shortfall.option", {
-                      start: money(o.start),
-                      after: money(o.after),
-                    })}
+                    {t("planning.goals.shortfall.option")}{" "}
+                    <ChangedValue before={money(o.start)} after={money(o.after)} />
                   </span>
                 </span>
               </label>

@@ -218,9 +218,16 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
     expect(plain(chooser.textContent)).toContain("З якої цілі зняти різницю 300,00 €?");
     const radios = within(chooser).getAllByRole("radio") as HTMLInputElement[];
     expect(radios.map((r) => plain(r.closest("label")!.textContent))).toEqual([
-      "Відпустка в Італії стартова сума 1 000,00 € → 700,00 €",
-      "Новий диван стартова сума 2 500,00 € → 2 200,00 €",
+      "Відпустка в Італії стартова сума було 1 000,00 € → стало 700,00 €",
+      "Новий диван стартова сума було 2 500,00 € → стало 2 200,00 €",
     ]);
+    // CMP-79@ds: the current start is <del>, the one the choice gives <ins>; both are in the option's name.
+    const first = radios[0]!.closest("label")!;
+    expect(plain(first.querySelector("del")!.textContent)).toBe("було 1 000,00 €");
+    expect(plain(first.querySelector("ins")!.textContent)).toBe("стало 700,00 €");
+    expect(within(chooser).getByRole("radio", { name: /було\s*1\s000,00\s€.*стало\s*700,00\s€/ })).toBe(
+      radios[0],
+    );
     // This goal is checked first.
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
     fireEvent.click(radios[1]!);

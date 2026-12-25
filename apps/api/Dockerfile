@@ -15,6 +15,14 @@ COPY tools/synthetic/package.json tools/synthetic/
 COPY packages/api-contract/package.json packages/api-contract/
 RUN pnpm install --frozen-lockfile --prod --filter "@willowsum/api..."
 
+# The built web app (release cloud C5): empty unless the build names it as the context `site`,
+#   docker buildx build --build-context site=apps/web/dist -f apps/api/Dockerfile .
+# A build without it works and holds no site: /opt/willowsum/deploy refuses to release such an image.
+# The one file of the default stage gives BuildKit something to key its cache on: a copy from an empty stage was seen to
+# reuse the layer of an earlier build that did have the site.
+FROM scratch AS site
+COPY apps/api/package.json /no-web-app
+
 FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
 ENV NODE_ENV=production
 WORKDIR /app
@@ -42,6 +50,8 @@ COPY apps/api/scripts/ops-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/ops-alert.ts apps/api/scripts/lib/
 # The weekly scan of the logs for personal data (CICD-07@cloud FR 7): /opt/willowsum/log-scan runs `docker compose run logscan`.
 COPY apps/api/scripts/log-scan.ts apps/api/scripts/
+# The static files of the web app; the server copies them out and serves them, the application never reads them.
+COPY --from=site / /app/site/
 WORKDIR /app/apps/api
 # Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
 #   eval "$(node tools/build-version/index.mjs)"   # WS_VERSION from git describe --tags --match 'wave-*', WS_COMMIT

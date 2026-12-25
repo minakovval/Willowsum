@@ -184,18 +184,19 @@ test('NFR-18 checklist, server (F6): setup.sh stops with a clear error on a Dock
 });
 
 /** Image references of compose `image:` lines and Dockerfile `FROM` lines that are not `name:tag@sha256:<digest>`.
- * A `${…}` reference is set by the delivery script, which takes a digest only; a `FROM <stage>` names an earlier stage. */
+ * A `${…}` reference is set by the delivery script, which takes a digest only; a `FROM <stage>` names an earlier stage;
+ * `scratch` is Docker's built-in empty base, not an image of a registry (the `site` stage of the API image, C5). */
 export function unpinnedImages(text) {
   const stages = [...text.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gim)].map((m) => m[1]);
   return [...text.matchAll(/^(?:\s*image:|FROM(?:\s+--platform=\S+)?)\s+(\S+)/gim)]
     .map((m) => m[1])
-    .filter((ref) => !ref.startsWith('${') && !stages.includes(ref) && !/^[^\s@]+:[\w][\w.-]*@sha256:[0-9a-f]{64}$/.test(ref));
+    .filter((ref) => !ref.startsWith('${') && ref !== 'scratch' && !stages.includes(ref) && !/^[^\s@]+:[\w][\w.-]*@sha256:[0-9a-f]{64}$/.test(ref));
 }
 
 test('NFR-18 checklist, server (F5): every base image of the server and of the API image is pinned by tag and digest', () => {
   const files = ['infra/server/compose.yaml', 'infra/server/compose.app.yaml', 'apps/api/Dockerfile'];
   for (const f of files) assert.deepEqual(unpinnedImages(read(f)), [], f);
-  const froms = [...read('apps/api/Dockerfile').matchAll(/^FROM\s+(\S+)/gm)].map((m) => m[1]);
+  const froms = [...read('apps/api/Dockerfile').matchAll(/^FROM\s+(\S+)/gm)].map((m) => m[1]).filter((ref) => ref !== 'scratch');
   assert.equal(froms.length, 2);
   assert.equal(froms[0], froms[1], 'the build and the runtime stage take the same base');
   // The check rejects what it must.
