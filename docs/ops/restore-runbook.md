@@ -155,7 +155,8 @@
   відро, мережа. `invalid-response` означає й порушений ланцюжок записів: записи не виправляти, повідомити ведучого.
 - `Configuration error: … WS_…` або `DATABASE_URL` — рядок в `api.env` чи `migrate.env`.
 - `ECONNREFUSED` — PostgreSQL не працює.
-- `28P01` — паролі ролей у базі і у файлах різні: `sudo /opt/willowsum/db-logins` (паролі з `api.env`). Роль міграцій він
+- `28P01` — паролі ролей у базі і у файлах різні: `sudo /opt/willowsum/db-logins` (паролі з `api.env`; відмовив, бо ролі
+  ще немає, — спершу міграції, як для `42P01`). Роль міграцій він
   не міняє: для неї `sudo -u postgres psql -d willowsum -c '\password ws_migrate'` і той самий пароль, що в `DATABASE_URL`
   (`migrate.env`).
 - `Provider object-storage.…`, коли відро файлів втрачене, — спершу повернути порожнє відро (`tofu apply` власника); файли

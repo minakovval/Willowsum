@@ -1299,7 +1299,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
       </I18nProvider>,
     );
     await screen.findByRole("list", { name: "Мерчанти в черзі" });
-    await waitFor(() => expect(progress()).toBe("0 з 12 · лишилось 12 на •••"));
+    await waitFor(() => expect(progress()).toBe("0 з 12 · лишилось 12 на •••€"));
     expect(document.body.textContent).not.toContain("34 120");
   });
 

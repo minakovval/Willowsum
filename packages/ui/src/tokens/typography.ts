@@ -167,6 +167,16 @@ export const componentTypeScale = {
     tabularNumbers: true,
     usage: "Value of a KPI tile",
   },
+  /** CMP-49@ds FR 1: the percent in the centre of the goal ring, in the amount font. */
+  "ring-value": {
+    family: "display",
+    size: 22,
+    lineHeight: 28,
+    weight: 600,
+    tracking: 0,
+    tabularNumbers: true,
+    usage: "Percent in the centre of the goal ring",
+  },
   "chart-axis": {
     family: "sans",
     size: 12,

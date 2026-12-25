@@ -54,9 +54,12 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * "21": the balance chain and «opening + rows = closing» confirm no sign where the balance may be a debt or a running
  * total (#2487). "22": a closing balance whose meaning the file does not show (a card's unconfirmed debt, a possible
  * debt or running total) is marked so and offered to no account (#2492). "23": a currency only a column's name writes never
- * lends an account another one (#2462).
+ * lends an account another one (#2462). "24": a cheque's or another document's number is no sum beside one side (#2472);
+ * the card's decimal mark is not the operation column's where that one shows otherwise or nothing (#2471); «net» after
+ * an amount word inside one word may say net (#2375). "25": beside a column named as expenses or income, a column of
+ * numbers whose name names no sum («Total», «Points») is no sum (#2510).
  */
-export const PARSE_ENGINE_VERSION = "23";
+export const PARSE_ENGINE_VERSION = "25";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's

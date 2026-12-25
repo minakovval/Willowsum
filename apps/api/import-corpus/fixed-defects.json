@@ -115,6 +115,11 @@
     "file": "defects/d2341-debited-currency.csv"
   },
   {
+    "issue": 2375,
+    "title": "a fee is taken twice off a net sum whose name hides «net» inside one word",
+    "file": "defects/d2375-net-inside-word.csv"
+  },
+  {
     "issue": 2391,
     "title": "a sum of the operation column alone is not asked about and becomes -8400",
     "file": "defects/d2391-operation-column.csv"
@@ -180,6 +185,16 @@
     "file": "defects/d2470-empty-side.csv"
   },
   {
+    "issue": 2471,
+    "title": "the card column's comma makes a sum of the operation column 1000 times larger",
+    "file": "defects/d2471-operation-comma.csv"
+  },
+  {
+    "issue": 2472,
+    "title": "a cheque number beside one side becomes the sum",
+    "file": "defects/d2472-cheque-one-side.csv"
+  },
+  {
     "issue": 2477,
     "title": "a history file with many empty debited sums gives the purchase the debited currency",
     "file": "defects/d2477-history-many-empty.csv"
@@ -203,5 +218,10 @@
     "issue": 2494,
     "title": "a history file with words in several charged sums gives the purchase the charged currency",
     "file": "defects/d2494-text-charge.csv"
+  },
+  {
+    "issue": 2510,
+    "title": "an unnamed column of numbers becomes the sum beside a column of expenses",
+    "file": "defects/d2510-running-total-beside-expenses.csv"
   }
 ]

@@ -307,10 +307,16 @@ export function TruncatedText({
   text,
   className,
   maxLines = 1,
+  onTruncate,
 }: {
   text: string;
   className?: string | undefined;
   maxLines?: 1 | 2 | undefined;
+  /**
+   * For a text inside a link or a button: that element takes the focus and the tooltip, so the text itself gets
+   * neither and only reports whether it is cut off.
+   */
+  onTruncate?: ((truncated: boolean) => void) | undefined;
 }) {
   const el = useRef<HTMLSpanElement | null>(null);
   const [truncated, setTruncated] = useState(false);
@@ -349,7 +355,10 @@ export function TruncatedText({
     return () => ro.disconnect();
   }, [text, maxLines]);
 
-  const { triggerProps, tooltip } = useTooltip(text, truncated);
+  useLayoutEffect(() => onTruncate?.(truncated), [truncated, onTruncate]);
+
+  const own = truncated && !onTruncate;
+  const { triggerProps, tooltip } = useTooltip(text, own);
   const ref = (node: HTMLSpanElement | null) => {
     el.current = node;
     triggerProps?.ref(node);
@@ -364,7 +373,7 @@ export function TruncatedText({
         ref={ref}
         className={classes}
         data-fit={maxLines === 2 ? fit : undefined}
-        tabIndex={truncated ? 0 : undefined}
+        tabIndex={own ? 0 : undefined}
       >
         {text}
       </span>

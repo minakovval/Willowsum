@@ -49,8 +49,8 @@ describe("DAT-05@accounts AC7, FR 8: «Ще будується» stays inside th
         .filter(([, keys]) => keys.length > 0),
     );
     expect(users).toEqual({
-      "apps/web/src/pages/AppLayout.tsx": ["shell.add.unbuilt"],
       "apps/web/src/pages/UnbuiltPage.tsx": ["unbuilt.back", "unbuilt.title"],
+      "apps/web/src/pages/shellContent.ts": ["shell.add.unbuilt"],
       "apps/web/src/routing/routes.ts": ["unbuilt.${id}"],
       "packages/ui/src/shell/HeaderTools.tsx": [
         "shell.hide.unbuilt",

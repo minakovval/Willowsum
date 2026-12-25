@@ -42,10 +42,12 @@ const NET_COMPOUND = new RegExp(`^(?:net(?:t?o)?${AMOUNT_WORDS}+|${AMOUNT_WORDS}
 /**
  * A word that looks net: it starts with «net» or ends with «neto», «netto», «neta», «netta», «nette»; or it ends with
  * «net», or has «neto», «netto» or «net» before an amount word inside (`TOTALNETAMOUNT`, `GESAMTNETTOBETRAG`) — these
- * last ones not after the letters of «Internet», «magnet», «cabinet» and the like.
+ * last ones not after the letters of «Internet», «magnet», «cabinet» and the like. #2375: also «net» right after an
+ * amount word, whatever follows it (`TOTALNETSALES`, `AMOUNTNETFEES`), and `SUBNETAMOUNT`.
  */
 const LOOKS_NET = new RegExp(
-  `^net|net(?:o|to|a|ta|te)$|(?<!inter|intra|extra|ether|mag|pla|cabi|kabi|sub)net(?:t?o|${AMOUNT_WORDS}|$)`,
+  `^net|net(?:o|to|a|ta|te)$|(?<!inter|intra|extra|ether|mag|pla|cabi|kabi|sub)net(?:t?o|${AMOUNT_WORDS}|$)` +
+    `|${AMOUNT_WORDS}net(?!work|bank|flix)|^subnet${AMOUNT_WORDS}`,
 );
 /** Ordinary words that look net: a word starting with one of these, or one of the whole words. */
 const ORDINARY =

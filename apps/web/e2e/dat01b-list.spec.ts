@@ -20,7 +20,8 @@ test("DAT-01@accounts FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a sav
   await expect(main.locator(".ws-datalist__cards")).toBeVisible();
   await main.screenshot({ path: `${dir}/dat01b-cards-1280.png` });
 
-  await main.getByRole("radio", { name: "Таблиця" }).click();
+  await main.getByRole("button", { name: "Параметри" }).click();
+  await main.getByRole("menuitemradio", { name: "Таблиця" }).click();
   await expect(main.getByRole("table")).toBeVisible();
   await main.screenshot({ path: `${dir}/dat01b-table-1280.png` });
 
@@ -51,7 +52,8 @@ test("DAT-01@accounts FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a sav
 
   // FR 12: the same list in a container narrower than `table-stack-below` (as narrow as the smallest screen) shows
   // cards, not a table
-  await main.getByRole("radio", { name: "Таблиця" }).click();
+  await main.getByRole("button", { name: "Параметри" }).click();
+  await main.getByRole("menuitemradio", { name: "Таблиця" }).click();
   await demo.evaluate((el, width) => {
     el.style.width = width;
   }, `${breakpoints.min}px`);

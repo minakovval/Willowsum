@@ -3,18 +3,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Amount, useHideAmounts } from "../privacy/HideAmounts.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { chooseFit, type FitChoice } from "./fit.ts";
+import { splitCurrency } from "./splitCurrency.ts";
+
+export { splitCurrency };
 
 type FitSize = "display" | "amount-xl" | "amount-l" | "amount-m" | "amount-s";
-
-/**
- * CMP-07@ds FR 2: the currency sign of a value, apart from the number — «412 380 €» → «412 380 » and «€», «€412,380»
- * → «» and «€». Only the `display` size draws it smaller; the text is the same either way.
- */
-export function splitCurrency(text: string): { before: string; sign: string; after: string } {
-  const m = /^(.*?)(\p{Sc})(.*)$/su.exec(text);
-  if (!m) return { before: text, sign: "", after: "" };
-  return { before: m[1]!, sign: m[2]!, after: m[3]! };
-}
 
 /**
  * CMP-07 «Великі значення», DS-08 item 11. An amount that never breaks across lines. After a label in
@@ -89,7 +82,14 @@ export function FitAmount({
     triggerProps?.ref(el);
   };
 
-  if (hidden) return <Amount value={value} size={size === "display" ? "amount-xl" : size} />;
+  if (hidden)
+    return size === "display" ? (
+      <span className="ws-amount-fit ws-text-amount-xl" data-size="display">
+        <Amount value={value} size="amount-xl" />
+      </span>
+    ) : (
+      <Amount value={value} size={size} />
+    );
   return (
     <>
       <span

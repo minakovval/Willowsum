@@ -177,7 +177,8 @@ function NotMeLink({ token }: { readonly token: string | null }) {
           )}
           <SubmitButton
             type="button"
-            variant="danger"
+            variant="secondary"
+            className="ws-v1-danger"
             inactive={false}
             busy={busy}
             onClick={() => void secure(signIn.email)}
