@@ -1,5 +1,5 @@
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Delta, FitAmount, GoalProgress, type GoalProgressProps } from "@willowsum/ui";
+import { Delta, FitAmount, GoalProgress, RingProgress, type GoalProgressProps } from "@willowsum/ui";
 
 /**
  * CMP-07@ds FR 2, AC 11 in the gallery, design v2 only (v1 screenshots stay as they are): the display amount with the
@@ -130,6 +130,28 @@ export function GoalProgressDemo() {
         {bar("goal", 62, {
           row: { icon: "plane", href: "#/gallery/tokens#g-progress", selected: true, home: true },
         })}
+      </div>
+    </div>
+  );
+}
+
+/** CMP-49@ds FR 1–5, AC 1–5 in the gallery: the goal ring at 0, 53, 62, 100 and 130 %, not a goal, a link, a long name and loading. */
+export function RingProgressDemo() {
+  const t = useT();
+  const name = (key: string) => t(`gallery.ring.${key}` as MessageKey);
+  return (
+    <div data-case="goal-ring">
+      <p className="ws-muted">{t("gallery.ring.intro")}</p>
+      <div className="gallery-ring">
+        <RingProgress label={name("empty")} percent={0} goal />
+        <RingProgress label={name("middle")} percent={53} goal />
+        <RingProgress label={name("goal")} percent={62} goal />
+        <RingProgress label={name("reached")} percent={100} goal />
+        <RingProgress label={name("exceeded")} percent={130} goal />
+        <RingProgress label={name("plain")} percent={70} />
+        <RingProgress label={name("goal")} percent={62} goal href="#/gallery/tokens#g-ring" />
+        <RingProgress label={name("long")} percent={75} goal />
+        <RingProgress label={name("goal")} percent={62} goal loading />
       </div>
     </div>
   );

@@ -318,6 +318,39 @@ button.app-quiet-link {
   min-width: 0;
 }
 
+/*
+ * CMP-69@ds: the samples of the header (`ShellDemo`). A sample does not stick; the one with an open menu lies over the
+ * others, and it does not move the scroll offsets of the gallery as the real header does (shell.css).
+ */
+.gallery-shell {
+  display: grid;
+  margin: 0;
+  min-width: 0;
+}
+
+.gallery-shell figcaption {
+  margin-block-end: var(--ws-space-2);
+}
+
+.gallery-shell .ws-header {
+  position: relative;
+  z-index: var(--ws-layer-local-1);
+}
+
+.gallery-shell .ws-header:has([aria-expanded="true"]) {
+  z-index: var(--ws-layer-nav);
+}
+
+/* The hidden text of a count: a sample needs no offset in px for it (U1, «потворна тема»). */
+.gallery-shell .ws-nav-label > .ws-visually-hidden {
+  margin: 0;
+}
+
+:root:has(.gallery-shell) {
+  --ws-shell-sticky-top: calc(0 * var(--ws-shell-header-height));
+  scroll-padding-top: 0;
+}
+
 .gallery-themes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
@@ -383,6 +416,11 @@ button.app-quiet-link {
   margin: 0;
 }
 
+/* The page total (`amount-xl`) is wider than one column: it takes its own row. */
+.gallery-amounts__total {
+  grid-column: 1 / -1;
+}
+
 .gallery-amounts dd {
   margin: var(--ws-space-1) 0 0;
   min-width: 0;
@@ -406,6 +444,14 @@ button.app-quiet-link {
 
 .gallery-goal-narrow {
   max-inline-size: 16rem;
+}
+
+.gallery-ring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4) var(--ws-space-5);
+  margin-block-start: var(--ws-space-4);
 }
 
 .gallery-type {
