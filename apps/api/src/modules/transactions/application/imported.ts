@@ -236,8 +236,11 @@ export interface ImportPlanContext {
   };
   /** FR 4 (#655): the batch's account is a credit card (accounts' kind «credit-card», as read in step 3). */
   creditCard(accountId: string): boolean;
-  /** Writes these rows now (each once by its key) and their links; the next file's plan sees them. */
-  create(rows: readonly ImportedRowInput[]): Promise<ImportCreated>;
+  /**
+   * Writes these rows now (each once by its key) and their links; the next file's plan sees them. `progress` is told how
+   * many of `rows` are handled (before each row and at the end); it must not throw. Nothing is committed yet.
+   */
+  create(rows: readonly ImportedRowInput[], progress?: (handled: number) => void): Promise<ImportCreated>;
 }
 
 /** A transaction of the account as the plan reads it (the same as the public `ImportCandidate`). */
@@ -565,7 +568,10 @@ export async function writeImport(
     await tx.enqueueHandOff(householdId, h);
     handOffs.push(h);
   };
-  const create = async (rows: readonly ImportedRowInput[]): Promise<ImportCreated> => {
+  const create = async (
+    rows: readonly ImportedRowInput[],
+    progress?: (handled: number) => void,
+  ): Promise<ImportCreated> => {
     const unlinked: { fileId: string; row: number }[] = [];
     const heldRows: { fileId: string; row: number; of: string; ofBatchId: string | null }[] = [];
     await lockLinks(
@@ -574,7 +580,8 @@ export async function writeImport(
         return id === undefined ? [] : [id];
       }),
     );
-    for (const r of rows) {
+    for (const [index, r] of rows.entries()) {
+      progress?.(index);
       const at = { accountId: r.accountId, fileId: r.fileId, row: r.row };
       if (!files.has(r.fileId)) throw new ImportWriteRefused("file-not-in-batch", at);
       let account = accounts.get(r.accountId.toLowerCase());
@@ -963,6 +970,7 @@ export async function writeImport(
         await handOff("merge", other, after);
       }
     }
+    progress?.(rows.length);
     return { unlinked, held: heldRows };
   };
   const counts = await plan({

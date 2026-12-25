@@ -43,10 +43,10 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
     const { page } = world;
     await upload(page, FILE, file);
     await apply(page);
-    // IMP-08@main-flows FR 14: the tile «Транзакцій записано» (its name carries the number, without the thousands gap).
-    const written = page.getByRole("region", { name: /^Транзакцій записано: / });
+    // IMP-08@main-flows FR 14: the tile «Транзакцій записано» (its name carries the number, without the thousands gap; the period after it is left out).
+    const written = page.getByRole("button", { name: /^Транзакцій записано: / });
     await expect(written).toBeVisible();
-    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "")).toBe(
+    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "").replace(/,\d.*$/, "")).toBe(
       `Транзакційзаписано:${transactions}`,
     );
     const count = async (): Promise<number> =>
