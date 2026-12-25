@@ -1710,3 +1710,105 @@ describe("ARC-04: a started worker on an installation with no spaces waits pollM
       }
     });
 });
+
+describe("ARC-04 (security review #2513): the sweep beside the passes keeps the kill switch, and a failed pass waits", () => {
+  const pause = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+  const row = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
+
+  it("CICD-06 / ARC-04@poc FR 2: the sweep names a killed module's due jobs, no pass takes them, and the worker does not spin", async () => {
+    const store = memoryStore("reports");
+    let claims = 0;
+    let lists = 0;
+    let scouted = 0;
+    const claim = store.claim.bind(store);
+    store.claim = async (h, r) => (claims++, claim(h, r));
+    store.pendingWork = async (h) => (
+      scouted++,
+      {
+        events: false,
+        jobs: [...store.jobs.values()].some((j) => j.householdId === h && j.state === "queued"),
+      }
+    );
+    for (const h of ["h1", "h2", "h3"]) await store.enqueue(h, row("a"));
+    const worker = createWorker({
+      queues: [{ store, handlers: [defineJobHandler({ job: sum, run: async () => undefined })] }],
+      households: async () => (lists++, ["h1", "h2", "h3"]),
+      wakeups: { subscribe: () => () => undefined },
+      moduleAvailable: async () => false,
+      sweepMs: 60_000,
+      pollMs: 60_000,
+    });
+    worker.start();
+    try {
+      await pause(150);
+      expect(scouted).toBe(3);
+      expect(claims).toBe(0);
+      expect([...store.jobs.values()].map((j) => [j.state, j.attempts])).toEqual([
+        ["queued", 0],
+        ["queued", 0],
+        ["queued", 0],
+      ]);
+      expect(lists).toBeLessThanOrEqual(5); // the first pass and at most one per space found
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  it("ARC-04@poc FR 2: with the database away a failed pass is repeated after pollMs, not at once", async () => {
+    let lists = 0;
+    const worker = createWorker({
+      queues: [{ store: memoryStore("reports"), handlers: [] }],
+      households: async () => {
+        lists++;
+        throw new Error("database away");
+      },
+      wakeups: { subscribe: () => () => undefined },
+      pollMs: 60_000,
+    });
+    worker.start();
+    try {
+      await pause(100);
+      expect(lists).toBe(1);
+    } finally {
+      await worker.stop();
+    }
+  });
+});
+
+describe("ARC-04: a sweep over several modules", () => {
+  it("ARC-04@poc FR 2: the sweep names the module that has the job; the pass asks no other module", async () => {
+    const asked: string[] = [];
+    const stores = ["aaa", "bbb", "ccc"].map((module) => {
+      const store = memoryStore(module);
+      const claim = store.claim.bind(store);
+      store.claim = async (h, r) => (asked.push(module), claim(h, r));
+      store.pendingWork = async () => ({
+        events: false,
+        jobs: [...store.jobs.values()].some((j) => j.state === "queued"),
+      });
+      return store;
+    });
+    const jobOf = (module: string) => defineJob({ name: `${module}.sum`, schema: z.object({}) });
+    await stores[1]!.enqueue("h1", {
+      name: "bbb.sum",
+      key: "k",
+      payload: {},
+      heavy: false,
+      traceparent: null,
+    });
+    const worker = createWorker({
+      queues: stores.map((store) => ({
+        store,
+        handlers: [defineJobHandler({ job: jobOf(store.module), run: async () => undefined })],
+      })),
+      households: async () => ["h1"],
+      wakeups: { subscribe: () => () => undefined },
+      sweepMs: 60_000,
+      pollMs: 60_000,
+    });
+    worker.start();
+    await expect.poll(() => stores[1]!.jobs.get("h1/bbb.sum/k")!.state, { timeout: 1_000 }).toBe("done");
+    await worker.stop();
+    expect(new Set(asked)).toEqual(new Set(["bbb"]));
+  });
+});

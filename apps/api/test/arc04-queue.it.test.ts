@@ -717,3 +717,57 @@ describe("ARC-04 on PostgreSQL: the read-only question of the sweep, «is there 
     expect(await producer.pendingWork!(spaceA)).toEqual(none);
   });
 });
+
+describe("ARC-04 (security review #2513): the read-only sweep on PostgreSQL", () => {
+  const silent = { subscribe: () => () => undefined };
+
+  it("ARC-03 FR 2 / ARC-04@poc: pendingWork filters by the space in its own SQL, not only by the database policy", async () => {
+    await createThing(spaceA);
+    await databases.for(CONSUMER).inHousehold(spaceA, (q) => enqueueJob(q, light, "k", { note: "a" }));
+    // The database owner is outside the household policy: only the filter in the query separates the spaces here.
+    const asOwner = (module: string) =>
+      postgresJobStore({
+        module,
+        inHousehold: async (householdId: string, work: (q: unknown) => Promise<unknown>) => {
+          await owner.query(`SET search_path = ${module.replaceAll("-", "_")}`);
+          try {
+            return await work({
+              householdId,
+              query: (text: string, values?: unknown[]) => owner.query(text, values),
+            });
+          } finally {
+            await owner.query("RESET search_path");
+          }
+        },
+      } as never);
+    expect(await asOwner(PRODUCER).pendingWork!(spaceA)).toEqual({ events: true, jobs: false });
+    expect(await asOwner(CONSUMER).pendingWork!(spaceA)).toEqual({ events: false, jobs: true });
+    expect(await asOwner(PRODUCER).pendingWork!(spaceB)).toEqual({ events: false, jobs: false });
+    expect(await asOwner(CONSUMER).pendingWork!(spaceB)).toEqual({ events: false, jobs: false });
+  });
+
+  it("ARC-04@poc FR 2, FR 3: two workers fed only by their sweeps deliver every event of two spaces exactly once", async () => {
+    const things = new Set<string>();
+    for (let i = 0; i < 60; i++) things.add(await createThing(i % 3 ? spaceA : spaceB));
+    const two = [1, 2].map(() => worker({ wakeups: silent, sweepMs: 5, pollMs: 5 }));
+    for (const w of two) w.start();
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows<{ n: number }>(
+              "SELECT count(*)::int AS n FROM queue_consumer.jobs WHERE state = 'done'",
+            )
+          )[0]!.n,
+        { timeout: 20_000 },
+      )
+      .toBe(60);
+    await Promise.all(two.map((w) => w.stop()));
+    const effects = await rows<{ note: string }>("SELECT note FROM queue_consumer.effects");
+    expect(effects).toHaveLength(60);
+    expect(new Set(effects.map((e) => e.note))).toEqual(things);
+    expect(await rows("SELECT DISTINCT state, attempts FROM queue_consumer.jobs")).toEqual([
+      { state: "done", attempts: 1 },
+    ]);
+  });
+});
