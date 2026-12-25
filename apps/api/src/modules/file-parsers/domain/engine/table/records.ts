@@ -4,9 +4,10 @@
 // field every quote is doubled) or a line in between reads as a record. Where the opening line has too few cells to be a
 // record itself, a line that only starts with a date is no record: `"Trip\n04.03.2026, Kyiv"` is one description.
 // "Too few" also asks that no figure follows the quote: rows of a narrower table are short too.
-// Otherwise the field is kept whole. Where the quote could be read both ways, the records have a mark. Quotes and lines
+// Otherwise the field is kept whole. A record that does not read as one shortly after a stray quote, or one with a
+// closing quote nothing opens, may be the end of a cut field, and the records before it its inside; so may the records
+// after a stray quote that left its own record short. Whatever stays uncertain either way has a mark. Quotes and lines
 // are looked at only forwards, each a fixed number of times, so the time grows with the size of the text.
-// Not known here: a field whose opening or closing quote is lost, so that no pair is found. Its lines are records.
 import { stripInvisible } from "../text/clean.ts";
 import { cellShape } from "./shape.ts";
 import { TABLE_LIMITS } from "../../table.ts";
@@ -15,7 +16,7 @@ import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
 /**
  * `stray-quote`: a quote that opens no field was read as text, on this line only; the caller can make the record
  * unrecognised. `doubtful-quote`: a multi-line quoted field was kept whole, but a line inside it may be a record; or the
- * record may be the inside of a quoted field that was read as opened by a stray quote. `off-grid`: the line breaks the text columns and
+ * record may be the inside or the end of a quoted field that was cut. `off-grid`: the line breaks the text columns and
  * is one cell, not cut.
  */
 export type RecordMarkOfSplit = "stray-quote" | "doubtful-quote" | "off-grid";
@@ -225,6 +226,57 @@ function mayBeRecord(text: string, line: Line, delimiter: string, width: number)
   return cells.length === width || cells.map(cellShape).some((s) => s === "date" || s === "figure");
 }
 
+/** How many records back a cut field is looked for: no description has more lines. */
+const MAX_FIELD_RECORDS = 20;
+
+/** Whether the cell, read as text, ends with a quote that nothing in it opens. */
+function endsCutField(cell: string): boolean {
+  if (!cell.includes('"')) return false;
+  if (!stripInvisible(cell.slice(-MAX_HEAD)).trimEnd().endsWith('"')) return false;
+  let odd = false;
+  for (let i = cell.indexOf('"'); i >= 0; i = cell.indexOf('"', i + 1)) odd = !odd;
+  return odd;
+}
+
+/** Whether the record may be a piece of a cut field: it is not blank and does not read as a record. */
+const isPiece = ({ cells }: SplitRecord, width: number): boolean =>
+  cells.some((cell) => cell.trim() !== "") &&
+  !(cells.length > 1 && isDateCell(cells[0]!)) &&
+  !readsAsOperation(cells, width);
+
+/** Marks the records from the position to the last one, those without a mark. */
+function markFrom(records: SplitRecord[], from: number): void {
+  for (let i = Math.max(from, 0); i < records.length; i++) {
+    if (records[i]!.marks.length === 0) records[i] = { ...records[i]!, marks: ["doubtful-quote"] };
+  }
+}
+
+/**
+ * Where the field may start whose closing quote, with no opening one, ends a cell of the last record; -1 where the quote
+ * reads as text (`Pipe 12"`). A field that is not the last column leaves a first piece with another number of cells; the
+ * one furthest back is taken, since the text may hold lines like it. In the last column the first piece is a full record.
+ */
+function cutFieldStart(
+  records: readonly SplitRecord[],
+  width: number,
+  table: number,
+  inLast: boolean,
+  /** Whether the record at this place is a piece; asked again for the records before every such quote. */
+  pieceAt: (index: number) => boolean,
+): number {
+  const last = records.length - 1;
+  const piece = pieceAt(last);
+  // Lines above the header are no pieces; where the table has none, the lines before its first operation may be.
+  const from = readsAsOperation(records[table]!.cells, width) ? 0 : table + 1;
+  const furthest = Math.max(last - MAX_FIELD_RECORDS, from);
+  if (inLast && (piece || readsAsOperation(records[last]!.cells, width))) return furthest;
+  for (let i = furthest; i < last; i++) {
+    const { cells } = records[i]!;
+    if (pieceAt(i) || (cells.length !== width && cells.some((cell) => cell.trim() !== ""))) return i;
+  }
+  return piece ? furthest : -1;
+}
+
 /** How many cells the part of a line has when its quotes are text; counted up to the ceiling. */
 function rawWidth(text: string, from: number, end: number, delimiter: string): number {
   let width = 1;
@@ -379,6 +431,15 @@ export function splitByDelimiter(
   let doubtfulTo = -1;
   /** The last closing quote `mayCloseEarlier` was asked about: many stray quotes may meet the same one on a long line. */
   let asked = -1;
+  /** The last record with a stray quote. */
+  let lastStray = -Infinity;
+  /** The record that a stray quote left short, while the end of its field is not found. */
+  let short = -1;
+  /** The first record with the usual number of cells, or how far it was looked for. */
+  let table = 0;
+  const pieces: boolean[] = [];
+  const pieceAt = (index: number): boolean =>
+    (pieces[index] ??= isPiece(records[index]!, (width ??= usualWidth(text, lines, delimiter))));
 
   let at = 0;
   let line = 0;
@@ -421,6 +482,8 @@ export function splitByDelimiter(
     const row: string[] = [];
     const marks = new Set<RecordMarkOfSplit>(line <= doubtfulTo ? ["doubtful-quote"] : []);
     const first = line;
+    /** The last cell that ends with a quote nothing opens. */
+    let cut = -1;
     let ended = false;
     while (!ended) {
       let open = at;
@@ -464,6 +527,7 @@ export function splitByDelimiter(
         while (end < text.length && text[end] !== delimiter && text[end] !== "\n" && text[end] !== "\r")
           end++;
         value = text.slice(at, end);
+        if (endsCutField(value)) cut = row.length;
       }
       row.push(value);
       if (tableRefusal({ rows: 0, columns: row.length, cells: ++cells })) {
@@ -497,7 +561,33 @@ export function splitByDelimiter(
     const refusal = tableRefusal({ rows, columns: row.length, cells });
     if (refusal) return refusal;
     records.push({ cells: row, line: first + 1, lines: line - first, marks: [...marks] });
+    const here = records.length - 1;
+    const strayed = here - lastStray <= MAX_FIELD_RECORDS;
+    const stray = marks.has("stray-quote");
+    if (cut >= 0 || strayed || stray) {
+      width ??= usualWidth(text, lines, delimiter);
+      const piece = pieceAt(here);
+      if (cut >= 0) {
+        while (table < here && records[table]!.cells.length !== width) table++;
+        const from = cutFieldStart(records, width, table, cut === row.length - 1, pieceAt);
+        if (from >= 0) markFrom(records, from);
+      }
+      if (piece && strayed) {
+        markFrom(records, lastStray);
+        // Together with the short record it makes a full one: the end of the field.
+        if (short >= 0 && records[short]!.cells.length + row.length > width) short = -1;
+      }
+      // No end is found: any record after the short one may be a line of the field, or its end.
+      if (short >= 0 && here - short >= MAX_FIELD_RECORDS) {
+        markFrom(records, short);
+        short = -1;
+      }
+      // Up to `doubtfulTo` the end is known.
+      if (stray && row.length < width && line > doubtfulTo) short = here;
+    }
+    if (stray) lastStray = here;
   }
+  if (short >= 0) markFrom(records, short);
   return { records, splits, insideValue };
 }
 

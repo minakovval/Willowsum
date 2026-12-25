@@ -309,7 +309,70 @@ describe("ENG-02@engine FR 3: two rows joined, or a row made of a description, c
   }, 20_000);
 });
 
-describe("ENG-02@engine FR 3: descriptions with quotes, breaks and rows of another width", () => {
+describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () => {
+  const inside = [`${DAY(6)};Hotel;-12,50`, `${DAY(7)};Hotel;-13,50`];
+
+  it.each([
+    ["the closing one", '"Booking', "end"],
+    ["the opening one", "Booking", 'end"'],
+  ])(
+    "ENG-02@engine FR 3: %s: the rows from its text and its pieces are all marked, the rows after it are not",
+    (_, opened, closed) => {
+      const text = [
+        HEADER,
+        ...operations(5),
+        `${DAY(5)};${opened}`,
+        ...inside,
+        `${closed};-5,00`,
+        ...operations(3),
+      ];
+      const { records } = read(text.join("\n"));
+      const marked = records.map((r) => r.marks.length > 0);
+      // Rows above the field may be marked too: where it starts is not always known.
+      expect(marked.slice(6)).toEqual([true, true, true, true, false, false, false]);
+    },
+  );
+
+  it.each([
+    [
+      "description first, the opening one",
+      "Payee;Date;Amount",
+      ["Booking", `Hotel;${DAY(6)};-12,50`, `end";${DAY(5)};-5,00`],
+    ],
+    [
+      "description first, the closing one",
+      "Payee;Date;Amount",
+      [`"Booking`, `Hotel;${DAY(6)};-12,50`, `end;${DAY(5)};-5,00`],
+    ],
+    [
+      "description last, the opening one",
+      "Date;Amount;Payee",
+      [`${DAY(5)};-5,00;Booking`, `${DAY(6)};-12,50;Hotel"`],
+    ],
+    ["its last line like a row, the opening one", HEADER, [`${DAY(5)};Booking`, `${DAY(6)};Hotel";-5,00`]],
+    ["its last line like a row, the closing one", HEADER, [`${DAY(5)};"Booking`, `${DAY(6)};Hotel;-5,00`]],
+    [
+      "a plain line before the row, the closing one",
+      HEADER,
+      [`${DAY(5)};"Booking`, "ref 1", `${DAY(6)};Hotel;-12,50`, "end;-5,00"],
+    ],
+    [
+      "a plain line after the row, the opening one",
+      HEADER,
+      [`${DAY(5)};Booking`, `${DAY(6)};Hotel;-12,50`, "ref 1", `${DAY(7)};Hotel;-13,50`, `end";-5,00`],
+    ],
+  ])("ENG-02@engine FR 3: no row from the text is an unmarked operation: %s", (_, header, field) => {
+    const order = header.split(";");
+    const rows = Array.from({ length: 5 }, (__, i) => {
+      const row: Record<string, string> = { Date: DAY(i), Payee: `Shop ${i}`, Amount: `-${i + 1},50` };
+      return order.map((name) => row[name]).join(";");
+    });
+    const { records } = read([header, ...rows, ...field].join("\n"));
+    expect(records).toHaveLength(6 + field.length);
+    const unmarked = records.slice(6).filter((r) => r.cells.length === 3 && r.marks.length === 0);
+    expect(unmarked).toEqual([]);
+  });
+
   it("ENG-02@engine FR 3, edge case 6: the last quotes of a file end a word in quotes, and the reading ends", () => {
     const field = [`${DAY(5)};""Rose"" hotel`, `${DAY(6)};Booking;-12,50`, 'cafe ""Lily""";-5,00'];
     const { records } = read([HEADER, ...operations(5), ...field].join("\n"));
@@ -326,10 +389,21 @@ describe("ENG-02@engine FR 3: descriptions with quotes, breaks and rows of anoth
       { length: 8 },
       (_, i) => `"Shop ${i}\nKyiv; Ukraine\nflat; 5";${DAY(i)};-${i + 1},50`,
     );
+    const file = (...field: string[]) => read(["Payee;Date;Amount", ...rows, ...field].join("\n"));
+
     it("ENG-02@engine AC 3: an undamaged file has no marks", () => {
-      const reading = read(["Payee;Date;Amount", ...rows].join("\n"));
+      const reading = file();
       expect(reading.records).toHaveLength(9);
       expect(marked(reading)).toEqual([]);
+    });
+
+    it.each([
+      ["the opening one", ["Booking", `Hotel;${DAY(9)};-12,50`, `end";${DAY(8)};-5,00`]],
+      ["the closing one", ['"Booking', `Hotel;${DAY(9)};-12,50`, `end;${DAY(8)};-5,00`]],
+    ])("ENG-02@engine FR 3: a lost quote, %s: no row from the text is an unmarked operation", (_, field) => {
+      const { records } = file(...field);
+      expect(records.slice(9).flatMap((r) => r.cells)).toContain("-12,50");
+      expect(records.slice(9).filter((r) => r.cells.length === 3 && r.marks.length === 0)).toEqual([]);
     });
   });
 
