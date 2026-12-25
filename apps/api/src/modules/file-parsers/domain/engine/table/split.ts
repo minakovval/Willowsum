@@ -23,6 +23,7 @@ export const TABLE_DELIMITERS = [",", ";", "\t", "|", ":"] as const;
  * share a width of three or more and one column is a date or a figure in MIN_TYPED_COLUMN of them; and its delimiter
  * does not mostly stand inside figures or times while another reading passes: for the colon any such, for the comma one
  * with no smaller typed share.
+ * A reading that fails is plausible all the same when every one that passes was cut out of its rows: see `isCutBy`.
  * The delimiter of a `sep=` line is always plausible; it excludes the others only when it meets the rest itself.
  */
 export const MIN_SAME_WIDTH = 0.4;
@@ -65,6 +66,8 @@ interface Measured extends Omit<SplitCandidate, "plausible"> {
   readonly holds: boolean;
   readonly passes: boolean;
   readonly insideValues: boolean;
+  /** Records of three cells or more with a date or a figure, whatever their widths. */
+  readonly rows: number;
 }
 
 const ratio = ({ count, of }: Share): number => (of === 0 ? 0 : count / of);
@@ -75,6 +78,7 @@ function measure(delimiter: string | null, stated: boolean, found: Records): Mea
   let split = 0;
   let cells = 0;
   let typed = 0;
+  let rows = 0;
   /** Dates and figures by the place of their cell. */
   const values: number[] = [];
   for (const record of found.records) {
@@ -84,11 +88,15 @@ function measure(delimiter: string | null, stated: boolean, found: Records): Mea
     split++;
     widths.set(record.cells.length, (widths.get(record.cells.length) ?? 0) + 1);
     cells += record.cells.length;
+    let valued = false;
     for (const [column, cell] of record.cells.entries()) {
       const shape = cellShape(cell);
       if (shape !== "text") typed++;
-      if (shape === "date" || shape === "figure") values[column] = (values[column] ?? 0) + 1;
+      if (shape !== "date" && shape !== "figure") continue;
+      values[column] = (values[column] ?? 0) + 1;
+      valued = true;
     }
+    if (valued && record.cells.length >= 3) rows++;
   }
   if (split === 0) return null;
   let same = 0;
@@ -115,6 +123,7 @@ function measure(delimiter: string | null, stated: boolean, found: Records): Mea
     holds,
     passes: stated || holds,
     insideValues: found.splits > 0 && found.insideValue / found.splits >= MAX_INSIDE_VALUE,
+    rows,
   };
 }
 
@@ -137,6 +146,17 @@ function competes(delimiter: string, { records }: Measured): boolean {
   const split = records.filter((record) => record.cells.length > 1);
   return split.filter((record) => record.cells.some(holds)).length >= split.length * MIN_SPLIT_RECORDS;
 }
+
+/**
+ * Whether the passing reading only cuts the rows of the failing one: its cells still hold the other delimiter, and the
+ * failing one finds a date or a figure in enough of those records. Lines of an intro, tables of several widths and many
+ * text columns make a right reading fail, and the wrong one must not stay alone (`...;-1` and `50`).
+ */
+const isCutBy = (failing: Measured, passing: Measured): boolean =>
+  failing.delimiter !== null &&
+  !failing.insideValues &&
+  failing.rows >= passing.sameWidth.of * MIN_SPLIT_RECORDS &&
+  competes(failing.delimiter, passing);
 
 const score = (c: Measured): number => ratio(c.typed) * ratio(c.sameWidth);
 
@@ -161,9 +181,12 @@ export function splitTable(text: string): TableSplit {
       if (delimiter !== null && found !== "too-many-rows") tooWide.push(delimiter);
     } else if (found) {
       const reading = measure(delimiter, stated !== null && delimiter === stated, found);
-      // A reading that fails is not kept beside one that passes: the records of a large file are held as few times as can be.
-      if (reading?.passes) measured = [...measured.filter((c) => c.passes), reading];
-      else if (reading && !measured.some((c) => c.passes)) measured.push(reading);
+      if (!reading) continue;
+      // A failing reading is kept beside passing ones only when all of them cut its rows: the records of a large file are
+      // held as few times as can be.
+      const all = [...measured, reading];
+      const passed = all.filter((c) => c.passes);
+      measured = all.filter((c) => c.passes || passed.every((o) => isCutBy(c, o)));
     }
   }
   // Where a reading was over a ceiling and no other holds, the ceiling is the answer, not a leftover reading.
@@ -179,7 +202,8 @@ export function splitTable(text: string): TableSplit {
     if (filled > TABLE_LIMITS.maxRows) return { kind: "refused", reason: "too-many-rows" };
   }
 
-  const passing = measured.filter((c) => c.passes);
+  // What failed and is still here beside a passing reading has its rows cut by it.
+  const passing = measured.some((c) => c.passes) ? measured : [];
   const plausible = new Set(
     passing.some((c) => c.stated && c.holds && !c.insideValues)
       ? passing.filter((c) => c.stated)

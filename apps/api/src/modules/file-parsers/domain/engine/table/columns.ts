@@ -1,10 +1,11 @@
 // Text columns aligned by spaces (ENG-02 FR 1). The boundaries are the positions blank in nearly all data lines; a line
 // is cut at them only when every one of its words stands in one column and two columns stay visibly apart. Otherwise the
-// whole line is one cell with a mark: nothing is cut through, and no figure moves to another column silently.
+// whole line is one cell with a mark. A line pushed right by a long text is marked when its last figure ends past the
+// table; when over 5 % of the lines are pushed so, their figures still may stand under the next column.
 import { TABLE_LIMITS } from "../../table.ts";
 import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
 import type { Line, Records, SplitRecord } from "./records.ts";
-import { cellShape } from "./shape.ts";
+import { cellShape, MAX_SHAPED_CHARS } from "./shape.ts";
 
 /** The narrowest run of blank positions that separates two columns, in a boundary and in a single line. */
 export const MIN_COLUMN_GAP = 2;
@@ -33,8 +34,56 @@ function isData(line: string): boolean {
   return false;
 }
 
-/** The columns' cores: runs of positions used by the data, apart by at least the gap. */
-function coresOf(data: readonly string[]): Word[] {
+/** One number with its thousands apart by spaces: the blank inside it separates no columns. */
+const GROUPED = /^[(+\-−]?\d{1,3}(?: \d{3})+(?:[.,]\d+)?[)\-−]?$/;
+
+/**
+ * Cuts a core at a narrower blank when some lines hold only a figure before it and others only a figure after it: a full
+ * credit column leaves one space after the debit, and one cell for both would lose which of them the figure is.
+ */
+function apart(data: readonly string[], cores: readonly Word[], isBlank: (at: number) => boolean): Word[] {
+  const firstEnd = cores.map(() => Infinity);
+  const lastStart = cores.map(() => -1);
+  const grouped = new Set<number>();
+  for (const line of data) {
+    let core = 0;
+    let from = -1;
+    let to = -1;
+    const close = (): void => {
+      if (from < 0 || to - from > MAX_SHAPED_CHARS) return;
+      const content = line.slice(from, to);
+      if (cellShape(content) !== "figure") return;
+      firstEnd[core] = Math.min(firstEnd[core]!, to);
+      lastStart[core] = Math.max(lastStart[core]!, from);
+      if (!GROUPED.test(content)) return;
+      for (let i = from; i < to; i++) if (line[i] === " ") grouped.add(i);
+    };
+    for (const word of wordsOf(line)) {
+      if (core < cores.length && cores[core]!.to <= word.from) {
+        close();
+        from = -1;
+        while (core < cores.length && cores[core]!.to <= word.from) core++;
+      }
+      if (core === cores.length) break;
+      if (from < 0) from = word.from;
+      to = word.to;
+    }
+    if (core < cores.length) close();
+  }
+  return cores.flatMap((core, c) => {
+    const parts: Word[] = [];
+    let from = core.from;
+    for (let i = Math.max(firstEnd[c]!, core.from + 1); i < Math.min(lastStart[c]!, core.to); i++) {
+      if (!isBlank(i) || grouped.has(i)) continue;
+      parts.push({ from, to: i });
+      from = i + 1;
+    }
+    return [...parts, { from, to: core.to }];
+  });
+}
+
+/** The columns' cores: runs of positions used by the data, apart by at least the gap; null when there are too many. */
+function coresOf(data: readonly string[]): Word[] | null {
   let length = 0;
   for (const line of data) length = Math.max(length, line.length);
   const used = new Uint32Array(length);
@@ -47,9 +96,10 @@ function coresOf(data: readonly string[]): Word[] {
     if (used[i]! <= allowed) continue;
     const last = cores.at(-1);
     if (last && i - last.to < MIN_COLUMN_GAP) last.to = i + 1;
+    else if (cores.length === TABLE_LIMITS.maxColumns) return null;
     else cores.push({ from: i, to: i + 1 });
   }
-  return cores;
+  return apart(data, cores, (at) => used[at]! <= allowed);
 }
 
 /** The cells of a line, or null where it breaks the boundaries. */
@@ -67,6 +117,12 @@ function cut(line: string, cores: readonly Word[]): string[] | null {
     if (span) span.to = word.to;
     else spans[core] = { from: word.from, to: word.to };
   }
+  // A long text pushed the line right: its figures may stand under the next column. A figure that starts where its column
+  // does is only longer than the others of a column aligned to the left.
+  const last = previous && spans[previous.column];
+  if (last && last.to > cores.at(-1)!.to && last.from > cores.at(-1)!.from) {
+    if (cellShape(line.slice(last.from, last.to)) === "figure") return null;
+  }
   return spans.map((span) => (span ? line.slice(span.from, span.to) : ""));
 }
 
@@ -76,8 +132,8 @@ export function splitByColumns(text: string, lines: readonly Line[]): Records | 
   const data = texts.filter(isData);
   if (data.length < 2) return null;
   const cores = coresOf(data);
-  if (cores.length < 2) return null;
-  if (cores.length > TABLE_LIMITS.maxColumns) return "too-many-columns";
+  if (cores && cores.length < 2) return null;
+  if (!cores || cores.length > TABLE_LIMITS.maxColumns) return "too-many-columns";
   const records: SplitRecord[] = [];
   let rows = 0;
   let cells = 0;
