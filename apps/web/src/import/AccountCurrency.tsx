@@ -393,15 +393,10 @@ function Effect({
                 <span className="imp-note">{formatDate(locale, x.date)}</span> {x.description}
               </span>
               <span className="imp-cur-amounts">
-                {x.after ? (
-                  <ChangedValue before={money(x.before)} after={money(x.after)} />
-                ) : (
-                  <span>
-                    <ChangedValue side="before">{money(x.before)}</ChangedValue>
-                    <span aria-hidden="true"> → </span>
-                    <ChangedValue side="after">{t("importAccounts.cur.asked")}</ChangedValue>
-                  </span>
-                )}
+                <ChangedValue
+                  before={money(x.before)}
+                  after={x.after ? money(x.after) : t("importAccounts.cur.asked")}
+                />
               </span>
               {x.purchase ? (
                 <span className="imp-note imp-cur-purchase">
