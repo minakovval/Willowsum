@@ -1,0 +1,93 @@
+// What one text of a file says about a currency (ENG-05 FR 1, FR 3). Only a code or an unambiguous name says which; a
+// sign or a shared name only narrows. Texts are cut to a bound, so the work is linear in the cells.
+import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
+
+import { MAX_SHAPED_CHARS } from "../table/shape.ts";
+import { stripInvisible } from "../text/clean.ts";
+import * as data from "./words.ts";
+
+/** The pinned ISO 4217 table of the kernel is the only one (ENG-05 FR 1). */
+export const minorDigits = (code: string): number => currencyInfo(code).minorUnits;
+
+export interface Mention {
+  readonly codes: readonly string[];
+  /** Candidates of each sign or shared name found. */
+  readonly shared: readonly (readonly string[])[];
+}
+
+/** `cell`: a whole currency cell or the text beside a number; `header`: a column name; `line`: a line above a table. */
+export type Place = "cell" | "header" | "line";
+
+const NONE: Mention = Object.freeze({ codes: [], shared: [] });
+
+const NAMES: ReadonlyMap<string, string> = new Map(
+  Object.entries(data.CURRENCY_NAMES).flatMap(([code, names]) => names.map((name) => [name, code] as const)),
+);
+const SHARED: ReadonlyMap<string, readonly string[]> = new Map(
+  data.SHARED_NAMES.flatMap(([names, codes]) => names.map((name) => [name, codes] as const)),
+);
+const MAX_NAME_WORDS = 3;
+const SIGN = /[$£¥€₴₹]|(?<![\p{L}\p{N}])kr(?![\p{L}])/giu;
+const WORD = /\p{L}+/gu;
+
+const plain = (text: string): string =>
+  stripInvisible(text.slice(0, MAX_SHAPED_CHARS)).normalize("NFC").trim();
+
+export function mentionOf(text: string, place: Place): Mention {
+  const seen = plain(text);
+  if (seen === "") return NONE;
+  const codes = new Set<string>();
+  const shared: (readonly string[])[] = [];
+  for (const [sign] of seen.matchAll(SIGN)) shared.push(data.SIGNS[sign.toLowerCase()]!);
+  if (place === "cell" && seen.length === 3 && isCurrencyCode(seen.toUpperCase())) {
+    return { codes: [seen.toUpperCase()], shared };
+  }
+  const words = [...seen.matchAll(WORD)];
+  const lower = words.map(([word]) => word.toLowerCase());
+  /** Whether a currency is expected where the words `from` to `to` stand. */
+  const expected = (from: number, to: number): boolean => {
+    if (place === "cell") return true;
+    const start = words[from]!.index;
+    const end = words[to]!.index + words[to]![0].length;
+    const before = seen.slice(0, start).trimEnd();
+    if (start === 0 && end === seen.length) return true;
+    if (/[([]$/u.test(before) && /^\s*[)\]]/u.test(seen.slice(end))) return true;
+    if (/\p{N}$/u.test(before)) return true;
+    const previous = lower[from - 1] ?? "";
+    return data.CURRENCY_WORDS.has(previous) || (place === "header" && data.IN_WORDS.has(previous));
+  };
+  for (let i = 0; i < words.length; i++) {
+    const [word] = words[i]!;
+    const at = words[i]!.index;
+    // A code is three capitals on their own: no part of an account number or a longer word.
+    const alone = !/\p{N}/u.test((seen[at - 1] ?? "") + (seen[at + word.length] ?? ""));
+    if (alone && /^[A-Z]{3}$/.test(word) && isCurrencyCode(word)) {
+      if (!data.WORD_CODES.has(word) || expected(i, i)) codes.add(word);
+      continue;
+    }
+    for (let size = Math.min(MAX_NAME_WORDS, words.length - i); size > 0; size--) {
+      const name = lower.slice(i, i + size).join(" ");
+      const code = NAMES.get(name);
+      const candidates = SHARED.get(name);
+      if (!code && !candidates) continue;
+      if (candidates) shared.push(candidates);
+      else if (place === "header" || expected(i, i + size - 1)) codes.add(code!);
+      i += size - 1;
+      break;
+    }
+  }
+  return { codes: [...codes], shared };
+}
+
+export type HeaderKind = "account" | "original" | "purchase" | "converted" | null;
+
+/** What a column name says the column is. A name never proves a role. */
+export function headerKind(header: string): HeaderKind {
+  const name = plain(header).toLowerCase().replace(/\s+/g, " ");
+  const has = (phrases: readonly string[]) => phrases.some((phrase) => name.includes(phrase));
+  if (has(data.ACCOUNT_HEADERS)) return "account";
+  if (has(data.ORIGINAL_HEADERS)) return "original";
+  if (has(data.PURCHASE_HEADERS)) return "purchase";
+  const code = data.CONVERTED_HEADER.exec(name)?.[1];
+  return code && isCurrencyCode(code.toUpperCase()) ? "converted" : null;
+}
