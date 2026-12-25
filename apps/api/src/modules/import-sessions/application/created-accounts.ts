@@ -4,7 +4,7 @@ import type { Decided, FileReview } from "./review.ts";
 /**
  * IMP-08@main-flows FR 8, IMP-16@main-flows FR 3 (G3 part 1): the accounts a batch makes from its files' data. The
  * person's «Створити рахунок» is a decision (nothing is made before «Застосувати»); the apply makes the account under
- * an id derived from the batch, the file and the account's key, so a retried apply finds it, and records it as made by
+ * an id derived from the batch, the file and what the account is in the file, so a retried apply finds it, and records it as made by
  * the batch (the record «створено цим пакетом» that «Скасувати імпорт» reads). Pure: no clock, no I/O.
  */
 
@@ -65,7 +65,7 @@ export function accountsToCreate(
       out.push({
         fileId: id,
         key,
-        accountId: createdAccountId(f.batchId, id, key),
+        accountId: createdAccountId(f.batchId, id, key, found),
         name: d.name,
         bank: f.checks.detected?.bank ?? null,
         currency: chosen?.currency ?? d.currency,
@@ -81,7 +81,7 @@ export function accountsToCreate(
 
 /** The ports the batch's record of made accounts needs in its transaction. */
 export interface CreatedAccountsTx {
-  /** Writes what the apply is about to make; a row already there stays (a retried apply). */
+  /** Writes what the apply is about to make, one row for each account id; a row already there stays (a retried apply). */
   recordCreatedAccounts(
     batchId: string,
     rows: readonly { readonly fileId: string; readonly key: string; readonly accountId: string }[],

@@ -134,7 +134,7 @@ describe("IMP-08@main-flows FR 8: the balance for today in a decision", () => {
       create("a2"),
     ] as DecisionInput[]);
     expect(balancesToSet([f], d)).toEqual([
-      { accountId: createdAccountId(BATCH, FILE, "a0"), currency: "EUR", amount: "10" },
+      { accountId: createdAccountId(BATCH, FILE, "a0", f.checks.accounts), currency: "EUR", amount: "10" },
       { accountId: MINE, currency: "EUR", amount: "3" },
     ]);
     expect(withoutBalance(accountsToCreate([f], d), balancesToSet([f], d))).toBe(1);

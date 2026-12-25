@@ -60,7 +60,7 @@ export function balancesToSet(
       if (d?.kind !== "file-account" || !d.balances) continue;
       const accountId =
         d.action === "create"
-          ? createdAccountId(f.batchId, id, key)
+          ? createdAccountId(f.batchId, id, key, found)
           : d.action === "existing"
             ? d.accountId
             : undefined;

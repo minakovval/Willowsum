@@ -6,10 +6,18 @@ export function createdAccountsTx(q: HouseholdQueryRunner): CreatedAccountsTx {
   const h = q.householdId;
   return {
     async recordCreatedAccounts(batchId, rows, at) {
+      // One row for each account: after a re-reading a key may hold another account than the one recorded under it
+      // (issue #2368), and «Скасувати імпорт» must find both. The new one then takes a spare key, from `a999` down.
       for (const r of rows)
         await q.query(
           `INSERT INTO batch_created_accounts (household_id, batch_id, file_id, account_key, account_id, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6)
+           SELECT $1::uuid, $2::uuid, $3::uuid, k.key, $5::uuid, $6::timestamptz
+             FROM (SELECT $4::text AS key, 0 AS place
+                    UNION ALL SELECT 'a' || n, 1000 - n FROM generate_series(0, 999) AS n) k
+            WHERE NOT EXISTS (SELECT 1 FROM batch_created_accounts
+                               WHERE household_id = $1::uuid AND batch_id = $2::uuid AND file_id = $3::uuid
+                                 AND (account_id = $5::uuid OR account_key = k.key))
+            ORDER BY k.place LIMIT 1
            ON CONFLICT (household_id, batch_id, file_id, account_key) DO NOTHING`,
           [h, batchId, r.fileId, r.key, r.accountId, at],
         );

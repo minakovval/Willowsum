@@ -22,7 +22,15 @@ const checks = (keys?: readonly string[], table = false) => ({
   signs: { unconfirmed: [], rows: [] },
   flags: [],
   ...(table ? { card: { kind: "table" } } : {}),
-  ...(keys ? { accounts: { source: "pdf", accounts: keys.map((key) => ({ key, currencies: [] })) } } : {}),
+  ...(keys
+    ? {
+        accounts: {
+          source: "column" as const,
+          accounts: keys.map((key) => ({ key, name: key, currencies: [] })),
+          unassigned: 0,
+        },
+      }
+    : {}),
 });
 const review = (over: object = {}) => ({
   batchFileId: FILE,
@@ -110,7 +118,12 @@ function restore(setup: {
 
 describe("IMP-16@poc FR 7 (sec2352): the account and the currency of a restored row", () => {
   it("IMP-16@poc FR 7: rows with no currency of their own get the currency of the account the batch made, not the file's", async () => {
-    const made = createdAccountId(LATER, FILE, "a1");
+    const made = createdAccountId(
+      LATER,
+      FILE,
+      "a1",
+      review({ checks: checks(["a0", "a1"]) }).checks.accounts,
+    );
     const w = restore({
       reviews: [review({ checks: checks(["a0", "a1"]) })],
       decisions: [
