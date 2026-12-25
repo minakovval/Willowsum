@@ -65,6 +65,12 @@ export function mentionOf(text: string, place: Place): Mention {
     const previous = lower[from - 1] ?? "";
     return data.CURRENCY_WORDS.has(previous) || (place === "header" && data.IN_WORDS.has(previous));
   };
+  /** A word-like code that may be meant here («500,00 RON on 01.01.2026»), though a date before it says nothing. */
+  const possible = (at: number, end: number): boolean => {
+    const before = seen.slice(0, at).trimEnd();
+    if (before === "") return seen.slice(end) === "";
+    return /\p{N}$/u.test(before) && !/\p{N}{1,4}([./-])\p{N}{1,2}\1\p{N}{2,4}$/u.test(before);
+  };
   for (let i = 0; i < words.length; i++) {
     const [word] = words[i]!;
     const at = words[i]!.index;
@@ -72,6 +78,8 @@ export function mentionOf(text: string, place: Place): Mention {
     const alone = !/\p{N}/u.test((seen[at - 1] ?? "") + (seen[at + word.length] ?? ""));
     if (alone && /^[A-Z]{3}$/.test(word) && isCurrencyCode(word)) {
       if (!data.WORD_CODES.has(word) || expected(i, i)) codes.add(word);
+      // Not enough to prove it, but enough to keep another code from being proven.
+      else if (possible(at, at + word.length)) shared.push([word]);
       continue;
     }
     for (let size = Math.min(MAX_NAME_WORDS, words.length - i); size > 0; size--) {

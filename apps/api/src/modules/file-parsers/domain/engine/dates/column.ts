@@ -464,10 +464,12 @@ function rangeMarks(date: string, { period, uploadedOn }: Context): DateMark[] {
   return marks;
 }
 
-/** «26-Mar-03»: the first number as the year gives a later date that the statement could hold. */
-function couldBeTurned(front: Candidate, date: string, { uploadedOn }: Context): boolean {
+/** «26-Mar-03»: the first number as the year gives a date the statement could hold, and a likelier one. */
+function couldBeTurned(front: Candidate | null, date: string, { uploadedOn }: Context): boolean {
+  if (front === null) return false;
   const turned = isoDate(2000 + front.year!, front.month, front.day);
-  return turned > date && epochDay(turned) <= epochDay(uploadedOn) + UPLOAD_SLACK_DAYS;
+  const last = epochDay(uploadedOn) + UPLOAD_SLACK_DAYS;
+  return epochDay(turned) <= last && (turned > date || epochDay(date) > last);
 }
 
 /** One cell under the column's decision. A cell that contradicts it is unreadable, never read in another order. */
@@ -482,7 +484,7 @@ export function readDateCell(column: DateColumnFacts, text: string): MarkedDate 
   if (reading.answered) marks.push("year-answered");
   const { doubtfulMonth, yearInFront } = cell!.parsed;
   if (doubtfulMonth) marks.push("month-doubtful");
-  if (yearInFront && couldBeTurned(yearInFront, reading.date, column.context)) {
+  if (couldBeTurned(yearInFront, reading.date, column.context)) {
     marks.push("year-place-doubtful");
   }
   if (column.context.inferredBuddhist) marks.push("calendar-inferred");
@@ -503,7 +505,8 @@ const valueAt = (column: DateColumnFacts, row: number): string | null => {
 
 /**
  * What the dates say about the order of the rows (ENG-06 FR 3): every reading still possible. Nothing where the column
- * contradicts itself or a year is open, for then the rows that remain could run another way.
+ * contradicts itself or a year is open, for then the rows that remain could run another way. Nor where a year is the
+ * person's one answer or may stand in front: December before January would run backwards and turn every amount's sign.
  */
 export function dateReadings(column: DateColumnFacts): DateColumn {
   if (column.review) return [];
@@ -522,7 +525,14 @@ export function dateReadings(column: DateColumnFacts): DateColumn {
   const readings: (string | null)[][] = [];
   for (const assumed of rules) {
     const picked = cells.map((cell) => (cell ? pick(cell, assumed) : null));
-    if (picked.some((reading) => reading !== null && reading.date === null)) return [];
+    const unsure = picked.some(
+      (reading, row) =>
+        reading !== null &&
+        (reading.date === null ||
+          reading.answered ||
+          couldBeTurned(cells[row]!.parsed.yearInFront, reading.date, context)),
+    );
+    if (unsure) return [];
     readings.push(picked.map((reading) => reading?.date ?? null));
   }
   return readings;

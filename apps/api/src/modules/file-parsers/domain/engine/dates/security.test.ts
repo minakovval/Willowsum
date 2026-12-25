@@ -1,7 +1,8 @@
 // ENG-04@engine: what a hostile or damaged file must not turn into a silent wrong date.
 import { describe, expect, it } from "vitest";
 
-import { answerYear, decideDates, readDateCell, type DatesInput } from "./column.ts";
+import { rowOrder } from "../direction/chain.ts";
+import { answerYear, dateReadings, decideDates, readDateCell, type DatesInput } from "./column.ts";
 
 const decide = (cells: readonly string[], extra: Partial<DatesInput> = {}) =>
   decideDates({ columns: [{ cells }], uploadedOn: "2026-01-10", ...extra });
@@ -15,6 +16,35 @@ describe("no silent wrong date", () => {
     }
     const known = answerYear(decide(["20 Dec"], { period: ["2025-12-15", "2026-01-14"] }), 2025).columns[0]!;
     expect(readDateCell(known, "20 Dec").marks).toEqual([]);
+  });
+
+  it("ENG-04@engine FR 5: a year from one answer proves no order of the rows", () => {
+    // The rows run from December 2025 to January 2026; under the one answer they would seem to run backwards, and the
+    // balances would then give every amount the other sign.
+    for (const cells of [
+      ["31.12", "31.12", "02.01", "02.01"],
+      ["31 Dec", "2 Jan"],
+    ]) {
+      const column = answerYear(decide(cells), 2025).columns[0]!;
+      expect(rowOrder([dateReadings(column)]), cells[0]).toBeNull();
+    }
+    const period = ["2025-12-15", "2026-01-14"] as const;
+    const known = answerYear(decide(["31.12", "02.01"], { period }), 2025).columns[0]!;
+    expect(rowOrder([dateReadings(known)])).toBe("oldest-first");
+  });
+
+  it("ENG-04@engine FR 1: a year that may stand in front proves no order of the rows", () => {
+    const uploadedOn = "2026-12-25";
+    for (const cells of [
+      ["26-Mar-09", "26-Apr-02"],
+      ["26-Mar-30", "26-Apr-28"],
+    ]) {
+      const column = decide(cells, { uploadedOn }).columns[0]!;
+      expect(readDateCell(column, cells[0]!).marks, cells[0]).toContain("year-place-doubtful");
+      expect(dateReadings(column), cells[0]).toEqual([]);
+    }
+    const usual = decide(["25-Mar-26", "02-Apr-26"], { uploadedOn }).columns[0]!;
+    expect(rowOrder([dateReadings(usual)])).toBe("oldest-first");
   });
 
   it("ENG-04@engine FR 1: a year the era never had is unreadable", () => {

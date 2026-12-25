@@ -31,14 +31,23 @@ interface Options {
   wallets?: string[];
   stored?: Choice;
   preview?: (body: Partial<Choice>) => Reply | Promise<Reply> | undefined;
-  decide?: () => Reply | undefined;
+  decide?: () => Reply | Promise<Reply> | undefined;
+  /** Over IMP-19 AC1: the unfiltered review rows are refused. */
+  largeFile?: boolean;
+  /** The filled rows the plan leaves unwritten without consent. */
+  held?: Record<number, { importable: boolean; tx?: string }>;
+  /** The rows already consented to («імпортувати все одно»). */
+  consented?: number[];
 }
+
+const TX = "00000000-0000-4000-8000-0000000000a1";
 
 const HEADERS: Record<number, string> = { 5: "SUM in EUR", 6: "Курсова сума" };
 
 function api(o: Options = {}) {
   let choice: Choice | null = o.stored ?? null;
   const added: string[] = [];
+  const own = new Map<number, string>((o.consented ?? []).map((row) => [row, "import-anyway"]));
   const errors = () => (choice ? [] : [3, 4]);
   const columns = Object.entries(HEADERS)
     .slice(0, o.columns ?? 2)
@@ -142,7 +151,10 @@ function api(o: Options = {}) {
     [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
       status: 200,
       body: {
-        decisions: choice ? [{ decision: { kind: "fill-amount", fileId: F1, ...choice } }] : [],
+        decisions: [
+          ...(choice ? [{ decision: { kind: "fill-amount", fileId: F1, ...choice } }] : []),
+          ...[...own].map(([row, action]) => ({ decision: { kind: "row", fileId: F1, row, action } })),
+        ],
         nextCursor: null,
       },
     }),
@@ -151,7 +163,9 @@ function api(o: Options = {}) {
       if (refused) return refused;
       for (const d of (c.body as { decisions: (Choice & { kind: string; addCurrencies?: string[] })[] })
         .decisions) {
-        if (d.kind === "fill-amount") choice = d.column === null ? null : d;
+        const r = d as unknown as { row: number; action: string };
+        if (d.kind === "row") own.set(r.row, r.action);
+        else if (d.kind === "fill-amount") choice = d.column === null ? null : d;
         else added.push(...(d.addCurrencies ?? []));
       }
       return { status: 200, body: { version: 2, decisions: [], nextCursor: null } };
@@ -205,6 +219,11 @@ function api(o: Options = {}) {
     }),
     [`GET ${FILE}/review/rows`]: (_c, u) => {
       const filter = u.searchParams.get("filter");
+      if (filter === null && o.largeFile)
+        return {
+          status: 400,
+          body: { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" },
+        };
       const items =
         filter === "error"
           ? errors().map((row) =>
@@ -232,6 +251,7 @@ function api(o: Options = {}) {
           date: "2024-04-05",
           valueDate: null,
           currency: "UAH",
+          // A filled row has no amount of its own in the file's rows.
           legs: [],
           fee: null,
           balance: null,
@@ -248,7 +268,33 @@ function api(o: Options = {}) {
     }),
     [`GET ${FILE}/duplicates`]: () => ({
       status: 200,
-      body: { items: [], nextCursor: null, accountId: ACCOUNT, afterEarlierFile: false },
+      body: {
+        items: Object.entries(o.held ?? {})
+          // A consented row that the plan then writes leaves the preview.
+          .filter(([row, h]) => !(h.importable && own.get(Number(row)) === "import-anyway"))
+          .map(([row, h]) => ({
+            row: Number(row),
+            occurrence: 1,
+            kind: h.tx ? "duplicate" : "already-imported",
+            transactionIds: h.tx ? [h.tx] : [],
+            batchId: null,
+            merge: false,
+            importable: h.importable,
+          })),
+        nextCursor: null,
+        accountId: ACCOUNT,
+        afterEarlierFile: false,
+      },
+    }),
+    [`GET /v1/transactions/${TX}`]: () => ({
+      status: 200,
+      body: {
+        id: TX,
+        date: "2024-04-05",
+        description: "Invented shop 3",
+        counterparty: null,
+        amount: { amount: "-12.50", currency: "EUR" },
+      },
     }),
     [`GET ${FILE}/comparison`]: () => ({
       status: 200,
@@ -526,5 +572,113 @@ describe("IMP-05@main-flows FR 12: the filled rows", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: /Заповнено/ })).toBeNull());
     expect(decided(calls)[1]).toEqual([{ kind: "fill-amount", fileId: F1, column: null, currency: null }]);
     await opener();
+  });
+});
+
+describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded may still be imported (#2545)", () => {
+  const filledIn = { column: 5, currency: "UAH" };
+  const list = () => screen.findByRole("list", { name: "Заповнені рядки, файл statement.csv" });
+  const items = async () => within(await list()).getAllByRole("listitem");
+  const item = async (row: number) =>
+    (await items()).find((li) => text(li).startsWith(`Рядок ${row}`))! as HTMLElement;
+  const anyway = (row: number) => screen.findByRole("button", { name: `Імпортувати все одно: рядок ${row}` });
+  const skip = (row: number) => screen.findByRole("button", { name: `Пропустити: рядок ${row}` });
+  const NOTE = /Рядки із заповненою сумою можна імпортувати окремо/;
+
+  it("shows the recorded one, takes the consent and gives it back; the held row comes first", async () => {
+    const { client, calls } = api({ stored: filledIn, held: { 4: { importable: true, tx: TX } } });
+    show(client);
+    await waitFor(async () => expect(text(await item(4))).toContain("Можливий повтор"));
+    expect((await items()).map((li) => text(li).slice(0, 7))).toEqual(["Рядок 4", "Рядок 3"]);
+    await waitFor(async () => expect(text(await item(4))).toMatch(/Уже записано: −12,50 € · 5/));
+    expect(text(await item(3))).not.toContain("повтор");
+    expect(within(await item(3)).queryByRole("button")).toBeNull();
+    screen.getByText(NOTE);
+
+    const button = await anyway(4);
+    await userEvent.click(button);
+    const back = await skip(4);
+    expect(text(await item(4))).toContain("Буде записано");
+    expect(document.activeElement).toBe(back);
+    expect(decided(calls)).toEqual([[{ kind: "row", fileId: F1, row: 4, action: "import-anyway" }]]);
+    await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
+
+    await userEvent.click(back);
+    expect(document.activeElement).toBe(await anyway(4));
+    expect(decided(calls)[1]).toEqual([{ kind: "row", fileId: F1, row: 4, action: "include" }]);
+    expect(text(await item(4))).toContain("Можливий повтор");
+  });
+
+  it.each([
+    ["UAH", ["true", "true"]],
+    ["EUR", [null, null]],
+  ])(
+    "«Порівняти пари»: a row filled in %s beside a record in EUR shows the filled amount, marked only when the currency differs",
+    async (currency, marked) => {
+      show(api({ stored: { column: 5, currency }, held: { 3: { importable: true, tx: TX } } }).client);
+      await userEvent.click(await screen.findByRole("button", { name: "Порівняти пари" }));
+      const compare = await screen.findByRole("region", { name: "Порівняння пар" });
+      await waitFor(() => expect(within(compare).getAllByRole("cell").length).toBeGreaterThan(0));
+      const amounts = within(compare)
+        .getAllByRole("cell")
+        .filter((c) => /12,50/.test(text(c)));
+      expect(amounts.map((c) => c.getAttribute("data-diff"))).toEqual(marked);
+    },
+  );
+
+  it("«Порівняти пари» of a large file, whose rows are not listed: the pairs are shown with «—» for the filled amount", async () => {
+    show(api({ stored: filledIn, held: { 3: { importable: true, tx: TX } }, largeFile: true }).client);
+    await userEvent.click(await screen.findByRole("button", { name: "Порівняти пари" }));
+    const compare = await screen.findByRole("region", { name: "Порівняння пар" });
+    await waitFor(() => expect(within(compare).getAllByRole("cell").length).toBeGreaterThan(0));
+    const cells = within(compare).getAllByRole("cell").map(text);
+    expect(cells.filter((c) => /12,50/.test(c))).toHaveLength(1);
+    expect(cells).toContain("—");
+    expect(within(compare).queryByRole("button", { name: "Повторити" })).toBeNull();
+  });
+
+  it("shows a stored consent after a reload", async () => {
+    show(api({ stored: filledIn, held: { 3: { importable: true, tx: TX } }, consented: [3] }).client);
+    await skip(3);
+    expect(text(await item(3))).toContain("Буде записано");
+  });
+
+  it("offers no import of a row the import would not write; a consent to it can still be taken back", async () => {
+    show(
+      api({ stored: filledIn, held: { 3: { importable: false }, 4: { importable: false } }, consented: [4] })
+        .client,
+    );
+    await skip(4);
+    for (const row of [3, 4]) expect(text(await item(row))).toContain("Уже записано");
+    expect(screen.queryByRole("button", { name: /Імпортувати все одно/ })).toBeNull();
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it("says a row of this file was imported when no transaction is named", async () => {
+    show(api({ stored: filledIn, held: { 3: { importable: true } } }).client);
+    await anyway(3);
+    expect(text(await item(3))).toContain("Цей рядок уже імпортовано з цього файлу");
+  });
+
+  it("sends one request for a double click and shows a failure in the row", async () => {
+    let fail = true;
+    const { client, calls } = api({
+      stored: filledIn,
+      held: { 3: { importable: true, tx: TX } },
+      // The answer comes after the second click, as over a network.
+      decide: () =>
+        fail
+          ? new Promise<Reply>((resolve) => setTimeout(() => resolve(problem(500, "INTERNAL") as Reply), 100))
+          : undefined,
+    });
+    show(client);
+    await userEvent.dblClick(await anyway(3));
+    await waitFor(async () => expect(text(await item(3))).toContain("Не вдалося зберегти рішення."));
+    expect(decided(calls)).toHaveLength(1);
+    fail = false;
+    await userEvent.dblClick(await anyway(3));
+    await skip(3);
+    expect(decided(calls)).toHaveLength(2);
+    expect(text(await item(3))).not.toContain("Не вдалося");
   });
 });
