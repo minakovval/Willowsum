@@ -92,6 +92,26 @@ describe("IMP-02@poc FR 5: an amount header that says «net» has the fee in it 
   );
 
   it.each([
+    "TOTALNETSALES",
+    "TOTALNETPAID",
+    "TOTALNETPAYOUT",
+    "AMOUNTNETFEES",
+    "SUBNETAMOUNT",
+    "NETSALESNETWORK",
+  ])("IMP-02@poc FR 5: «%s» may say net — the fee is never taken off in silence (#2375)", (header) => {
+    const p = parse(sales(header, false));
+    expect(basis(p)).not.toContain(false);
+  });
+
+  it.each([
+    ["Subnetto", undefined],
+    ["Netsales network", undefined],
+    ["Planeta", false],
+  ])("IMP-02@poc FR 5: «%s» reads as before (#2375)", (header, expected) => {
+    expect(basis(parse(sales(header as string, false)))).toEqual([expected, expected]);
+  });
+
+  it.each([
     ["Net Credit", "Debit"],
     ["Credit", "Net Debit"],
   ])("IMP-02@poc FR 5: a pair «%s», «%s» — one side says net: the fee rows are flagged", (credit, debit) => {

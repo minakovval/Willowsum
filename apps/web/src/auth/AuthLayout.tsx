@@ -87,22 +87,24 @@ export function SubmitButton({
   variant = "primary",
   type = "submit",
   onClick,
+  className,
 }: {
   readonly children: string;
   readonly inactive: boolean;
   readonly busy?: boolean;
   readonly describedBy?: string | undefined;
   readonly onInactiveClick?: () => void;
-  readonly variant?: "primary" | "secondary" | "danger";
+  readonly variant?: "primary" | "secondary";
   readonly type?: "submit" | "button";
   readonly onClick?: () => void;
+  readonly className?: string;
 }) {
   return (
     <Button
       label={children}
       type={type}
       variant={variant}
-      className="auth-submit"
+      className={className ? `auth-submit ${className}` : "auth-submit"}
       disabled={inactive || Boolean(busy)}
       loading={busy}
       describedBy={describedBy}

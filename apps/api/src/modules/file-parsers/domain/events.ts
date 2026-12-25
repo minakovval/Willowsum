@@ -292,6 +292,8 @@ export interface StatementEvents {
   readonly operationMark?: DecimalSeparator;
   /** The operation's amount column prints its cells as the card's one does (#2446). */
   readonly operationAsCard?: boolean;
+  /** The marks of the operation's cells like «-8.400» to ask about though the file's mark is proven (#2471). */
+  readonly operationDoubt?: readonly DecimalSeparator[];
   /** The country an ambiguous symbol was read by, and where it came from. Never the IBAN itself. */
   readonly country: { readonly code: string; readonly from: "options" | "file" } | null;
 }
@@ -640,7 +642,7 @@ export function readEvents(
       )
     : null;
 
-  // #2446: the operation's amounts are written their own way where their pairs with the card's prove it.
+  // #2446, #2471: the operation's amounts are written their own way where their cells or their pairs show it.
   const written = cardPair
     ? operationMark(
         data.flatMap(({ r, i }) => {
@@ -651,14 +653,19 @@ export function readEvents(
             ? [{ card: at(r, "amount"), sum: card.value.toFixed(), operation: at(r, "original-amount") }]
             : [];
         }),
+        data.map(({ r }) => at(r, "original-amount")),
+        decimal,
       )
-    : { mark: null, asCard: false };
+    : { mark: null, asCard: false, doubt: [] };
+  // The person's number format answers a doubt no evidence speaks to — not one where the column itself disagrees with the
+  // file (both marks in doubt). `ambiguousIntegers` settles no proven file (`applyRules`), so it answers nothing here.
+  const formatChosen = options.rules?.numbers?.decimalSeparator !== undefined && written.doubt.length === 1;
   const opMark = written.mark;
   /** An operation's amount under its column's proven mark: the zeros past the currency's decimals are no decimals. */
-  const operationOf = (cell: string, currency: string | null): Amount | null => {
-    const n = opMark === null ? null : numberCell(cell);
+  const operationOf = (cell: string, currency: string | null, mark = opMark): Amount | null => {
+    const n = mark === null ? null : numberCell(cell);
     if (!n || !isAmbiguousInteger(n)) return null;
-    const read = amountOf(cell, opMark!);
+    const read = amountOf(cell, mark!);
     if (!read || currency === null || !isCurrencyCode(currency)) return read;
     const units = currencyInfo(currency).minorUnits;
     return read.value.decimalPlaces() <= units
@@ -966,8 +973,15 @@ export function readEvents(
         candidates: originalCurrency.status === "ambiguous" ? originalCurrency.candidates : [],
       };
     }
+    // Under disagreeing proofs a pair still proves its own row: «-950.000» beside the card's «-950» is 950 (#2471).
+    const paired =
+      written.doubt.length === 2 && main !== null && originalCode === currency
+        ? (([".", ","] as const)
+            .map((mark) => operationOf(at(r, "original-amount"), originalCode, mark))
+            .find((a) => a?.value.abs().eq(main.value.abs())) ?? null)
+        : null;
     const originalAmount =
-      operationOf(at(r, "original-amount"), originalCode) ?? amountOf(at(r, "original-amount"));
+      paired ?? operationOf(at(r, "original-amount"), originalCode) ?? amountOf(at(r, "original-amount"));
     precise(originalAmount, originalCode);
     // The operation's amount is the row's own here: no separate original one.
     const original = fromOperation ? null : originalAmount;
@@ -1063,6 +1077,7 @@ export function readEvents(
     ...(derived.length > 0 ? { derivedCurrencies: derived.sort() } : {}),
     ...(opMark !== null ? { operationMark: opMark } : {}),
     ...(written.asCard ? { operationAsCard: true } : {}),
+    ...(written.doubt.length > 0 && !formatChosen ? { operationDoubt: written.doubt } : {}),
     country,
   };
 }

@@ -82,3 +82,109 @@ describe("IMP-04@poc FR 1: the plan reads the account's window through transacti
     ).rejects.toBeInstanceOf(PlanTooLargeError);
   });
 });
+
+describe("IMP-05@main-flows FR 12, AC13: the earlier choices of a column reach the plan over every page (#2485)", () => {
+  it("IMP-05@main-flows FR 12, AC13: a filled row finds the transaction of a later page", async () => {
+    const { deps, calls } = port(PLAN_PAGE + 1);
+    const [out] = await planImport(deps, "h", {
+      batchId: "new",
+      accountId: "acc",
+      rows: [{ ...row(1, "2026-05-04"), amount: Money.of("-2.00", "USD"), filled: true }],
+      sameFileAppliedIn: null,
+      filledBefore: [{ batchId: "old", currency: "EUR" }],
+    });
+    expect(calls).toHaveLength(2);
+    expect(out).toMatchObject({ kind: "duplicate", of: known(0).transactionId });
+  });
+});
+
+describe("IMP-05@main-flows FR 12 (sec2530): the consented rows of a file applied before", () => {
+  const usd = (n: number, over: Partial<IncomingRow> = {}): IncomingRow => ({
+    ...row(n, "2026-05-04"),
+    amount: Money.of("-5.00", "USD"),
+    ...over,
+  });
+  const run = async (rows: IncomingRow[], existing: KnownTransaction[]) => {
+    const asked: [string, unknown][] = [];
+    const out = await planImport(
+      {
+        candidates: {
+          page: async (h, q) => {
+            asked.push([h, q]);
+            return existing;
+          },
+        },
+      },
+      "h",
+      {
+        batchId: "new",
+        accountId: "acc",
+        rows,
+        failed: [{ ...usd(99), description: "x" }],
+        sameFileAppliedIn: "old",
+        filledBefore: [{ batchId: "old", currency: "EUR" }],
+      },
+    );
+    return { asked, out };
+  };
+
+  it("IMP-05@main-flows FR 12 (sec2530): only they are written, the others stay «уже імпортовано», the space and the account are the request's", async () => {
+    const { asked, out } = await run(
+      [usd(1, { filled: true }), usd(2, { consented: true }), usd(3)],
+      [known(1)],
+    );
+    expect(out.map((o) => [o.row, o.kind])).toEqual([
+      [1, "already-imported"],
+      [2, "import"],
+      [3, "already-imported"],
+    ]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject(["h", { accountId: "acc" }]);
+  });
+
+  it("IMP-05@main-flows FR 12 (sec2530): consent never writes the same amount and currency twice, and a «Невдала» row of the file reverses nothing", async () => {
+    const recorded = { ...known(1), amount: Money.of("-5.00", "USD") };
+    expect((await run([usd(1, { consented: true })], [recorded])).out).toMatchObject([
+      { row: 1, kind: "duplicate", of: recorded.transactionId },
+    ]);
+    const processing = { ...recorded, bankStatus: "processing" as const, description: "x" };
+    const { out } = await run([usd(1, { consented: true })], [processing]);
+    expect(out).toMatchObject([{ row: 1, kind: "replace", replaces: recorded.transactionId }]);
+  });
+});
+
+describe("IMP-16 FR 7 (sec2530): the rows of a file restored after a rollback and the transactions beside them", () => {
+  const from = (fileId: string, n: number, importBatchId = "new"): Partial<KnownTransaction> => ({
+    importBatchId,
+    importRow: { fileId, row: n },
+  });
+  const restoredWith = async (over: Partial<KnownTransaction>) => {
+    const [out] = await planImport({ candidates: { page: async () => [{ ...known(1), ...over }] } }, "h", {
+      batchId: "new",
+      accountId: "acc",
+      rows: [row(4, "2026-05-04")],
+      sameFileAppliedIn: null,
+      restoredFile: "file-a",
+    });
+    return out!;
+  };
+
+  it("IMP-16 FR 7 (sec2530): only the batch's own other row of the same file is passed over, posted, «в обробці» or merged", async () => {
+    for (const over of [{}, { bankStatus: "processing" as const }, { merged: true }])
+      expect((await restoredWith({ ...from("FILE-A", 3, "NEW"), ...over })).kind).toBe("import");
+  });
+
+  it("IMP-16 FR 7 (sec2530): the row itself, another file of the batch, another batch and a manual one hold the row as before", async () => {
+    for (const over of [
+      from("file-a", 4),
+      from("file-b", 3),
+      from("file-a", 3, "old"),
+      { importBatchId: "new" },
+    ])
+      expect(await restoredWith(over)).toMatchObject({ kind: "duplicate", of: known(1).transactionId });
+    expect(await restoredWith({ source: "manual", importBatchId: null })).toMatchObject({
+      kind: "duplicate",
+      merge: true,
+    });
+  });
+});

@@ -56,10 +56,13 @@ function Bar({
   );
 }
 
+// The view switch as a group of the toolbar is design v1; design v2 has it in «…» (ListToolbarControls.ds.test.tsx).
 const renderBar = (props: Parameters<typeof Bar>[0] = {}) =>
   render(
     <I18nProvider initialLocale="uk">
-      <Bar {...props} />
+      <div data-design="v1">
+        <Bar {...props} />
+      </div>
     </I18nProvider>,
   );
 
@@ -160,16 +163,18 @@ describe("CMP-60@accounts Toolbar controls", () => {
     one.unmount();
     render(
       <I18nProvider initialLocale="uk">
-        <ListToolbarControls
-          views={views}
-          view="table"
-          onView={() => undefined}
-          columns={columns}
-          hidden={new Set()}
-          onToggleColumn={() => undefined}
-          onResetColumns={() => undefined}
-          viewDisabledReason="дані ще не готові"
-        />
+        <div data-design="v1">
+          <ListToolbarControls
+            views={views}
+            view="table"
+            onView={() => undefined}
+            columns={columns}
+            hidden={new Set()}
+            onToggleColumn={() => undefined}
+            onResetColumns={() => undefined}
+            viewDisabledReason="дані ще не готові"
+          />
+        </div>
       </I18nProvider>,
     );
     expect(screen.getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
