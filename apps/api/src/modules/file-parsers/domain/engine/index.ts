@@ -138,3 +138,17 @@ export type {
 } from "./currency/decide.ts";
 export { answerOwed, decideOwed, OwedError } from "./owed/decide.ts";
 export type { Owed, OwedExample, OwedField, OwedInput, OwedQuestion, OwedSign } from "./owed/decide.ts";
+export { accountQuestions, AccountsError, answerAccounts, decideAccounts, SKIP } from "./accounts/decide.ts";
+export type {
+  AccountBlock,
+  AccountsAnswers,
+  AccountsErrorCode,
+  AccountsInput,
+  AccountsQuestion,
+  AccountsReading,
+  AccountsTable,
+  BlockMark,
+  FileMark,
+  SkippedSheet,
+  Split,
+} from "./accounts/decide.ts";

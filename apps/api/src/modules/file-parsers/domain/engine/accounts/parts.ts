@@ -1,0 +1,257 @@
+// The operations of a file as parts (ENG-05 FR 5, FR 8, FR 9, FR 11): a part is the rows of one table that one account
+// column value or one line above them names. An account line starts a part wherever it stands, so no operation below it
+// is silently left with the account above. One pass over the records, one over the operations.
+import { mentionOf, type Mention } from "../currency/mention.ts";
+import { rowOrder, type RowOrder } from "../direction/chain.ts";
+import type { LedgerRecord } from "../ledger.ts";
+import type { AccountsInput, AccountsTable, FileMark, SkippedSheet } from "./decide.ts";
+import { accountOf, lineAccount, shownText, type AccountRef } from "./identity.ts";
+import { ACCOUNT_HEADERS, ACCOUNT_STEMS, NOT_ACCOUNT } from "./words.ts";
+
+/** A column with more values than this is not split into accounts (marked ✱ in the PR). */
+export const MAX_ACCOUNTS = 50;
+
+export interface Part {
+  readonly sheet: number;
+  readonly table: number;
+  /** Null: nothing names the account. */
+  readonly ref: AccountRef | null;
+  /** Words of the line that named it, or of the sheet. */
+  readonly name: string | null;
+  /** Operation records in file order. */
+  readonly records: number[];
+  order: RowOrder | null;
+  /** The column names, to tell tables with the same columns. */
+  readonly columns: string;
+  /** Codes and signs of the lines, headers, sheet name and rows. */
+  readonly codes: Set<string>;
+  readonly signs: (readonly string[])[];
+}
+
+/** The lines above a run of operations. */
+interface Head {
+  readonly refs: AccountRef[];
+  readonly said: Mention[];
+}
+
+interface Section {
+  readonly id: number;
+  readonly ref: AccountRef | null;
+  readonly name: string | null;
+  readonly said: readonly Mention[];
+}
+
+interface Row {
+  readonly record: number;
+  readonly section: Section;
+}
+
+const KINDS = ["iban", "number", "card", "masked", "name"];
+const kindOf = (ref: AccountRef): number => KINDS.indexOf(ref.key.slice(0, ref.key.indexOf(":")));
+const strongest = (refs: readonly AccountRef[]): AccountRef | null =>
+  [...refs].sort((a, b) => kindOf(a) - kindOf(b))[0] ?? null;
+
+/** The one account the lines name; two of one kind are not chosen between. */
+function sectionOf(id: number, head: Head, marks: Set<FileMark>): Section {
+  // A card beside an account's own number says nothing more (ENG-05 FR 11).
+  const accounts = head.refs.filter((found) => !found.card);
+  const said = accounts.length > 0 ? accounts : head.refs;
+  const refs = [...new Map(said.map((found) => [found.key, found])).values()];
+  const several = new Set(refs.map(kindOf)).size < refs.length;
+  if (several) marks.add("several-numbers-in-line");
+  const ref = several ? null : strongest(refs);
+  const name = several ? null : (refs.find((found) => found.name)?.name ?? null);
+  return { id, ref, name, said: head.said };
+}
+
+const headerOf = (cell: string): string =>
+  cell
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[\s:.№#]+$/u, "");
+
+/** The line with the column names: the last header line above the rows. */
+const columnLine = (table: AccountsTable): number =>
+  table.headerRecords.reduce((at, index) => (index < table.firstRecord && index > at ? index : at), -1);
+
+/** The account a row's cells of the account columns name; null when they are all empty. */
+function rowRef(
+  cells: readonly string[],
+  columns: readonly number[],
+  known: Map<string, AccountRef | null>,
+): AccountRef | null {
+  const found: AccountRef[] = [];
+  for (const column of columns) {
+    const text = cells[column] ?? "";
+    let ref = known.get(text);
+    if (ref === undefined) known.set(text, (ref = accountOf(text)));
+    if (ref) found.push(ref);
+  }
+  const best = strongest(found);
+  if (!best) return null;
+  // Columns that differ part the rows: the finer split is confirmed by the person.
+  const name = found.find((ref) => ref.name)?.name ?? null;
+  return { ...best, key: found.map((ref) => ref.key).join("|"), name };
+}
+
+interface Columns {
+  readonly use: readonly number[];
+  readonly known: Map<string, AccountRef | null>;
+}
+
+/** Which columns of a table name the account of each row. */
+function accountColumns(
+  input: AccountsInput,
+  headers: readonly string[],
+  rows: readonly Row[],
+  useDoubtful: boolean,
+  marks: Set<FileMark>,
+): Columns {
+  const names = headers.map(headerOf);
+  const own = names.flatMap((name, i) => (ACCOUNT_HEADERS.has(name) ? [i] : []));
+  const doubtful = names.flatMap((name, i) =>
+    !ACCOUNT_HEADERS.has(name) && ACCOUNT_STEMS.test(name) && !NOT_ACCOUNT.test(name) ? [i] : [],
+  );
+  const known = new Map<string, AccountRef | null>();
+  const values = (columns: readonly number[]) => {
+    const keys = new Set<string>();
+    for (const { record } of rows) {
+      const ref = rowRef(input.cells[record]!, columns, known);
+      if (ref) keys.add(ref.key);
+      if (keys.size > MAX_ACCOUNTS) break;
+    }
+    return keys.size;
+  };
+  const found = values(own);
+  if (found > MAX_ACCOUNTS) marks.add("too-many-accounts");
+  if (found > 0) return { use: found > MAX_ACCOUNTS ? [] : own, known };
+  const maybe = values(doubtful);
+  if (maybe < 2) return { use: [], known };
+  marks.add(maybe > MAX_ACCOUNTS ? "too-many-accounts" : "doubtful-account-column");
+  return { use: useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [], known };
+}
+
+/** Column names that carry two account numbers: their amounts may be of two accounts (ENG-05 FR 8). */
+function namesAccounts(headers: readonly string[]): boolean {
+  const numbers = headers.flatMap((header) => {
+    const ref = /\d{6}|[A-Z]{2}\d{2} ?[A-Z0-9]{4}/.test(header) ? accountOf(header) : null;
+    return ref?.strong ? [ref.key] : [];
+  });
+  return new Set(numbers).size > 1;
+}
+
+export const sortedTables = (input: AccountsInput): AccountsTable[] =>
+  [...input.tables].sort((a, b) => a.firstRecord - b.firstRecord);
+
+export interface FileParts {
+  readonly parts: readonly Part[];
+  readonly marks: Set<FileMark>;
+  readonly skipped: SkippedSheet[];
+}
+
+export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts {
+  const marks = new Set<FileMark>();
+  const skipped: SkippedSheet[] = [];
+  const parts: Part[] = [];
+  const tables = sortedTables(input);
+  // Once each: a table of repeated headers lists thousands of them.
+  const columnLines = tables.map(columnLine);
+  let t = 0;
+  let sections = 0;
+  input.sheets.forEach((sheet, s) => {
+    const end = input.sheets[s + 1]?.start ?? input.cells.length;
+    const sheetSaid = mentionOf(sheet.name, "line");
+    const rows = new Map<number, Row[]>();
+    let head: Head = { refs: [], said: [] };
+    let section: Section | null = null;
+    let current = -1;
+    let unread = false;
+    let blank = true;
+    for (let index = sheet.start; index < end; index++) {
+      const record: LedgerRecord = input.ledger.records[index]!;
+      const cells = input.cells[index]!;
+      while (tables[t] && tables[t]!.lastRecord < index) t++;
+      const table = tables[t];
+      if (blank && cells.some((cell) => cell.trim() !== "")) blank = false;
+      if (record.class === "unrecognised") unread = true;
+      if (record.class === "operation") {
+        const k = table && table.firstRecord <= index ? t : -1;
+        if (!section || k !== current || head.refs.length > 0) {
+          section = sectionOf(sections++, head, marks);
+          head = { refs: [], said: [] };
+          current = k;
+        }
+        let list = rows.get(k);
+        if (!list) rows.set(k, (list = []));
+        list.push({ record: index, section });
+        continue;
+      }
+      // Column names are no line about an account, repeated ones included; wrapped text of a row is none either.
+      const names = columnLines[t] ?? -1;
+      if (names >= 0 && (index === names || cells.join("\u0000") === input.cells[names]!.join("\u0000")))
+        continue;
+      if (record.class === "continuation" && (cells[0] ?? "").trim() === "") continue;
+      const found = lineAccount(cells);
+      if (found) head.refs.push(found);
+      head.said.push(mentionOf(cells.join(" ").slice(0, 400), "line"));
+    }
+    // A line after the last row that names another account: the rows above may be that account's.
+    const late = head.refs.filter((found) => !found.card);
+    if (section && late.some((found) => found.key !== section!.ref?.key))
+      marks.add("account-line-after-rows");
+    // Several cards on one sheet may be cards of one account: they are not offered as a split.
+    const all = [...rows.values()].flat();
+    const cards = new Set(all.flatMap(({ section }) => (section.ref?.card ? [section.ref.key] : [])));
+    const plain = cards.size > 1;
+    if (rows.size === 0) {
+      const reason = blank ? "sheet-empty" : unread ? "rows-unread" : "no-operations";
+      skipped.push(Object.freeze({ sheet: s, name: shownText(sheet.name), reason }));
+    }
+    for (const [k, list] of rows) {
+      const table = tables[k];
+      const names = columnLines[k] ?? -1;
+      const headers = names >= 0 ? input.cells[names]! : [];
+      const columns = accountColumns(input, headers, list, useDoubtful, marks);
+      if (namesAccounts(headers)) marks.add("columns-name-accounts");
+      const titles = headers.map((header) => mentionOf(header, "header"));
+      const signature = headers.map(headerOf).join("\u0000");
+      const grouped = new Map<string, Part>();
+      for (const { record, section } of list) {
+        const byColumn = columns.use.length > 0;
+        const hidden = !byColumn && plain && section.ref?.card === true;
+        const ref = byColumn ? rowRef(input.cells[record]!, columns.use, columns.known) : section.ref;
+        const key = hidden ? "cards" : byColumn ? (ref?.key ?? "") : (ref?.key ?? `#${section.id}`);
+        let part = grouped.get(key);
+        if (!part) {
+          part = {
+            sheet: s,
+            table: k,
+            ref: hidden ? null : ref,
+            name: hidden ? null : (ref?.name ?? (byColumn ? null : section.name)),
+            records: [],
+            order: null,
+            columns: signature,
+            codes: new Set(),
+            signs: [],
+          };
+          grouped.set(key, part);
+          parts.push(part);
+          for (const said of [sheetSaid, ...titles, ...section.said]) {
+            for (const code of said.codes) part.codes.add(code);
+            part.signs.push(...said.shared);
+          }
+        }
+        part.records.push(record);
+        const code = input.currencies?.get(record);
+        if (code) part.codes.add(code);
+      }
+      // By the part's own dates: accounts one below another restart them. A part of one day goes by its table.
+      for (const part of grouped.values()) {
+        const dates = part.records.map((index) => input.ledger.records[index]!.date);
+        part.order = rowOrder([[dates]]) ?? table?.order ?? null;
+      }
+    }
+  });
+  return { parts, marks, skipped };
+}
