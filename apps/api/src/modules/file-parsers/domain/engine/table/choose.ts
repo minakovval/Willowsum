@@ -30,7 +30,7 @@ export type ReadingChoice =
     }
   | {
       readonly kind: "open";
-      /** The best-placed reading of each distinct set of operations, in the order given. */
+      /** One reading of each distinct set of operations, in the order given: a proven one, else the best-placed. */
       readonly variants: readonly number[];
       /** The first line where the variants differ, and what each of them reads there. */
       readonly example: { readonly line: number; readonly reads: readonly (ReadingOperation | null)[] };
@@ -97,9 +97,10 @@ export function chooseReading(readings: readonly Reading[]): ReadingChoice {
     counted++;
     const counts = countsOf(operations);
     const known = variants.find((variant) => sameCounts(variant.counts, counts));
-    // A proof of one reading proves the operations, so also those of its equals.
-    if (known) known.proven ||= proven;
-    else variants.push({ index, counts, proven });
+    if (!known) variants.push({ index, counts, proven });
+    // A proof of one reading proves the operations, so also those of its equals; the proven one, which left nothing
+    // unread, then stands for them all.
+    else if (proven && !known.proven) Object.assign(known, { index, proven });
   });
   if (variants.length === 1) {
     const reason =

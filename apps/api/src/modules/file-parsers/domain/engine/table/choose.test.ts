@@ -102,8 +102,13 @@ describe("ENG-02@engine FR 2: which reading of a file, or a question", () => {
   it("ENG-02@engine FR 2: the one proven set of operations is taken, wherever it stands", () => {
     expect(chooseReading([reading(other()), reading(base()), reading(base(), true)])).toEqual({
       kind: "decided",
-      reading: 1,
+      reading: 2,
       reason: "proven",
+    });
+    // Among readings with the same operations the proven one has nothing left unread to ask about.
+    expect(chooseReading([reading(base()), reading(base(), true)])).toMatchObject({
+      reading: 1,
+      reason: "same-operations",
     });
   });
 
@@ -219,10 +224,10 @@ describe("ENG-02@engine edge case 3: no balances, no totals, two delimiters with
   });
 });
 
-describe("ENG-02@engine AC1: the delimiter over the working corpus", () => {
-  // The 155-file comparison set of the criterion is not in the repository. These are the working text files of the
-  // synthetic corpus whose generator profile records the delimiter.
-  it("ENG-02@engine AC1: no file has one plausible reading with another delimiter than the reference", () => {
+describe("ENG-02@engine FR 2: the delimiter over the working corpus", () => {
+  // Not the whole of AC 1: its 155-file comparison set is not in the repository, and the end of its chain needs the
+  // date and number readers. These are the working text files whose generator profile records the delimiter.
+  it("ENG-02@engine FR 2: no file has one plausible reading with another delimiter than the reference", () => {
     const folder = new URL("../../../../../../import-corpus/files/", import.meta.url);
     let checked = 0;
     for (const name of readdirSync(folder)) {
