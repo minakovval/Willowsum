@@ -10,7 +10,10 @@ export const MAX_HEADER_LINES = 3;
 /** How many data records under a title are looked at to tell whether it heads them. */
 const HEADER_LOOKAHEAD = 5;
 
-/** `possible-header`: a title inside a table that may start another one. `other-width-run`: so may these records. */
+/**
+ * `possible-header`: a title inside a table that may start another one, or a header line with a digit, which may be a row
+ * whose amount has an unknown form. `other-width-run`: these records may start another table.
+ */
 export interface TableDoubt {
   readonly kind: "possible-header" | "other-width-run";
   readonly record: number;
@@ -208,6 +211,7 @@ function draftsOf(cells: Cells, info: Info[]): Draft[] {
     table = null;
   };
   let ahead = 0;
+  let data = 0;
   for (let i = 0; i < cells.length;) {
     if (table && info[i]!.numbered && repeatsWords(table, cells[i]!)) info[i] = { ...info[i]!, title: true };
     const record = info[i]!;
@@ -229,8 +233,8 @@ function draftsOf(cells: Cells, info: Info[]): Draft[] {
       }
       while (ahead < dataRecords.length && dataRecords[ahead]! < end) ahead++;
       // Records that are neither data nor titles may be rows whose date or amount only the caller can read: they do not
-      // part a header from its data, and stay in its table. The walk ends at a title, so no record is walked twice.
-      let data = end;
+      // part a header from its data, and stay in its table. The walk goes on from where the last one ended.
+      data = Math.max(data, end);
       while (data < cells.length && !info[data]!.data && !info[data]!.title) data++;
       if (info[data]?.data && fresh.length > 0) {
         const header = headerAbove(fresh, info, dataRecords.slice(ahead, ahead + HEADER_LOOKAHEAD));
@@ -309,6 +313,12 @@ function finish(table: Draft, cells: Cells, info: readonly Info[], from: number,
   }));
   const headers = new Set(table.headers);
   const doubts = [...table.doubts];
+  const doubted = new Set(doubts.map(({ record }) => record));
+  for (const record of table.headers) {
+    if (!doubted.has(record) && cells[record]!.some((cell) => /\d/.test(cell))) {
+      doubts.push({ kind: "possible-header", record });
+    }
+  }
   let otherWidth: number | null = null;
   let reported: number | null = null;
   for (let i = first; i <= last; i++) {
