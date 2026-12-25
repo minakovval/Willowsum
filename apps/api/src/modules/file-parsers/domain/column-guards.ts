@@ -113,10 +113,50 @@ function chains(sums: Sums, own: number): boolean {
   return holding > 0 && holding * 2 >= links;
 }
 
-/** Whether the column (by index) is the running total of the other columns' sums. */
-export function runningTotal(columns: readonly Column[], own: number, read: Read): boolean {
-  return chains(sumsOf(columns, read), own);
+/**
+ * Whether a column (by index) is the running total of the other columns' sums. The sums are read once for the table: a
+ * file of many signed columns costs its cells, not the square of its columns. One that repeats the sums of the `sides`
+ * on most of its rows («10,00;-10,00») is the row's own sum: a running total repeats the first one only.
+ */
+export function runningTotals(
+  columns: readonly Column[],
+  sides: ReadonlySet<number>,
+  read: Read,
+): (own: number) => boolean {
+  let table: { sums: Sums; sided: readonly ReadonlySet<string>[] } | null = null;
+  const size = (value: Decimal): string => value.abs().toString();
+  const readTable = () => {
+    const sums = sumsOf(columns, read);
+    const sided = sums.rows.map(
+      (_, row) =>
+        new Set(
+          [...sides].flatMap((i) => {
+            const value = sums.values[i]![row];
+            return value ? [size(value)] : [];
+          }),
+        ),
+    );
+    return { sums, sided };
+  };
+  return (own) => {
+    const { sums, sided } = (table ??= readTable());
+    const held = sums.values[own]!.flatMap((value, row) => (value ? [sided[row]!.has(size(value))] : []));
+    return held.filter(Boolean).length * 2 <= held.length && chains(sums, own);
+  };
 }
+
+const CARD_OR_ACCOUNT = /(?:^| )(?:debit|credit) (?:card|account|acct|acc)(?: |$)/;
+const FEE_OR_BALANCE = /^(?:debit|credit|withdrawal|deposit) (?:fees?|charges|commission|balance)$/;
+const LIMIT_NAMES: ReadonlySet<string> = new Set(
+  "available limit доступно ліміт".split(" ").map((w) => normalizeHeaderCell(w)),
+);
+
+/** «Credit card» with «1234», «Available credit», «Credit balance», «Withdrawal fee»: named by a side's word, yet no sums of that side. */
+export const noSideSums = (column: Column): boolean => {
+  const words = headerTokens(column.header);
+  if (words.some((w) => LIMIT_NAMES.has(w)) || FEE_OR_BALANCE.test(words.join(" "))) return true;
+  return CARD_OR_ACCOUNT.test(words.join(" ")) && filledCells(column).every((c) => /^\d{4,}$/.test(c));
+};
 
 const NUMBER_NAMES: ReadonlySet<string> = new Set(["no", "number", "num", "nr", "номер", "numero"]);
 

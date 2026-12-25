@@ -72,6 +72,29 @@ describe("IMP-02@PoC FR 9: a column whose name names no sum does not stand in fo
     expect(amounts(p)).toEqual(["-10.00", "-20.00", "60.00"]);
   });
 
+  it.each([
+    ["Debit", "26001234567890", "26001234567891", "26001234567892"],
+    ["Debit account", "26001234567890", "26001234567890", "26001234567890"],
+    ["Credit card", "1234", "1234", "5678"],
+    ["Debit card", "1234", "1234", "1234"],
+    ["Available credit", "990,00", "960,00", "944,50"],
+    ["Credit balance", "990,00", "960,00", "944,50"],
+    ["Withdrawal fee", "1,00", "2,00", "1,00"],
+    ["Credit limit", "1000,00", "1000,00", "1000,00"],
+  ])("IMP-02@PoC FR 9: «%s» that holds no sums of a side leaves «Value» the sum", (header, a, b, c) => {
+    const [x, y, z] = ["10,00", "30,00", "15,50"];
+    const sums = ["10.00", "30.00", "15.50"];
+    expect(amounts(parse(`${header};Value`, [`${a};${x}`, `${b};${y}`, `${c};${z}`]))).toEqual(sums);
+    expect(amounts(parse(`Value;${header}`, [`${x};${a}`, `${y};${b}`, `${z};${c}`]))).toEqual(sums);
+  });
+
+  it("IMP-02@PoC FR 9: the side's own sums with their minus signs are no running total", () => {
+    const rows = ["10,00;-10,00", "20,00;-20,00", "5,00;-5,00"];
+    expect(amounts(parse("Debit;Value", rows))).toEqual(["-10.00", "-20.00", "-5.00"]);
+    const back = rows.map((r) => r.split(";").reverse().join(";"));
+    expect(amounts(parse("Value;Debit", back))).toEqual(["-10.00", "-20.00", "-5.00"]);
+  });
+
   it("IMP-02@PoC FR 9: a running total printed with minus signs is no sum", () => {
     unread(parse("Debit;Total", ["10,00;-10,00", "20,00;-30,00", "5,00;-35,00"]));
   });
