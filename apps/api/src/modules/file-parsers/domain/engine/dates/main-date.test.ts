@@ -1,4 +1,4 @@
-// ENG-04@engine FR 4, AC 5, AC 6, EC 8: the date of every record comes from the main column the person chose.
+// ENG-04@engine FR 4, AC 5, AC 6, edge case 8: the date of every record comes from the main column the person chose.
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
@@ -147,7 +147,7 @@ describe("the main date of a record", () => {
     expect(mainDates(answerDateOrder(decision, "dmy"))?.dates).toEqual(["2026-04-03", "2026-04-13"]);
   });
 
-  it("ENG-04@engine EC 8: a proven order still leaves the main date to the person", () => {
+  it("ENG-04@engine, edge case 8: a proven order still leaves the main date to the person", () => {
     const decision = decide([
       ["03/04/2026", "05/04/2026"],
       ["2026-04-04", "2026-04-06"],
