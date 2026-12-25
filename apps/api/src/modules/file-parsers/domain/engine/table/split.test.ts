@@ -123,6 +123,24 @@ describe("ENG-02@engine FR 1: the ways to split a file", () => {
     ...Array.from({ length: 20 }, (_, i) => aligned(DAY(i), PAYEES[i % 5]!, `-${i + 1},50`)),
   ];
 
+  it("ENG-02@engine FR 1: a line pushed right by a long text is marked, a longer figure is not", () => {
+    const lines = (push: string, last: string, left: boolean): string =>
+      Array.from({ length: 24 }, (_, i) => {
+        const debit = i % 2 === 0 ? "-1,50" : "";
+        const credit = i % 2 === 0 ? "" : "20,00";
+        if (i === 10 && !left)
+          return `${DAY(i)}  Shop${push}  ${"-1,50".padStart(8)}  ${"".padStart(8)}  ${last.padStart(8)}`;
+        return `${DAY(i)}  Shop  ${debit.padStart(8)}  ${credit.padStart(8)}  ${left ? (i === 10 ? last : "90,00") : "90,00".padStart(8)}`;
+      }).join("\n");
+    const read = (text: string) => split(text).candidates.find((c) => c.delimiter === null)!.records;
+    const pushed = read(lines(" of long name", "90,00", false));
+    expect(pushed[10]!.marks).toEqual(["off-grid"]);
+    expect(pushed.filter((r) => r.marks.length > 0)).toHaveLength(1);
+    const longer = read(lines("", "190 000,00", true));
+    expect(longer[10]).toMatchObject({ marks: [] });
+    expect(longer[10]!.cells.at(-1)).toBe("190 000,00");
+  });
+
   it("ENG-02@engine AC 6: text columns aligned by spaces and a colon file give the same operations", () => {
     const columns = best(COLUMNS.join("\n"));
     expect(columns.delimiter).toBeNull();
