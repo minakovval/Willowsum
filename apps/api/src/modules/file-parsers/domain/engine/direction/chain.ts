@@ -69,12 +69,18 @@ function isCounter(balances: readonly (Decimal | null)[]): boolean {
   return printed.every((value, i) => i === 0 || value.minus(printed[i - 1]!).equals(step));
 }
 
-/** Monotonic, and each value is the previous one plus the value of another column. */
-function isRunningTotal(amounts: readonly (Decimal | null)[], other: readonly (Decimal | null)[]): boolean {
+/** Monotonic, and each value is the one before it, down the file or up it, plus the value of another column. */
+function isRunningTotal(
+  amounts: readonly (Decimal | null)[],
+  other: readonly (Decimal | null)[],
+  step: 1 | -1,
+): boolean {
   let up = true;
   let down = true;
-  for (let i = 1; i < amounts.length; i++) {
-    const [before, value, added] = [amounts[i - 1], amounts[i], other[i]];
+  const first = step === 1 ? 0 : amounts.length - 1;
+  for (let n = 1; n < amounts.length; n++) {
+    const i = first + n * step;
+    const [before, value, added] = [amounts[i - step], amounts[i], other[i]];
     if (!before || !value || !added || !before.plus(added).equals(value)) return false;
     up &&= value.gte(before);
     down &&= value.lte(before);
@@ -92,7 +98,9 @@ export function chainDoubts(evidence: ChainEvidence): readonly ChainDoubt[] {
   if (isCounter(evidence.balances)) doubts.push("balance-is-counter");
   // As printed and without the sign: a total of expenses may be printed with minuses over a column without them.
   const columns = [evidence.amounts, evidence.amounts.map((amount) => amount?.abs() ?? null)];
-  if (evidence.others.some((other) => columns.some((column) => isRunningTotal(column, other)))) {
+  const isTotalOf = (other: readonly (Decimal | null)[]) =>
+    columns.some((column) => isRunningTotal(column, other, 1) || isRunningTotal(column, other, -1));
+  if (evidence.others.some(isTotalOf)) {
     doubts.push("amount-is-running-total");
   }
   if (evidence.headerContradicts) doubts.push("header-contradicts");

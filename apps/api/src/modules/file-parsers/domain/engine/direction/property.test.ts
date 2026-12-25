@@ -33,6 +33,7 @@ const FORMS = [
   "one-mark",
   "words",
   "types",
+  "mixed-types",
   "unsigned",
 ] as const;
 
@@ -77,6 +78,7 @@ function table(seed: number) {
       case "words":
         return { cells: [cell(size, null)], type: out ? "Soll" : "Haben" };
       case "types":
+      case "mixed-types":
         return { cells: [cell(size, null)], type: `T${type}` };
       case "unsigned":
         return { cells: [cell(size, null)], type: null };

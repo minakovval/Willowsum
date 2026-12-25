@@ -27,10 +27,12 @@ export function sideOfHeader(header: string): Side | null {
   const words = plain(header)
     .split(/[^\p{L}]+/u)
     .filter(Boolean);
+  const whole = words.join(" ");
+  const padded = ` ${whole} `;
   const found = new Set<WordSide>();
   for (const [word, side] of WORDS) {
     // A short word («in», «s») says a side only as the whole header.
-    const named = word.length > 3 ? ` ${words.join(" ")} `.includes(` ${word} `) : words.join(" ") === word;
+    const named = word.length > 3 ? padded.includes(` ${word} `) : whole === word;
     if (named) found.add(side);
   }
   const [side] = found;

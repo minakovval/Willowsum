@@ -13,7 +13,7 @@ import { sideOfHeader, sideOfWord, type Side, type WordSide } from "./words.ts";
 
 /** A column with more distinct values than this is not read as operation types: the table is read by its signs. */
 export const MAX_TYPE_VALUES = 50;
-/** Opening and closing balances are tried against every choice of the types: 4096 choices at most. */
+/** Opening and closing balances are tried against every choice of the types and of the rows: 4096 each at most. */
 export const MAX_TYPES_BY_ENDS = 12;
 
 /** What the printed balance counts: money held, or a debt, which grows with an expense. */
@@ -219,6 +219,29 @@ function singleDrafts(input: DirectionInput, words: readonly Draft["word"][]): D
   });
 }
 
+/**
+ * What the type column says of a row, whatever the direction is read from (FR 6): a row the bank calls neutral, or whose
+ * word is against its sign, its mark or its named column, is asked about.
+ */
+function checkTypeWords(input: DirectionInput, drafts: readonly Draft[]): void {
+  const named = input.headers.length === 2 && input.headers.some((header) => sideOfHeader(header) !== null);
+  drafts.forEach((draft, i) => {
+    const text = input.rows[i]!.type;
+    const word = text === null ? null : sideOfWord(text);
+    if (word === null || draft.magnitude === null) return;
+    const cell = input.rows[i]!.cells[0];
+    const against =
+      input.headers.length === 2
+        ? named && draft.side !== null && !draft.magnitude.isZero() && word !== draft.side
+        : ((draft.word === "in" || draft.word === "out") && word !== draft.word) ||
+          (word === "in" && !!cell?.value.isNegative()) ||
+          (word === "out" && draft.sign === "plus-sign");
+    if (word !== "neutral" && !against) return;
+    draft.side = null;
+    if (!draft.marks.includes("check-side")) draft.marks.push("check-side");
+  });
+}
+
 interface Placed {
   /** The rows oldest first, as this placement takes them. */
   readonly sequence: readonly number[];
@@ -285,7 +308,8 @@ function walk(
     if (previous !== null) {
       const free = since.filter((i) => signed[i] === null);
       if (free.length === 0) {
-        links++;
+        // A link of zeros only holds under every direction: it tests none.
+        if (since.some((i) => !drafts[i]!.magnitude!.isZero())) links++;
         for (const i of since) linkedAmounts.push(drafts[i]!.magnitude!);
       } else if (since.length === 1 && drafts[row]!.magnitude) {
         const change = balance.minus(previous);
@@ -390,7 +414,8 @@ function tableRule(
       for (const choice of choices) {
         const flip = debt * placed.turn * (choice === "as-marked" ? 1 : -1);
         const signed = drafts.map(({ side, magnitude }) =>
-          side === null || magnitude === null
+          // A zero needs no side: its link is checked like any other.
+          magnitude === null || (side === null && !magnitude.isZero())
             ? null
             : (side === "in") === flip > 0
               ? magnitude
@@ -442,6 +467,8 @@ interface GroupVerdict {
   /** The side the balances suggest, proven or not. */
   readonly likely: ReadonlyMap<string, Side>;
   readonly unlinked: readonly number[];
+  /** Whether the printed balances leave this side possible: a broken chain leaves none. */
+  readonly allows: (group: string, side: Side) => boolean;
 }
 
 /**
@@ -455,12 +482,15 @@ function groupsByChain(
 ): GroupVerdict {
   const debt = input.balanceMeans === "debt" ? -1 : 1;
   const holding: { sides: Map<string, Side>; strong: boolean; unlinked: readonly number[] }[] = [];
+  // Rows whose link holds only as a sum: another choice of their sides might add up to the same.
+  const summed = new Set<number>();
   let unknown = false;
   const likely = new Map<string, Side>();
   for (const placed of hasChain(input) ? placements(input) : []) {
     const sides = new Map<string, Side>();
     let previous: Decimal | null = null;
     let since = 0;
+    let broken = false;
     for (const row of placed.sequence) {
       const { balance } = input.rows[row]!;
       since++;
@@ -469,12 +499,15 @@ function groupsByChain(
       if (previous !== null && since === 1 && magnitude && !magnitude.isZero()) {
         const change = balance.minus(previous);
         const side: Side = change.isPositive() === debt * placed.turn > 0 ? "in" : "out";
-        // A wrong difference or two sides for one group break the walk below.
-        sides.set(groups[row]!, side);
+        const group = groups[row]!;
+        // A wrong difference or two sides for one group: no direction makes this placement hold.
+        broken ||= !change.abs().equals(magnitude) || (sides.get(group) ?? side) !== side;
+        sides.set(group, side);
       }
       previous = balance;
       since = 0;
     }
+    if (broken) continue;
     const signed = drafts.map(({ magnitude }, row) => {
       const side = sides.get(groups[row]!);
       if (!magnitude) return null;
@@ -482,19 +515,31 @@ function groupsByChain(
     });
     // A link of several rows is checked only when every one of them has its side.
     let pending: number[] = [];
-    let printed = false;
+    let printed: Decimal | null = null;
     let open = false;
+    const mixed: number[] = [];
     for (const row of placed.sequence) {
       pending.push(row);
-      if (input.rows[row]!.balance === null) continue;
-      open ||= printed && pending.length > 1 && pending.some((i) => !sides.has(groups[i]!));
-      printed = true;
+      const { balance } = input.rows[row]!;
+      if (balance === null) continue;
+      // Only rows that all run one way leave a sum of several rows a single reading.
+      if (printed !== null && pending.length > 1) {
+        const live = pending.filter((i) => drafts[i]!.magnitude && !drafts[i]!.magnitude!.isZero());
+        const total = live.reduce((sum, i) => sum.plus(drafts[i]!.magnitude!), ZERO);
+        if (live.length > 1 && !balance.minus(printed).abs().equals(total)) mixed.push(...live);
+      }
+      open ||=
+        printed !== null &&
+        pending.length > 1 &&
+        pending.some((i) => !sides.has(groups[i]!) && !drafts[i]!.magnitude?.isZero());
+      printed = balance;
       pending = [];
     }
     const walked = walk(input, placed, signed, drafts);
     if (open || walked.state === "unknown") unknown = true;
     else if (walked.state === "holds") {
       holding.push({ sides, strong: isEvidential(input, drafts, walked), unlinked: walked.unlinked });
+      for (const row of mixed) summed.add(row);
     }
   }
   const proven = new Map<string, Side>();
@@ -503,7 +548,12 @@ function groupsByChain(
     const same = holding.every((placed) => placed.strong && placed.sides.get(group) === side);
     if (same && !unknown && input.balanceMeans) proven.set(group, side);
   }
-  return { proven, likely, unlinked: holding[0]?.unlinked ?? [...input.rows.keys()] };
+  const allows = (group: string, side: Side) =>
+    !hasChain(input) || unknown || holding.some(({ sides }) => (sides.get(group) ?? side) === side);
+  const unlinked = holding[0]
+    ? [...new Set([...holding[0].unlinked, ...summed])].sort((a, b) => a - b)
+    : [...input.rows.keys()];
+  return { proven, likely, unlinked, allows };
 }
 
 /** Opening and closing balances over the types: a type is proven when every choice that adds up gives it one side. */
@@ -512,7 +562,12 @@ function typesByEnds(
   drafts: readonly Draft[],
   values: readonly string[],
   groups: readonly string[],
-): { readonly fits: number; readonly proven: ReadonlyMap<string, Side> } | null {
+): {
+  readonly fits: number;
+  /** The side every choice over whole types gives: it only orders the variants and vetoes the chain. */
+  readonly suggested: ReadonlyMap<string, Side>;
+  readonly proven: ReadonlyMap<string, Side>;
+} | null {
   const change = movement(input, drafts);
   if (!change || values.length > MAX_TYPES_BY_ENDS) return null;
   const sums = new Map(values.map((value) => [value, ZERO]));
@@ -541,7 +596,28 @@ function typesByEnds(
     if (inEvery & (1 << k)) proven.set(value, "in");
     else if (!(inAny & (1 << k))) proven.set(value, "out");
   });
-  return { fits, proven };
+  // A type may hold rows of both sides, so it is proven only when every choice of the rows that adds up agrees.
+  const live = [...drafts.keys()].filter((row) => !drafts[row]!.magnitude!.isZero());
+  if (live.length > MAX_TYPES_BY_ENDS) {
+    // Too many rows to try each: only a movement that equals the total of all of them leaves one choice.
+    const total = totals.reduce((a, b) => a.plus(b), ZERO);
+    return { fits, suggested: proven, proven: change.abs().equals(total) ? proven : new Map() };
+  }
+  const seen = new Map<string, Set<Side>>();
+  for (let choice = 0; choice < 1 << live.length; choice++) {
+    let sum = ZERO;
+    live.forEach((row, k) => {
+      const size = drafts[row]!.magnitude!;
+      sum = choice & (1 << k) ? sum.plus(size) : sum.minus(size);
+    });
+    if (!sum.equals(change)) continue;
+    live.forEach((row, k) => {
+      const sides = seen.get(groups[row]!) ?? new Set<Side>();
+      seen.set(groups[row]!, sides.add(choice & (1 << k) ? "in" : "out"));
+    });
+  }
+  const sure = new Map([...proven].filter(([value]) => seen.get(value)?.size === 1));
+  return { fits, suggested: proven, proven: sure };
 }
 
 /** The open field of a row that no rule of the table or of a type answers for. */
@@ -596,6 +672,10 @@ function assertRows(input: DirectionInput): void {
   if (width !== 1 && width !== 2) throw new DirectionError("DIRECTION_INPUT_INVALID");
   const wrong = input.rows.findIndex((row) => row.cells.length !== width);
   if (wrong >= 0) throw new DirectionError("DIRECTION_INPUT_INVALID", wrong);
+  // A short column would silently switch off the running total threshold or the proof of the order.
+  const columns = [...input.others, ...input.dateColumns.flat()];
+  if (columns.some((column) => column.length !== input.rows.length))
+    throw new DirectionError("DIRECTION_INPUT_INVALID");
 }
 
 export function decideDirection(input: DirectionInput): Direction {
@@ -612,7 +692,6 @@ export function decideDirection(input: DirectionInput): Direction {
   const amounts = input.rows.flatMap((row) => row.cells[0] ?? []).filter((cell) => !cell.value.isZero());
   // Amounts that all have one sign: the sign tells no two rows apart.
   const alike = !pair && new Set(amounts.map((cell) => cell.value.isNegative())).size === 1;
-  const oneSign = alike && values.size === 0;
   const byType =
     !pair &&
     !marked &&
@@ -621,8 +700,9 @@ export function decideDirection(input: DirectionInput): Direction {
     values.size <= MAX_TYPE_VALUES &&
     !amounts.some((cell) => cell.value.isNegative());
   const drafts = pair ? columnDrafts(input) : singleDrafts(input, words);
+  checkTypeWords(input, drafts);
   const balances = input.rows.some((row) => row.balance !== null);
-  const base = { marks: [], types: [], oneSign: oneSign && !balances && !marked };
+  const base = { marks: [], types: [], oneSign: alike && !byType && !balances && !marked };
 
   if (!byType) {
     const kind: DirectionKind = pair ? "columns" : marked ? "mark" : "sign";
@@ -631,7 +711,9 @@ export function decideDirection(input: DirectionInput): Direction {
     if (!(kind === "sign" && alike && hasChain(input) && !table.holds)) {
       // Amounts of one sign say nothing about a row the balances have not checked: the chain proves only the others.
       const bare = new Set(
-        alike && table.rule.because === "balance-chain" && !table.byEnds ? table.unlinked : [],
+        kind === "sign" && alike && table.rule.because === "balance-chain" && !table.byEnds
+          ? table.unlinked
+          : [],
       );
       const rows = drafts.map((draft, row) => {
         if (bare.has(row) && draft.side)
@@ -661,7 +743,8 @@ export function decideDirection(input: DirectionInput): Direction {
 
   const names = [...values.keys()];
   // A row without a type is a group of its own, which no field answers for.
-  const groups = input.rows.map((row, i) => row.type?.trim() || `\u0000${i}`);
+  // The leading space keeps it apart from every value of the file: those are trimmed.
+  const groups = input.rows.map((row, i) => row.type?.trim() || ` ${i}`);
   const chain = groupsByChain(input, drafts, groups);
   const ends = typesByEnds(input, drafts, names, groups);
   const rules = new Map(
@@ -669,9 +752,11 @@ export function decideDirection(input: DirectionInput): Direction {
       const byChain = chain.proven.get(name);
       const byEnds = ends?.proven.get(name);
       const side = byChain ?? byEnds;
-      const likely = side ?? chain.likely.get(name) ?? "out";
+      const suggested = ends?.suggested.get(name);
+      const likely = side ?? chain.likely.get(name) ?? suggested ?? "out";
       // Balances that nothing adds up to, or that give the other side, stop the chain's proof.
-      const agreed = side !== undefined && ends?.fits !== 0 && (byEnds ?? side) === side;
+      const agreed =
+        side !== undefined && ends?.fits !== 0 && (suggested ?? side) === side && chain.allows(name, side);
       const proven = agreed
         ? {
             value: side,
@@ -681,15 +766,24 @@ export function decideDirection(input: DirectionInput): Direction {
       return [name, ruleOf<Side>([likely, other(likely)], proven)];
     }),
   );
+  const unchecked = new Set(chain.unlinked);
   const rows = drafts.map((draft, row) => {
     const rule = rules.get(groups[row]!);
     if (isUnsided(draft)) return rowOf("type", draft, OPEN_ROW.out);
+    // The chain says nothing about a row none of its links has checked: only the ends can prove its type there.
+    if (
+      rule?.because === "balance-chain" &&
+      unchecked.has(row) &&
+      ends?.proven.get(groups[row]!) !== rule.value
+    )
+      return rowOf("type", draft, OPEN_ROW[rule.value as Side]);
     if (rule) return rowOf("type", draft, rule);
     return rowOf("type", { ...draft, marks: ["direction-not-stated"] }, OPEN_ROW.out);
   });
-  const types = names.map((value) =>
-    Object.freeze({ value, example: values.get(value)!, rule: rules.get(value)! }),
-  );
+  // Rows the bank calls neutral are asked one by one: a field of their type would answer for none.
+  const types = names
+    .filter((value) => sideOfWord(value) !== "neutral")
+    .map((value) => Object.freeze({ value, example: values.get(value)!, rule: rules.get(value)! }));
   return finish({ ...base, kind: "type", rule: null, types, rows, unlinked: chain.unlinked });
 }
 

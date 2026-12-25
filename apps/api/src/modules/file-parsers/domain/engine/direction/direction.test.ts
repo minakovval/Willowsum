@@ -66,6 +66,13 @@ const PLAIN = ["10", "20", "30", "40", "50", "60", "70", "80"];
 const SIGNED = CHANGES;
 
 describe("direction words", () => {
+  it("ENG-03@engine FR 5: the input needs columns as long as the rows", () => {
+    const rows = [row("1,00"), row("2,00")];
+    for (const more of [{ others: [[dec("1")]] }, { dateColumns: [[[day(0)]]] }]) {
+      expect(() => decideDirection(input(rows, more))).toThrow(DirectionError);
+    }
+  });
+
   it("ENG-03@engine FR 3: a mark is a whole word of an exact list", () => {
     for (const [text, side] of [
       ["DR", "out"],
@@ -549,7 +556,8 @@ describe("a column of types", () => {
       ["Sale", "in", "proof"],
       ["Return", "out", "proof"],
     ]);
-    expect(amountsOf(found)).toEqual(changes);
+    // No link checks the first row, so its type does not prove it.
+    expect(amountsOf(found)).toEqual([null, ...changes.slice(1)]);
     expect(() => answerDirection(found, { field: "type", type: "Fee", value: "in" })).toThrow(DirectionError);
     expect(answerDirection(found, { field: "type", type: "Fee", value: "out" })).toEqual(found);
     const debt = decideDirection(input(made, { balanceMeans: "debt" }));
@@ -587,6 +595,70 @@ describe("a column of types", () => {
     expect(gap.types.every((t) => t.rule.basis === "open")).toBe(true);
   });
 
+  it("ENG-03@engine FR 5: the ends prove no type that may hold both sides", () => {
+    // +100 − 50 − 100 adds up to −50 too, though −100 − 50 + 100 is the only reading by whole types.
+    const made = [
+      row("100,00", null, "Transfer"),
+      row("50,00", null, "Transfer"),
+      row("100,00", null, "Fee"),
+    ];
+    const found = decideDirection(input(made, { opening: dec("0"), closing: dec("-50") }));
+    expect(found.types.map((t) => t.rule.basis)).toEqual(["open", "open"]);
+    expect(found.types.map((t) => t.rule.value)).toEqual([null, null]);
+    expect(amountsOf(found)).toEqual([null, null, null]);
+  });
+
+  it("ENG-03@engine FR 5: above twelve rows the ends prove types only when all rows run one way", () => {
+    const made = Array.from({ length: MAX_TYPES_BY_ENDS + 1 }, () => row("1,00", null, "A"));
+    const basis = (closing: string) =>
+      decideDirection(input(made, { opening: dec("0"), closing: dec(closing) })).types[0]!.rule.basis;
+    expect(basis("-13")).toBe("proof");
+    expect(basis("13")).toBe("proof");
+    expect(basis("11")).toBe("open");
+  });
+
+  it("ENG-03@engine FR 5: a row no link has checked gets no direction from its type", () => {
+    const changes = ["-10", "20", "-30", "40", "50", "-60", "70", "80"];
+    const made = chained(PLAIN.map(comma), changes).map((r, i) => ({
+      ...r,
+      type: i === 2 || i === 5 ? "Fee" : "Transfer",
+    }));
+    const found = decideDirection(input(made));
+    expect(found.rows[0]).toMatchObject({ amount: null, marks: ["direction-open"] });
+    expect(found.rows[0]!.rule.basis).toBe("open");
+    expect(amountsOf(found).slice(1)).toEqual(changes.slice(1));
+    expect(amountsOf(answerDirection(found, { field: "row", row: 0, value: "out" }))[0]).toBe("-10");
+  });
+
+  it("ENG-03@engine FR 5: a sum of several rows does not check the side of each", () => {
+    // Rows 1 and 2 share a link that moves by 0: +3 −3 and −3 +3 add up alike, and both types are proven elsewhere.
+    const names = ["Fee", "Sale", "Fee", "Sale", "Fee", "Sale", "Fee", "Sale", "Fee"];
+    const changes = ["-1", "3", "-3", "20", "-4", "50", "-6", "70", "-8"];
+    const made = chained(
+      changes.map((c) => comma(c.replace("-", ""))),
+      changes,
+    ).map((r, i) => ({ ...r, type: names[i]! }));
+    made[1] = { ...made[1]!, balance: null as never };
+    const found = decideDirection(input(made));
+    expect(found.types.map((t) => t.rule.basis)).toEqual(["proof", "proof"]);
+    expect(amountsOf(found).slice(1, 4)).toEqual([null, null, "20"]);
+    expect(found.unlinked).toEqual([0, 1, 2]);
+  });
+
+  it.each([
+    [
+      "a column of too many values",
+      Array.from({ length: MAX_TYPE_VALUES + 1 }, (_, i) => `Shop ${i}`),
+      "1,00",
+    ],
+    ["a type column beside minuses", ["Sale", "Return"], "-1,00"],
+  ])("ENG-03@engine FR 5, edge case 12: one sign is marked beside %s", (_, types, amount) => {
+    const found = decideDirection(input(types.map((type) => row(amount, null, type))));
+    const done = answerDirection(found, { field: "table", value: "as-marked" });
+    expect(done.marks).toEqual(["one-direction"]);
+    expect(done.review).toBe(true);
+  });
+
   it("ENG-03@engine FR 5: the bounds of the types", () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => row("1,00", null, `T${i}`));
     expect(decideDirection(input(many(MAX_TYPE_VALUES))).kind).toBe("type");
@@ -607,6 +679,19 @@ describe("a column of types", () => {
 });
 
 describe("doubts that stop a proof", () => {
+  it("ENG-06@engine FR 4: links of zero amounts do not count towards the six", () => {
+    const changes = ["-10", "20", "-30", "0", "0", "0", "-5"];
+    const found = decideDirection(input(chained(changes.map(comma), changes)));
+    expect(found.rule?.basis).toBe("open");
+  });
+
+  it("ENG-03@engine FR 3, FR 5: a proven table of marks asks nothing about its first row", () => {
+    const marked = CHANGES.map((c) => `${comma(c.replace("-", ""))} ${c.startsWith("-") ? "DR" : "CR"}`);
+    const found = decideDirection(input(chained(marked, CHANGES)));
+    expect(found.rule?.basis).toBe("proof");
+    expect(amountsOf(found)).toEqual(CHANGES);
+  });
+
   const signed = SIGNED.map(comma);
   const good = () => chained(signed, CHANGES);
   const basis = (rows: readonly DirectionRow[], more: Partial<DirectionInput> = {}) =>
