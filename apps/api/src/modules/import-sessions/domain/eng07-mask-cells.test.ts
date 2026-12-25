@@ -23,8 +23,45 @@ describe("ENG-07@engine FR 6: the source cells show numbers by their last 4 only
     expect(maskCells(row)).toEqual(row);
   });
 
-  it("ENG-07@engine FR 6: a short account number in the account's column shows its last 4", () => {
-    expect(maskCells(["1234567", "7654321"], 1)).toEqual(["1234567", "…4321"]);
-    expect(maskCells(["Картка 2"], 0)).toEqual(["Картка 2"]);
+  it("ENG-07@engine FR 6: a short account number shows its last 4 in a column of accounts, by role or by header, or without a header", () => {
+    const col = (column: number, role: string, header: string | null) => ({
+      column,
+      role,
+      header,
+      named: true,
+    });
+    expect(maskCells(["1234567", "7654321"], [col(1, "reference", "Код"), col(2, "account", null)])).toEqual([
+      "1234567",
+      "…4321",
+    ]);
+    expect(
+      maskCells(
+        ["12345678", "26 009 876 543"],
+        [col(1, "ignore", "Account Number"), col(2, "ignore", "Рахунок контрагента")],
+      ),
+    ).toEqual(["…5678", "…6543"]);
+    expect(maskCells(["26001234567"], [col(1, "ignore", null)])).toEqual(["…4567"]);
+    expect(maskCells(["Картка 2"], [col(1, "account", null)])).toEqual(["Картка 2"]);
+  });
+
+  it("ENG-07@engine AC7: the MCC, a whole amount and a balance side by side stay as written", () => {
+    const columns = ["mcc", "amount", "balance"].map((role, i) => ({
+      column: i + 1,
+      role,
+      header: role,
+      named: true,
+    }));
+    expect(maskCells(["5411", "1200", "8800"], columns)).toEqual(["5411", "1200", "8800"]);
+    const guessed = columns.map((c) => ({ ...c, named: false }));
+    expect(maskCells(["4111", "2222", "3333"], guessed)).toEqual(["…", "…", "3333"]);
+  });
+
+  it("ENG-07@engine FR 6: split numbers — 8 and 8, 4-6-5, an empty cell between groups, full-width digits, in a description", () => {
+    expect(maskCells(["41112222", "33334444"])).toEqual(["…", "…4444"]);
+    expect(maskCells(["3782", "822463", "10005"])).toEqual(["…", "…", "…0005"]);
+    expect(maskCells(["4111", "", "2222", "3333", "", "4444"])).toEqual(["…", "", "…", "…", "", "4444"]);
+    expect(maskCells(["４１１１", "２２２２", "３３３３", "４４４４"])).toEqual(["…", "…", "…", "４４４４"]);
+    expect(maskCells(["Рахунок 26001234567, оплата"])).toEqual(["Рахунок …4567, оплата"]);
+    expect(maskCells(["20260315", "20260316"])).toEqual(["20260315", "20260316"]);
   });
 });

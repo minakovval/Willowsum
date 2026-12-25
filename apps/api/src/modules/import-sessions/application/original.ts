@@ -2,7 +2,7 @@ import type { OriginalPage, ReadOptions, TableWindow, TableWindowRequest } from 
 import { maskNumbers } from "../domain/index.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
-import { parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
+import { chosenBy, parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
 
 /**
  * The original of a parsed file for the wizard's pane (IMP-08@PoC FR 4, AC2, AC15): a page of its lines as text cells,
@@ -42,6 +42,9 @@ export async function originalTarget(
   readonly recipeId: string | null;
   readonly reading: ReadOptions;
   readonly analysis: SealedParse["analysis"];
+  readonly events: SealedParse["events"];
+  /** `reading` is what the parse applied; false — an older parse that kept none, so the row is not proven. */
+  readonly exact: boolean;
 }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -50,22 +53,27 @@ export async function originalTarget(
   if (!file?.fileId || !parse) throw new BatchNotFoundError();
   if (parse.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
-  const { reading, analysis } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  const { reading, analysis, events, readOptions } = sealed;
+  const found = { analysis, events, fileId: file.fileId };
+  // The options the parse applied, never the template's version of today.
+  if (readOptions) return { ...found, exact: true, recipeId: null, reading: readOptions };
   return {
-    analysis,
-    fileId: file.fileId,
+    ...found,
+    exact: false,
     recipeId: parse.usedRecipeId,
-    reading: {
-      ...(reading?.encoding ? { encoding: reading.encoding.chosen.encoding } : {}),
-      ...(reading?.delimiter ? { delimiter: reading.delimiter.chosen.delimiter } : {}),
-    },
+    reading: chosenBy(reading),
   };
 }
 
 /** The page with every cell masked. Pure. */
 export function maskedOriginal(page: OriginalPage): OriginalPage {
+  // `rebuilt` and `sheetColumn` are the origin's, not the pane's.
+  const shown = { ...page };
+  delete shown.rebuilt;
+  delete shown.sheetColumn;
   return {
-    ...page,
+    ...shown,
     rows: page.rows.map((r) => ({ row: r.row, cells: r.cells.map((c) => maskNumbers(c) ?? c) })),
   };
 }

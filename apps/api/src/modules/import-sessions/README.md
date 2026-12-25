@@ -140,10 +140,14 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 - `GET /v1/import/transactions/{transactionId}/origin` (`getImportedOperationOrigin`; ENG-07@engine FR 6, AC7;
   `household.data.read`, `data.import`; `application/origin.ts`, `adapters/http/origin-routes.ts`): рядок файлу, його
   клітинки й версія правил (`engineVersion`, `profileSetVersion`, `recipe`). Клітинки не зберігаються вдруге: рядок
-  читається з оригіналу (зашифрований у file-storage) в процесі розбору, для виправленого файлу помилок — з тієї виписки,
-  яку читав розбір; кожна клітинка замаскована (`maskCells`: IBAN і картки, номер через кілька клітинок, колонка
-  рахунку). Немає джерела — `status: unavailable` і `reason` (`manual`, `not-recorded`, `original-gone`,
-  `row-not-found`). Учасник з областю доступу, чужий простір і неіснуюча операція — однаковий 404. Операція — через
+  читається з оригіналу (зашифрований у file-storage) в процесі розбору тими параметрами читання, що їх застосував розбір
+  (`SealedParse.readOptions`; старий розбір без них — рядок показується, лише коли в ньому є дата й сума запечатаної
+  події, `rowShowsEvent`), для виправленого файлу помилок — з тієї виписки, яку читав розбір (`error-file-worker.ts`).
+  Кожна клітинка замаскована (`maskCells`: IBAN і картки, номер через кілька клітинок, колонка рахунку чи картки). `row`
+  — рядок файлу (широкий формат: `wideSourceRow`); `null` для таблиці, перебудованої з файлу (книга з кількома аркушами,
+  виправлений файл помилок), колонки з назвою аркуша, доданої читанням, у `cells` немає. Немає джерела —
+  `status: unavailable` і `reason` (`manual`, `not-recorded`, `original-gone`, `row-not-found`, `row-unverified`).
+  Учасник з областю доступу, чужий простір і неіснуюча операція — однаковий 404. Операція — через
   `ImportOrigins` модуля transactions. Записи історії мають `checks` кожного файлу: `passed`, `failed`, `impossible`
   (не пройдена «неможлива», FR 1).
 - `GET /v1/import/history` (`listImportHistory`; IMP-01@poc п. 9, рядок 140; дозвіл `household.data.read`, учасник з

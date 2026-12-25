@@ -1,5 +1,7 @@
 import { readStatementFile } from "./parse-statement.ts";
 import type { ReadOptions } from "./read-file.ts";
+import { SHEET_ACCOUNT_HEADER } from "./workbook-delimited.ts";
+import { excelSheetNames, isExcelPackage } from "./xlsx.ts";
 
 /**
  * A page of the original of a statement file as a grid of text (IMP-08@PoC FR 4, AC2, AC15: «оригінал» beside the
@@ -29,6 +31,10 @@ export interface OriginalPage {
   readonly columns: number;
   readonly width: number;
   readonly rows: readonly OriginalRow[];
+  /** The rows are not the file's own lines (a book of several sheets): their numbers are not the file's. */
+  readonly rebuilt?: true;
+  /** The column (from 0) the reading added with the sheet's name; the file has no such column. */
+  readonly sheetColumn?: number;
 }
 
 // Controls (C0, C1), format characters (bidirectional marks and isolates, zero-width joiners and spaces, the soft
@@ -55,7 +61,15 @@ export function originalPage(bytes: Uint8Array, options: ReadOptions, page: numb
   let width = 0;
   for (const r of rows) if (r.length > width) width = r.length;
   const columns = Math.min(width, ORIGINAL_LIMITS.columns);
+  const sheets = isExcelPackage(bytes) ? excelSheetNames(bytes) : [];
+  // A sheet for each account (`workbookAsDelimited`): the last column holds the sheet's name in every row.
+  const added =
+    sheets.length > 1 &&
+    rows[0]?.at(-1) === SHEET_ACCOUNT_HEADER &&
+    rows.slice(1).every((r) => sheets.includes(r.at(-1) ?? ""));
   return {
+    ...(sheets.length > 1 ? { rebuilt: true as const } : {}),
+    ...(added ? { sheetColumn: width - 1 } : {}),
     page,
     pages,
     lines: rows.length,

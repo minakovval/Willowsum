@@ -16,13 +16,17 @@ const originSchema = z.object({
   /**
    * Why there are no cells: `manual` — entered by hand; `not-recorded` — the record keeps no batch, file and row, or
    * the batch keeps no reading of it; `original-gone` — the original is no longer stored; `row-not-found` — the stored
-   * original has no such row. Null with `available`.
+   * original has no such row; `row-unverified` — the reading was kept without its read options and the row read now does
+   * not show the operation's date and amount. Null with `available`.
    */
   reason: z.enum(ORIGIN_UNAVAILABLE).meta({ "x-extensible-enum": true }).nullable(),
   batchId: z.uuid().nullable(),
   /** The batch file's id (the original's signed link is asked for by it). */
   fileId: z.uuid().nullable(),
-  /** The row of the file, from 1. */
+  /**
+   * The row of the file, from 1. With `available`, null when the reading was of a table rebuilt from the file (a book of
+   * several sheets, a corrected error file): its numbers are not the file's.
+   */
   row: z.number().int().min(1).nullable(),
   /** The row's cells; an IBAN, a card or an account number shows its last 4 characters only. */
   cells: z.array(z.string()).nullable(),

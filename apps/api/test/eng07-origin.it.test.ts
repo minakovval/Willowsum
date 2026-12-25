@@ -26,6 +26,8 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { errorFileCsv } from "../src/modules/import-sessions/domain/index.ts";
+import { parsePurpose } from "../src/modules/import-sessions/application/parse.ts";
+import { workbook } from "./xlsx.test-helper.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -74,7 +76,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   url: string,
   body?: unknown,
   principal: { role?: string; scoped?: boolean } = {},
@@ -106,7 +108,11 @@ const FILE = text([
   `16.03.2026;-60.00;Переказ на ${OTHER_IBAN};${SPLIT.join(";")}`,
 ]);
 
-async function batchWith(space: Space, bytes: Buffer): Promise<{ batchId: string; fileId: string }> {
+async function batchWith(
+  space: Space,
+  bytes: Buffer,
+  name = "berezen.csv",
+): Promise<{ batchId: string; fileId: string }> {
   const created = await createBatchBeside(db.owner, space, () =>
     call(space, "POST", "/v1/import/batches", {}),
   );
@@ -123,7 +129,7 @@ async function batchWith(space: Space, bytes: Buffer): Promise<{ batchId: string
     },
     payload: Buffer.concat([
       Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="berezen.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
       ),
       bytes,
       Buffer.from(`\r\n--${boundary}--\r\n`),
@@ -166,10 +172,10 @@ async function work(householdId: string): Promise<void> {
 const url = (b: { batchId: string; fileId: string }, tail: string) =>
   `/v1/import/batches/${b.batchId}/files/${b.fileId}/${tail}`;
 
-async function parsed(space: Space, bytes: Buffer = FILE) {
-  const batch = await batchWith(space, bytes);
+async function parsed(space: Space, bytes: Buffer = FILE, recipeId?: string, name?: string) {
+  const batch = await batchWith(space, bytes, name);
   const res = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
-    files: [{ fileId: batch.fileId, accountId: space.eur }],
+    files: [{ fileId: batch.fileId, accountId: space.eur, ...(recipeId ? { recipeId } : {}) }],
   });
   expect(res.statusCode, res.body).toBe(200);
   await work(space.householdId);
@@ -177,7 +183,10 @@ async function parsed(space: Space, bytes: Buffer = FILE) {
 }
 
 async function applied(space: Space, bytes: Buffer = FILE) {
-  const batch = await parsed(space, bytes);
+  return apply(space, await parsed(space, bytes));
+}
+
+async function apply(space: Space, batch: { batchId: string; fileId: string }) {
   const res = await call(space, "POST", `/v1/import/batches/${batch.batchId}/apply`);
   expect(res.statusCode, res.body).toBe(200);
   const { rows } = await db.owner.query<{ id: string; import_row: number }>(
@@ -361,9 +370,10 @@ describe("ENG-07@engine AC7, FR 6: the origin of an imported operation", () => {
       { locale: "uk", batchId: randomUUID() },
     );
     const batch = await applied(space, csv);
+    // The reading is a statement rebuilt from the file: its numbers are not the file's, so none is given.
     expect(await origin(space, batch.ids[0]!)).toMatchObject({
       status: "available",
-      row: 2,
+      row: null,
       cells: ["17.03.2026", "-7.00", "EUR", "Виправлений синтетичний рядок", ""],
     });
   });
@@ -405,6 +415,49 @@ describe("ENG-07@engine AC7, FR 6: the origin of an imported operation", () => {
     expect(
       again.find((i: { batch: { id: string } }) => i.batch.id === clean.batchId).files[0].checks,
     ).toContainEqual({ kind: "balance-equation", state: "passed", currency: null });
+  });
+});
+
+describe("ENG-07@engine FR 6: security review of the origin", () => {
+  const digits = (n: number) => Array.from({ length: n }, (_, i) => String((i * 7 + 3) % 10)).join("");
+
+  it("ENG-07@engine FR 6: a statement of one account shows neither its account's number nor a 26-digit one whole", async () => {
+    const space = await newSpace();
+    const [own, other] = [digits(10), digits(26)];
+    const batch = await applied(
+      space,
+      text([
+        "Date;Amount;Currency;Description;Account number",
+        `15.03.2026;-12.50;EUR;Synthetic ${other};${own}`,
+        `16.03.2026;-13.50;EUR;Synthetic shop;${own}`,
+      ]),
+    );
+    const res = await call(space, "GET", originUrl(batch.ids[0]!));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.body).not.toContain(other);
+    expect(res.json().cells).toEqual([
+      "15.03.2026",
+      "-12.50",
+      "EUR",
+      `Synthetic …${other.slice(-4)}`,
+      `…${own.slice(-4)}`,
+    ]);
+  });
+
+  it("ENG-07@engine FR 6: a batch the caller does not see answers «not recorded», nothing of its reading and no 500", async () => {
+    const space = await newSpace();
+    const batch = await applied(space);
+    await db.owner.query(`UPDATE import_sessions.batches SET deleting_at = now() WHERE id = $1`, [
+      batch.batchId,
+    ]);
+    const res = await call(space, "GET", originUrl(batch.ids[0]!));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      status: "unavailable",
+      reason: "not-recorded",
+      cells: null,
+      rules: null,
+    });
   });
 });
 
@@ -462,5 +515,190 @@ describe("ENG-07@engine FR 15: a new version of the engine", () => {
     expect(res.statusCode, res.body).toBe(200);
     expect((await view()).engineVersion).toBe(PARSE_ENGINE_VERSION);
     expect((await stored(batch.batchId)).parses).not.toEqual(before.parses);
+  });
+});
+
+describe("ENG-07@engine FR 6, AC7: the row is read as the parse read it", () => {
+  /** An unclosed quote in the first row: with the default quote rule rows 2–4 are one cell. */
+  const QUOTED = text([
+    "Дата;Сума;Опис;Нотатка",
+    '15.03.2026;-12.50;Кава;"відкрита',
+    "16.03.2026;-60.00;Ринок;б",
+    '17.03.2026;-70.00;Книги;"в',
+    "18.03.2026;-80.00;Аптека;г",
+  ]);
+  const NO_QUOTE = { schemaVersion: 1, file: { delimiter: ";", quote: "none" } } as const;
+  const MARKET = ["16.03.2026", "-60.00", "Ринок", "б"];
+
+  const template = async (space: Space) => {
+    const res = await call(space, "POST", "/v1/import/recipes", {
+      name: `Синтетичний банк ${randomUUID().slice(0, 8)}`,
+      recipe: NO_QUOTE,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    return res.json() as { id: string; name: string };
+  };
+  const dropQuoteRule = async (space: Space, saved: { id: string; name: string }) => {
+    const res = await call(space, "PUT", `/v1/import/recipes/${saved.id}`, {
+      name: saved.name,
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      expectedVersion: 1,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  const ownRows = async (space: Space, ids: readonly string[]) => {
+    const shown = [];
+    for (const id of ids) shown.push(await origin(space, id));
+    expect(shown.map((o) => [o.row, o.cells?.[0]])).toEqual([
+      [2, "15.03.2026"],
+      [3, "16.03.2026"],
+      [4, "17.03.2026"],
+      [5, "18.03.2026"],
+    ]);
+    expect(shown[1].cells).toEqual(MARKET);
+  };
+
+  it("ENG-07@engine AC7: after «Перечитати» with an unsaved recipe the cells and the pane follow that recipe", async () => {
+    const space = await newSpace();
+    const batch = await parsed(space, QUOTED);
+    const res = await call(space, "POST", url(batch, "reparse"), { recipe: NO_QUOTE, confirmed: true });
+    expect(res.statusCode, res.body).toBe(200);
+    const pane = await call(space, "GET", url(batch, "review/original"));
+    expect(pane.statusCode, pane.body).toBe(200);
+    expect(pane.json().rows[2].cells).toEqual(MARKET);
+    await ownRows(space, (await apply(space, batch)).ids);
+  });
+
+  it("ENG-07@engine AC7: a template edited after the import changes nothing of what is shown", async () => {
+    const space = await newSpace();
+    const saved = await template(space);
+    const done = await apply(space, await parsed(space, QUOTED, saved.id));
+    await dropQuoteRule(space, saved);
+    await ownRows(space, done.ids);
+  });
+
+  /** A parse sealed before the read options were kept. */
+  const forgetReadOptions = async (space: Space, batch: { batchId: string }) => {
+    const { rows } = await db.owner.query<{ file: string; parse: string; sealed: Buffer }>(
+      `SELECT batch_file_id AS file, parse_id AS parse, rows_sealed AS sealed
+         FROM import_sessions.file_parses WHERE batch_id = $1`,
+      [batch.batchId],
+    );
+    const { file, parse, sealed } = rows[0]!;
+    const purpose = parsePurpose(file, parse);
+    const value = JSON.parse(
+      new TextDecoder().decode(await keys.openBytes(space.householdId, purpose, sealed)),
+    ) as { readOptions?: unknown };
+    expect(value.readOptions).toBeDefined();
+    delete value.readOptions;
+    const again = await keys.sealBytes(
+      space.householdId,
+      purpose,
+      new TextEncoder().encode(JSON.stringify(value)),
+    );
+    await db.owner.query(`UPDATE import_sessions.file_parses SET rows_sealed = $2 WHERE batch_id = $1`, [
+      batch.batchId,
+      Buffer.from(again),
+    ]);
+  };
+
+  it("ENG-07@engine AC7: an older parse shows a row only when its date and amount are the event's", async () => {
+    const space = await newSpace();
+    const saved = await template(space);
+    const done = await apply(space, await parsed(space, QUOTED, saved.id));
+    await forgetReadOptions(space, done);
+    expect(await origin(space, done.ids[1]!)).toMatchObject({ status: "available", cells: MARKET });
+    await dropQuoteRule(space, saved);
+    // Row 3 of today's reading is the fourth line of the file: another operation.
+    expect(await origin(space, done.ids[1]!)).toMatchObject({
+      status: "unavailable",
+      reason: "row-unverified",
+      cells: null,
+    });
+  });
+
+  it("ENG-07@engine AC7: the wide format shows the file's own row for each account's operation", async () => {
+    const space = await newSpace();
+    const card = randomUUID();
+    accountsOf.set(`${space.householdId}/${card}`, {
+      accountId: card,
+      kind: "current",
+      status: "active",
+      subaccounts: [{ subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() }],
+    });
+    const lines = Array.from({ length: 8 }, (_, i) => {
+      const amount = `-${10 + i}.50`;
+      return `${10 + i}.03.2026;Покупка ${i};${i % 2 ? `;${amount}` : `${amount};`}`;
+    });
+    const batch = await batchWith(space, text(["Дата;Опис;Готівка EUR;Картка EUR", ...lines]));
+    const read = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+      files: [{ fileId: batch.fileId }],
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    await work(space.householdId);
+    const choose = (account: string, accountId: string) => ({
+      kind: "file-account",
+      fileId: batch.fileId,
+      account,
+      action: "existing",
+      accountId,
+    });
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [
+        choose("a0", space.eur),
+        choose("a1", card),
+        { kind: "file-accounts-confirm", fileId: batch.fileId },
+      ],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const done = await apply(space, batch);
+    expect(done.ids).toHaveLength(8);
+    const shown = [];
+    for (const id of done.ids) shown.push(await origin(space, id));
+    expect(shown.map((o) => o.row).sort()).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+    for (const o of shown) expect(o.cells[0]).toBe(`${8 + o.row}.03.2026`);
+  });
+
+  it("ENG-07@engine FR 6: the numbers of the account and of the counterparty show only their last 4", async () => {
+    const space = await newSpace();
+    const numbers = ["26001234567", "26009876543", "12345678"] as const;
+    const two = await applied(
+      space,
+      text([
+        "Дата;Рахунок;Опис;Сума;Валюта;Рахунок контрагента",
+        `15.03.2026;${numbers[0]};Оплата;-12.50;EUR;${numbers[1]}`,
+      ]),
+    );
+    const uk = await applied(
+      space,
+      text(["Date;Account Number;Description;Amount", `16.03.2026;${numbers[2]};Shop;-13.50`]),
+    );
+    expect((await origin(space, two.ids[0]!)).cells).toEqual([
+      "15.03.2026",
+      "…4567",
+      "Оплата",
+      "-12.50",
+      "EUR",
+      "…6543",
+    ]);
+    expect((await origin(space, uk.ids[0]!)).cells).toEqual(["16.03.2026", "…5678", "Shop", "-13.50"]);
+  });
+
+  it("ENG-07@engine AC7: a book of several sheets gives the cells, no row number and no column the file does not have", async () => {
+    const space = await newSpace();
+    const header = ["Дата", "Сума", "Опис"];
+    const book = workbook(
+      [header, ["15.03.2026", "-12.50", "перша"], ["", "", ""], ["16.03.2026", "-13.50", "друга"]],
+      [header, ["17.03.2026", "-14.50", "третя"]],
+    );
+    const done = await apply(space, await parsed(space, book, undefined, "kniga.xlsx"));
+    expect(done.ids).toHaveLength(3);
+    const shown = await origin(space, done.ids[2]!);
+    expect(shown).toMatchObject({
+      status: "available",
+      row: null,
+      cells: ["17.03.2026", "-14.50", "третя"],
+      width: 3,
+    });
   });
 });

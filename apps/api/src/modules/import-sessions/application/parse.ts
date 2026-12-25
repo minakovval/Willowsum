@@ -529,7 +529,18 @@ export interface SealedParse {
   readonly reading: StatementParse["reading"];
   readonly analysis: StatementParse["analysis"];
   readonly events: StatementParse["events"];
+  /**
+   * How the file was read into rows: the recipe's file rules and the encoding and delimiter chosen (ENG-07@engine AC7:
+   * a row is read again only so). Absent — a parse sealed before they were kept.
+   */
+  readonly readOptions?: ReadOptions;
 }
+
+/** The encoding and delimiter a reading chose, as read options. */
+export const chosenBy = (reading: StatementParse["reading"] | undefined): ReadOptions => ({
+  ...(reading?.encoding ? { encoding: reading.encoding.chosen.encoding } : {}),
+  ...(reading?.delimiter ? { delimiter: reading.delimiter.chosen.delimiter } : {}),
+});
 
 /**
  * The sealed rows are bound to their space (the key and the associated data), to their file and to this parse: the
@@ -703,6 +714,7 @@ export async function runParse(
     reading: parsed.reading,
     analysis: parsed.analysis,
     events: parsed.events,
+    readOptions: { ...recipe?.options, ...chosenBy(parsed.reading) },
   };
   // The worker bounds the answer in characters; as UTF-8 it can be three times that. Over the stored ceiling the file
   // is refused for good, never retried (a job that fails on every attempt would keep the batch «в обробці»).

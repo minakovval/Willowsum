@@ -32590,7 +32590,7 @@ export interface operations {
                         batchId: string | null;
                         cells: string[] | null;
                         fileId: string | null;
-                        reason: ("manual" | "not-recorded" | "original-gone" | "row-not-found") | null;
+                        reason: ("manual" | "not-recorded" | "original-gone" | "row-not-found" | "row-unverified") | null;
                         row: number | null;
                         rules: {
                             engineVersion: string;

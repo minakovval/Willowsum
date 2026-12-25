@@ -80164,7 +80164,8 @@
                             "manual",
                             "not-recorded",
                             "original-gone",
-                            "row-not-found"
+                            "row-not-found",
+                            "row-unverified"
                           ],
                           "x-extensible-enum": true
                         },

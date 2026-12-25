@@ -1,4 +1,4 @@
-import { ORIGINAL_LIMITS } from "../../file-parsers/index.ts";
+import { ORIGINAL_LIMITS, rowShowsEvent, wideSourceRow } from "../../file-parsers/index.ts";
 import type { ImportOrigin } from "../../transactions/index.ts";
 import { maskCells } from "../domain/index.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
@@ -12,7 +12,13 @@ import type { ParseTx } from "./parse.ts";
  * nothing of a cell goes to a log or an error.
  */
 
-export const ORIGIN_UNAVAILABLE = ["manual", "not-recorded", "original-gone", "row-not-found"] as const;
+export const ORIGIN_UNAVAILABLE = [
+  "manual",
+  "not-recorded",
+  "original-gone",
+  "row-not-found",
+  "row-unverified",
+] as const;
 export type OriginUnavailable = (typeof ORIGIN_UNAVAILABLE)[number];
 
 export interface OriginRules {
@@ -32,6 +38,9 @@ export interface OperationOrigin {
   readonly rules: OriginRules | null;
 }
 
+/** What makes a column's role more than a guess from its cells. */
+const NAMED: ReadonlySet<string> = new Set(["header-word", "recipe-rule", "debit-credit-columns"]);
+
 export async function operationOrigin(
   deps: {
     /** Runs `work` in one transaction of the caller's space. */
@@ -42,7 +51,10 @@ export async function operationOrigin(
   householdId: string,
   operation: ImportOrigin,
 ): Promise<OperationOrigin> {
-  const { batchId, fileId, row } = operation;
+  const { batchId, fileId } = operation;
+  // The number of the event in the reading; `row` is the file's.
+  const event = operation.row;
+  let row = event;
   const none = (reason: OriginUnavailable, rules: OriginRules | null = null): OperationOrigin => ({
     reason,
     batchId,
@@ -53,8 +65,10 @@ export async function operationOrigin(
     rules,
   });
   if (operation.source === "manual") return none("manual");
-  if (batchId === null || fileId === null || row === null) return none("not-recorded");
+  if (batchId === null || fileId === null || row === null || event === null) return none("not-recorded");
   const found = await deps.read(async (tx) => {
+    // Another member's batch that is not applied yet, or one being deleted: no source to show, never an error.
+    if (!(await tx.findBatch(batchId))) return null;
     const file = (await tx.files(batchId)).find((f) => f.id === fileId);
     const parse = (await tx.parses(batchId, fileId)).find((p) => p.batchFileId === fileId);
     if (!file || parse?.state !== "parsed" || !parse.rowsSealed) return null;
@@ -65,30 +79,50 @@ export async function operationOrigin(
         ? { id: parse.usedRecipeId, version: parse.usedRecipeVersion ?? null }
         : null,
     };
-    return { rules, target: file.fileId ? await originalTarget(tx, deps.open, batchId, fileId) : null };
+    // The wide format numbers an event for each account of a row (`wideRow`): back to the file's own row.
+    const accounts = (await tx.reviews(batchId)).find((r) => r.batchFileId === fileId)?.checks.accounts;
+    const wide = accounts?.source === "wide" ? accounts.accounts.length : null;
+    return { rules, wide, target: file.fileId ? await originalTarget(tx, deps.open, batchId, fileId) : null };
   });
   if (!found) return none("not-recorded");
-  const { rules, target } = found;
+  const { rules, wide, target } = found;
+  if (wide !== null) row = wideSourceRow(event, wide);
+  const fileRow = row;
   if (!target) return none("original-gone", rules);
   const page = await deps.original.page(
     householdId,
     target.fileId,
     target.recipeId,
     target.reading,
-    Math.ceil(row / ORIGINAL_LIMITS.pageRows),
+    Math.ceil(fileRow / ORIGINAL_LIMITS.pageRows),
     { asParsed: true },
   );
   if (!page) return none("original-gone", rules);
-  const cells = page.rows.find((r) => r.row === row)?.cells;
+  const cells = page.rows.find((r) => r.row === fileRow)?.cells;
   if (!cells) return none("row-not-found", rules);
-  const account = target.analysis?.columns.find((c) => c.role.chosen.value === "account")?.column;
+  if (!target.exact) {
+    const read = target.events.events.find((e) => e.row === event);
+    if (!read || !rowShowsEvent(cells, read.date, read.legs[0]?.amount ?? null))
+      return none("row-unverified", rules);
+  }
+  const masked = maskCells(
+    cells,
+    target.analysis.columns.map((c) => ({
+      column: c.column,
+      role: c.role.chosen.value,
+      header: c.header,
+      named: c.role.evidence.some((e) => NAMED.has(e.code)),
+    })),
+  );
+  // The column with the sheet's name is the reading's own (dropped unless the page cut it off already).
+  const added = page.sheetColumn !== undefined && page.sheetColumn < masked.length;
   return {
     reason: null,
     batchId,
     fileId,
-    row,
-    cells: maskCells(cells, account === undefined ? undefined : account - 1),
-    width: page.width,
+    row: page.rebuilt ? null : row,
+    cells: added ? masked.filter((_, i) => i !== page.sheetColumn) : masked,
+    width: page.sheetColumn === undefined ? page.width : page.width - 1,
     rules,
   };
 }
