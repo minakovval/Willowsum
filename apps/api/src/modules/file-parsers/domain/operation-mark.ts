@@ -26,7 +26,7 @@ function shownMarks(column: readonly string[]): ReadonlySet<DecimalSeparator> {
  * - `doubt`: the marks of the cells like «-8.400» to ask about even where the file's decimal mark (`file`) is proven:
  *   the proof is not this column's where its cells or pairs disagree or show the other mark, and with no proof of its
  *   own a cell printed with the other mark than the file's would be read as thousands.
- * Pairs or cells that disagree give neither `mark` nor `asCard`.
+ * Pairs that disagree give neither `mark` nor `asCard`; where only the cells deny the pairs, `mark` stands with a `doubt`.
  */
 export function operationMark(
   pairs: readonly { readonly card: string; readonly sum: string; readonly operation: string }[],
@@ -56,7 +56,11 @@ export function operationMark(
   }
   const shown = shownMarks(column);
   if (new Set([...proven, ...alike, ...shown]).size > 1 && (proven.size > 0 || shown.size > 0))
-    return { mark: null, asCard: false, doubt: MARKS };
+    return {
+      mark: new Set([...proven, ...alike]).size === 1 ? ([...proven][0] ?? null) : null,
+      asCard: false,
+      doubt: MARKS,
+    };
   if (proven.size > 0) return { mark: [...proven][0]!, asCard: false, doubt: [] };
   const asCard = printed.length > 0 && printed.every(Boolean);
   if (shown.size > 0) return { mark: null, asCard, doubt: shown.has(file) ? [] : MARKS };
