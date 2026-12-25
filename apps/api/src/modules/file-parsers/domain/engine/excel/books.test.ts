@@ -12,7 +12,7 @@ import { typedDates, type SheetCell } from "./dates.ts";
 import { notStatement } from "./not-statement.ts";
 import { placesOf } from "./places.ts";
 import { repeatedSheets, type OperationSheet } from "./repeated.ts";
-import { signedColumn, type NumberCell } from "./signs.ts";
+import { signedAmount, signedColumn, type NumberCell } from "./signs.ts";
 import { escaped, partsOf, zip, type SheetSpec } from "./testing.ts";
 import { CELL_KINDS, type CellKind } from "./values.ts";
 import { readWorkbook } from "./workbook.ts";
@@ -330,7 +330,13 @@ function silentErrors(made: Made): string[] {
       headers: names,
       dateColumn: roles.dateColumn,
       amountColumns: roles.amountColumns,
-      rows: rows.map((r) => cells[r]!),
+      rows: rows.map((r) =>
+        cells[r]!.map((cell, at) => {
+          if (!roles.amountColumns.includes(at) || kindAt(r, at) !== CELL_KINDS.number) return cell;
+          const shown = signedAmount(styles[styleAt(r, at)]?.code ?? null, new Decimal(cell));
+          return shown ? `${shown.value.toFixed()} ${shown.word ?? ""}` : cell;
+        }),
+      ),
     });
     return { rows, names, roles };
   });

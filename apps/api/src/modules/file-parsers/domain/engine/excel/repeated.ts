@@ -6,7 +6,10 @@ export interface OperationTable {
   readonly headers: readonly string[];
   readonly dateColumn: number;
   readonly amountColumns: readonly number[];
-  /** The cells of the operation rows. */
+  /**
+   * The cells of the operation rows. The caller gives an amount with the sign and letters its format shows
+   * (`signedColumn`): rows stored alike but shown otherwise are different operations.
+   */
   readonly rows: readonly (readonly string[])[];
 }
 
