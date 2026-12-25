@@ -102,11 +102,12 @@ function footprint(tree, areas, spec) {
 
 /**
  * @param {{ filename: string, previous_filename?: string }[]} files the PR's changed files
- * @param {{ root?: string, truncated?: boolean }} [opts] root: the checkout of the PR
+ * @param {{ root?: string, truncated?: boolean, engineIdle?: boolean }} [opts] root: the checkout of the PR
  * @returns {{ run: boolean, all: boolean, specs: string[] }} all: run the whole suite (specs is then empty)
  */
-export function selectE2e(files, { root = process.cwd(), truncated = false } = {}) {
+export function selectE2e(files, { root = process.cwd(), truncated = false, engineIdle = false } = {}) {
   if (truncated || !files?.length) return ALL;
+  if (engineIdle === true) return NONE; // engine files the product does not use yet (lib/engine-idle.mjs)
   const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).filter((n) => !isDocsOnly(n));
   if (names.some((n) => EVERYTHING.test(n) || e2eAllFor(n))) return ALL;
   const tree = Tree(root);

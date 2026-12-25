@@ -5,6 +5,8 @@
 // - the daily check of main (daily.mjs) accepts a `skipped` required job only when this function, given the
 //   merged PR's files, says the job was not needed. Anything else that is not `success` is still a violation.
 // Fail closed: an unknown path, a truncated file list or an empty one runs every job.
+// `engineIdle` (owner 2026-12-25) is the answer of lib/engine-idle.mjs, read from a checkout: the PR changes only
+// recognition engine files the product does not use yet, so `e2e` and the integration shards are not needed.
 import { categoriesOf } from './paths.mjs';
 
 /** Jobs that may be skipped by paths. `requirements`, `secrets`, `security`, `traceability` and `changes` always run. */
@@ -76,10 +78,10 @@ export function e2eMainNeeded(names) {
 
 /**
  * @param {{ filename: string, previous_filename?: string }[]} files the PR's changed files (GitHub files API)
- * @param {{ truncated?: boolean }} [opts] truncated: the API returned fewer files than the PR has
+ * @param {{ truncated?: boolean, engineIdle?: boolean }} [opts] truncated: the API returned fewer files than the PR has
  * @returns {Record<string, boolean>} job name → must run
  */
-export function jobsToRun(files, { truncated = false } = {}) {
+export function jobsToRun(files, { truncated = false, engineIdle = false } = {}) {
   const all = Object.fromEntries(PATH_FILTERED_JOBS.map((j) => [j, true]));
   if (truncated || !files?.length) return all;
   const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
@@ -90,7 +92,7 @@ export function jobsToRun(files, { truncated = false } = {}) {
     api: code.length > 0,
     'local-env': code.some((n) => NARROW['local-env'].test(n)),
     infra: code.some((n) => NARROW.infra.test(n)),
-    e2e: code.some((n) => E2E_HARNESS.test(n) || e2eAllFor(n) || e2eWebScreen(n)),
+    e2e: engineIdle !== true && code.some((n) => E2E_HARNESS.test(n) || e2eAllFor(n) || e2eWebScreen(n)),
   };
 }
 
@@ -115,11 +117,11 @@ const API_INTEGRATION_NOT_READ =
  * Whether the PR needs the integration shards of `api` (output `api_integration` of the `changes` job). Never true
  * when `api` itself is not needed; a truncated or empty list, and EVERYTHING, run them.
  * @param {{ filename: string, previous_filename?: string }[]} files
- * @param {{ truncated?: boolean }} [opts]
+ * @param {{ truncated?: boolean, engineIdle?: boolean }} [opts]
  */
-export function apiIntegrationNeeded(files, { truncated = false } = {}) {
+export function apiIntegrationNeeded(files, { truncated = false, engineIdle = false } = {}) {
   if (truncated || !files?.length) return true;
-  if (!jobsToRun(files).api) return false;
+  if (!jobsToRun(files).api || engineIdle === true) return false;
   const code = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).filter((n) => !isDocsOnly(n));
   // EVERYTHING (pipeline, filter, toolchain) is never in the skipped set, so it runs them too.
   return code.some((n) => !API_INTEGRATION_NOT_READ.test(n));
@@ -145,6 +147,18 @@ export function heavyDeferred({ event, live, needed }) {
   const sameRepo = head?.repo?.id != null && head.repo.id === live.base?.repo?.id;
   if (typeof head?.ref !== 'string' || (sameRepo && head.ref.startsWith('mq/batch-'))) return false;
   return true;
+}
+
+/**
+ * «Is check run `o` of an older run of pr-checks.yml than `r`?» for the runs of one head (owner 2026-12-25: the full
+ * run after «Ready for review» starts next to the draft's run of the same commit). Check suite ids grow with the runs;
+ * start times and check run ids do not: the older run's jobs may start and finish after the newer one's. So an older
+ * run's result never stands in for a newer run's. A run of pr-checks.yml is known by its `changes` or marker job;
+ * anything else (another workflow, no suite id) is not ordered here.
+ */
+export function olderPrRun(runs) {
+  const suites = new Set(runs.filter((r) => r.name === 'changes' || r.name === HEAVY_DEFERRED_JOB).map((r) => r.check_suite?.id).filter(Number.isSafeInteger));
+  return (o, r) => suites.has(o.check_suite?.id) && suites.has(r.check_suite?.id) && o.check_suite.id < r.check_suite.id;
 }
 
 const HEAVY_RUN = /^(e2e|api integration \d+\/\d+)$/;

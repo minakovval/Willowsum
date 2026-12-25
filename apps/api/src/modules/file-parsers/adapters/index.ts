@@ -15,3 +15,4 @@ export type {
   StatementParserOptions,
   StatementParseRefusal,
 } from "./isolation/run.ts";
+export { zlibUnzip } from "./excel/unzip.ts";

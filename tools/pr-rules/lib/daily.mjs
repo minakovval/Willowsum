@@ -3,7 +3,7 @@
 // returns findings; `render` turns them into the alert issue. No network, no clock (the input carries `now`).
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
-import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, withoutDraftSkips } from './ci-paths.mjs';
+import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, olderPrRun, withoutDraftSkips } from './ci-paths.mjs';
 import { isLightPr } from './light.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
@@ -201,12 +201,13 @@ function checkReview(pr, kind, findings, owner) {
 /**
  * A cancelled run replaced by a newer one (concurrency `cancel-in-progress`, #1195, #1199, #1200): a successful run
  * of the same job on the same head (the runs are those of the head) that started later and finished before the
- * merge. A start time missing on either run keeps the cancelled run red.
+ * merge. A start time missing on either run keeps the cancelled run red. A success of an older run of pr-checks.yml
+ * (`older`, the draft's run going on next to the full one) replaces nothing.
  */
-function supersededBy(run, all, mergedAt) {
+function supersededBy(run, all, mergedAt, older) {
   const t = (v) => (v ? Date.parse(v) : NaN);
   return all.some(
-    (o) => o !== run && o.conclusion === 'success' && o.completed_at && t(o.completed_at) <= t(mergedAt) && t(o.started_at) > t(run.started_at),
+    (o) => o !== run && !older(o, run) && o.conclusion === 'success' && o.completed_at && t(o.completed_at) <= t(mergedAt) && t(o.started_at) > t(run.started_at),
   );
 }
 
@@ -222,8 +223,15 @@ function checkCi(pr, findings) {
   const every = (pr.checkRuns ?? []).filter((r) => !r.app || r.app === 'github-actions');
   const heavy = heavyState(every.filter((r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at)));
   const runs = withoutDraftSkips(every, heavy);
+  // The draft's run and the full one of one commit go on side by side (owner 2026-12-25): the newer workflow run
+  // decides, and only inside one workflow run (or outside pr-checks.yml) the higher check run id.
+  const older = olderPrRun(every);
+  const order = (a, b) => (older(a, b) ? -1 : older(b, a) ? 1 : a.id - b.id);
+  const inTime = (r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at);
   // A job skipped by its path filter (ci-paths.mjs) passes only when the PR's files did not need it.
-  const needed = jobsToRun(pr.files ?? [], { truncated: pr.filesTruncated });
+  // `pr.engineIdle` (owner 2026-12-25) was read from the merge commit; absent means the tests were needed.
+  const paths = { truncated: pr.filesTruncated, engineIdle: pr.engineIdle };
+  const needed = jobsToRun(pr.files ?? [], paths);
   const bad = [];
   for (const job of pr.requiredJobs) {
     const all = runs.filter((r) => r.name === job);
@@ -233,25 +241,27 @@ function checkCi(pr, findings) {
     const finished = (r) => r.status === 'completed' || (r.conclusion != null && r.status === 'in_progress');
     const run = all
       .filter((r) => finished(r) && r.completed_at && at(r.completed_at) <= at(pr.merged_at))
-      .sort((a, b) => b.id - a.id)[0];
+      .sort((a, b) => order(b, a))[0];
     if (!run) bad.push(`${job}: ${all.length ? 'завершилась після злиття' : 'не запускалась'}`);
     // A draft's skip (owner 2026-12-21) does not answer for a later run of the job that was still going at the merge.
-    else if (run.conclusion === 'skipped' && all.some((r) => r.id > run.id && r.started_at && at(r.started_at) <= at(pr.merged_at))) bad.push(`${job}: завершилась після злиття`);
+    // A newer workflow run that had started the job and not finished it by the merge: the older result is not its answer.
+    else if (all.some((r) => older(run, r) && r.started_at && at(r.started_at) <= at(pr.merged_at) && !inTime(r))) bad.push(`${job}: завершилась після злиття`);
+    else if (run.conclusion === 'skipped' && all.some((r) => order(r, run) > 0 && r.started_at && at(r.started_at) <= at(pr.merged_at))) bad.push(`${job}: завершилась після злиття`);
     else if (run.conclusion === 'skipped' && needed[job] === false) continue;
-    else if (run.conclusion === 'cancelled' && supersededBy(run, all, pr.merged_at)) continue;
+    else if (run.conclusion === 'cancelled' && supersededBy(run, all, pr.merged_at, older)) continue;
     else if (run.conclusion !== 'success') bad.push(`${job}: ${run.conclusion}`);
   }
   // The integration shards of `api` (owner and lead 2026-12-17) are not required by name: the gate `api` accepts them
   // skipped only when `changes` said so. Cross-check that answer with the merged PR's files: a shard skipped while the
   // same function says it was needed is a violation. A skipped matrix job may report its unexpanded name.
-  if (apiIntegrationNeeded(pr.files ?? [], { truncated: pr.filesTruncated })) {
+  if (apiIntegrationNeeded(pr.files ?? [], paths)) {
     const latest = new Map();
     for (const r of runs) {
       if (!API_INTEGRATION_RUN.test(r.name ?? '') || !r.completed_at || at(r.completed_at) > at(pr.merged_at)) continue;
-      if (!latest.has(r.name) || r.id > latest.get(r.name).id) latest.set(r.name, r);
+      if (!latest.has(r.name) || order(r, latest.get(r.name)) > 0) latest.set(r.name, r);
     }
     // The unexpanded name is the skip of a whole matrix (a draft's run, owner 2026-12-21): a later run with real shards replaces it.
-    const replaced = (name, r) => name.includes('${{') && [...latest].some(([n, o]) => !n.includes('${{') && o.id > r.id);
+    const replaced = (name, r) => name.includes('${{') && [...latest].some(([n, o]) => !n.includes('${{') && order(o, r) > 0);
     for (const [name, r] of latest) if (r.conclusion === 'skipped' && !replaced(name, r)) bad.push(`${name}: skipped`);
   }
   // Heavy tests once per PR (owner 2026-12-21): merged while the last run before the merge had put them off.
