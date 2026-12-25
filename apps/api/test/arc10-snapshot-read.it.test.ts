@@ -32,6 +32,7 @@ import {
   createBudgetTransactions,
   createCashflowMovements,
   createTransactionLookup,
+  createTransactionPairing,
   createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
@@ -354,6 +355,32 @@ describe("ARC-10@accounts FR 2, #2212: a change of the accrued loan interest wit
     const before = await expectSnapshotEqualsSummary(space);
 
     await ok(space, "POST", `/v1/transactions/${outflow}/not-transfer`, { counterpartId: payment });
+    await work(space);
+    expect(await stale(space)).toEqual([true, true]);
+    await recompute(space);
+    expect(await expectSnapshotEqualsSummary(space)).not.toBe(before);
+  });
+
+  it("ARC-10@accounts FR 2 (#2212): «Не пара» undone, the transfer proposed again — the snapshot equals /v1/accounts/summary", async () => {
+    const space = await newSpace();
+    const { current, payment } = await loanWithPayment(space);
+    const outflow = await tx(space, current, "-650.00");
+    await ok(space, "POST", `/v1/transactions/${outflow}/not-transfer`, { counterpartId: payment });
+    await work(space);
+    await recompute(space);
+    const before = await expectSnapshotEqualsSummary(space);
+
+    // «Відмінити» of the bulk «Не пара» (IMP-03 FR 33): it writes no transaction and no journal entry.
+    const audit = createAuditLog(db.databases.for("audit"));
+    const pairing = createTransactionPairing(db.databases.for("transactions"), {
+      accounts: createAccountDirectory(db.databases.for("accounts")),
+      ledger: createLedger(db.databases.for("ledger")),
+      audit,
+      newId: randomUUID,
+      rates: async (requests) => requests.map(() => null),
+      inRefundPair: async () => new Set<string>(),
+    });
+    expect(await pairing.undismiss(space.householdId, outflow, payment)).toBe(true);
     await work(space);
     expect(await stale(space)).toEqual([true, true]);
     await recompute(space);
