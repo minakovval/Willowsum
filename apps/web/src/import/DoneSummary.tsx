@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { formatDate, formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { DecisionList, KpiTileRow, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
 import { ACCOUNTS, suggestionsPath, TRANSACTIONS } from "../routing/routes.ts";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
@@ -14,6 +14,7 @@ import {
   type OpenItemId,
 } from "./doneModel.ts";
 import { madeCategories, MadeAccountsTable, MadeCategoriesTable } from "./DoneTables.tsx";
+import { ImportPairsTable, ImportTransactionsTable } from "./DoneWritten.tsx";
 import type { DoneState } from "./useDone.ts";
 import type { ErrorFiles } from "./useErrorFiles.ts";
 import type { BatchResult } from "./resultApi.ts";
@@ -84,16 +85,32 @@ export function DoneSummary({
   const groupsNote =
     cats && cats.newGroups > 0 ? t("importDone.tile.categories.note", { count: num(cats.newGroups) }) : "";
 
+  // What is in the space now; the record of the apply while it is not read.
+  const count = data?.written?.count ?? written;
+  const { from, to } = data?.written ?? {};
+  const period = from && to ? [...new Set([from, to])].map((d) => formatDate(locale, d)).join(" – ") : "";
+
   const rows = useMemo<KpiRowItem[]>(() => {
     const out: KpiRowItem[] = [
       {
         id: "transactions",
         label: t("importDone.tile.transactions"),
         icon: "transactions",
-        value: num(written),
-        name: `${t("importDone.tile.transactions")}: ${num(written)}`,
-        // The API gives no period of what was written, and it cannot list the transactions of one import: no panel.
-        note: "",
+        value: num(count),
+        name: `${t("importDone.tile.transactions")}: ${num(count)}${period ? `, ${period}` : ""}`,
+        note: data && !data.written ? t("importDone.tile.error") : period,
+        ...(data?.written && data.written.count > 0
+          ? {
+              detail: (
+                <ImportTransactionsTable
+                  batchId={result.batch.id}
+                  first={data.written}
+                  space={data.space ?? []}
+                  groups={data.categoryGroups ?? []}
+                />
+              ),
+            }
+          : {}),
       },
       made
         ? {
@@ -104,7 +121,9 @@ export function DoneSummary({
             name: `${t("importDone.tile.accounts")}: ${num(made.length)}`,
             // «N без залишку» is not known (the API has no flag): no caption. With 0 the tile is not pressable.
             note: "",
-            ...(made.length === 0 ? {} : { detail: <MadeAccountsTable made={made} /> }),
+            ...(made.length === 0
+              ? {}
+              : { detail: <MadeAccountsTable made={made} counts={data?.written?.accounts} /> }),
           }
         : {
             id: "accounts",
@@ -124,7 +143,14 @@ export function DoneSummary({
             name: `${t("importDone.tile.categories")}: ${num(cats.categories)}${groupsNote ? `, ${groupsNote}` : ""}`,
             ...(cats.categories === 0
               ? {}
-              : { detail: <MadeCategoriesTable rows={madeCategories(created!, groups ?? [])} /> }),
+              : {
+                  detail: (
+                    <MadeCategoriesTable
+                      rows={madeCategories(created!, groups ?? [])}
+                      counts={data?.written?.categories}
+                    />
+                  ),
+                }),
           }
         : {
             id: "categories",
@@ -151,8 +177,12 @@ export function DoneSummary({
       name: joinedNote ? `${pairsName}, ${joinedNote}` : pairsName,
       // Always a number: an empty `note` and no `empty` state, so the tile draws no «—» in its place.
       note: joinedNote ?? "",
-      // FR 14: a tile with 0 is not pressable; this one is a link to the tab «Пари» when there is something to confirm.
-      ...(toConfirm === 0 && !pairs?.more ? {} : { href: hrefFor(`${TRANSACTIONS.path}/pairs`) }),
+      // FR 14: a tile with 0 is not pressable. Its table is read only; while the pairs are not read it leads to «Пари».
+      ...(toConfirm === 0 && !pairs?.more
+        ? {}
+        : data?.pairs && data.pairs.items.length > 0
+          ? { detail: <ImportPairsTable pairs={data.pairs} space={data.space ?? []} /> }
+          : { href: hrefFor(`${TRANSACTIONS.path}/pairs`) }),
       ...(done.loading && !data ? { state: "loading" as const } : {}),
     });
     return out;

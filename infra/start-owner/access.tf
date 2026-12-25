@@ -28,8 +28,11 @@ resource "oci_identity_policy" "server" {
     # The KMS adapter wraps and unwraps space keys with the master key and reads its current version; the key never
     # leaves KMS. Only those three permissions, on that one key: no signing, no export, no other key (ARC-06 FR 1).
     "Allow ${local.server_group} to use keys in ${local.compartment} where all {target.key.id = '${var.master_key_id}', any {request.permission = 'KEY_ENCRYPT', request.permission = 'KEY_DECRYPT', request.permission = 'KEY_READ'}}",
-    # Users' files: read and write through the file-storage adapter.
-    "Allow ${local.server_group} to manage objects in ${local.compartment} where target.bucket.name = '${local.bucket_files}'",
+    # Users' files, for the server's own identity (files-sync, files-restore): add, list and read,
+    # no more (#2257): it can neither overwrite nor delete a file or a version of it. No bucket permission. The API,
+    # worker and scheduler do not use this identity here: they use the S3 key of api.env (WS_S3_ACCESS_KEY_ID), whose
+    # user this policy does not limit.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_files}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
     # Off-site copies: the server may add and read copies, never delete or overwrite history, so a
     # compromised server cannot destroy the backups. Expiry is done by the lifecycle policy.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups}', target.bucket.name = '${local.bucket_secrets_backup}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",

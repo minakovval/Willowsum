@@ -209,12 +209,12 @@ function misreadHeaders(rows: readonly (Row | null)[], layout: TableLayout): Rea
       if (layout.headerRecords.has(index)) {
         const chained =
           neighbour !== null && (continuesChain(neighbour, row) || continuesChain(row, neighbour));
-        const pending = row.pending && row.amount !== null && row.fault === null;
+        const pending = row.pending && row.amount !== null;
         if (!chained && !pending && row.date === null) continue;
         misread.add(index);
       }
-      // Neither a line of text alone nor a total parts a row from the balance next to it.
-      if (layout.totalRecords.has(index)) continue;
+      // No line of text alone, total or pending record without a balance parts a row from the balance next to it.
+      if (layout.totalRecords.has(index) || (row.pending && row.balance === null)) continue;
       if (row.date !== null || row.amount !== null || row.balance !== null) neighbour = row;
     }
   };
