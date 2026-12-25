@@ -28,6 +28,8 @@ export interface ProgressProps {
   action?: ReactNode;
   /** `inline` — the text beside the bar (12 px); `stacked` — the text above it (6 px). */
   layout?: "inline" | "stacked";
+  /** `false` — no live region: the place says what matters itself, the changing number is not read out. */
+  announce?: boolean;
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function Progress({
   text,
   action,
   layout = "inline",
+  announce = true,
   className,
 }: ProgressProps) {
   const { t, locale } = useI18n();
@@ -136,9 +139,11 @@ export function Progress({
         )}
       </div>
       {/* One polite status outside the bar: running changes at most once every 5 s, the end at once. */}
-      <span role="status" className="ws-visually-hidden">
-        {announcement}
-      </span>
+      {announce && (
+        <span role="status" className="ws-visually-hidden">
+          {announcement}
+        </span>
+      )}
     </div>
   );
 }

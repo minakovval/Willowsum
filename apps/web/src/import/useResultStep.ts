@@ -3,6 +3,7 @@ import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
 import { armNewPairs } from "./newPairs.ts";
 import { loadBatch, loadReadiness, type BatchDetail } from "./api.ts";
+import { useApplyProgress } from "./useApplyProgress.ts";
 import type { Refusal } from "./readiness.ts";
 import {
   applyBatch,
@@ -25,8 +26,11 @@ type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 /** What the step shows. «applying» is the apply in progress; «refused» the apply that could not write rows (all or nothing). */
 export type ResultView =
   | { readonly kind: "loading" }
-  /** `sent`: the apply request is on its way — from then on it runs to its end also when the window is closed. */
-  | { readonly kind: "applying"; readonly sent?: boolean }
+  /**
+   * `sent`: the apply request is on its way — from then on it runs to its end also when the window is closed. `watched`:
+   * this page sent none, the batch was found `applying` and is only read until it ends.
+   */
+  | { readonly kind: "applying"; readonly sent?: boolean; readonly watched?: boolean }
   /** A reviewed batch, not applied yet, opened without a click on «Застосувати»: nothing is written until the button is pressed. */
   | { readonly kind: "ready" }
   | { readonly kind: "missing" }
@@ -67,14 +71,22 @@ const problemOf = (o: Failed) => (o.kind === "problem" ? o.problem : null);
 
 /**
  * One run per batch at a time: React strict mode runs an effect twice, and a second call of the apply would only join
- * the first (IMP-04 FR 7) — but one request is enough.
+ * the first (IMP-04 FR 7) — but one request is enough. A step opened again while the run is in flight shows what it shows.
  */
-const running = new Map<string, Promise<ResultView>>();
+const running = new Map<string, Run>();
+
+interface Run {
+  promise: Promise<ResultView>;
+  view: ResultView | null;
+  readonly listeners: Set<(v: ResultView) => void>;
+}
 
 async function run(
   api: Api,
   batchId: string,
   intent: boolean,
+  /** The write was watched to its end on this visit: the result is not «applied before». */
+  watched: boolean,
   setView: (v: ResultView) => void,
 ): Promise<ResultView> {
   const b = await loadBatch(api, batchId);
@@ -88,11 +100,15 @@ async function run(
   if (state === "cancelled") return { kind: "cancelled" };
   const finished = state === "applied" || state === "rolled-back";
   if (!finished && state !== "parsed" && state !== "needs-review") return { kind: "not-parsed" };
-  let already = finished;
+  let already = finished && !watched;
   if (finished && b.data.applying) {
-    // Applied but still reported as applying: the idempotent apply (IMP-04 FR 7) settles it and returns the stored result.
+    // IMP-08@main-flows FR 13: the write runs (or a crash left its mark). Without a click nothing is sent, the batch is read.
+    if (!intent) return { kind: "applying", sent: true, watched: true };
+    // A click: the idempotent apply (IMP-04 FR 7) joins the write or goes on with an interrupted one.
+    setView({ kind: "applying", sent: true });
     const a = await applyBatch(api, batchId);
     if (!a.ok) return refusal(api, a, b.data);
+    already = !a.data.first;
   }
   if (!finished) {
     if (!intent) {
@@ -165,6 +181,7 @@ export function useResultStep(batchId: string) {
   const [rolledBack, setRolledBack] = useState<RolledBack["rollback"] | null>(null);
   const [searching, setSearching] = useState(false);
   const [pairingFailure, setPairingFailure] = useState<Failure | "again" | null>(null);
+  const watched = useRef(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -178,19 +195,27 @@ export function useResultStep(batchId: string) {
     const key = batchId;
     // The intent is spent by every visit, also one that joins a run in flight, so none is left for a later visit by address.
     const intent = takeApplyIntent(batchId);
-    let p = running.get(key);
-    if (!p) {
-      p = run(api, batchId, intent, (v) => {
-        if (alive.current) setView(v);
+    let r = running.get(key);
+    if (!r) {
+      const next: Run = { promise: Promise.resolve({ kind: "loading" }), view: null, listeners: new Set() };
+      next.promise = run(api, batchId, intent, watched.current, (v) => {
+        next.view = v;
+        next.listeners.forEach((l) => l(v));
       }).finally(() => running.delete(key));
-      running.set(key, p);
+      running.set(key, next);
+      r = next;
     }
     let live = true;
-    void p.then((v) => {
+    const listener = (v: ResultView) => {
       if (live) setView(v);
-    });
+    };
+    const entry = r;
+    entry.listeners.add(listener);
+    if (entry.view) listener(entry.view);
+    void entry.promise.then(listener);
     return () => {
       live = false;
+      entry.listeners.delete(listener);
     };
   }, [api, batchId, round]);
 
@@ -208,6 +233,13 @@ export function useResultStep(batchId: string) {
     setView({ kind: "applying" });
     setRound((n) => n + 1);
   }, [batchId]);
+
+  const reading = view.kind !== "applying" || !view.sent ? "off" : view.watched ? "watched" : "sent";
+  // The watched write ended (or was given up): the step is read as on any visit without a click.
+  const writing = useApplyProgress(api, batchId, reading, view, () => {
+    watched.current = true;
+    setRound((n) => n + 1);
+  });
 
   const rollback = useCallback(
     async (mode: RollbackMode): Promise<boolean> => {
@@ -290,6 +322,7 @@ export function useResultStep(batchId: string) {
     view,
     retry,
     apply,
+    writing,
     rollback,
     clearRollbackFailure,
     rolling,
