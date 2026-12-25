@@ -57,6 +57,13 @@ test('NFR-16@cloud FR 9 (#2266): scenario A reapplies the erasure journal by num
   assert.match(steps, /лише власник[^]*ADR-0013|ADR-0013[^]*лише власник/);
   assert.match(steps, /\{ "reapplied": N \}[^]*Якщо не вдалося[^]*reapply NOT completed[^]*трафік не відкривати/);
   assert.doesNotMatch(a, /поки немає\)/);
+  // a server without the service is not delivered to before the reapply (a delivery opens the traffic): only the image is pulled
+  const first = steps.slice(steps.indexOf('\n1. '), steps.indexOf('\n3. '));
+  assert.doesNotMatch(first, /доставити його/);
+  assert.match(first, /drill-image-pull[^]*WS_API_IMAGE=/);
+  // a pending «clear all data» has no job in the restored queue: the owner runs it like an account's
+  assert.doesNotMatch(steps, /виконує воркер/);
+  assert.match(steps, /обох областей[^]*`erasure run <requestId>`/);
   assert.match(a, /Сесії, створені після `T`/);
   assert.match(a, /Сесії, \*\*завершені\*\* після `T`/);
 });
