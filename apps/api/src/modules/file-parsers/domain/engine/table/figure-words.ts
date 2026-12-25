@@ -12,7 +12,7 @@ export const BALANCE_PHRASES: readonly string[] = [
   "сальдо на кінець",
   // en (UK, US, Canada)
   "opening balance", "closing balance", "beginning balance", "ending balance", "starting balance",
-  "start balance", "end balance", "previous balance", "new balance", "balance brought forward",
+  "start balance", "end balance", "previous balance", "balance brought forward",
   "balance carried forward", "brought forward", "carried forward", "balance forward",
   // fr
   "solde initial", "solde final", "solde précédent", "ancien solde", "nouveau solde", "solde d'ouverture",
@@ -20,16 +20,12 @@ export const BALANCE_PHRASES: readonly string[] = [
   // de
   "anfangssaldo", "endsaldo", "anfangsbestand", "endbestand", "alter kontostand", "neuer kontostand",
   "saldovortrag",
-  // es, pt
+  // es, pt, it
   "saldo inicial", "saldo final", "saldo anterior", "saldo de apertura", "saldo de cierre",
-  "saldo de abertura",
-  // it
-  "saldo iniziale", "saldo finale", "saldo precedente",
-  // nl
-  "beginsaldo", "eindsaldo", "openingssaldo", "vorig saldo", "nieuw saldo",
-  // pl
-  "saldo początkowe", "saldo końcowe", "saldo otwarcia", "saldo zamknięcia", "saldo z przeniesienia",
-  "saldo do przeniesienia",
+  "saldo de abertura", "saldo iniziale", "saldo finale", "saldo precedente",
+  // nl, pl
+  "beginsaldo", "eindsaldo", "openingssaldo", "vorig saldo", "nieuw saldo", "saldo początkowe",
+  "saldo końcowe", "saldo otwarcia", "saldo zamknięcia", "saldo z przeniesienia", "saldo do przeniesienia",
   // cs, sk, ro, hu
   "počáteční zůstatek", "konečný zůstatek", "počiatočný zostatok", "konečný zostatok", "sold inițial",
   "sold final", "sold precedent", "nyitó egyenleg", "záró egyenleg",
@@ -37,6 +33,9 @@ export const BALANCE_PHRASES: readonly string[] = [
   "ingående saldo", "utgående saldo", "primosaldo", "ultimosaldo", "inngående saldo", "alkusaldo",
   "loppusaldo",
 ];
+
+/** Balance words that are also a shop's name: the person says which, unless the balances do. */
+export const DOUBTFUL_BALANCES: ReadonlySet<string> = new Set(["new balance"]);
 
 // prettier-ignore
 export const TOTAL_PHRASES: readonly string[] = [

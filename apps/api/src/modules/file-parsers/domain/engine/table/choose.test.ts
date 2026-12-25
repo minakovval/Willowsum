@@ -191,6 +191,31 @@ describe("ENG-02@engine FR 2: a proof is an equality of the file's own numbers",
     expect(provenOf(false, a, b, ";Total debits;30")).toBe(true);
   });
 
+  it("ENG-02@engine FR 2: a total does not prove amounts that the printed balances contradict", () => {
+    const records = candidates(
+      "2026-03-01;Shop;-20;-22;78\n2026-03-02;Cafe;-25;-28;50\n2026-03-03;Rent;-30;-38;12\n;Total;-75;;12",
+    )[0]!;
+    const [original, booked] = [2, 3].map((column) =>
+      readingFrom(records, roles(0, { amountColumns: [column], balanceColumn: 4 })),
+    );
+    expect(chooseReading([original!, booked!]).kind).toBe("open");
+  });
+
+  it("ENG-02@engine FR 2: rows of another delimiter below two equal balances are no empty period", () => {
+    const readings = candidates(
+      [
+        "2026-03-01,Opening balance,500",
+        "2026-03-31,Closing balance,500",
+        "2026-03-02;Shop;-20",
+        "2026-03-04;Back;20",
+        "2026-03-05;Cafe;-7",
+      ].join("\n"),
+    ).map((candidate) => readingFrom(candidate, roles(0)));
+    expect(readings.some(({ operations, proven }) => proven && operations.length === 0)).toBe(false);
+    const choice = chooseReading(readings);
+    expect(choice.kind === "decided" && readings[choice.reading]!.operations.length).toBe(3);
+  });
+
   it("ENG-02@engine FR 2: a record left unrecognised takes the proof away", () => {
     expect(provenOf(false, a, b, ";Total;-30", "2026-03-03;Broken;x")).toBe(false);
   });

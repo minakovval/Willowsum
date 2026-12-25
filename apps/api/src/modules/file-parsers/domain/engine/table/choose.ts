@@ -128,14 +128,16 @@ interface Checkpoint {
 
 /**
  * Balances that hold: between each two printed ones, newer = older + the operations between, the file running one way
- * throughout. A balance that does not fit is no proof at all. A zero amount shows nothing, so two others are needed.
+ * throughout. A zero amount shows nothing, so two others are needed. False when they fit neither way: whatever a total
+ * says, the amounts are then not proven.
  */
 function coverByBalances(
   operations: readonly LedgerRecord[],
   checkpoints: readonly Checkpoint[],
   covered: Set<number>,
-): void {
-  if (checkpoints.length < 2 || checkpoints.some(({ value }) => value === null)) return;
+): boolean {
+  if (checkpoints.length < 2 || checkpoints.some(({ value }) => value === null)) return true;
+  let fits = false;
   for (const newestFirst of [false, true]) {
     const between: number[] = [];
     let holds = true;
@@ -152,13 +154,15 @@ function coverByBalances(
       const [older, newer] = newestFirst ? [after, before] : [before, after];
       holds = older.value!.plus(sum).equals(newer.value!);
     }
+    fits ||= holds;
     if (!holds || between.filter((at) => !operations[at]!.amount!.isZero()).length < 2) continue;
     for (const at of between) covered.add(operations[at]!.index);
     // The oldest running balance stands for its own row: nothing is printed before it.
     const oldest = checkpoints[newestFirst ? checkpoints.length - 1 : 0]!;
     if (oldest.isOperation) covered.add(operations[oldest.at]!.index);
-    return;
+    return true;
   }
+  return fits;
 }
 
 /** The operations since the previous total: all of them, or one direction. */
@@ -185,8 +189,8 @@ function coverByTotal(total: Decimal, segment: ReturnType<typeof emptySegment>, 
   }
 }
 
-/** The records of one table: every operation that an equality of its figures reaches. */
-function coverTable(records: readonly LedgerRecord[], covered: Set<number>): void {
+/** Every operation of one table that an equality of its figures reaches; false when its balances do not fit. */
+function coverTable(records: readonly LedgerRecord[], covered: Set<number>): boolean {
   const operations: LedgerRecord[] = [];
   const checkpoints: Checkpoint[] = [];
   let segment = emptySegment();
@@ -208,7 +212,7 @@ function coverTable(records: readonly LedgerRecord[], covered: Set<number>): voi
       closed = true;
     }
   }
-  coverByBalances(operations, checkpoints, covered);
+  return coverByBalances(operations, checkpoints, covered);
 }
 
 /** Records left unread, failed checks and open choices leave a reading unproven: nothing is dropped to make sums fit. */
@@ -223,12 +227,13 @@ function isProven(ledger: RecordLedger, tables: readonly TableLayout[]): boolean
   }
   const covered = new Set<number>();
   let from = 0;
+  let fits = true;
   tables.forEach((table, k) => {
     const to = k === tables.length - 1 ? ledger.records.length : table.lastRecord + 1;
-    coverTable(ledger.records.slice(from, to), covered);
+    fits = coverTable(ledger.records.slice(from, to), covered) && fits;
     from = to;
   });
-  return covered.size === counts.operation;
+  return fits && covered.size === counts.operation;
 }
 
 /** The reading of one split candidate: `tables` and `ledger` are those built from its `records`. */

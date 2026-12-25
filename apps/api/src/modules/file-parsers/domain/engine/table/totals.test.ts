@@ -127,6 +127,40 @@ describe("ENG-02@engine FR 6: words of balances and totals", () => {
     expect(at(exact, 3).class).toBe("total");
   });
 
+  it.each([
+    ["oldest first", ["2026-03-01;a;-20;80", "2026-03-02;b;-25;55", "2026-03-03;TOTAL;-45;10"]],
+    ["newest first", ["2026-03-03;a;-20;80", "2026-03-02;b;-25;100", "2026-03-01;TOTAL;-45;125"]],
+    ["next balance", ["2026-03-01;a;-20;80", "2026-03-02;b;-25;55", ";TOTAL;-45;", "2026-03-04;c;-4;6"]],
+  ])("ENG-02@engine FR 6: a «Total» the printed balances count as an operation is asked: %s", (_, rows) => {
+    const ledger = read([BALANCED, ...rows], withBalance);
+    expect(at(ledger, 3)).toMatchObject({ class: "unrecognised", reason: "total-or-operation" });
+  });
+
+  it("ENG-02@engine FR 6: balances that fit with the record when read upwards prove no wordless total", () => {
+    const ledger = read([
+      HEADER,
+      "2026-03-31;Closing balance;100",
+      "2026-03-04;a;-10",
+      "2026-03-03;b;-10",
+      "2026-03-02;c;-20",
+      "2026-03-01;d;30",
+      "2026-03-01;Opening balance;110",
+    ]);
+    expect(at(ledger, 4)).toMatchObject({ class: "operation", marks: ["possible-total"] });
+  });
+
+  it("ENG-02@engine FR 6: a balance word that is also a shop is asked, and no empty period is claimed", () => {
+    const ledger = read([HEADER, "2026-03-02;New Balance;-89.90"]);
+    expect(at(ledger, 1)).toMatchObject({ class: "unrecognised", reason: "balance-or-operation" });
+    expect(ledger.openChoices).toEqual([{ record: 1, variants: ["balance", "operation"] }]);
+    expect(ledger.noOperations).toBe(false);
+  });
+
+  it("ENG-02@engine FR 4: a dated balance is the nearest date above", () => {
+    const ledger = read([HEADER, "2026-03-01;a;-1", "2026-03-02;Opening balance;99", ";b;-5", ";c;-7"]);
+    expect(ledger.records.slice(3).map(({ date }) => date)).toEqual(["2026-03-02", "2026-03-02"]);
+  });
+
   it("ENG-02@engine FR 6: a «Total» that is an operation counts in the sums after it", () => {
     const ledger = read([HEADER, "2026-03-01;a;-1", "2026-03-01;Total;-1", "2026-03-01;b;-5", ";x;-7"]);
     expect(at(ledger, 4).marks).toContain("possible-total");

@@ -3,7 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import { stripInvisible } from "../text/clean.ts";
-import { BALANCE_PHRASES, TOTAL_PHRASES, TOTAL_QUALIFIERS } from "./figure-words.ts";
+import { BALANCE_PHRASES, DOUBTFUL_BALANCES, TOTAL_PHRASES, TOTAL_QUALIFIERS } from "./figure-words.ts";
 
 const wordsOf = (text: string): string[] =>
   stripInvisible(text)
@@ -23,12 +23,13 @@ const YEAR = /^(?:19|20)\d\d$/;
  * `balance` and `total`: the whole description is the word-mark (a total may add names of a direction, a currency or a
  * period). `mentions-total`: a total word beside other text.
  */
-export type Wording = "balance" | "total" | "mentions-total" | "other";
+export type Wording = "balance" | "maybe-balance" | "total" | "mentions-total" | "other";
 
 export function wordingOf(description: string): Wording {
   const words = wordsOf(description);
   // A longer text is no phrase of the list: not joining it keeps the work small.
   if (words.length <= 8 && BALANCES.has(words.join(" "))) return "balance";
+  if (words.length <= 8 && DOUBTFUL_BALANCES.has(words.join(" "))) return "maybe-balance";
   let total = false;
   let pure = true;
   for (let at = 0; at < words.length;) {
@@ -69,6 +70,7 @@ export type Finding =
   | "total-by-balance"
   | "total-does-not-match"
   /** The person says which it is. */
+  | "balance-or-operation"
   | "total-or-operation";
 
 export interface Figures {
@@ -87,11 +89,8 @@ interface Sum {
 }
 
 /** The records since the previous total: all of them and each direction. */
-const emptySegment = () => ({
-  all: { sum: ZERO, count: 0 } as Sum,
-  in: { sum: ZERO, count: 0 } as Sum,
-  out: { sum: ZERO, count: 0 } as Sum,
-});
+const emptySum = (): Sum => ({ sum: ZERO, count: 0 });
+const emptySegment = () => ({ all: emptySum(), in: emptySum(), out: emptySum() });
 
 const put = (into: Sum, amount: Decimal): void => {
   into.sum = into.sum.plus(amount);
@@ -117,22 +116,26 @@ const printedBalance = (record: FigureRecord): Decimal | null => {
 
 const countsInSums = (record: FigureRecord): boolean =>
   record.known === null &&
-  record.wording !== "balance" &&
-  record.wording !== "total" &&
+  (record.wording === "other" || record.wording === "mentions-total") &&
   record.amount !== null;
+
+/** `own`: the amount of the record that prints the balance. */
+type Below = Readonly<Record<"balance" | "sum" | "own", Decimal>>;
 
 /** For each record, the next printed balance below it and the sum of the amounts up to and including that record. */
 function balancesBelow(records: readonly FigureRecord[]) {
-  const below = new Array<{ balance: Decimal; sum: Decimal } | null>(records.length);
-  let next: { balance: Decimal; sum: Decimal } | null = null;
+  const below = new Array<Below | null>(records.length);
+  let next: Below | null = null;
   for (let at = records.length - 1; at >= 0; at--) {
     below[at] = next;
     const record = records[at]!;
     const amount = countsInSums(record) ? record.amount! : ZERO;
     const balance = printedBalance(record);
-    if (!record.sound) next = null;
-    else if (balance !== null) next = { balance, sum: amount };
-    else if (next !== null) next = { balance: next.balance, sum: next.sum.plus(amount) };
+    // An amount that the person may call an operation leaves the balances past it unproven.
+    const asked = record.wording === "maybe-balance" || (record.wording === "total" && record.dated);
+    if (!record.sound || (asked && record.known === null && record.amount !== null)) next = null;
+    else if (balance !== null) next = { balance, sum: amount, own: amount };
+    else if (next !== null) next = { balance: next.balance, sum: next.sum.plus(amount), own: next.own };
   }
   return below;
 }
@@ -177,6 +180,18 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
   // The balance expected here, from the last printed one; `proven` once the file has shown that it runs downwards.
   let expected: Decimal | null = null;
   let proven = false;
+  // The last printed balance and the amount of its own record.
+  let last = { balance: ZERO, own: ZERO };
+
+  /** The printed balances fit with this amount among the operations, the file running either way. */
+  const fitsAsOperation = ({ amount, balance }: FigureRecord, next: Below | null): boolean => {
+    if (expected === null || !amount || amount.isZero()) return false;
+    const older = last.balance.plus(last.balance).minus(expected).minus(last.own);
+    if (balance !== null) return balance.equals(expected.plus(amount)) || balance.equals(older);
+    if (next === null) return false;
+    const rest = amount.plus(next.sum);
+    return next.balance.equals(expected.plus(rest)) || next.balance.equals(older.minus(rest).plus(next.own));
+  };
 
   const add = (amount: Decimal) => {
     if (closed) segment = emptySegment();
@@ -189,17 +204,25 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
 
   records.forEach((record, at) => {
     const { index, wording, amount, balance, sound } = record;
+    const free = record.known === null && sound;
     let finding: Finding | null = null;
-    if (record.known === null && sound && wording === "balance") {
+    // «New balance» that equals the balance expected here is no shop; a purchase may equal one below zero.
+    if (free && wording === "maybe-balance" && amount && (amount.isNegative() || !expected?.equals(amount))) {
+      finding = "balance-or-operation";
+    } else if (free && /^(?:maybe-)?balance$/.test(wording)) {
       const two = balance !== null && amount !== null && !balance.equals(amount);
       if (two) finding = "balance-two-values";
       else if (balance !== null || amount !== null) finding = "balance";
-    } else if (record.known === null && sound && amount !== null) {
+    } else if (free && amount !== null) {
       if (wording === "total") {
         const count = matched(amount, segment);
         if (count === 0) finding = "total-does-not-match";
         else if (count === 1) sumLike.add(index);
-        else if (record.dated && (lastOperation > at || !hasBalanceColumn)) finding = "total-or-operation";
+        else if (
+          (record.dated && (lastOperation > at || !hasBalanceColumn)) ||
+          fitsAsOperation(record, below[at]!)
+        )
+          finding = "total-or-operation";
         else finding = "total";
       } else if (wording === "mentions-total") {
         const isRun =
@@ -216,7 +239,8 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
           (balance !== null
             ? balance.equals(expected)
             : next != null && next.balance.equals(expected.plus(next.sum)));
-        if (without) finding = "total-by-balance";
+        // Read from the newest down, the same balances may need it: then it is no proof.
+        if (without && !fitsAsOperation(record, next ?? null)) finding = "total-by-balance";
         else sumLike.add(index);
       }
     }
@@ -230,17 +254,19 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
       (finding !== null && !isBalance) ||
       (wording === "total" && !operationAfterAll);
     if (isTotal) closed = true;
+    if (isTotal && !["total", "total-by-balance"].includes(finding ?? "total")) proven = false;
     else if (!isBalance && (operationAfterAll || countsInSums(record))) add(amount!);
 
-    const printed = printedBalance(record);
+    const printed = isBalance ? (balance ?? amount) : printedBalance(record);
     if (!sound) {
       expected = null;
       proven = false;
-    } else if (isTotal) return;
+    } else if (isTotal && (printed === null || finding === "total-by-balance")) return;
     else if (printed !== null) {
       const step = expected !== null && !isBalance && amount !== null ? expected.plus(amount) : null;
       proven = isBalance || (step?.equals(printed) ?? false);
       expected = printed;
+      last = { balance: printed, own: isBalance ? ZERO : (amount ?? ZERO) };
     } else if (expected !== null && amount !== null) expected = expected.plus(amount);
   });
   return { findings, sumLike, carryLike: carryLikeOf(records, findings) };

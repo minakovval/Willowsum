@@ -119,6 +119,13 @@ export function looksLikeRow(cells: readonly string[]): boolean {
   );
 }
 
+/** A row of another delimiter, left whole in one cell: other readings of the file may split it. */
+export const looksUnsplit = (cells: readonly string[]): boolean =>
+  cells.some(
+    (cell) =>
+      cell.length <= 1_000 && [";", ",", "|", "\t"].some((delimiter) => looksLikeRow(cell.split(delimiter))),
+  );
+
 /**
  * Whether a record outside every table may be a lost row: a cell is a date or a figure, or the record is one cell (a
  * line that was not split) holding both.

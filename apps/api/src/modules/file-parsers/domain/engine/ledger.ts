@@ -12,6 +12,7 @@ import {
   looksCutAt,
   looksLikeData,
   looksLikeRow,
+  looksUnsplit,
   rowShapeOf,
 } from "./table/values.ts";
 
@@ -51,6 +52,7 @@ export type RecordReason =
   | "no-amount"
   | "balance-word"
   | "balance-two-values"
+  | "balance-or-operation"
   | "sum-of-records"
   | "sum-proven-by-balance"
   | "total-does-not-match"
@@ -87,7 +89,7 @@ export interface OpenState {
 /** A record whose class is the person's choice (ENG-02 FR 6): it has no class until they answer. */
 export interface OpenChoice {
   readonly record: number;
-  readonly variants: readonly ["total", "operation"];
+  readonly variants: readonly ["total" | "balance", "operation"];
 }
 
 export interface PrintedBalance {
@@ -349,6 +351,7 @@ interface Account {
 const FOUND: Readonly<Record<Finding, readonly [RecordClass, RecordReason]>> = {
   balance: ["balance", "balance-word"],
   "balance-two-values": ["unrecognised", "balance-two-values"],
+  "balance-or-operation": ["unrecognised", "balance-or-operation"],
   total: ["total", "sum-of-records"],
   "total-by-balance": ["total", "sum-proven-by-balance"],
   "total-does-not-match": ["unrecognised", "total-does-not-match"],
@@ -432,11 +435,12 @@ function accountFor(
     // Outside a table only the intro of the first one may hold figures; elsewhere they may be a lost row, also when only
     // the readers of a table next to it know the date or the amount («120,50 грн» has no shape of a figure).
     const lost = () =>
-      layout && before && !span.previous
+      looksUnsplit(record) ||
+      (layout && before && !span.previous
         ? facts!.isShapedAsRow(record) || looksLikeRow(record)
         : looksLikeData(record) ||
           [span.previous, layout].some((table) => table !== null && isReadable(record, table)) ||
-          ((marks[index]?.length ?? 0) > 0 && record.some((cell) => /\d/.test(cell)));
+          ((marks[index]?.length ?? 0) > 0 && record.some((cell) => /\d/.test(cell))));
 
     const finding = figures.findings.get(index);
     let verdict: Verdict;
@@ -453,12 +457,9 @@ function accountFor(
     else if (outside && before) verdict = plain("intro", "before-table");
     else if (outside) verdict = plain("footer", "after-table");
     else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
-    if (figures.sumLike.has(index)) {
-      verdict = { ...verdict, marks: [...verdict.marks, "possible-total"] };
-    }
-    if (figures.carryLike.has(index)) {
-      verdict = { ...verdict, marks: [...verdict.marks, "possible-balance"] };
-    }
+    const possible: RecordMark[] = figures.sumLike.has(index) ? ["possible-total"] : [];
+    if (figures.carryLike.has(index)) possible.push("possible-balance");
+    verdict = { ...verdict, marks: [...verdict.marks, ...possible] };
     if (marks[index]?.includes("doubtful-quote")) {
       verdict = { ...verdict, marks: [...verdict.marks, "doubtful-quote"] };
     }
@@ -470,8 +471,10 @@ function accountFor(
     if (verdict.class === "operation") operationAbove = index;
     else if (!["continuation", "empty", "header"].includes(verdict.class)) operationAbove = null;
 
-    // A found record passes no date down; one that may be an operation hides which date is the nearest.
-    if (finding === "total-or-operation" && row!.date !== dateAbove) dateAbove = null;
+    // A found balance or total is the nearest dated record too; one left unrecognised hides which date is the nearest.
+    if (finding !== undefined && row!.date !== null && row!.date !== dateAbove) {
+      dateAbove = verdict.class === "unrecognised" ? null : row!.date;
+    }
     if (row !== null && !outside && !finding && !["header", "continuation"].includes(verdict.class)) {
       // A data record whose date cannot be told hides which date is the nearest one: none is passed down.
       const unknown = ["date-unreadable", "cell-count-differs", "stray-quote"].includes(row.fault ?? "");
@@ -486,8 +489,9 @@ function accountFor(
     if (verdict.class === "balance") {
       account.balances.push({ record: index, value: row?.balance ?? row?.amount ?? null });
     }
-    if (verdict.reason === "total-or-operation") {
-      account.openChoices.push({ record: index, variants: ["total", "operation"] });
+    if (finding === "total-or-operation" || finding === "balance-or-operation") {
+      const figure = finding === "total-or-operation" ? "total" : "balance";
+      account.openChoices.push({ record: index, variants: [figure, "operation"] });
     }
     if (verdict.reason === "total-does-not-match") account.failedChecks.push(index);
     account.records.push({ index, ...verdict, amount: row?.amount ?? null, balance: row?.balance ?? null });
@@ -534,7 +538,7 @@ export function buildLedger(
     balances,
     noOperations: balances.length > 0 && counts.operation === 0 && counts.unrecognised === 0,
   };
-  const nonEmpty = counts.empty < records.length;
+  const nonEmpty = counts.empty < records.length && openChoices.length === 0;
   if (nonEmpty && counts.operation === 0 && counts.balance === 0) throw new NothingToImportError(ledger);
   return ledger;
 }

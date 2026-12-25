@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/table/records.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/split.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/find.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/totals.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/choose.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/table/records.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/split.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/find.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/totals.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/choose.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/lost-operations.test.ts`
 
 **Мета.** Як учасник простору, я хочу завантажити таблицю з шапкою, підсумками й кількома частинами, щоб операціями стали лише операції.
 
