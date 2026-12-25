@@ -9,7 +9,7 @@ name: e2e on main
 # e2e run, a diff that cannot be listed, or a manual start (workflow_dispatch) always runs them. A run that
 # skipped `e2e` or was cancelled is no baseline; the alert range starts at the last green SHA. The steps of `e2e` are the same as that job's in pr-checks.yml (a test in
 # tools/pr-rules/test keeps them equal). A failure is the signal: the run is red and the separate `alert` job
-# comments on (or opens) the issue labelled `main-check` (the one the daily check of main uses), naming the range of
+# comments on (or opens) this workflow's own issue labelled `main-check` (also when a job ran out of time), naming the range of
 # commits tested (last successful SHA..tested SHA), so the culprit is one of those merges.
 # Least privilege (security review #1327, as PRC-02 `publish`): `decide` and `e2e` run repository code (the script; the
 # dependency install, the build, the specs) with read-only tokens (`actions: read` for `decide` only); only `alert`, which
@@ -164,8 +164,9 @@ jobs:
 
   alert:
     # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue. It also fires when `decide` itself fails (no silent run).
+    # A job stopped by its timeout ends as `cancelled`, not `failure`, so both alert.
     needs: [decide, e2e]
-    if: failure() && (needs.decide.result == 'failure' || needs.e2e.result == 'failure') && github.ref == 'refs/heads/main'
+    if: always() && (needs.decide.result == 'failure' || needs.decide.result == 'cancelled' || needs.e2e.result == 'failure' || needs.e2e.result == 'cancelled') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -183,10 +184,14 @@ jobs:
           else
             range="tested commit: ${SHA} (no previous successful e2e run)"
           fi
-          text="e2e on main failed at ${SHA}: ${RUN_URL}; ${range}"
-          n=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=main-check&state=open&per_page=1" --jq '.[0].number // empty')
+          text="e2e on main failed or ran out of time at ${SHA}: ${RUN_URL}; ${range}"
+          # This check's own issue, by the marker: another check's green run closes its issue, not this one.
+          marker="<!-- main-check:e2e-main -->"
+          found=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?labels=main-check&state=open&per_page=100" \
+            --jq '.[] | select((.html_url | contains("/issues/")) and .user.login=="github-actions[bot]" and ((.body // "") | contains("<!-- main-check:e2e-main -->"))) | .number')
+          n=$(printf '%s\n' "$found" | head -n 1)
           if [ -n "$n" ]; then
             gh api "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" -f body="$text"
           else
-            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="e2e on main failed" -f body="$text" -f 'labels[]=main-check'
+            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="e2e on main failed" -f body="${marker}"$'\n'"$text" -f 'labels[]=main-check'
           fi

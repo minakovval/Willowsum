@@ -696,3 +696,30 @@ export const operationDates = ({ columns }: DateDecision, row: number): readonly
     text: column.cells[row] ?? "",
     date: valueAt(column, row),
   }));
+
+export interface MainDates {
+  /** The position among the date columns. */
+  readonly column: number;
+  /** One per record of the longest column; null where the main column gives no date. */
+  readonly dates: readonly (string | null)[];
+}
+
+/**
+ * FR 4: the date of every record, from the main column only. Null while the person has yet to choose that column or its
+ * date order: no guess and no default stands in for the answer. The result carries no doubts: a caller also takes
+ * `review` of the column (FR 7: only its rows with one reading are dated), `yearQuestion` (an open year is a null row)
+ * and the marks of `readDateCell`.
+ */
+export function mainDates({ columns, primary }: DateDecision): MainDates | null {
+  // Without a question there is at most one column to take, or all are the same.
+  const chosen = primary ? primary.value : "0";
+  const column = chosen === null ? undefined : columns[Number(chosen)];
+  if (!column || isAsked(column)) return null;
+  // «The same in all rows» is not certain yet: the answer about another column's order may tell them apart.
+  if (primary?.basis === "proof" && columns.some(isAsked)) return null;
+  const rows = columns.reduce((most, { cells }) => Math.max(most, cells.length), 0);
+  return {
+    column: Number(chosen),
+    dates: Array.from({ length: rows }, (_, row) => valueAt(column, row)),
+  };
+}
