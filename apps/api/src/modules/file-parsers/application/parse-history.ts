@@ -114,24 +114,22 @@ const columnOfRole = (view: StatementAnalysis, role: string): number | undefined
  * says no account). Null — the sides are not that clear.
  */
 function namedPair(view: StatementAnalysis) {
+  // A column of a balance, a fee, a rate or a cashback is neither a side's currency nor its sum.
+  const ofRow = (header: string | null): header is string =>
+    !!header &&
+    !notAmountHeader(header) &&
+    !/коміс|комисс/iu.test(header) &&
+    (["balance", "fee", "exchange-rate"] as const).every((r) => !roleHeaderWord(header, r));
   const codes = view.columns.filter(
     ({ header }) =>
-      !!header &&
+      ofRow(header) &&
       !isAmountHeader(header) &&
-      !roleHeaderWord(header, "exchange-rate") &&
       (roleHeaderWord(header, "currency") || roleHeaderWord(header, "original-currency")),
   );
   const [code, otherCode] = [true, false].map((own) =>
     codes.filter((c) => isAccountCurrencyHeader(c.header!) === own),
   );
-  const sums = view.columns.filter(
-    ({ header }) =>
-      !!header &&
-      isAmountHeader(header) &&
-      !notAmountHeader(header) &&
-      !roleHeaderWord(header, "balance") &&
-      !roleHeaderWord(header, "fee"),
-  );
+  const sums = view.columns.filter(({ header }) => ofRow(header) && isAmountHeader(header));
   const account = sums.filter((c) => isAccountSumHeader(c.header!) && !/local/i.test(c.header!));
   const others = sums.filter((c) => c !== account[0]);
   if (code!.length !== 1 || otherCode!.length !== 1 || account.length !== 1 || others.length !== 1)

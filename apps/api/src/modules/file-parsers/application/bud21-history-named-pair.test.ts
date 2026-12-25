@@ -85,6 +85,14 @@ describe("BUD-21@PoC FR 28: files the named pair does not change (#2458)", () =>
     expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(26);
   });
 
+  it.each(["Fee currency", "Валюта комісії", "Balance currency", "Cashback currency"])(
+    "BUD-21@PoC FR 28: «%s» is no purchase's currency",
+    (name) => {
+      const read = parse(["Foreign amount", name, "Amount", "Currency"], ["-8.34,CAD,-6.16,USD"]);
+      expect(money(read)).toEqual([["-8.34", "USD"]]);
+    },
+  );
+
   it("BUD-21@PoC FR 28: two sums with one currency column: the leftmost stays", () => {
     const read = parse(["Foreign amount", "Amount", "Currency"], ["-8.34,-6.16,USD"]);
     expect(money(read)).toEqual([["-8.34", "USD"]]);
