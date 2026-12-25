@@ -10,16 +10,19 @@ export const OWN_ACCOUNT = "own";
  * The account's id: a name-based UUID of the batch, the file and what the account is in the file — the same for the same
  * decision, always. `key` names the account in `found` (the file's accounts as read now), but it is only its place there:
  * a re-reading may move it (issue #2368). So the id is made of how the account was found, its name, its currency and its
- * number among the equal ones. A file with no list of accounts has one account, `own`.
+ * number among the equal ones. Accounts the file shows alike («…1234») have only their order to tell them apart, so
+ * `name` — the one the person's «Створити рахунок» gives — is part of theirs: after a re-reading in another order the
+ * rows never go to an account made under another name. A file with no list of accounts has one account, `own`.
  */
 export function createdAccountId(
   batchId: string,
   fileId: string,
   key: string,
   found: FileAccounts | undefined,
+  name?: string,
 ): string {
   const h = createHash("sha256")
-    .update(`import-account:${batchId}:${fileId}:${identityOf(found, key)}`)
+    .update(`import-account:${batchId}:${fileId}:${identityOf(found, key, name)}`)
     .digest();
   h[6] = (h[6]! & 0x0f) | 0x50;
   h[8] = (h[8]! & 0x3f) | 0x80;
@@ -28,12 +31,13 @@ export function createdAccountId(
 }
 
 /** What tells the account `key` apart from the others; the key itself for `own` and for one the list does not have. */
-function identityOf(found: FileAccounts | undefined, key: string): string {
+function identityOf(found: FileAccounts | undefined, key: string, name?: string): string {
   const account = found?.accounts.find((a) => a.key === key);
   if (!found || !account) return key;
   // The name's first spelling names the account, and another order of rows gives another one: the case is not part of it.
   const of = (a: FileAccount) => JSON.stringify([found.source, a.name.toLowerCase(), a.currency]);
   const mine = of(account);
-  const before = found.accounts.slice(0, found.accounts.indexOf(account));
-  return JSON.stringify([mine, before.filter((a) => of(a) === mine).length]);
+  const equal = found.accounts.filter((a) => of(a) === mine);
+  const place = equal.indexOf(account);
+  return JSON.stringify(equal.length > 1 && name !== undefined ? [mine, place, name] : [mine, place]);
 }

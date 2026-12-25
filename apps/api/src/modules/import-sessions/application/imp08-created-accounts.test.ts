@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
 import { accountsToCreate, createdAccountId, last4Of, OWN_ACCOUNT } from "./created-accounts.ts";
+import { balancesToSet } from "./opening-balances.ts";
 import {
   checkDecision,
   DecisionRefused,
@@ -258,6 +259,42 @@ describe("IMP-16@main-flows FR 3: the account's id says which batch made it", ()
     // Equal ones are told apart by their number among equals, not by their place.
     const moved = of("column", acc("a0", "Моно", "USD"), acc("a1", "Моно", "EUR"), acc("a2", "Моно", "EUR"));
     expect([id(moved, "a1"), id(moved, "a0"), id(moved, "a2")]).toEqual(ids.slice(0, 3));
+  });
+
+  it("IMP-08@main-flows FR 8: of accounts the file shows alike the person's name is part of the id; of any other it is not", () => {
+    const alike = of("column", acc("a0", "…1234"), acc("a1", "…1234"), acc("a2", "Готівка"));
+    const named = (key: string, name: string) => createdAccountId(BATCH, FILE, key, alike, name);
+    expect(named("a0", "Картка Івана")).not.toBe(named("a0", "Картка Олени"));
+    expect(named("a0", "…1234")).not.toBe(named("a1", "…1234"));
+    expect(named("a2", "Готівка дома")).toBe(named("a2", "Готівка"));
+    // Only one of them left in the file: not the account made for the other.
+    expect(createdAccountId(BATCH, FILE, "a0", of("column", acc("a0", "…1234")), "Картка Івана")).not.toBe(
+      named("a0", "Картка Олени"),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8: the same account in two files of the batch is two accounts", () => {
+    const found = review().checks.accounts;
+    expect(createdAccountId(BATCH, MINE, "a0", found)).not.toBe(createdAccountId(BATCH, FILE, "a0", found));
+  });
+
+  it("IMP-08@main-flows FR 8: of accounts shown alike the plan, the accounts made and the balances name the same ids", () => {
+    const f = review();
+    const same = {
+      ...f,
+      checks: { ...f.checks, accounts: of("column", acc("a0", "…1234"), acc("a1", "…1234")) },
+    } as FileReview;
+    const d = decide(same, [
+      create("a0", { name: "Картка Олени", balances: [{ currency: "UAH", amount: "10" }] }),
+      create("a1", { name: "Картка Івана", balances: [{ currency: "UAH", amount: "20" }] }),
+    ]);
+    const made = accountsToCreate([same], d).map((c) => c.accountId);
+    expect(new Set(made).size).toBe(2);
+    expect(readiness([same], d).files[0]!.accounts!.map((a) => a.accountId)).toEqual(made);
+    expect(balancesToSet([same], d).map((b) => [b.accountId, b.amount])).toEqual([
+      [made[0], "10"],
+      [made[1], "20"],
+    ]);
   });
 
   it("IMP-15@main-flows FR 7: a column of a wide file is made only once the person confirmed the accounts", () => {

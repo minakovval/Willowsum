@@ -874,7 +874,7 @@ function fileAccountPlan(
   // «пропустити» — nowhere; undefined — not a place yet.
   const placeOf = (key: string, d: ReturnType<typeof decisionOf>): string | null | undefined => {
     if (d?.action === "existing" && d.accountId) return d.accountId;
-    if (d?.action === "create") return createdAccountId(batchId, fileId, key, found);
+    if (d?.action === "create") return createdAccountId(batchId, fileId, key, found, d.name);
     if (d?.action === "skip") return null;
     return undefined;
   };

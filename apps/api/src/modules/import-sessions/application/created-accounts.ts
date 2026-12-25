@@ -65,7 +65,7 @@ export function accountsToCreate(
       out.push({
         fileId: id,
         key,
-        accountId: createdAccountId(f.batchId, id, key, found),
+        accountId: createdAccountId(f.batchId, id, key, found, d.name),
         name: d.name,
         bank: f.checks.detected?.bank ?? null,
         currency: chosen?.currency ?? d.currency,
@@ -81,7 +81,10 @@ export function accountsToCreate(
 
 /** The ports the batch's record of made accounts needs in its transaction. */
 export interface CreatedAccountsTx {
-  /** Writes what the apply is about to make, one row for each account id; a row already there stays (a retried apply). */
+  /**
+   * Writes what the apply is about to make, one row for each account id; a row already there stays (a retried apply).
+   * Locks the batch, so two applies at once never take one key; an account with no key left is {@link ApplyAccountRefused}.
+   */
   recordCreatedAccounts(
     batchId: string,
     rows: readonly { readonly fileId: string; readonly key: string; readonly accountId: string }[],

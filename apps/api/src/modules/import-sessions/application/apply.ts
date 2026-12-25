@@ -1219,7 +1219,7 @@ export async function applyBatch(
   // IMP-08@main-flows FR 8: «Створити рахунок» — the accounts are made now, before anything of the batch is written, so
   // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
   if (checked.creates.length > 0)
-    await makeAccounts(deps, ports, batchId, withRowCurrencies(checked.creates, prepared));
+    await makeAccounts(deps, ports, checked, withRowCurrencies(checked.creates, prepared));
 
   // IMP-08@main-flows FR 9, FR 10: «Створити категорію» — the same way, after the accounts and before the rows.
   if (checked.categories.length > 0) await makeCategories(deps, ports, batchId, checked.categories);
@@ -1581,12 +1581,22 @@ export async function applyBatch(
 async function makeAccounts(
   deps: Deps,
   ports: Pick<ApplyPorts, "run" | "createAccount">,
-  batchId: string,
+  checked: Pick<Checked, "batch" | "started">,
   creates: readonly AccountToCreate[],
 ): Promise<void> {
   if (!ports.createAccount) throw new Error("The apply is not wired to make accounts");
   const at = deps.now();
-  await ports.run((tx) => tx.recordCreatedAccounts(batchId, creates, at));
+  const batchId = checked.batch.id;
+  await ports.run(async (tx) => {
+    const batch = await tx.lockBatch(batchId);
+    if (!batch) throw new BatchNotFoundError();
+    // Read again, decided anew or finished (and perhaps cancelled) since the checks: no account of the old reading is
+    // made. Another apply of the same checks moved the version by one (step A joins it).
+    const joined = batch.version === checked.batch.version + 1 && (await tx.application(batchId))?.inProgress;
+    if (!checked.started && batch.version !== checked.batch.version && !joined)
+      throw new BatchStateErrorFor(batch.state);
+    await tx.recordCreatedAccounts(batchId, creates, at);
+  });
   for (const c of creates) {
     const made = await ports.createAccount(c);
     if (made.kind === "invalid") throw new ApplyAccountRefused(c.fileId, c.key, "account-invalid");
