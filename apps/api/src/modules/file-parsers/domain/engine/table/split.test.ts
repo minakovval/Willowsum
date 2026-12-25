@@ -41,6 +41,32 @@ describe("ENG-02@engine FR 1: the ways to split a file", () => {
     expect(first!.records[1]!.cells.at(-1)).toBe("-1,50");
   });
 
+  const TEXTS = "Card;Shop;Food;Main;Kyiv;Ann;Paid;Web;Note";
+  const INTRO = ["Account;x", "Period;y", "Owner;z", `Date;${TEXTS};Amount`];
+  it.each([
+    ["an intro", [...INTRO, ...Array.from({ length: 20 }, (_, i) => `${DAY(i)};${TEXTS};-1,50`)]],
+    [
+      "a thousands comma",
+      [...INTRO, ...Array.from({ length: 20 }, (_, i) => `${DAY(i)};${TEXTS};-1,234.50`)],
+    ],
+    [
+      "a comma before the time",
+      [...INTRO, ...Array.from({ length: 20 }, (_, i) => `${DAY(i)}, 12:30;${TEXTS};-1,50`)],
+    ],
+    [
+      "three tables",
+      [1, 2, 3].flatMap((texts) =>
+        Array.from({ length: 8 }, (_, i) => `${DAY(i)}, 12:30;${"x;".repeat(texts)}-1,50`),
+      ),
+    ],
+  ])("ENG-02@engine FR 1: a comma that cuts the rows is not the only reading, %s", (_, rows) => {
+    const found = split(rows.join("\n"));
+    const right = found.candidates.find((c) => c.delimiter === ";");
+    expect(right).toMatchObject({ plausible: true });
+    expect(right!.records.at(-1)!.cells.at(-1)).toMatch(/^-1,(50|234\.50)$/);
+    expect(found.onlyOnePlausible).toBe(false);
+  });
+
   it("ENG-02@engine AC 3: quotes hold their commas, so the comma is the only reading", () => {
     const rows = Array.from({ length: 6 }, (_, i) => `${DAY(i)},"Rent; flat ${i},\nKyiv","-${i + 1},50"`);
     const { candidates } = split(rows.join("\n"));
@@ -115,6 +141,35 @@ describe("ENG-02@engine FR 1: the ways to split a file", () => {
       const record = candidate.records[COLUMNS.length + i]!;
       expect(record).toMatchObject({ cells: [line], marks: ["off-grid"] });
     }
+  });
+});
+
+describe("ENG-02@engine FR 1: a debit and a credit column one space apart", () => {
+  const line = (date: string, payee: string, debit: string, credit: string) =>
+    `${date}  ${payee.padEnd(20)} ${debit.padStart(10)} ${credit.padStart(10)}`;
+  const rows = (last: string) =>
+    Array.from({ length: 20 }, (_, i) =>
+      i % 4 === 3
+        ? line(DAY(i), "Salary", "", i === 19 ? last : "100 000,00")
+        : line(DAY(i), `Shop ${i}`, `${i + 1},50`, ""),
+    );
+
+  it.each(["100 000,00", "5,00"])(
+    "ENG-02@engine FR 1: the figure keeps its column, last credit %s",
+    (last) => {
+      const { records } = best(rows(last).join("\n"));
+      expect(records[0]).toMatchObject({ cells: [DAY(0), "Shop 0", "1,50", ""], marks: [] });
+      expect(records[3]).toMatchObject({ cells: [DAY(3), "Salary", "", "100 000,00"], marks: [] });
+      expect(records[19]).toMatchObject({ cells: [DAY(19), "Salary", "", last], marks: [] });
+    },
+  );
+
+  it("ENG-02@engine FR 1: a line with both figures one space apart is marked and not cut", () => {
+    const both = line(DAY(20), "Correction", "7,00", "100 000,00");
+    expect(best([...rows("5,00"), both].join("\n")).records[20]).toMatchObject({
+      cells: [both],
+      marks: ["off-grid"],
+    });
   });
 });
 
