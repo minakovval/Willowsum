@@ -1433,7 +1433,7 @@
   overflow-wrap: anywhere;
 }
 
-/* IMP-05@main-flows FR 7: the dialog of a row typed by hand. */
+/* IMP-05@main-flows FR 7: the dialog of a row typed by hand and the block of the typed rows. */
 .imp-type {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--ws-space-1) * 56)), 1fr));
@@ -1445,5 +1445,47 @@
 .imp-type-wide {
   grid-column: 1 / -1;
   min-width: 0;
+  margin: 0;
+}
+
+.imp-typed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imp-typed > li,
+.imp-typed dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+}
+
+.imp-typed > li + li {
+  padding-block-start: var(--ws-space-3);
+}
+
+.imp-typed-head,
+.imp-typed dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-2);
+}
+
+.imp-typed dt {
+  flex: 0 0 calc(var(--ws-space-1) * 40);
+}
+
+.imp-typed dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.imp-typed p {
   margin: 0;
 }

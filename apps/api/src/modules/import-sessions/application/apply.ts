@@ -58,6 +58,7 @@ import {
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { formsOf, joinFiles, overtakenDefaults } from "./account-join.ts";
+import { progressTracker, type ApplyProgress } from "./apply-progress.ts";
 import { balanceCurrency, eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { typedOf } from "./typed-fields.ts";
@@ -96,6 +97,9 @@ import {
  *    after the one before it is written; once per batch and once per row by their own keys.
  * C. The result's counts in this module's transaction, and the audit entry (IMP-04 FR 10): the counts, the engine's
  *    versions and the recipes.
+ *
+ * While B runs, the rows handled are saved as «done of rows» on the result «in progress» (`apply-progress.ts`,
+ * IMP-08@main-flows FR 13), each save in this module's own short transaction; C replaces it with the counts.
  *
  * A crash after A leaves the result «in progress» (the batch read says `applying`): the next apply goes on from B under
  * the same attempt (B writes nothing twice), and the daily recovery (`recoverStuckApplications`) settles one nobody
@@ -206,6 +210,8 @@ export interface ApplicationTx extends SkippedTx {
   startApplication(
     application: StoredApplication & { readonly fromState: "parsed" | "needs-review" },
   ): Promise<void>;
+  /** How far the write is: only the attempt's own row «in progress», so a late save changes nothing. */
+  saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<void>;
   /** Only the attempt's own row «in progress». */
   finishApplication(batchId: string, attemptId: string, result: ApplicationResult): Promise<void>;
   dropApplication(batchId: string, attemptId: string): Promise<void>;
@@ -239,6 +245,8 @@ export interface ApplyPorts {
     input: ImportWriteInput,
     plan: (context: ImportPlanContext) => Promise<ImportCounts>,
   ) => Promise<ImportWriteResult>;
+  /** A save of the progress failed; the apply goes on. */
+  readonly progressFailed?: (error: unknown) => void;
   /** Module transactions' `ImportedTransactions.settle` (#654). */
   readonly settle: (
     input: Pick<ImportWriteInput, "batchId" | "attemptId" | "accountIds">,
@@ -1231,6 +1239,12 @@ export async function applyBatch(
 
   // B: module transactions writes every file's rows, each file planned after the one before it is written.
   const accountIds = [...new Set(prepared.map((p) => p.file.review.accountId))];
+  const progress = progressTracker({
+    rows: prepared.reduce((n, p) => n + p.rows.length + p.failedRows.length, 0),
+    save: (value) => ports.run((tx) => tx.saveProgress(batchId, attemptId, value)),
+    now: deps.now,
+    ...(ports.progressFailed ? { failed: ports.progressFailed } : {}),
+  });
   let counts: ImportCounts;
   try {
     counts = (
@@ -1265,7 +1279,10 @@ export async function applyBatch(
               return page;
             },
           };
+          // Here, not before the write: only the request that writes (under the accounts' lock) reports.
+          progress.start();
           for (const p of prepared) {
+            const fileProgress = progress.file(p.rows.length + p.failedRows.length);
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
             // IMP-15: the parts of one file each replace only their own account's skipped rows.
@@ -1387,7 +1404,8 @@ export async function applyBatch(
             // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
             await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
-            const written = await context.create(create);
+            fileProgress.planned(create.length);
+            const written = await context.create(create, fileProgress.handled);
             const unlinked = [...written.unlinked];
             // IMP-04@main-flows FR 4 (#1798): a table row another row of the space already stands for (by its
             // fingerprint, written meanwhile by another import or a «Взяти») is not written: it is a duplicate of that
@@ -1474,6 +1492,7 @@ export async function applyBatch(
               else if (o.kind === "revert") continue;
               else outcomes.push(o);
             }
+            fileProgress.end();
           }
           const counted: Record<string, number> = { ...outcomeCounts(outcomes) };
           counted["excluded"] = prepared.reduce((n, p) => n + p.excluded, idleExcluded);
