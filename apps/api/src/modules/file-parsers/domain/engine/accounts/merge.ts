@@ -103,21 +103,22 @@ function groups(count: number, pairs: readonly (readonly [number, number])[]): n
 function fits(parts: readonly Part[]): boolean {
   const names = new Set(parts.flatMap((part) => part.ref?.key ?? []));
   const codes = new Set(parts.flatMap((part) => [...part.codes]));
-  const signs = parts.flatMap((part) => part.signs);
+  const signs = parts.flatMap((part) => [...part.signs]);
   if (names.size > 1 || codes.size > 1) return false;
   const [code] = codes;
   if (code !== undefined) return signs.every((candidates) => candidates.includes(code));
   return signs.length === 0 || signs[0]!.some((c) => signs.every((candidates) => candidates.includes(c)));
 }
 
-/** Parts with one full number, of one currency each. */
+/** Parts with one full number and the same columns, of one currency each: a summary beside the rows is no more rows. */
 function sameNumber(parts: readonly Part[]): [number, number][] {
   const found = new Map<string, number[]>();
   parts.forEach((part, i) => {
     if (!part.ref?.strong) return;
-    const list = found.get(part.ref.key);
+    const key = `${part.ref.key}\u0001${part.columns}`;
+    const list = found.get(key);
     if (list) list.push(i);
-    else found.set(part.ref.key, [i]);
+    else found.set(key, [i]);
   });
   return [...found.values()].flatMap((list) => {
     const codes = new Set(list.flatMap((i) => [...parts[i]!.codes]));
@@ -142,13 +143,14 @@ export function mergeParts(input: AccountsInput, parts: readonly Part[]): Part[]
     endsOf(input, part, inTable.get(part.table) === 1 ? tables[part.table] : undefined),
   );
   const numbered = sameNumber(parts);
+  const firstOf = new Map(numbered.map(([a, b]) => [b, a]));
   return groups(parts.length, [...numbered, ...links(parts, ends)]).flatMap((group) => {
     const members = group.map((i) => parts[i]!);
     if (fits(members)) return [members];
     // A chain that would join two accounts is wrong somewhere: only the numbers stay.
     const own = new Map(group.map((i, k) => [i, k]));
-    const kept = numbered.flatMap(([a, b]): [number, number][] =>
-      own.has(a) ? [[own.get(a)!, own.get(b)!]] : [],
+    const kept = group.flatMap((i, k): [number, number][] =>
+      firstOf.has(i) ? [[own.get(firstOf.get(i)!)!, k]] : [],
     );
     return groups(group.length, kept).map((list) => list.map((k) => members[k]!));
   });

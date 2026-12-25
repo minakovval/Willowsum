@@ -9,7 +9,7 @@ import type { Check } from "../facts/checks.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
 import type { RecordLedger } from "../ledger.ts";
 import { chainOf, mergeParts } from "./merge.ts";
-import { isPeriodName } from "./identity.ts";
+import { compact, isOtherNumber, isPeriodName } from "./identity.ts";
 import { readParts, type FileParts, type Part } from "./parts.ts";
 
 /** The owner of a block the person does not import. */
@@ -50,12 +50,20 @@ export interface AccountsAnswers {
   readonly owners?: ReadonlyMap<number, string>;
 }
 
-export type BlockMark = "no-account-named" | "several-currencies" | "balance-breaks" | "order-unproven";
+export type BlockMark =
+  | "no-account-named"
+  | "several-currencies"
+  | "balance-breaks"
+  | "order-unproven"
+  | "rows-repeated"
+  | "joined-by-balances";
 export type FileMark =
   | "doubtful-account-column"
   | "too-many-accounts"
   | "several-numbers-in-line"
   | "account-line-after-rows"
+  | "account-line-unread"
+  | "currency-line-between-rows"
   | "columns-name-accounts";
 
 export interface AccountBlock {
@@ -157,6 +165,9 @@ function holds(input: AccountsInput, part: Part): boolean {
 /** Several blocks are proven when each is named and holds alone, and no table split in them holds as one. */
 function proven(input: AccountsInput, groups: readonly Group[], marks: ReadonlySet<FileMark>): boolean {
   if (marks.size > 0 || !groups.every(named)) return false;
+  // One number twice, in tables of other columns: one account, not two.
+  const ids = groups.map((group) => `${group[0]!.ref?.key} ${[...group[0]!.codes].sort().join()}`);
+  if (new Set(ids).size < ids.length) return false;
   const tables = new Map<number, Part[]>();
   for (const part of groups.flat()) {
     if (!holds(input, part)) return false;
@@ -219,9 +230,37 @@ function split(input: AccountsInput, answer: Split | undefined): Splitting {
   return { read: found.read, groups: all.length > 0 ? [all] : [], rule: given };
 }
 
+/** Whether two tables of the block print the same row: a copied sheet or overlapping periods count it twice. */
+function repeats(input: AccountsInput, parts: Group): boolean {
+  if (distinct(parts.map((part) => part.table)).length < 2) return false;
+  const tableOf = new Map<string, number>();
+  return parts.some(({ table, records }) =>
+    records.some((index) => {
+      const row = input.cells[index]!.join("\u0000");
+      const seen = tableOf.get(row);
+      if (seen === undefined) tableOf.set(row, table);
+      return seen !== undefined && seen !== table;
+    }),
+  );
+}
+
 type Figures = Omit<AccountBlock, "owner">;
 
-function blockOf(input: AccountsInput, parts: Group, id: number, others: boolean): Figures {
+/** Tables joined by their balances, with a full number on some of them only: whose the rest is, nothing proves. */
+function partlyNumbered(parts: Group): boolean {
+  const tables = (of: Group) => distinct(of.map((part) => `${part.sheet} ${part.table}`)).length;
+  const numbered = parts.filter((part) => part.ref?.strong && part.ref.number);
+  return numbered.length > 0 && tables(numbered) < tables(parts);
+}
+
+function blockOf(
+  input: AccountsInput,
+  parts: Group,
+  id: number,
+  others: boolean,
+  byPerson: boolean,
+): Figures {
+  const joined = !byPerson && distinct(parts.map((part) => part.table)).length > 1;
   const records = recordsOf(parts);
   const codes = distinct(parts.flatMap((part) => [...part.codes]));
   const currency = codes.length === 1 ? codes[0]! : null;
@@ -233,6 +272,9 @@ function blockOf(input: AccountsInput, parts: Group, id: number, others: boolean
   const unordered = (part: Part) =>
     !part.order && part.records.some((index) => input.ledger.records[index]!.balance !== null);
   if (parts.some(unordered)) marks.push("order-unproven");
+  if (repeats(input, parts)) marks.push("rows-repeated");
+  // Two accounts whose balances happen to follow look the same: the card can say what joined the tables.
+  if (joined && parts.some((part) => !part.ref?.strong)) marks.push("joined-by-balances");
   // Two accounts the person calls one have no number and no name of their own.
   const one = distinct(parts.map((part) => part.ref?.key)).length === 1;
   const refs = one ? parts.flatMap((part) => part.ref ?? []) : [];
@@ -249,18 +291,10 @@ function blockOf(input: AccountsInput, parts: Group, id: number, others: boolean
   };
 }
 
-const compact = (number: string): string => number.replace(/[\s-]/g, "").toUpperCase();
-
 /** What the file says about a block against the chosen account. */
 function differs(parts: Group, chosen: NonNullable<AccountsInput["chosen"]>): boolean {
-  const number = chosen.number ? compact(chosen.number) : null;
-  const otherNumber = parts.some(
-    ({ ref }) =>
-      number !== null &&
-      ref !== null &&
-      !ref.card &&
-      (ref.number ? compact(ref.number) !== number : ref.last4 !== null && !number.endsWith(ref.last4)),
-  );
+  const { number } = chosen;
+  const otherNumber = !!number && parts.some(({ ref }) => ref !== null && isOtherNumber(ref, number));
   const codes = distinct(parts.flatMap((part) => [...part.codes]));
   const otherCurrency = codes.length > 1 || (!!chosen.currency && codes.some((c) => c !== chosen.currency));
   return otherNumber || otherCurrency;
@@ -270,6 +304,8 @@ interface Owners {
   /** The block that has the chosen account's number, or -1. */
   readonly same: number;
   readonly oneAccount: boolean;
+  /** The person said «one account»: the tables are joined by that, not by balances. */
+  readonly byPerson: boolean;
 }
 
 function ownerOf(input: AccountsInput, parts: Group, id: number, owners: Owners): Rule<string> {
@@ -279,7 +315,7 @@ function ownerOf(input: AccountsInput, parts: Group, id: number, owners: Owners)
   if (owners.same === id)
     return makeRule({ field, value: chosen.id, basis: "proof", because: "same-number" });
   const other = differs(parts, chosen);
-  if (owners.oneAccount && !other)
+  if (owners.oneAccount && !other && (owners.byPerson || !partlyNumbered(parts)))
     return makeRule({ field, value: chosen.id, basis: "person", because: "chosen-account" });
   // Skipping is offered first: nothing of an open block goes into an account by a habit of accepting.
   return makeRule({ field, value: null, basis: "open", because: "no-proof", alive: [SKIP, chosen.id] });
@@ -293,7 +329,8 @@ function sameNumber(input: AccountsInput, groups: readonly Group[], marks: Reado
   const found = groups.flatMap((parts, id) =>
     parts.some(({ ref }) => ref?.strong && ref.number && compact(ref.number) === number) ? [id] : [],
   );
-  return found.length === 1 && !differs(groups[found[0]!]!, chosen) ? found[0]! : -1;
+  const [id] = found;
+  return found.length === 1 && !differs(groups[id!]!, chosen) ? id! : -1;
 }
 
 function answered(rule: Rule<string>, answer: string, id: number): Rule<string> {
@@ -308,23 +345,33 @@ function answered(rule: Rule<string>, answer: string, id: number): Rule<string> 
 export function decideAccounts(input: AccountsInput, answers: AccountsAnswers = {}): AccountsReading {
   check(input);
   const { read, groups, rule } = split(input, answers.split);
+  const byPerson = rule.basis === "person" && rule.value === "one";
+  const proof = sameNumber(input, groups, read.marks);
+  const guessed = !byPerson && proof >= 0 && partlyNumbered(groups[proof]!);
   const owners: Owners = {
-    same: sameNumber(input, groups, read.marks),
+    // Nothing proves an owner while the split is open, nor where a part of the block is joined by balances alone.
+    same: rule.basis === "open" || guessed ? -1 : proof,
+    byPerson,
     // One block of a split that is settled: the account the person imports into may take it.
     oneAccount: groups.length === 1 && rule.basis !== "open",
   };
   for (const id of answers.owners?.keys() ?? []) {
-    if (!groups[id]) throw new AccountsError("ACCOUNTS_NO_FIELD", id);
+    if (!Number.isInteger(id) || !groups[id]) throw new AccountsError("ACCOUNTS_NO_FIELD", id);
   }
   const blocks = groups.map((parts, id): AccountBlock => {
     let owner = ownerOf(input, parts, id, owners);
     const answer = answers.owners?.get(id);
     if (answer !== undefined) owner = answered(owner, answer, id);
-    return Object.freeze({ ...blockOf(input, parts, id, groups.length > 1), owner });
+    return Object.freeze({
+      ...blockOf(input, parts, id, groups.length > 1, byPerson),
+      owner,
+    });
   });
   const review =
     rule.basis === "open" ||
-    blocks.some((block) => block.owner.basis === "open" || block.marks.length > 0) ||
+    blocks.some(
+      (block) => block.owner.basis === "open" || block.marks.some((mark) => mark !== "joined-by-balances"),
+    ) ||
     read.skipped.some((sheet) => sheet.reason === "rows-unread");
   return Object.freeze({
     split: rule,

@@ -5,7 +5,16 @@ import { mentionOf, type Mention } from "../currency/mention.ts";
 import { rowOrder, type RowOrder } from "../direction/chain.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import type { AccountsInput, AccountsTable, FileMark, SkippedSheet } from "./decide.ts";
-import { accountOf, lineAccount, shownText, type AccountRef } from "./identity.ts";
+import {
+  accountOf,
+  compact,
+  isOtherNumber,
+  lineAccount,
+  numberedName,
+  shownText,
+  unreadAccountLine,
+  type AccountRef,
+} from "./identity.ts";
 import { ACCOUNT_HEADERS, ACCOUNT_STEMS, NOT_ACCOUNT } from "./words.ts";
 
 /** A column with more values than this is not split into accounts (marked ✱ in the PR). */
@@ -25,20 +34,32 @@ export interface Part {
   readonly columns: string;
   /** Codes and signs of the lines, headers, sheet name and rows. */
   readonly codes: Set<string>;
-  readonly signs: (readonly string[])[];
+  readonly signs: Set<readonly string[]>;
 }
 
 /** The lines above a run of operations. */
 interface Head {
   readonly refs: AccountRef[];
-  readonly said: Mention[];
+  readonly said: Said;
+}
+
+/** Each code and each list of candidates once, however often the lines repeat them. */
+interface Said {
+  readonly codes: Set<string>;
+  readonly signs: Set<readonly string[]>;
+}
+
+const emptyHead = (): Head => ({ refs: [], said: { codes: new Set(), signs: new Set() } });
+function say(to: Said, { codes, shared }: Mention): void {
+  for (const code of codes) to.codes.add(code);
+  for (const candidates of shared) to.signs.add(candidates);
 }
 
 interface Section {
   readonly id: number;
   readonly ref: AccountRef | null;
   readonly name: string | null;
-  readonly said: readonly Mention[];
+  readonly said: Said;
 }
 
 interface Row {
@@ -71,6 +92,9 @@ const headerOf = (cell: string): string =>
     .replace(/\s+/g, " ")
     .replace(/[\s:.№#]+$/u, "");
 
+const sameCells = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((cell, i) => cell === b[i]);
+
 /** The line with the column names: the last header line above the rows. */
 const columnLine = (table: AccountsTable): number =>
   table.headerRecords.reduce((at, index) => (index < table.firstRecord && index > at ? index : at), -1);
@@ -80,6 +104,7 @@ function rowRef(
   cells: readonly string[],
   columns: readonly number[],
   known: Map<string, AccountRef | null>,
+  marks?: Set<FileMark>,
 ): AccountRef | null {
   const found: AccountRef[] = [];
   for (const column of columns) {
@@ -90,9 +115,25 @@ function rowRef(
   }
   const best = strongest(found);
   if (!best) return null;
+  const numbers = new Map(found.filter((ref) => ref.last4).map((ref) => [ref.key, kindOf(ref)]));
+  if (new Set(numbers.values()).size < numbers.size) marks?.add("several-numbers-in-line");
   // Columns that differ part the rows: the finer split is confirmed by the person.
   const name = found.find((ref) => ref.name)?.name ?? null;
-  return { ...best, key: found.map((ref) => ref.key).join("|"), name };
+  // The column names accounts, so a value of a card's shape is one too.
+  return { ...best, card: false, key: found.map((ref) => ref.key).join("|"), name };
+}
+
+/** A number the reader could not place is consistent only when it is the chosen account's, as the rows around it. */
+function isOwn(input: AccountsInput, number: string | null, section: Section | null): boolean {
+  const chosen = input.chosen?.number;
+  if (!chosen || !number || compact(number) !== compact(chosen)) return false;
+  return !section?.ref || !isOtherNumber(section.ref, chosen);
+}
+
+/** A column of names does not hide the number of the line above it. */
+function withLine(ref: AccountRef | null, line: AccountRef | null): AccountRef | null {
+  if (!ref || ref.last4 || !line?.last4 || line.card) return ref;
+  return { ...line, key: `${line.key}|${ref.key}`, name: ref.name, strong: false };
 }
 
 interface Columns {
@@ -127,7 +168,9 @@ function accountColumns(
   if (found > MAX_ACCOUNTS) marks.add("too-many-accounts");
   if (found > 0) return { use: found > MAX_ACCOUNTS ? [] : own, known };
   const maybe = values(doubtful);
-  if (maybe < 2) return { use: [], known };
+  const number = input.chosen?.number;
+  const other = !!number && [...known.values()].some((ref) => ref !== null && isOtherNumber(ref, number));
+  if (maybe < 2 && !other) return { use: [], known };
   marks.add(maybe > MAX_ACCOUNTS ? "too-many-accounts" : "doubtful-account-column");
   return { use: useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [], known };
 }
@@ -136,7 +179,7 @@ function accountColumns(
 function namesAccounts(headers: readonly string[]): boolean {
   const numbers = headers.flatMap((header) => {
     const ref = /\d{6}|[A-Z]{2}\d{2} ?[A-Z0-9]{4}/.test(header) ? accountOf(header) : null;
-    return ref?.strong ? [ref.key] : [];
+    return ref?.strong || (ref?.number?.length ?? 0) >= 6 ? [ref!.number ?? ref!.key] : [];
   });
   return new Set(numbers).size > 1;
 }
@@ -162,12 +205,18 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
   input.sheets.forEach((sheet, s) => {
     const end = input.sheets[s + 1]?.start ?? input.cells.length;
     const sheetSaid = mentionOf(sheet.name, "line");
+    // A sheet named by an IBAN is that account's, but its name joins nothing.
+    const titled = accountOf(sheet.name);
+    const sheetRef = titled?.key.startsWith("iban:") ? { ...titled, strong: false } : null;
     const rows = new Map<number, Row[]>();
-    let head: Head = { refs: [], said: [] };
+    let head = emptyHead();
     let section: Section | null = null;
     let current = -1;
     let unread = false;
     let blank = true;
+    let unreadLine = false;
+    // A line of another currency below rows of the section: the next rows may be of another account.
+    let otherCurrency = false;
     for (let index = sheet.start; index < end; index++) {
       const record: LedgerRecord = input.ledger.records[index]!;
       const cells = input.cells[index]!;
@@ -179,9 +228,10 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
         const k = table && table.firstRecord <= index ? t : -1;
         if (!section || k !== current || head.refs.length > 0) {
           section = sectionOf(sections++, head, marks);
-          head = { refs: [], said: [] };
+          head = emptyHead();
           current = k;
-        }
+        } else if (otherCurrency) marks.add("currency-line-between-rows");
+        otherCurrency = false;
         let list = rows.get(k);
         if (!list) rows.set(k, (list = []));
         list.push({ record: index, section });
@@ -189,12 +239,17 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       }
       // Column names are no line about an account, repeated ones included; wrapped text of a row is none either.
       const names = columnLines[t] ?? -1;
-      if (names >= 0 && (index === names || cells.join("\u0000") === input.cells[names]!.join("\u0000")))
-        continue;
+      if (names >= 0 && (index === names || sameCells(cells, input.cells[names]!))) continue;
       if (record.class === "continuation" && (cells[0] ?? "").trim() === "") continue;
       const found = lineAccount(cells);
+      const unreadNumber = found ? undefined : unreadAccountLine(cells);
       if (found) head.refs.push(found);
-      head.said.push(mentionOf(cells.join(" ").slice(0, 400), "line"));
+      else if (unreadNumber !== undefined && !isOwn(input, unreadNumber, section)) unreadLine = true;
+      const text = cells.join(" ").slice(0, 400);
+      const said = mentionOf(text, "line");
+      say(head.said, said);
+      if (section && !/\d/.test(text) && said.codes.some((code) => !section!.said.codes.has(code)))
+        otherCurrency = true;
     }
     // A line after the last row that names another account: the rows above may be that account's.
     const late = head.refs.filter((found) => !found.card);
@@ -204,6 +259,10 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     const all = [...rows.values()].flat();
     const cards = new Set(all.flatMap(({ section }) => (section.ref?.card ? [section.ref.key] : [])));
     const plain = cards.size > 1;
+    const numbered = numberedName(sheet.name);
+    // A sheet named by a bare number may be that account's.
+    if (rows.size > 0 && numbered && !isOwn(input, numbered, null)) unreadLine = true;
+    if (unreadLine && rows.size > 0) marks.add("account-line-unread");
     if (rows.size === 0) {
       const reason = blank ? "sheet-empty" : unread ? "rows-unread" : "no-operations";
       skipped.push(Object.freeze({ sheet: s, name: shownText(sheet.name), reason }));
@@ -220,27 +279,28 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       for (const { record, section } of list) {
         const byColumn = columns.use.length > 0;
         const hidden = !byColumn && plain && section.ref?.card === true;
-        const ref = byColumn ? rowRef(input.cells[record]!, columns.use, columns.known) : section.ref;
+        const ref = byColumn
+          ? withLine(rowRef(input.cells[record]!, columns.use, columns.known, marks), section.ref)
+          : section.ref;
         const key = hidden ? "cards" : byColumn ? (ref?.key ?? "") : (ref?.key ?? `#${section.id}`);
         let part = grouped.get(key);
         if (!part) {
           part = {
             sheet: s,
             table: k,
-            ref: hidden ? null : ref,
+            ref: hidden ? null : (ref ?? (byColumn ? null : sheetRef)),
             name: hidden ? null : (ref?.name ?? (byColumn ? null : section.name)),
             records: [],
             order: null,
             columns: signature,
             codes: new Set(),
-            signs: [],
+            signs: new Set(),
           };
           grouped.set(key, part);
           parts.push(part);
-          for (const said of [sheetSaid, ...titles, ...section.said]) {
-            for (const code of said.codes) part.codes.add(code);
-            part.signs.push(...said.shared);
-          }
+          for (const said of [sheetSaid, ...titles]) say(part, said);
+          for (const code of section.said.codes) part.codes.add(code);
+          for (const candidates of section.said.signs) part.signs.add(candidates);
         }
         part.records.push(record);
         const code = input.currencies?.get(record);

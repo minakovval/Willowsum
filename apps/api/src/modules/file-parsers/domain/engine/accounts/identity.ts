@@ -4,7 +4,7 @@ import { isCurrencyCode } from "@willowsum/domain-kernel";
 
 import { monthOfName } from "../dates/month-names.ts";
 import { stripInvisible } from "../text/clean.ts";
-import { CARD_WORD, LINE_LABEL, PERIOD_WORDS } from "./words.ts";
+import { ACCOUNT_STEMS, CARD_WORD, FIGURE_OF_ANOTHER_KIND, LINE_LABEL, PERIOD_WORDS } from "./words.ts";
 
 const MAX_CHARS = 200;
 const MAX_NAME_CHARS = 60;
@@ -25,17 +25,31 @@ export interface AccountRef {
   readonly name: string | null;
 }
 
+/** The value of a decimal digit of any script: each script has its ten digits in a row. */
+function asciiDigit(char: string): string {
+  const code = char.codePointAt(0)!;
+  let value = 0;
+  while (value < 9 && /\p{Nd}/u.test(String.fromCodePoint(code - value - 1))) value++;
+  return String(value);
+}
+
 const clean = (text: string): string =>
   stripInvisible(text.slice(0, MAX_CHARS * 5))
     .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "")
+    .replace(/\p{Pd}|\u2212/gu, "-")
+    .replace(/(?!\d)\p{Nd}/gu, asciiDigit)
     .replace(/\s+/g, " ")
     .trim();
 
 const IBAN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}(?![\p{L}\p{N}])/u;
 const IBAN_ALL = new RegExp(IBAN.source, "giu");
-const MASKED = /(?:[\d][\d ]{0,9})?[*•xX]{2,}[ *•xX-]{0,20}\d{4}(?!\d)/u;
-/** Digits parted by the separators a card or account number is printed with. */
-const LONG_NUMBER = /\d(?:[ ./_-]{0,3}\d){7,}/g;
+/** A run of signs is tried from its start only, or a long one costs its square. */
+const MASKED = /(?:[\d][\d ]{0,9})?(?<![*•xX])[*•xX]{2,}[ *•xX-]{0,20}\d{4}(?!\d)/u;
+/** Digits parted by anything but letters: a card or account number however it is printed. */
+const LONG_NUMBER = /\d(?:[^\p{L}\d]{0,3}\d){7,}/gu;
+/** A card number with its expiry date or its code after it. */
+const CARD_AND_MORE = /^(\d{4}([ -]?)\d{4}\2\d{4}\2\d{4})[^\p{L}\d]+(?:\d{1,4}[ ./-]{1,3}\d{1,4}|\d{3,4})$/u;
 const RUN = /\d(?:[ -]{0,3}\d){3,}/g;
 
 const digitsOf = (text: string): string => text.replace(/\D/g, "");
@@ -61,11 +75,31 @@ function passesLuhn(digits: string): boolean {
 /** The full card number in a text, or null: 13–19 digits of a card's shape, any such digits where a card is named. */
 function cardIn(text: string, named: boolean): string | null {
   for (const [found] of text.matchAll(LONG_NUMBER)) {
-    const digits = digitsOf(found);
+    const digits = digitsOf(CARD_AND_MORE.exec(found)?.[1] ?? found);
     if (digits.length < 13 || digits.length > 19) continue;
     if (named || (/^[2-6]/.test(digits) && passesLuhn(digits))) return digits;
   }
   return null;
+}
+
+/** The check digits of an IBAN (ISO 13616). */
+function isIban(text: string): boolean {
+  let rest = 0;
+  for (const char of text.slice(4) + text.slice(0, 4)) {
+    const value = parseInt(char, 36);
+    rest = (rest * (value > 9 ? 100 : 10) + value) % 97;
+  }
+  return rest === 1;
+}
+
+/** «… 32 Savings»: words after an IBAN are not its last groups. */
+function withoutWords(found: string): string {
+  const groups = found.split(" ");
+  for (let n = groups.length; n > 0; n--) {
+    const text = groups.slice(0, n).join("");
+    if (text.length >= 15 && isIban(text)) return text;
+  }
+  return found;
 }
 
 const ref = (kind: string, id: string, given: Partial<Omit<AccountRef, "key">>): AccountRef => ({
@@ -78,6 +112,26 @@ const ref = (kind: string, id: string, given: Partial<Omit<AccountRef, "key">>):
   ...given,
 });
 
+/** What a text says beside its number: «Savings», a bank code, a sub-account; empty when nothing but a currency. */
+function beside(seen: string, found: string): string {
+  const rest = seen.replace(found, " ").trim();
+  return /[\p{L}\p{N}]/u.test(rest) && !isCurrencyCode(rest) ? rest : "";
+}
+
+const keyEnd = (more: string): string => (more ? `|${more.toLowerCase()}` : "");
+const besideName = (number: string, more: string): string =>
+  `${tail(number)} ${shownText(more)}`.slice(0, MAX_NAME_CHARS);
+
+/** Whether a number of the file is not the chosen account's. A card says nothing about it (ENG-05 FR 11). */
+export function isOtherNumber(found: AccountRef, chosen: string): boolean {
+  if (found.card) return false;
+  const number = compact(chosen);
+  return found.number
+    ? compact(found.number) !== number
+    : found.last4 !== null && !number.endsWith(found.last4);
+}
+export const compact = (number: string): string => number.replace(/[\s-]/g, "").toUpperCase();
+
 /** The account a cell or the value after a label names; null for an empty one. */
 export function accountOf(text: string, card = false): AccountRef | null {
   const seen = clean(text).slice(0, MAX_CHARS);
@@ -89,25 +143,42 @@ export function accountOf(text: string, card = false): AccountRef | null {
   // «… 32 EUR»: a currency after the IBAN is not its last group.
   if (iban && last && last !== iban && isCurrencyCode(last)) iban = iban.slice(0, -last.length);
   if (iban) {
-    const number = iban.replace(/ /g, "");
+    const number = withoutWords(iban).replace(/ /g, "");
     return ref("iban", number, { strong: true, number, last4: number.slice(-4) });
   }
   const full = cardIn(seen, named);
   if (full) return ref("card", full, { strong: true, last4: full.slice(-4) });
   const masked = MASKED.exec(seen)?.[0];
-  if (masked) return ref("masked", masked.replace(/[^\d]+/g, "*"), { last4: masked.slice(-4) });
-  const runs = [...seen.matchAll(RUN)].map(([found]) => found.replace(/[ -]/g, ""));
+  if (masked) {
+    const more = beside(seen, masked);
+    const name = more ? besideName(masked, more) : null;
+    return ref("masked", masked.replace(/[^\d]+/g, "*") + keyEnd(more), { last4: masked.slice(-4), name });
+  }
+  const printed = [...seen.matchAll(RUN)].map(([found]) => found);
+  const runs = printed.map((found) => found.replace(/[ -]/g, ""));
   const long = runs.filter((run) => run.length >= MIN_STRONG_DIGITS);
   const alone = /^\d[\d -]*( [A-Z]{3})?$/.test(seen);
   const number = long.length === 1 ? long[0]! : alone && runs.length === 1 ? runs[0]! : null;
   if (number) {
-    const strong = number.length >= MIN_STRONG_DIGITS;
+    // «1234567.01» and «1234567.02», «00123456 Savings» and «00123456 Checking» are not one account.
+    const whole = printed[runs.indexOf(number)]!;
+    const more = beside(seen, whole);
+    const name = more ? besideName(number, more) : null;
+    const strong = number.length >= MIN_STRONG_DIGITS && more === "";
     // Of a card-labelled number too short to be a card, only the end is kept.
     const kept = named ? null : number;
-    return ref("number", number, { strong, card: named, number: kept, last4: number.slice(-4) });
+    return ref("number", number + keyEnd(more), {
+      strong,
+      card: named,
+      number: kept,
+      last4: number.slice(-4),
+      name,
+    });
   }
   return ref("name", seen.toLowerCase(), { name: shownText(seen) });
 }
+
+const DATES = /\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|(?<!\d)(?:19|20)\d{6}(?!\d)/g;
 
 /** The account a line above or inside a table names: a label and its value, an IBAN or a masked card alone. */
 export function lineAccount(cells: readonly string[]): AccountRef | null {
@@ -122,13 +193,38 @@ export function lineAccount(cells: readonly string[]): AccountRef | null {
     if (colon === "" && !/^(?:\d|[*•xX]{2}|[A-Z]{2}\d{2})/.test(value!)) return null;
     const card = CARD_WORD.test(word!);
     const found = accountOf(value!, card);
-    return found && card ? { ...found, card } : found;
+    // Labelled «Account», even digits of a card's shape name an account; the full number still stays inside.
+    return found && { ...found, card };
   }
   const bare = accountOf(text);
   const whole = bare?.key.startsWith("iban:") && text.replace(/ /g, "").length <= bare.number!.length + 3;
   if (whole) return bare;
   // A masked number alone on a line is a card's.
   return bare?.key.startsWith("masked:") && MASKED.exec(text)?.[0] === text ? { ...bare, card: true } : null;
+}
+
+const SOME_NUMBER = /\d(?:[ -]?\d){5,}|[*•xX]{2}[ *•xX-]*\d{4}/;
+
+/**
+ * A line that speaks of an account and has a number, in a form `lineAccount` does not read: the number when the line
+ * has one full one, else null. Undefined for any other line. A card's line says nothing (ENG-05 FR 11), nor does a
+ * date or the figure of a balance, an amount or a reference.
+ */
+export function unreadAccountLine(cells: readonly string[]): string | null | undefined {
+  const text = clean(cells.join(" ").slice(0, MAX_CHARS * 5));
+  if (!ACCOUNT_STEMS.test(text.toLowerCase()) || CARD_WORD.test(text)) return undefined;
+  const rest = text.replace(DATES, " ").replace(FIGURE_OF_ANOTHER_KIND, " ");
+  if (!SOME_NUMBER.test(rest) && !IBAN.test(rest.toUpperCase())) return undefined;
+  return accountOf(rest)?.number ?? null;
+}
+
+/** A sheet name that is a number long enough for an account's and no date. */
+export function numberedName(name: string): string | null {
+  const text = clean(name.slice(0, MAX_CHARS)).replace(DATES, " ").trim();
+  const digits = text.replace(/[ -]/g, "");
+  return /^\d[\d -]*$/.test(text) && digits.length >= 8 && !/^\d{4}(?:19|20)\d\d$/.test(digits)
+    ? digits
+    : null;
 }
 
 /** A sheet named by a year, a month or a period: its name only orders the variants. */

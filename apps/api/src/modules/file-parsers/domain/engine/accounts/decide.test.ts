@@ -359,7 +359,7 @@ describe("accounts of one file", () => {
     expect(owners(reading)).toEqual([null]);
   });
 
-  it("ENG-05@engine AC14, AC15, FR 12, edge case 15: a block the person did not choose is an open field", () => {
+  it("ENG-05@engine AC14, FR 12, edge case 15: a block the person did not choose is an open field", () => {
     const input = book([{ rows: byColumn(["00123456", "00987654"]) }], {
       chosen: { id: "a", number: "0012 3456" },
     });

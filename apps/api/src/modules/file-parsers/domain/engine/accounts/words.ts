@@ -13,15 +13,20 @@ export const ACCOUNT_HEADERS: ReadonlySet<string> = new Set([
 
 /** A header with such a word may name accounts, the own or another one: it only asks «one or several». */
 export const ACCOUNT_STEMS =
-  /account|acct|iban|рахун|сч[её]т|konto|compte|cuenta|conto|conta|rachun|rekening|účet/u;
+  /account|acct|(?<![\p{L}])a\/c(?![\p{L}])|iban|(?<!роз)рахун|(?<!ра)сч[её]т|konto|compte|cuenta|conto|conta(?!ct)|rachun|rekening|účet/iu;
+
+/** In a line, the number after such a word is not an account's: a balance, an amount, a reference. */
+export const FIGURE_OF_ANOTHER_KIND =
+  /(?:balance|залишок|остаток|saldo|solde|kontostand|amount|сума|reference|ref|референс|receipt|квитанція)(?![\p{L}])[\s.:№#]*[-+]?\d(?:[ ,.']?\d)*/giu;
 
 /** A header with such a word never names the own account: another party, a card, a receipt, an operation. */
 export const NOT_ACCOUNT = new RegExp(
   [
-    "card|карт|karte|carte|tarjeta|carta|kart|receipt|чек|квитанц|cheque|check|beleg|reference|референс",
+    "card|карт|karte|carte|tarjeta|carta|kart|receipt|чек|квитанц|cheque|check(?!ing)|beleg|reference|референс",
     "transaction|транзакц|операц|operation|counter|контрагент|payee|payer|recipient|beneficiary|sender",
     "отримувач|платник|получател|відправник|empfänger|bénéficiaire|destinat|merchant|partner|other|their",
-    "currency|валют|währung|type|тип|balance|залишок|amount|сума|(?<![\\p{L}])(to|from)(?![\\p{L}])",
+    "gegenkonto|tegenrekening|contact|holder|inhaber|titular|власник|владелец",
+    "currency|валют|währung|type|тип|balance|kontostand|saldo|solde|залишок|остаток|amount|сума|(?<![\\p{L}])(to|from)(?![\\p{L}])",
   ].join("|"),
   "u",
 );
@@ -33,7 +38,9 @@ export const LINE_LABEL = new RegExp(
     "numer rachunku|rachunek|rekening|účet)(?![\\p{L}])\\s*\\.?\\s*([:№#]?)\\s*(.+)$",
   "iu",
 );
-export const CARD_WORD = /card|карт|karte|carte|tarjeta|carta/iu;
+/** Whole words only: a person called Ricardo or a branch in Cardiff names no card. */
+export const CARD_WORD =
+  /(?<!\p{L})(?:(?:credit|debit|kredit|master|bank|giro)?(?:cards?|karten?)|cartes?|tarjetas?|carta|карт(?:а|и|у|ою|ы|ой|ка|ки|ку|кою|ці|ок))(?!\p{L})/iu;
 
 /** Words of a period in a sheet name, beside month names. */
 export const PERIOD_WORDS: ReadonlySet<string> = new Set(

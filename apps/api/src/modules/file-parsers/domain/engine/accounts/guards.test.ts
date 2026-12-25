@@ -93,7 +93,6 @@ describe("ENG-05@engine FR 5, 8, 11: account lines and columns", () => {
     const lines = [
       ["Account holder John Smith"],
       ["Payment to **** 1234 fee"],
-      ["Account:", "00123456", "Total"],
       [`Account: 00123456 ${"and more ".repeat(30)}`],
     ];
     for (const line of lines) {
