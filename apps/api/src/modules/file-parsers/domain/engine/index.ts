@@ -69,6 +69,13 @@ export type {
   Witness,
 } from "./numbers/column.ts";
 export { compareWithRounding, type Equality, type Rounding } from "./numbers/compare.ts";
+export { fileKind, type FileKind } from "./excel/kind.ts";
+export type { Unzip } from "./excel/package.ts";
+export type { BookRefusal, Refused } from "./excel/refusal.ts";
+export type { CellStyle, Shows } from "./excel/styles.ts";
+export { CELL_KINDS, type CellKind } from "./excel/values.ts";
+export { readWorkbook } from "./excel/workbook.ts";
+export type { Book, BookSheet, OtherSheet, Visibility } from "./excel/workbook.ts";
 export { answerDirection, decideDirection, DirectionError, MAX_TYPE_VALUES } from "./direction/decide.ts";
 export type {
   BalanceMeaning,
