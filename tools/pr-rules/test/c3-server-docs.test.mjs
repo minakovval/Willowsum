@@ -1,4 +1,4 @@
-// Створено: 2026-12-11 · Оновлено: 2026-12-11
+// Створено: 2026-12-11 · Оновлено: 2026-12-25
 // C3 (CICD-07 FR1, NFR-01 FR1): the owner guide of the server base and the DNS task. They live here, not in
 // tools/infra-check, because the infra job is skipped on a docs-only change (ci-paths.test.mjs).
 import assert from 'node:assert/strict';
@@ -11,8 +11,9 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const guide = read('docs/ops/server-base.md');
 const task = read('docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md');
 
-test('CICD-07@cloud FR 1: the owner\'s steps have a fixed order, the SSH rule stays, and every step says how to roll back', () => {
-  assert.match(guide, /порт 22 лишається відкритим лише за ключем/);
+test('CICD-07@cloud FR 1: the owner\'s steps have a fixed order, the SSH rule of 2026-12-21 is stated, and every step says how to roll back', () => {
+  // Owner decision 2026-12-21 «Закрити після запуску» (#2155) replaced «port 22 stays open» (Q-067).
+  assert.match(guide, /SSH на порту 22 — лише за ключем і лише до першого запуску сервера, після нього порт закривають \(2026-12-21 «Закрити після запуску»/);
   assert.match(guide, /## 1\. Зарезервована публічна адреса[^]*## 2\. Запис DNS[^]*## 3\. Основа сервера[^]*## 4\. Перевірка/);
   assert.match(guide, /рівно одне створення[^]*replace[^]*стоп/i, 'the plan must show one create and nothing else');
   assert.match(guide, /Відкат: адреса[^]*prevent_destroy/);

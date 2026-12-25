@@ -6,6 +6,7 @@ import type {
   ReviewRulesTx,
 } from "../../application/index.ts";
 import type { CategorySource } from "../../domain/index.ts";
+import { publishCategoriesChanged } from "./publish.ts";
 
 /**
  * The runs of «Запам'ятати: <мерчант> → <категорія>» of «До розбору» (BUD-12@PoC FR 14, row D4 part 2;
@@ -231,6 +232,7 @@ export function reviewRulesTx(q: HouseholdQueryRunner): ReviewRulesTx {
             afterCategoryVersion: 1,
           });
       }
+      if (changed.length > 0) await publishCategoriesChanged(q);
       return changed;
     },
     /**
@@ -254,6 +256,7 @@ export function reviewRulesTx(q: HouseholdQueryRunner): ReviewRulesTx {
           changed.map((i) => i.afterCategoryVersion),
         ],
       );
+      if (rowCount) await publishCategoriesChanged(q);
       return rowCount ?? 0;
     },
   };

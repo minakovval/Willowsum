@@ -135,10 +135,17 @@ export function balanceCurrency(review: FileReview, decisions: readonly Decided[
   return chosen !== null && read !== chosen ? null : read;
 }
 
-/** IMP-08@main-flows FR 8: the balance a statement file offers for its one account — its closing one, at its end. */
+/**
+ * IMP-08@main-flows FR 8: the balance a statement file offers for its one account — its closing one, at its end. One of
+ * unknown meaning is not offered (IMP-17@poc FR 3, #2492): the person types it.
+ */
 export function suggestedBalanceOf(review: FileReview, decisions: readonly Decided[]) {
   const { bounds, currency } = review.checks;
-  return bounds.end && bounds.closing !== null && currency && balanceCurrency(review, decisions) !== null
+  return bounds.end &&
+    bounds.closing !== null &&
+    !bounds.balanceUnclear &&
+    currency &&
+    balanceCurrency(review, decisions) !== null
     ? {
         amount: bounds.closing,
         currency: bounds.currency ?? currency,
