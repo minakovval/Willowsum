@@ -349,7 +349,7 @@ function Recorded({ id }: { id: string | undefined }) {
 /**
  * IMP-05@main-flows FR 12: the filled rows of one file in one block — each amount with «з колонки «…»», the whole choice
  * changed by «Змінити» and taken back by «Повернути порожні суми». A row already recorded (AC13) stands first, with
- * «Імпортувати все одно» where that would write it, and «Не імпортувати» once consented.
+ * «Імпортувати все одно» where that would write it, and «Пропустити» once consented.
  */
 export function FilledRows({
   batchId,

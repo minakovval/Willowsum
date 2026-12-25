@@ -32,6 +32,8 @@ interface Options {
   stored?: Choice;
   preview?: (body: Partial<Choice>) => Reply | Promise<Reply> | undefined;
   decide?: () => Reply | Promise<Reply> | undefined;
+  /** Over IMP-19 AC1: the unfiltered review rows are refused. */
+  largeFile?: boolean;
   /** The filled rows the plan leaves unwritten without consent. */
   held?: Record<number, { importable: boolean; tx?: string }>;
   /** The rows already consented to («імпортувати все одно»). */
@@ -217,6 +219,11 @@ function api(o: Options = {}) {
     }),
     [`GET ${FILE}/review/rows`]: (_c, u) => {
       const filter = u.searchParams.get("filter");
+      if (filter === null && o.largeFile)
+        return {
+          status: 400,
+          body: { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" },
+        };
       const items =
         filter === "error"
           ? errors().map((row) =>
@@ -575,7 +582,7 @@ describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded may still
   const item = async (row: number) =>
     (await items()).find((li) => text(li).startsWith(`Рядок ${row}`))! as HTMLElement;
   const anyway = (row: number) => screen.findByRole("button", { name: `Імпортувати все одно: рядок ${row}` });
-  const skip = (row: number) => screen.findByRole("button", { name: `Не імпортувати: рядок ${row}` });
+  const skip = (row: number) => screen.findByRole("button", { name: `Пропустити: рядок ${row}` });
   const NOTE = /Рядки із заповненою сумою можна імпортувати окремо/;
 
   it("shows the recorded one, takes the consent and gives it back; the held row comes first", async () => {
@@ -618,6 +625,17 @@ describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded may still
       expect(amounts.map((c) => c.getAttribute("data-diff"))).toEqual(marked);
     },
   );
+
+  it("«Порівняти пари» of a large file, whose rows are not listed: the pairs are shown with «—» for the filled amount", async () => {
+    show(api({ stored: filledIn, held: { 3: { importable: true, tx: TX } }, largeFile: true }).client);
+    await userEvent.click(await screen.findByRole("button", { name: "Порівняти пари" }));
+    const compare = await screen.findByRole("region", { name: "Порівняння пар" });
+    await waitFor(() => expect(within(compare).getAllByRole("cell").length).toBeGreaterThan(0));
+    const cells = within(compare).getAllByRole("cell").map(text);
+    expect(cells.filter((c) => /12,50/.test(c))).toHaveLength(1);
+    expect(cells).toContain("—");
+    expect(within(compare).queryByRole("button", { name: "Повторити" })).toBeNull();
+  });
 
   it("shows a stored consent after a reload", async () => {
     show(api({ stored: filledIn, held: { 3: { importable: true, tx: TX } }, consented: [3] }).client);

@@ -746,6 +746,50 @@ describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded under ano
     },
   );
 
+  it.each(["before", "after"])(
+    "IMP-05@main-flows FR 12, AC13 (#2545): a filled row %s the equal ordinary one — each keeps its own transaction, and a consent never changes the ordinary row",
+    (order) => {
+      const [own, other] = [recordedIn(USD("-5.00")), recordedIn(EUR("-5.00"))];
+      const ordinary = row({ amount: USD("-5.00"), ...day });
+      const at = order === "before" ? ordinary.row - 0.5 : ordinary.row + 0.5;
+      const held = { ...filled(USD("-5.00")), row: at };
+      const consented = { ...row({ amount: USD("-5.00"), ...day, consented: true }), row: at };
+      const of = (out: readonly RowOutcome[], n: number) => out.find((o) => o.row === n)!;
+      const out = planFilled([held, ordinary], [own, other]);
+      expect(of(out, ordinary.row)).toMatchObject({ kind: "duplicate", of: own.transactionId });
+      expect(of(out, at)).toMatchObject({ kind: "duplicate", of: other.transactionId });
+      for (const existing of [[own, other], [own], []]) {
+        const plain = of(planFilled([held, ordinary], existing), ordinary.row);
+        const yes = of(planFilled([consented, ordinary], existing), ordinary.row);
+        expect(yes).toEqual(plain);
+      }
+    },
+  );
+
+  it("IMP-05@main-flows FR 12, AC12 (#2545): of the very same file, a consented row holds only what its own row was recorded as — not the row of the same number in another file", () => {
+    const consented = row({ amount: USD("-5.00"), ...day, consented: true });
+    const recordedFrom = (fileId: string, amount = USD("-5.00"), at = consented.row) =>
+      recordedIn(amount, { importRow: { fileId, row: at } });
+    const planned = (existing: readonly KnownTransaction[]) =>
+      planBatch({
+        batchId: BATCH,
+        accountId: ACCOUNT,
+        rows: [{ ...row({ amount: USD("-5.00"), ...day }), row: consented.row - 0.5 }, consented],
+        existing,
+        sameFileAppliedIn: null,
+        ownFiles: { batchId: "batch-old", fileIds: ["F-SAME"] },
+      }).find((o) => o.row === consented.row)!;
+    const own = recordedFrom("f-same");
+    expect(planned([own])).toMatchObject({ kind: "duplicate", of: own.transactionId });
+    for (const not of [
+      recordedFrom("f-other"),
+      recordedFrom("f-same", USD("-5.00"), consented.row + 100),
+      recordedFrom("f-same", EUR("-5.00")),
+      { ...own, importBatchId: "batch-later" },
+    ])
+      expect(planned([not]).kind).not.toBe("duplicate");
+  });
+
   it("IMP-05@main-flows FR 12: ordinary rows, no earlier choice, another batch or currency — planned as before", () => {
     const e = recordedIn(EUR("-5.00"));
     const notHeld = (out: readonly RowOutcome[]) => expect(kinds(out)).not.toContain("duplicate");

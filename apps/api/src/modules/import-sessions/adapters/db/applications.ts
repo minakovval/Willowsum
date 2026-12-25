@@ -85,6 +85,17 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       );
       return rows[0]?.batch_id ?? null;
     },
+    async sameFileIn(batchFileId, ofBatchId) {
+      const { rows } = await q.query<{ id: string }>(
+        `SELECT e.id
+           FROM batch_files f
+           JOIN batch_files e ON e.household_id = f.household_id AND e.content_sha256 = f.content_sha256
+          WHERE f.household_id = $1 AND f.id = $2 AND e.batch_id = $3
+          ORDER BY e.id`,
+        [h, batchFileId, ofBatchId],
+      );
+      return rows.map((r) => r.id);
+    },
     /**
      * IMP-05@main-flows FR 12 (#2485): the other statement batches «застосовано» (not being deleted) that hold a choice
      * of a column, with its currency. No join with the stored result: the transactions of an apply interrupted after its

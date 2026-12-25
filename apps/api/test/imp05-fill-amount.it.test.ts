@@ -965,6 +965,51 @@ describe("IMP-05@main-flows (#2485): the same rows filled from another column or
     },
   );
 
+  it("IMP-05@main-flows FR 12, AC13 (#2545): a changed copy with two equal filled rows, one recorded — no consent is offered that would only push the other one out", async () => {
+    const space = await newSpace();
+    const b = await chosen(space, TWICE, "USD");
+    const out = { kind: "row", fileId: b.fileId, row: 4, action: "exclude" };
+    expect((await decide(space, b.batchId, [out])).statusCode).toBe(200);
+    await apply(space, b);
+    const again = await chosen(space, Buffer.concat([TWICE, Buffer.from("\r\n")]), "USD");
+    const shown = await importable(space, again);
+    expect(shown).toContainEqual([3, false]);
+    expect(shown).not.toContainEqual([expect.anything(), true]);
+    await apply(space, again);
+    expect(await live(space)).toEqual(["3 USD", "4 USD"]);
+  });
+
+  it.each([true, false])(
+    "IMP-05@main-flows FR 12, AC13 (#2545): a changed copy in another currency, the ordinary row first: %s — nothing twice without consent, and the filled row is the one offered",
+    async (ordinaryFirst) => {
+      const space = await newSpace();
+      const file = beside(ordinaryFirst);
+      const [filledRow, ordinaryRow] = ordinaryFirst ? [4, 3] : [3, 4];
+      const open = async (bytes: Buffer, currency: string) => {
+        const b = await parsed(space, bytes, space.uah);
+        const sent = await decide(space, b.batchId, [
+          fill(b, FILL_COLUMN, currency),
+          ...(currency === "EUR" ? [addEur(space, b)] : []),
+        ]);
+        expect(sent.statusCode, sent.body).toBe(200);
+        return b;
+      };
+      await apply(space, await open(file, "EUR"));
+      const first = await written(space);
+      const again = await open(Buffer.concat([file, Buffer.from("\r\n")]), "UAH");
+      const shown = await importable(space, again);
+      expect(shown).toHaveLength(2);
+      expect(shown).toEqual(
+        expect.arrayContaining([
+          [filledRow, true],
+          [ordinaryRow, false],
+        ]),
+      );
+      await apply(space, again);
+      expect(await written(space)).toEqual(first);
+    },
+  );
+
   it("IMP-05@main-flows FR 12, AC13: «імпортувати все одно» is no decision for a row nothing can fill", async () => {
     const space = await newSpace();
     const b = await parsed(space, STATEMENT, space.uah);
@@ -1174,4 +1219,25 @@ describe("IMP-05@main-flows (#2485): the same rows filled from another column or
     expect(await duplicates(space, again)).toEqual(BOTH);
     expect(await written(space)).toEqual(rows);
   });
+
+  it.each([true, false])(
+    "IMP-05@main-flows FR 12, AC12 (sec2568): the ordinary row left out of the first import (it stands first: %s) — the equal filled row, recorded with the same choice, is not offered and not written again",
+    async (ordinaryFirst) => {
+      const space = await newSpace();
+      const [ordinary, filled] = ordinaryFirst ? [3, 4] : [4, 3];
+      const run = async (row: number, action: string) => {
+        const b = await parsed(space, beside(ordinaryFirst), space.uah);
+        const sent = await decide(space, b.batchId, [
+          fill(b, FILL_COLUMN, "UAH"),
+          { kind: "row", fileId: b.fileId, row, action },
+        ]);
+        expect(sent.statusCode, sent.body).toBe(200);
+        await apply(space, b);
+        return written(space);
+      };
+      const first = await run(ordinary, "exclude");
+      expect(first).toHaveLength(3);
+      expect(await run(filled, "import-anyway")).toEqual(first);
+    },
+  );
 });

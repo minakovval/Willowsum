@@ -267,6 +267,16 @@ export interface PlanInput {
    * entry for each currency chosen; read only for a file with a `filled` row. Absent — none.
    */
   readonly filledBefore?: readonly FilledBatch[];
+  /**
+   * IMP-05@main-flows FR 12 (#2545): planning consented rows of a file applied before — that batch and its file (or
+   * files) of the same content. A consented row holds the transaction recorded from its own row there. Absent — none.
+   */
+  readonly ownFiles?: OwnFiles;
+}
+
+export interface OwnFiles {
+  readonly batchId: string;
+  readonly fileIds: readonly string[];
 }
 
 /** FR 1: the description as compared — Unicode NFKC, lower case, inner whitespace as one space, trimmed. */
@@ -388,6 +398,27 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   }
   // FR 1, FR 4: by the key, each existing transaction is the duplicate of at most one row.
   const duplicateOf = new Map<number, string>();
+  // IMP-05@main-flows FR 12, AC12 (#2545): of the very same file, the transaction a row itself was recorded as is that
+  // row, consented or not — held before any other row claims it. The row number counts only in the file of the same
+  // content (another file of the batch has rows of the same numbers); the key, so another currency or column is no match.
+  if (input.ownFiles) {
+    const batch = input.ownFiles.batchId.toLowerCase();
+    const files = new Set(input.ownFiles.fileIds.map((id) => id.toLowerCase()));
+    const own = new Map<number, KnownTransaction>();
+    for (const t of existing)
+      if (
+        t.importRow &&
+        t.importBatchId?.toLowerCase() === batch &&
+        files.has(t.importRow.fileId.toLowerCase())
+      )
+        own.set(t.importRow.row, t);
+    for (const r of ordered) {
+      const t = r.consented ? own.get(r.row) : undefined;
+      if (!t || keyOf(r) !== duplicateKey(input.accountId, { ...t, amount: bankAmount(t) })) continue;
+      used.add(t.transactionId);
+      duplicateOf.set(r.row, t.transactionId);
+    }
+  }
   // IMP-18@import FR 4: the identifier first, so the key of another row never takes the transaction it names.
   const byOperation = new Map<string, KnownTransaction[]>();
   for (const t of existing) if (t.operationKey) push(byOperation, t.operationKey, t);
@@ -395,11 +426,12 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const otherAmount = new Map<number, string>();
   // Reversed by a «Невдала» row above: no longer an operation a row may be the duplicate of.
   const reversed = new Set(used);
-  // IMP-05@main-flows FR 12 (#2545): an ordinary row takes its transaction before a consented one of the same key, so the
-  // row the person asked to import anyway is never the «дубль» of the other row's transaction.
-  const claiming = [...ordered.filter((r) => !r.consented), ...ordered.filter((r) => r.consented)];
+  // IMP-05@main-flows FR 12 (#2545): an ordinary row takes its transaction before a filled one of the same key, consented
+  // or not: a filled row never takes the ordinary one's transaction, and a consent never changes the ordinary row.
+  const turn = (r: IncomingRow) => (r.consented ? 2 : r.filled ? 1 : 0);
+  const claiming = [...ordered].sort((a, b) => turn(a) - turn(b));
   for (const r of claiming) {
-    if (!r.operationKey) continue;
+    if (!r.operationKey || duplicateOf.has(r.row)) continue;
     const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !reversed.has(t.transactionId));
     // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate. The count k of n (FR 2) is the key's
     // rule: every row of a held identifier is its duplicate, a transaction no other row took first.

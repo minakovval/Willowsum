@@ -3,6 +3,7 @@ import { Decimal, type Money } from "@willowsum/domain-kernel";
 import { wideSourceRow } from "../../file-parsers/index.ts";
 import {
   duplicateKey,
+  PlanTooLargeError,
   type PlanRequest,
   type RowOutcome,
   type SheetComparison,
@@ -604,11 +605,17 @@ export async function duplicatePreviewOf(
       (r) => earlier.has(r.batchFileId) && r.accountId === accountId,
     );
     const rows = fileRows(f.sealed.events.events, f.plan, review).rows;
+    const sameFileAppliedIn = await tx.sameFileApplied(batchFileId, accountId);
     return {
       accountId,
       afterEarlierFile,
       rows,
-      sameFileAppliedIn: await tx.sameFileApplied(batchFileId, accountId),
+      sameFileAppliedIn,
+      // IMP-05@main-flows FR 12 (#2545): for the consented rows, asked about here too (`writtenIfConsented`).
+      sameFileIds:
+        sameFileAppliedIn !== null && rows.some((r) => r.filled || r.consented)
+          ? await tx.sameFileIn(batchFileId, sameFileAppliedIn)
+          : [],
       filledBefore: rows.some((r) => r.filled) ? await tx.filledBefore(batchId) : [],
     };
   });
@@ -622,6 +629,7 @@ export async function duplicatePreviewOf(
         accountId: read.accountId,
         rows,
         sameFileAppliedIn: read.sameFileAppliedIn,
+        sameFileIds: read.sameFileIds,
         filledBefore: read.filledBefore,
         creditCard,
       },
@@ -644,9 +652,10 @@ const isHeld = (o: RowOutcome) => o.kind === "already-imported" || (o.kind === "
 /**
  * IMP-05@main-flows FR 12 (#2545): the held rows «імпортувати все одно» would really write — asked of the plan itself,
  * with the held filled rows consented to. An exact repeat stays held. Of a file applied before, the other filled rows
- * take no part in the plan, so equal ones of which one stays held are not offered: one alone might write nothing.
+ * take no part in the plan, so equal ones of which one stays held are not offered: one alone might write nothing. Nor is
+ * a row whose consent would only leave an equal row, written without it, unwritten instead.
  */
-async function writtenIfConsented<R extends PlanRequest["rows"][number]>(
+export async function writtenIfConsented<R extends PlanRequest["rows"][number]>(
   read: {
     readonly accountId: string;
     readonly rows: readonly R[];
@@ -659,16 +668,29 @@ async function writtenIfConsented<R extends PlanRequest["rows"][number]>(
   const asked = read.rows.filter((r) => r.filled && held.has(r.row));
   if (asked.length === 0) return new Set();
   const numbers = new Set(asked.map((r) => r.row));
-  const second = await plan(
-    read.rows.map((r) => (numbers.has(r.row) ? ({ ...r, filled: undefined, consented: true } as R) : r)),
-  );
+  let second: readonly RowOutcome[];
+  try {
+    second = await plan(
+      read.rows.map((r) => (numbers.has(r.row) ? ({ ...r, filled: undefined, consented: true } as R) : r)),
+    );
+  } catch (error) {
+    // Only an offer: a second plan too large to make offers nothing, and the preview of the first one stands.
+    if (error instanceof PlanTooLargeError) return new Set();
+    throw error;
+  }
   const still = new Set(second.filter(isHeld).map((o) => o.row));
   const same = (r: (typeof asked)[number]) =>
     JSON.stringify([duplicateKey(read.accountId, r), r.balance?.amount.toString() ?? null]);
   const doubtful = new Set(
     read.sameFileAppliedIn === null ? [] : asked.filter((r) => still.has(r.row)).map(same),
   );
-  return new Set(asked.filter((r) => !still.has(r.row) && !doubtful.has(same(r))).map((r) => r.row));
+  const keyOf = (r: R) => duplicateKey(read.accountId, r);
+  const displaced = new Set(read.rows.filter((r) => still.has(r.row) && !held.has(r.row)).map(keyOf));
+  return new Set(
+    asked
+      .filter((r) => !still.has(r.row) && !doubtful.has(same(r)) && !displaced.has(keyOf(r)))
+      .map((r) => r.row),
+  );
 }
 
 // ——— IMP-04@main-flows FR 3: the comparison of a re-imported table before «Застосувати» ———

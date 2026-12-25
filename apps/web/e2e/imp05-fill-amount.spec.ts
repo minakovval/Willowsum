@@ -216,7 +216,7 @@ test("IMP-05@main-flows FR 12, AC13: the same file in another currency — one h
     await compare.getByRole("button", { name: "Закрити" }).click();
 
     await anyway.click();
-    const skip = page.getByRole("button", { name: "Не імпортувати: рядок 5" });
+    const skip = page.getByRole("button", { name: "Пропустити: рядок 5" });
     await expect(skip).toBeFocused({ timeout: 25_000 });
     await expect(list).toContainText("Буде записано");
     await card.scrollIntoViewIfNeeded();

@@ -90,6 +90,8 @@ export function DuplicatesCompare(props: {
           loadReviewRows(api, batchId, fileId, undefined, next),
         );
         if (!o.ok) {
+          // IMP-19 AC1: a large file lists no rows without a question — the amount stays «—», the pairs are shown.
+          if (o.kind === "problem" && o.problem.code === "VALIDATION_FAILED") break;
           if (live) setData({ kind: "error", at });
           return;
         }
