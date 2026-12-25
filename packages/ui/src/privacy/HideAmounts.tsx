@@ -9,8 +9,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { keepNumbersTogether, useT } from "@willowsum/i18n";
-import { splitCurrency } from "../amount/splitCurrency.ts";
+import { knownCurrencies } from "@willowsum/domain-kernel";
+import { currencySymbolOf, keepNumbersTogether, useI18n, useT, type Locale } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
 import { motion } from "../tokens/motion.ts";
 import type { TypeStyleName } from "../tokens/typography.ts";
@@ -58,16 +58,39 @@ export function useHideAmounts(): HideAmountsValue {
   return value;
 }
 
+const symbolCache = new Map<Locale, ReadonlySet<string>>();
+
+/** Every currency sign `formatMoney` writes: «€», but also «zł», «Kč», «CHF». */
+function currencySigns(locale: Locale): ReadonlySet<string> {
+  let signs = symbolCache.get(locale);
+  if (!signs) {
+    const codes = knownCurrencies().filter((c) => /^[A-Z]{3}$/.test(c.code));
+    signs = new Set(codes.map((c) => currencySymbolOf(locale, c.code).replace(/\s/gu, " ")));
+    symbolCache.set(locale, signs);
+  }
+  return signs;
+}
+
+/** The sign of a text that holds one amount, and its side; text that is not a known sign («млн») is never shown. */
+function hiddenSign(value: string, locale: Locale): { sign: string; signFirst: boolean } {
+  const m = /^(\D*)\d(?:[\d\s.,’']*\d)?(\D*)$/u.exec(value.replace(/\s/gu, " "));
+  const [before, after] = [m?.[1] ?? "", m?.[2] ?? ""].map((part) =>
+    part.replace(/^[^\p{L}\p{Sc}]+/u, "").replace(/[\s−+-]+$/u, ""),
+  ) as [string, string];
+  const signs = currencySigns(locale);
+  if (signs.has(before)) return { sign: before, signFirst: true };
+  return { sign: signs.has(after) ? after : "", signFirst: false };
+}
+
 /**
  * What a hidden amount looks like (CMP-07@ds FR, state «Приховане»). Design v2 draws three round dots (canvas DS13) and
  * keeps the currency sign on the side the value had it; several currencies in one text keep none. Design v1 keeps
  * «•••». Nothing of the digits reaches the DOM. Read by screen readers through the text of its caller.
  */
 export function AmountMask({ value = "" }: { value?: string }) {
-  const signs = value.match(/\p{Sc}/gu);
-  const { sign, after } = splitCurrency(signs?.length === 1 ? value : "");
+  const { locale } = useI18n();
+  const { sign, signFirst } = hiddenSign(value, locale);
   const currency = sign ? <span className="ws-amount-currency">{sign}</span> : null;
-  const signFirst = /\d/.test(after);
   return (
     <span aria-hidden="true">
       <span className="ws-glyph-v1">{HIDDEN_AMOUNT}</span>

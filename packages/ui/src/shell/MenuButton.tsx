@@ -258,9 +258,9 @@ export function MenuButton({
                   ? "menuitem"
                   : "menuitemcheckbox";
             const ariaChecked = item.selected ?? item.checked;
-            // No line above the first item: there is nothing to separate it from.
+            // No line above the first item, unless a header stands over it.
             const separator =
-              index > 0 && (item.danger || item.separator || item.group) ? (
+              (index > 0 || header) && (item.danger || item.separator || item.group) ? (
                 <li role="separator" className="ws-menu-separator" key={`${item.id}-separator`} />
               ) : null;
             const group = item.group ? (

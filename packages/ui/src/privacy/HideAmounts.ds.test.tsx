@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatMoney, I18nProvider } from "@willowsum/i18n";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Delta } from "../amount/Delta.tsx";
 import { FitAmount } from "../amount/FitAmount.tsx";
@@ -53,6 +54,17 @@ describe("CMP-07@ds AC12: a hidden amount is drawn as three dots", () => {
     expect(plain(two!.textContent)).toBe("•••");
   });
 
+  it("CMP-07@ds AC12: the mask does not tell a negative amount from a positive one", () => {
+    const { container } = hidden(
+      <>
+        <Amount value="1,00 €" />
+        <Amount value="−98 765,00 €" />
+      </>,
+    );
+    const [plus, minus] = [...container.querySelectorAll(".ws-amount-hidden")];
+    expect(minus!.innerHTML).toBe(plus!.innerHTML);
+  });
+
   it("CMP-07@ds AC12: design v1 keeps «•••»: the dots are in the layer of the new version only", () => {
     const { container } = hidden(<Amount value="1,00 €" />);
     expect(container.querySelector(".ws-glyph-v1")!.textContent).toBe("•••");
@@ -97,5 +109,41 @@ describe("CMP-07@ds AC12: a hidden amount is drawn as three dots", () => {
     expect(value('[data-design="v2"] .ws-amount-hidden::after', "width")).toBe(
       "max(100%, var(--ws-touch-target))",
     );
+  });
+});
+
+/** The sign the mask shows, with «|» on the side of the dots. */
+const signOf = (value: string, locale: "uk" | "en" = "uk") => {
+  const { container, unmount } = render(
+    <I18nProvider initialLocale={locale}>
+      <HideAmountsProvider initialHidden>
+        <Amount value={value} />
+      </HideAmountsProvider>
+    </I18nProvider>,
+  );
+  const main = container.querySelector(".ws-glyph-main")!;
+  const sign = main.querySelector(".ws-amount-currency")?.textContent ?? null;
+  const first = main.firstElementChild!.className === "ws-amount-currency";
+  expect(main.textContent).not.toMatch(/\d/);
+  unmount();
+  return sign === null ? null : first ? `${sign}|` : `|${sign}`;
+};
+
+describe("CMP-07@ds FR 5: the currency sign of a hidden amount", () => {
+  it.each([
+    ["PLN", "zł"],
+    ["CHF", "CHF"],
+    ["CZK", "Kč"],
+    ["SEK", "kr"],
+    ["EUR", "€"],
+    ["UAH", "₴"],
+  ] as const)("CMP-07@ds FR 5: %s keeps its sign on its side", (code, symbol) => {
+    expect(signOf(formatMoney("uk", "-1234.50", code))).toBe(`|${symbol}`);
+    expect(signOf(formatMoney("en", "-1234.50", code), "en")).toBe(`${symbol}|`);
+  });
+
+  it("CMP-07@ds FR 5: several currencies keep no sign, also when only one of them is a symbol", () => {
+    expect(signOf(`${formatMoney("uk", "5", "EUR")} · ${formatMoney("uk", "7", "PLN")}`)).toBeNull();
+    expect(signOf(`${formatMoney("uk", "5", "EUR")} · ${formatMoney("uk", "7", "UAH")}`)).toBeNull();
   });
 });

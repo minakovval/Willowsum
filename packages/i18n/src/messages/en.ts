@@ -2493,7 +2493,7 @@ export const en: Messages = {
   "gallery.field.accountNameValue": "Joint account for home repairs and decor",
   "gallery.button.title": "Button",
   "gallery.button.intro":
-    "Five variants and two sizes. Point at, press or Tab to a button to see hover, pressed and the focus ring.",
+    "Five variants in several sizes. Point at, press or Tab to a button to see hover, pressed and the focus ring.",
   "gallery.button.variant": "Variant",
   "gallery.button.rest": "At rest",
   "gallery.button.withIcon": "With an icon",

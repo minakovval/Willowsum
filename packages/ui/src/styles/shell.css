@@ -540,6 +540,12 @@ button.ws-menu-item {
   cursor: not-allowed;
 }
 
+/* CMP-61@poc «Стани пункту»: in design v2 a disabled item is `disabled-ink`, not a dimmed look. */
+[data-design="v2"] .ws-menu-item[aria-disabled="true"] {
+  color: var(--ws-disabled-ink);
+  opacity: 1;
+}
+
 /* A dangerous item (CMP-61@PoC «Стани пункту»): `loss` text and icon, after a 1 px `line` separator. */
 .ws-menu-item[data-tone="danger"] {
   color: var(--ws-loss);
