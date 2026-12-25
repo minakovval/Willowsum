@@ -1,6 +1,6 @@
 # Власник: застосувати «кореневу» частину інфраструктури локально (`infra/start-owner`)
 
-**Створено:** 2026-12-10 · **Оновлено:** 2026-12-22
+**Створено:** 2026-12-10 · **Оновлено:** 2026-12-25
 
 Рішення власника (2026-12-10): схвалено «все як радиш» … 2 (а) — розділити `infra/start` на два корені в окремому PR C2b до першого `apply` ([#1404](https://github.com/minakovval/Willowsum/pull/1404), [#1413](https://github.com/minakovval/Willowsum/issues/1413)). Журнал: [`2026-12-10-c2b-two-roots.md`](../decisions/log/2026-12-10-c2b-two-roots.md).
 
@@ -29,7 +29,7 @@
 2. **Адреси.** Скопіюй у менеджер: OCID ключів `willowsum-production-master` і `willowsum-production-storage` (консоль → Identity & Security → Key Management → Vaults → `willowsum-production-vault`), OCID орендатора, OCID сервера `willowsum`. Адресу пошти для бюджетних сповіщень вписуєш сам.
 3. **Файли (не комітяться, у `.gitignore`).** У `infra/start-owner/`:
    - `cp env/backend.s3.tfbackend.example env/production.s3.tfbackend` і заміни `<environment>` на `production`;
-   - `cp env/secrets.tfvars.example secrets.auto.tfvars` і заповни лише несекретні адреси й пошту (`tenancy_ocid`, `server_ocid`, `master_key_id`, `storage_key_id`, `budget_alert_recipients`). Ключ-фразу **не** записуй у файл у репозиторії: вона йде змінною оболонки (крок 4).
+   - `cp env/secrets.tfvars.example secrets.auto.tfvars` і заповни лише несекретні адреси й пошту (`tenancy_ocid`, `server_ocid`, `master_key_id`, `storage_key_id`, `budget_alert_recipients`, `files_app_user_email`). Ключ-фразу **не** записуй у файл у репозиторії: вона йде змінною оболонки (крок 4).
 4. **Ініціалізація.** Ключі S3 і ключ-фраза лише у змінних цієї оболонки; значення читаються без відлуння (`-s`) і ніколи не набираються в командному рядку, тож не потрапляють в історію:
    ```
    read -rs AWS_ACCESS_KEY_ID;     export AWS_ACCESS_KEY_ID
@@ -53,6 +53,24 @@
 Наступні зміни цього кореня: PR з кодом, після злиття власник повторює кроки 4, 6 і 7 (`init` один раз на комп'ютер).
 
 **Право сервера на відро файлів (#2257):** застосуй цей корінь сам; `plan` має показати зміну на місці `oci_identity_policy.server`, де в `statements` рядок `manage objects … target.bucket.name = '…-files'` без умови на дозволи замінено на той самий з `any {request.permission = …}` (`OBJECT_CREATE`, `OBJECT_INSPECT`, `OBJECT_READ`); `replace` чи `destroy` — стоп. Інші ще не застосовані зміни цього кореня `plan` покаже окремо.
+
+## Ключ S3 застосунку: окремий користувач (#2257)
+
+Застосунок ходить у відро файлів ключем `WS_S3_ACCESS_KEY_ID` з `api.env`; хто захопить сервер, отримає права його користувача. Тому ключ має належати лише окремому користувачу без права видаляти старі версії файлів. Зроби це **до** появи ключа на сервері.
+
+1. У `secrets.auto.tfvars` додай `files_app_user_email`: твоя адреса, якої не має жоден інший користувач OCI (наприклад, псевдонім скриньки); домен ідентичності вимагає її для кожного користувача.
+2. `plan` (крок 6 вище) має показати **лише створення** п'яти ресурсів:
+   - `oci_identity_user.files_app`
+   - `oci_identity_user_capabilities_management.files_app`
+   - `oci_identity_group.files_app`
+   - `oci_identity_user_group_membership.files_app`
+   - `oci_identity_policy.files_app`
+
+   Інші ще не застосовані зміни цього кореня `plan` покаже окремо. `replace` чи `destroy` — стоп. Далі `apply` (крок 7).
+3. **Ключ (консоль, вручну).** Identity & Security → Domains → Default → Users → `willowsum-production-files-app` → Customer secret keys → Generate secret key, назва `willowsum-files-app`. OpenTofu ключа не створює, щоб секрет не потрапив у стан. Секрет показують один раз: скопіюй його одразу в менеджер паролів.
+4. **Куди.** На сервері, `sudoedit /opt/willowsum/app/api.env`: `WS_S3_ACCESS_KEY_ID=<Access key зі списку ключів>` і `WS_S3_SECRET_ACCESS_KEY=<секрет>`, без лапок. Потрібні також `WS_S3_ENDPOINT=https://<простір імен>.compat.objectstorage.eu-madrid-3.oraclecloud.com`, `WS_S3_REGION=eu-madrid-3`, `WS_S3_BUCKET=willowsum-production-files` і `WS_FILE_LINK_KEY`. Потім запусти доставку ще раз.
+
+Ключ будь-якого іншого користувача (зокрема твій особистий, `willowsum-ci`, `willowsum-state`, `willowsum-state-owner`) в `api.env` не став: його права ширші або інші. Інших користувачів у групу `willowsum-production-files-app` не додавай. Якщо такий ключ уже стоїть, заміни його і видали старий у консолі.
 
 ## Зарезервована адреса сервера (C3)
 
