@@ -9,13 +9,16 @@
 #
 # Steps: check both arguments again; log in to the registry with the server's own instance principal (no stored
 # credential, no GitHub token on the server); check that the tag in the registry points at this very digest; pull by
-# digest; check the database passwords of api.env (#2191); then the release itself (C5d; CICD-05 FR2, FR3, FR5): a named
+# digest; copy the web app out of the image without running it (C5: an image without it, or with a link, a special file or
+# too much in it, is refused here); check the database passwords of api.env (#2191); then the release itself (C5d; CICD-05 FR2, FR3, FR5): a named
 # restore point in the WAL (refused unless the WAL archive is on and working), the migrations as a step of their own, a
 # login for the roles they made (db-logins, #2191), the new image in the free API slot next to
 # the live one, the proxy switched to it once Docker's probe says «готовий», the worker and the scheduler replaced, the
-# old slot stopped after its last requests. Until the switch the previous release serves; a failure after it goes back
+# old slot stopped after its last requests. The switch moves the API slot and the web app together, in one write of the
+# proxy route. Until the switch the previous release serves; a failure after it goes back
 # to the previous image without touching the schema. After the switch the smoke test of the new image (C5e; CICD-05
-# FR4: sign-in, Home, a write in the test space, a background job — scripts/smoke.ts against the new slot) decides:
+# FR4: sign-in, Home, a write in the test space, a background job — scripts/smoke.ts against the new slot) and a look at
+# the web app through the proxy (it answers with the released version) decide:
 # failed → back to the previous release automatically (its image put back in its slot first); with none before it the
 # proxy answers 503 again and the new slot, the worker and the scheduler stop (fail closed). The same when the previous
 # release is never ready: the failed image never keeps serving; the run refuses loudly (exit 1, the journal line, the
@@ -28,7 +31,8 @@
 # WS_ERASURE_ADMIN_URL), /opt/willowsum/app/migrate.env (the migration role's
 # connection), /opt/willowsum/app/smoke.env (the smoke account of the test space), /opt/willowsum/app/current (the live
 # release), /opt/willowsum/app/previous (the one before it), /opt/willowsum/app/releases.log and the proxy route
-# /opt/willowsum/proxy/upstream/active.caddy, which alone names the live slot (a or b).
+# /opt/willowsum/proxy/upstream/active.caddy, which alone names the live slot (a or b) and
+# the web app served: folders of /opt/willowsum/proxy/site named by the image digest (the live one and the one before).
 set -euo pipefail
 umask 077
 
@@ -54,6 +58,7 @@ journal_open=""
 recorded=""
 host="" # read by cleanup under set -u, set once release.conf is checked
 restore="" # the restore point of this release, once made
+site_cid="" # the stopped container the web app is copied from, removed in cleanup
 die() { # after the lock, a refusal is a line of the release journal too (CICD-08 FR4: the result of every action)
   [ -z "$journal_open" ] || record "refused: $*"
   printf 'ERROR: %s\n' "$*" >&2
@@ -83,6 +88,7 @@ cleanup() {
   local rc=$?
   # Any other stop after the lock (set -e) is recorded too, without its output.
   if [ "$rc" -ne 0 ] && [ -n "$journal_open" ] && [ -z "$recorded" ]; then record "failed (exit $rc)"; fi
+  [ -z "$site_cid" ] || docker rm "$site_cid" >/dev/null 2>&1 || true
   [ -z "$host" ] || docker logout "$host" >/dev/null 2>&1 || true
   [ -n "${work:-}" ] && [ -d "$work" ] && find "$work" -mindepth 1 -delete && rmdir "$work"
 }
@@ -114,6 +120,7 @@ repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
 [ -f "$app/migrate.env" ] || die "missing $app/migrate.env (the connection of the migration role, docs/ops/server-base.md)"
 [ -f "$app/smoke.env" ] || die "missing $app/smoke.env (the smoke account of the test space, docs/ops/server-base.md)"
 [ -f "$proxy/upstream/active.caddy" ] || die "missing the proxy route: run infra/server/setup.sh again (C5d)"
+[ -d "$proxy/site" ] && grep -q '^handle @app {$' "$proxy/upstream/active.caddy" || die "the proxy is not set up for the web app: run infra/server/setup.sh again (C5)"
 # The variable files compose.app.yaml reads. A line `docker compose` cannot parse is quoted in its error, a password with
 # it, and this output is printed in the public log of the delivery workflow. So their form is checked here, for a release
 # and a rollback, before anything changes and before docker is called. A refusal names the file and the line number,
@@ -228,12 +235,73 @@ start_slot() { # start_slot <a|b>
   return 1
 }
 
-# CICD-05@cloud FR 3: the proxy sends the API paths to the slot; a graceful reload, so open requests finish on the old
-# route and none is dropped. A reload that fails leaves the proxy as it was, and the route file goes back too.
-route() { # route <a|b>
-  local up="$proxy/upstream/active.caddy"
+# C5: the web app of an image (/app/site) goes to $proxy/site/<digest>, which only root writes and the proxy mounts
+# read-only. The image is never run: a stopped container is made from it and `docker cp` streams the folder out. The tree
+# is not trusted: the stream is cut at $site_cap bytes and only plain files and folders are unpacked, at most
+# $site_files of them. 0: in place; 2: the image holds no web app; 1: refused, the reason in $site_why.
+domain=willowsum.mina.yachts # the proxy's site (Caddyfile), checked through this server itself
+site_cap=$((100 * 1024 * 1024))
+site_files=5000
+site_why=""
+site_hex() { printf '%s' "${1##*@sha256:}"; }
+copy_site() { # copy_site <image>
+  local hex dir tmp list rc=0 tar="$work/site.tar"
+  hex="$(site_hex "$1")"
+  dir="$proxy/site/$hex"
+  [ -f "$dir/index.html" ] && return 0 # unpacked and checked by an earlier run
+  site_why="no container could be made from the image"
+  site_cid="$(docker create --pull=never --network none "$1")" || return 1
+  docker cp "$site_cid:/app/site/." - 2>/dev/null | head -c "$((site_cap + 1))" >"$tar" || rc=$?
+  docker rm "$site_cid" >/dev/null 2>&1 || true
+  site_cid=""
+  site_why="the web app is larger than $site_cap bytes"
+  [ "$(stat -c %s "$tar")" -le "$site_cap" ] || return 1
+  [ "$rc" -eq 0 ] || return 2 # no /app/site in the image
+  site_why="the web app cannot be read"
+  list="$(LC_ALL=C tar -tvf "$tar")" || return 1
+  site_why="the web app holds a link or a special file"
+  ! grep -q -v '^[-d]' <<<"$list" || return 1
+  site_why="the web app holds more than $site_files entries"
+  [ "$(wc -l <<<"$list")" -le "$site_files" ] || return 1
+  site_why="the web app cannot be unpacked"
+  tmp="$proxy/site/.tmp-$hex"
+  rm -rf "$tmp"
+  mkdir "$tmp" && tar -xf "$tar" --no-same-owner --no-same-permissions -C "$tmp" || return 1
+  [ -z "$(find "$tmp" -mindepth 1 ! -type f ! -type d -print -quit)" ] || return 1
+  if [ ! -f "$tmp/index.html" ]; then rm -rf "$tmp"; return 2; fi
+  chmod -R u=rwX,go=rX "$tmp" && rm -rf "$dir" && mv "$tmp" "$dir" || return 1
+}
+
+# "<served> <the one before>" of the proxy route; empty while the placeholder is served.
+route_sites() { sed -n 's/^\timport web \([0-9a-f]\{64\}\) \([0-9a-f]\{64\}\)$/\1 \2/p' "$proxy/upstream/active.caddy" | head -n1; }
+
+# The web app of the release is answered through the proxy itself (certificate and name as a browser sees them).
+site_check() {
+  local i commit
+  for i in 1 2 3 4 5 6; do
+    commit="$(curl -fsS --noproxy '*' --max-time 10 --resolve "$domain:443:127.0.0.1" "https://$domain/version.json" 2>/dev/null | jq -r '.commit // empty' 2>/dev/null)" || commit=""
+    [[ "$commit" == "$tag"* ]] && curl -fsS --noproxy '*' --max-time 10 --resolve "$domain:443:127.0.0.1" -o /dev/null "https://$domain/" && return 0
+    sleep 5
+  done
+  return 1
+}
+
+# Folders the route does not name go: the live release's and the one before it stay.
+prune_sites() {
+  local a b
+  read -r a b <<<"$(route_sites)"
+  [ -n "$a" ] || return 0
+  find "$proxy/site" -mindepth 1 -maxdepth 1 ! -name "$a" ! -name "$b" -exec rm -rf -- {} + || true
+}
+
+# CICD-05@cloud FR 3: the proxy sends the API paths to the slot and serves the web app named with it, both in one write
+# and one graceful reload, so open requests finish on the old route and none is dropped, and a way back takes both back.
+# A reload that fails leaves the proxy as it was, and the route file goes back too.
+route() { # route <a|b> <web app folder, empty: the placeholder> <the folder before it>
+  local up="$proxy/upstream/active.caddy" web="import placeholder"
+  [ -z "${2:-}" ] || web="import web $2 ${3:-$2}"
   cp -p "$up" "$up.prev"
-  printf '# Written by /opt/willowsum/deploy (C5d): the live API slot.\nreverse_proxy api-%s:8080 {\n\tlb_try_duration 10s\n}\n' "$1" >"$up.new"
+  printf '# Written by /opt/willowsum/deploy (C5): the live API slot and the web app served.\nhandle @app {\n\treverse_proxy api-%s:8080 {\n\t\tlb_try_duration 10s\n\t}\n}\nhandle {\n\t%s\n}\n' "$1" "$web" >"$up.new"
   chmod 0644 "$up.new"
   mv -f "$up.new" "$up"
   if docker exec willowsum-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null; then return 0; fi
@@ -254,7 +322,7 @@ roles() {
 stop_slot() { compose stop "api-$1" >/dev/null 2>&1 || true; }
 
 # The live slot is the one the proxy route names: a `slot` file could lag behind the route after an interrupted run.
-live_slot() { sed -n 's/^reverse_proxy api-\([ab]\):8080 {$/\1/p' "$proxy/upstream/active.caddy" | head -n1; }
+live_slot() { sed -n 's/^[[:blank:]]*reverse_proxy api-\([ab]\):8080 {$/\1/p' "$proxy/upstream/active.caddy" | head -n1; }
 
 # CICD-05@cloud FR 4 (C5e): the smoke test of the image now live, against its own slot on the application network:
 # the version (the slot runs the commit of the tag), sign-in, Home, a write in the test space, a background job (scripts/smoke.ts of that image, the smoke account of
@@ -265,10 +333,15 @@ smoke_test() { compose run --rm --no-deps -T smoke scripts/smoke.ts "http://api-
 # The old slot is brought to the previous release's image first: after an interrupted run the slot the route names may
 # run an image that never passed its smoke test (no-op when it already runs that image and is «готовий»).
 back() {
+  local web fallback="$before"
+  # The web app goes back with the image; one whose app was never copied (none in it) keeps what was served before.
+  web="$(site_hex "$old_img")"
+  [ -f "$proxy/site/$web/index.html" ] || web="$was_site"
+  [ "$web" = "$site" ] || fallback="$site"
   img_roles="$old_img"
   [ -n "$old_slot" ] || return 1
   save_env
-  start_slot "$old_slot" && route "$old_slot" && roles || return 1
+  start_slot "$old_slot" && route "$old_slot" "$web" "$fallback" && roles || return 1
   stop_slot "$new_slot"
 }
 
@@ -289,7 +362,7 @@ give_up() {
 # Nothing to go back to (the first release): the proxy answers 503 again and what this run started stops (fail closed).
 close() {
   local up="$proxy/upstream/active.caddy"
-  printf '# Written by /opt/willowsum/deploy (C5e): no working release.\nrespond "Not deployed" 503\n' >"$up.new"
+  printf '# Written by /opt/willowsum/deploy (C5e): no working release.\nhandle @app {\n\trespond "Not deployed" 503\n}\nhandle {\n\timport placeholder\n}\n' >"$up.new"
   chmod 0644 "$up.new"
   mv -f "$up.new" "$up"
   docker exec willowsum-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null || return 1
@@ -315,6 +388,23 @@ check_tag
 docker pull -q "$repo@$digest" >/dev/null || die "the pull of $tag failed"
 
 new_img="$repo@$digest"
+# C5: the web app first, before anything changes. A release needs one. A rollback to an image without one (made before
+# the web app travelled inside it) keeps the web app now served, or the placeholder: the code still goes back.
+read -r was_site before <<<"$(route_sites)" # what the proxy serves now; empty before the first release
+site="$was_site"
+new_site=""
+rc=0
+copy_site "$new_img" || rc=$?
+[ "$rc" -ne 2 ] || site_why="the image holds no web app"
+if [ "$rc" -eq 0 ]; then
+  site="$(site_hex "$new_img")"
+  new_site="$site"
+elif [ "$action" = release ]; then
+  die "release $tag refused: $site_why; nothing changed"
+else
+  printf 'WARNING: %s; the web app now served stays\n' "$site_why" >&2
+fi
+[ "$site" = "$was_site" ] || before="$was_site" # the folder a tab opened before this run loads its assets from
 [ "$action" = rollback ] || check_db_passwords
 # The watch of the release before this run ends: it must not read the new release's requests as the old one's. After
 # every check above, so a refused run leaves it watching.
@@ -366,7 +456,7 @@ if ! start_slot "$new_slot"; then
   record "failed: not ready; $serving still serves"
   exit 1
 fi
-if ! route "$new_slot"; then
+if ! route "$new_slot" "$site" "$before"; then
   stop_slot "$new_slot"
   WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag failed: proxy switch; $serving still serves"
   record "failed: proxy switch; $serving still serves"
@@ -380,8 +470,9 @@ if ! roles; then
   else give_up ""; fi
   exit 1
 fi
-# 4. The smoke test (CICD-05 FR4): failed → back to the previous release automatically, the schema untouched.
-if smoke_test; then
+# 4. The smoke test (CICD-05 FR4) and the web app through the proxy (C5): failed → back to the previous release
+#    automatically, the schema untouched.
+if smoke_test && { [ -z "$new_site" ] || site_check; }; then
   smoke=ok
 else
   smoke=failed
@@ -396,6 +487,7 @@ fi
 sleep 10
 [ -z "$live" ] || stop_slot "$live"
 compose up -d --no-deps --remove-orphans "api-$new_slot" >/dev/null || true
+prune_sites
 printf '%s %s\n' "$tag" "$digest" >"$app/current"
 rm -f "$app/slot" # C5d's record of the slot; the route names it now
 # The manual rollback target: the release just left; after a rollback there is none (one step back only). Delivering the

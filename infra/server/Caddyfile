@@ -1,9 +1,10 @@
 # Reverse proxy of the «Старт» server (release cloud C3; NFR-01 FR1, FR20; CICD-07 FR1).
 # Caddy gets and renews its certificates itself (Let's Encrypt, HTTP-01 on port 80), redirects HTTP to HTTPS,
 # speaks TLS 1.2 and 1.3 only and, since 2.10 (Go 1.24), offers the hybrid X25519MLKEM768 key exchange by default
-# next to the classic one. This site serves a placeholder page and /healthz; the API paths go to the live slot of the
-# application (release cloud C5d, CICD-05 FR3), named in upstream/active.caddy, which only /opt/willowsum/deploy writes
-# before it reloads the proxy (a graceful reload: open connections finish on the old route).
+# next to the classic one. This site serves the web app, /healthz and the API paths. Which API slot is live (release
+# cloud C5d, CICD-05 FR3) and which release's web app is served (C5) are both named in upstream/active.caddy, which only
+# /opt/willowsum/deploy writes, in one write, before it reloads the proxy (a graceful reload: open connections finish on
+# the old route). Until the first release it serves the placeholder page.
 {
 	# Per-status counters of the answers, read by /opt/willowsum/watch inside the container (admin port, not
 	# published): the 5xx share of the 10 minutes after a release (C5e, CICD-05 FR4). No log, no address of a person.
@@ -22,6 +23,58 @@
 	}
 }
 
+# The web app of the live release, `import web <release> <release before it>`: the folders under /srv/site that
+# /opt/willowsum/deploy copies out of the images (named by the image digest). Its headers are exactly `webHeaders` of
+# apps/web/security-headers.ts, the single source (HSTS and nosniff come from the site block below); the test
+# apps/web/src/server-headers.test.ts fails when the two differ. An unknown path is a 404 (routes live in the URL hash);
+# dotfiles and source maps are never served.
+(web) {
+	root * /srv/site/{args[0]}
+	route {
+		header Referrer-Policy "strict-origin-when-cross-origin"
+		header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()"
+		header Cross-Origin-Opener-Policy "same-origin"
+		header X-Frame-Options "DENY"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		header Cache-Control "no-cache"
+		@hidden path_regexp (?i)((^|/)\.|\.map$)
+		respond @hidden 404
+		# A tab opened before the switch still loads its lazy chunks: an asset this release does not have is taken
+		# from the release before it (the file names carry a hash of their content).
+		@previous {
+			path /assets/*
+			not file
+			file {
+				root /srv/site/{args[1]}
+			}
+		}
+		root @previous /srv/site/{args[1]}
+		# NFR-14 FR 4: all revalidated (above), except a hashed asset that exists (a 404 must never be kept for a year).
+		@hashed {
+			path_regexp ^/(.*/)?assets/[^/]+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		# A missing file is answered here, not by the file server's error path, which would drop the headers above.
+		file_server {
+			pass_thru
+		}
+		respond 404
+	}
+}
+
+# Before the first release (and after one that could not be served).
+(placeholder) {
+	root * /srv/placeholder
+	header Referrer-Policy "no-referrer"
+	route {
+		file_server {
+			pass_thru
+		}
+		respond 404
+	}
+}
+
 willowsum.mina.yachts {
 	tls {
 		protocols tls1.2 tls1.3
@@ -32,9 +85,12 @@ willowsum.mina.yachts {
 		# No `preload`: preloading cannot be undone quickly and the zone is shared with another project.
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
 		-Server
 	}
+	# The API, the probes and /healthz keep their stricter referrer policy (over whatever the application sends); the web
+	# app and the placeholder set their own above.
+	@backend path /v1/* /health/live /healthz
+	header @backend >Referrer-Policy "no-referrer"
 
 	encode zstd gzip
 
@@ -45,12 +101,6 @@ willowsum.mina.yachts {
 	# Only the API and the liveness probe (version, commit) are public; /health/ready (a database check) stays on the
 	# application network for Docker's probe (C5e).
 	@app path /v1/* /health/live
-	handle @app {
-		import /etc/caddy/upstream/active.caddy
-	}
-
-	handle {
-		root * /srv/placeholder
-		file_server
-	}
+	# `handle @app` (the live API slot) and `handle` (the live web app), written together by /opt/willowsum/deploy.
+	import /etc/caddy/upstream/active.caddy
 }

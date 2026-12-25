@@ -67,6 +67,25 @@ export function checkCaptchaKey(value) {
 }
 
 /**
+ * Release cloud C5: the web app that goes into the image is the build of this very commit. `version` is the text of its
+ * version.json (apps/web/vite.config.ts), `files` the relative paths of the build with `true` for a plain file.
+ */
+export function checkWebSite({ files, version, sha }) {
+  const names = new Map(files);
+  if (names.get('index.html') !== true) return { ok: false, reason: 'the web build has no index.html' };
+  if (files.some(([, plain]) => !plain)) return { ok: false, reason: 'the web build holds a link or a special file' };
+  if (files.some(([name]) => name.endsWith('.map'))) return { ok: false, reason: 'the web build holds a source map' };
+  let commit;
+  try {
+    commit = JSON.parse(version).commit;
+  } catch {
+    return { ok: false, reason: 'the web build has no readable version.json' };
+  }
+  if (!FULL_SHA.test(sha ?? '') || commit !== sha) return { ok: false, reason: 'the web build is not of this commit' };
+  return { ok: true };
+}
+
+/**
  * The pull request whose merge produced `sha` (`repos/{repo}/commits/{sha}/pulls`): merged, with `merge_commit_sha`
  * equal to the built commit and a full head hash. Null otherwise: an open PR or one merged as another commit proves
  * nothing about this commit's CI.
