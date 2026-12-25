@@ -24,7 +24,15 @@ import {
   type IdentityRow,
 } from "../domain/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import { lentCurrency, movementOf, type RowIssue, type RowIssueDetail } from "./apply.ts";
+import {
+  accountCurrencies,
+  currencyFor,
+  lentCurrency,
+  movementOf,
+  type AccountCurrencies,
+  type RowIssue,
+  type RowIssueDetail,
+} from "./apply.ts";
 import { matchAccounts, type AccountMatch } from "./reparse-accounts.ts";
 import {
   BatchNotFoundError,
@@ -56,7 +64,6 @@ import {
   type ParseRecipe,
   type SealedParse,
 } from "./parse.ts";
-import { accountCurrencies, currencyFor, type AccountCurrencies } from "./apply.ts";
 import { reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
 import {
   checkDecision,

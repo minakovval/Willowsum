@@ -1,11 +1,10 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { errorFileCsv, type ErrorFileLocale, type ErrorReason, type ErrorRow } from "../domain/index.ts";
-import type { ApplyBatchesTx } from "./apply.ts";
+import { accountCurrencies, type AccountCurrencies, type ApplyBatchesTx } from "./apply.ts";
 import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import type { Decided } from "./review.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
-import { accountCurrencies, type AccountCurrencies } from "./apply.ts";
 import { rowIssues } from "./review-rows.ts";
 import { readiness, type FilePlan, type FileReview } from "./review.ts";
 
