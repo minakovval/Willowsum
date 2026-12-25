@@ -13,6 +13,7 @@ import {
 import { GRANT_RESTORE_POINT_SQL } from "./restore-point.ts";
 import { schemaProblems, type SchemaExemptions } from "./schema-rules.ts";
 import {
+  BOOTSTRAP_SEARCH_PATH_SQL,
   CONTEXT_ROLE,
   LARGE_OBJECT_FUNCTIONS_SQL,
   PROBE_ROLE,
@@ -293,6 +294,7 @@ export async function bootstrapDatabase(client: pg.ClientBase): Promise<void> {
 export function bootstrapSql(): string {
   return `DO $ws$
 BEGIN
+  ${BOOTSTRAP_SEARCH_PATH_SQL}
   IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
     RAISE EXCEPTION 'db:bootstrap runs once per database as a superuser';
   END IF;

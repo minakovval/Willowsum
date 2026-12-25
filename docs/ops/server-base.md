@@ -41,6 +41,7 @@
 На своєму комп'ютері з копії репозиторію (на сервері GitHub-токена немає і не буде):
 
 ```
+ssh ubuntu@<адреса> 'rm -rf willowsum-server'
 scp -r infra/server ubuntu@<адреса>:willowsum-server
 ssh ubuntu@<адреса>
 sudo bash willowsum-server/setup.sh
@@ -158,7 +159,7 @@ openssl s_client -connect willowsum.mina.yachts:443 -tls1_1 </dev/null 2>&1 | gr
 
 Нова роль модуля з новим випуском: додай її рядок `WS_DB_PASSWORD_<МОДУЛЬ>` в `api.env` і запусти доставку — вхід ролі вона дасть сама; без рядка доставка відмовить до будь-яких змін і назве змінну.
 
-Зміна пароля ролі, яка вже має вхід: зміни `api.env`, `sudo /opt/willowsum/db-logins`, потім доставка. Доставка сама чинних паролів не змінює: доки база не приймає пароль з `api.env`, вона відмовляє до будь-яких змін і каже запустити `db-logins`. Між `db-logins` і кінцем доставки живий випуск ще має старі паролі, тож його нові з'єднання з базою відмовляють. Перевірка: `ss -ltn` показує 5432 лише на localhost і адресі моста; `sudo iptables -S WILLOWSUM-DB`; з `docker run --rm --network willowsum-app <образ застосунку>` порт 5432 сервера не відповідає.
+Зміна пароля ролі, яка вже має вхід: зміни `api.env`, `sudo /opt/willowsum/db-logins`, потім доставка. Доставка сама чинних паролів не змінює: доки база не приймає пароль з `api.env`, вона відмовляє до будь-яких змін і каже запустити `db-logins`. Між `db-logins` і кінцем доставки живий випуск ще має старі паролі, тож його нові з'єднання з базою відмовляють. Якщо разом із паролем у `api.env` з'явився рядок нового модуля, прибери цей рядок, запусти `db-logins`, поверни рядок і запусти доставку. Доставка повертає вхід і ролі, яку ти вимкнув через `NOLOGIN`. Перевірка: `ss -ltn` показує 5432 лише на localhost і адресі моста; `sudo iptables -S WILLOWSUM-DB`; з `docker run --rm --network willowsum-app <образ застосунку>` порт 5432 сервера не відповідає.
 
 Відкат: `sudo systemctl disable --now willowsum-db-guard && sudo iptables -D INPUT -p tcp --dport 5432 -j WILLOWSUM-DB`; прибери `conf.d/willowsum-app-network.conf`, `willowsum_hba.conf` і рядок `include willowsum_hba.conf` з `/etc/postgresql/16/main`, `sudo systemctl restart postgresql@16-main`; `sudo rm /etc/sysctl.d/60-willowsum-db.conf`; мережу — `sudo docker network rm willowsum-db` після зупинки застосунку.
 

@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { BOOTSTRAP_SEARCH_PATH_SQL } from "./isolation.ts";
 
 /**
  * The restore point of a release (CICD-05@cloud FR 2; release cloud C5d): before the migrations of a release the
@@ -54,6 +55,7 @@ export const GRANT_RESTORE_POINT_SQL = `
   DO $ws$
   DECLARE owner name;
   BEGIN
+    ${BOOTSTRAP_SEARCH_PATH_SQL}
     SELECT pg_get_userbyid(datdba) INTO STRICT owner FROM pg_database WHERE datname = current_database();
     EXECUTE format('GRANT EXECUTE ON FUNCTION pg_catalog.pg_create_restore_point(text) TO %I', owner);
   END $ws$;`;

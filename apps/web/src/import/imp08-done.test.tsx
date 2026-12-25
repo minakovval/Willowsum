@@ -36,7 +36,7 @@ const batch = (state = "applied") => ({
 });
 const followUp = (over: Record<string, unknown> = {}) => ({
   cardPaymentTransfers: 0,
-  transferProposals: { count: 5, more: false },
+  transferProposals: { count: 3, more: false },
   uncategorized: 9,
   ...over,
 });
@@ -167,7 +167,7 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
     expect(within(row).getByRole("button", { name: "Категорій створено: 3, Нових груп: 1" })).toBeTruthy();
     // No tile draws a lone dash in the place of a caption.
     expect(row.textContent).not.toMatch(/[–—]/);
-    // 5 proposals in the follow-up, 2 of them doubtful merges (their own item): 3 pairs to confirm.
+    // The 3 proposals of the follow-up; the 2 doubtful merges are their own item and are not taken from them.
     expect(within(row).getByRole("link", { name: "Пар на підтвердження: 3" }).getAttribute("href")).toBe(
       "#/money/transactions/pairs",
     );
@@ -351,7 +351,7 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
   });
 
   it("IMP-08@main-flows FR 14, ПВ-25: an item that was decided on its page turns «вирішено» with «Змінити» when the person comes back, and stays in the list", async () => {
-    let proposals = 5;
+    let proposals = 3;
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -361,7 +361,7 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     renderAt(at, client);
     await shown();
     await within(list()).findByText("Перекази на підтвердження");
-    proposals = 2; // all the 3 pairs to confirm are decided (the 2 doubtful ones stay)
+    proposals = 0; // all the 3 pairs to confirm are decided (the 2 doubtful ones stay)
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
@@ -875,7 +875,7 @@ describe("IMP-03@main-flows AC5, IMP-08@main-flows FR 15 — what «Готово
   it("IMP-08@main-flows FR 15: for a file without user categories «Готово» shows only counts — pairs to confirm and transactions without a category — and each leads to its page; nothing is written there", async () => {
     const { client, calls } = api(
       {},
-      followUp({ transferProposals: { count: 4, more: false }, uncategorized: 120 }),
+      followUp({ transferProposals: { count: 2, more: false }, uncategorized: 120 }),
     );
     renderAt(at, client);
     await shown();
@@ -1089,7 +1089,7 @@ describe("IMP-03@main-flows FR 4, IMP-03@poc FR 17 — the number of suggested p
   it.each([
     [0, 0, "0"],
     [0, 2, "0Система поєднала: 2"],
-    [5, 0, "3"],
+    [3, 0, "3"],
   ])(
     "IMP-03@poc FR 17: %i proposals and %i joined — the tile shows a number, never «—»",
     async (count, joined, figure) => {
@@ -1110,7 +1110,7 @@ describe("IMP-03@main-flows FR 4, IMP-03@poc FR 17 — the number of suggested p
   );
 
   it("IMP-03@poc FR 17: more proposals than the server counted — «понад N» in the tile, the list and «Далі»", async () => {
-    renderAt(at, api({}, followUp({ transferProposals: { count: 102, more: true }, joinedPairs: 0 })).client);
+    renderAt(at, api({}, followUp({ transferProposals: { count: 100, more: true }, joinedPairs: 0 })).client);
     await shown();
     await within(list()).findByText("Перекази на підтвердження");
     expect(plain(tile().querySelector(".ws-kpi-figure")!.textContent)).toBe("понад 100");
@@ -1145,5 +1145,165 @@ describe("IMP-16@main-flows FR 6 — transactions changed by hand in the cancel 
   it("IMP-16@main-flows FR 6: nothing changed by hand — no such row and no reason", async () => {
     const dialog = await open(0);
     expect(dialog.textContent).not.toMatch(/Лишаться змінені вами|скасування їх не видаляє/);
+  });
+});
+
+describe("IMP-08@main-flows FR 13, FR 14 — the tables of «Транзакцій записано», «Пар на підтвердження» and «Транзакцій»", () => {
+  const tx = (id: string, date: string, over: Record<string, unknown> = {}) => ({
+    id,
+    date,
+    description: `Рядок ${id}`,
+    accountId: A1,
+    categoryId: null,
+    kind: "plain",
+    amount: money("-12.5"),
+    ...over,
+  });
+  const first = {
+    items: [
+      tx("t1", "2026-03-21", { categoryId: "c1" }),
+      tx("t2", "2026-03-20", { kind: "transfer" }),
+      tx("t3", "2026-03-19", { kind: "split", description: null }),
+    ],
+    nextCursor: "c1",
+    count: 4,
+    from: "2026-03-15",
+    to: "2026-03-21",
+    accounts: [{ accountId: A1, count: 4 }],
+    categories: [{ categoryId: "c1", count: 1 }],
+  };
+  const second = {
+    items: [tx("t4", "2026-03-15", { accountId: A2 })],
+    nextCursor: null,
+    count: 4,
+    from: "2026-03-15",
+    to: "2026-03-21",
+  };
+  const URL_TX = `GET /v1/import/batches/${BATCH}/transactions`;
+  const URL_PAIRS = `GET /v1/import/batches/${BATCH}/pairs`;
+  const side = (transactionId: string, accountId: string, date: string, amount: string) => ({
+    transactionId,
+    accountId,
+    date,
+    amount: money(amount),
+  });
+  const PAIRS = {
+    items: [
+      {
+        outflow: side("o1", A1, "2026-03-20", "-60"),
+        inflow: side("i1", A2, "2026-03-21", "60"),
+      },
+    ],
+    more: false,
+  };
+  const reads: Handlers = {
+    [URL_TX]: (_c, u) => ({ status: 200, body: u.searchParams.get("cursor") ? second : first }),
+    [URL_PAIRS]: () => ({ status: 200, body: PAIRS }),
+  };
+  const cells = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => plain(r.textContent));
+
+  it("IMP-08@main-flows FR 14: the transactions tile has the number and the period and opens date, description, account, category and amount, with «Усі транзакції» and «Показати ще»", async () => {
+    renderAt(at, api(reads).client);
+    await shown();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Транзакцій записано: 4, 15 бер. 2026 р. – 21 бер. 2026 р.",
+      }),
+    );
+    const table = await screen.findByRole("table", { name: "Транзакції цього імпорту" });
+    const rows = cells(table);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain("Картка Моно");
+    expect(rows[0]).toContain("Ремонт");
+    expect(rows[1]).toContain("Переказ");
+    expect(rows[2]).toContain("Розділено");
+    expect(screen.getByRole("link", { name: "Усі транзакції" }).getAttribute("href")).toBe(
+      "#/money/transactions",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Показати ще" }));
+    await waitFor(() => expect(cells(table)).toHaveLength(4));
+    expect(cells(table)[3]).toContain("Без категорії");
+    expect(screen.queryByRole("button", { name: "Показати ще" })).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 14: a next page that cannot be read says so and keeps «Показати ще»", async () => {
+    const { client } = api({
+      ...reads,
+      [URL_TX]: (_c, u) =>
+        u.searchParams.get("cursor") ? { status: 500, body: {} } : { status: 200, body: first },
+    });
+    renderAt(at, client);
+    await shown();
+    fireEvent.click(await screen.findByRole("button", { name: /^Транзакцій записано: 4/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Показати ще" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Не вдалося прочитати");
+    expect(screen.getByRole("button", { name: "Показати ще" })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 13, IMP-03@main-flows FR 4: the pairs tile opens both sides, the date and the amount, read only, with one link to the tab «Пари»", async () => {
+    renderAt(at, api(reads).client);
+    await shown();
+    fireEvent.click(await screen.findByRole("button", { name: "Пар на підтвердження: 3" }));
+    const table = await screen.findByRole("table", { name: "Пари цього імпорту" });
+    expect(cells(table)).toHaveLength(1);
+    expect(cells(table)[0]).toContain("20 бер. 2026 р.");
+    expect(cells(table)[0]).toContain("Картка Моно");
+    expect(cells(table)[0]).toContain("Накопичення Приват");
+    expect(cells(table)[0]).toMatch(/60/);
+    expect(within(table).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("link", { name: "Перейти на вкладку «Пари»" }).getAttribute("href")).toBe(
+      "#/money/transactions/pairs",
+    );
+    expect(screen.queryByRole("button", { name: /^(Підтвердити|Не пара)$/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Пари ·/ })).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 14: the accounts and the categories tables say how many transactions each got", async () => {
+    renderAt(at, api(reads).client);
+    await shown();
+    fireEvent.click(await screen.findByRole("button", { name: "Рахунків створено: 2" }));
+    const accounts = await screen.findByRole("table", { name: "Рахунки цього імпорту" });
+    expect(within(accounts).getByRole("columnheader", { name: "Транзакцій" })).toBeTruthy();
+    expect(within(accounts).getAllByRole("row")[1]!.textContent).toContain("4");
+    fireEvent.click(screen.getByRole("button", { name: /^Категорій створено: 3/ }));
+    const categories = await screen.findByRole("table", { name: "Категорії цього імпорту" });
+    expect(cells(categories)[0]).toMatch(/Ремонт.*1$/);
+    expect(cells(categories)[1]).toMatch(/0$/);
+  });
+
+  it("IMP-08@main-flows FR 14: reads that fail leave the number of the apply's record with a note and no table; «Пари» is still a link", async () => {
+    renderAt(
+      at,
+      api({
+        [URL_TX]: () => ({ status: 500, body: {} }),
+        [URL_PAIRS]: () => ({ status: 500, body: {} }),
+      }).client,
+    );
+    await shown();
+    const row = screen.getByRole("list", { name: "Що зробив цей імпорт" });
+    const tile = within(row).getByRole("region", { name: "Транзакцій записано: 179" });
+    expect(tile.textContent).toContain("Не вдалося прочитати");
+    expect(within(row).queryByRole("button", { name: /^Транзакцій/ })).toBeNull();
+    expect(within(row).getByRole("link", { name: "Пар на підтвердження: 3" })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 14: an import with nothing left in the space has a 0 tile that is not pressable", async () => {
+    renderAt(
+      at,
+      api({
+        [URL_TX]: () => ({
+          status: 200,
+          body: { items: [], nextCursor: null, count: 0, from: null, to: null, accounts: [], categories: [] },
+        }),
+      }).client,
+    );
+    await shown();
+    const row = screen.getByRole("list", { name: "Що зробив цей імпорт" });
+    expect(within(row).getByRole("region", { name: "Транзакцій записано: 0" })).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: /^Транзакцій/ })).toBeNull();
   });
 });

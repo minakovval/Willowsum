@@ -27,6 +27,18 @@ test('CICD-05@cloud FR 4, #2191: a refused password check stops the delivery bef
   assert.equal(r.live, 'a');
 });
 
+test('CICD-05@cloud FR 4, #2191: the reason of a refused check reaches the journal as one line of plain characters', () => {
+  const r = release({ env: { FAIL_DB_CHECK: 'odd `x` $y "z"\nRECORD ok' } });
+  assert.equal(r.status, 1);
+  assert.match(r.log, /^RECORD refused: database passwords: odd x y z RECORD ok /m);
+  assert.doesNotMatch(r.log, /^RECORD ok/m);
+});
+
+test('CICD-05@cloud FR 4, #2191: setup.sh installs the login file root sources as root:root 0644', () => {
+  const setup = fs.readFileSync(path.join(REPO_ROOT, 'infra/server/setup.sh'), 'utf8');
+  assert.match(setup, /^cmp -s [^\n]*\|\| install -o root -g root -m 0644 "\$here\/registry-login\.sh" \/opt\/willowsum\/registry-login\.sh$/m);
+});
+
 test('CICD-05@cloud FR 4, #2191: an image whose module list cannot be read stops the delivery before any change', () => {
   const r = release({ env: { FAIL_MODULES: '1' } });
   assert.equal(r.status, 1);

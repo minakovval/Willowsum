@@ -108,10 +108,11 @@ describe("IMP-05@poc FR 6: a credit card's positive balance is debt when the bal
       positive: 2,
       negative: 0,
     });
-    // The same file on a current account: the totals confirm the printed signs, as before.
+    // The same file on a current account: every amount is positive, so «opening + rows = closing» confirms no sign
+    // either (FR 5, #2487).
     const current = parse(lines, account("current"));
     expect(current.checks.cardDebt).toBeNull();
-    expect(current.checks.signs.rows.map((r) => r.basis)).toEqual(["totals", "totals"]);
+    expect(current.checks.signs.unconfirmed).toEqual([3, 4]);
     expect(codes(current)).not.toContain("card-sign");
   });
 
