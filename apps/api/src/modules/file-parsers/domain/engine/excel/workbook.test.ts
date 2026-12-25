@@ -137,7 +137,6 @@ describe("stored values", () => {
       "[$€-407] #,##0",
       "yyyy 0",
       '"open',
-      "d".repeat(256),
     ]) {
       expect(value("46082", code), code).toEqual(["46082", CELL_KINDS.number]);
     }
@@ -351,16 +350,15 @@ describe("formulas without a stored value", () => {
     ]);
   });
 
-  it("ENG-13@engine FR 6: so for a shared formula, but not where a stored value or empty text stands", () => {
+  it("ENG-13@engine FR 6: a shared formula's range fills nothing, each of its cells has its own formula", () => {
     const sheet = sheetOf(
-      row(1, '<c r="A1" t="str"><f t="shared" ref="A1:C2" si="0">X</f><v></v></c>', num("C1", "4")) +
-        `<row r="2" hidden="1">${'<c r="A2"><f t="shared" si="0"/></c>'}</row>`,
+      row(1, '<c r="A1" t="str"><f t="shared" ref="A1:C3" si="0">X</f><v></v></c>', num("C1", "4")) +
+        row(2, '<c r="A2"><f t="shared" si="0"/></c>', num("C2", "9")),
     );
     expect(cellsOf(sheet)).toEqual([
-      ["", "=X", "4"],
-      ["=", "=X", "=X"],
+      ["", "", "4"],
+      ["=", "", "9"],
     ]);
-    expect(sheet.hiddenRecords).toEqual([1]);
   });
 
   it("ENG-13@engine FR 6: a range that names too much refuses the book before any work", () => {
@@ -378,6 +376,119 @@ describe("formulas without a stored value", () => {
     );
     const rows = many.map((cell, i) => row(i + 1, cell)).join("");
     expect(reasonOf(oneSheet(rows))).toBe("too-many-cells");
+  });
+});
+
+describe("a book whose program did not count its formulas", () => {
+  /** As XlsxWriter writes it: 0 under every formula, and `fullCalcOnLoad`. */
+  const booked = (rows: string, calc: string) =>
+    zip(
+      partsOf({ sheets: [{ name: "S", rows }] }).map((part) =>
+        part.name === "xl/workbook.xml"
+          ? { ...part, content: String(part.content).replace("</workbook>", `${calc}</workbook>`) }
+          : part,
+      ),
+    );
+  const rows =
+    row(1, '<c r="A1"><f>-5*2</f><v>0</v></c>', num("B1", "0"), '<c r="C1"><f>1+1</f><v>2</v></c>') +
+    row(2, '<c r="A2"><f t="array" ref="A2:A3">B2:B3*2</f><v>0</v></c>', num("B2", "0")) +
+    row(3, num("A3", "0"), num("B3", "0"));
+
+  it("ENG-13@engine edge case 3: its zeros under a formula are no values", () => {
+    const uncounted = read(booked(rows, '<calcPr calcId="124519" fullCalcOnLoad="1"/>')).sheets[0]!;
+    expect(cellsOf(uncounted)).toEqual([
+      ["=-5*2", "0", "2"],
+      ["=B2:B3*2", "0", ""],
+      ["=B2:B3*2", "0", ""],
+    ]);
+    expect(uncounted.kinds.map((kinds) => kinds[0])).toEqual(Array(3).fill(CELL_KINDS.formula));
+    const counted = read(booked(rows, '<calcPr calcId="191029"/>')).sheets[0]!;
+    expect(cellsOf(counted).map((cells) => cells[0])).toEqual(["0", "0", "0"]);
+  });
+
+  it("ENG-13@engine edge case 3: so is a zero of an array range that its format shows as a time", () => {
+    const styled =
+      row(1, '<c r="A1" s="1"><f t="array" ref="A1:A2">B1</f><v>0</v></c>') + row(2, num("A2", "0", 1));
+    const found = read(
+      zip(
+        partsOf({ sheets: [{ name: "S", rows: styled }], formats: ["h:mm"] }).map((part) =>
+          part.name === "xl/workbook.xml"
+            ? {
+                ...part,
+                content: String(part.content).replace(
+                  "</workbook>",
+                  '<calcPr fullCalcOnLoad="1"/></workbook>',
+                ),
+              }
+            : part,
+        ),
+      ),
+    );
+    expect(cellsOf(found.sheets[0]!)).toEqual([["=B1"], ["=B1"]]);
+  });
+
+  it("a value in the element its type does not use refuses the book, never an empty cell", () => {
+    for (const cell of [
+      '<c r="A1" t="inlineStr"><v>Shop</v></c>',
+      '<c r="A1"><is><t>Shop</t></is></c>',
+      '<c r="A1" t="str"><is><t>Shop</t></is></c>',
+    ]) {
+      expect(reasonOf(oneSheet(row(1, cell))), cell).toBe("damaged-book");
+    }
+  });
+});
+
+describe("review N2, N3: ceilings of lists, rare dates, rows without r", () => {
+  it("review N3: more listed sheets, or a longer name or format code, than the ceiling is too large", () => {
+    const listed = (count: number, name = "S") =>
+      zip(
+        partsOf({ sheets: [{ name: "S", rows: row(1, num("A1", "1")) }] }).map((part) =>
+          part.name === "xl/workbook.xml"
+            ? {
+                ...part,
+                content: String(part.content).replace(
+                  "</sheets>",
+                  `${`<sheet name="${name}" r:id="c"/>`.repeat(count - 1)}</sheets>`,
+                ),
+              }
+            : part.name === "xl/_rels/workbook.xml.rels"
+              ? {
+                  ...part,
+                  content: String(part.content).replace(
+                    "</Relationships>",
+                    '<Relationship Id="c" Type="x/chartsheet" Target="c.xml"/></Relationships>',
+                  ),
+                }
+              : part,
+        ),
+      );
+    expect(read(listed(1_000)).otherSheets).toHaveLength(999);
+    expect(reasonOf(listed(1_001))).toBe("too-large");
+    expect(reasonOf(listed(2, "n".repeat(256)))).toBe("too-large");
+    const formatted = (code: string) => oneSheet(row(1, num("A1", "1", 1)), { formats: [code] });
+    expect(reasonOf(formatted("0".repeat(256)))).toBe("too-large");
+    const many = Array.from({ length: 65_536 }, (_, i) => `<numFmt numFmtId="${i}" formatCode="0"/>`);
+    expect(
+      reasonOf(withPart("xl/styles.xml", `<styleSheet><numFmts>${many.join("")}</numFmts></styleSheet>`)),
+    ).toBe("too-large");
+  });
+
+  it("review N3: an escaped dot or a comma before the fraction of a second is still a date", () => {
+    for (const code of ["yyyy\\-mm\\-dd\\ hh:mm:ss\\.000", "yyyy-mm-dd hh:mm:ss,000"]) {
+      const sheet = sheetOf(row(1, num("A1", "46000.5", 1)), { formats: [code] });
+      expect(sheet.records[0]!.cells, code).toEqual(["2025-12-09 12:00:00"]);
+    }
+  });
+
+  it("review N3: a row without r takes its number from its first cell, and is never read twice", () => {
+    const sheet = sheetOf(`<row hidden="1">${num("A3", "1")}</row><row>${num("A4", "2")}</row>`);
+    expect(sheet.records.map(({ line, cells }) => [line, cells])).toEqual([
+      [1, [""]],
+      [3, ["1"]],
+      [4, ["2"]],
+    ]);
+    expect(sheet.hiddenRecords).toEqual([1]);
+    expect(reasonOf(oneSheet(row(3, num("A3", "1")) + `<row>${num("A3", "2")}</row>`))).toBe("damaged-book");
   });
 });
 

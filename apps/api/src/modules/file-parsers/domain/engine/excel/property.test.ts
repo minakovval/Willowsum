@@ -141,6 +141,7 @@ const context = (): BookContext => ({
   strings: ["a", "b"],
   styles: [],
   date1904: false,
+  uncounted: false,
   used: { rows: 0, lines: 0, cells: 0, bytes: 0, ranged: 0 },
 });
 
@@ -228,13 +229,17 @@ describe("random books", () => {
   );
 });
 
-/** The best of five runs, so that a pause of the machine does not count. */
+/**
+ * The best of five runs, in CPU time of this process: on busy cores the wall clock of a long run grows several times
+ * while that of a short one does not, and the ratio says nothing about the reader.
+ */
 function time(work: () => void): number {
   let best = Infinity;
   for (let i = 0; i < 5; i++) {
-    const from = performance.now();
+    const from = process.cpuUsage();
     work();
-    best = Math.min(best, performance.now() - from);
+    const { user, system } = process.cpuUsage(from);
+    best = Math.min(best, (user + system) / 1000);
   }
   return best;
 }
@@ -306,7 +311,7 @@ describe("hostile XML", () => {
   it("formula ranges over many rows cost no more than the ceiling", () => {
     const ranges = Array.from(
       { length: 2_001 },
-      (_, i) => `<row><c><f ref="A1:E1000">1</f><v>${i}</v></c></row>`,
+      (_, i) => `<row><c><f t="array" ref="A1:E1000">1</f><v>${i}</v></c></row>`,
     ).join("");
     const file = oneSheet(ranges);
     expect(readWorkbook(file)).toEqual({ kind: "refused", reason: "too-many-cells" });

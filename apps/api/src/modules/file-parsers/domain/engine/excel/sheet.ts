@@ -1,6 +1,6 @@
 // One worksheet as records of the engine (ENG-13 FR 1, FR 4, FR 6): a record per filled row, one empty record per run
 // of blank or missing rows, every record as wide as the widest filled column. Hidden rows are read and named. A cell in
-// the range of an array or shared formula that has no value of its own is a formula without a value.
+// the range of an array formula that has no value of its own is a formula without a value.
 import { TABLE_LIMITS } from "../../table.ts";
 import type { SplitRecord } from "../table/records.ts";
 import { MAX_TEXT_BYTES, tableRefusal } from "../text/read-text.ts";
@@ -25,6 +25,8 @@ export interface BookContext {
   readonly strings: readonly string[];
   readonly styles: readonly CellStyle[];
   readonly date1904: boolean;
+  /** `fullCalcOnLoad`: the program that wrote the book did not count its formulas. */
+  readonly uncounted: boolean;
   /** `ranged`: the area of all formula ranges. */
   readonly used: { rows: number; lines: number; cells: number; bytes: number; ranged: number };
 }
@@ -36,7 +38,8 @@ const MAX_FORMULA_CHARS = 100;
 
 /** The filled cells of a row, as parallel lists: a sheet may hold the maximum of cells. */
 interface Row {
-  readonly line: number;
+  /** A row without `r` takes it from its first cell. */
+  line: number;
   hidden: boolean;
   readonly columns: number[];
   readonly texts: string[];
@@ -44,6 +47,10 @@ interface Row {
   readonly styles: number[];
   /** Columns with a value of their own; made only for a row a formula range covers. */
   taken?: Set<number>;
+  /** In an uncounted book: the places in the lists of the zeros such a range may replace, by column. */
+  zeros?: Map<number, number>;
+  /** In an uncounted book: the columns whose stored value is zero, whatever their format makes of it. */
+  storedZeros?: number[];
 }
 
 /** The cells a formula fills, from 0 in columns. */
@@ -81,7 +88,11 @@ function placeOf(reference: string): { column: number; line: number } {
   return column <= LAST_COLUMN ? { column: column - 1, line } : refuse();
 }
 
+/** `XFD1048576:XFD1048576` has 21 characters; splitting many million colons would abort the whole process. */
+const MAX_RANGE_CHARS = 21;
+
 function rangeOf(reference: string, text: string): Range {
+  if (reference.length > MAX_RANGE_CHARS) refuse();
   const [first, last = first, ...more] = reference.split(":");
   const from = placeOf(first!);
   const to = placeOf(last!);
@@ -106,6 +117,13 @@ const formulaText = (parts: readonly string[]): string => `=${parts.join("").sli
 function valueOf(raw: Raw, book: BookContext): Value {
   const stored = raw.type === "inlineStr" ? raw.inline : raw.value;
   const text = stored?.join("") ?? "";
+  // A value where its type does not look for one would be lost in silence.
+  const other = (raw.type === "inlineStr" ? raw.value : raw.inline)?.join("") ?? "";
+  if (other.trim() !== "") refuse();
+  // XlsxWriter writes 0 for every formula it has not counted, and asks Excel to count them on opening.
+  if (book.uncounted && raw.formula && raw.type === "n" && Number(text) === 0) {
+    return { text: formulaText(raw.formula), kind: CELL_KINDS.formula };
+  }
   // An empty stored string is a text a formula may give (`IF(…;"")`); of any other type it is no value.
   if (stored === null || (text.trim() === "" && raw.type !== "str" && raw.type !== "inlineStr")) {
     return raw.formula
@@ -150,6 +168,11 @@ function fill(row: Row, column: number, value: Value, style: number, book: BookC
   row.styles.push(style);
 }
 
+const zerosOf = (row: Row): Map<number, number> => {
+  const stored = new Set(row.storedZeros);
+  return new Map(row.columns.flatMap((column, i) => (stored.has(column) ? [[column, i] as const] : [])));
+};
+
 /**
  * Makes every cell of a formula range that has no value of its own a formula without a value, also where the file has no
  * element for it.
@@ -168,7 +191,16 @@ function fillRanges(
       let row = rows.get(line);
       if (!row) rows.set(line, (row = rowAt(line, hiddenLines.has(line))));
       row.taken ??= new Set([...row.columns, ...(blanks.get(line) ?? [])]);
+      if (book.uncounted) row.zeros ??= zerosOf(row);
       for (let column = left; column <= right; column++) {
+        const zero = row.zeros?.get(column);
+        if (zero !== undefined) {
+          row.zeros!.delete(column);
+          book.used.bytes += Buffer.byteLength(text, "utf8");
+          if (book.used.bytes > MAX_TEXT_BYTES) refuse("too-large");
+          row.texts[zero] = text;
+          row.kinds[zero] = CELL_KINDS.formula;
+        }
         if (row.taken.has(column)) continue;
         row.taken.add(column);
         fill(row, column, value, 0, book);
@@ -194,6 +226,8 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
   let line = 0;
   let column = -1;
   let row: Row | null = null;
+  /** The open row has no `r`. */
+  let unstated = false;
   let rowDepth = 0;
   let cell: Raw | null = null;
   let cellDepth = 0;
@@ -204,6 +238,8 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
     const { name, depth } = xml;
     if (event === "text") into?.push(xml.text);
     else if (event === "open") {
+      // An element inside a value would cut it short.
+      if (into) refuse();
       if (depth === 1 && name !== "worksheet") refuse();
       if (depth === 2 && name === "sheetData") {
         if (sheetData) refuse();
@@ -220,20 +256,19 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
       } else if (name === "row" && data) {
         if (row) refuse();
         const stated = xml.get("r");
+        unstated = stated === undefined;
         line = stated === undefined ? line + 1 : whole(stated, LAST_ROW);
-        if (line > LAST_ROW || seenRows.has(line)) refuse();
-        seenRows.add(line);
         seenColumns = new Set();
         column = -1;
         const state = xml.get("hidden");
         const isHidden = isOn(state) || xml.get("ht") === "0" || (zeroHeight && state === undefined);
-        if (isHidden) hiddenLines.add(line);
         row = rowAt(line, isHidden);
         rowDepth = depth;
       } else if (name === "c" && data) {
         if (!row || cell) refuse();
         const reference = xml.get("r");
         const place = reference === undefined ? { column: column + 1, line } : placeOf(reference);
+        if (unstated && seenColumns.size === 0) line = row!.line = place.line;
         // The row in the reference must be the row the cell stands in.
         if (place.line !== line) refuse();
         column = place.column;
@@ -248,7 +283,8 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
         if (name === "v") into = cell.value = cell.value === null ? [] : refuse();
         else if (name === "f") {
           into = cell.formula = cell.formula === null ? [] : refuse();
-          cell.range = xml.get("ref") ?? null;
+          // Only an array formula's range: each cell of a shared formula has its own `<f>`.
+          cell.range = xml.get("t") === "array" ? (xml.get("ref") ?? null) : null;
         } else if (name === "is") cell.inline ??= [];
       } else if (cell?.inline) {
         if (name === "rPh") phonetic++;
@@ -266,6 +302,9 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
           if (book.used.ranged > TABLE_LIMITS.maxCells) refuse("too-many-cells");
           ranges.push(range);
         }
+        if (book.uncounted && cell.type === "n" && Number(cell.value?.join("").trim() || NaN) === 0) {
+          (row!.storedZeros ??= []).push(cell.column);
+        }
         // A cell that is only styled is not filled: it sets no width and no ceiling.
         if (value.text !== "") fill(row!, cell.column, value, cell.style, book);
         else if (value.kind !== CELL_KINDS.empty) {
@@ -275,6 +314,9 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
         }
         cell = null;
       } else if (row && depth === rowDepth - 1) {
+        if (row.line > LAST_ROW || seenRows.has(row.line)) refuse();
+        seenRows.add(row.line);
+        if (row.hidden) hiddenLines.add(row.line);
         if (row.columns.length > 0) rows.set(row.line, row);
         row = null;
       } else if (data && depth === data - 1) data = 0;
@@ -302,14 +344,25 @@ export function readSheet(bytes: Uint8Array, book: BookContext): SheetCells {
   const over = tableRefusal({ rows: book.used.rows, columns: width, cells: book.used.cells });
   if (over) refuse(over);
 
+  // Where runs of hidden columns start and end: the columns times the ranges would be a long loop on a hostile file.
+  const edges = new Int32Array(LAST_COLUMN + 2);
+  for (const [min, max] of hidden) {
+    if (max < min) continue;
+    edges[min - 1]!++;
+    edges[max]!--;
+  }
+  const hiddenColumns: number[] = [];
+  for (let column = 0, open = 0; column < width; column++) {
+    open += edges[column]!;
+    if (open > 0) hiddenColumns.push(column);
+  }
+
   const sheet: SheetCells = {
     records: [],
     kinds: [],
     styleIndexes: [],
     hiddenRecords: [],
-    hiddenColumns: Array.from({ length: width }, (_, i) => i).filter((i) =>
-      hidden.some(([min, max]) => i + 1 >= min && i + 1 <= max),
-    ),
+    hiddenColumns,
   };
   const add = (line: number, lines: number, row?: Row) => {
     const cells = new Array<string>(width).fill("");

@@ -55,6 +55,8 @@ for (const id of [32, 33, 55, 56]) Object.assign(BUILTIN, { [id]: "h:mm:ss" });
 
 /** Excel's own bound of a format code. */
 const MAX_CODE = 255;
+/** As many as there may be cell styles. */
+const MAX_FORMATS = 65_535;
 
 /** What the first section of a code shows: quoted, escaped, bracketed and padding parts are no tokens. */
 export function showsOf(code: string): Shows {
@@ -73,11 +75,14 @@ export function showsOf(code: string): Shows {
         tokens += inside;
       }
       i = end;
-    } else if (c === "\\" || c === "_" || c === "*") i++;
-    else tokens += c.toLowerCase();
+    } else if (c === "\\" || c === "_" || c === "*") {
+      // An escaped dot or comma still opens the fraction of a second.
+      if (c === "\\" && /[.,]/.test(code[i + 1] ?? "")) tokens += code[i + 1];
+      i++;
+    } else tokens += c.toLowerCase();
   }
   const clock = /am\/pm|a\/p/.test(tokens);
-  tokens = tokens.replace(/general|am\/pm|a\/p/g, "").replace(/(s)\.0+/g, "$1");
+  tokens = tokens.replace(/general|am\/pm|a\/p/g, "").replace(/(s)[.,]0+/g, "$1");
   const day = /[yd]/.test(tokens);
   const time = clock || elapsed || /[hs]/.test(tokens);
   if (!day && !time && !tokens.includes("m")) return null;
@@ -99,7 +104,9 @@ export function readStyles(bytes: Uint8Array): CellStyle[] {
     if (event === "open") {
       const parent = parents.at(-1);
       if (xml.name === "numFmt" && parent === "numFmts") {
-        custom.set(idOf(xml.get("numFmtId")), xml.get("formatCode") ?? "");
+        const code = xml.get("formatCode") ?? "";
+        custom.set(idOf(xml.get("numFmtId")), code);
+        if (code.length > MAX_CODE || custom.size > MAX_FORMATS) refuse("too-large");
       } else if (xml.name === "xf" && parent === "cellXfs") {
         // Excel's own bound of cell styles.
         if (ids.push(idOf(xml.get("numFmtId"))) > 65_535) refuse("too-large");
