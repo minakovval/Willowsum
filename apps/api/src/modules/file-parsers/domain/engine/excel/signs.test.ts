@@ -125,6 +125,7 @@ describe("signs in number formats", () => {
       expect(shown(code, "50"), code).toEqual(["50.00", null, null]);
     }
     expect(shown('"S/"-#,##0.00', "50")).toEqual(["-50.00", "minus", null]);
+    expect(signedAmount('0.00 "S/H"', new Decimal("50"))).toBeNull();
   });
 
   it("ENG-13@engine FR 7: a minus without a sign of its own is not read where another section turns", () => {

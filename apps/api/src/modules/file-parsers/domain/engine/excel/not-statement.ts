@@ -12,6 +12,9 @@ const QUANTITY =
 /** Any of these may head money, so none of them may stand in a file refused for having none. */
 const MONEY =
   /dividend|coupon|дивіденд|купон|amount|sum|total|value|price|cost|proceeds|fee|commission|cash|debit|credit|balance|paid|payment|currency|net|gross|tax|сум|ціна|варт|дебет|кредит|залиш|коміс|плат|валют|kwota|wartość|cena|betrag|preis|wert|montant|prix|importe|precio/i;
+/** What a cash row drawn into a table of quantities is called; a security may be named «Netflix» or «Total Market». */
+const CASH_ROW =
+  /(?<!\p{L})(?:dividend|coupon|interest|cash|balance|fees?(?!\p{L})|commission|tax(?:es)?(?!\p{L})|дивіденд|купон|відсотк|залиш|коміс|подат)/iu;
 const MONEY_SIGN = /\p{Sc}|(?<!\p{L})(?:USD|EUR|UAH|GBP|CHF|PLN|грн|гривень|zł|kč|kr|ft|lei)(?!\p{L})/iu;
 
 const PRINCIPAL = /principal|тіл[оа] (?:кредиту|позики)|основн\p{L}{0,8} (?:борг|сум)|kapitał|tilgung/iu;
@@ -52,7 +55,11 @@ function hasNoMoney(table: FoundTable, cells: Cells): boolean {
 /**
  * Cash rows of a broker stand beside the table of quantities, or are drawn into it: those files are read (ENG-06 FR 10).
  */
-function hasMoneyBeside(cells: Cells, tables: readonly FoundTable[]): boolean {
+function hasMoneyBeside(
+  cells: Cells,
+  tables: readonly FoundTable[],
+  unvalued: UnvaluedCell | undefined,
+): boolean {
   const headers = new Set<number>();
   // Marked once: asking every table about every record would cost their product.
   const inTable = new Set<number>();
@@ -65,7 +72,10 @@ function hasMoneyBeside(cells: Cells, tables: readonly FoundTable[]): boolean {
       !headers.has(i) &&
       ((!inTable.has(i) && mayHoldFigures(record)) ||
         record.some((cell) => MONEY_SIGN.test(cell)) ||
-        (record.some((cell) => MONEY.test(cell)) && record.some((cell) => /\d/.test(cell)))),
+        // A formula without a stored value may be a sum.
+        (unvalued !== undefined && record.some((_, column) => unvalued(i, column))) ||
+        (record.some((cell) => (inTable.has(i) ? CASH_ROW : MONEY).test(cell)) &&
+          record.some((cell) => /\d/.test(cell)))),
   );
 }
 
@@ -101,7 +111,7 @@ export function notStatement(
       mayHoldFigures(record) || (unvalued !== undefined && record.some((_, column) => unvalued(i, column)));
     return cells.some(mayBeOperation) ? null : "no-transactions";
   }
-  if (tables.every((table) => hasNoMoney(table, cells)) && !hasMoneyBeside(cells, tables))
+  if (tables.every((table) => hasNoMoney(table, cells)) && !hasMoneyBeside(cells, tables, unvalued))
     return "investment-without-money";
   return tables.every((table) => isSchedule(table, cells)) ? "loan-schedule" : null;
 }

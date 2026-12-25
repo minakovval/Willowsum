@@ -38,6 +38,24 @@ describe("files that are no statements", () => {
     ).toBeNull();
   });
 
+  it("IMP-01@engine AC2: the name of a security is no money word", () => {
+    for (const name of ["Netflix", "Vanguard Total Market", "Consumer Fund"]) {
+      expect(reason("Date;Security;Quantity", `2026-04-02;${name};10`, "2026-04-03;Boeing;5"), name).toBe(
+        "investment-without-money",
+      );
+    }
+    expect(
+      reason("Date;Security;Quantity", "2026-04-02;Boeing;10", "2026-04-07;Dividend Boeing;12.50"),
+    ).toBeNull();
+  });
+
+  it("IMP-01@engine FR 2: a formula without a value beside the quantities may be a sum", () => {
+    const cells = ["Date;Ticker;Quantity;Разом", "2026-04-02;ABCD;10;=C2*D1", "2026-04-03;EFGH;5;=C3*D1"].map(
+      (line) => line.split(";"),
+    );
+    expect(notStatement(cells, findTables(cells), (record, column) => record > 0 && column === 3)).toBeNull();
+  });
+
   it("IMP-01@engine FR 2: a loan statement that names its operations is no schedule", () => {
     expect(
       reason(

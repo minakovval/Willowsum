@@ -87,7 +87,7 @@ function sectionsOf(code: string): Section[] | null {
 }
 
 /** A sign of money; `S/` of the sol is one, not the «S» of «Soll». */
-const CURRENCY_SIGN = /(?:(?:US|AU|CA|NZ|HK|SG|NT|MX|R|C|A)(?=\$))?\p{Sc}|(?<!\p{L})S\/\.?/gu;
+const CURRENCY_SIGN = /(?:(?:US|AU|CA|NZ|HK|SG|NT|MX|R|C|A)(?=\$))?\p{Sc}|(?<!\p{L})S\/(?!\p{L})\.?/gu;
 const CURRENCY_CODES: ReadonlySet<string> = new Set(Intl.supportedValuesOf("currency"));
 const CURRENCY_WORDS: ReadonlySet<string> = new Set([
   "грн",
