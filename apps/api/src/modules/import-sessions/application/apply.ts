@@ -609,10 +609,11 @@ export function fileRows(
       ...(e.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
       // IMP-05@main-flows FR 12 (#2485): a typed amount or currency is the person's own, not the column's.
       ...(filledOf(e) !== undefined &&
-      !forced.has(e.row) &&
       typed?.fields.amount === undefined &&
       typed?.fields.currency === undefined
-        ? { filled: true as const }
+        ? forced.has(e.row)
+          ? { consented: true as const }
+          : { filled: true as const }
         : {}),
       ...(legacy !== undefined && legacy !== null && legacy !== description
         ? { legacyDescription: legacy }

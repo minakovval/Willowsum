@@ -71,6 +71,19 @@ export async function planImport(
   householdId: string,
   request: PlanRequest,
 ): Promise<readonly RowOutcome[]> {
+  // IMP-05@main-flows FR 12 (#2485): of a file applied before, a filled row the person consented to is planned as a row of
+  // another file; the others stay «уже імпортовано».
+  const consented = request.sameFileAppliedIn === null ? [] : request.rows.filter((r) => r.consented);
+  if (consented.length > 0) {
+    const own = await planImport(deps, householdId, {
+      ...request,
+      rows: consented,
+      failed: [],
+      sameFileAppliedIn: null,
+    });
+    const byRow = new Map(own.map((o) => [o.row, o]));
+    return planBatch({ ...request, existing: [] }).map((o) => byRow.get(o.row) ?? o);
+  }
   const window = planWindow([...request.rows, ...(request.failed ?? [])]);
   const existing: KnownTransaction[] = [];
   if (window && request.sameFileAppliedIn === null)
