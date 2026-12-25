@@ -7,6 +7,10 @@ import {
   loadCreatedCategories,
   loadErrorRows,
   loadHistoryPending,
+  loadImportPairs,
+  loadImportTransactions,
+  type ImportPairs,
+  type ImportTransactions,
   loadSpaceAccounts,
   type CreatedAccounts,
   type CategoryGroups,
@@ -24,6 +28,10 @@ export interface DoneData {
   readonly categories: CreatedCategories | null;
   readonly categoryGroups: CategoryGroups | null;
   readonly proposals: DoubtfulProposals | null;
+  /** The first page of the transactions this import wrote, and its waiting pairs. */
+  readonly written: ImportTransactions | null;
+  readonly pairs: ImportPairs | null;
+  readonly space: SpaceAccounts | null;
   readonly followUp: FollowUp;
   /** BUD-21@main-flows FR 8: rules from the import's history left to accept; `null` — the import has none, `undefined` — unread. */
   readonly historyPending: number | null | undefined;
@@ -72,7 +80,7 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
     if (!followUp) return;
     const mine = ++latest.current;
     void (async () => {
-      const [r, a, c, p, s, g, h, e] = await Promise.all([
+      const [r, a, c, p, s, g, h, e, w, q] = await Promise.all([
         // The result is read again too: «Пари» and «Без категорії» change on other pages (round 0 has it from the step).
         round === 0 ? Promise.resolve(null) : loadResult(api, batchId).catch(() => null),
         loadCreatedAccounts(api, batchId).catch(() => null),
@@ -82,6 +90,8 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
         loadCategoryGroups(api).catch(() => null),
         loadHistoryPending(api, batchId).catch(() => undefined),
         loadErrorRows(api, batchId).catch(() => undefined),
+        loadImportTransactions(api, batchId).catch(() => null),
+        loadImportPairs(api, batchId).catch(() => null),
       ]);
       if (mine !== latest.current) return;
       const made =
@@ -93,6 +103,9 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
         categories: c?.ok ? c.data.categories : null,
         categoryGroups: g?.ok ? g.data.groups : null,
         proposals: p?.ok ? p.data : null,
+        written: w?.ok ? w.data : null,
+        pairs: q?.ok ? q.data : null,
+        space: s?.ok ? (s.data.items as SpaceAccounts) : null,
         followUp: (r?.ok ? r.data.followUp : null) ?? followUp,
         historyPending: h,
         errorRows: e,

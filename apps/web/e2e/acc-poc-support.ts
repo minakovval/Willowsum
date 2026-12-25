@@ -155,5 +155,9 @@ export async function apply(page: Page): Promise<void> {
   // The heading is also the title of the «Завантажуємо результат…» view, which shows before the apply is even sent; a
   // caller that navigates away then (reload) aborts the apply (CI run 49005160777: «Нічого ще не записано»). The
   // counters are the finished view: wait for them, so the transactions exist.
-  await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({ timeout: 40_000 });
+  // The tile is a button that opens its table, and a plain region when nothing was written («… : 0»).
+  const written = { name: /^Транзакцій записано: / };
+  await expect(page.getByRole("button", written).or(page.getByRole("region", written))).toBeVisible({
+    timeout: 40_000,
+  });
 }

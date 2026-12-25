@@ -5,6 +5,7 @@ import {
   formatMoney,
   formatNumber,
   useI18n,
+  type Locale,
   type MessageKey,
 } from "@willowsum/i18n";
 import { currencyAcceptedBefore, knownCurrencies } from "@willowsum/domain-kernel";
@@ -146,6 +147,25 @@ export const SUPPORTED = knownCurrencies()
   .filter((c) => c.kind === "fiat" && currencyAcceptedBefore(c.code) === null)
   .map((c) => c.code);
 
+/** The app's currency input: the `own` codes first, then every other one a person can choose. */
+export function currencyGroups(t: T, locale: Locale, own: readonly string[]) {
+  const names = new Intl.DisplayNames(locale, { type: "currency" });
+  // «₴ · UAH · гривня»; a currency without a sign of its own is not written twice.
+  const option = (code: string) => {
+    const symbol = currencySymbolOf(locale, code);
+    const rest = `${code} · ${names.of(code) ?? code}`;
+    return { value: code, label: symbol === code ? rest : `${symbol} · ${rest}` };
+  };
+  return [
+    { id: "own", title: t("importAccounts.cur.group.own"), options: own.map(option) },
+    {
+      id: "all",
+      title: t("importAccounts.cur.group.all"),
+      options: SUPPORTED.filter((c) => !own.includes(c)).map(option),
+    },
+  ];
+}
+
 export function CurrencyDialog({
   name,
   fact,
@@ -219,22 +239,8 @@ export function CurrencyDialog({
 
   // An incomplete choice shows nothing of the one before it.
   const shown: Preview = complete ? preview : { kind: "none" };
-  const names = new Intl.DisplayNames(locale, { type: "currency" });
-  // «₴ · UAH · гривня»; a currency without a sign of its own is not written twice.
-  const option = (code: string) => {
-    const symbol = currencySymbolOf(locale, code);
-    const rest = `${code} · ${names.of(code) ?? code}`;
-    return { value: code, label: symbol === code ? rest : `${symbol} · ${rest}` };
-  };
   const own = [...new Set([...fileCurrencies, ...(spaceCurrency ? [spaceCurrency] : [])])];
-  const groups = [
-    { id: "own", title: t("importAccounts.cur.group.own"), options: own.map(option) },
-    {
-      id: "all",
-      title: t("importAccounts.cur.group.all"),
-      options: SUPPORTED.filter((c) => !own.includes(c)).map(option),
-    },
-  ];
+  const groups = currencyGroups(t, locale, own);
 
   return (
     <Dialog
