@@ -3,6 +3,7 @@
 // line is stray, and only its own line is read, when a quote on a line in between opens another field (inside a written
 // field every quote is doubled) or a line in between reads as a record. Where the opening line has too few cells to be a
 // record itself, a line that only starts with a date is no record: `"Trip\n04.03.2026, Kyiv"` is one description.
+// "Too few" also asks that no figure follows the quote: rows of a narrower table are short too.
 // Otherwise the field is kept whole. A record that does not read as one shortly after a stray quote, or one with a
 // closing quote nothing opens, may be the end of a cut field, and the records before it its inside; so may the records
 // after a stray quote that left its own record short. Whatever stays uncertain either way has a mark. Quotes and lines
@@ -195,10 +196,16 @@ function readsAsRecord(text: string, line: Line, delimiter: string, width: numbe
   return readsAsFullRecord(text, line, delimiter, width);
 }
 
-/** The second half of `readsAsRecord`: the line has the usual cells, a date at its start is not enough. */
+/**
+ * A stricter `readsAsRecord`: a date at the start is not enough, the line has the usual cells or a figure too. The second
+ * is a row without its last cells, or one of a narrower table below a wide one.
+ */
 function readsAsFullRecord(text: string, line: Line, delimiter: string, width: number): boolean {
-  const cells = cellsAlone(text, line, delimiter);
-  return cells !== null && readsAsOperation(cells, width);
+  const read = cellsOf(text, line, delimiter, false);
+  if (!read) return false;
+  if (!read.quoted && readsAsOperation(read.cells, width)) return true;
+  // Where the quotes do not pair, the cells before the odd one still tell: `04.03.2026;-7,00;Pipe 12"`.
+  return startsWithDate(text, line, delimiter) && read.cells.slice(1).some((c) => cellShape(c) === "figure");
 }
 
 /**
@@ -383,12 +390,15 @@ export function splitByDelimiter(
   const nextRecordLine = lineFinder(readsAsRecord);
   const nextFullRecordLine = lineFinder(readsAsFullRecord);
 
-  /** Whether the record has too few cells when it ends with this line and the quote is text. */
+  /** Whether the record has too few cells, and no figure after the quote, when it ends with this line. */
   const opensShort = (open: number, cellsBefore: number): boolean => {
     if (measured !== line) {
       width ??= usualWidth(text, lines, delimiter);
       measured = line;
-      isShort = cellsBefore + rawWidth(text, open, lines[line]!.end, delimiter) < width;
+      const { end } = lines[line]!;
+      isShort =
+        cellsBefore + rawWidth(text, open, end, delimiter) < width &&
+        !valuesIn(text, open, end, delimiter).has("figure");
     }
     return isShort;
   };

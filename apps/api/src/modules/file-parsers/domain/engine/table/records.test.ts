@@ -331,6 +331,29 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
     });
   });
 
+  describe("rows with fewer cells than most: an unclosed quote swallows none of them", () => {
+    const wide = Array.from({ length: 9 }, (_, i) => `${DAY(i)};A${i};-1,00;UAH;5`);
+    const expectApart = (rows: readonly string[]) => {
+      const { records } = read([...wide, ...rows].join("\n"));
+      expect(records.map((r) => r.cells.join(";"))).toEqual([...wide, ...rows]);
+      expect(records[9]!.marks).toEqual(["stray-quote"]);
+    };
+
+    it.each([
+      ["several rows", [`${DAY(1)};Shop;-6,00`, `${DAY(2)};Pipe 12";-7,00`]],
+      ["one row", [`${DAY(2)};Pipe 12";-7,00`]],
+    ])("ENG-02@engine FR 3: before a quote that ends a cell, %s", (_, rows) => {
+      expectApart([`${DAY(0)};"Cafe;-5,00`, ...rows, `${DAY(3)};Gym;-8,00`]);
+    });
+
+    it.each([
+      ["several rows", [`${DAY(1)};-6,00;Shop`, `${DAY(2)};-7,00;Pipe 12"`]],
+      ["one row", [`${DAY(2)};-7,00;Pipe 12"`]],
+    ])("ENG-02@engine FR 3: the amount stands before the description, %s", (_, rows) => {
+      expectApart([`${DAY(0)};-5,00;"Cafe`, ...rows]);
+    });
+  });
+
   it("ENG-02@engine FR 3: an inch mark in a file with a title line leaves no mark", () => {
     const text = ["Statement", HEADER, ...operations(3), `${DAY(3)};Pipe 12";-4,50`, ...operations(3)];
     expect(marked(read(text.join("\n")))).toEqual([]);
