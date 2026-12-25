@@ -10,9 +10,10 @@ import {
   ownerRoleName,
   schemaName,
 } from "../modules/rules.ts";
-import { grantRestorePoint } from "./restore-point.ts";
+import { GRANT_RESTORE_POINT_SQL } from "./restore-point.ts";
 import { schemaProblems, type SchemaExemptions } from "./schema-rules.ts";
 import {
+  BOOTSTRAP_SEARCH_PATH_SQL,
   CONTEXT_ROLE,
   LARGE_OBJECT_FUNCTIONS_SQL,
   PROBE_ROLE,
@@ -23,6 +24,7 @@ import {
   grantPlatformContext,
   guardProblems,
   installGuard,
+  isolationBootstrapSql,
   revokeLargeObjects,
 } from "./isolation.ts";
 
@@ -282,14 +284,25 @@ export async function assertIsolatedRoles(
  * owner (CREATEROLE). Idempotent.
  */
 export async function bootstrapDatabase(client: pg.ClientBase): Promise<void> {
-  const { rows } = await client.query<{ su: boolean }>(
-    "SELECT rolsuper AS su FROM pg_roles WHERE rolname = current_user",
-  );
-  if (!rows[0]?.su) throw new Error("db:bootstrap runs once per database as a superuser");
-  await revokeLargeObjects(client);
-  await installGuard(client);
-  // CICD-05@cloud FR 2: the migration role makes the restore point of each release (restore-point.ts).
-  await grantRestorePoint(client);
+  await client.query(bootstrapSql());
+}
+
+/**
+ * The whole bootstrap as SQL, its one source. `bootstrapDatabase` runs it; infra/server/db-bootstrap.sql is this text
+ * written to a file (`db:bootstrap --sql`), which the server runs with psql as postgres over its local socket (#2191).
+ */
+export function bootstrapSql(): string {
+  return `DO $ws$
+BEGIN
+  ${BOOTSTRAP_SEARCH_PATH_SQL}
+  IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION 'db:bootstrap runs once per database as a superuser';
+  END IF;
+END $ws$;
+${isolationBootstrapSql()}
+-- CICD-05@cloud FR 2: the migration role makes the restore point of each release (restore-point.ts).
+${GRANT_RESTORE_POINT_SQL}
+`;
 }
 
 /**

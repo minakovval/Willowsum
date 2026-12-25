@@ -1,6 +1,6 @@
 # Product requirements / Вимоги до продукту
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-12
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-24
 
 **English.** This folder is the single source of truth for Willowsum product requirements. It is a
 versioned copy of the product specification: one file per requirement, plus
@@ -295,7 +295,7 @@ Each module folder has a `README.md` with the module intro and a table of its re
 (ID, title, release, priority). Text from a specification tab that is not part of any single
 requirement is kept in the README of that module.
 
-## Modules (442 requirements)
+## Modules (454 requirements)
 
 | Code | Folder | Scope | Requirements | Release mix |
 | --- | --- | --- | --- | --- |
@@ -315,6 +315,7 @@ requirement is kept in the README of that module.
 | DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | poc 3, family 2 |
 | SUP | [sup/](sup/README.md) | Support and help centre | 1 | admin 1 |
 | RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | capital-1 1, reports-2 1 |
+| ENG | [eng/](eng/README.md) | Statement recognition engine: reading, proofs, confirmation card, account memory, quality measurement | 11 | engine 11 |
 | IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, beta 1, import 2, main-flows 1 |
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
 | PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | mobile-apps 2 |
@@ -330,7 +331,7 @@ requirement is kept in the README of that module.
 | ADV | [adv/](adv/README.md) | Financial adviser workspace (B2B) | 7 | advisors 7 |
 | NFR | [nfr/](nfr/README.md) | Non-functional requirements: security, compliance, availability, performance, DoD | 19 | poc 15, cloud 2, accounts 1, mobile-apps 1 |
 | DS | [ds/](ds/README.md) | Design system foundations: principles, brand, tokens, charts, status dictionary | 24 | poc 16, accounts 1, ui-base 1, ds 1, family 1, web-mobile 1, capital-1 2, beta 1 |
-| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | poc 40, accounts 4, import 1, ui-base 4, family 4, web-mobile 1, capital-1 17, capital-2 1, capital-3 3, beta 2, billing 1 |
+| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 79 | poc 40, accounts 4, import 1, ui-base 4, ds 1, family 4, web-mobile 1, capital-1 17, capital-2 1, capital-3 3, beta 2, billing 1 |
 | FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | poc 11, admin 1, import 2, budget 2, family 4, capital-1 6, capital-2 2, capital-3 1, capital-4 2, capital-5 1, beta 3, billing 4, vault 8, mobile-apps 1, vault-2 1, ai 1, capital-6 1, advisors 3, planning 2, doc-ai 1, open-api 1 |
 | JRN | [jrn/](jrn/README.md) | User journeys | 9 | poc 2, capital-4 1, beta 1, vault 1, mobile-apps 1, advisors 1, n/a 2 |
 | SCR | [scr/](scr/README.md) | Screen inventory and screen rules | 2 | n/a 2 |

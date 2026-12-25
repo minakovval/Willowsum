@@ -1,0 +1,789 @@
+{
+  "files": {
+    "ae-dirham.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "au-no-header.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "bd-bengali-digits.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "be-nl-semicolon.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": ["column-order"]
+    },
+    "bh-three-decimals.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "bo-comma-in-quotes.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "br-card-sign.csv": {
+      "group": "working",
+      "silent": {
+        "sign": 7
+      },
+      "ending": "several",
+      "unproven": 0,
+      "other": 7,
+      "transforms": []
+    },
+    "br-ofx.ofx": {
+      "group": "working",
+      "silent": {},
+      "ending": "not-read",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "br-semicolon.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "ca-card-pending.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 12,
+      "other": 13,
+      "transforms": ["column-order"]
+    },
+    "ca-fr.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "ch-apostrophe.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "cl-no-decimals.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 9,
+      "other": 20,
+      "transforms": []
+    },
+    "cn-gbk-alipay.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "not-read",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "cn-wechat-yuan.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 12,
+      "other": 12,
+      "transforms": []
+    },
+    "co-pesos.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "cr-colones.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "cz-kc-cp1250.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": ["encoding"]
+    },
+    "de-sparkasse-camtcsv.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "de-trailing-minus.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "dk-dash-date.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "do-pesos.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "dz-french-arabic.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "ec-dollars-dc.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "es-importe-saldo.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "et-birr.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "et-ethiopic.csv": {
+      "group": "working",
+      "silent": {
+        "date": 12
+      },
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "fr-debit-credit-1252.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 70,
+      "transforms": ["column-order", "delimiter"]
+    },
+    "fr-nnbsp-utf8.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "gb-card-debt.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 13,
+      "other": 12,
+      "transforms": []
+    },
+    "gb-nationwide-pound.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": ["delimiter"]
+    },
+    "ge-lari.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "gh-cedi.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "global-app-datetime.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": ["column-order"]
+    },
+    "global-camt053.xml": {
+      "group": "working",
+      "silent": {},
+      "ending": "not-read",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "global-mt940.sta": {
+      "group": "working",
+      "silent": {},
+      "ending": "not-read",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "global-multicurrency.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": ["column-order"]
+    },
+    "gr-cp1253.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["encoding"]
+    },
+    "gt-quetzales.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "hk-en.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "hu-huf-integer.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 24,
+      "transforms": ["column-order", "encoding"]
+    },
+    "id-db-cr-no-year.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 80,
+      "transforms": ["column-order"]
+    },
+    "id-debit-kredit.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 3,
+      "other": 41,
+      "transforms": []
+    },
+    "ie-debit-credit.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "il-cp1255.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": ["encoding"]
+    },
+    "in-hdfc-like.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "in-lakh-tsv.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "iq-1256.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["encoding"]
+    },
+    "ir-solar-utf16.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "not-read",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "is-zero-decimals.csv": {
+      "group": "working",
+      "silent": {
+        "extra": 12
+      },
+      "ending": "several",
+      "unproven": 22,
+      "other": 25,
+      "transforms": []
+    },
+    "it-two-sections.csv": {
+      "group": "working",
+      "silent": {
+        "missing": 1
+      },
+      "ending": "several",
+      "unproven": 8,
+      "other": 26,
+      "transforms": ["column-order"]
+    },
+    "jo-three-decimals.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "jp-fullwidth.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "jp-sjis-yen.csv": {
+      "group": "working",
+      "silent": {
+        "amount": 10
+      },
+      "ending": "several",
+      "unproven": 1,
+      "other": 14,
+      "transforms": ["encoding"]
+    },
+    "jp-wareki.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 36,
+      "transforms": ["column-order", "encoding"]
+    },
+    "ke-mobile-money.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 9,
+      "other": 23,
+      "transforms": ["column-order"]
+    },
+    "kr-euckr-won.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["encoding"]
+    },
+    "kw-three-decimals.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "lb-iso-8859-6.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["encoding"]
+    },
+    "lk-rupee.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "ly-three-decimals-comma.csv": {
+      "group": "working",
+      "silent": {
+        "extra": 12
+      },
+      "ending": "several",
+      "unproven": 0,
+      "other": 25,
+      "transforms": []
+    },
+    "ma-dirham-fr.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "mx-cargo-abono.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "my-ringgit.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "ng-naira.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": ["encoding"]
+    },
+    "nl-af-bij.csv": {
+      "group": "working",
+      "silent": {
+        "amount": 12
+      },
+      "ending": "several",
+      "unproven": 12,
+      "other": 26,
+      "transforms": ["column-order"]
+    },
+    "no-ut-inn.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 12,
+      "other": 13,
+      "transforms": []
+    },
+    "pe-soles.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "ph-us-dates.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": ["encoding"]
+    },
+    "pk-mmm.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "pl-cp1250-english.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["encoding"]
+    },
+    "pl-mbank-cp1250.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 5,
+      "transforms": ["column-order", "encoding"]
+    },
+    "py-guaranies.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": []
+    },
+    "qa-bilingual.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "ro-debit-credit.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "ru-cp1251.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "ru-dos-cp866.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "ru-failed-row.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "sa-hijri-arabic-digits.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 24,
+      "transforms": []
+    },
+    "se-unicode-minus.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "th-buddhist-874.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["encoding"]
+    },
+    "tr-cp1254-tl.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": ["encoding"]
+    },
+    "ua-1c-koi8u.csv": {
+      "group": "working",
+      "silent": {
+        "amount": 12
+      },
+      "ending": "several",
+      "unproven": 12,
+      "other": 41,
+      "transforms": ["column-order", "delimiter"]
+    },
+    "ua-card-cp1251.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "none",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "ua-cards-xlsx.xlsx": {
+      "group": "working",
+      "silent": {},
+      "ending": "one-tap",
+      "unproven": 0,
+      "other": 1,
+      "transforms": []
+    },
+    "ua-own-running-total.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 12,
+      "other": 12,
+      "transforms": []
+    },
+    "us-chase-like.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": ["column-order"]
+    },
+    "us-paren-summary.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 48,
+      "transforms": ["delimiter"]
+    },
+    "us-qif.qif": {
+      "group": "working",
+      "silent": {},
+      "ending": "not-read",
+      "unproven": 0,
+      "other": 0,
+      "transforms": []
+    },
+    "us-whole-units.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 1,
+      "other": 14,
+      "transforms": []
+    },
+    "uy-pesos.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "vn-dong.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 12,
+      "transforms": []
+    },
+    "za-space-dot.csv": {
+      "group": "working",
+      "silent": {},
+      "ending": "several",
+      "unproven": 0,
+      "other": 17,
+      "transforms": ["column-order"]
+    }
+  },
+  "totals": {
+    "old-held-out": {
+      "files": 21,
+      "silent": {
+        "extra": 12
+      },
+      "unproven": 29,
+      "other": 345,
+      "transforms": {
+        "column-order": 3,
+        "encoding": 3
+      }
+    }
+  },
+  "damaged": {
+    "cut-row": 36,
+    "removed-row": 0,
+    "amount-digit": 0,
+    "doubled-row": 0,
+    "cut-spreadsheet": 0
+  },
+  "rates": {
+    "balance": null,
+    "profile": null
+  }
+}

@@ -58,6 +58,14 @@ export const FLAGS = {
     description:
       "Ручні рахунки (FIN-01@PoC): створення рахунку з початковим залишком, картка рахунку, перевірка дубля; маршрути /v1/accounts",
   },
+  "accounts.snapshots": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-20",
+    requires: "accounts.manual",
+    description:
+      "Знімки net worth (ARC-10@accounts FR 2): поточне значення і кінці 12 місяців; маршрути /v1/net-worth",
+  },
   "data-erasure.clear-data": {
     kind: "release",
     owner: "product-owner",
@@ -127,6 +135,14 @@ export const FLAGS = {
     requires: "transactions.manual",
     description:
       "Перекази між власними рахунками (FIN-03@PoC b, IMP-03@PoC): /v1/transactions/{id}/transfer, /not-transfer і /one-sided-transfer, пропозиції /v1/transfer-proposals, /v1/one-sided-transfers, /v1/transfer-pairs",
+  },
+  "transactions.obvious-pairs": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-15",
+    requires: "transactions.transfers",
+    description:
+      "«Очевидна пара» (IMP-03@PoC FR 25–30): пошук пар сам підтверджує очевидні пари, часткова чи неоднозначна пропозиція не «висока»; вмикати разом з екраном, що показує позначку і «Роз'єднати»",
   },
   "transactions.duplicates": {
     kind: "release",

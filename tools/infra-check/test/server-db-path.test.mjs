@@ -229,3 +229,105 @@ test('NFR-18 checklist, server (#2177): db-logins fails when the database refuse
     assert.match(apply().stderr, /run as root/);
   });
 });
+
+// #2191: the two modes the delivery uses. The fake `sudo -u postgres psql` answers the list of roles that can log in from the
+// file `login` (or, asked for NOT rolcanlogin, from `nologin`); the fake `psql` of the login check accepts the pairs
+// «role:password» of the file `accepted`. Synthetic values only.
+const ROLES_PSQL = `case "$*" in
+  *'NOT rolcanlogin'*) [ ! -f refuse ] || exit 1; cat nologin ;;
+  *rolcanlogin*) [ ! -f refuse ] || exit 1; cat login ;;
+  *) echo "$*" >argv; cat >stdin ;;
+esac`;
+const TRY_PSQL = `echo "$*" >>tried; for a; do [ "$p" = -U ] && role="$a"; p="$a"; done; grep -qxF "$role:$PGPASSWORD" accepted`;
+const ENV_2191 = 'WS_DB_PASSWORD_ACCOUNTS=aaaaaaaaaaaaaaaa1\nWS_DB_PASSWORD_ERASURE_LOG=dddddddddddddddd4\nWS_DB_CONTEXT_PASSWORD=bbbbbbbbbbbbbbbb2\nWS_DB_PROBE_PASSWORD=cccccccccccccccc3\n';
+const ACCEPTED = 'ws_mod_accounts:aaaaaaaaaaaaaaaa1\nws_mod_erasure_log:dddddddddddddddd4\nws_context:bbbbbbbbbbbbbbbb2\nws_probe:cccccccccccccccc3\n';
+const ALL_ROLES = 'ws_mod_accounts\nws_mod_erasure_log\nws_context\nws_probe\n';
+function modes({ env = ENV_2191, login = ALL_ROLES, nologin = '', accepted = ACCEPTED }, run) {
+  sandbox({ id: 'echo 0', sudo: ROLES_PSQL, psql: TRY_PSQL }, ({ dir, sh, file }) => {
+    for (const [name, text] of Object.entries({ 'api.env': env, login, nologin, accepted })) fs.writeFileSync(path.join(dir, name), text);
+    run({ dir, file, db: (...args) => sh(['infra/server/db-logins', ...args], { WS_APP_DIR: dir }) });
+  });
+}
+const silent = (r) => assert.doesNotMatch(r.stdout + r.stderr, /aaaa|bbbb|cccc|dddd/, 'no value in the output');
+
+test('CICD-05@cloud FR 4, #2191: db-logins check accepts api.env when every role that can log in takes its password, with no password on a command line and no change', () => {
+  modes({}, ({ file, db }) => {
+    const r = db('check', 'accounts', 'erasure-log');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(file('tried').trim().split('\n').length, 4);
+    assert.match(file('tried'), /^-w -XAtc select 1 -h 10\.213\.0\.1 -U ws_mod_erasure_log -d willowsum$/m);
+    assert.doesNotMatch(file('tried'), /aaaa|bbbb|cccc|dddd/);
+    assert.equal(file('argv'), '', 'nothing is altered');
+    silent(r);
+  });
+  // Before the first delivery, or for a new module, the role cannot log in yet: nothing is tried for it.
+  modes({ login: 'postgres\nws_migrate\n', accepted: '' }, ({ file, db }) => {
+    assert.equal(db('check', 'accounts', 'erasure-log').status, 0);
+    assert.equal(file('tried'), '');
+  });
+});
+
+test('CICD-05@cloud FR 4, #2191: db-logins check names the variables api.env lacks, never a value', () => {
+  modes({ env: 'WS_DB_PASSWORD_ACCOUNTS=aaaaaaaaaaaaaaaa1\nWS_DB_CONTEXT_PASSWORD=bbbbbbbbbbbbbbbb2\n' }, ({ file, db }) => {
+    const r = db('check', 'accounts', 'erasure-log');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^ERROR: api\.env has no WS_DB_PROBE_PASSWORD WS_DB_PASSWORD_ERASURE_LOG \(docs\/ops\/server-base\.md, section 5\)$/m);
+    assert.equal(file('tried'), '');
+    silent(r);
+  });
+});
+
+test('CICD-05@cloud FR 4, #2191: db-logins check refuses a changed password of a role that can log in, and says what to run', () => {
+  modes({ accepted: ACCEPTED.replace('cccccccccccccccc3', 'oldoldoldoldoldold') }, ({ file, db }) => {
+    const r = db('check', 'accounts', 'erasure-log');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^ERROR: the database refuses WS_DB_PROBE_PASSWORD of api\.env: after a password change run sudo \/opt\/willowsum\/db-logins, then deliver again$/m);
+    assert.equal(file('argv'), '');
+    silent(r);
+  });
+});
+
+test('CICD-05@cloud FR 4, #2191: db-logins check fails closed — unreadable roles, no module list, an odd module name or mode', () => {
+  modes({}, ({ dir, db }) => {
+    assert.match(db('check').stderr, /usage: db-logins check/);
+    assert.match(db('check', 'x;y').stderr, /unexpected module name/);
+    assert.match(db('rotate').stderr, /usage: db-logins/);
+    fs.writeFileSync(path.join(dir, 'refuse'), '');
+    for (const args of [['check', 'accounts'], ['new']]) {
+      const r = db(...args);
+      assert.equal(r.status, 1, args[0]);
+      assert.match(r.stderr, /the database roles cannot be read/);
+    }
+  });
+});
+
+test('CICD-05@cloud FR 4, #2191: db-logins new gives a login only to the roles that have none, so a password a live release uses never changes', () => {
+  modes({ nologin: 'ws_mod_erasure_log\nws_migrate_other\n' }, ({ file, db }) => {
+    const r = db('new');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /== 1 database roles can log in/);
+    assert.deepEqual(file('stdin').match(/ALTER ROLE [a-z_]+/g), ['ALTER ROLE ws_mod_erasure_log']);
+    assert.equal(file('argv'), '-u postgres psql -Xq -v ON_ERROR_STOP=1 -d willowsum\n');
+    silent(r);
+  });
+  modes({}, ({ file, db }) => {
+    const r = db('new');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /== 0 database roles can log in/);
+    assert.equal(file('argv'), '', 'no change is asked of the database');
+  });
+});
+
+test('CICD-05@cloud FR 4, #2191: db-logins keeps a «=» at the end of a value, so the role gets and is checked with the very password of api.env', () => {
+  const env = ENV_2191.replace('aaaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaaa1=');
+  modes({ env, accepted: ACCEPTED.replace('aaaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaaa1=') }, ({ file, db }) => {
+    const checked = db('check', 'accounts', 'erasure-log');
+    assert.equal(checked.status, 0, checked.stderr);
+    const r = db();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(file('stdin'), /ALTER ROLE ws_mod_accounts LOGIN PASSWORD 'aaaaaaaaaaaaaaaa1=';/);
+    silent(r);
+  });
+  // A line with no «=» is no value, however long its name.
+  modes({ env: 'WS_DB_CONTEXT_PASSWORD\n' }, ({ db }) => assert.match(db().stderr, /^ERROR: WS_DB_CONTEXT_PASSWORD: at least 16 characters/m));
+});

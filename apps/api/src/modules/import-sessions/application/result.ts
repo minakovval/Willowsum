@@ -27,6 +27,8 @@ export interface ResultPorts {
   readonly categoriesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** Module transfer-matching's `ImportBatchProposals.countFor`, for the caller's space. */
   readonly proposals: (batchId: string) => Promise<{ readonly count: number; readonly more: boolean }>;
+  /** `ImportBatchProposals.joinedFor`; absent — «Очевидна пара» is not wired, undefined — off for the space. */
+  readonly joined?: (batchId: string) => Promise<number | undefined>;
 }
 
 export interface BatchFollowUp {
@@ -38,6 +40,8 @@ export interface BatchFollowUp {
   readonly cardPaymentTransfers: number;
   /** FR 11, AC7 «N пар переказів», «Пари · N»: the proposals with a side of this batch; `more` — the read was capped. */
   readonly transferProposals: { readonly count: number; readonly more: boolean };
+  /** IMP-03@PoC FR 17: the pairs the system joined by itself after this batch's import («Очевидна пара»). */
+  readonly joinedPairs?: number;
   /** FR 11, AC7 «N без категорії»: the batch's shown transactions, not split and no side of a transfer, without one. */
   readonly uncategorized: number;
 }
@@ -88,5 +92,7 @@ export async function followUpOf(ports: ResultPorts, batchId: string): Promise<B
     after = { fileId: last.fileId, row: last.row };
   }
   const transferProposals = await ports.proposals(batchId);
-  return { cardPaymentTransfers: 0, transferProposals, uncategorized };
+  const joined = await ports.joined?.(batchId);
+  const joinedPairs = joined === undefined ? {} : { joinedPairs: joined };
+  return { cardPaymentTransfers: 0, transferProposals, uncategorized, ...joinedPairs };
 }

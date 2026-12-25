@@ -3,13 +3,14 @@
 // CI runner: two API slots (HTTP servers that answer /health/live with the version of the image `.env` gives the slot),
 // a front that follows the proxy route file per request (as Caddy does after a reload), the slot containers as files
 // (`run/<service>`), a state directory with data that no step may touch, and a client that sends requests all the time.
-// Only `docker`, `sleep` and `systemd-run` are fakes (bash scripts below); nothing reaches a cloud, a registry, Docker or
+// The front also serves `/version.json` from the web app folder the route names (C5), unpacked by the real script.
+// Only `docker`, `sleep`, `systemd-run` and the `curl --resolve` of the site check are fakes (bash scripts below); nothing reaches a cloud, a registry, Docker or
 // a database. Synthetic values only.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { REPO_ROOT } from './hcl.mjs';
 
 export const REPO = 'xx.ocir.io/ns/willowsum/api';
@@ -25,6 +26,7 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$T/log"
 mkdir -p "$T/run" "$T/unhealthy"
 case "$*" in
+  "run --rm --network none "*" module-rules.json") echo '{"modules":{"accounts":{}}}' ;;
   *" up -d "*) for a in "$@"; do case "$a" in api-a|api-b|worker|scheduler) touch "$T/run/$a" ;; esac; done ;;
   *" stop "*) for a in "$@"; do case "$a" in api-a|api-b|worker|scheduler) rm -f "$T/run/$a" ;; esac; done ;;
   *" run "*restore-point.ts*) echo "restore point made" ;;
@@ -36,6 +38,8 @@ case "$*" in
     [ -z "$FAIL_SMOKE" ] || exit 1
     # The same check as scripts/smoke.ts step 0 (the version), against the slot itself.
     curl -fsS "http://127.0.0.1:$(cat "$T/ports/$slot")/health/live" | grep -q "\\"commit\\":\\"$want" || exit 1 ;;
+  "create --pull=never --network none "*) printf '%s' "\${@: -1}" >"$T/created"; echo cid-site ;;
+  "cp cid-site:/app/site/. -") tar -cf - -C "$T/images/$(sed 's/.*@sha256://' "$T/created")" . ;;
   *" ps -q "*) echo "cid-\${@: -1}" ;;
   "inspect -f {{.State.Health.Status}} cid-api-"*) if [ -e "$T/unhealthy/\${4#cid-}" ]; then echo unhealthy; else echo healthy; fi ;;
   "inspect -f {{.State.Running}} cid-"*) if [ -e "$T/run/\${4#cid-}" ]; then echo true; else echo false; fi ;;
@@ -53,11 +57,24 @@ const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1'
 
 export async function createRehearsal() {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'c5f-'));
-  for (const d of ['bin', 'app', 'proxy/upstream', 'data', 'ports', 'run', 'unhealthy']) fs.mkdirSync(path.join(T, d), { recursive: true });
+  for (const d of ['bin', 'app', 'proxy/upstream', 'proxy/site', 'work', 'data', 'ports', 'run', 'unhealthy']) fs.mkdirSync(path.join(T, d), { recursive: true });
+  for (const r of Object.values(RELEASES)) {
+    const dir = path.join(T, 'images', r.digest.slice('sha256:'.length));
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), '<html></html>\n');
+    fs.writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ version: r.version, commit: r.commit }));
+  }
+  const curl = execFileSync('bash', ['-c', 'command -v curl'], { encoding: 'utf8' }).trim();
+  // The site check asks the public name through this server: the front answers it here.
+  fs.writeFileSync(path.join(T, 'bin/curl'), `#!/usr/bin/env bash
+case " $* " in *" --resolve "*) url="\${@: -1}"; exec ${curl} -fsS "http://127.0.0.1:$(cat "$T/ports/front")/\${url#https://*/}" ;; esac
+exec ${curl} "$@"
+`, { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/docker'), FAKE_DOCKER, { mode: 0o755 });
+  fs.writeFileSync(path.join(T, 'bin/db-logins'), '#!/bin/sh\nprintf "db-logins %s\\n" "$*" >>"$T/log"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/sleep'), FAKE_SLEEP, { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/systemd-run'), '#!/bin/sh\nprintf "systemd-run %s\\n" "$*" >>"$T/log"\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(T, 'proxy/upstream/active.caddy'), 'respond "Not deployed" 503\n');
+  fs.writeFileSync(path.join(T, 'proxy/upstream/active.caddy'), 'handle @app {\n\trespond "Not deployed" 503\n}\nhandle {\n\timport placeholder\n}\n');
   fs.writeFileSync(path.join(T, 'data/record'), 'one synthetic record\n'); // data the application owns: no step may change it
 
   const servers = [];
@@ -78,7 +95,13 @@ export async function createRehearsal() {
   // The proxy: the route file is read per request, as after Caddy's graceful reload.
   const front = http.createServer((req, res) => {
     const route = readIf(path.join(T, 'proxy/upstream/active.caddy'));
-    const slot = route.match(/^reverse_proxy api-([ab]):8080/m)?.[1];
+    const slot = route.match(/^\treverse_proxy api-([ab]):8080/m)?.[1];
+    if (req.url === '/' || req.url === '/version.json') { // the web app of the route, or the placeholder
+      const site = route.match(/^\timport web ([0-9a-f]{64}) /m)?.[1];
+      const file = site && path.join(T, 'proxy/site', site, req.url === '/' ? 'index.html' : 'version.json');
+      if (!file || !fs.existsSync(file)) { res.statusCode = req.url === '/' && !site ? 200 : 404; return res.end('placeholder'); }
+      return res.end(fs.readFileSync(file));
+    }
     if (!slot) { res.statusCode = 503; return res.end('Not deployed'); }
     const up = http.request({ host: '127.0.0.1', port: Number(readIf(path.join(T, 'ports', slot))), path: req.url, agent: false }, (r) => {
       res.statusCode = r.statusCode ?? 502;
@@ -89,6 +112,7 @@ export async function createRehearsal() {
   });
   servers.push(front);
   const frontPort = await listen(front);
+  fs.writeFileSync(path.join(T, 'ports/front'), String(frontPort));
 
   /** One request to the public address: `{ status, version, commit }`; status 0 = no answer. */
   const get = (p = '/health/live') => new Promise((resolve) => {
@@ -111,7 +135,7 @@ export async function createRehearsal() {
       'set -euo pipefail',
       `app='${T}/app'; proxy='${T}/proxy'; repo='${REPO}'; action='${action}'; tag='${tag}'; digest='${digest}'; previous='${previous}'; restore=''`,
       `journal="$app/releases.log"; prev_tag="\${previous%% *}"; smoke='-'; started="$(date +%s)"; recorded=''`,
-      'say() { :; }; registry_login() { :; }; check_tag() { :; }',
+      `say() { :; }; registry_login() { :; }; check_tag() { :; }; db_logins='${T}/bin/db-logins'; work='${T}/work'; site_cid=''`,
       recordFn,
       'die() { record "refused: $*"; exit 1; }',
       'alert() { printf "ALERT %s\\n" "$*" >>"$T/log"; }',

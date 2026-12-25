@@ -956,7 +956,7 @@ describe("GRID-02@poc the «Гроші» section: root, menu and tabs", () => {
       (e) => e.querySelector(".ws-nav-label")!.firstChild!.textContent,
     );
 
-  it("GRID-02@poc FR 12, FR 13, AC5, AC8: the section opens «Транзакції»; with 0 in the queue and 2 pair proposals the menu lists «Транзакції» (no counter) and «Рахунки» among all pages, the tabs «Транзакції», «До розбору» and «Пари · 2»", async () => {
+  it("GRID-02@poc FR 12, FR 13, AC5, AC8: the section opens «Транзакції»; with 0 in the queue and 2 pair proposals the menu lists «Транзакції» (no counter) and «Рахунки», the tabs «Транзакції», «До розбору» and «Пари · 2»", async () => {
     const h = handlers(ALL, {
       "GET /v1/transfer-proposals": { status: 200, body: { items: [], count: 2, more: false } },
     });
@@ -965,8 +965,8 @@ describe("GRID-02@poc the «Гроші» section: root, menu and tabs", () => {
     // Entering the section for the first time in the session opens its root.
     expect(window.location.hash).toBe("#/money/transactions");
     await loaded();
-    // П-4: every page of both sections is always listed.
-    expect(navPages()).toEqual(["Транзакції", "Рахунки", "Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
+    // UX-09@ds FR 6: the row lists the pages of the current section.
+    expect(navPages()).toEqual(["Транзакції", "Рахунки"]);
     expect(document.querySelector(".ws-nav-page .ws-nav-badge")).toBeNull();
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
     await waitFor(() =>

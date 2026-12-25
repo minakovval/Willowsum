@@ -36,6 +36,7 @@ interface Model {
   duplicates?: { row: number; kind: string }[];
   clarifying?: number[];
   errorRows?: number[];
+  errorDetail?: string;
   refusals?: unknown[];
   flags?: { code: string; severity?: string; difference?: string }[];
   decisions?: Record<string, unknown>[];
@@ -68,6 +69,7 @@ const dateEvidence = (m: Model) =>
 function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {}) {
   const decisions: Record<string, unknown>[] = [...(m.decisions ?? [])];
   const errors = [...(m.errorRows ?? [])];
+  const skipped: number[] = [];
   const states = {
     ok: m.rows,
     "needs-review": 0,
@@ -164,6 +166,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
           const at = errors.indexOf(d["row"] as number);
           if (at >= 0) {
             errors.splice(at, 1);
+            skipped.push(d["row"] as number);
             states.error -= 0;
           }
         }
@@ -204,6 +207,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         reading: null,
         issue: null,
         issueDetail: null,
+        unread: null,
         bankStatus: null,
         ...extra,
       });
@@ -224,10 +228,12 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
               }),
             )
           : f === "error"
-            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable" }))
-            : f === "sign-unconfirmed" && m.signRows
-              ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
-              : [];
+            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable", unread: m.errorDetail ?? null }))
+            : f === "excluded"
+              ? skipped.map((n) => mk(n, { state: "excluded" }))
+              : f === "sign-unconfirmed" && m.signRows
+                ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
+                : [];
       return { status: 200, body: { items, nextCursor: null } };
     },
     [`GET ${FILE}/rows`]: () => ({
@@ -290,6 +296,14 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         date: "2024-04-05",
         description: "SILPO book",
         counterparty: "SILPO book",
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+      status: 200,
+      body: {
+        rowCount: errors.length,
+        files: m.errorRows ? [{ fileId: F1, rows: [...errors], leftOut: [...skipped] }] : [],
+        accounts: [],
       },
     }),
     ...over,
@@ -505,13 +519,21 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
   it("IMP-08@main-flows FR 12: rows with an error are «пропустимо»: the answer excludes each of them, the error file is offered after the apply", async () => {
     const { client, calls } = api({ rows: 100, errorRows: [10, 20, 30], states: {} });
     show(client);
-    const group = await screen.findByRole("radiogroup", { name: /3\s+рядки без суми/ });
+    const group = await screen.findByRole("region", { name: /3\s+рядки: не вдалося прочитати/ });
+    const skipButton = () => within(group).getByRole("button", { name: "Пропустити ці рядки" });
     expect(isDisabled(applyButton())).toBe(true);
-    expect(
-      screen.getByRole("button", { name: /^Завантажити 3\s+рядки$/ }).getAttribute("aria-disabled"),
-    ).toBe("true");
-    expect(paragraph(/Наприклад, рядок 10: SILPO 10/)).toBeTruthy();
-    fireEvent.click(within(group).getByRole("radio"));
+    // No error file before the apply: no button that cannot work.
+    expect(within(group).queryByRole("button", { name: /Завантажити/ })).toBeNull();
+    expect(await within(group).findByText("SILPO 10")).toBeTruthy();
+    // The choice asks first: cancelled, nothing is written and nothing is chosen.
+    fireEvent.click(skipButton());
+    const asked = await screen.findByRole("dialog");
+    expect(plain(asked.textContent ?? "")).toContain("Буде пропущено: 3 рядки");
+    fireEvent.click(within(asked).getByRole("button", { name: "Скасувати" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posted(calls)).toEqual([]);
+    fireEvent.click(skipButton());
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Пропустити" }));
     await waitFor(() =>
       expect(posted(calls)).toEqual([
         {
@@ -519,6 +541,46 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
         },
       ]),
     );
+    // Said once, in the card, with the way back there; nothing is left to ask.
+    const card = group;
+    const undo = await within(card).findByRole("button", {
+      name: /Повернути пропущені рядки \(3\s+рядки\)/,
+    });
+    expect(screen.queryByText(/Пропущено:/)).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Пропустити ці рядки" })).toBeNull();
+    expect(await screen.findByRole("heading", { level: 2, name: "Питань немає" })).toBeTruthy();
+    // With no open question the rest of the rows has nothing to be the rest of.
+    expect(document.body.textContent).not.toContain("прочитано без сумнівів");
+    await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("heading")));
+    fireEvent.click(undo);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Повернути" }));
+    await waitFor(() => expect(posted(calls)).toHaveLength(2));
+  });
+
+  it("IMP-01@poc FR 11: with one file the question is the only place to skip; nothing claims the apply is ready", async () => {
+    const { client, calls } = api({ rows: 100, errorRows: [10, 20, 30], states: {} });
+    show(client);
+    const group = await screen.findByRole("region", { name: /(не вдалося прочитати|немає дати)/ });
+    expect(screen.getByRole("heading", { level: 3 }).textContent).toMatch(
+      /^3\s+рядки: не вдалося прочитати дату або суму$/,
+    );
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/error-rows"))).toBe(true));
+    expect(screen.queryByRole("button", { name: /Пропустити всі рядки/ })).toBeNull();
+    // IMP-08@main-flows FR 12: an option not applied is not «Вибір системи», and «Застосувати» is held.
+    expect(within(group).queryByText("Вибір системи")).toBeNull();
+    expect(document.body.textContent).not.toContain("можна застосувати й так");
+    expect(screen.getByText(/Є рядки з помилкою: впишіть, чого бракує, або пропустіть їх/)).toBeTruthy();
+    expect(isDisabled(applyButton())).toBe(true);
+    expect(posted(calls)).toEqual([]);
+  });
+
+  it("IMP-01@poc FR 11: one reason for all the rows stands in the question's title, not in every row", async () => {
+    const { client } = api({ rows: 100, errorRows: [10], errorDetail: "no-date", states: {} });
+    show(client);
+    await screen.findByRole("region", { name: /немає дати/ });
+    const list = await screen.findByRole("table", { name: /Рядки з помилкою/ });
+    expect(await within(list).findByText("SILPO 10")).toBeTruthy();
+    expect(within(list).queryByText("немає дати")).toBeNull();
   });
 
   it("IMP-08@main-flows FR 12, IMP-05@main-flows FR 1, IMP-17@main-flows FR 2: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
@@ -624,7 +686,7 @@ describe("IMP-08@main-flows FR 19 — states and languages", () => {
 });
 
 describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and amounts, keyboard", () => {
-  it("IMP-08@main-flows FR 16: on the step «Перевірка» the text of the file (the example row, the file name) and the amounts are each isolated in a bdi, so Arabic text does not reorder the sentence", async () => {
+  it("IMP-08@main-flows FR 16: on the step «Перевірка» the text of the file (the row with an error, the file name) and the amounts are each isolated in a bdi, so Arabic text does not reorder the sentence", async () => {
     const arabic = "مقهى الصنوبر";
     const { client } = api(
       {
@@ -662,12 +724,13 @@ describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and am
       },
     );
     show(client);
-    await screen.findByRole("radiogroup", { name: /без суми/ });
-    const example = paragraph(/Наприклад, рядок 10/);
-    expect(Array.from(example.querySelectorAll("bdi")).map((b) => b.textContent)).toContain(arabic);
+    await screen.findByRole("region", { name: /(не вдалося прочитати|немає дати)/ });
+    const list = await screen.findByRole("table", { name: /Рядки з помилкою/ });
+    await within(list).findByText(arabic);
+    expect(within(list).getByText(arabic).tagName).toBe("BDI");
     const sum = paragraph(/відрізнятиметься від виписки/);
     expect(sum.querySelector("bdi")?.textContent).toMatch(/12[,.]50/);
-    const files = screen.getByRole("list", { name: "Файли партії" });
+    const files = screen.getByRole("list", { name: "Файли імпорту" });
     expect(files.querySelector("b > bdi")?.textContent).toContain("privat-oct-2026");
   });
 

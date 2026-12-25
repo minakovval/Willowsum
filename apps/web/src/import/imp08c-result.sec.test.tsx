@@ -161,12 +161,38 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     const a = renderAt(at, client);
-    await screen.findByRole("heading", { name: "Застосовуємо партію…" });
+    await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     a.unmount();
     renderAt(at, client, { strict: true });
     release({ status: 200, body: applied() });
     expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
+  });
+
+  it("IMP-08@main-flows FR 13: while the apply request runs a bar without a share and «Можна закрити вікно…»; the sentence is not said before the request is sent", async () => {
+    let compare: (r: Reply) => void = () => undefined;
+    const comparing = new Promise<Reply>((r) => (compare = r));
+    let release: (r: Reply) => void = () => undefined;
+    const gate = new Promise<Reply>((r) => (release = r));
+    const { client, calls } = api({
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => comparing,
+      [`POST /v1/import/batches/${BATCH}/apply`]: () => gate,
+    });
+    renderAt(at, client);
+    const bar = await screen.findByRole("progressbar", { name: "Записуємо транзакції" });
+    expect(bar.getAttribute("aria-valuenow")).toBeNull();
+    // FR 14: the earlier steps of the row are shown passed while the batch is written.
+    const steps = within(screen.getByRole("list", { name: "Кроки імпорту" }));
+    for (const name of ["Крок 1: Файли", "Крок 2: Рахунки", "Крок 4: Перевірка"])
+      expect(steps.getByRole("button", { name: `${name} — заповнено` })).toBeTruthy();
+    expect(screen.queryByText("Рахуємо…")).toBeNull();
+    // The sheet's decisions still go first: closing the window now would lose the apply.
+    expect(screen.queryByText("Можна закрити вікно, запис триватиме.")).toBeNull();
+    compare({ status: 200, body: { reimport: false } });
+    expect(await screen.findByText("Можна закрити вікно, запис триватиме.")).toBeTruthy();
+    expect(posts(calls, "/apply")).toHaveLength(1);
+    release({ status: 200, body: applied() });
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
   });
 
   it("P2 back/forward after the apply: the remount reads the applied batch and sends no second apply", async () => {
@@ -182,7 +208,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     a.unmount();
     renderAt(at, client, { strict: true });
-    await screen.findByText(/Партію вже застосовано/);
+    await screen.findByText(/Імпорт уже застосовано/);
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -200,7 +226,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/rollback")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     const ok = within(dialog).getByRole("button", { name: "Скасувати імпорт" });
     fireEvent.click(ok);
     fireEvent.click(ok);
@@ -240,26 +266,33 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     takeApplyIntent(BATCH);
     const { client, calls } = api();
     renderAt(at, client, { strict: true });
-    await screen.findByRole("heading", { name: "Застосувати партію?" });
+    await screen.findByRole("heading", { name: "Застосувати імпорт?" });
     expect(posts(calls, "/apply")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
     expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("P7 IMP-08@poc c): a batch applied but reported applying:true gets the idempotent apply again, then its result", async () => {
+  it("P7 IMP-08@main-flows FR 13: a batch applied but reported applying:true is only read; no apply without a click, and the result follows", async () => {
+    let applying = true;
     const { client, calls } = api(
       {
         [`GET /v1/import/batches/${BATCH}`]: () => ({
           status: 200,
-          body: { ...detail("applied"), applying: true },
+          body: { ...detail("applied"), applying },
         }),
       },
       "applied",
     );
+    takeApplyIntent(BATCH);
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
-    expect(posts(calls, "/apply")).toHaveLength(1);
+    await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
+    expect(posts(calls, "/apply")).toHaveLength(0);
+    applying = false;
+    expect(
+      await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" }, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(posts(calls, "/apply")).toHaveLength(0);
   });
 
   it("P8 IMP-08@poc c): «Спробувати ще раз» after a failed apply applies again (a new click), once", async () => {
@@ -272,7 +305,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     renderAt(at, client);
     fireEvent.click(await screen.findByRole("button", { name: /Спробувати ще раз|Повторити/ }));
     await waitFor(() => expect(posts(calls, "/apply")).toHaveLength(2));
-    await screen.findByRole("heading", { name: "Застосовуємо партію…" });
+    await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     release({ status: 200, body: applied() });
     expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
@@ -304,7 +337,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/Буде відкочено транзакцій/);
+    await within(dialog).findByText(/Транзакцій з цих файлів/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await screen.findByRole("heading", { name: "Імпорт скасовано" });
     const link = within(screen.getByRole("list", { name: "Залишені змінені транзакції" })).getByRole("link");
@@ -321,7 +354,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       [`POST /v1/import/batches/${BATCH}/apply`]: () => (++n === 1 ? gate : { status: 200, body: applied() }),
     });
     const a = renderAt(at, client);
-    await screen.findByRole("heading", { name: "Застосовуємо партію…" });
+    await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     a.unmount();
     armApply(BATCH); // back to the review step, «Застосувати» clicked again; the result step joins the run in flight
     const b = renderAt(at, client);
@@ -330,7 +363,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     b.unmount();
     // later, the same tab opens the result step by address (no click in this visit)
     renderAt(at, client);
-    await screen.findByRole("heading", { name: /Застосувати партію\?|Імпорт завершено/ });
+    await screen.findByRole("heading", { name: /Застосувати імпорт\?|Імпорт завершено/ });
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
   it("IMP-08@poc c): Q3 «Спробувати ще раз» after a failed read of the batch only reads: a reviewed batch then asks «Застосувати партію?», no apply", async () => {
@@ -342,7 +375,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     });
     renderAt(at, client);
     fireEvent.click(await screen.findByRole("button", { name: /Спробувати ще раз/ }));
-    await screen.findByRole("heading", { name: "Застосувати партію?" });
+    await screen.findByRole("heading", { name: "Застосувати імпорт?" });
     expect(posts(calls, "/apply")).toHaveLength(0);
   });
 
@@ -352,11 +385,11 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     const gate = new Promise<Reply>((r) => (release = r));
     const { client, calls } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => gate });
     renderAt(at, client, { strict: true });
-    await screen.findByRole("heading", { name: "Застосувати партію?" });
+    await screen.findByRole("heading", { name: "Застосувати імпорт?" });
     const b = screen.getByRole("button", { name: "Застосувати" });
     fireEvent.click(b);
     fireEvent.click(b);
-    await screen.findByRole("heading", { name: "Застосовуємо партію…" });
+    await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     release({ status: 200, body: applied() });
     await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     expect(posts(calls, "/apply")).toHaveLength(1);

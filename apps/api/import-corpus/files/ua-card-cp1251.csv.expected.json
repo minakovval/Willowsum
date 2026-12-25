@@ -91,5 +91,17 @@
       "currency": "UAH",
       "description": "Зарплата ТОВ «Вигадана Зірка»"
     }
-  ]
+  ],
+  "origin": {
+    "kind": "invented"
+  },
+  "group": "working",
+  "conditions": {
+    "account": {
+      "kind": "current"
+    },
+    "previousStatement": null,
+    "memory": null,
+    "uploadDate": "2025-12-09"
+  }
 }

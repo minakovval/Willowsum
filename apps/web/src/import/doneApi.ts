@@ -6,12 +6,16 @@ import { errorFilesOf } from "./useErrorFiles.ts";
 /**
  * IMP-08@main-flows FR 14 (G17): what the step «Готово» reads beyond the result — the accounts and categories this
  * import made (`GET …/created-accounts`, `…/created-categories`, G3), the doubtful pairs it stored (`GET
- * /v1/duplicate-proposals?batchId=`, G5) and the space's accounts (their balances). Counts only; no money is added up.
+ * /v1/duplicate-proposals?batchId=`, G5), the transactions it wrote and its waiting pairs (`…/transactions`, `…/pairs`)
+ * and the space's accounts (their balances). No money is added up.
  */
 export type CreatedAccounts = Json<operations["listImportCreatedAccounts"]>["accounts"];
 export type CreatedCategories = Json<operations["listImportCreatedCategories"]>["categories"];
 export type DoubtfulProposals = Json<operations["listDuplicateProposals"]>;
+export type ImportTransactions = Json<operations["listImportTransactions"]>;
+export type ImportPairs = Json<operations["listImportPairs"]>;
 export type SpaceAccounts = Json<operations["listAccounts"]>["items"];
+export type CategoryGroups = Json<operations["listCategories"]>["groups"];
 
 export const loadCreatedAccounts = (
   api: ApiClient,
@@ -40,6 +44,10 @@ export async function loadErrorRows(api: ApiClient, batchId: string): Promise<nu
   return files.reduce((n, f) => n + (f.rows ?? 0), 0);
 }
 
+/** The names of the categories and groups: `created-categories` gives ids only. */
+export const loadCategoryGroups = (api: ApiClient): Promise<Outcome<Json<operations["listCategories"]>>> =>
+  outcome(api.GET("/v1/categories"));
+
 export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operations["listAccounts"]>>> =>
   outcome(api.GET("/v1/accounts", { params: { query: { limit: 100 } } }));
 
@@ -59,3 +67,18 @@ export async function loadHistoryPending(
   );
   return own ? own.pending : null;
 }
+
+/** One page of the transactions this import wrote, newest first; the first page also has the counts. */
+export const loadImportTransactions = (
+  api: ApiClient,
+  batchId: string,
+  cursor?: string,
+): Promise<Outcome<ImportTransactions>> =>
+  outcome(
+    api.GET("/v1/import/batches/{batchId}/transactions", {
+      params: { path: { batchId }, ...(cursor ? { query: { cursor } } : {}) },
+    }),
+  );
+
+export const loadImportPairs = (api: ApiClient, batchId: string): Promise<Outcome<ImportPairs>> =>
+  outcome(api.GET("/v1/import/batches/{batchId}/pairs", { params: { path: { batchId } } }));

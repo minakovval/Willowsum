@@ -43,12 +43,13 @@ export {
   Percent,
   useHideAmounts,
 } from "./privacy/HideAmounts.tsx";
-export { AppShell, FocusShell, MAIN_ID, NAV_COLLAPSED_STORAGE_KEY, NAV_ID } from "./shell/AppShell.tsx";
+export { AppShell, FocusShell, MAIN_ID, NAV_ID } from "./shell/AppShell.tsx";
 export type { NavPage, NavSection } from "./shell/AppShell.tsx";
 export { MenuButton } from "./shell/MenuButton.tsx";
 export type { MenuItem } from "./shell/MenuButton.tsx";
 export { MoreActions, RowActions } from "./shell/MoreActions.tsx";
 export { useMediaQuery } from "./useMediaQuery.ts";
+export { ACTION_BAR_MIN_WINDOW, ActionBar, useActionBar } from "./actionbar/ActionBar.tsx";
 export { keepNumbersTogether } from "@willowsum/i18n";
 export { FitAmount } from "./amount/FitAmount.tsx";
 export { Delta, changeTier, type DeltaProps } from "./amount/Delta.tsx";
@@ -81,6 +82,7 @@ export type { PopoverProps } from "./popover/Popover.tsx";
 export { Progress } from "./progress/Progress.tsx";
 export { GoalProgress, type GoalProgressProps } from "./progress/GoalProgress.tsx";
 export type { ProgressProps, ProgressState } from "./progress/Progress.tsx";
+export { RingProgress, type RingProgressProps } from "./progress/RingProgress.tsx";
 export { PageTabs } from "./tabs/PageTabs.tsx";
 export type { PageTab } from "./tabs/PageTabs.tsx";
 export { PillTabs } from "./tabs/PillTabs.tsx";
@@ -127,6 +129,7 @@ export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx
 export { StepMarker } from "./stepper/StepMarker.tsx";
 export type { StepMarkerProps, StepMarkerState } from "./stepper/StepMarker.tsx";
 export { WizardBar } from "./wizard/WizardBar.tsx";
+export { WizardBarFrame } from "./wizard/WizardBarFrame.tsx";
 export type { WizardBarAction, WizardBarProps } from "./wizard/WizardBar.tsx";
 export {
   buildStepRow,
@@ -151,6 +154,8 @@ export { Button, ButtonRow, primaryButtonViolations } from "./button/Button.tsx"
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./button/Button.tsx";
 export { Badge } from "./badge/Badge.tsx";
 export type { BadgeTone } from "./badge/Badge.tsx";
+export { ChangedValue } from "./changed/ChangedValue.tsx";
+export type { ChangedValueProps } from "./changed/ChangedValue.tsx";
 export { ListRow } from "./list/ListRow.tsx";
 export type { ListRowProps } from "./list/ListRow.tsx";
 export {

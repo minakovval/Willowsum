@@ -1,22 +1,22 @@
 /*
- * CMP-69@PoC / UX-09@PoC / GRID-00@PoC: the application shell. One form from 1280 px: a 212 px
- * sidebar with labels, collapsible to a 64 px icon rail (data-collapsed on .ws-shell). No top row,
- * no bottom bar.
+ * CMP-69@ds / UX-09@ds / GRID-00@ds: the application shell. Small notes in sentence case take the `caption` style
+ * (13 px); `label` is for capitals only. One form from 1280 px:
+ * a header with the sections and a row with the current section's pages under it. No side panel, bottom bar or rail.
  */
 
+/* The header stays at the top while the window scrolls: nothing focused or stuck may hide under it. */
+:root {
+  --ws-shell-sticky-top: 0px;
+}
+
+:root:has(.ws-header) {
+  --ws-shell-sticky-top: var(--ws-shell-header-height);
+  scroll-padding-top: var(--ws-shell-sticky-top);
+}
+
 .ws-shell {
-  --ws-nav-width: var(--ws-sidebar-width);
   min-height: 100vh;
   min-height: 100dvh;
-}
-
-.ws-shell[data-collapsed="true"] {
-  --ws-nav-width: var(--ws-rail-width);
-}
-
-.ws-shell-body {
-  min-width: 0;
-  margin-inline-start: var(--ws-nav-width);
 }
 
 .ws-main {
@@ -24,185 +24,386 @@
   min-width: 0;
 }
 
-.ws-main-inner {
-  max-width: var(--ws-content-max);
-  margin-inline: auto;
-  padding: var(--ws-space-6) var(--ws-page-margin) var(--ws-band-gap);
-}
-
-/* Sidebar (canvas P0): 212 px, white surface-200, right line; 44 px items, 0 × 10 px, radius 4, icon 20. */
-.ws-nav {
-  z-index: var(--ws-layer-nav);
-  position: fixed;
-}
-
-.ws-nav-sidebar {
+/* Centred by the column, not by `auto` margins: the computed margins stay 0 at every width (U1). */
+.ws-shell[data-nav="top"] > .ws-main {
   display: flex;
   flex-direction: column;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: var(--ws-nav-width);
-  padding-inline: var(--ws-space-3);
-  padding-block-end: var(--ws-space-3);
-  background: var(--ws-surface-200);
-  border-inline-end: 1px solid var(--ws-line);
+  align-items: center;
 }
 
-.ws-nav-top {
-  display: grid;
-  gap: var(--ws-space-3);
-  padding-block-end: var(--ws-space-4);
+/* The main area takes focus after navigation; it is no control, so its ring shows only after the skip link. */
+.ws-main:focus:not([data-skip-target]) {
+  outline: none;
 }
 
-.ws-nav-brand {
+/* GRID-00@ds FR 10: the content with its margins is at most `content-max`, centred. */
+.ws-main-inner {
+  width: 100%;
+  max-width: var(--ws-content-max);
+  padding: var(--ws-shell-main-top) var(--ws-shell-inset) var(--ws-space-7);
+}
+
+/* Header (CMP-69@ds «Форми і розміри»): brand, L1 sections, «+ Додати» and the space block. */
+.ws-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--ws-layer-nav);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ws-space-1);
-  height: var(--ws-sidebar-header-height);
+  gap: var(--ws-shell-header-gap);
+  box-sizing: border-box;
+  height: var(--ws-shell-header-height);
+  padding-inline: var(--ws-shell-inset);
+  background: var(--ws-surface-200);
+  border-block-end: 1px solid var(--ws-line);
+  transition:
+    box-shadow var(--ws-duration-interaction) var(--ws-easing-out),
+    border-color var(--ws-duration-interaction) var(--ws-easing-out);
 }
 
-.ws-nav-brand-link {
+/* Once the window has scrolled, the line gives way to the `shadow-raised` shadow. */
+.ws-header[data-scrolled] {
+  border-block-end-color: transparent;
+  box-shadow: var(--ws-shadow-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-header {
+    transition: none;
+  }
+}
+
+/* Search, «Приховати суми», notifications: 40 px to the eye, 44 px to the finger (GRID-00@ds FR 14). */
+.ws-header-tools {
+  display: flex;
+  gap: var(--ws-space-2);
+}
+
+.ws-header-toolbox {
+  display: flex;
+}
+
+/* The panels of search and the eye hang from their button; the notifications from the header itself. */
+.ws-header-toolbox:not(:last-child) {
+  position: relative;
+}
+
+.ws-header-tool {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
-  min-height: var(--ws-touch-target);
-  padding-inline: var(--ws-space-1);
-  border-radius: var(--ws-radius-md);
-  color: inherit;
-  text-decoration: none;
+  justify-content: center;
+  width: var(--ws-control-md);
+  height: var(--ws-control-md);
+  padding: 0;
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
   cursor: pointer;
 }
 
-/* CMP-71@PoC: 24 px mark with an 18/24 px name in the sidebar (canvas P0). */
-.ws-nav-brand-link .ws-wordmark-name {
-  font-size: var(--ws-text-heading-3-size);
-  line-height: var(--ws-text-heading-3-line);
+.ws-header-tool::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-control-md) - var(--ws-touch-target)) / 2);
 }
 
-.ws-nav-add {
-  width: 100%;
+.ws-header-tool:hover,
+.ws-header-tool[aria-expanded="true"] {
+  background: var(--ws-surface-300);
+}
+
+.ws-header-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--ws-space-2));
+  inset-inline-end: 0;
+  z-index: var(--ws-layer-tooltip);
+  box-sizing: border-box;
+  inline-size: var(--ws-shell-search-width);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-surface-200);
+  box-shadow: var(--ws-shadow-popover);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+.ws-header-panel p {
+  margin: 0;
+}
+
+.ws-search-panel a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch-target);
+}
+
+/* The field grows leftwards from the search button, over the menu, which does not move. */
+.ws-search {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--ws-shell-search-width);
+}
+
+.ws-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  box-sizing: border-box;
+  height: var(--ws-control-md);
+  padding-inline: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+  position: relative;
+  z-index: var(--ws-layer-tooltip);
+}
+
+.ws-search-field:focus-within {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus);
+}
+
+.ws-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: var(--ws-text-body-sm-size);
+}
+
+.ws-search-field kbd {
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-caption-size);
+}
+
+/* Notifications: a panel at the right under the header, no backdrop; the page stays visible and scrolls. */
+.ws-bell-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--ws-space-2));
+  inset-inline-end: var(--ws-shell-inset);
+  inline-size: var(--ws-shell-panel-width);
+}
+
+.ws-bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
+.ws-bell-head h2 {
+  margin: 0;
+  font-size: var(--ws-text-body-size);
+}
+
+.ws-bell-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-6) var(--ws-space-4);
+  color: var(--ws-ink-muted);
+  text-align: center;
+}
+
+.ws-header-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--ws-touch-target);
+  border-radius: var(--ws-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* CMP-71@ds: a 26 px mark with a 20 px name, 10 px apart (a third of the mark stays clear, DS-02@ds FR 8). */
+.ws-header-brand .ws-wordmark {
+  gap: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+}
+
+.ws-header-brand .ws-wordmark-name {
+  font-size: var(--ws-shell-name);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ws-nav,
+.ws-nav-list {
+  align-self: stretch;
 }
 
 .ws-nav-list,
 .ws-nav-pages {
+  display: flex;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .ws-nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-1);
-  flex: 1 1 auto;
-  overflow-y: auto;
+  height: 100%;
+  gap: var(--ws-shell-nav-gap);
 }
 
-.ws-nav-pages {
+.ws-nav-section {
   display: flex;
-  flex-direction: column;
-  gap: calc(var(--ws-space-1) / 2);
-  margin-block-start: calc(var(--ws-space-1) / 2);
 }
 
 .ws-nav-item {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--ws-space-3);
-  min-height: var(--ws-touch-target);
-  padding: 0 calc(var(--ws-space-2) + var(--ws-space-1) / 2);
-  border-radius: var(--ws-radius-sm);
+  gap: var(--ws-space-2);
   color: var(--ws-ink-muted);
   text-decoration: none;
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-nav-sidebar-size);
   line-height: var(--ws-text-nav-sidebar-line);
-  font-weight: var(--ws-text-nav-sidebar-weight);
+  white-space: nowrap;
   transition:
     background-color var(--ws-duration-interaction) var(--ws-easing-out),
     color var(--ws-duration-interaction) var(--ws-easing-out);
 }
 
-/* L1 items are 44 px; L2 items are 36 px with a 44 px hit area kept by an invisible extension (GRID-00 item 14). */
-.ws-nav-item::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block: 0;
-}
-
-.ws-nav-subitem::after {
-  inset-block: calc(var(--ws-space-1) / -1);
-}
-
 .ws-nav-item:hover {
-  background: var(--ws-surface-300);
   color: var(--ws-ink);
 }
 
-/* CMP-69 (canvas P0): current L1 = brand text on surface-300; current L2 = brand 600 on surface-100. */
-.ws-nav-item[aria-current="page"] {
-  background: var(--ws-surface-300);
-  color: var(--ws-brand);
+/* L1: the whole header height is the target; the current one has ink, weight 600 and a 2 px line on the bottom border. */
+.ws-nav-top-item {
+  justify-content: center;
+  font-size: var(--ws-text-action-size);
 }
 
-/* L2 pages (always shown, П-4): 36 px tall, weight 400, own 16 px icon. */
-.ws-nav-subitem {
-  min-height: calc(var(--ws-sidebar-item-height) - var(--ws-space-1));
-  font-weight: 400;
+/* The gaps between the words stay equal (canvas DS16); a short word keeps a 44 px hit area around it. */
+.ws-nav-top-item::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: max(100%, var(--ws-touch-target));
+  transform: translateX(-50%);
 }
 
-/* L1 section = a group label (CMP-69@PoC, П-4): small caps in ink-muted, no icon, not a link, never collapsed. */
-.ws-nav-section + .ws-nav-section {
-  margin-block-start: var(--ws-space-3);
+[dir="rtl"] .ws-nav-top-item::before {
+  transform: translateX(50%);
 }
 
-.ws-nav-group {
-  display: block;
-  padding: var(--ws-space-2) calc(var(--ws-space-2) + var(--ws-space-1) / 2);
-  color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
-  font-weight: var(--ws-text-label-weight);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.ws-nav-subitem[aria-current="page"] {
-  background: var(--ws-surface-100);
-  color: var(--ws-brand);
+.ws-nav-top-item[aria-current="true"] {
+  color: var(--ws-ink);
   font-weight: 600;
 }
 
-.ws-nav-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.ws-nav-top-item[aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  height: 2px;
+  background: var(--ws-ink);
 }
 
-/* Count (canvas P0): a plain 13 px ink-muted number on the right, no pill; never amber (UX-09 item 11). */
+/* L2: pills of the current section; the visible 32 px keep a 44 px hit area (GRID-00@ds FR 14). */
+.ws-subnav {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--ws-shell-row-height);
+  padding-inline: var(--ws-shell-row-inset);
+  background: var(--ws-surface-200);
+  border-block-end: 1px solid var(--ws-line);
+}
+
+.ws-nav-pages {
+  gap: var(--ws-space-1);
+}
+
+.ws-nav-subitem {
+  height: var(--ws-shell-pill-height);
+  padding-inline: var(--ws-space-3);
+  border-radius: var(--ws-radius-md);
+  font-size: var(--ws-text-body-sm-size);
+}
+
+.ws-nav-subitem::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc((var(--ws-shell-pill-height) - var(--ws-touch-target)) / 2);
+}
+
+.ws-nav-subitem:hover,
+.ws-nav-subitem[aria-current="page"] {
+  background: var(--ws-surface-300);
+}
+
+.ws-nav-subitem[aria-current="page"] {
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+/* Count: a plain 13 px ink-muted number, no pill; never amber (UX-09 item 11). */
 .ws-nav-badge {
-  margin-inline-start: auto;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
-/* Profile at the bottom: avatar, name and space; the menu opens upwards. */
-.ws-nav-bottom-area {
-  padding-block-start: var(--ws-space-3);
-  border-block-start: 1px solid var(--ws-line);
+.ws-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin-inline-start: auto;
+  min-width: 0;
+}
+
+.ws-header .ws-menu-root {
+  width: auto;
+}
+
+/*
+ * «+ Додати»: 40 px to the eye, 44 px to the finger. `.ws-button::after` centres its hit area with a shift of half
+ * its own width, so all of that is reset here: otherwise the area covers the bell beside it.
+ */
+.ws-nav-add {
+  position: relative;
+  min-height: var(--ws-control-md);
+}
+
+.ws-nav-add::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc((var(--ws-control-md) - var(--ws-touch-target)) / 2);
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
+.ws-nav-add[aria-expanded="true"] {
+  outline: var(--ws-focus-ring-width) solid color-mix(in srgb, var(--ws-focus) 25%, transparent);
+}
+
+/* The space block: behind a left line, avatar, space name and the user name. */
+.ws-header-space {
+  padding-inline-start: var(--ws-space-3);
+  border-inline-start: 1px solid var(--ws-line);
+  min-width: 0;
 }
 
 .ws-nav-profile {
   display: flex;
   align-items: center;
   gap: var(--ws-space-3);
-  width: 100%;
   min-height: var(--ws-touch-target);
   padding: var(--ws-space-1) var(--ws-space-2);
   border: 0;
@@ -222,6 +423,7 @@
 .ws-nav-profile-text {
   display: grid;
   min-width: 0;
+  max-width: calc(var(--ws-space-8) * 3);
 }
 
 .ws-nav-profile-name,
@@ -231,16 +433,16 @@
   white-space: nowrap;
 }
 
-.ws-nav-profile-name {
-  font-size: var(--ws-text-nav-sidebar-size);
-  line-height: var(--ws-text-nav-sidebar-line);
+.ws-nav-profile-space {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
   font-weight: 600;
 }
 
-.ws-nav-profile-space {
+.ws-nav-profile-name {
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .ws-avatar {
@@ -248,149 +450,13 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--ws-space-6);
-  height: var(--ws-space-6);
-  border-radius: var(--ws-radius-pill);
+  width: var(--ws-shell-avatar);
+  height: var(--ws-shell-avatar);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-brand);
   color: var(--ws-on-brand);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
-}
-
-/* Collapsed: a 64 px rail with icons only; names show as tooltips on hover and focus. */
-.ws-shell[data-collapsed="true"] .ws-nav-sidebar {
-  align-items: center;
-  padding-inline: var(--ws-space-2);
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-brand {
-  justify-content: center;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-list {
-  overflow: visible;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-item {
-  justify-content: center;
-  width: var(--ws-touch-target);
-  padding: 0;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-label {
-  position: absolute;
-  inset-inline-start: calc(100% + var(--ws-space-2));
-  z-index: var(--ws-layer-tooltip);
-  padding: var(--ws-space-1) var(--ws-space-2);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-surface-200);
-  box-shadow: var(--ws-shadow-popover);
-  color: var(--ws-ink);
-  font-size: var(--ws-text-tooltip-size);
-  line-height: var(--ws-text-tooltip-line);
-  font-weight: 400;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--ws-duration-interaction) var(--ws-easing-out);
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-item:hover .ws-nav-label,
-.ws-shell[data-collapsed="true"] .ws-nav-item:focus-visible .ws-nav-label {
-  opacity: 1;
-}
-
-/* П-4, UX-09 № 46: in the rail the count is a small badge on the icon's corner («99+» from 100); the full number is in the tooltip. */
-.ws-nav-badge-corner,
-.ws-nav-tip-extra {
-  display: none;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-badge {
-  display: none;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-badge-corner {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: calc(var(--ws-space-2) * -1);
-  display: block;
-  min-width: var(--ws-space-4);
-  padding-inline: var(--ws-space-1);
-  border-radius: var(--ws-radius-pill);
-  background: var(--ws-brand);
-  color: var(--ws-on-brand);
-  font-size: var(--ws-text-nav-count-size);
-  line-height: var(--ws-space-4);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  pointer-events: none;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-tip-extra {
-  display: inline;
-}
-
-/* The group labels leave the rail; a thin line between the groups keeps the order of the open menu. */
-.ws-shell[data-collapsed="true"] .ws-nav-group {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-section + .ws-nav-section {
-  margin-block-start: var(--ws-space-2);
-  padding-block-start: var(--ws-space-2);
-  border-block-start: 1px solid var(--ws-line);
-}
-
-.ws-shell[data-collapsed="true"] .ws-nav-profile {
-  justify-content: center;
-  width: var(--ws-touch-target);
-  padding: 0;
-}
-
-/* The edge between the rail and the content: highlighted on hover, with the round «›» handle. */
-.ws-nav-edge {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: calc(var(--ws-space-2) * -1);
-  width: var(--ws-space-4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-inline-start: 2px solid transparent;
-  transition: border-color var(--ws-duration-interaction) var(--ws-easing-out);
-}
-
-.ws-nav-edge:hover,
-.ws-nav-edge:focus-within {
-  border-inline-start-color: var(--ws-brand-2);
-}
-
-.ws-nav-expand {
-  min-width: var(--ws-touch-target);
-  min-height: var(--ws-touch-target);
-  padding: 0;
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-pill);
-  background: var(--ws-surface-200);
-  color: var(--ws-ink);
-  font-size: var(--ws-text-heading-3-size);
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--ws-duration-interaction) var(--ws-easing-out);
-}
-
-.ws-nav-edge:hover .ws-nav-expand,
-.ws-nav-expand:focus-visible {
-  opacity: 1;
 }
 
 /* Menus (+ Додати, profile). */
@@ -406,7 +472,7 @@
   overflow-y: auto;
   inset-inline-start: 0;
   z-index: var(--ws-layer-tooltip);
-  min-width: calc(var(--ws-sidebar-width) - var(--ws-space-5));
+  min-width: calc(var(--ws-space-8) * 3 - var(--ws-space-1));
   margin: 0;
   padding: calc(var(--ws-space-1) * 1.5);
   list-style: none;
@@ -468,6 +534,18 @@ button.ws-menu-item {
   background: var(--ws-surface-300);
 }
 
+/* A choice that cannot be made now («Вигляд» while the data is not ready): it keeps its place, the menu's note says why. */
+.ws-menu-item[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* CMP-61@poc «Стани пункту»: in design v2 a disabled item is `disabled-ink`, not a dimmed look. */
+[data-design="v2"] .ws-menu-item[aria-disabled="true"] {
+  color: var(--ws-disabled-ink);
+  opacity: 1;
+}
+
 /* A dangerous item (CMP-61@PoC «Стани пункту»): `loss` text and icon, after a 1 px `line` separator. */
 .ws-menu-item[data-tone="danger"] {
   color: var(--ws-loss);
@@ -484,7 +562,7 @@ button.ws-menu-item {
   max-width: calc(var(--ws-space-8) * 5);
   padding: var(--ws-space-1) var(--ws-space-3) var(--ws-space-2);
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-body-sm-line);
 }
 
@@ -497,7 +575,135 @@ button.ws-menu-item {
   margin-inline-start: auto;
   color: var(--ws-ink-muted);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
+}
+
+/* «+ Додати»: a caption, then rows with an icon tile, a title and one line of explanation. */
+.ws-menu.ws-menu-add {
+  inline-size: var(--ws-shell-menu-width);
+  padding: var(--ws-shell-menu-pad);
+  border-radius: var(--ws-radius-lg);
+}
+
+.ws-menu-add.ws-menu-down {
+  inset-block-start: calc(100% + var(--ws-space-2));
+}
+
+.ws-menu-kicker {
+  padding: var(--ws-space-2) var(--ws-space-3) var(--ws-space-1);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-badge-size);
+  line-height: var(--ws-text-badge-line);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ws-menu-add .ws-menu-item {
+  min-height: var(--ws-touch-target);
+  padding-block: var(--ws-space-1);
+  border-radius: var(--ws-radius-md);
+}
+
+.ws-menu-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ws-shell-menu-tile);
+  height: var(--ws-shell-menu-tile);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-300);
+}
+
+.ws-menu-text {
+  display: grid;
+  min-width: 0;
+}
+
+.ws-menu-add .ws-menu-label {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+}
+
+.ws-menu-subtitle {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
+}
+
+.ws-menu-add .ws-menu-shortcut {
+  padding: 0 var(--ws-space-1);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-sm);
+}
+
+/* The profile menu: who is signed in, then the groups of the canvas. */
+.ws-menu.ws-menu-profile {
+  inline-size: var(--ws-shell-menu-width);
+  border-radius: var(--ws-radius-lg);
+}
+
+.ws-menu-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-2) var(--ws-space-3);
+}
+
+.ws-menu-header .ws-nav-profile-text {
+  max-width: none;
+}
+
+.ws-menu-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ws-space-5);
+  height: var(--ws-space-5);
+  border-radius: var(--ws-radius-md);
+  font-size: var(--ws-text-caption-size);
+  font-weight: 600;
+}
+
+/* Canvas DS16: a space wears a light tinted letter, the person a dark round one. */
+.ws-nav-profile > .ws-avatar,
+.ws-menu-avatar {
+  background: var(--ws-brand-tint);
+  color: var(--ws-brand);
+}
+
+.ws-nav-profile > .ws-avatar {
+  width: var(--ws-space-6);
+  height: var(--ws-space-6);
+  border-radius: var(--ws-radius-md);
+}
+
+.ws-menu-header .ws-avatar {
+  border-radius: 50%;
+}
+
+.ws-nav-profile-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--ws-ink-muted);
+}
+
+.ws-menu-profile .ws-menu-item[aria-current="true"] {
+  background: var(--ws-surface-300);
+}
+
+.ws-menu-profile .ws-menu-item .ws-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-menu-profile .ws-menu-item > .ws-icon:last-child:not(:first-child) {
+  margin-inline-start: auto;
 }
 
 /* Focus mode (UX-09 item 10): no navigation, one step per screen. */
@@ -543,12 +749,12 @@ button.ws-menu-item {
   flex: none;
 }
 
-/* The «…» is only as wide as its button: the menu root's width: 100% (the sidebar menus) would take a whole flex header. */
+/* The «…» is only as wide as its button: the menu root's width: 100% would take a whole flex header. */
 .ws-row-actions .ws-menu-root {
   width: auto;
 }
 
-/* Its menu is as wide as its longest item, not the sidebar minimum («Закрити без витрати» on one line). */
+/* Its menu is as wide as its longest item, not the menu minimum («Закрити без витрати» on one line). */
 .ws-row-actions .ws-menu {
   inline-size: max-content;
 }

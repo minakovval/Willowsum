@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
-import { AppShell } from "../shell/AppShell.tsx";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MenuButton } from "../shell/MenuButton.tsx";
 import { colors } from "../tokens/color.ts";
 import { iconSizes, iconStroke } from "../tokens/layout.ts";
 import {
@@ -177,44 +176,28 @@ describe("CMP-33@poc / DS-12@poc icon set", () => {
     }
   });
 
-  it("DS-12@poc FR 8: the current navigation item keeps its icon; it is marked by a darker colour on a tinted background", () => {
-    const html = (current: boolean) =>
-      render(
-        <a className="ws-nav-item" href="#/b" aria-current={current ? "page" : undefined}>
-          <Icon name="budget" size={20} />
-          <span>Бюджет</span>
-        </a>,
-      ).container.querySelector("svg")!.innerHTML;
-    expect(html(true)).toBe(html(false));
-    const current = shellCss.match(/\.ws-nav-item\[aria-current="page"\]\s*\{([^}]*)\}/)![1]!;
-    expect(current).toMatch(/background:\s*var\(--ws-surface-300\)/);
-    expect(current).toMatch(/color:\s*var\(--ws-brand\)/);
+  it("DS-12@ds FR 8, CMP-33@ds FR 5: the current navigation page is marked by a darker label on a tinted background; the top menu has no icons", () => {
+    const current = shellCss.match(/\n\.ws-nav-subitem\[aria-current="page"\] \{\n\s*color([^}]*)\}/)![0];
+    expect(current).toMatch(/color:\s*var\(--ws-ink\)/);
+    expect(shellCss).toMatch(
+      /\.ws-nav-subitem\[aria-current="page"\] \{\s*background: var\(--ws-surface-300\)/,
+    );
   });
 
-  it("CMP-33@poc AC5, DS-12@poc AC3: a decorative icon next to «Бюджет» in the navigation is not read; only «Бюджет» is", () => {
+  it("CMP-33@ds AC7, DS-12@ds AC3, CMP-33@poc FR 6: a decorative icon next to «Рахунок» in «+ Додати» is not read; the item's name is only «Рахунок»", () => {
     render(
-      <I18nProvider>
-        <AppShell
-          sections={[
-            {
-              id: "planning",
-              label: "Планування",
-              pages: [{ id: "budget", label: "Бюджет", icon: "budget", href: "#/planning/budget" }],
-            },
-          ]}
-          currentSectionId="planning"
-          currentPageId="budget"
-          brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
-          add={{ label: "Додати", items: [] }}
-          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
-        >
-          <p />
-        </AppShell>
-      </I18nProvider>,
+      <MenuButton
+        menuLabel="Додати"
+        placement="down"
+        className="ws-button"
+        items={[{ id: "account", label: "Рахунок", subtitle: "картка", icon: "accounts", href: "#/a" }]}
+      >
+        Додати
+      </MenuButton>,
     );
-    const link = screen.getByRole("link", { name: "Бюджет" });
-    expect(link.textContent).toBe("Бюджет");
-    const icon = link.querySelector(".ws-icon")!;
+    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
+    const item = screen.getByRole("menuitem", { name: "Рахунок" });
+    const icon = item.querySelector(".ws-icon")!;
     expect(icon.getAttribute("aria-hidden")).toBe("true");
     expect(icon.getAttribute("role")).toBeNull();
     expect(icon.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");

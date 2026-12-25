@@ -42,6 +42,19 @@ export interface StatementBounds {
   readonly opening: string | null;
   readonly closing: string | null;
   readonly currency: string | null;
+  /**
+   * IMP-17@poc FR 3 (#2492): the file does not show that the closing balance is money of the account (a card's
+   * unconfirmed debt, or a balance that may be a debt or a running total): it is offered and recorded as none.
+   */
+  readonly balanceUnclear?: true;
+  /**
+   * IMP-08@main-flows FR 21: the balance before the operations of the last day (`end`) — what a next statement which
+   * repeats that day opens with. Absent — not known (also in checks recorded before it was kept).
+   */
+  readonly beforeLastDay?: string;
+  /** The amounts of the operations of the first day (`start`) and of the last one (`end`): a repeated day is told by them. */
+  readonly firstDayAmounts?: readonly string[];
+  readonly lastDayAmounts?: readonly string[];
 }
 
 export interface ControlResult {
@@ -50,8 +63,15 @@ export interface ControlResult {
   readonly bounds: StatementBounds;
   /** Rows (from 1) whose sign the balance chain confirms (FR 5, the strongest basis). */
   readonly chainRows: ReadonlySet<number>;
-  /** The statement's own totals (not only the chain) agree with the rows (FR 5, the second basis). */
+  /** The statement's debit and credit totals agree with the rows (FR 5, the second basis). */
   readonly totalsVerified: boolean;
+  /** «Opening + rows = closing» holds against a printed balance; like the chain, it ties columns, not directions. */
+  readonly equationVerified: boolean;
+  /**
+   * The balance starts from zero, as a running total does (#2487): the declared opening balance is zero, or the oldest
+   * printed balance is the sum of the amounts up to it (also where a row has no balance and there is no chain).
+   */
+  readonly startsAtZero: boolean;
 }
 
 /**
@@ -244,7 +264,8 @@ function dayPath(rest: readonly Link[], byBefore: ReadonlyMap<string, readonly n
 /**
  * The balance chain (FR 1): every row's balance is the previous one plus its amount. Statements print the newest row
  * first or last: the direction with fewer breaks is taken (ties by the dates); rows of one day follow the chain
- * (`chainOrder`). The opening and the closing balance follow from the chain's ends.
+ * (`chainOrder`). The opening and the closing balance follow from the chain's ends. A chain that holds over amounts that
+ * are all zero proves nothing (#2327): it confirms no row.
  */
 function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   const walk = (oldestFirst: readonly Link[]) => {
@@ -270,24 +291,57 @@ function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   const oldest = order[0];
   const newest = order[order.length - 1];
   const opening = oldest ? oldest.balance.minus(oldest.amount) : null;
+  const idle = breaks === 0 && order.every((l) => l.amount.isZero());
   const confirmed = new Set<number>();
-  order.forEach((l, k) => {
-    // The oldest row's link is to the opening balance: only a declared one confirms it.
-    if (k === 0 ? declaredOpening !== null && opening !== null && declaredOpening.eq(opening) : ok[k])
-      confirmed.add(l.event.row);
-  });
+  if (!idle)
+    order.forEach((l, k) => {
+      // The oldest row's link is to the opening balance: only a declared one confirms it.
+      if (k === 0 ? declaredOpening !== null && opening !== null && declaredOpening.eq(opening) : ok[k])
+        confirmed.add(l.event.row);
+    });
   const broken = ok.findIndex((x) => !x);
   return {
     opening,
     closing: newest ? newest.balance : null,
     confirmed,
     breaks,
+    idle,
     broken:
       broken > 0
         ? { link: order[broken]!, expected: order[broken - 1]!.balance.plus(order[broken]!.amount) }
         : null,
   };
 }
+
+/**
+ * Whether the oldest printed balance of rows in one currency is the sum of the amounts up to it (within the bank's
+ * rounding, `halfUnit`). The oldest end is told by the dates; where they do not tell, either end counts. A row without
+ * a date beside dated ones («Total» under the table) is no operation of the column. Linear.
+ */
+function runsFromZero(ops: readonly StatementEvent[]): boolean {
+  // Rows that are all zero say nothing of the column, as an idle chain (#2327).
+  if (ops.every((e) => new Decimal(e.legs[0]!.amount).isZero())) return false;
+  const dated = ops.filter((e) => e.date !== null);
+  const rows = dated.length > 0 ? dated : ops;
+  const from = (oldestFirst: readonly StatementEvent[]): boolean => {
+    let sum = zero;
+    for (const e of oldestFirst) {
+      sum = sum.plus(e.legs[0]!.amount);
+      if (e.balance === null) continue;
+      const balance = new Decimal(e.balance);
+      return sum
+        .minus(balance)
+        .abs()
+        .lte(halfUnit(e.legs[0]!.currency, sum, balance) ?? zero);
+    }
+    return false;
+  };
+  const first = rows[0]?.date ?? "";
+  const last = rows.at(-1)?.date ?? "";
+  return (first <= last && from(rows)) || (first >= last && from([...rows].reverse()));
+}
+
+const DAY_AMOUNTS_MAX = 200;
 
 export function checkControls(figures: DeclaredFigures, statement: StatementEvents): ControlResult {
   const events = statement.events;
@@ -339,6 +393,8 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
           chain: chainOf(list.map(linkOf), code === currency ? declaredOpening : null),
         });
   }
+  // The ends of an idle chain are not the equation's to prove (the bounds of the history still take them).
+  const proven = chain?.idle ? null : chain;
   const opening = declaredOpening ?? chain?.opening ?? null;
   const closing = declaredClosing ?? chain?.closing ?? null;
   const unreadable = counted.some((e) => e.legs.length === 0);
@@ -348,8 +404,10 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     compare("closing-balance", declaredClosing, chain?.closing ?? null, fmt),
     compare(
       "balance-equation",
-      closing,
-      opening === null || rowsSum === null ? null : opening.plus(rowsSum),
+      declaredClosing ?? proven?.closing ?? null,
+      (declaredOpening ?? proven?.opening ?? null) === null || rowsSum === null
+        ? null
+        : (declaredOpening ?? proven!.opening!).plus(rowsSum),
       fmt,
     ),
     compare("debit-total", dec(figures.debitTotal), single && !unreadable ? debits : null, fmt),
@@ -385,7 +443,7 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     code?: string,
   ): ControlCheck => {
     const tag = code === undefined ? {} : { currency: code };
-    if (c === null || count < 2)
+    if (c === null || count < 2 || c.idle)
       return {
         kind: "balance-chain",
         status: "not-checked",
@@ -422,20 +480,49 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     status("balance-equation") === "verified" &&
     (declaredOpening !== null || declaredClosing !== null) &&
     !sum.isZero();
+  const end = period?.to ?? span?.to ?? null;
+  // Only of a statement that adds up: one currency, every operation read and dated, no balance control failed.
+  const lastDayKnown =
+    closing !== null &&
+    end !== null &&
+    rowsSum !== null &&
+    ops.every((e) => e.date !== null) &&
+    !checks.some((c) => c.status === "mismatch" && /balance/.test(c.kind));
+  const beforeLastDay = lastDayKnown
+    ? ops.reduce((a, e) => (e.date! >= end ? a.minus(e.legs[0]!.amount) : a), closing)
+    : null;
+  const start = period?.from ?? span?.from ?? null;
+  // Kept only up to DAY_AMOUNTS_MAX operations a day: the worker's answer is bounded; more — not known.
+  const amountsOf = (on: readonly StatementEvent[]) => {
+    return beforeLastDay === null || on.length > DAY_AMOUNTS_MAX
+      ? undefined
+      : on.map((e) => fmt(new Decimal(e.legs[0]!.amount)));
+  };
+  const firstDayAmounts = amountsOf(ops.filter((e) => e.date === start));
+  // The same operations `beforeLastDay` takes off the closing balance: of `end` and after it.
+  const lastDayAmounts = amountsOf(ops.filter((e) => end !== null && e.date !== null && e.date >= end));
   return {
     currency,
     checks,
     bounds: {
-      start: period?.from ?? span?.from ?? null,
-      end: period?.to ?? span?.to ?? null,
+      start,
+      end,
+      ...(beforeLastDay === null ? {} : { beforeLastDay: fmt(beforeLastDay) }),
+      ...(firstDayAmounts ? { firstDayAmounts } : {}),
+      ...(lastDayAmounts ? { lastDayAmounts } : {}),
       opening: opening && fmt(opening),
       closing: closing && fmt(closing),
       currency,
     },
     chainRows: new Set([...(chain?.confirmed ?? []), ...series.flatMap((x) => [...x.chain.confirmed])]),
-    totalsVerified:
-      equationFromStatement ||
-      (status("debit-total") === "verified" && status("credit-total") === "verified"),
+    totalsVerified: status("debit-total") === "verified" && status("credit-total") === "verified",
+    equationVerified: equationFromStatement,
+    startsAtZero:
+      declaredOpening?.isZero() === true ||
+      [chain, ...series.map((x) => x.chain)].some((x) => x !== null && !x.idle && !!x.opening?.isZero()) ||
+      [...new Set(ops.map((e) => e.legs[0]!.currency))].some((code) =>
+        runsFromZero(ops.filter((e) => e.legs[0]!.currency === code)),
+      ),
   };
 }
 

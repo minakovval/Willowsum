@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Створено: 2026-12-19
-// node tools/release-build/index.mjs verify|captcha-key|image-ref|approve|journal   (release cloud C5b, C5c, C5e; README.md)
+// node tools/release-build/index.mjs verify|captcha-key|web-site|image-ref|approve|journal   (release cloud C5b, C5c, C5e; README.md)
 // verify: HEAD is on origin/main, the workflow ran on main, the merged PR's required jobs are green; prints `tag=<7>`
 //   and `sha=<40>` (appends them to $GITHUB_OUTPUT when set). captcha-key: VITE_CAPTCHA_SITE_KEY is set and well-formed
-//   (the web job, before the install). image-ref: prints the registry reference of the API image
+//   (the web job, before the install). web-site <dir>: the downloaded web build is the build of HEAD. image-ref: prints the registry reference of the API image
 //   from REGISTRY_HOST, REGISTRY_PATH and TAG. approve: after verify, the run is the owner's manual start, CONFIRM is
 //   the first 7 characters of the commit and DIGEST a sha256 digest; writes the approval record (C5c part 2). With
 //   ACTION=rollback (C5e part 2), CONFIRM names the commit of main to go back to and DIGEST is empty. journal: the
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { changesOf, journalEntry, parseServerLine, writeJournal } from './journal.mjs';
-import { ACTIONS, approvalRecord, checkCaptchaKey, checkConfirm, checkDigest, checkFromMain, checkGreen, checkInitiator, checkRollbackTarget, imageRef, mergedPrOf, tagOf, TAG } from './lib.mjs';
+import { ACTIONS, approvalRecord, checkCaptchaKey, checkConfirm, checkDigest, checkFromMain, checkGreen, checkInitiator, checkRollbackTarget, checkWebSite, imageRef, mergedPrOf, tagOf, TAG } from './lib.mjs';
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const api = (route) => JSON.parse(run('gh', ['api', route]));
@@ -39,6 +39,17 @@ function verify(env = process.env) {
   const verdict = checkGreen(runs);
   if (!verdict.ok) throw new Error(`CI of PR #${pr.number} is not green: ${verdict.problems.join('; ')}`);
   return { sha, tag };
+}
+
+/** The downloaded web build at `dir` is the build of HEAD (release cloud C5); throws otherwise. */
+export function webSite(dir, sha = run('git', ['rev-parse', '--verify', 'HEAD^{commit}'])) {
+  if (!dir || !fs.existsSync(dir)) throw new Error('the web build is missing');
+  const files = fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => !e.isDirectory())
+    .map((e) => [path.relative(dir, path.join(e.parentPath, e.name)), e.isFile()]);
+  const version = path.join(dir, 'version.json');
+  const verdict = checkWebSite({ files, version: files.some(([n, plain]) => n === 'version.json' && plain) ? fs.readFileSync(version, 'utf8') : '', sha });
+  if (!verdict.ok) throw new Error(verdict.reason);
 }
 
 /** Is the commit on origin/main? (exit 1 of merge-base --is-ancestor is «no», anything else an error) */
@@ -127,6 +138,9 @@ function main() {
   } else if (cmd === 'captcha-key') {
     checkCaptchaKey(process.env.VITE_CAPTCHA_SITE_KEY);
     console.log('VITE_CAPTCHA_SITE_KEY is set and well-formed');
+  } else if (cmd === 'web-site') {
+    webSite(process.argv[3]);
+    console.log('the web app is the build of this commit');
   } else if (cmd === 'image-ref') {
     const e = process.env;
     console.log(imageRef({ host: e.REGISTRY_HOST, path: e.REGISTRY_PATH, name: 'api', tag: e.TAG }));
@@ -141,7 +155,7 @@ function main() {
   } else if (cmd === 'journal') {
     journal();
   } else {
-    console.error('usage: index.mjs verify|captcha-key|image-ref|approve [file]|journal');
+    console.error('usage: index.mjs verify|captcha-key|web-site <dir>|image-ref|approve [file]|journal');
     process.exit(2);
   }
 }

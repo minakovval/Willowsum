@@ -40,13 +40,9 @@ describe("IMP-05@poc FR 6: a credit card's positive balance is debt when the bal
     expect(balances(p)).toEqual(["150.00", "170.00", "140.00", "140.00"]);
     expect(p.checks.figures).toMatchObject({ opening: "100.00", closing: "140.00" });
     expect(p.checks.cardDebt).toEqual({ status: "unconfirmed" });
-    // Neither the chain nor the totals confirm a sign then; the column that prints both signs is a basis of its own.
-    expect(p.checks.signs.rows.map((r) => r.basis)).toEqual([
-      "printed-both-signs",
-      "printed-both-signs",
-      "printed-both-signs",
-      "printed-both-signs",
-    ]);
+    // Neither the chain nor the totals confirm a sign then, and most rows are positive: the printed signs alone confirm
+    // none either (#2292). The zero has no sign to question.
+    expect(p.checks.signs.rows.map((r) => r.basis)).toEqual(["card", "card", "card", "printed-both-signs"]);
     expect(p.checks.flags).toContainEqual({
       code: "card-sign",
       severity: "review",
@@ -112,10 +108,11 @@ describe("IMP-05@poc FR 6: a credit card's positive balance is debt when the bal
       positive: 2,
       negative: 0,
     });
-    // The same file on a current account: the totals confirm the printed signs, as before.
+    // The same file on a current account: every amount is positive, so «opening + rows = closing» confirms no sign
+    // either (FR 5, #2487).
     const current = parse(lines, account("current"));
     expect(current.checks.cardDebt).toBeNull();
-    expect(current.checks.signs.rows.map((r) => r.basis)).toEqual(["totals", "totals"]);
+    expect(current.checks.signs.unconfirmed).toEqual([3, 4]);
     expect(codes(current)).not.toContain("card-sign");
   });
 

@@ -74,11 +74,34 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
            JOIN batches b ON b.household_id = e.household_id AND b.id = e.batch_id
            JOIN batch_applications a ON a.household_id = b.household_id AND a.batch_id = b.id AND NOT a.in_progress
           WHERE f.household_id = $1 AND f.id = $2 AND b.state = 'applied' AND b.deleting_at IS NULL
+            -- A file the person skipped («Пропустити») was not imported, whatever account it was read for.
+            AND NOT EXISTS (SELECT 1 FROM decisions d
+                             WHERE d.household_id = e.household_id AND d.batch_id = e.batch_id
+                               AND d.slot = 'file-account:' || e.id::text || ':own'
+                               AND d.decision ->> 'action' = 'skip')
           ORDER BY b.last_action_at, b.id
           LIMIT 1`,
         [h, batchFileId, accountId],
       );
       return rows[0]?.batch_id ?? null;
+    },
+    /**
+     * IMP-05@main-flows FR 12 (#2485): the other statement batches «застосовано» (not being deleted) that hold a choice
+     * of a column, with its currency. No join with the stored result: the transactions of an apply interrupted after its
+     * write are in the books already.
+     */
+    async filledBefore(batchId) {
+      const { rows } = await q.query<{ batch_id: string; currency: string }>(
+        `SELECT DISTINCT d.batch_id, d.decision ->> 'currency' AS currency
+           FROM decisions d
+           JOIN batches b ON b.household_id = d.household_id AND b.id = d.batch_id
+          WHERE d.household_id = $1 AND d.batch_id <> $2 AND d.slot LIKE 'fill-amount:%'
+            AND d.decision ->> 'column' IS NOT NULL AND d.decision ->> 'currency' IS NOT NULL
+            AND b.kind = 'statement' AND b.state = 'applied' AND b.deleting_at IS NULL
+          ORDER BY 1, 2`,
+        [h, batchId],
+      );
+      return rows.map((r) => ({ batchId: r.batch_id, currency: r.currency }));
     },
     find,
     async finishedApplications(limit, after) {
@@ -102,6 +125,14 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
            (household_id, batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id)
          VALUES ($1, $2, $3::jsonb, $4, $5, true, $6, $7)`,
         [h, a.batchId, JSON.stringify(a.result), a.appliedBy, a.appliedAt, a.fromState, a.attemptId],
+      );
+    },
+    async saveProgress(batchId, attemptId, { done, rows }) {
+      await q.query(
+        `UPDATE batch_applications
+            SET result = jsonb_set(result, '{progress}', jsonb_build_object('done', $4::int, 'rows', $5::int))
+          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}`,
+        [h, batchId, attemptId, done, rows],
       );
     },
     async finishApplication(batchId, attemptId, result) {
@@ -196,6 +227,9 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       }>(
         `SELECT batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id FROM skipped_rows
           WHERE household_id = $1 AND of_batch_id = $2 AND restored_at IS NULL
+            -- Issue 2357: a later batch cancelled or deleted since gets nothing back, so it holds no account or wallet.
+            AND EXISTS (SELECT 1 FROM batches b WHERE b.household_id = skipped_rows.household_id
+                  AND b.id = skipped_rows.batch_id AND b.state = 'applied' AND b.deleting_at IS NULL)
           ORDER BY batch_id, batch_file_id, row_number`,
         [h, ofBatchId],
       );

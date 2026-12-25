@@ -70,6 +70,11 @@ export async function chooseExisting(page: Page, account: string): Promise<void>
 const next = (page: Page) =>
   page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
 
+const leaveFiles = async (page: Page): Promise<void> => {
+  await expect(next(page).first()).toBeEnabled({ timeout: 25_000 });
+  await next(page).first().click();
+};
+
 /**
  * Uploads one file and goes to «Перевірка розпізнавання». The account is expected to be found from the file; when
  * `account` is given (a file that names no account), it is chosen by hand.
@@ -79,12 +84,27 @@ export async function upload(page: Page, name: string, file: Buffer, account?: s
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer: file });
   if (account === undefined)
     await expect(page.getByText("визначено автоматично")).toBeVisible({ timeout: 25_000 });
-  await expect(next(page).first()).toBeEnabled({ timeout: 25_000 });
-  await next(page).first().click();
+  await leaveFiles(page);
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
   // IMP-08@main-flows FR 3, FR 7: «Файли» asks no account; a file that names none is bound on «Рахунки».
   if (account !== undefined) await chooseExisting(page, account);
   await passAccounts(page);
+  await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
+  await questionsLoaded(page);
+}
+
+/**
+ * Uploads a file whose operations are already in an account: that account is offered as sure, so «Рахунки» is passed at
+ * once (IMP-08@main-flows FR 7, FR 8, AC 29) and «Далі» on «Файли» opens «Перевірка» without a choice by hand.
+ */
+export async function uploadKnown(page: Page, name: string, file: Buffer): Promise<void> {
+  await page.goto("/#/import");
+  await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer: file });
+  // The step is passed a moment after the file is read: wait for its mark, or «Далі» would still open «Рахунки».
+  await expect(page.getByRole("button", { name: "Крок 2: Рахунки — заповнено" })).toBeVisible({
+    timeout: 25_000,
+  });
+  await leaveFiles(page);
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
   await questionsLoaded(page);
 }
@@ -109,8 +129,13 @@ async function choose(card: Locator): Promise<void> {
  */
 export async function answerQuestions(page: Page): Promise<void> {
   await questionsLoaded(page);
-  const skip = page.getByRole("radio", { name: "Пропустити ці рядки" });
-  if (await skip.count()) await choose(skip.first());
+  const skip = page.getByRole("button", { name: "Пропустити ці рядки" });
+  if (await skip.count()) {
+    // The action asks first: the rows are skipped once confirmed.
+    await skip.first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Пропустити" }).click();
+    await expect(skip).toHaveCount(0, { timeout: 25_000 });
+  }
   for (const name of ["Застосувати й оновити залишок до виписки", "Підтвердити"]) {
     const options = page.getByRole("radio", { name });
     for (let i = 0; i < (await options.count()); i++) await choose(options.nth(i));
@@ -130,5 +155,9 @@ export async function apply(page: Page): Promise<void> {
   // The heading is also the title of the «Завантажуємо результат…» view, which shows before the apply is even sent; a
   // caller that navigates away then (reload) aborts the apply (CI run 49005160777: «Нічого ще не записано»). The
   // counters are the finished view: wait for them, so the transactions exist.
-  await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({ timeout: 40_000 });
+  // The tile is a button that opens its table, and a plain region when nothing was written («… : 0»).
+  const written = { name: /^Транзакцій записано: / };
+  await expect(page.getByRole("button", written).or(page.getByRole("region", written))).toBeVisible({
+    timeout: 40_000,
+  });
 }

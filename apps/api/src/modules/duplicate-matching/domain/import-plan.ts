@@ -22,6 +22,9 @@ import { decideIncoming, MATCH_WINDOW_DAYS, type ExistingTransaction } from "./m
  *    match with a manual one not matched yet keeps the row merged into it as its link (`merge`, FR 5; #637 item 6); a
  *    transaction merged into another (`merged`) is a key match of its own row and nothing else. A row the key does not
  *    match is then tried with its legacy description (`legacyDescription`, #696) by the same rules.
+ * 2a. IMP-05@main-flows FR 12 (#2485) — a row whose amount was filled from a column the person chose (`filled`) and no
+ *    key matched is the duplicate of a transaction an earlier batch with such a choice wrote (`PlanInput.filledBefore`):
+ *    the same date and description, another amount or currency. One to one.
  * 3. FR 2 — rows with the same key in the file (the balance left out) are all kept; the second and later get «повтор у
  *    файлі» and their occurrence number (`occurrence`, from 1 in file order, the duplicates of step 2 counted).
  * 4. FR 6 — a posted row replaces a pending one of a previous import on the account: the same currency and sign,
@@ -93,6 +96,12 @@ export interface IncomingRow {
    * (`operationKey` of the application layer). Absent or null — the format has none: the row is judged by the key.
    */
   readonly operationKey?: string | null;
+  /**
+   * IMP-05@main-flows FR 9: the row's date, amount and description as the file gave them, when the person typed over one
+   * of them. The duplicate rules compare these, as the transaction keeps them beside the typed values; the rules about
+   * the person's own records (FR 5) take the row's values. Absent — the same.
+   */
+  readonly asRead?: { readonly date: string; readonly amount: Money; readonly description: string | null };
   /** The balance after the operation as printed; null — the file has none. */
   readonly balance: Money | null;
   readonly status: "posted" | "pending";
@@ -101,6 +110,22 @@ export interface IncomingRow {
    * statement's completed or «Невдала» row of the operation replaces or reverses it. Absent or null — none.
    */
   readonly bankStatus?: "processing" | null;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): the amount came from the column the person chose, and the person did not say
+   * «імпортувати все одно». Absent — an amount of the file or typed.
+   */
+  readonly filled?: true;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): a filled row the person said «імпортувати все одно» of — written though the same
+   * file was applied before. Absent — not so.
+   */
+  readonly consented?: true;
+}
+
+/** IMP-05@main-flows FR 12 (#2485): an applied batch with a column chosen for empty amounts, in this currency. */
+export interface FilledBatch {
+  readonly batchId: string;
+  readonly currency: string;
 }
 
 /** A transaction of the account (transactions' `ImportCandidate`). */
@@ -125,6 +150,8 @@ export interface KnownTransaction {
   readonly bankStatus?: "processing" | "failed" | null;
   readonly source: "manual" | "imported";
   readonly importBatchId: string | null;
+  /** The file and its row it was imported from; absent — a manual one or unknown. */
+  readonly importRow?: { readonly fileId: string; readonly row: number };
   readonly hidden: boolean;
   readonly transfer: boolean;
   readonly matched: boolean;
@@ -235,6 +262,11 @@ export interface PlanInput {
    * by value only.
    */
   readonly creditCard?: boolean;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): the space's other applied batches that filled empty amounts from a column, one
+   * entry for each currency chosen; read only for a file with a `filled` row. Absent — none.
+   */
+  readonly filledBefore?: readonly FilledBatch[];
 }
 
 /** FR 1: the description as compared — Unicode NFKC, lower case, inner whitespace as one space, trimmed. */
@@ -243,6 +275,8 @@ export function normalizeDescription(text: string | null): string {
 }
 
 const bankAmount = (t: KnownTransaction) => t.bankAmount ?? t.amount;
+/** The row as the bank gave it. */
+const bankSide = (r: IncomingRow) => r.asRead ?? r;
 const amountText = (m: Money) => `${m.currency} ${m.amount.toString()}`;
 /**
  * FR 1, FR 4 (#654): the balance after the operation as the key compares it — its value first, then only its size. A
@@ -269,15 +303,18 @@ export function duplicateKey(
 }
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+const LAST_DAY = "9999-12-31";
+/** Never past the last day the books take: a year of five digits is no date for the candidates' read. */
 const shiftDays = (date: string, days: number) =>
-  new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+  new Date(Math.min(dayNumber(date) + days, dayNumber(LAST_DAY)) * 86_400_000).toISOString().slice(0, 10);
 
 /** The dates the plan needs of the account: the rows' dates widened by the replacement window (it is the widest). */
 export function planWindow(
-  rows: readonly Pick<IncomingRow, "date">[],
+  rows: readonly Pick<IncomingRow, "date" | "asRead">[],
 ): { readonly from: string; readonly to: string } | null {
   if (rows.length === 0) return null;
-  const dates = rows.map((r) => r.date).sort();
+  // IMP-05@main-flows FR 9: a typed date never hides the transaction the file's own date is kept with.
+  const dates = rows.flatMap((r) => (r.asRead ? [r.date, r.asRead.date] : [r.date])).sort();
   return {
     from: shiftDays(dates[0]!, -REPLACE_WINDOW_DAYS),
     to: shiftDays(dates[dates.length - 1]!, REPLACE_WINDOW_DAYS),
@@ -289,7 +326,7 @@ const byDateThenId = (a: KnownTransaction, b: KnownTransaction) =>
 
 export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const ordered = [...input.rows].sort((a, b) => a.row - b.row);
-  const keyOf = (r: IncomingRow) => duplicateKey(input.accountId, r);
+  const keyOf = (r: IncomingRow) => duplicateKey(input.accountId, bankSide(r));
   // FR 2: the occurrence of each row among the file's rows with the same key (without the balance: two coffees of a
   // day are «повтор у файлі» even when the file prints a balance after each).
   const occurrence = new Map<number, number>();
@@ -336,7 +373,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
         !t.merged &&
         !t.transfer
       )
-        push(processing, duplicateKey(input.accountId, t), t);
+        push(processing, duplicateKey(input.accountId, { ...t, amount: bankAmount(t) }), t);
     for (const r of [...input.failed].sort((a, b) => a.row - b.row)) {
       const match = (processing.get(keyOf(r)) ?? []).find(
         (t) =>
@@ -363,14 +400,16 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !reversed.has(t.transactionId));
     // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate. The count k of n (FR 2) is the key's
     // rule: every row of a held identifier is its duplicate, a transaction no other row took first.
-    const same = held.filter((t) => r.amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)));
+    const same = held.filter(
+      (t) => bankSide(r).amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)),
+    );
     const match = same.find((t) => !used.has(t.transactionId)) ?? same[0];
     if (match) {
       used.add(match.transactionId);
       duplicateOf.set(r.row, match.transactionId);
       continue;
     }
-    const differs = held.find((t) => !r.amount.equals(bankAmount(t)) && !pendingLike(t));
+    const differs = held.find((t) => !bankSide(r).amount.equals(bankAmount(t)) && !pendingLike(t));
     if (differs) otherAmount.set(r.row, differs.transactionId);
   }
   // FR 1: by key, status and balance («*» — any balance), each in the order of (date, id), read from its head.
@@ -382,7 +421,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   // IMP-18@import FR 4: a row with an identifier is compared by the key only with transactions without one (`bare`).
   const bare = (k: string) => `bare:${k}`;
   for (const t of existing) {
-    const k = duplicateKey(input.accountId, t);
+    const k = duplicateKey(input.accountId, { ...t, amount: bankAmount(t) });
     for (const key of t.operationKey ? [k] : [k, bare(k)]) {
       push(byKey, listKey(key, classOf(t), ANY), t);
       push(byKey, listKey(key, classOf(t), t.balanceAfter ? balanceText(t.balanceAfter) : NONE), t);
@@ -406,9 +445,9 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const legacyKey = (r: IncomingRow) =>
     r.legacyDescription === undefined ||
     r.legacyDescription === null ||
-    normalizeDescription(r.legacyDescription) === normalizeDescription(r.description)
+    normalizeDescription(r.legacyDescription) === normalizeDescription(bankSide(r).description)
       ? null
-      : duplicateKey(input.accountId, { ...r, description: r.legacyDescription });
+      : duplicateKey(input.accountId, { ...bankSide(r), description: r.legacyDescription });
   const balancePasses = input.creditCard
     ? (["value", "size", "none"] as const)
     : (["value", "none"] as const);
@@ -438,6 +477,119 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       duplicateOf.set(r.row, match.transactionId);
     }
 
+  let work = 0;
+  const spend = (n: number) => {
+    work += n;
+    if (work > PLAN_WORK_MAX) throw new PlanTooLargeError();
+  };
+  // IMP-05@main-flows FR 12 (#2485): a filled row the key did not match may be recorded under another choice. After every
+  // key pass, so a key match keeps its transaction. Only a transaction of a batch that chose a column, in the currency it
+  // chose, so an ordinary recorded row of another currency is never taken for a filled one.
+  const chosen = new Set(
+    (input.filledBefore ?? []).map((b) => JSON.stringify([b.batchId.toLowerCase(), b.currency])),
+  );
+  const recorded = existing.filter(
+    (t) =>
+      t.source === "imported" &&
+      t.importBatchId !== null &&
+      chosen.has(JSON.stringify([t.importBatchId.toLowerCase(), bankAmount(t).currency])),
+  );
+  /**
+   * The rows held by one of `pool`, one to one: the bank's identifier first, then the date and description with the
+   * printed balance, with the same figure in the other currency, and alone, so that a new operation of the same day and
+   * text never takes the transaction of another row. One merged into another holds its own row, as in the key, after
+   * those shown.
+   */
+  const holdRefilled = (rows: readonly IncomingRow[], pool: readonly KnownTransaction[]) => {
+    const inOrder = [...pool.filter((t) => !t.merged), ...pool.filter((t) => t.merged)];
+    const day = (date: string, description: string | null, extra: string) =>
+      JSON.stringify([date, normalizeDescription(description), extra]);
+    const figure = (m: Money) => m.amount.toString();
+    type Pass = readonly [
+      (r: IncomingRow, text: string | null) => string | null,
+      (t: KnownTransaction) => string | null,
+    ];
+    const byText: readonly Pass[] = [
+      [
+        (r, text) => (r.balance ? day(bankSide(r).date, text, balanceText(r.balance)) : null),
+        (t) => (t.balanceAfter ? day(t.date, t.description, balanceText(t.balanceAfter)) : null),
+      ],
+      [
+        (r, text) => day(bankSide(r).date, text, figure(bankSide(r).amount)),
+        (t) => day(t.date, t.description, figure(bankAmount(t))),
+      ],
+      [(r, text) => day(bankSide(r).date, text, ""), (t) => day(t.date, t.description, "")],
+    ];
+    const free = (r: IncomingRow, t: KnownTransaction) =>
+      !used.has(t.transactionId) &&
+      // The same amount and currency is the key's question (a balance may tell two operations apart).
+      !bankSide(r).amount.equals(bankAmount(t)) &&
+      // As in the key: a «в обробці» one a completed row replaced is no match for a completed row.
+      !(pendingLike(t) && t.merged && !pendingLike(r));
+    const take = (r: IncomingRow, t: KnownTransaction) => {
+      used.add(t.transactionId);
+      duplicateOf.set(r.row, t.transactionId);
+      otherAmount.delete(r.row);
+    };
+    const matchBy = (
+      keyOfRow: (r: IncomingRow) => string | null,
+      keyOfKnown: (t: KnownTransaction) => string | null,
+    ) => {
+      const lists = new Map<string, KnownTransaction[]>();
+      for (const t of inOrder) {
+        const k = keyOfKnown(t);
+        if (k !== null) push(lists, k, t);
+      }
+      const heads = new Map<string, number>();
+      for (const r of rows) {
+        const k = duplicateOf.has(r.row) ? null : keyOfRow(r);
+        const list = k === null ? undefined : lists.get(k);
+        if (k === null || !list) continue;
+        let i = heads.get(k) ?? 0;
+        while (i < list.length && used.has(list[i]!.transactionId)) i++;
+        heads.set(k, i);
+        for (; i < list.length; i++) {
+          spend(1);
+          if (!free(r, list[i]!)) continue;
+          take(r, list[i]!);
+          break;
+        }
+      }
+    };
+    // The bank's identifier. Every candidate is counted: a file that repeats one identifier thousands of times is refused
+    // by the work bound.
+    const named = new Map<string, KnownTransaction[]>();
+    for (const t of inOrder) if (t.operationKey) push(named, t.operationKey, t);
+    for (const r of rows)
+      for (const t of (r.operationKey && named.get(r.operationKey)) || []) {
+        spend(1);
+        if (!free(r, t)) continue;
+        take(r, t);
+        break;
+      }
+    // IMP-18@import FR 4: two identifiers are two operations — a row with one is compared by the text only with the
+    // transactions without one (`bare`), so many rows of one text stay linear.
+    const texts = [
+      (r: IncomingRow) => bankSide(r).description,
+      (r: IncomingRow) => r.legacyDescription ?? undefined,
+    ];
+    for (const [rowKey, knownKey] of byText)
+      for (const textOf of texts)
+        for (const withId of [true, false])
+          matchBy(
+            (r) => {
+              const text = textOf(r);
+              return text === undefined || !!r.operationKey !== withId ? null : rowKey(r, text);
+            },
+            (t) => (withId && t.operationKey ? null : knownKey(t)),
+          );
+  };
+  if (recorded.length > 0)
+    holdRefilled(
+      ordered.filter((r) => r.filled && !duplicateOf.has(r.row)),
+      recorded.filter((t) => !pendingLike(t)),
+    );
+
   // FR 6: the pending ones of previous imports by day; FR 5: the shown ones by amount and day.
   const pendingByDay = new Map<number, KnownTransaction[]>();
   const shownByAmountDay = new Map<string, KnownTransaction[]>();
@@ -462,7 +614,6 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   );
   const sheetIds = new Set(sheetOnly.map((t) => t.transactionId));
   for (const t of sheetOnly) push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
-  let work = 0;
   const around = <K>(
     map: Map<K, KnownTransaction[]>,
     before: number,
@@ -473,8 +624,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     const found: KnownTransaction[] = [];
     for (let d = dayNumber(date) - before; d <= dayNumber(date) + after; d++) {
       const list = map.get(keyOfDay(d)) ?? [];
-      work += list.length;
-      if (work > PLAN_WORK_MAX) throw new PlanTooLargeError();
+      spend(list.length);
       for (const t of list) if (!used.has(t.transactionId)) found.push(t);
     }
     return found;
@@ -506,22 +656,23 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
 
     // FR 6: a posted row in place of a pending one of a previous import.
     if (r.status === "posted") {
-      const tolerance = replaceTolerance(r.amount.amount);
-      const pending = around(pendingByDay, REPLACE_WINDOW_DAYS, 0, (d) => d, r.date)
+      const bank = bankSide(r);
+      const tolerance = replaceTolerance(bank.amount.amount);
+      const pending = around(pendingByDay, REPLACE_WINDOW_DAYS, 0, (d) => d, bank.date)
         .filter(
           (t) =>
             // FR 6 compares the bank's two amounts: a correction by the person never unlinks the operation.
-            bankAmount(t).currency === r.amount.currency &&
+            bankAmount(t).currency === bank.amount.currency &&
             // Posted on the pending date or up to 10 days after it, never before.
-            dayNumber(t.date) <= dayNumber(r.date) &&
+            dayNumber(t.date) <= dayNumber(bank.date) &&
             // The same direction: a debit never replaces a credit, whatever the tolerance.
-            bankAmount(t).amount.isNegative() === r.amount.amount.isNegative() &&
-            bankAmount(t).amount.minus(r.amount.amount).abs().lte(tolerance),
+            bankAmount(t).amount.isNegative() === bank.amount.amount.isNegative() &&
+            bankAmount(t).amount.minus(bank.amount.amount).abs().lte(tolerance),
         )
         .map((t) => ({
           t,
-          gap: bankAmount(t).amount.minus(r.amount.amount).abs(),
-          days: Math.abs(dayNumber(t.date) - dayNumber(r.date)),
+          gap: bankAmount(t).amount.minus(bank.amount.amount).abs(),
+          days: Math.abs(dayNumber(t.date) - dayNumber(bank.date)),
         }))
         // IMP-18@import FR 4: the pending one with the row's identifier before any other.
         .sort(
@@ -539,7 +690,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
           !t.merged &&
           t.importBatchId !== input.batchId &&
           !used.has(t.transactionId) &&
-          bankAmount(t).equals(r.amount),
+          bankAmount(t).equals(bank.amount),
       );
       const best = named ?? pending[0]?.t;
       if (best) {
@@ -585,6 +736,29 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
         candidates: decision.candidates.map((c) => c.transactionId),
       });
     } else outcomes.push({ ...common, kind: common.occurrence > 1 ? "repeat" : "import" });
+  }
+  // IMP-05@main-flows FR 12 (#2485): a «в обробці» one holds a filled row as well, but only now: a completed row that
+  // replaces it (FR 6) goes first. Nothing is written for the row, so it merges with no manual transaction either.
+  const waiting = recorded.filter(pendingLike);
+  if (waiting.length > 0) {
+    const written = ordered.filter(
+      (r, i) => r.filled && !duplicateOf.has(r.row) && outcomes[i]!.kind !== "replace",
+    );
+    holdRefilled(written, waiting);
+    const held = new Set(written.filter((r) => duplicateOf.has(r.row)).map((r) => r.row));
+    for (const [i, o] of outcomes.entries())
+      if (held.has(o.row))
+        outcomes[i] = {
+          row: o.row,
+          occurrence: o.occurrence,
+          kind: "duplicate",
+          of: duplicateOf.get(o.row)!,
+        };
+    for (const [transactionId, rows] of mergeRows)
+      mergeRows.set(
+        transactionId,
+        rows.filter((e) => !held.has(outcomes[e.index]!.row)),
+      );
   }
   // FR 5: one merge per manual transaction — the closest date; a tie in it leaves every row «Можливий дубль».
   for (const [transactionId, rows] of mergeRows) {

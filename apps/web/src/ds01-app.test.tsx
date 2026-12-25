@@ -21,7 +21,6 @@ const walk = (dir: string): string[] =>
     const full = join(dir, n);
     return statSync(full).isDirectory() ? walk(full) : [full];
   });
-const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 const go = (hash: string) =>
   act(() => {
@@ -87,14 +86,15 @@ describe("DS-01@poc AC5, AC6: single-key shortcuts", () => {
 });
 
 describe("DS-01@poc FR 8: no stubs", () => {
-  it("DS-01@poc FR 8: every link of the navigation opens a real page; there is no «Скоро буде» anywhere in the catalogues", () => {
+  it("DS-01@accounts: every link of the navigation opens a page — a built one or «ще будується»; there is no «Скоро буде» anywhere in the catalogues", () => {
     window.location.hash = "#/planning/budget";
     render(<App />);
-    const hrefs = [...nav().querySelectorAll<HTMLAnchorElement>("a[href^='#/']")].map((a) =>
+    const hrefs = [...document.querySelectorAll<HTMLAnchorElement>("a.ws-nav-item")].map((a) =>
       a.getAttribute("href")!.slice(1),
     );
     expect(hrefs.length).toBeGreaterThan(3);
-    for (const href of hrefs) expect(["page", "child"], href).toContain(resolveRoute(href).kind);
+    for (const href of hrefs)
+      expect(["page", "child", "settings", "unbuilt"], href).toContain(resolveRoute(href).kind);
     expect(SECTIONS.length).toBeGreaterThan(0);
     expect(CHILDREN.length).toBeGreaterThan(0);
     for (const [locale, messages] of Object.entries(CATALOGUES)) {
@@ -114,7 +114,16 @@ describe("DS-01@poc FR 19: an action is named directly", () => {
     render(<App />);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     const items = within(screen.getByRole("menu", { name: "Додати" })).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent?.replace(/[A-Z]$/, ""))).toEqual(["Транзакція", "Рахунок", "Ціль"]);
+    expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
+      "Транзакція",
+      "Чек",
+      "Актив",
+      "Зобов’язання",
+      "Рахунок",
+      "Ціль",
+      "Документ",
+      "Документ у Сейф",
+    ]);
   });
 });
 
@@ -142,6 +151,8 @@ describe("DS-01@poc AC1, AC2: one main action per area, one raised card per scre
       ].join("\n"),
     )
       .filter((d) => /shadow-raised/.test(d.value))
+      // Design v2 raises every card on the page (DS-09@ds FR 5); this criterion is about v1.
+      .filter((d) => !d.selector.startsWith('[data-design="v2"]'))
       .map((d) => d.selector);
     // Two card selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»).
     expect(selectors.sort()).toEqual(

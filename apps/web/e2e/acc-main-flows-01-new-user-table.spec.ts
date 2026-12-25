@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
 import { answerQuestions, questionsLoaded } from "./acc-poc-support.ts";
 import { mainFlowsFiles, type MainFlowsFiles } from "./main-flows-files.ts";
-import { addFiles, createAccounts, toAccountsStep } from "./main-flows-support.ts";
+import { addFiles, chooseCurrencies, createAccounts, toAccountsStep } from "./main-flows-support.ts";
 
 /**
  * Acceptance scenario 1 of the release card `main-flows` (G20 part 3): «Новий користувач, таблиця з розбором (С1)» —
@@ -76,7 +76,7 @@ test.describe.serial("scenario 1: a new person, a table with the account column"
     await expect(apply).toBeEnabled({ timeout: 25_000 });
     await apply.click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({
+    await expect(page.getByRole("button", { name: /^Транзакцій записано: / })).toBeVisible({
       timeout: 40_000,
     });
     expect(await count()).toBe(truth.rowCount);
@@ -93,8 +93,9 @@ test.describe.serial("scenario 1: a new person, a table with the account column"
     test.setTimeout(60_000);
     const { page } = world;
     const truth = data.entry(FILE);
-    const written = page.getByRole("region", { name: /^Транзакцій записано: / });
-    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "")).toBe(
+    const written = page.getByRole("button", { name: /^Транзакцій записано: / });
+    // The tile name also carries the period after the number; only the number is compared here.
+    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "").replace(/,\d.*$/, "")).toBe(
       `Транзакційзаписано:${truth.rowCount}`,
     );
     await expect(page.getByRole("button", { name: /^Рахунків створено/ })).toContainText(
@@ -154,6 +155,7 @@ test("IMP-08@main-flows FR 3, AC30: a table without an account column is ready o
     const decisions = page.getByRole("combobox", { name: /Що зробити з рахунком/ });
     await expect(decisions).toHaveCount(1);
     await expect(decisions).toHaveValue("create");
+    await chooseCurrencies(page, 1);
     await expect(page.getByText("Буде створено рахунків: 1")).toBeVisible({ timeout: 25_000 });
     const before = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     await page.getByRole("button", { name: /^Далі: (категорії|перевірка)/ }).click();
@@ -169,7 +171,7 @@ test("IMP-08@main-flows FR 3, AC30: a table without an account column is ready o
       await expect(apply).toBeEnabled({ timeout: 25_000 });
       await apply.click();
     }
-    await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({
+    await expect(page.getByRole("button", { name: /^Транзакцій записано: / })).toBeVisible({
       timeout: 40_000,
     });
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(

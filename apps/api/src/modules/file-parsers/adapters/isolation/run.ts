@@ -27,16 +27,45 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
 
 /**
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
- * the engine's output raises it.
+ * the engine's output raises it. "6": a sign its direction word denies and a «знак картки» without grounds are
+ * marked (IMP-05 FR 5); amounts with a trailing third decimal («13.300») are asked about (#2318). "7": a header
+ * printed again inside the table is no value of a column (#2293). "8": a header with «:» over dated rows opens the
+ * table, also when a second table follows it (#2293). "9": the sum debited in the account's currency is the amount,
+ * not the purchase or a converted sum (#2336, #2341). "10": a column that is nearly always zero is not the amount
+ * beside the one column of sums, and a balance chain over zero amounts is not checked (#2327). "11": «₹» is the Indian
+ * rupee; an amount column that did not read gives its place to no other numbers; identifiers are no balance (#2290); a
+ * numeric currency code is read only in a currency column, «CAD$» names the dollar (#2303). "12": the codes printed in
+ * a row's own amount and fee cells are kept with the row (IMP-08@main-flows FR 7). "13": Indian digit grouping reads; a
+ * side of a debit and credit pair that did not read is no zero (#2287); «Debit Amount» beside «Credit Amount» is such a
+ * pair (#2283). "14": a row read from the operation's amount is marked so, and its amount is asked about by that cell
+ * (#2391). "15": the transfer mark of a history file is read past row 1000 and among many values (#2296). "16": a
+ * currency the amount column's name writes in any form is checked against the row's (#2410), a history row's sum and
+ * currency come from one side (#2408), «Debit»/«Credit» beside «Transaction Currency» keep the printed currency (#2435).
+ * "17": an unread side, «Amount Paid» or «Amount» takes no identifier, tax or available balance in its place, and a
+ * «Country Code» is no currency (#2427); a row with money on both sides is marked and takes the pair from no other row
+ * (#2432); the operation column's decimal mark is proven by its own pairs (#2446); «Money out»/«Money in» beside
+ * «Transaction Currency» keep the printed currency (#2459); a column of numbers is no sum beside one side, and a side
+ * beside an empty one is a pair (#2465). "18": a history file with a purchase beside the charge takes the charge, and a
+ * chosen purchase column keeps the currency in its name; empty charge cells, however many, do not turn such a row to the
+ * purchase (#2477). "19": an account of a file with several counts the rows read into an operation, as a one-account
+ * file does, not every row of its slice (IMP-08@main-flows FR 6). "20": empty charge cells do not turn a row to the
+ * purchase in a statement either, nor do words in the charged cells in either reading; a currency column named as the
+ * purchase's is not the charge's currency (#2491, #2494).
+ * "21": the balance chain and «opening + rows = closing» confirm no sign where the balance may be a debt or a running
+ * total (#2487). "22": a closing balance whose meaning the file does not show (a card's unconfirmed debt, a possible
+ * debt or running total) is marked so and offered to no account (#2492). "23": a currency only a column's name writes never
+ * lends an account another one (#2462). "24": a cheque's or another document's number is no sum beside one side (#2472);
+ * the card's decimal mark is not the operation column's where that one shows otherwise or nothing (#2471); «net» after
+ * an amount word inside one word may say net (#2375).
  */
-export const PARSE_ENGINE_VERSION = "2";
+export const PARSE_ENGINE_VERSION = "24";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
  * currency, the sign of a card's debt), kept with each parsed file beside the engine's version (IMP-01@PoC FR 9, AC6).
  * A change in what one of these readings gives for a file raises it.
  */
-export const PARSE_PROFILE_SET_VERSION = "1";
+export const PARSE_PROFILE_SET_VERSION = "3";
 
 export type StatementParseRefusal =
   | "FILE_TOO_LARGE"

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Створено: 2026-11-27 · Оновлено: 2026-12-19
 // Stop hook (.claude/settings.json): in the Willowsum lead's session it blocks the end of a turn whose last message to
-// the owner is mostly Latin letters, so the lead rewrites it in Ukrainian (owner rule: SKILL.md «Мовчання в чаті»;
+// the owner is mostly Latin letters, so the lead rewrites it in Ukrainian (owner rule: pr-pipeline SKILL.md §2;
 // decision log 2026-11-27-owner-language-hook.md). Only the lead's Claude Code session runs it, never the product.
 // Lead session = the transcript shows the `pr-pipeline` skill loaded (a Skill tool call or the /pr-pipeline command).
-// Project sessions that took over the coordination are covered too (pr-pipeline «Project roles»): a transcript entry on a
+// Project sessions that took over the coordination are covered too (project threads): a transcript entry on a
 // branch `claude/project-thread-*`, or a session title starting «Willowsum · координатор», «Willowsum · гілка» or
 // «Willowsum · CI і синхронізація» (the coordinator loads pr-pipeline anyway; threads and the CI thread are found by these),
 // or any call of a project chat tool (`mcp__hearthbot__*`): project threads start in the home folder, on no thread branch,

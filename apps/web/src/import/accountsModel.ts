@@ -1,5 +1,6 @@
 import type { AccountItem } from "./api.ts";
 import type { AccountRow, FileAccountDecision } from "./accountsApi.ts";
+import { readingOf } from "./accountCurrencyApi.ts";
 
 /**
  * IMP-08@main-flows FR 6–8 (G14 part 1): the pure rules of the step «Рахунки» — which row is shown, what is chosen by
@@ -20,6 +21,11 @@ export interface Choice {
    * account as wallets («+ додати ще валюту»); codes only, nothing is changed before «Застосувати».
    */
   readonly addCurrencies?: readonly string[];
+  /**
+   * IMP-08@main-flows FR 21: the screen's own default for a row with an offer, saved on leaving; the person did not
+   * answer it. Any choice of the person is a new object without it.
+   */
+  readonly byDefault?: true;
 }
 
 /** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
@@ -33,11 +39,41 @@ export const offeredBalance = (r: AccountRow): Choice["balances"] =>
   r.suggestedBalance ? balancesOf([r.suggestedBalance]) : undefined;
 
 /**
+ * FR 7, FR 8: the choice of a row read again with another currency — the old offer that the person left as it was gives
+ * way to the file's closing balance as it is read now, and so does a cleared one; a typed balance stays.
+ */
+export function reoffered(c: Choice, before: AccountRow, now: AccountRow): Choice {
+  const old = before.suggestedBalance;
+  const offer = now.suggestedBalance;
+  if (c.action !== "create" || (old?.currency === offer?.currency && old?.amount === offer?.amount)) return c;
+  const typed = Object.entries(c.balances ?? {}).filter(
+    ([currency, amount]) => !(old && currency === old.currency && amount === old.amount),
+  );
+  const balances = { ...(offer ? { [offer.currency]: offer.amount } : {}), ...Object.fromEntries(typed) };
+  return { action: "create", ...(Object.keys(balances).length > 0 ? { balances } : {}) };
+}
+
+/**
  * IMP-02@main-flows FR 1 (G14): the currencies the rows of an account print, as the server lists them; a row from an
  * older answer (no list) has its one currency. Currency codes only, never an amount.
  */
 export const rowCurrencies = (r: AccountRow): readonly string[] =>
   r.currencies && r.currencies.length > 0 ? r.currencies : r.currency ? [r.currency] : [];
+
+/**
+ * The currencies of a row and of the rows added to it («Додати до іншого…»): they stay the file's, also when the account
+ * reads as one-currency.
+ */
+export const joinedCurrencies = (
+  r: AccountRow,
+  rows: readonly AccountRow[],
+  choices: ReadonlyMap<string, Choice>,
+): readonly string[] => [
+  ...new Set([
+    ...rowCurrencies(r),
+    ...rows.filter((x) => choices.get(rowId(x))?.into === rowId(r)).flatMap(rowCurrencies),
+  ]),
+];
 
 /**
  * IMP-02@main-flows FR 3, AC3 (G14): the currencies of a file's rows that a single-currency open account lacks, in the
@@ -84,13 +120,41 @@ export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Ch
 /** The last four digits a name carries («··4417»), or null. */
 const last4 = (name: string | null): string | null => /(\d{4})\s*$/.exec(name ?? "")?.[1] ?? null;
 
+export type Proposal = NonNullable<AccountRow["proposed"]>;
+
+/** IMP-08@main-flows FR 7, AC60: the server's offer, only while its account is among the open ones of the space. */
+export function proposedOf(
+  r: AccountRow,
+  accounts: readonly AccountItem[],
+): { readonly proposal: Proposal; readonly account: AccountItem } | null {
+  const proposal = r.proposed ?? null;
+  const account = proposal && accounts.find((a) => a.id === proposal.accountId);
+  return proposal && account ? { proposal, account } : null;
+}
+
 /**
- * FR 7: the default — the row that matches one open account by the card's mask is «Це мій наявний»; every other is
- * «Створити рахунок». (Matching by bank, IBAN and the file's own mask is part 2: the answer has no such data yet.)
+ * IMP-08@main-flows FR 7: what a row says of the offer — «sure»: the chosen account and why; «suggest»: an unsure one
+ * that is not chosen; «check»: an unsure one that is. A sure offer the person turned away from says nothing.
+ */
+export function proposalLine(r: AccountRow, choice: Choice, accounts: readonly AccountItem[]) {
+  const offered = proposedOf(r, accounts);
+  if (!offered) return null;
+  const chosen = choice.action === "existing" && choice.accountId === offered.account.id;
+  if (offered.proposal.sure) return chosen ? { ...offered, state: "sure" as const } : null;
+  return { ...offered, state: chosen ? ("check" as const) : ("suggest" as const) };
+}
+
+/**
+ * FR 7: the default — a sure offer of the server is «Це мій наявний» (an unsure one is never chosen for the person: a
+ * wrong merge is worse than a spare account); else the account the table went to before, or the one the card's digits
+ * match; every other row is «Створити рахунок».
  */
 export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): Choice {
+  const offered = proposedOf(r, accounts);
+  if (offered?.proposal.sure) return { action: "existing", accountId: offered.account.id };
   // IMP-04@main-flows FR 3: a table imported before — its account goes where its rows went last time, while open.
-  const previous = r.previousAccountId ?? null;
+  // A server that sends `proposed` has weighed this already: null means two accounts are equally likely (AC59).
+  const previous = r.proposed === undefined ? (r.previousAccountId ?? null) : null;
   if (previous !== null && accounts.some((a) => a.id === previous))
     return { action: "existing", accountId: previous };
   const tail = last4(r.name);
@@ -105,30 +169,86 @@ export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): 
 }
 
 /**
+ * IMP-08@main-flows FR 21: a row which is one account of several files — joined by the server, or (after a reload) the
+ * files which the person put into one account of the space. «Створити рахунок» makes one account for it.
+ */
+export const oneAccount = (r: AccountRow): boolean =>
+  !!r.joined || (r.parts.length > 1 && r.parts.every((p) => p.key === null));
+
+/** The plural category of a count, as the message keys name them. */
+export const pluralForm = (locale: string, n: number): "one" | "few" | "many" | "other" => {
+  const form = new Intl.PluralRules(locale === "uk" ? "uk" : "en").select(n);
+  return form === "one" || form === "few" || form === "many" ? form : "other";
+};
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * A code, not a name: the file's name (without its extension) has no word of three letters or more on its own — every
+ * run of letters is shorter or mixed with digits; a UUID is a code too.
+ */
+export const codeName = (stem: string): boolean =>
+  !(stem.replace(UUID, " ").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).some(
+    (word) => !/\p{N}/u.test(word) && (word.match(/\p{L}/gu)?.length ?? 0) >= 3,
+  );
+
+/** A file's name without its extension. */
+export const stemOf = (fileName: string): string => fileName.replace(/\.[^.]+$/, "").trim();
+
+/**
  * IMP-08@main-flows FR 7, FR 8, AC30 (scenario 1 «Новий користувач, таблиця з розбором»): the file's only account
  * (key «own») of a file that names no card or IBAN still gets a name from the file — the bank the file names, else the
  * file's name without its extension — so its default is «Створити рахунок», never a question. A row with a name keeps it.
+ * A row of several files (FR 21) takes the suggested name, else the neutral one of `several`, never a file's name. A
+ * file's name that is only a code ({@link codeName}) gives the neutral name of `neutral` (with the row's currency).
  */
 export function namedFromFile(
   rows: readonly AccountRow[],
   fileNames: ReadonlyMap<string, string>,
   banks: ReadonlyMap<string, string>,
+  several: (files: number) => string = () => "",
+  neutral: (currency: string | null) => string = () => "",
 ): readonly AccountRow[] {
   return rows.map((r) => {
     const part = r.parts[0]!;
+    if (oneAccount(r)) return { ...r, name: r.name ?? r.suggestedName ?? (several(r.parts.length) || null) };
     if (r.name || part.key !== null) return r;
-    const stem = (fileNames.get(part.fileId) ?? "").replace(/\.[^.]+$/, "").trim();
-    const name = banks.get(part.fileId) ?? (stem === "" ? null : stem);
-    return name === null ? r : { ...r, name };
+    const stem = stemOf(fileNames.get(part.fileId) ?? "");
+    const fromFile = stem !== "" && codeName(stem) ? neutral(r.currency) : stem;
+    const name = banks.get(part.fileId) ?? fromFile;
+    return name === "" ? r : { ...r, name };
   });
 }
 
-/** A choice is complete when «Це мій наявний» has its account and «Додати до іншого…» its row. */
-export const complete = (c: Choice | undefined): boolean =>
-  c !== undefined &&
-  (c.action === "create" || c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
+/**
+ * FR 7: the operations print a currency but the file names none for the account: it is not guessed from them
+ * (owner, 2026-12-22), so «Створити рахунок» cannot be sent for such a row.
+ */
+export const currencyUnknown = (r: AccountRow): boolean => {
+  const reading = readingOf(r);
+  return reading ? !reading.multiCurrency && !reading.currency : !r.currency && rowCurrencies(r).length > 0;
+};
 
-/** The rows that can be a target of `source`: of the same file, not itself, itself made or existing. */
+/** FR 7: the one currency of an account the server read as such; null — several, none, or the server does not say. */
+const onlyCurrency = (r: AccountRow): string | null => {
+  const reading = readingOf(r);
+  return reading && !reading.multiCurrency ? reading.currency : null;
+};
+
+/** The balances of an account in one currency are of that currency only (FR 8). */
+const balancesFor = (r: AccountRow, balances: Choice["balances"]): [string, string][] => {
+  const one = onlyCurrency(r);
+  return Object.entries(balances ?? {}).filter(([currency]) => one === null || currency === one);
+};
+
+/** A choice is complete when «Створити рахунок» can be made, «Це мій наявний» has its account, «Додати до іншого…» its row. */
+export const complete = (c: Choice | undefined, r: AccountRow): boolean =>
+  c !== undefined &&
+  (c.action === "create"
+    ? !currencyUnknown(r)
+    : c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
+
+/** The rows that can be a target of `source`: in every file of it (the server joins within one file), not itself, itself made or existing. */
 export function targetsOf(
   source: AccountRow,
   rows: readonly AccountRow[],
@@ -147,12 +267,12 @@ export function hasTarget(
 }
 
 function isTargetOf(source: AccountRow, choices: ReadonlyMap<string, Choice>): (r: AccountRow) => boolean {
-  const file = source.parts[0]!.fileId;
   const sid = rowId(source);
   return (r) => {
-    if (rowId(r) === sid || !r.parts.some((p) => p.fileId === file)) return false;
+    if (rowId(r) === sid) return false;
+    if (!source.parts.every((q) => r.parts.some((p) => p.fileId === q.fileId))) return false;
     const a = choices.get(rowId(r))?.action;
-    return a === "create" || a === "existing";
+    return (a === "create" && !currencyUnknown(r)) || a === "existing";
   };
 }
 
@@ -205,36 +325,43 @@ export function shownRows(
             }
           : (period ?? t.period);
     }
+    const one = onlyCurrency(r);
+    const chosen: Choice = c ?? { action: "create" };
+    const kept = balancesFor(r, chosen.balances);
+    const { balances: typed, ...rest } = chosen;
+    const choice: Choice = typed && kept.length > 0 ? { ...rest, balances: Object.fromEntries(kept) } : rest;
     out.push({
       row: r,
       id,
-      choice: c ?? { action: "create" },
+      choice,
       also: taken.map((t) => t.name ?? ""),
       rowCount,
       period,
-      currencies: withFallback(
-        [
-          ...new Set([
-            ...rowCurrencies(r),
-            ...taken.flatMap((t) => rowCurrencies(t)),
-            ...Object.keys(c?.balances ?? {}),
-          ]),
-        ],
-        (c ?? { action: "create" }).action === "create" ? fallback : null,
-      ),
+      currencies: one
+        ? [one]
+        : withFallback(
+            [
+              ...new Set([
+                ...rowCurrencies(r),
+                ...taken.flatMap((t) => rowCurrencies(t)),
+                ...Object.keys(choice.balances ?? {}),
+              ]),
+            ],
+            choice.action === "create" ? fallback : null,
+          ),
     });
   }
   return out;
 }
 
-/** FR 8: the accounts that will be made — the rows shown with «Створити рахунок». */
-export const createdCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => s.choice.action === "create").length;
+const made = (s: Shown): boolean => s.choice.action === "create" && !currencyUnknown(s.row);
+
+/** FR 8: the accounts that will be made — the rows shown with «Створити рахунок» that can be made. */
+export const createdCount = (shown: readonly Shown[]): number => shown.filter(made).length;
 
 /** FR 8: the accounts that will be made with no balance for today in any currency (the balance is then incomplete). */
 export const lackingCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => s.choice.action === "create" && Object.keys(s.choice.balances ?? {}).length === 0)
-    .length;
+  shown.filter((s) => made(s) && Object.keys(s.choice.balances ?? {}).length === 0).length;
 
 /** FR 6 (AC30): the bank and the card the file names for its one account, as row data. */
 export interface Facts {
@@ -256,8 +383,11 @@ export function decisionsOf(
   fallback: string | null = null,
 ): readonly FileAccountDecision[] {
   const into = c.into ? rows.find((x) => rowId(x) === c.into) : undefined;
-  return r.parts.map((p) => {
+  return r.parts.map((p, i) => {
     const base = { kind: "file-account" as const, fileId: p.fileId, account: p.key ?? OWN, action: c.action };
+    // IMP-08@main-flows FR 21: a joined row is one new account — its first file makes it, the rest go into that file.
+    if (c.action === "create" && i > 0 && oneAccount(r))
+      return { ...base, action: "merge", intoFile: r.parts[0]!.fileId };
     if (c.action === "existing" && c.accountId)
       return {
         ...base,
@@ -269,7 +399,7 @@ export function decisionsOf(
       return { ...base, into: part.key ?? OWN };
     }
     if (c.action === "create") {
-      const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
+      const balances = balancesFor(r, c.balances).map(([currency, amount]) => ({ currency, amount }));
       // IMP-08@main-flows FR 7: a file that names no currency (sheets, columns) makes its account in the space's currency.
       const currency = r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
       return {
@@ -277,8 +407,55 @@ export function decisionsOf(
         ...(r.name ? { name: r.name } : {}),
         ...(currency ? { currency } : {}),
         ...(balances.length > 0 ? { balances } : {}),
+        ...(c.byDefault && p.key === null ? { byDefault: true as const } : {}),
       };
     }
     return base;
   });
+}
+
+/** What a file of a split row is made with. */
+export interface OwnFile {
+  readonly fileId: string;
+  readonly name: string;
+  readonly currency: string | null;
+}
+
+/** IMP-08@main-flows FR 21: «Розділити» — every file makes its own account, so no two are grouped again. */
+export const splitDecisions = (files: readonly OwnFile[]): readonly FileAccountDecision[] =>
+  files.map((f) => ({
+    kind: "file-account",
+    fileId: f.fileId,
+    account: OWN,
+    action: "create",
+    name: f.name,
+    ...(f.currency ? { currency: f.currency } : {}),
+  }));
+
+/**
+ * IMP-08@main-flows FR 21: «Об’єднати» — the offered rows as one row, `head` (a row whose currency is known) first; the
+ * account takes the chosen account of the head, else it is made with the balance the person typed on one of the rows.
+ */
+export function joinedOffer(
+  head: AccountRow,
+  members: readonly AccountRow[],
+  name: string,
+  choices: ReadonlyMap<string, Choice>,
+): { readonly row: AccountRow; readonly choice: Choice } {
+  const own = choices.get(rowId(head));
+  const typed = members
+    .map((r) => ({ given: choices.get(rowId(r))?.balances, offered: offeredBalance(r) }))
+    .find((x) => x.given && JSON.stringify(x.given) !== JSON.stringify(x.offered))?.given;
+  return {
+    row: {
+      ...head,
+      parts: [head, ...members.filter((r) => r !== head)].flatMap((r) => r.parts),
+      name,
+      joined: { status: "offered", reasons: head.offer?.reasons ?? [], gaps: [] },
+    },
+    choice:
+      own?.action === "existing" && own.accountId
+        ? own
+        : { action: "create", ...(typed ? { balances: typed } : {}) },
+  };
 }

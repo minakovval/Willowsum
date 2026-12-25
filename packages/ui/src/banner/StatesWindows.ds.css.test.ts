@@ -209,12 +209,13 @@ describe("CMP-20@ds Toast", () => {
 });
 
 describe("CMP-25@ds Tooltip", () => {
-  it("CMP-25@ds FR2: a dark panel without frame or shadow, 8 / 10 px, 13 px at 1.4, `radius-md`, at most 320 px", () => {
+  it("CMP-25@ds FR2, AC5, DS-09@ds AC2: a dark panel without frame, with shadow-popover, 8 / 10 px, 13 px at 1.4, `radius-md`, at most 320 px", () => {
     const box = of2(".ws-tooltip");
     expect(box.background).toBe("var(--ws-ink)");
     expect(box.color).toBe("var(--ws-surface-200)");
     expect(box.border).toBe("0");
-    expect(box["box-shadow"]).toBe("none");
+    expect(box["box-shadow"]).toBeUndefined();
+    expect(rule(".ws-tooltip")["box-shadow"]).toBe("var(--ws-shadow-popover)");
     expect(inV2(box.padding!)).toBe(`${s("space-2")} calc(${s("space-2")} + ${s("space-1")} / 2)`);
     expect(box["line-height"]).toBe("1.4");
     expect(px(rule(".ws-tooltip")["border-radius"]!)).toBe(8);

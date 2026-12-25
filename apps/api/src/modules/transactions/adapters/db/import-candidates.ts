@@ -27,6 +27,8 @@ export interface ImportCandidate {
   readonly source: "manual" | "imported";
   /** The import batch that created it; null — a manual one. */
   readonly importBatchId: string | null;
+  /** The file and its row it was imported from (`import_file_id`, `import_row`); absent — a manual one. */
+  readonly importRow?: { readonly fileId: string; readonly row: number };
   readonly hidden: boolean;
   /** A side of a transfer between own accounts. */
   readonly transfer: boolean;
@@ -68,6 +70,8 @@ interface Row {
   status: "posted" | "pending";
   source: "manual" | "imported";
   import_batch_id: string | null;
+  import_file_id: string | null;
+  import_row: number | null;
   hidden: boolean;
   transfer: boolean;
   matched: boolean;
@@ -84,8 +88,10 @@ interface Row {
 
 /** The statement of one page (exported for the test of its plan on the index). */
 export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.bank_amount::text AS bank_amount, t.bank_currency, t.currency, COALESCE(t.bank_date, t.occurred_on)::text AS occurred_on,
-          COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
-          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields, t.created_at, t.operation_key,
+          -- IMP-05@main-flows FR 9: a text typed by hand over a file's empty one is no bank text.
+          CASE WHEN t.source = 'imported' AND 'description' = ANY(t.manual_fields) THEN t.bank_description
+               ELSE COALESCE(t.bank_description, t.description) END AS description, t.balance_after::text AS balance_after,
+          t.status, t.source, t.import_batch_id, t.import_file_id, t.import_row, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields, t.created_at, t.operation_key,
           (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL
              OR EXISTS (SELECT 1 FROM transactions twin
                          WHERE twin.household_id = t.household_id AND twin.merged_into = t.id
@@ -129,6 +135,9 @@ export async function importCandidates(
     status: r.status,
     source: r.source,
     importBatchId: r.import_batch_id,
+    ...(r.import_file_id === null || r.import_row === null
+      ? {}
+      : { importRow: { fileId: r.import_file_id, row: r.import_row } }),
     hidden: r.hidden,
     transfer: r.transfer,
     matched: r.matched,

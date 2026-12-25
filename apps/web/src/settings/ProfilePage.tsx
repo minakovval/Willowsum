@@ -28,7 +28,7 @@ export function ProfilePage() {
   useDocumentTitle(title);
   const { load, reload, replace } = useProfile();
   return (
-    <AppLayout sectionId={null} pageId={null}>
+    <AppLayout sectionId="more" pageId="settings">
       <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
         <ol>
           <li>

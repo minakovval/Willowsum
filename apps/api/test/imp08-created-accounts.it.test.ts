@@ -95,6 +95,7 @@ const text = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\
 /** 1 000,00 → 1 440,00 EUR, its figures agree: nothing to review with its account. */
 
 /** The client address of the uploads: the per-address upload limit (NFR-14 FR 5) counts a describe apart when it sets one. */
+let uploadFrom = "127.0.0.1";
 
 async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
   const created = await createBatchBeside(db.owner, space, () =>
@@ -117,6 +118,7 @@ async function batchWith(space: Space, parts: readonly { name: string; bytes: Bu
   ]);
   const res = await app.inject({
     method: "POST",
+    remoteAddress: uploadFrom,
     url: `/v1/import/batches/${batchId}/files`,
     headers: {
       origin: WEB,
@@ -930,5 +932,282 @@ describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахун
     ]);
     expect(res.statusCode, res.body).toBe(200);
     expect((await readiness()).refusals.map((r) => r.code)).not.toContain("confirm-account");
+  });
+});
+
+// prettier-ignore
+const CARDS = text([
+  "Дата;Опис;Source;Сума в валюті картки;Operation amount;Валюта операції",
+  "01.03.2026;Market A;Card One;-100.00;-100.00;UAH",
+  "02.03.2026;Market B;Card One;-50.00;-50.00;UAH",
+  "03.03.2026;Cafe C;Card One;-30.00;-30.00;UAH",
+  "04.03.2026;Shop D;Card One;-430.00;-10.00;EUR",
+  "05.03.2026;Kiosk F;Card One;—;-8.00;UAH",
+  "01.03.2026;Bakery G;Card Two;-4.00;-4.00;EUR",
+  "02.03.2026;Bakery H;Card Two;-5.00;-5.00;EUR",
+  "03.03.2026;Bakery I;Card Two;-6.00;-6.00;EUR",
+  "04.03.2026;Metro J;Card Two;-10.00;-450.00;UAH",
+]);
+
+async function walletsAndRows(householdId: string) {
+  const wallets = await db.owner.query<{ name: string; currency: string }>(
+    `SELECT a.name, s.currency FROM accounts.accounts a JOIN accounts.subaccounts s ON s.account_id = a.id
+      WHERE a.household_id = $1 ORDER BY a.name, s.currency`,
+    [householdId],
+  );
+  const rows = await db.owner.query<{ name: string; currency: string; amount: string }>(
+    `SELECT a.name, t.currency, trim_scale(t.amount)::text AS amount FROM transactions.transactions t
+       JOIN accounts.accounts a ON a.id = t.account_id WHERE t.household_id = $1 ORDER BY a.name, t.import_row`,
+    [householdId],
+  );
+  return {
+    wallets: wallets.rows.map((w) => [w.name, w.currency]),
+    rows: rows.rows.map((r) => [r.name, r.currency, r.amount]),
+  };
+}
+
+describe("IMP-02@main-flows FR 1 (owner, 2026-12-22): the account's currency is not the operations'", () => {
+  beforeAll(() => {
+    uploadFrom = "10.0.0.22";
+  });
+
+  it("IMP-02@main-flows FR 1: two cards with purchases abroad — one wallet per card, every row in the card's currency", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "kartky.csv", bytes: CARDS }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
+    const done = await apply(space, batch.batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await walletsAndRows(space.householdId)).toEqual({
+      wallets: [
+        ["Card One", "UAH"],
+        ["Card Two", "EUR"],
+      ],
+      rows: [
+        ...["-100", "-50", "-30", "-430", "-8"].map((a) => ["Card One", "UAH", a]),
+        ...["-4", "-5", "-6", "-10"].map((a) => ["Card Two", "EUR", a]),
+      ],
+    });
+  });
+
+  it.each(["EUR", "UAH"])(
+    "IMP-02@main-flows FR 1: an operation amount with an empty currency cell is never written in the account's currency (%s)",
+    async (currency) => {
+      for (const [lines, issue] of [
+        [
+          [
+            "Дата;Опис;Сума;Валюта",
+            "01.03.2026;a;-1.00;EUR",
+            "02.03.2026;b;-2.00;USD",
+            "03.03.2026;c;-3.00;",
+          ],
+          "currency",
+        ],
+        [
+          [
+            "Дата;Опис;Сума в валюті картки;Operation amount;Валюта операції",
+            "01.03.2026;a;-1.00;-1.00;UAH",
+            "02.03.2026;b;-2.00;-2.00;UAH",
+            "03.03.2026;c;-3.00;-3.00;UAH",
+            "04.03.2026;d;—;-4.00;",
+          ],
+          "no-amount",
+        ],
+      ] as const) {
+        const space = await newSpace();
+        const batch = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+        const file = batch.fileIds[0]!;
+        const decided = await decide(space, batch.batchId, [
+          create(file, "own", { name: "Картка", currency }),
+          flag(file),
+        ]);
+        expect(decided.statusCode, decided.body).toBe(200);
+        const res = await apply(space, batch.batchId);
+        expect(res.statusCode, res.body).toBe(422);
+        expect(res.json().errors).toMatchObject([{ issue }]);
+        expect((await walletsAndRows(space.householdId)).rows).toEqual([]);
+      }
+    },
+  );
+
+  it("IMP-02@main-flows FR 1: a card amount with an empty currency cell is written in the account's currency", async () => {
+    const space = await newSpace();
+    const lines = [
+      "Дата;Опис;Сума в валюті картки;Operation amount;Валюта операції",
+      "01.03.2026;a;-7.00;-7.00;",
+      "02.03.2026;b;-9.00;-9.00;UAH",
+    ];
+    const batch = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [
+      create(file, "own", { name: "Картка", currency: "UAH" }),
+      flag(file),
+    ]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await walletsAndRows(space.householdId)).rows).toEqual([
+      ["Картка", "UAH", "-7"],
+      ["Картка", "UAH", "-9"],
+    ]);
+  });
+});
+
+describe("IMP-02@main-flows FR 1: rows without a card amount on an account of unknown currency", () => {
+  beforeAll(() => {
+    uploadFrom = "10.0.0.23";
+  });
+
+  it("IMP-02@main-flows FR 1: the person names EUR — the EUR operations are written, another currency is shown for a decision, never written or converted", async () => {
+    const space = await newSpace();
+    const lines = [
+      "Дата;Опис;Сума в валюті картки;Operation amount;Валюта операції",
+      "01.03.2026;a;—;-11.00;EUR",
+      "02.03.2026;b;—;-12.00;EUR",
+      "03.03.2026;c;—;-13.00;USD",
+      // One card amount: without it the column holds no number and is not read as the card's.
+      "04.03.2026;d;-5.00;-7.00;USD",
+    ];
+    const batch = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    const file = batch.fileIds[0]!;
+    const decided = await decide(space, batch.batchId, [
+      create(file, "own", { name: "Картка", currency: "EUR" }),
+      flag(file),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const refused = await apply(space, batch.batchId);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json().errors).toEqual([
+      { in: "path", path: `files[${file}].rows[4]`, issue: "currency" },
+    ]);
+    expect((await walletsAndRows(space.householdId)).rows).toEqual([]);
+
+    await decide(space, batch.batchId, [{ kind: "row", fileId: file, row: 4, action: "exclude" }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await walletsAndRows(space.householdId)).toEqual({
+      wallets: [["Картка", "EUR"]],
+      rows: [
+        ["Картка", "EUR", "-11"],
+        ["Картка", "EUR", "-12"],
+        ["Картка", "EUR", "-5"],
+      ],
+    });
+  });
+});
+
+describe("IMP-08@main-flows FR 12: «Перевірка» lists the rows without a currency exactly as the apply refuses them", () => {
+  const TWO = "Дата;Рахунок;Опис;Сума";
+  const CARD = `${TWO} в валюті картки;Сума операції;Валюта операції`;
+  it.each([
+    {
+      name: "an empty cell of a column that names two currencies",
+      lines: [
+        `${TWO};Валюта`,
+        "13.03.2026;Моно;Кава;-45.00;EUR",
+        "14.03.2026;Готівка;Ринок;-120.50;USD",
+        "16.03.2026;Моно;Аптека;-80.00;",
+        "17.03.2026;Готівка;Хліб;-30.00;USD",
+      ],
+      refused: [4],
+    },
+    {
+      name: "the file names another currency for the card",
+      lines: [
+        CARD,
+        "13.03.2026;Моно;Кава;-45.00;-45.00;USD",
+        "14.03.2026;Готівка;Ринок;-120.50;-120.50;EUR",
+        "16.03.2026;Моно;Аптека;-80.00;-90.00;PLN",
+        "17.03.2026;Готівка;Хліб;-30.00;-33.00;PLN",
+      ],
+      refused: [2, 4],
+    },
+    {
+      name: "no currency column: the created accounts' currency",
+      lines: [
+        TWO,
+        "13.03.2026;Моно;Кава;-45.00",
+        "14.03.2026;Готівка;Ринок;-120.50",
+        "16.03.2026;Моно;Аптека;-80.00",
+        "17.03.2026;Готівка;Хліб;-30.00",
+      ],
+      refused: [],
+    },
+  ])("IMP-08@main-flows FR 12: $name", async ({ lines, refused }) => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    const file = fileIds[0]!;
+    const decisions = [
+      create(file, "a0", { name: "Моно", currency: "EUR" }),
+      create(file, "a1", { name: "Готівка", currency: "EUR" }),
+    ];
+    expect((await decide(space, batchId, decisions)).statusCode).toBe(200);
+    const errors = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${batchId}/files/${file}/review/rows?filter=error`,
+    );
+    expect((errors.json().items as { row: number }[]).map((x) => x.row)).toEqual(refused);
+    if (refused.length > 0) {
+      const no = await apply(space, batchId);
+      expect(no.statusCode, no.body).toBe(422);
+      expect((no.json().errors as { path: string }[]).map((x) => x.path).sort()).toEqual(
+        refused.map((row) => `files[${file}].rows[${row}]`),
+      );
+      const skip = refused.map((row) => ({ kind: "row", fileId: file, row, action: "exclude" }));
+      expect((await decide(space, batchId, skip)).statusCode).toBe(200);
+    }
+    const yes = await apply(space, batchId);
+    expect(yes.statusCode, yes.body).toBe(200);
+    expect(await written(space.householdId)).toHaveLength(4 - refused.length);
+  });
+});
+
+describe("IMP-08@main-flows FR 12, FR 13: «Перевірка» does not ask about the rows of a skipped account", () => {
+  const HEAD = "Дата;Рахунок;Опис;Сума";
+  it.each([
+    {
+      name: "a row whose amount does not read",
+      lines: [
+        HEAD,
+        "13.03.2026;Моно;Кава;-45.00",
+        "14.03.2026;Готівка;Ринок;-120.50",
+        "16.03.2026;Моно;Аптека;-80.00",
+        "17.03.2026;Готівка;Хліб;сорок",
+        "18.03.2026;Моно;Сир;-10.00",
+      ],
+    },
+    {
+      name: "an empty cell of a column that names two currencies",
+      lines: [
+        `${HEAD};Валюта`,
+        "13.03.2026;Моно;Кава;-45.00;EUR",
+        "14.03.2026;Готівка;Ринок;-120.50;USD",
+        "16.03.2026;Моно;Аптека;-80.00;EUR",
+        "17.03.2026;Готівка;Хліб;-30.00;",
+        "18.03.2026;Моно;Сир;-10.00;EUR",
+      ],
+    },
+  ])("IMP-08@main-flows FR 12, FR 13: $name", async ({ lines }) => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    const file = fileIds[0]!;
+    const errors = async () => {
+      const r = await call(
+        space,
+        "GET",
+        `/v1/import/batches/${batchId}/files/${file}/review/rows?filter=error`,
+      );
+      return (r.json().items as { row: number }[]).map((x) => x.row);
+    };
+    const mono = create(file, "a0", { name: "Моно", currency: "EUR" });
+    const cash = create(file, "a1", { name: "Готівка", currency: "EUR" });
+    expect((await decide(space, batchId, [mono, cash])).statusCode).toBe(200);
+    expect(await errors()).toEqual([5]);
+    const skip = { kind: "file-account", fileId: file, account: "a1", action: "skip" };
+    expect((await decide(space, batchId, [skip])).statusCode).toBe(200);
+    expect(await errors()).toEqual([]);
+    const applied = await apply(space, batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    expect(await written(space.householdId)).toHaveLength(3);
   });
 });

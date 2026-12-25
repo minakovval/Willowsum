@@ -20,7 +20,7 @@ const lines = (body) => prose(body).split('\n');
 /** Does the body hold a well-formed «Рішення власника (YYYY-MM-DD): …» line? */
 export const hasOwnerDecisionLine = (body) => lines(body).some((l) => OWNER_LINE.test(l));
 
-/** Does the body hold a well-formed owner-decision line that mentions the exception `label` (the lead put it, AGENTS.md step 5)? */
+/** Does the body hold a well-formed owner-decision line that mentions the exception `label` (the lead put it, AGENTS.md step 1)? */
 export const hasExceptionDecisionLine = (body, label) => lines(body).some((l) => OWNER_LINE.test(l) && l.includes(label));
 export const hasSizeExceptionDecisionLine = (body) => hasExceptionDecisionLine(body, 'size-exception');
 export const hasGateExceptionDecisionLine = (body) => hasExceptionDecisionLine(body, 'gate-exception');

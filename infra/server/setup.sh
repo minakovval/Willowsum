@@ -21,6 +21,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+[ -f "$here/registry-login.sh" ] || die "missing $here/registry-login.sh: copy the whole infra/server folder"
 for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
 done
@@ -147,12 +148,18 @@ install -d -m 0755 /opt/willowsum /opt/willowsum/proxy /opt/willowsum/proxy/plac
 for f in compose.yaml Caddyfile placeholder/index.html; do
   cmp -s "$here/$f" "$target/$f" 2>/dev/null || install -m 0644 "$here/$f" "$target/$f"
 done
-# The route to the API (C5d): /opt/willowsum/deploy writes upstream/active.caddy at each release; until the first one it
-# answers 503. An existing route is never overwritten here, so a re-run keeps the live slot.
-install -d -m 0755 "$target/upstream"
-if [ ! -f "$target/upstream/active.caddy" ]; then
-  printf '# Written by /opt/willowsum/deploy at each release (C5d); no release yet.\nrespond "Not deployed" 503\n' >"$target/upstream/active.caddy"
-  chmod 0644 "$target/upstream/active.caddy"
+# The route (C5d, C5): /opt/willowsum/deploy writes upstream/active.caddy at each release, the live API slot and the web
+# app served; until the first one the API answers 503 and the placeholder is shown. A route of this form is never
+# overwritten here, so a re-run keeps the live release; the older one (the API slot alone) is rewritten, keeping its slot.
+# site/ holds the web app the script copies out of the images (mounted read-only into the proxy).
+install -d -m 0755 "$target/upstream" "$target/site"
+route="$target/upstream/active.caddy"
+if ! grep -q '^handle @app {$' "$route" 2>/dev/null; then
+  slot="$(sed -n 's/^reverse_proxy api-\([ab]\):8080 {$/\1/p' "$route" 2>/dev/null | head -n1 || true)"
+  api='respond "Not deployed" 503'
+  [ -z "$slot" ] || api="$(printf 'reverse_proxy api-%s:8080 {\n\t\tlb_try_duration 10s\n\t}' "$slot")"
+  printf '# Written by setup.sh; /opt/willowsum/deploy rewrites it at each release.\nhandle @app {\n\t%s\n}\nhandle {\n\timport placeholder\n}\n' "$api" >"$route"
+  chmod 0644 "$route"
 fi
 # The application network, shared by the proxy and the application projects (neither removes it).
 docker network inspect willowsum-app >/dev/null 2>&1 || docker network create willowsum-app >/dev/null
@@ -249,6 +256,8 @@ log "delivery script and application project"
 command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
 install -d -m 0700 /opt/willowsum/app
 cmp -s "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml 2>/dev/null || install -m 0644 "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml
+# The registry login the delivery script sources (#2191), before the script itself.
+cmp -s "$here/registry-login.sh" /opt/willowsum/registry-login.sh 2>/dev/null || install -o root -g root -m 0644 "$here/registry-login.sh" /opt/willowsum/registry-login.sh
 for f in deploy watch imds-guard; do
   cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
 done

@@ -302,7 +302,7 @@ describe("IMP-01@poc FR 5, FR 10: «Розібрати» parses each file in the
       state: "parsed",
       refusal: null,
       accountId: space.eur,
-      engineVersion: "2",
+      engineVersion: PARSE_ENGINE_VERSION,
       rowCount: 2,
       checks: { currency: "EUR", flags: [] },
       history: { status: "unknown" },
@@ -480,7 +480,10 @@ describe("IMP-01@poc FR 5, FR 10: «Розібрати» parses each file in the
       { name: "berezen.csv", bytes: CLEAN },
       { name: "empty.csv", bytes: text(["Дата;Сума;Опис"]) },
     ]);
-    await parse(space, batch.batchId, { files: [{ fileId: batch.fileIds[0], accountId: space.eur }] });
+    // IMP-01@main-flows FR 11: a parse that names files reads only those, so both are named.
+    await parse(space, batch.batchId, {
+      files: [{ fileId: batch.fileIds[0], accountId: space.eur }, { fileId: batch.fileIds[1] }],
+    });
     await work(space.householdId);
     expect((await view(space, batch.batchId)).json().batch.state).toBe("needs-review");
     // The refused file has no checks: the readiness reads the parsed one only.

@@ -1,14 +1,16 @@
 import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
 import { ANALYSIS_LIMITS, type Role, type StatementAnalysis } from "./analysis.ts";
-import type { StatementEvents } from "./events.ts";
+import type { StatementEvent, StatementEvents } from "./events.ts";
 import {
   dateCell,
   isAmbiguousInteger,
   numberCell,
   readDate,
   readNumber,
+  takesThreeDecimals,
   type DateOrder,
   type DecimalSeparator,
+  type NumberCell,
 } from "./values.ts";
 
 /**
@@ -17,6 +19,7 @@ import {
  *   (the number decision is not flagged as assumed), no balance chain through the row, no currency rule — gets both
  *   readings (1,234 and 1 234). A reading with more decimals than the currency has is rejected (`readingFits`): when
  *   only one reading fits, the currency has settled it.
+ * - #2318: decimals count by value, so «13.300» EUR may be 13,30: see `zeroTails`.
  * - An order of day and month that nothing settles (the date decision is flagged «порядок дати припущено») is one
  *   question for the file, with both readings of an example.
  * Remembering the answer and «застосувати до файлу» come with the batch's decisions (IMP-05 FR 10, import-sessions).
@@ -59,6 +62,208 @@ const clip = (cell: string): string => {
   return t.length > ANALYSIS_LIMITS.exampleChars ? `${t.slice(0, ANALYSIS_LIMITS.exampleChars - 1)}…` : t;
 };
 
+/** «13.300»: one mark and three digits after it — never «950» or «1.234.000». */
+const THREE_AFTER_MARK = /^[^.,]*[.,]\d{3}$/;
+
+type Sources = ReadonlyMap<number, { readonly index: number; readonly column: number }> | null;
+
+const columnOf = (analysis: StatementAnalysis, role: Role): number =>
+  analysis.columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
+
+/**
+ * The cells an event's amount is read from: the operation's amount where the row took it (#2391), else the amount, debit
+ * and credit columns; in the wide format (IMP-15 FR 7) the one cell it was read from.
+ */
+function amountCells(
+  rows: readonly (readonly string[])[],
+  analysis: StatementAnalysis,
+  event: StatementEvent,
+  sources: Sources,
+): string[] {
+  const { row } = event;
+  const source = sources?.get(row);
+  if (sources && !source) return [];
+  const cells = rows[source ? source.index : row - 1] ?? [];
+  const roles = event.amountFromOperation
+    ? (["original-amount"] as const)
+    : (["amount", "debit", "credit"] as const);
+  const columns = source ? [source.column + 1] : roles.map((r) => columnOf(analysis, r)).filter((c) => c > 0);
+  return columns.map((c) => cells[c - 1] ?? "");
+}
+
+const numbersAssumed = (analysis: StatementAnalysis): boolean =>
+  analysis.numbers?.flags.some((f) => f === "ambiguous-integer" || f === "decimal-assumed") ?? false;
+
+/** `value` in the currency's decimals where only zeros are cut off (never rounded), else null. */
+function withoutZeroTail(value: string, units: number): string | null {
+  const dot = value.indexOf(".");
+  if (dot < 0) return value;
+  const end = dot + 1 + units;
+  return /^0*$/.test(value.slice(end)) ? value.slice(0, units === 0 ? dot : end) : null;
+}
+
+/** Decimals of a known currency that prints fractions, but fewer than three; else null (#2318 changes nothing). */
+function shortUnits(currency: string | null): number | null {
+  if (currency === null || !isCurrencyCode(currency)) return null;
+  const units = currencyInfo(currency).minorUnits;
+  return units > 0 && units < 3 ? units : null;
+}
+
+/** A zero is the same number under every mark, so its form proves nothing. */
+const isZeroCell = (n: NumberCell): boolean => !/[1-9]/.test(n.body);
+
+const markOf = (n: NumberCell): DecimalSeparator => (n.body.includes(".") ? "." : ",");
+
+/**
+ * #2318: some banks print three decimals where the last is always zero — «13.300» is 13,30 EUR. Both readings of such a
+ * cell, the fraction in the currency's decimals; null where it is no such cell. Only in a file whose decimal mark is
+ * assumed. A zero, a cell that is no number and another currency's amount prove nothing. What proves the mark for a
+ * currency:
+ * - an amount that can only be a thousand («156.965»), where the engine reads it so (it reads «13,300» as a fraction:
+ *   that is asked);
+ * - an amount that prints no three digits after a mark («950»);
+ * - a row the balance chain confirms whose own balance is not zero and printed otherwise («986700»): the chain then
+ *   holds under this reading and not under the other. Balances of the same form («986.700») and a zero hold under both.
+ *
+ * #2391: what a row read from the operation's amount proves holds for such rows only — another column never takes the
+ * question off a row of the amount column.
+ */
+function zeroTails(
+  rows: readonly (readonly string[])[],
+  analysis: StatementAnalysis,
+  statement: StatementEvents,
+  sources: Sources,
+  chainRows: ReadonlySet<number>,
+): (n: NumberCell, currency: string | null, fromOperation?: boolean) => AmountReading[] | null {
+  if (!numbersAssumed(analysis)) return () => null;
+  const chosen = analysis.numbers?.chosen.value.decimalSeparator;
+  // The wide format (`sources`) has no balance per event.
+  const balance = sources ? 0 : columnOf(analysis, "balance");
+  const settles = (row: number): boolean => {
+    const n = balance > 0 ? numberCell(rows[row - 1]?.[balance - 1] ?? "") : null;
+    return chainRows.has(row) && n !== null && !isZeroCell(n) && !THREE_AFTER_MARK.test(n.body);
+  };
+  const proven = new Set<string>();
+  const provenByOperation = new Set<string>();
+  for (const e of statement.events) {
+    const marks = e.amountFromOperation ? provenByOperation : proven;
+    const units = shortUnits(e.currency);
+    for (const cell of amountCells(rows, analysis, e, sources)) {
+      const n = numberCell(cell);
+      if (!n || isZeroCell(n)) continue;
+      if (!THREE_AFTER_MARK.test(n.body)) {
+        marks.add(`${e.currency} .`).add(`${e.currency} ,`);
+        continue;
+      }
+      if (units === null || !isAmbiguousInteger(n)) continue;
+      const fraction = readNumber(n, markOf(n))?.value;
+      const thousand =
+        fraction !== undefined && withoutZeroTail(fraction, units) === null && chosen !== markOf(n);
+      if (thousand || settles(e.row)) marks.add(`${e.currency} ${markOf(n)}`);
+    }
+  }
+  return (n, currency, fromOperation = false) => {
+    const units = shortUnits(currency);
+    if (units === null || !isAmbiguousInteger(n) || isZeroCell(n)) return null;
+    const mark = `${currency} ${markOf(n)}`;
+    // #2446: the card's column proves a row read from the operation's amount only where both are written alike.
+    const byCard = !fromOperation || statement.operationAsCard === true;
+    if ((byCard && proven.has(mark)) || (fromOperation && provenByOperation.has(mark))) return null;
+    const readings = (["," as const, "." as const] as const).map((decimal) => {
+      const value = readNumber(n, decimal)?.value;
+      if (value === undefined) return null;
+      return { decimal, value: decimal === markOf(n) ? withoutZeroTail(value, units) : value };
+    });
+    return readings.every((r): r is AmountReading => r !== null && r.value !== null) ? readings : null;
+  };
+}
+
+/**
+ * #2318, as #2278: a fee that may be 0,50 or 500 is not taken — no question covers a fee. Where the file proves the mark
+ * (see `zeroTails`), the fee is taken as read. In a file with rows of a three-decimal currency the fee stays as read
+ * (#2278), but the row is flagged and so never written with it.
+ */
+export function withoutZeroTailFees(
+  rows: readonly (readonly string[])[],
+  analysis: StatementAnalysis,
+  statement: StatementEvents,
+  chainRows: ReadonlySet<number>,
+): StatementEvents {
+  const fee = columnOf(analysis, "fee");
+  if (fee === 0) return statement;
+  const threeDecimals = statement.events.some((e) => e.currency !== null && takesThreeDecimals(e.currency));
+  const readings = zeroTails(rows, analysis, statement, null, chainRows);
+  return {
+    ...statement,
+    events: statement.events.map((e) => {
+      const n = numberCell(rows[e.row - 1]?.[fee - 1] ?? "");
+      if (!n || !readings(n, e.currency)) return e;
+      return {
+        ...e,
+        fee: threeDecimals ? e.fee : null,
+        flags: [...new Set([...e.flags, "fee-unreadable" as const])].sort(),
+      };
+    }),
+  };
+}
+
+/** #2471: both readings of an operation's cell whose mark is in doubt, the fraction in the currency's decimals. */
+function doubtReadings(
+  cell: string,
+  currency: string | null,
+  doubt: readonly DecimalSeparator[],
+): AmountReading[] | null {
+  const n = numberCell(cell);
+  if (!n || isZeroCell(n) || !isAmbiguousInteger(n) || !doubt.includes(markOf(n))) return null;
+  // Proofs that disagree also leave a yen's «-8.000» two readings: -8000 and -8.
+  const whole = currency !== null && isCurrencyCode(currency) && currencyInfo(currency).minorUnits === 0;
+  const units = whole && doubt.length === 2 ? 0 : shortUnits(currency);
+  const readings = (["," as const, "." as const] as const).flatMap((decimal) => {
+    const read = readNumber(n, decimal)?.value;
+    const value =
+      read !== undefined && units !== null && decimal === markOf(n) ? withoutZeroTail(read, units) : read;
+    return value != null && readingFits(value, currency) ? [{ decimal, value }] : [];
+  });
+  return readings.length === 2 ? readings : null;
+}
+
+/**
+ * #2471: a doubtful cell the currency's decimals leave one reading of («-8.123» EUR) has no two readings to ask about.
+ * Its amount is kept as printed, with the fraction the currency cannot hold, so the apply refuses the row (`too-precise`)
+ * and never writes the thousands in silence. Not a row the balances confirm (`confirmed`). A currency without fractions
+ * tells so itself, unless the column's proofs disagree (both marks in doubt).
+ */
+export function withoutDoubtfulThousands(
+  rows: readonly (readonly string[])[],
+  analysis: StatementAnalysis,
+  statement: StatementEvents,
+  confirmed: ReadonlySet<number>,
+): StatementEvents {
+  const doubt = statement.operationDoubt;
+  if (doubt === undefined || numbersAssumed(analysis)) return statement;
+  return {
+    ...statement,
+    events: statement.events.map((e) => {
+      const [main, ...others] = e.legs;
+      if (!e.amountFromOperation || !main || confirmed.has(e.row) || !isCurrencyCode(e.currency ?? ""))
+        return e;
+      const cell = amountCells(rows, analysis, e, null)[0] ?? "";
+      const n = numberCell(cell);
+      if (!n || isZeroCell(n) || !isAmbiguousInteger(n) || !doubt.includes(markOf(n))) return e;
+      if (doubtReadings(cell, e.currency, doubt)) return e;
+      const units = currencyInfo(e.currency!).minorUnits;
+      const fraction = readNumber(n, markOf(n))?.value;
+      if (fraction === undefined || (units === 0 && doubt.length < 2)) return e;
+      const size = fraction.replace(/^[-+]/, "");
+      return {
+        ...e,
+        legs: [{ ...main, amount: main.amount.startsWith("-") ? `-${size}` : size }, ...others],
+        flags: [...new Set([...e.flags, "precision-exceeds-currency" as const])].sort(),
+      };
+    }),
+  };
+}
+
 export function clarifications(
   rows: readonly (readonly string[])[],
   analysis: StatementAnalysis,
@@ -67,25 +272,38 @@ export function clarifications(
   /** IMP-15 FR 7: the wide format's events — their number is not their file row; each was read from one cell. */
   sources: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null = null,
 ): Clarification[] {
-  const column = (role: Role): number =>
-    analysis.columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
+  const column = (role: Role): number => columnOf(analysis, role);
   const out: Clarification[] = [];
-  const assumed =
-    analysis.numbers?.flags.some((f) => f === "ambiguous-integer" || f === "decimal-assumed") ?? false;
-  if (assumed) {
-    const amountColumns = (["amount", "debit", "credit"] as const).map(column).filter((c) => c > 0);
+  const assumed = numbersAssumed(analysis);
+  // #2471: in a proven file only the operation's cells whose format is in doubt are asked.
+  if (assumed || statement.operationDoubt !== undefined) {
+    const zeroTail = zeroTails(rows, analysis, statement, sources, chainRows);
     for (const e of statement.events) {
-      if (chainRows.has(e.row)) continue;
-      const source = sources?.get(e.row);
-      if (sources && !source) continue;
-      const row = rows[source ? source.index : e.row - 1] ?? [];
-      for (const c of source ? [source.column + 1] : amountColumns) {
-        const cell = row[c - 1] ?? "";
+      if (!assumed) {
+        if (e.amountFromOperation && !chainRows.has(e.row))
+          for (const cell of amountCells(rows, analysis, e, sources)) {
+            const readings = doubtReadings(cell, e.currency, statement.operationDoubt!);
+            if (readings) out.push({ kind: "amount", row: e.row, cell: clip(cell), readings });
+          }
+        continue;
+      }
+      // #2446: the operation column's own pairs prove its mark.
+      if (
+        e.amountFromOperation &&
+        statement.operationMark !== undefined &&
+        statement.operationDoubt === undefined
+      )
+        continue;
+      for (const cell of amountCells(rows, analysis, e, sources)) {
         const n = numberCell(cell);
         if (!n || !isAmbiguousInteger(n)) continue;
-        const readings = (["," as const, "." as const] as const)
-          .map((decimal) => ({ decimal, value: readNumber(n, decimal)?.value ?? null }))
-          .filter((r): r is AmountReading => r.value !== null && readingFits(r.value, e.currency));
+        const tailed = zeroTail(n, e.currency, e.amountFromOperation);
+        if (chainRows.has(e.row) && tailed === null) continue;
+        const readings =
+          tailed ??
+          (["," as const, "." as const] as const)
+            .map((decimal) => ({ decimal, value: readNumber(n, decimal)?.value ?? null }))
+            .filter((r): r is AmountReading => r.value !== null && readingFits(r.value, e.currency));
         if (readings.length === 2) out.push({ kind: "amount", row: e.row, cell: clip(cell), readings });
       }
     }

@@ -40,11 +40,11 @@ test('NFR-17 / Q-065 «а»: data and the copies in use stay in Madrid; the seco
   const uses = allBlocks().filter((b) => ['resource', 'data'].includes(b.kind) && /^\s*provider\s*=/m.test(b.body));
   assert.deepEqual(uses.map((b) => b.labels.join('.')).sort(), ['oci_objectstorage_bucket.copies_second_region', 'oci_objectstorage_object_lifecycle_policy.copies_second_region']);
   for (const b of uses) assert.match(b.body, /^\s*provider\s*=\s*oci\.backup$/m, b.labels[1]);
-  assert.deepEqual(resources('oci_objectstorage_bucket').map((b) => b.labels[1]).sort(), ['backups', 'copies_second_region', 'files', 'secrets_backup']);
+  assert.deepEqual(resources('oci_objectstorage_bucket').map((b) => b.labels[1]).sort(), ['backups', 'copies_second_region', 'erasure_log', 'files', 'secrets_backup']);
   // Nothing is planned in the second region while the switch is off.
-  assert.match(fs.readFileSync(path.join(START_DIR, 'storage.tf'), 'utf8'), /second_region_copies\s*=\s*var\.backup_region_enabled \? toset\(\["backups", "secrets-backup"\]\) : toset\(\[\]\)/);
+  assert.match(fs.readFileSync(path.join(START_DIR, 'storage.tf'), 'utf8'), /second_region_copies\s*=\s*var\.backup_region_enabled \? toset\(\["backups", "secrets-backup", "erasure-log"\]\) : toset\(\[\]\)/);
   for (const [type] of uses.map((b) => b.labels)) {
-    assert.match(resources(type).find((r) => r.labels[1] === 'copies_second_region').body, /for_each\s*=\s*(var\.owner_iam_applied \? )?local\.second_region_copies/, type);
+    assert.match(resources(type).find((r) => r.labels[1] === 'copies_second_region').body, /for_each\s*=\s*(local\.second_region_copies|var\.owner_iam_applied \? setsubtract\(local\.second_region_copies, \[\"erasure-log\"\]\))/, type);
   }
 });
 
@@ -91,12 +91,12 @@ test('C2b: the CI root holds no IAM (dynamic group, policy), budget or quota, an
   for (const f of ['access.tf', 'limits.tf']) assert.equal(fs.existsSync(path.join(START_DIR, f)), false, `${f} moved to infra/start-owner`);
 });
 
-test('C2b: the files bucket and its lifecycle rules wait for the owner root (owner_iam_applied), the rest does not', () => {
+test('C2b: the files bucket, the erasure log bucket and the lifecycle rules wait for the owner root (owner_iam_applied), the rest does not', () => {
   const variables = fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8');
   assert.match(/variable "owner_iam_applied"\s*\{([^]*?)\n\}/.exec(variables)?.[1] ?? '', /default\s*=\s*false/);
   assert.equal(envVars.production.owner_iam_applied, undefined, 'tfvars parser reads numbers and strings only; checked as text below');
   assert.match(fs.readFileSync(path.join(START_DIR, 'env/production.tfvars'), 'utf8'), /^owner_iam_applied\s*=\s*true\s*$/m, 'true: the owner applied the owner root on 2026-12-10');
-  const gated = [['oci_objectstorage_bucket', 'files', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/], ['oci_objectstorage_object_lifecycle_policy', 'files', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/], ['oci_objectstorage_object_lifecycle_policy', 'backups', /for_each\s*=\s*var\.owner_iam_applied \?/]];
+  const gated = [['oci_objectstorage_bucket', 'files', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/], ['oci_objectstorage_object_lifecycle_policy', 'files', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/], ['oci_objectstorage_object_lifecycle_policy', 'backups', /for_each\s*=\s*var\.owner_iam_applied \?/], ['oci_objectstorage_bucket', 'erasure_log', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/]];
   for (const [type, name, re] of gated) assert.match(resources(type).find((r) => r.labels[1] === name).body, re, `${type}.${name}`);
   for (const name of ['backups', 'secrets_backup']) assert.doesNotMatch(resources('oci_objectstorage_bucket').find((r) => r.labels[1] === name).body, /owner_iam_applied/, `${name} does not wait`);
   for (const f of tfFiles()) assert.doesNotMatch(code(f.text), /oci_identity_policy/, `${f.name}: no reference to a policy that lives in the other root`);
@@ -116,15 +116,14 @@ test('Q-064 «в» / owner decision «в» on SSH: IaC adds no SSH rule, no SSH 
   }
 });
 
-test('CICD-07@cloud FR 2 / ARC-06@PoC FR 5: copies are kept 34 days and then expire, so each is gone within the 35-day term; old file versions expire after 35 days', () => {
+test('CICD-07@cloud FR 2 / ARC-06@PoC FR 5: copies are kept 34 days and then expire, so each is gone within the 35-day term; previous file versions expire after 34 days too', () => {
   assert.match(fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8'), /backup_retention_days == 35/);
   assert.match(fs.readFileSync(path.join(START_DIR, 'storage.tf'), 'utf8'), /copy_keep_days\s*=\s*var\.backup_retention_days - 1\n/);
   const policies = resources('oci_objectstorage_object_lifecycle_policy');
   assert.deepEqual(policies.map((p) => p.labels[1]).sort(), ['backups', 'copies_second_region', 'files']);
   for (const p of policies) {
-    const days = p.labels[1] === 'files' ? /time_amount\s*=\s*var\.backup_retention_days\n/ : /time_amount\s*=\s*local\.copy_keep_days\n/;
     for (const rule of p.body.split(/\n\s*rules\s*\{/).slice(1)) {
-      assert.match(rule, days, `${p.labels[1]}: retention`);
+      assert.match(rule, /time_amount\s*=\s*local\.copy_keep_days\n/, `${p.labels[1]}: retention`);
       assert.match(rule, /time_unit\s*=\s*"DAYS"/);
     }
   }
@@ -132,6 +131,18 @@ test('CICD-07@cloud FR 2 / ARC-06@PoC FR 5: copies are kept 34 days and then exp
   assert.match(backups.body, /target\s*=\s*"objects"/);
   const files = policies.find((p) => p.labels[1] === 'files');
   assert.match(files.body, /target\s*=\s*"previous-object-versions"/);
+});
+
+test('ARC-06@PoC FR 5 / CICD-07@cloud FR 2: every lifecycle policy has exactly one rule, it is on and deletes; in the files bucket it never touches current objects', () => {
+  const targets = { files: 'previous-object-versions', backups: 'objects', copies_second_region: 'objects' };
+  for (const p of resources('oci_objectstorage_object_lifecycle_policy')) {
+    const name = p.labels[1];
+    const body = code(p.body);
+    assert.equal(body.match(/^\s*(dynamic\s+"rules"|rules)\s*\{/gm)?.length, 1, `${name}: exactly one rule`);
+    assert.match(body, /^\s*action\s*=\s*"DELETE"$/m, `${name}: action`);
+    assert.match(body, /^\s*is_enabled\s*=\s*true$/m, `${name}: the rule is on`);
+    assert.equal(/^\s*target\s*=\s*"([^"]+)"$/m.exec(body)?.[1], targets[name], `${name}: target`);
+  }
 });
 
 test('ARC-06@PoC FR 5 / CICD-07@cloud FR 2: copy buckets keep no hidden versions, so a copy is gone within 35 days', () => {
@@ -142,7 +153,7 @@ test('ARC-06@PoC FR 5 / CICD-07@cloud FR 2: copy buckets keep no hidden versions
 
 test('NFR-16@cloud FR 1 / CICD-07@cloud FR 2: a retention rule keeps every copy for 34 days, so nobody can delete it earlier', () => {
   const copies = resources('oci_objectstorage_bucket').filter((x) => x.labels[1] !== 'files');
-  assert.equal(copies.length, 3);
+  assert.equal(copies.length, 4);
   for (const b of copies) {
     assert.match(
       b.body,
@@ -155,7 +166,7 @@ test('NFR-16@cloud FR 1 / CICD-07@cloud FR 2: a retention rule keeps every copy 
 
 test('ARC-06 FR4: every bucket is private; the files bucket is encrypted with the storage key', () => {
   const buckets = resources('oci_objectstorage_bucket');
-  assert.equal(buckets.length, 4);
+  assert.equal(buckets.length, 5);
   for (const b of buckets) {
     assert.match(b.body, /access_type\s*=\s*"NoPublicAccess"/, b.labels[1]);
   }
@@ -182,6 +193,7 @@ test('CICD-07 FR2 / ARC-06 FR1: the vault, keys, buckets and the compartment can
     ['oci_objectstorage_bucket', 'files'],
     ['oci_objectstorage_bucket', 'backups'],
     ['oci_objectstorage_bucket', 'secrets_backup'],
+    ['oci_objectstorage_bucket', 'erasure_log'],
     ['oci_objectstorage_bucket', 'copies_second_region'],
     ['oci_identity_compartment', 'env'],
   ];

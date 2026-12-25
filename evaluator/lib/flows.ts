@@ -76,7 +76,7 @@ export async function registerAndSignIn(page: Page, baseURL: string, who: Person
   await confirmEmail(page, baseURL, who);
   await fillSignIn(page, who.email, who.password);
   await expect(page.getByRole("heading", { name: "Транзакції", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: "Бюджет", exact: true }).click();
+  await openPlanningPage(page, "Бюджет");
   await expect(page.getByRole("heading", { name: "Бюджет", level: 1 })).toBeVisible();
 }
 
@@ -160,14 +160,29 @@ export async function expectBackOnAccountsList(page: Page): Promise<void> {
 }
 
 /**
- * A page of the «Планування» group of the main navigation (UX-09@PoC: the sections «Гроші» and «Планування»). The group
- * name is a heading of the group, the pages are links directly under it.
+ * A page of «Планування», reached through whichever main menu the app shows. The menu is told apart by what the user
+ * sees in «Основна навігація», once it is there: with the top menu (CMP-69@accounts, UX-09@accounts FR 2, 4) it holds
+ * the section «Планування» as a link and the section's pages are a second navigation named «Планування»; with the side
+ * menu (CMP-69@poc, UX-09@PoC) it holds the pages themselves under the group name. Each branch demands its own links:
+ * a link missing from the menu that is shown fails the step, the other menu is never tried instead.
+ *
+ * The side menu branch is temporary: it goes away once the top menu (#2362) is in main.
  */
 export async function openPlanningPage(
   page: Page,
   name: "Бюджет" | "Цілі" | "Регулярні платежі" | "Борги",
 ): Promise<void> {
   const nav = page.getByRole("navigation", { name: "Основна навігація" });
+  const section = nav.getByRole("link", { name: "Планування", exact: true });
+  // Waits for the shell: one of the two is in the menu as soon as it is drawn.
+  await expect(section.or(nav.getByRole("link", { name: "Бюджет", exact: true }))).toBeVisible();
+  if (await section.count()) {
+    await section.click();
+    const pages = page.getByRole("navigation", { name: "Планування", exact: true });
+    await pages.getByRole("link", { name, exact: true }).click();
+    return;
+  }
+  // Temporary (side menu): remove after #2362 is in main.
   await expect(nav.getByText("Планування", { exact: true })).toBeVisible();
   await nav.getByRole("link", { name, exact: true }).click();
 }

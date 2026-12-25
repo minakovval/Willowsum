@@ -8,7 +8,7 @@
  * the file prints it (cut), except a name that is an IBAN or a card number: that is kept as «…» and 4 characters, like
  * every other number of an account in the checks.
  */
-import type { StatementEvent } from "./events.ts";
+import { isReadRow, type StatementEvent } from "./events.ts";
 import { findHeaderRow } from "./format.ts";
 import {
   accountLabel,
@@ -43,8 +43,10 @@ export interface FileAccount {
   readonly name: string;
   readonly source: AccountSource;
   readonly currency: string | null;
+  /** The currency is an assumption told by the equal card and operation amounts; absent — it is not. */
+  readonly currencyDerived?: true;
   readonly period: { readonly from: string; readonly to: string } | null;
-  /** Rows of the table that belong to the account (for the wide format: rows with a value). */
+  /** Rows of the account; in a parse's checks — the ones read into an operation (`withReadRows`). */
   readonly rowCount: number;
 }
 
@@ -89,19 +91,34 @@ export interface WideSource {
 const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wideSources: null };
 
 /**
+ * IMP-08@main-flows FR 6: an account's row count is that of its rows read into an operation, as a one-account file's
+ * card counts them — not of every row of its slice.
+ */
+export function withReadRows(
+  summary: FileAccounts,
+  events: readonly Pick<StatementEvent, "account" | "date" | "legs">[],
+): FileAccounts {
+  const read = new Map<string, number>();
+  for (const e of events)
+    if (e.account !== undefined && isReadRow(e)) read.set(e.account, (read.get(e.account) ?? 0) + 1);
+  return { ...summary, accounts: summary.accounts.map((a) => ({ ...a, rowCount: read.get(a.key) ?? 0 })) };
+}
+
+/**
  * IMP-08@main-flows FR 7, IMP-15@main-flows FR 2: an account of an account column or of blocks whose rows all settle in
  * one currency (a currency column) is in that currency — the «Рахунки» step makes it so, not in the space's currency
  * with its rows in another wallet. Rows of two currencies or of none leave the account's own (null: not known).
  */
 export function withRowCurrencies(
   summary: FileAccounts,
-  events: readonly Pick<StatementEvent, "account" | "currency">[],
+  events: readonly Pick<StatementEvent, "account" | "currency" | "currencyOfOperation">[],
+  derived: readonly string[] = [],
 ): FileAccounts {
   const seen = new Map<string, Set<string | null>>();
   for (const e of events)
     if (e.account !== undefined) {
       const set = seen.get(e.account) ?? new Set();
-      set.add(e.currency);
+      set.add(e.currencyOfOperation ? null : e.currency);
       seen.set(e.account, set);
     }
   const one = (key: string): string | null => {
@@ -111,9 +128,15 @@ export function withRowCurrencies(
   };
   return {
     ...summary,
-    accounts: summary.accounts.map((a) =>
-      a.currency !== null || a.source === "wide" ? a : { ...a, currency: one(a.key) },
-    ),
+    accounts: summary.accounts.map((a) => {
+      if (a.currency !== null || a.source === "wide") return a;
+      const currency = one(a.key);
+      return {
+        ...a,
+        currency,
+        ...(currency && derived.includes(a.key) ? { currencyDerived: true as const } : {}),
+      };
+    }),
   };
 }
 

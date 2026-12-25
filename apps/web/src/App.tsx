@@ -23,8 +23,10 @@ import { ImportPage } from "./importTemplates/TemplatesPage.tsx";
 import { ChildPage, SectionPage } from "./pages/SectionPage.tsx";
 import { NewRecurringPaymentPage } from "./recurring/NewRecurringPaymentPage.tsx";
 import { RecurringPage } from "./recurring/RecurringPage.tsx";
+import { ProfileProvider } from "./settings/ProfileProvider.tsx";
 import { ProfilePage } from "./settings/ProfilePage.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
+import { UnbuiltPage } from "./pages/UnbuiltPage.tsx";
 import { SpaceSettingsPage } from "./space/SpaceSettingsPage.tsx";
 import { TransactionDetailPage } from "./transactions/TransactionDetailPage.tsx";
 import { TransactionHistoryPage } from "./transactions/TransactionHistoryPage.tsx";
@@ -87,13 +89,15 @@ function Router() {
         <GalleryTokensPage />
       </HideAmountsProvider>
     );
+  const inApp = route.kind !== "auth" && route.kind !== "notFound";
   return (
     <HideAmountsProvider initialHidden={false}>
       {/* ACC-04@PoC: the app's own pages keep the session; sign-in, sign-up and «Не знайдено» do not. */}
-      {route.kind !== "auth" && route.kind !== "notFound" && <SessionKeeper />}
-      {appPage(route)}
+      {inApp && <SessionKeeper />}
+      {/* One profile for the app's pages; the sign-in screen unmounts it (ACC-04@PoC AC3). */}
+      {inApp ? <ProfileProvider>{appPage(route)}</ProfileProvider> : appPage(route)}
       {/* BUD-21@main-flows FR 11: the notice of an acceptance, on the page it returned to. */}
-      {route.kind !== "auth" && route.kind !== "notFound" && <AcceptedToast />}
+      {inApp && <AcceptedToast />}
     </HideAmountsProvider>
   );
 }
@@ -157,6 +161,9 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
         return <TransactionsPage tab={route.child.id} />;
       return <ChildPage section={route.section} child={route.child} />;
     }
+    case "unbuilt":
+      // The key gives each item its own page: focus and title follow a move between two of them.
+      return <UnbuiltPage key={route.unbuilt.id} page={route.unbuilt} />;
     case "settings":
       return <SettingsPage />;
     case "profile":

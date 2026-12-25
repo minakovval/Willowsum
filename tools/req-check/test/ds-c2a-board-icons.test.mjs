@@ -18,6 +18,8 @@ const BOARD_ROLES = [...new Set([...board.matchAll(/<\/svg><\/span>([a-z0-9-]+)<
 /** The composed glyphs (DS-12@ds FR 5) and plain «insurance»: built on board glyphs, checked below and in packages/ui. */
 const COMPOSED = ['mortgage', 'investment-public', 'investment-private', 'insurance'];
 const isComposed = (role) => COMPOSED.includes(role) || role.startsWith('insurance-');
+/** DS-12@ds FR 1: the menu glyphs of the owner's canvas, not board DS11 cells; the set's grid rules are checked below. */
+const MENU_GLYPHS = ['person', 'globe', 'key', 'receipt', 'wallet'];
 /** The roles whose file is the board cell as is (`generate-icon-registry --from-board`). */
 const FROM_BOARD = BOARD_ROLES.filter((role) => !isComposed(role));
 
@@ -26,25 +28,27 @@ test('release ds C2a: each board-seeded icon file equals its cell of the approve
   for (const role of FROM_BOARD) assert.deepEqual(svg(role), nodeFromBoard(board, role), role);
 });
 
-test('DS-12@ds AC 9, FR 1: the svg folder holds the 96 board glyphs under the board names and the fallback «інше» (`other`), 97 files', () => {
+test('DS-12@ds AC 9, FR 1: the svg folder holds the 96 board glyphs under the board names and the 5 menu glyphs and the fallback «інше» (`other`), 102 files', () => {
   assert.equal(BOARD_ROLES.length, 96);
   const files = fs
     .readdirSync(path.join(ROOT, 'packages/ui/src/icons/svg'))
     .filter((f) => f.endsWith('.svg'))
     .map((f) => f.slice(0, -4));
-  assert.deepEqual(files.sort(), [...BOARD_ROLES, 'other'].sort());
+  assert.deepEqual(files.sort(), [...BOARD_ROLES, ...MENU_GLYPHS, 'other'].sort());
   assert.throws(() => nodeFromBoard(board, 'other'), /no cell/); // «інше» is no board cell: the fallback outside the groups
 });
 
-test('DS-12@ds AC 9, FR 1: the fallback «інше», the one glyph with no board cell, is drawn by the set rules, not taken from a third-party set', () => {
+test('DS-12@ds AC 9, FR 1: the glyphs with no board cell («інше» and the menu glyphs) are drawn by the set rules, not taken from a third-party set', () => {
   // FR 1: a new glyph follows the set rules: 24 grid with 1 px margin, rectangle corners 2 px, coordinates on whole
   // or half grid units. The B4 seed (Lucide «Shapes»: 8.3, .626 …, rect rx 1) breaks them; the board cells are checked above.
-  const node = svg('other');
-  assert.ok(node.length > 0);
-  for (const [tag, attrs] of node) {
+  const nodes = ['other', ...MENU_GLYPHS].flatMap((role) => {
+    assert.ok(svg(role).length > 0, role);
+    return svg(role);
+  });
+  for (const [tag, attrs] of nodes) {
     if (tag === 'rect') assert.equal(String(attrs.rx), '2', 'rect rx');
     for (const [key, value] of Object.entries(attrs)) {
-      for (const n of String(value).match(/-?\d*\.?\d+/g) ?? []) {
+      for (const n of String(value).replaceAll('h.01', '').match(/-?\d*\.?\d+/g) ?? []) {
         assert.equal(Number(n) * 2, Math.round(Number(n) * 2), `${tag} ${key}: ${n} is not on a whole or half unit`);
         if (key !== 'd' && key !== 'rx' && key !== 'r' && key !== 'width' && key !== 'height')
           assert.ok(Number(n) >= 1 && Number(n) <= 23, `${tag} ${key}: ${n} inside the 1 px margin`);

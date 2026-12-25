@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { useI18n, type MessageKey } from "@willowsum/i18n";
+import { useI18n, type MessageKey, formatMoney } from "@willowsum/i18n";
 import {
   PageTabs,
   Amount,
+  ChangedValue,
   breakpoints,
   CHART_FILL_STEPS,
   COLOR_TOKEN_NAMES,
@@ -69,7 +70,7 @@ import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
-import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./DataV2Demo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo, RingProgressDemo } from "./DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./FieldV2Demo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
@@ -341,7 +342,7 @@ function TypeRow({ name, style, tokens }: { name: string; style: TypeStyle; toke
           size: style.size,
           lineHeight: style.lineHeight,
           weight: style.weight,
-          tracking: `${style.tracking * 100} %`,
+          tracking: `${+(style.tracking * 100).toFixed(2)} %`,
         })}
       </span>
     </li>
@@ -440,6 +441,19 @@ function CurrentWidth() {
   const large = useMediaQuery(mediaQueries.large);
   const cls: WidthClass = large ? "large" : wide ? "wide" : medium ? "medium" : "narrow";
   return <p aria-live="polite">{t("gallery.currentWidth", { cls: t(WIDTH_LABEL[cls]) })}</p>;
+}
+
+/** ChangedValue: the inline pair, then the two sides as they stand on lines of their own. */
+function ChangedValueDemo() {
+  const { locale } = useI18n();
+  const before = formatMoney(locale, "-42.50", "UAH");
+  const after = formatMoney(locale, "-45.00", "UAH");
+  return (
+    <p>
+      <ChangedValue before={before} after={after} /> · <ChangedValue side="before">{before}</ChangedValue> ·{" "}
+      <ChangedValue side="after">{after}</ChangedValue>
+    </p>
+  );
 }
 
 /** The page header: the one h1 and the document title. */
@@ -697,6 +711,10 @@ export function GalleryTokensPage() {
         {pageDesign === "v2" && <GoalProgressDemo />}
       </Section>
 
+      <Section id="g-ring" component="CMP-49" title={t("gallery.ring.title")}>
+        <RingProgressDemo />
+      </Section>
+
       <Section id="g-charts" component="CMP-47" title={t("gallery.charts.title")}>
         <ChartsDemo />
       </Section>
@@ -734,6 +752,10 @@ export function GalleryTokensPage() {
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
         </PageTabs>
         <TabsDemo />
+      </Section>
+
+      <Section id="g-changed" component="CMP-79" title={t("gallery.changedValue.title")}>
+        <ChangedValueDemo />
       </Section>
 
       <Section id="g-select" component="CMP-03" title={t("gallery.select.title")}>

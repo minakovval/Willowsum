@@ -16,6 +16,8 @@ const green = (merged = '2026-11-12T10:00:00Z') =>
   JOBS.map((name, i) => ({ id: 100 + i, name, app: 'github-actions', status: 'completed', conclusion: 'success', completed_at: '2026-11-12T09:50:00Z' }));
 const review = (id, body, commit = HEAD, at = '2026-11-12T09:55:00Z') => ({ id, body, commit_id: commit, submitted_at: at, user: 'repo-owner', state: 'COMMENTED' });
 
+// A full PR (lib/light.mjs): a light one needs no review verdict.
+const FULL = { labels: ['owner-decision'], body: 'Рішення власника (2026-11-12): «так»' };
 /** A merged PR that follows every rule; tests break one rule at a time. */
 const pr = (over = {}) => ({
   number: 90,
@@ -94,15 +96,15 @@ test('CICD-01 FR 3: a re-run counts — the latest check run of a job decides', 
 });
 
 test('CICD-01 criterion «PR, злитий без вердикту Ready» / FR 5: a PR merged without «Verdict: Ready» is found', () => {
-  assert.match(only(input({ pulls: [pr({ reviews: [] })] })).message, /без рецензії з «Verdict: Ready»/);
+  assert.match(only(input({ pulls: [pr({ ...FULL, reviews: [] })] })).message, /без рецензії з «Verdict: Ready»/);
   const notReady = [review(1, 'Verdict: Ready', HEAD, '2026-11-12T09:00:00Z'), review(2, '## Verdict: Not ready')];
-  assert.match(only(input({ pulls: [pr({ reviews: notReady })] })).message, /останній вердикт був «Not ready»/);
+  assert.match(only(input({ pulls: [pr({ ...FULL, reviews: notReady })] })).message, /останній вердикт був «Not ready»/);
   // A review given after the merge does not count.
-  assert.equal(only(input({ pulls: [pr({ reviews: [review(1, 'Verdict: Ready', HEAD, '2026-11-12T10:30:00Z')] })] })).severity, 'violation');
+  assert.equal(only(input({ pulls: [pr({ ...FULL, reviews: [review(1, 'Verdict: Ready', HEAD, '2026-11-12T10:30:00Z')] })] })).severity, 'violation');
 });
 
 test('owner 2026-11-12: «Ready» must stand on the merged commit — an older commit is a violation', () => {
-  const f = only(input({ pulls: [pr({ reviews: [review(1, 'Verdict: Ready', OLD)] })] }));
+  const f = only(input({ pulls: [pr({ ...FULL, reviews: [review(1, 'Verdict: Ready', OLD)] })] }));
   assert.equal(f.severity, 'violation');
   assert.match(f.message, /дано на bbbbbbb, а злито aaaaaaa/);
   const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
@@ -111,18 +113,18 @@ test('owner 2026-11-12: «Ready» must stand on the merged commit — an older c
   assert.equal(sec.rule, 'FR 4');
   // Merged before the rule (2026-11-12): the old reading, «to check» — the history is not rewritten.
   const early = { merged_at: '2026-11-11T10:00:00Z', head_date: '2026-11-11T09:00:00Z' };
-  const old = only(input({ pulls: [pr({ ...early, reviews: [review(1, 'Verdict: Ready', OLD, '2026-11-11T09:30:00Z')], checkRuns: green().map((r) => ({ ...r, completed_at: '2026-11-11T09:10:00Z' })) })] }));
+  const old = only(input({ pulls: [pr({ ...FULL, ...early, reviews: [review(1, 'Verdict: Ready', OLD, '2026-11-11T09:30:00Z')], checkRuns: green().map((r) => ({ ...r, completed_at: '2026-11-11T09:10:00Z' })) })] }));
   assert.equal(old.severity, 'stale');
 });
 
 test('review #87 item 9: dismissed reviews do not count; only the owner account’s reviews count', () => {
   const dismissed = [review(1, 'Verdict: Ready', HEAD, '2026-11-12T09:00:00Z'), { ...review(2, 'Verdict: Ready'), state: 'DISMISSED' }];
-  assert.deepEqual(findings(input({ pulls: [pr({ reviews: dismissed })] })), []);
-  assert.match(only(input({ pulls: [pr({ reviews: [{ ...review(2, 'Verdict: Ready'), state: 'DISMISSED' }] })] })).message, /без рецензії/);
+  assert.deepEqual(findings(input({ pulls: [pr({ ...FULL, reviews: dismissed })] })), []);
+  assert.match(only(input({ pulls: [pr({ ...FULL, reviews: [{ ...review(2, 'Verdict: Ready'), state: 'DISMISSED' }] })] })).message, /без рецензії/);
   // The latest Ready was dismissed: the earlier «Not ready» stands.
   const back = [review(1, 'Verdict: Not ready', HEAD, '2026-11-12T09:00:00Z'), { ...review(2, 'Verdict: Ready'), state: 'DISMISSED' }];
-  assert.match(only(input({ pulls: [pr({ reviews: back })] })).message, /«Not ready»/);
-  assert.match(only(input({ pulls: [pr({ reviews: [{ ...review(1, 'Verdict: Ready'), user: 'other' }] })] })).message, /без рецензії/);
+  assert.match(only(input({ pulls: [pr({ ...FULL, reviews: back })] })).message, /«Not ready»/);
+  assert.match(only(input({ pulls: [pr({ ...FULL, reviews: [{ ...review(1, 'Verdict: Ready'), user: 'other' }] })] })).message, /без рецензії/);
 });
 
 test('review #87 item 4b/4c: only the merge commit of a PR merged into main counts', () => {

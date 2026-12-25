@@ -209,8 +209,8 @@ button.app-quiet-link {
 }
 
 .debts-small {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .debts-paid {
@@ -225,8 +225,8 @@ button.app-quiet-link {
   display: inline-block;
   padding: 0 var(--ws-space-2);
   border-radius: var(--ws-radius-sm);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
 }
 
@@ -258,7 +258,7 @@ button.app-quiet-link {
   gap: var(--ws-space-2);
   margin: 0;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 [data-design="v2"] .debts-saving {
@@ -406,6 +406,14 @@ button.app-quiet-link {
 
 .gallery-goal-narrow {
   max-inline-size: 16rem;
+}
+
+.gallery-ring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4) var(--ws-space-5);
+  margin-block-start: var(--ws-space-4);
 }
 
 .gallery-type {
@@ -627,13 +635,19 @@ code {
   font-family: var(--ws-font-sans);
 }
 
+/* The danger button sits in a dialog action bar (CMP-01@ds FR 2); in a table cell it keeps its own width. */
+.gallery-button__states .ws-dialog-actions.ws-dialog-actions:not([data-layout="column"]) {
+  display: flex;
+  justify-content: flex-start;
+}
+
 /* CMP-07 demo: boxes of fixed widths (may scroll sideways on a phone, inside their own row). */
+/* The samples of the four widths wrap onto the next row: none hides behind a sideways scroll. */
 .gallery-fit__grid {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--ws-space-4);
-  overflow-x: auto;
-  padding-block-end: var(--ws-space-2);
 }
 
 .gallery-fit__case {
@@ -647,7 +661,7 @@ code {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
-  padding: var(--ws-space-3);
+  padding: var(--ws-space-2);
   border: 1px dashed var(--ws-border-control);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-200);
@@ -655,6 +669,15 @@ code {
 
 .gallery-fit__box p {
   margin: 0;
+}
+
+/* A narrow box holds its amounts in a smaller size, so the abbreviated value fits above the 55 % floor of the rule. */
+.gallery-fit__box[data-box="160"] .ws-amount-fit.ws-text-amount-xl {
+  font-size: var(--ws-text-amount-l-size);
+}
+
+.gallery-fit__box[data-box="110"] .ws-amount-fit:is(.ws-text-amount-l, .ws-text-amount-xl) {
+  font-size: var(--ws-text-amount-m-size);
 }
 
 /*
@@ -744,8 +767,8 @@ code {
 }
 
 .auth-label {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
   font-weight: 500;
 }
 
@@ -1219,6 +1242,12 @@ code {
   min-inline-size: 0;
 }
 
+/* One series with value labels, up and below zero: the whole row, or the labels do not fit and are dropped. */
+.gallery-charts__case[data-case="bar-single"],
+.gallery-charts__case[data-case="bar-negative"] {
+  grid-column: 1 / -1;
+}
+
 /* CHT-02@PoC v2 gallery: the full variant takes its height from the container. */
 .gallery-budget-chart__fill {
   block-size: calc(var(--ws-space-8) * 5);
@@ -1332,7 +1361,7 @@ code {
 }
 
 .rec-code {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .rec-empty-body {
@@ -1376,8 +1405,8 @@ code {
 .rec-hint,
 .rec-meta {
   margin: 0;
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .rec-proposal-list {
@@ -1416,7 +1445,7 @@ code {
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
 }
 
@@ -1428,6 +1457,10 @@ code {
   padding: 0 var(--ws-space-4) var(--ws-space-2);
   color: var(--ws-loss);
   font-weight: 500;
+}
+
+.rec-show-all {
+  justify-content: center;
 }
 
 .rec-proposals > .rec-hint {
@@ -1602,8 +1635,8 @@ code {
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-inset);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .rec-form-row {
@@ -1931,7 +1964,7 @@ code {
 
 .tx-dialog-explain,
 .tx-hint {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -1978,7 +2011,7 @@ code {
   padding: 0 var(--ws-space-3);
   border-radius: calc(var(--ws-radius-md) - 2px);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 500;
   cursor: pointer;
 }
@@ -2025,7 +2058,7 @@ code {
 .tx-part-index {
   width: calc(var(--ws-space-5) - var(--ws-space-1));
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .tx-part-category {
@@ -2057,7 +2090,7 @@ code {
   display: flex;
   align-items: center;
   color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   pointer-events: none;
 }
 
@@ -2076,7 +2109,7 @@ code {
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-inset);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -2137,7 +2170,7 @@ code {
   min-height: calc(var(--ws-space-6) + var(--ws-space-1));
   padding: var(--ws-space-1) var(--ws-space-3);
   border-block-end: 1px solid var(--ws-surface-300);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-tooltip-line);
 }
 
@@ -2169,9 +2202,16 @@ code {
 
 .gallery-table__case {
   display: grid;
+  /* A sample wider than the place (the 768 px one) shrinks to it instead of widening the column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
   margin: 0;
   min-width: 0;
+}
+
+/* The hint under a table stands 16 px from it (the grid gap and this). */
+.gallery-table__case > p[role="status"] {
+  margin: var(--ws-space-2) 0 0;
 }
 
 .gallery-table__box {
@@ -2384,7 +2424,7 @@ code {
   background: var(--ws-surface-inset);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   text-align: center;
 }
 
@@ -2402,6 +2442,11 @@ code {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ws-space-4);
+}
+
+/* The slow line of a loading card lies out of flow under the skeleton: room for it above the card's edge. */
+.gallery-view-switch__case .ws-card:has(.ws-skeleton-region) {
+  padding-block-end: calc(var(--ws-space-5) + var(--ws-text-body-sm-line));
 }
 
 .gallery-view-switch__case {
@@ -2423,10 +2468,6 @@ code {
   margin: 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-
-.gallery-view-switch__area {
-  min-block-size: calc(var(--ws-space-8) * 2);
 }
 
 .gallery-tabs {
@@ -2559,4 +2600,11 @@ code {
     clip-path: polygon(22% 40.5%, 28% 34.5%, 50% 56.5%, 72% 34.5%, 78% 40.5%, 50% 68.5%);
     pointer-events: none;
   }
+}
+
+/* CMP-70@ds, DS-08@ds FR 3 (design v2): several figures stand side by side in this card, so each is `amount-m`. */
+[data-design="v2"] .debts-summary .debts-figure {
+  font-size: var(--ws-text-amount-m-size);
+  line-height: var(--ws-text-amount-m-line);
+  font-weight: var(--ws-text-amount-m-weight);
 }

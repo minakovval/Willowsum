@@ -56,8 +56,9 @@ NFR-01@accounts п. 6, ACC-01@accounts п. 20, AC3 (сервер): кожен н
     `POST /v1/email-confirmations/resend` (`resendConfirmationEmail`) — нове посилання замість простроченого.
   - `POST /v1/sessions` (`signIn`) → `signed-in` (cookie `__Secure-session`) або `email-not-confirmed` з
     `registrationToken`; 401 `INVALID_CREDENTIALS`, 429 `SIGN_IN_LOCKED`, 400 `CAPTCHA_REQUIRED`; 403
-    `PASSWORD_RESET_REQUIRED` — правильний пароль, але після «Це був не я» пароль ще не змінено. Пристрій — браузер і ОС
-    без версій з фіксованого переліку (`chrome/windows`; NFR-15 п. 29, рішення власника 2026-11-14): перший вхід
+    `PASSWORD_RESET_REQUIRED` — правильний пароль, але після «Це був не я» пароль ще не змінено. `signed-in` завершує
+    сесію, cookie якої ніс запит (`signed-out`; будь-якого акаунта); інші відповіді її не чіпають. Пристрій — браузер і
+    ОС без версій з фіксованого переліку (`chrome/windows`; NFR-15 п. 29, рішення власника 2026-11-14): перший вхід
     акаунта починає історію входів без листа; вхід з пристрою, якого в історії немає, надсилає безпековий лист з
     посиланням `<WS_WEB_ORIGIN>/#/not-me?token=…` (7 днів, одноразове); оновлення версії браузера листа не дає.
   - `GET /v1/session` (`getSession`) → `{ name, email }`; 401 `SESSION_ENDED` з `sessionEndReason` (`idle`,

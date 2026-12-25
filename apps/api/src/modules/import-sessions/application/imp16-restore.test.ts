@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ImportedRowInput } from "../../transactions/index.ts";
+import { createdAccountId } from "./account-ids.ts";
 import type { SkippedRow } from "./applications.ts";
 import { restoreSkippedRows, RestoreNotReady, type RestorePorts } from "./restore.ts";
 import { finishRollback } from "./rollback.ts";
@@ -91,6 +92,14 @@ interface Setup {
   readonly laterInProgress?: boolean;
   /** #1802: the currency of the later batch's rows (EUR if absent). */
   readonly currency?: string;
+  /** #2347: how the file got its account (absent — bound at the upload). */
+  readonly placed?: {
+    readonly checks: object;
+    readonly decisions: readonly object[];
+    /** The account each skipped row was bound to at the apply, by row. */
+    readonly accountOf: (row: number) => string;
+    readonly columns?: readonly string[];
+  };
   /** #1802: the wallets the rolled-back batch added (its record), and the currencies the account has now. */
   readonly added?: readonly { accountId: string; currency: string }[];
   readonly have?: readonly string[] | null;
@@ -101,7 +110,7 @@ function world(setup: Setup) {
     batchId: LATER,
     batchFileId: FILE,
     row: s.row,
-    accountId: ACCOUNT,
+    accountId: setup.placed?.accountOf(s.row) ?? ACCOUNT,
     ofTransactionId: s.of === null ? null : tx(s.of),
     ofBatchId: EARLIER,
     restored: false,
@@ -112,15 +121,20 @@ function world(setup: Setup) {
     JSON.stringify({
       v: 1,
       analysis: { dates: null },
-      events: { events: setup.amounts.map((a, i) => event(i + 1, a, setup.currency)) },
+      events: {
+        events: setup.amounts.map((a, i) => ({
+          ...event(i + 1, a, setup.currency),
+          ...(setup.placed?.columns ? { account: setup.placed.columns[i] } : {}),
+        })),
+      },
     }),
   );
   const review = {
     batchFileId: FILE,
     batchId: LATER,
-    accountId: ACCOUNT,
-    accountCurrency: "EUR",
-    checks: {
+    accountId: setup.placed ? null : ACCOUNT,
+    accountCurrency: setup.placed ? null : "EUR",
+    checks: setup.placed?.checks ?? {
       account: { status: "match" },
       clarifications: [],
       signs: { unconfirmed: [], rows: [] },
@@ -142,7 +156,7 @@ function world(setup: Setup) {
     lockBatch: async (id: string) => (id === LATER ? { id, state: setup.laterState ?? "applied" } : null),
     application: async () => ({ inProgress: setup.laterInProgress ?? false }),
     reviews: async () => [review],
-    decisions: async () => [],
+    decisions: async () => setup.placed?.decisions ?? [],
     parses: async () => [
       { batchFileId: FILE, parseId: PARSE, state: "parsed", rowsSealed: new Uint8Array([1]) },
     ],
@@ -650,5 +664,102 @@ describe("IMP-16@main-flows FR 3 (#1814): a write that fails after the restore m
 
   it("IMP-16@main-flows FR 3 (#1814): no port to take a wallet back — the write's failure still comes out", async () => {
     await expect(gbpRun(undefined).run()).rejects.toThrow("write down");
+  });
+});
+
+describe("IMP-16@poc AC3: the file got its account by a decision, not at the upload (#2347)", () => {
+  const OTHER = "00000000-0000-4000-8000-0000000000ad";
+  const checks = (accounts?: object) => ({
+    account: { status: accounts ? "match" : "needs-confirmation", reasons: [] },
+    clarifications: [],
+    signs: { unconfirmed: [], rows: [] },
+    flags: [],
+    ...(accounts ? { accounts } : {}),
+  });
+  const decision = (account: string, d: object) => ({
+    slot: `file-account:${FILE}:${account}`,
+    decision: { kind: "file-account", fileId: FILE, account, ...d },
+  });
+  const skipped = [
+    { row: 1, of: 100 },
+    { row: 2, of: 101 },
+  ];
+  const run = async (placed: NonNullable<Setup["placed"]>) => {
+    const w = world({ amounts: ["-1.50", "-2.50"], skipped, rolledBack: [100, 101], placed });
+    expect(await w.run()).toEqual({ restored: 2 });
+    expect(w.skipped.every((s) => s.restored)).toBe(true);
+    return {
+      accountIds: (w.written[0]!.input as { accountIds: string[] }).accountIds,
+      rows: w.written[0]!.rows.map((r) => [r.row, r.accountId]),
+    };
+  };
+
+  it("IMP-16@poc AC3: «Це мій наявний» — the rows go to the account decided", async () => {
+    expect(
+      await run({
+        checks: checks(),
+        decisions: [decision("own", { action: "existing", accountId: OTHER })],
+        accountOf: () => OTHER,
+      }),
+    ).toEqual({
+      accountIds: [OTHER],
+      rows: [
+        [1, OTHER],
+        [2, OTHER],
+      ],
+    });
+  });
+
+  it("IMP-16@poc AC3: «Створити рахунок» — the rows go to the account the batch made, in the currency it was made in", async () => {
+    const made = createdAccountId(LATER, FILE, "own");
+    expect(
+      await run({
+        checks: checks(),
+        decisions: [decision("own", { action: "create", name: "Нова картка", currency: "EUR" })],
+        accountOf: () => made,
+      }),
+    ).toEqual({
+      accountIds: [made],
+      rows: [
+        [1, made],
+        [2, made],
+      ],
+    });
+  });
+
+  const several = {
+    source: "pdf",
+    accounts: ["a0", "a1"].map((key) => ({ key, currencies: ["EUR"] })),
+  };
+  const two = {
+    checks: checks(several),
+    columns: ["a0", "a1"],
+    decisions: [
+      decision("a0", { action: "existing", accountId: ACCOUNT }),
+      decision("a1", { action: "existing", accountId: OTHER }),
+    ],
+  };
+
+  it("IMP-16@poc AC3: a file with several accounts — each part's rows go to their own account", async () => {
+    expect(await run({ ...two, accountOf: (row) => (row === 1 ? ACCOUNT : OTHER) })).toEqual({
+      accountIds: [ACCOUNT, OTHER],
+      rows: [
+        [1, ACCOUNT],
+        [2, OTHER],
+      ],
+    });
+  });
+
+  it("IMP-16@poc AC3: a skipped row the parse does not give for its account is not marked restored", async () => {
+    const w = world({
+      amounts: ["-1.50", "-2.50"],
+      skipped,
+      rolledBack: [100, 101],
+      // Row 2 is bound to the first account, the file's column says the second: it cannot be written there.
+      placed: { ...two, accountOf: () => ACCOUNT },
+    });
+    expect(await w.run()).toEqual({ restored: 1 });
+    expect(w.written[0]!.rows.map((r) => [r.row, r.accountId])).toEqual([[1, ACCOUNT]]);
+    expect(w.skipped.map((s) => s.restored)).toEqual([true, false]);
   });
 });

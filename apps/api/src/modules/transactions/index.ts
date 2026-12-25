@@ -1,4 +1,6 @@
 // Public interface of the transactions module (ARC-01 FR 2). Other modules import only this file.
+import { createPairing, type TransactionPairing } from "./adapters/bulk/pairing.ts";
+import { createOneSidedBulkActions } from "./adapters/bulk/one-sided.ts";
 import type { Money } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
@@ -16,6 +18,7 @@ import {
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
+  budgetLastDate,
   budgetRows,
   transfersDatedIn,
   categoriesInParts,
@@ -23,8 +26,11 @@ import {
   categorizableFacts,
   counterpartiesOf,
   counterpartyCounts,
+  recurringBreaks,
+  recurringHasTransactions,
   recurringHistory,
   recurringMatching,
+  recurringWindowHistory,
   subaccountsInUse,
   subaccountsInLiveUse,
   walletsInLiveUse,
@@ -45,10 +51,20 @@ import {
   duplicateCandidates,
   type StoredDoubt,
   importBatchTransactions,
+  importNewest,
+  importWritten,
+  type ImportedListed,
+  type ImportedNewestQuery,
+  type ImportedWritten,
   reversalsPending,
   importCandidates,
   sheetAccounts,
   SHEET_ACCOUNTS_MAX,
+  operationMatches,
+  OPERATION_ACCOUNTS_MAX,
+  OPERATION_ROWS_MAX,
+  type AccountOperationsHeld,
+  type AskedOperation,
   importRollbackTx,
   rolledBackAmong,
   rolledBackBatchIds,
@@ -78,6 +94,7 @@ import {
 } from "./adapters/index.ts";
 import {
   countedInWindow,
+  countedLastDate,
   spendCandidates,
   type CountedTransaction,
   type SpendCandidate,
@@ -94,6 +111,8 @@ import {
   manualPairSides,
   oneSidedTransfers,
   pairingSingles,
+  joinedTransferCount,
+  obviousFacts,
   pairingTexts,
   tableTransferSides,
   type ConfirmedPair,
@@ -111,11 +130,13 @@ import {
   transactionImportMerged,
   transactionImportUnmerged,
   type TransactionImportMerged,
+  transactionPairingChanged,
 } from "./events.ts";
 import {
   applyHandOff,
   SOURCE_MODULE,
   flagOneSided,
+  lockBoth,
   markTransfer,
   moveAccountTransactions,
   ROLLBACK_RECOVERY_LISTED,
@@ -129,6 +150,7 @@ import {
   type HandOffDeps,
   type ImportCounts,
   type TransactionHandOff,
+  type SystemJoin,
   type ImportPlanContext,
   type ImportWriteInput,
   type ImportWriteResult,
@@ -137,12 +159,18 @@ import {
   type RollbackCategory,
   type RollbackPreview,
   type TransferDeps,
+  type ObviousFacts,
 } from "./application/index.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 
 export const transactionsModule = defineModule({
   name: "transactions",
-  publishes: [transactionCreated, transactionImportMerged, transactionImportUnmerged],
+  publishes: [
+    transactionCreated,
+    transactionImportMerged,
+    transactionImportUnmerged,
+    transactionPairingChanged,
+  ],
   consumes: [],
   routes: transactionsRoutes,
 });
@@ -151,6 +179,7 @@ export {
   transactionCreated,
   transactionImportMerged,
   transactionImportUnmerged,
+  transactionPairingChanged,
   type TransactionCreated,
   type TransactionImportMerged,
   type TransactionImportUnmerged,
@@ -245,8 +274,18 @@ export function createTransactionsErasure(db: ModuleDatabase): TransactionsErasu
 export interface TransferCandidates {
   candidatePairs(
     householdId: string,
-    query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
-  ): Promise<{ readonly outflow: CandidateSide; readonly inflow: CandidateSide }[]>;
+    query: {
+      readonly windowDays: number;
+      readonly sameCurrencyMinShare: string;
+      readonly limit: number;
+      /** IMP-03@PoC FR 26: also the pairs a person rejected or unpaired, marked `refused`. */
+      readonly includeRefused?: boolean;
+      /** IMP-03@PoC FR 26: only the pairs with one of these transactions on a side. */
+      readonly ids?: readonly string[];
+    },
+  ): Promise<
+    { readonly outflow: CandidateSide; readonly inflow: CandidateSide; readonly refused?: boolean }[]
+  >;
   /**
    * IMP-03@PoC FR 24 («Позначити як переказ»): the transaction `transactionId` of the space (null `chosen` — none) and
    * the free transactions of the opposite direction on another account (or another currency of its account) within
@@ -296,6 +335,10 @@ export interface TransferCandidates {
    * newest first, at most `limit`. Read only.
    */
   manualSides(householdId: string, query: ManualSidesQuery): Promise<readonly PairListSide[]>;
+  /** IMP-03@PoC FR 25–27: the facts the obvious-pair rule reads of the transactions `ids`. Read only. */
+  obviousFacts(householdId: string, ids: readonly string[]): Promise<readonly ObviousFacts[]>;
+  /** IMP-03@PoC FR 17: how many transfers the system joined in the search of the import batch. Read only. */
+  joinedCount(householdId: string, batchId: string): Promise<number>;
   /** IMP-03@PoC FR 18, FR 22 «Односторонні»: the flagged and marked one-sided transfers still free; newest first. */
   oneSided(
     householdId: string,
@@ -313,10 +356,12 @@ export interface TransferCandidates {
    */
   refundCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number },
+    query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
   ): Promise<readonly { readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]>;
   /** IMP-03@PoC FR 10: the transactions `ids` of the space as the refund rule reads them (an unknown id is absent). */
   refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideRow[]>;
+  /** `TransferMarking.holding`, for a person's «Підтвердити» and «Не пара» of a refund pair: the same locks first. */
+  holding: TransferMarking["holding"];
   /**
    * IMP-03@PoC FR 5, FR 11 (hold part): the pairs «холд — списання» — a free pending debit (the hold) and a free posted
    * debit of one account and currency with the same merchant, from the hold's day to `windowDays` after it, the charge
@@ -324,7 +369,12 @@ export interface TransferCandidates {
    */
   holdCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly maxShare: string; readonly limit: number },
+    query: {
+      readonly windowDays: number;
+      readonly maxShare: string;
+      readonly limit: number;
+      readonly ids?: readonly string[];
+    },
   ): Promise<readonly { readonly hold: HoldSideRow; readonly charge: HoldSideRow }[]>;
   /** IMP-03@PoC FR 11: the transactions `ids` of the space as the hold rule reads them (an unknown id is absent). */
   holdSides(householdId: string, ids: readonly string[]): Promise<readonly HoldSideRow[]>;
@@ -333,6 +383,9 @@ export interface TransferCandidates {
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
 export function createTransferCandidates(db: ModuleDatabase): TransferCandidates {
   return {
+    obviousFacts: (householdId, ids) => db.inHousehold(householdId, (q) => obviousFacts(q, householdId, ids)),
+    joinedCount: (householdId, batchId) =>
+      db.inHousehold(householdId, (q) => joinedTransferCount(q, householdId, batchId)),
     candidatePairs: (householdId, query) =>
       db.inHousehold(householdId, (q) => transferCandidates(q, householdId, query)),
     counterpartsOf: (householdId, transactionId, query) =>
@@ -351,6 +404,7 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
     refundCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => refundCandidates(q, householdId, query)),
     refundSides: (householdId, ids) => db.inHousehold(householdId, (q) => refundSides(q, householdId, ids)),
+    holding: holdingRows(db),
     holdCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => holdCandidates(q, householdId, query)),
     holdSides: (householdId, ids) => db.inHousehold(householdId, (q) => holdSides(q, householdId, ids)),
@@ -376,6 +430,8 @@ export function createHoldSettlement(
     readonly accounts: HandOffDeps["accounts"];
     readonly ledger: HandOffDeps["ledger"];
     readonly audit: Pick<AuditLog, "record">;
+    /** A bulk action's: its one group entry holds the change, no hand-off writes its own (IMP-03 FR 33). */
+    readonly grouped?: boolean;
   },
 ): HoldSettlement {
   const deps: Pick<HandOffDeps, "accounts" | "ledger" | "audit"> = {
@@ -384,9 +440,17 @@ export function createHoldSettlement(
     audit: transactionAudit(ports.audit),
   };
   const set = async (householdId: string, actorAccountId: string, holdId: string, hidden: boolean) => {
-    const { outcome, result } = await db.inHousehold(householdId, (q) =>
-      setHoldHidden(deps, transactionsTx(q), { householdId, accountId: actorAccountId }, holdId, hidden),
-    );
+    const { outcome, result } = await db.inHousehold(householdId, (q) => {
+      const tx = transactionsTx(q);
+      const own = ports.grouped
+        ? {
+            ...tx,
+            enqueueHandOff: ((household, handOff) =>
+              tx.enqueueHandOff(household, { ...handOff, grouped: true })) satisfies typeof tx.enqueueHandOff,
+          }
+        : tx;
+      return setHoldHidden(deps, own, { householdId, accountId: actorAccountId }, holdId, hidden);
+    });
     if (outcome !== "ok" || result.kind !== "ok") return false;
     if (result.handOff) {
       try {
@@ -394,7 +458,7 @@ export function createHoldSettlement(
           deps,
           transactionRows((work) => db.inHousehold(householdId, work)),
           householdId,
-          result.handOff,
+          ports.grouped ? { ...result.handOff, grouped: true } : result.handOff,
         );
       } catch (error) {
         // The job is queued: the worker finishes it (class only, never a value).
@@ -422,6 +486,8 @@ export type {
   SingleSide,
 };
 
+export type { ObviousFacts, SystemJoin };
+
 /**
  * BUD-01@PoC FR 7, AC4 (#722 D): «Позначити як переказ» of a pair for module transfer-matching's card payments — the
  * same mark as the route's (application markTransfer: both rows locked, the accounts' money locks, the journal's
@@ -432,7 +498,32 @@ export type {
  */
 export interface TransferMarking {
   mark(householdId: string, actorAccountId: string, outflowId: string, inflowId: string): Promise<boolean>;
+  /**
+   * IMP-03@PoC FR 28: the same mark by the system (audit actor — the system, the pair marked as joined by it). False —
+   * refused, or `join.allows` no longer holds under the rows' locks: nothing changed.
+   */
+  join(householdId: string, outflowId: string, inflowId: string, join: SystemJoin): Promise<boolean>;
+  /**
+   * `work` while the two transactions' rows are locked: no transfer mark, «Це не переказ», split, hiding or edit of
+   * either commits meanwhile (for a refund pair the system joins, whose tables are other modules'). `facts` — the rows as
+   * read under those locks. `work` runs even when a row is not there: an absent one is absent from `facts`.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly [string, string],
+    work: (facts: readonly ObviousFacts[]) => Promise<T>,
+  ): Promise<T>;
 }
+
+/** `TransferMarking.holding` over `db`. */
+const holdingRows =
+  (db: ModuleDatabase): TransferMarking["holding"] =>
+  (householdId, [first, second], work) =>
+    db.inHousehold(householdId, async (q) => {
+      const tx = transactionsTx(q);
+      await lockBoth(tx, householdId, first, second);
+      return work(await tx.obviousFacts(householdId, [first, second]));
+    });
 
 export function createTransferMarking(
   db: ModuleDatabase,
@@ -442,6 +533,8 @@ export function createTransferMarking(
     readonly audit: Pick<AuditLog, "record">;
     readonly newId: () => string;
     readonly rates: TransferDeps["rates"];
+    /** IMP-03@PoC FR 12, FR 26: a side of a confirmed refund pair is refused, as by the route. */
+    readonly inRefundPair: NonNullable<TransferDeps["inRefundPair"]>;
   },
 ): TransferMarking {
   const deps: TransferDeps = {
@@ -450,38 +543,53 @@ export function createTransferMarking(
     audit: transactionAudit(ports.audit),
     newId: ports.newId,
     rates: ports.rates,
+    inRefundPair: ports.inRefundPair,
     // Not read by the mark: no date is typed, no status set, nothing hidden.
     today: () => Promise.reject(new Error("the transfer mark reads no date")),
     statesEnabled: () => Promise.resolve(false),
     duplicates: null,
   };
+  async function run(
+    householdId: string,
+    actorAccountId: string | null,
+    outflowId: string,
+    inflowId: string,
+    system: SystemJoin | null,
+  ): Promise<boolean> {
+    const result = await markTransfer(
+      deps,
+      (work) => db.inHousehold(householdId, (q) => work(transactionsTx(q))),
+      // A system join writes no person as its actor (markTransfer ignores the caller's account then).
+      { householdId, accountId: actorAccountId ?? "" },
+      outflowId,
+      inflowId,
+      null,
+      system,
+      true,
+    );
+    if (result.kind !== "ok") return false;
+    try {
+      for (const h of result.handOffs)
+        await applyHandOff(
+          deps,
+          transactionRows((work) => db.inHousehold(householdId, work)),
+          householdId,
+          h,
+        );
+    } catch (error) {
+      // The jobs are queued: the worker finishes them (class only, never a value).
+      logEvent("transactions.hand_off_deferred", "warn", {
+        "ws.module": "transactions",
+        "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+      });
+    }
+    return true;
+  }
   return {
-    async mark(householdId, actorAccountId, outflowId, inflowId) {
-      const result = await markTransfer(
-        deps,
-        (work) => db.inHousehold(householdId, (q) => work(transactionsTx(q))),
-        { householdId, accountId: actorAccountId },
-        outflowId,
-        inflowId,
-      );
-      if (result.kind !== "ok") return false;
-      try {
-        for (const h of result.handOffs)
-          await applyHandOff(
-            deps,
-            transactionRows((work) => db.inHousehold(householdId, work)),
-            householdId,
-            h,
-          );
-      } catch (error) {
-        // The jobs are queued: the worker finishes them (class only, never a value).
-        logEvent("transactions.hand_off_deferred", "warn", {
-          "ws.module": "transactions",
-          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-        });
-      }
-      return true;
-    },
+    mark: (householdId, actorAccountId, outflowId, inflowId) =>
+      run(householdId, actorAccountId, outflowId, inflowId, null),
+    join: (householdId, outflowId, inflowId, join) => run(householdId, null, outflowId, inflowId, join),
+    holding: holdingRows(db),
   };
 }
 
@@ -671,6 +779,27 @@ export function createSheetFingerprintAccounts(db: ModuleDatabase): SheetFingerp
 export { SHEET_ACCOUNTS_MAX };
 
 /**
+ * IMP-08@main-flows FR 7: for module import-sessions, which of a file's operations each of the space's accounts already
+ * holds (at most `OPERATION_ACCOUNTS_MAX` accounts and `OPERATION_ROWS_MAX` operations a call). Read only.
+ */
+export interface AccountOperations {
+  matches(
+    householdId: string,
+    accountIds: readonly string[],
+    asked: readonly AskedOperation[],
+  ): Promise<readonly AccountOperationsHeld[]>;
+}
+
+/** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
+export function createAccountOperations(db: ModuleDatabase): AccountOperations {
+  return {
+    matches: (householdId, accountIds, asked) =>
+      db.inHousehold(householdId, (q) => operationMatches(q, householdId, accountIds, asked)),
+  };
+}
+export { OPERATION_ACCOUNTS_MAX, OPERATION_ROWS_MAX, type AccountOperationsHeld, type AskedOperation };
+
+/**
  * IMP-08@PoC FR 11, AC7 (the step «Результат»): the transactions an applied import batch wrote that a category is asked
  * of — shown, not split, no side of a transfer — for module import-sessions, which asks module categorization which of
  * them have one. One page in the order of the batch's rows after `after`, at most `limit`, on the index by batch and
@@ -684,6 +813,10 @@ export interface ImportBatchTransactions {
    * space's batch counts 0.
    */
   reversalsPending(householdId: string, batchId: string): Promise<number>;
+  /** IMP-08@main-flows FR 14: a page of all the batch's transactions in the space now, newest first. Read only. */
+  newest(householdId: string, query: ImportedNewestQuery): Promise<readonly ImportedListed[]>;
+  /** All of them — ids, accounts, dates and kinds — for the total, the period and the counts. Read only. */
+  written(householdId: string, batchId: string): Promise<readonly ImportedWritten[]>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -693,9 +826,13 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
       db.inHousehold(householdId, (q) => importBatchTransactions(q, householdId, query)),
     reversalsPending: (householdId, batchId) =>
       db.inHousehold(householdId, (q) => reversalsPending(q, householdId, batchId)),
+    newest: (householdId, query) => db.inHousehold(householdId, (q) => importNewest(q, householdId, query)),
+    written: (householdId, batchId) =>
+      db.inHousehold(householdId, (q) => importWritten(q, householdId, batchId)),
   };
 }
 export type { ImportBatchTransaction, ImportBatchTransactionsQuery };
+export type { ImportedListed, ImportedNewestQuery, ImportedWritten };
 
 export {
   IMPORT_WAITERS_MAX,
@@ -1094,6 +1231,8 @@ export interface BudgetTransactions {
        * for the space (the mark then acts nowhere); absent — not marked.
        */
       readonly oneOff?: boolean;
+      /** A row calculated from a transfer (its fee or difference), not an operation of its date; absent — one. */
+      readonly derived?: boolean;
     }[]
   >;
   /**
@@ -1101,6 +1240,8 @@ export interface BudgetTransactions {
    * the space's history starts (an average counts whole months after it; «Минулий рік» needs data there); null — none.
    */
   firstDate(householdId: string, accountIds: readonly string[]): Promise<string | null>;
+  /** BUD-02@PoC FR 2: the date of the last such transaction up to `until` (inclusive); null — none. */
+  lastDate(householdId: string, accountIds: readonly string[], until: string): Promise<string | null>;
 }
 
 /**
@@ -1134,6 +1275,8 @@ export function createBudgetTransactions(
     },
     firstDate: (householdId, accountIds) =>
       db.inHousehold(householdId, (q) => budgetFirstDate(q, householdId, accountIds)),
+    lastDate: (householdId, accountIds, until) =>
+      db.inHousehold(householdId, (q) => budgetLastDate(q, householdId, accountIds, until)),
   };
 }
 
@@ -1172,6 +1315,7 @@ async function transferDifferences(
   // A loss is spending in «Комісії банку»; a gain is income under the same category (FIN-03 AC31).
   return counted.map(({ categoryId, ...d }) => ({
     ...d,
+    derived: true,
     parts: [
       {
         categoryId,
@@ -1199,6 +1343,8 @@ export interface GoalTransactions {
    * «Одноразова витрата» (BUD-06@PoC FR 8; false while `transactions.one-off` is off).
    */
   countedInWindow(householdId: string, from: string, to: string): Promise<readonly CountedTransaction[]>;
+  /** FR 10: the date of the last such transaction up to `until` (inclusive), by its own date; null — none. */
+  countedLastDate(householdId: string, until: string): Promise<string | null>;
   /**
    * FR 8 «Витратити» (#559): a page of the outgoing «Проведена» shown transactions in `currency` (no merged duplicate,
    * no side of a transfer) on `accountId` (null — any account of the space), not in `excluded`, matching `search`;
@@ -1228,6 +1374,8 @@ export function createGoalTransactions(db: ModuleDatabase, options: OneOffSwitch
       const oneOffs = await oneOffOn(options, householdId);
       return db.inHousehold(householdId, (q) => countedInWindow(q, householdId, from, to, oneOffs));
     },
+    countedLastDate: (householdId, until) =>
+      db.inHousehold(householdId, (q) => countedLastDate(q, householdId, until)),
     spendCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => spendCandidates(q, householdId, query)),
   };
@@ -1460,6 +1608,21 @@ export interface TransactionHistory {
       readonly counterparty: string;
     }[]
   >;
+  /** BUD-07@PoC EC6: the breaks of each account's transactions up to `to`, latest first. */
+  breaks(
+    householdId: string,
+    query: { readonly to: string; readonly gapDays: number; readonly limit: number },
+  ): ReturnType<typeof recurringBreaks>;
+  /** As `charges`, each account within its own days. */
+  chargesInWindows(
+    householdId: string,
+    query: Parameters<typeof recurringWindowHistory>[2],
+  ): ReturnType<typeof recurringWindowHistory>;
+  /** Whether there is any transaction `charges` would read if it had a counterparty. */
+  hasTransactions(
+    householdId: string,
+    query: { readonly from: string; readonly to: string },
+  ): Promise<boolean>;
   /**
    * BUD-07@PoC FR 8 (wave 2 row 26): the same, with or without a counterparty — the charges of a regular payment are
    * matched by its category too.
@@ -1486,6 +1649,12 @@ export function createTransactionHistory(db: ModuleDatabase): TransactionHistory
       db.inHousehold(householdId, (q) => recurringHistory(q, householdId, query)),
     matching: (householdId, query) =>
       db.inHousehold(householdId, (q) => recurringMatching(q, householdId, query)),
+    breaks: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringBreaks(q, householdId, query)),
+    chargesInWindows: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringWindowHistory(q, householdId, query)),
+    hasTransactions: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringHasTransactions(q, householdId, query)),
   };
 }
 
@@ -1610,3 +1779,57 @@ export { createTagBulkActions as createTransactionTagBulkActions } from "./adapt
  * `transactions.confirm-category` for module bulk-actions (`db`: the transactions module's own database).
  */
 export { createReviewBulkActions as createTransactionReviewBulkActions } from "./adapters/bulk/review.ts";
+/**
+ * IMP-03@PoC FR 33 (src/wiring.ts `bulkActionsServicesFor`): the bulk actions of «Пари → Односторонні». `db`: the
+ * transactions module's own database.
+ */
+export function createTransactionOneSidedBulkActions(
+  db: ModuleDatabase,
+  ports: {
+    readonly accounts: HandOffDeps["accounts"];
+    readonly ledger: HandOffDeps["ledger"];
+    readonly audit: Pick<AuditLog, "record">;
+    /** The release flag of transfers for the space. */
+    readonly enabled: (householdId: string) => Promise<boolean>;
+  },
+): ReturnType<typeof createOneSidedBulkActions> {
+  return createOneSidedBulkActions({
+    db,
+    enabled: ports.enabled,
+    handOff: { accounts: ports.accounts, ledger: ports.ledger, audit: transactionAudit(ports.audit) },
+  });
+}
+
+export { counterpartyText, descriptionText, isCalendarDay } from "./domain/transactions.ts";
+/**
+ * IMP-03@PoC FR 32, FR 33 (src/wiring.ts `bulkActionsServicesFor`): what the bulk actions of «Пари → Пропозиції» do to
+ * the transactions. `db`: the transactions module's own database.
+ */
+export function createTransactionPairing(
+  db: ModuleDatabase,
+  ports: {
+    readonly accounts: HandOffDeps["accounts"];
+    readonly ledger: HandOffDeps["ledger"];
+    readonly audit: Pick<AuditLog, "record">;
+    readonly newId: () => string;
+    readonly rates: TransferDeps["rates"];
+    readonly inRefundPair: NonNullable<TransferDeps["inRefundPair"]>;
+  },
+): TransactionPairing {
+  return createPairing({
+    db,
+    transfers: {
+      accounts: ports.accounts,
+      ledger: ports.ledger,
+      audit: transactionAudit(ports.audit),
+      newId: ports.newId,
+      rates: ports.rates,
+      inRefundPair: ports.inRefundPair,
+      // Not read by these: no date is typed, no status set, nothing hidden.
+      today: () => Promise.reject(new Error("a pair reads no date")),
+      statesEnabled: () => Promise.resolve(false),
+      duplicates: null,
+    },
+  });
+}
+export type { PairingFacts, TransactionPairing, TransferPairState } from "./adapters/bulk/pairing.ts";

@@ -43,7 +43,7 @@ test("IMP-08@poc AC11: a file is uploaded, its recognition reviewed and applied 
     await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
       timeout: 25_000,
     });
-    await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({
+    await expect(page.getByRole("button", { name: /^Транзакцій записано: / })).toBeVisible({
       timeout: 25_000,
     });
     const list = await world.api<{ items: { description: string | null }[] }>(
@@ -104,7 +104,7 @@ test("IMP-08@poc AC10: a row the bank marked «Невдала» creates no trans
     });
     const tiles = page.getByRole("list", { name: "Підсумок імпорту" });
     const tile = (label: string) => tiles.getByText(label, { exact: true }).locator("xpath=..");
-    await expect(page.getByRole("region", { name: "Транзакцій записано: 2" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Транзакцій записано: 2(,|$)/ })).toBeVisible();
     await expect(tile("Невдалих, не створено")).toContainText("1");
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/imp08-result-failed-1280.png" });
     const list = await world.api<{ items: { description: string | null }[] }>(
@@ -177,10 +177,15 @@ test("IMP-08@poc AC9: upload, review and apply are done with the keyboard alone,
     await expect(existing).not.toHaveValue("", { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    // The row with the wrong date: «Пропустити ці рядки» (a radio, chosen with Space), then «Застосувати», each reached by Tab.
+    // The row with the wrong date: «Пропустити ці рядки» (a button), then «Застосувати», each reached by Tab.
     await questionsLoaded(page);
-    await tabTo(page, page.getByRole("radio", { name: "Пропустити ці рядки" }));
-    await page.keyboard.press("Space");
+    await tabTo(page, page.getByRole("button", { name: "Пропустити ці рядки" }));
+    await page.keyboard.press("Enter");
+    // The confirmation, reached and pressed by keyboard too.
+    const confirm = page.getByRole("dialog").getByRole("button", { name: "Пропустити" });
+    await tabTo(page, confirm);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 25_000 });
     const apply = page.getByRole("button", { name: "Застосувати", exact: true });
     await expect(apply).toBeEnabled({ timeout: 25_000 });
     await tabTo(page, apply);

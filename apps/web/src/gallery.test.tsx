@@ -30,7 +30,7 @@ import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
-import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./pages/DataV2Demo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo, RingProgressDemo } from "./pages/DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./pages/FieldV2Demo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -307,7 +307,11 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at("error")).getByRole("button", { name: /^Вигляд:/ })).toBeTruthy();
     fireEvent.click(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Кільце" }));
-    expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
+    // Each view has content of its own (owner, 2026-12-24: the cards were empty).
+    expect(at("menu-a").querySelector('[data-view="donut"] .ws-list-row')).not.toBeNull();
+    expect(at("menu-b").querySelector('[data-view="cumulative"] .ws-chart')).not.toBeNull();
+    fireEvent.click(within(at("group")).getByRole("radio", { name: "Таблиця" }));
+    expect(within(at("group")).getByRole("table", { name: "Рахунки" })).toBeTruthy();
   });
 
   it("CMP-11@accounts gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {
@@ -1030,6 +1034,23 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(en.container.querySelector(".ws-goal-home")!.textContent).toBe("★ Main");
   });
 
+  it("CMP-49@ds AC1, AC2, AC3, AC4 gallery: rings at 0, 53, 62, 100 and 130 %, one not a goal, a link, a long name and the skeleton", () => {
+    const { container } = renderDemo("g-ring", "gallery.ring.title", <RingProgressDemo />);
+    const values = [...container.querySelectorAll(".ws-ring-value")].map((v) => norm(v.textContent));
+    expect(values).toEqual(["0 %", "53 %", "62 %", "Готово", "Готово", "70 %", "62 %", "75 %"]);
+    const arcs = [...container.querySelectorAll<SVGCircleElement>(".ws-ring-arc")];
+    expect(arcs.map((a) => a.style.getPropertyValue("--ws-ring-arc"))[4]).toBe("var(--ws-brand)");
+    expect(within(container).getByRole("link", { name: /Відпустка,\s62\s%/ })).toBeTruthy();
+    expect(container.querySelectorAll(".ws-ring-skeleton")).toHaveLength(1);
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <RingProgressDemo />
+      </I18nProvider>,
+    );
+    expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
+  });
+
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {
     const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
     expect(container.querySelector("#g-field")!.textContent).toBe("Поле введення");
@@ -1186,7 +1207,10 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
     expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(at("one").queryByRole("radiogroup")).toBeNull();
-    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    act(() => at("disabled").getByRole("button", { name: "Параметри" }).click());
+    expect(at("disabled").getByRole("menuitemradio", { name: "Картки" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
     expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
   });

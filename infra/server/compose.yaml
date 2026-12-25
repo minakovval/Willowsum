@@ -15,6 +15,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./placeholder:/srv/placeholder:ro
+      # The web app of the live release and of the one before it, copied out of the images by /opt/willowsum/deploy.
+      - ./site:/srv/site:ro
       # The route to the live API slot (C5d): a folder, not one file, so a file replaced by rename is seen by a reload.
       - ./upstream:/etc/caddy/upstream:ro
       # Certificates and the ACME account: losing this volume means a new certificate request (rate limits), not data loss.

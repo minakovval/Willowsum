@@ -43,10 +43,10 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
     const { page } = world;
     await upload(page, FILE, file);
     await apply(page);
-    // IMP-08@main-flows FR 14: the tile «Транзакцій записано» (its name carries the number, without the thousands gap).
-    const written = page.getByRole("region", { name: /^Транзакцій записано: / });
+    // IMP-08@main-flows FR 14: the tile «Транзакцій записано» (its name carries the number, without the thousands gap; the period after it is left out).
+    const written = page.getByRole("button", { name: /^Транзакцій записано: / });
     await expect(written).toBeVisible();
-    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "")).toBe(
+    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "").replace(/,\d.*$/, "")).toBe(
       `Транзакційзаписано:${transactions}`,
     );
     const count = async (): Promise<number> =>
@@ -89,9 +89,9 @@ test("ACC-POC-03: the counters of «Перевірка розпізнаванн�
     await upload(world.page, FILE, file);
     expect(entry.rows.filter((r) => r.skip === "summary")).toHaveLength(2);
     // G16: the step shows only questions; all the file's rows are read (the count in the summary) and none is
-    // rejected (no «без суми» question for the summary rows).
+    // rejected (no question about rows with an error for the summary rows).
     await expect(world.page.getByText(new RegExp(`Усі ${transactions}\\s+рядк`))).toBeVisible();
-    await expect(world.page.getByText(/без суми/)).toHaveCount(0);
+    await expect(world.page.getByRole("button", { name: "Пропустити ці рядки" })).toHaveCount(0);
     await expect(world.page.getByText("Підсумки не збігаються")).toHaveCount(0);
   } finally {
     await world.close();

@@ -31,7 +31,7 @@ function services({ workerEnv }) {
 
 test('#2190: the worker gets WS_ERASURE_ADMIN_URL and no other service of the application does — both API slots, scheduler, release, smoke, alert, log scan', { skip: !hasCompose }, () => {
   const all = services({ workerEnv: true });
-  for (const name of ['api-a', 'api-b', 'worker', 'scheduler', 'release', 'smoke', 'smoke-account', 'alert', 'logscan']) assert.ok(all[name], name);
+  for (const name of ['api-a', 'api-b', 'worker', 'scheduler', 'release', 'smoke', 'smoke-account', 'erasure', 'alert', 'logscan']) assert.ok(all[name], name);
   assert.equal(all.worker.environment.WS_ERASURE_ADMIN_URL, CANARY);
   assert.equal(all.worker.environment.FROM_API, '1', 'the worker still reads api.env');
   for (const [name, service] of Object.entries(all))

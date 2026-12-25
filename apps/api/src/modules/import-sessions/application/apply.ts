@@ -5,6 +5,7 @@ import {
   outcomeCounts,
   PlanTooLargeError,
   ROW_OUTCOMES,
+  type FilledBatch,
   type IncomingRow,
   type PlanDeps,
   type PlanRequest,
@@ -57,7 +58,12 @@ import {
   type CreatedCategoriesTx,
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { formsOf, joinFiles, overtakenDefaults } from "./account-join.ts";
+import { progressTracker, type ApplyProgress } from "./apply-progress.ts";
+import { balanceCurrency, eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
+import { typedOf } from "./typed-fields.ts";
+import { filledOf } from "./fill-amount.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
@@ -93,6 +99,9 @@ import {
  *    after the one before it is written; once per batch and once per row by their own keys.
  * C. The result's counts in this module's transaction, and the audit entry (IMP-04 FR 10): the counts, the engine's
  *    versions and the recipes.
+ *
+ * While B runs, the rows handled are saved as «done of rows» on the result «in progress» (`apply-progress.ts`,
+ * IMP-08@main-flows FR 13), each save in this module's own short transaction; C replaces it with the counts.
  *
  * A crash after A leaves the result «in progress» (the batch read says `applying`): the next apply goes on from B under
  * the same attempt (B writes nothing twice), and the daily recovery (`recoverStuckApplications`) settles one nobody
@@ -132,11 +141,13 @@ export class ApplyNotReady extends Error {
 
 export const ROW_ISSUES = ["unreadable", "currency", "too-precise", "fee", "account", "text"] as const;
 export type RowIssue = (typeof ROW_ISSUES)[number];
+/** What a row of the issue «unreadable» misses. */
+export const ROW_UNREAD = ["no-date", "no-amount", "no-date-amount"] as const;
 /**
  * What more an issue says (#703 round 1), a field of its own beside the closed `issue` codes: `fee-basis` — «fee», the
  * statement's balances do not tell whether the amount includes the fee (the fee itself reads).
  */
-export const ROW_ISSUE_DETAILS = ["fee-basis"] as const;
+export const ROW_ISSUE_DETAILS = ["fee-basis", ...ROW_UNREAD] as const;
 export type RowIssueDetail = (typeof ROW_ISSUE_DETAILS)[number];
 
 /** At most this many rows are named in a refusal. */
@@ -166,11 +177,15 @@ export class ApplyRowsRefused extends Error {
     readonly fileId: string;
     readonly row: number | null;
     readonly issue: RowIssue;
+    readonly detail?: RowIssueDetail;
   }[];
+  /** All the rows that cannot be written; `rows` names at most {@link ROWS_NAMED} of them. */
+  readonly refusedRows: number;
 
   constructor(rows: ApplyRowsRefused["rows"]) {
     super(`Rows cannot be written: ${rows.length}`);
     this.name = "ApplyRowsRefused";
+    this.refusedRows = rows.length;
     this.rows = rows.slice(0, ROWS_NAMED);
   }
 }
@@ -197,6 +212,8 @@ export interface ApplicationTx extends SkippedTx {
   startApplication(
     application: StoredApplication & { readonly fromState: "parsed" | "needs-review" },
   ): Promise<void>;
+  /** How far the write is: only the attempt's own row «in progress», so a late save changes nothing. */
+  saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<void>;
   /** Only the attempt's own row «in progress». */
   finishApplication(batchId: string, attemptId: string, result: ApplicationResult): Promise<void>;
   dropApplication(batchId: string, attemptId: string): Promise<void>;
@@ -204,6 +221,11 @@ export interface ApplicationTx extends SkippedTx {
   stuckApplications(before: Date, limit: number): Promise<readonly StoredApplication[]>;
   /** FR 3: the applied batch with a file of the same content for the same account; null — none. */
   sameFileApplied(batchFileId: string, accountId: string): Promise<string | null>;
+  /**
+   * IMP-05@main-flows FR 12 (#2485): the space's other applied statement batches with a column chosen for empty amounts
+   * (decision `fill-amount`), one entry for each currency chosen.
+   */
+  filledBefore(batchId: string): Promise<FilledBatch[]>;
 }
 
 export type ApplyBatchesTx = ReviewBatchesTx &
@@ -230,6 +252,8 @@ export interface ApplyPorts {
     input: ImportWriteInput,
     plan: (context: ImportPlanContext) => Promise<ImportCounts>,
   ) => Promise<ImportWriteResult>;
+  /** A save of the progress failed; the apply goes on. */
+  readonly progressFailed?: (error: unknown) => void;
   /** Module transactions' `ImportedTransactions.settle` (#654). */
   readonly settle: (
     input: Pick<ImportWriteInput, "batchId" | "attemptId" | "accountIds">,
@@ -345,6 +369,8 @@ export interface ApplyRow extends IncomingRow {
   readonly sheetFingerprint?: string;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
+  /** IMP-05@main-flows FR 9: the fields of a typed row the person changed (`asRead` holds the read values). */
+  readonly typedFields?: readonly ("date" | "amount" | "description" | "counterparty")[];
 }
 
 /**
@@ -369,6 +395,53 @@ function originalOf(e: StatementEvent, amount: Money): Money | null {
  */
 export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | "transferMark">): boolean {
   return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
+}
+
+/** What a row moves on its account: the chosen reading, the flipped sign and a fee not in the amount. Throws on a text that is no number. */
+export function movementOf(
+  e: StatementEvent,
+  read: string,
+  flipped: boolean,
+  chosen: string | undefined,
+): Decimal {
+  // IMP-05@main-flows FR 8: a typed amount is what moves on the account — no reading, flip or fee is laid over it.
+  if (typedOf(e)?.fields.amount !== undefined) return new Decimal(read);
+  const engine = new Decimal(read);
+  // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
+  let amount = chosen === undefined ? engine : new Decimal(chosen).abs().times(engine.isNegative() ? -1 : 1);
+  if (flipped) amount = amount.negated();
+  // The account's movement: the amount with its fee in it (monobank), or the amount less the fee.
+  if (e.fee && e.feeIncluded === false) amount = amount.minus(new Decimal(e.fee.amount).abs());
+  return amount;
+}
+
+/**
+ * The account's currency for a row whose own is not settled (IMP-02@main-flows FR 1); null — it must be asked: the parse
+ * said so, or the one code the file names for the account is another one.
+ */
+export function lentCurrency(
+  e: Pick<StatementEvent, "currencyAbsent" | "currencyNamed" | "currencyOneOf">,
+  accountCurrency: string | null,
+): string | null {
+  if (e.currencyAbsent) return null;
+  if (e.currencyOneOf && accountCurrency !== null && !e.currencyOneOf.includes(accountCurrency)) return null;
+  return e.currencyNamed === undefined || e.currencyNamed === accountCurrency ? accountCurrency : null;
+}
+
+/**
+ * The row's currency can be written into the account: a known code, accepted on the row's date (owner decision
+ * 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01), and never the operation's currency in an account of
+ * another one. One rule for the apply, «Перевірка» and the preview of a currency choice.
+ */
+export function isCurrencyWritable(
+  e: Pick<StatementEvent, "currencyOfOperation">,
+  date: string,
+  currency: string,
+  accountCurrency: string | null,
+): boolean {
+  if (e.currencyOfOperation === true && accountCurrency !== null && currency !== accountCurrency)
+    return false;
+  return isCurrencyCode(currency) && isCurrencyAcceptedOn(currency, date);
 }
 
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
@@ -401,6 +474,8 @@ export function fileRows(
   const raw = new Map<number, string>();
   const excluded = new Set(plan.excluded);
   const flipped = new Set(plan.flipped);
+  // IMP-05@main-flows FR 12 (#2485): «імпортувати все одно» is the person's consent to write a filled row.
+  const forced = new Set(plan.forced);
   const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
   // IMP-15 FR 3: of a file with several accounts, only the rows of the accounts of this part (a row in no account — an
   // empty account column — and the rows of a skipped account are left out, counted as excluded).
@@ -427,18 +502,20 @@ export function fileRows(
     // as far as it goes (amount as written for a row: the sign flipped, a fee not in it taken off), for the plan only.
     if (e.bankStatus === "failed") {
       failed += 1;
-      const read = failedRow(e, flipped.has(e.row), review.accountCurrency);
+      // A reversal is the bank's fact: the plan compares the row as read, never the typed values.
+      const read = failedRow(typedOf(e)?.read ?? e, flipped.has(e.row), review.accountCurrency);
       if (read !== null) failedRows.push(read);
       continue;
     }
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
-    const currency = leg?.currency ?? e.currency ?? review.accountCurrency;
+    // A row whose currency must not be assumed stays without one: the person sees it (`currency`).
+    const currency = leg?.currency ?? e.currency ?? lentCurrency(e, review.accountCurrency);
     if (!leg || e.date === null) {
-      issues.push({ row: e.row, issue: "unreadable" });
+      const detail = leg ? "no-date" : e.date === null ? "no-date-amount" : "no-amount";
+      issues.push({ row: e.row, issue: "unreadable", detail });
       continue;
     }
-    // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
-    if (currency === null || !isCurrencyCode(currency) || !isCurrencyAcceptedOn(currency, e.date)) {
+    if (currency === null || !isCurrencyWritable(e, e.date, currency, review.accountCurrency)) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }
@@ -460,13 +537,7 @@ export function fileRows(
     }
     let amount: Decimal;
     try {
-      const read = new Decimal(leg.amount);
-      // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
-      const chosen = readings.get(e.row);
-      amount = chosen === undefined ? read : new Decimal(chosen).abs().times(read.isNegative() ? -1 : 1);
-      if (flipped.has(e.row)) amount = amount.negated();
-      // The account's movement: the amount with its fee in it (monobank), or the amount less the fee.
-      if (feeCharged !== null && e.feeIncluded === false) amount = amount.minus(feeCharged);
+      amount = movementOf(e, leg.amount, flipped.has(e.row), readings.get(e.row));
     } catch {
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
@@ -478,7 +549,9 @@ export function fileRows(
       continue;
     }
     if (amount.isZero()) {
-      zero += 1;
+      // IMP-05@main-flows FR 8: a typed fee that takes the whole amount never drops the row unnoticed.
+      if (typedOf(e)?.fields.fee !== undefined) issues.push({ row: e.row, issue: "fee" });
+      else zero += 1;
       continue;
     }
     let balance: Money | null;
@@ -513,12 +586,15 @@ export function fileRows(
     const reference = importedText(maskNumbers(e.reference), "reference");
     // #696 (IMP-04 FR 1): the key of a statement imported before the joined text — masked and clipped the same way; a
     // text the rule refuses is no key (the row is checked by its description).
-    const legacy = importedText(maskNumbers(e.legacyDescription ?? null), "description");
+    const typed = typedOf(e);
+    const legacy = importedText(maskNumbers((typed?.read ?? e).legacyDescription ?? null), "description");
     if (description === undefined || counterparty === undefined || reference === undefined) {
       issues.push({ row: e.row, issue: "text" });
       continue;
     }
-    if (!money.isNegative()) raw.set(e.row, `${e.counterparty ?? ""} ${e.description ?? ""}`);
+    // IMP-05@main-flows FR 9: the bank's own text names the source; a text typed over it (masked) must not hide it.
+    const printed = typed?.read ?? e;
+    if (!money.isNegative()) raw.set(e.row, `${printed.counterparty ?? ""} ${printed.description ?? ""}`);
     const operation = operationKey(e.operationId);
     rows.push({
       row: e.row,
@@ -532,8 +608,19 @@ export function fileRows(
       // keeps that origin, so the completed row of a later statement replaces it and a «Невдала» one reverses it.
       status: "posted",
       ...(e.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
+      // IMP-05@main-flows FR 12 (#2485): a typed amount or currency is the person's own, not the column's.
+      ...(filledOf(e) !== undefined &&
+      typed?.fields.amount === undefined &&
+      typed?.fields.currency === undefined
+        ? forced.has(e.row)
+          ? { consented: true as const }
+          : { filled: true as const }
+        : {}),
       ...(legacy !== undefined && legacy !== null && legacy !== description
         ? { legacyDescription: legacy }
+        : {}),
+      ...(typed
+        ? typedSides(e, typed, money, flipped.has(e.row), readings.get(e.row), review.accountCurrency)
         : {}),
       fee,
       original: originalOf(e, money),
@@ -565,6 +652,47 @@ export function fileRows(
 }
 
 /**
+ * IMP-05@main-flows FR 9: what a typed row carries beside its values — the row as the bank read it (`asRead`: the
+ * duplicate rules compare it, so a repeated statement still finds the transaction) and the fields a person changed, as
+ * the transaction marks them (`typedFields`). A value that was not read stays the typed one. Pure.
+ */
+function typedSides(
+  e: StatementEvent,
+  typed: NonNullable<ReturnType<typeof typedOf>>,
+  money: Money,
+  flipped: boolean,
+  chosen: string | undefined,
+  accountCurrency: string | null,
+): Pick<ApplyRow, "asRead" | "typedFields"> {
+  const { read, fields } = typed;
+  const leg = read.legs.length === 1 ? read.legs[0]! : null;
+  const currency = leg?.currency ?? read.currency ?? lentCurrency(read, accountCurrency) ?? money.currency;
+  let amount = money;
+  if (leg && isCurrencyCode(currency))
+    try {
+      const moved = movementOf(read, leg.amount, flipped, chosen);
+      if (!moved.isZero() && moved.decimalPlaces() <= currencyInfo(currency).minorUnits)
+        amount = Money.of(moved, currency);
+    } catch {
+      // An amount that did not read is no key of its own: the typed one stands.
+    }
+  const changed: NonNullable<ApplyRow["typedFields"]>[number][] = [];
+  if (fields.date !== undefined) changed.push("date");
+  if (fields.amount !== undefined || fields.currency !== undefined || !amount.equals(money))
+    changed.push("amount");
+  if (fields.description !== undefined) changed.push("description");
+  if (fields.counterparty !== undefined) changed.push("counterparty");
+  return {
+    asRead: {
+      date: read.date ?? e.date!,
+      amount,
+      description: importedText(maskNumbers(read.description), "description") ?? null,
+    },
+    typedFields: changed,
+  };
+}
+
+/**
  * IMP-18@main-flows FR 1, IMP-04@main-flows FR 5 (#1761): the rows of the user's own table — the file card says «table»
  * (an account column, the user's categories, the wide format; IMP-01 FR 3) — carry the fingerprint of the row as the
  * table writes it: the account it goes to, date, amount, currency, text and category, and the occurrence among identical
@@ -583,12 +711,14 @@ function withSheetFingerprints(
   const prints = fingerprintRows(
     ordered.map((r) => {
       const e = byRow.get(r.row);
+      // IMP-05@main-flows FR 9: the table's row is what the table says, not what was typed over it.
+      const { date, amount, description } = r.asRead ?? r;
       const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
       return {
         accountId,
-        date: r.date,
-        amount: r.amount,
-        description: r.description,
+        date,
+        amount,
+        description,
         category: cells.length === 0 ? null : cells.join(" › "),
       };
     }),
@@ -604,7 +734,7 @@ function withSheetFingerprints(
  */
 function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
   const leg = e.legs.length === 1 ? e.legs[0]! : null;
-  const currency = leg?.currency ?? e.currency ?? accountCurrency;
+  const currency = leg?.currency ?? e.currency ?? lentCurrency(e, accountCurrency);
   if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
   try {
     let amount = new Decimal(leg.amount);
@@ -648,6 +778,8 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     bankCategory: r.bankCategory,
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
+    ...(r.asRead ? { asRead: r.asRead } : {}),
+    ...(r.typedFields && r.typedFields.length > 0 ? { typedFields: r.typedFields } : {}),
     ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
     ...(r.fromTable ? { fromTable: true } : {}),
     ...(r.tableTransfer ? { tableTransfer: true } : {}),
@@ -686,6 +818,8 @@ interface Checked {
   readonly balances: readonly BalanceToSet[];
   /** IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies «+ додати ще валюту» adds to each existing account. */
   readonly addCurrencies: Readonly<Record<string, readonly string[]>>;
+  /** The batch's decisions: the rows are read in their accounts' currencies under them. */
+  readonly decisions: readonly Decided[];
 }
 
 /**
@@ -712,6 +846,41 @@ export function currenciesToAdd(
   return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort().slice(0, ADD_CURRENCIES_MAX)]));
 }
 
+/**
+ * The account(s) one file goes to under the person's decisions, as the review and the plan of each part; the apply's and
+ * the restore's (#2347). `madeIn`: the currency of each account the batch makes. Empty — every account of a file with
+ * several is skipped; null — the file has no account. Pure.
+ */
+export function accountParts(
+  review: FileReview,
+  plan: FilePlan,
+  madeIn: ReadonlyMap<string, string>,
+): readonly Pick<ReadyFile, "review" | "plan">[] | null {
+  const to = (accountId: string) => ({
+    ...review,
+    accountId,
+    accountCurrency: madeIn.get(accountId) ?? review.accountCurrency,
+  });
+  const several = plan.accounts;
+  if (several) {
+    // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
+    // of a skipped account are left out); all parts are of this batch and of this one original.
+    const targets = [...new Set(several.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
+    return targets.map((accountId, i) => ({
+      review: to(accountId),
+      plan: {
+        ...plan,
+        accounts: several.filter((a) => a.accountId === accountId),
+        elsewhere: several.filter((a) => a.accountId !== null && a.accountId !== accountId).map((a) => a.key),
+        leader: i === 0,
+      },
+    }));
+  }
+  if (review.accountId !== null) return [{ review: { ...review, accountId: review.accountId }, plan }];
+  // IMP-08@main-flows FR 8: a file that had no account goes where the person decided.
+  return plan.ownAccountId === undefined ? null : [{ review: to(plan.ownAccountId), plan }];
+}
+
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
 
 /** Step A's checks in the transaction (the batch locked); nothing written. */
@@ -729,64 +898,33 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   if (accepted.some((f) => !reviews.some((r) => r.batchFileId === f.id)))
     throw new BatchStateErrorFor(batch.state);
   const decisions = await tx.decisions(batchId);
-  const r = readiness(reviews, decisions);
+  const read = await tx.parses(batchId, "all");
+  // IMP-08@main-flows FR 21: an apply already started is finished as it was accepted — the question is asked before one only.
+  const unanswered = stored
+    ? undefined
+    : overtakenDefaults(decisions, joinFiles(reviews, decisions, formsOf(read)));
+  const r = readiness(reviews, decisions, unanswered);
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
   // IMP-08@main-flows FR 8: an account the apply makes has no stored currency yet — the one it is made in stands for it.
   const creates = accountsToCreate(reviews, decisions);
   const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
-  const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
+  const parses = new Map(read.map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   const idle: ParsedOf[] = [];
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;
     const parse = parses.get(review.batchFileId);
-    if (plan.accounts) {
-      // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
-      // of a skipped account are left out); all parts are of this batch and of this one original.
-      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-      const targets = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
-      if (targets.length === 0) idle.push({ parse });
-      for (const [i, accountId] of targets.entries()) {
-        files.push({
-          review: { ...review, accountId, accountCurrency: madeIn.get(accountId) ?? review.accountCurrency },
-          plan: {
-            ...plan,
-            accounts: plan.accounts.filter((a) => a.accountId === accountId),
-            elsewhere: plan.accounts
-              .filter((a) => a.accountId !== null && a.accountId !== accountId)
-              .map((a) => a.key),
-            leader: i === 0,
-          },
-          parse,
-          sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, accountId),
-        });
-      }
-      continue;
-    }
-    // IMP-08@main-flows FR 8: a file that had no account goes where the person decided.
-    if (review.accountId === null && plan.ownAccountId !== undefined) {
-      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-      files.push({
-        review: {
-          ...review,
-          accountId: plan.ownAccountId,
-          accountCurrency: madeIn.get(plan.ownAccountId) ?? review.accountCurrency,
-        },
-        plan,
-        parse,
-        sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, plan.ownAccountId),
-      });
-      continue;
-    }
+    const parts = accountParts(review, plan, madeIn);
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
-    if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
+    if (parts === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-    files.push({
-      review: { ...review, accountId: review.accountId },
-      plan,
-      parse,
-      sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, review.accountId),
-    });
+    if (parts.length === 0) idle.push({ parse });
+    for (const part of parts)
+      files.push({
+        ...part,
+        parse,
+        sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, part.review.accountId),
+      });
   }
   return {
     batch,
@@ -798,6 +936,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     categoryChoices: fileCategoryChoices(reviews, decisions),
     balances: balancesToSet(reviews, decisions),
     addCurrencies: currenciesToAdd(reviews, decisions),
+    decisions,
   };
 }
 
@@ -1037,13 +1176,18 @@ export async function applyBatch(
     const engineOrder = sealed.analysis.dates?.chosen.value.order ?? null;
     if (file.plan.dateOrder !== null && file.plan.dateOrder !== engineOrder)
       throw new ApplyUnsupported("date-order");
+    const events = eventsInAccountCurrency(
+      sealed.events.events,
+      file.review,
+      checked.decisions,
+      sealed.analysis,
+    );
     const merged = await withDescriptionMerchants(
-      fileRows(sealed.events.events, file.plan, file.review),
+      fileRows(events, file.plan, reviewUnderChoice(file.review, checked.decisions)),
       sealed.analysis,
       ports,
     );
-    for (const i of merged.issues)
-      issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    for (const i of merged.issues) issues.push({ fileId: file.review.batchFileId, ...i });
     // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
     // with the source «з файлу»; G15 part 1: «зіставити з наявною» takes the space's category, a label whose name the
     // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a
@@ -1053,7 +1197,7 @@ export async function applyBatch(
       ports,
       fileId,
       merged,
-      sealed.events.events,
+      events,
       checked.categories,
       checked.categoryChoices,
     );
@@ -1113,6 +1257,12 @@ export async function applyBatch(
 
   // B: module transactions writes every file's rows, each file planned after the one before it is written.
   const accountIds = [...new Set(prepared.map((p) => p.file.review.accountId))];
+  const progress = progressTracker({
+    rows: prepared.reduce((n, p) => n + p.rows.length + p.failedRows.length, 0),
+    save: (value) => ports.run((tx) => tx.saveProgress(batchId, attemptId, value)),
+    now: deps.now,
+    ...(ports.progressFailed ? { failed: ports.progressFailed } : {}),
+  });
   let counts: ImportCounts;
   try {
     counts = (
@@ -1147,11 +1297,18 @@ export async function applyBatch(
               return page;
             },
           };
+          // Here, not before the write: only the request that writes (under the accounts' lock) reports.
+          progress.start();
           for (const p of prepared) {
+            const fileProgress = progress.file(p.rows.length + p.failedRows.length);
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
             // IMP-15: the parts of one file each replace only their own account's skipped rows.
             const only = p.file.plan.accounts ? accountId : undefined;
+            // IMP-05@main-flows FR 12 (#2485): read only for a file with a filled row.
+            const filledBefore = p.rows.some((r) => r.filled)
+              ? await ports.run((tx) => tx.filledBefore(batchId))
+              : [];
             const planOf = (sameFileAppliedIn: string | null) =>
               ports.plan(
                 { candidates },
@@ -1163,6 +1320,7 @@ export async function applyBatch(
                   sameFileAppliedIn,
                   // FR 4 (#655): a card's balance also matches by its size (either basis); any other account by value.
                   creditCard: context.creditCard(accountId),
+                  filledBefore,
                 },
               );
             let planned = await planOf(p.file.sameFileAppliedIn);
@@ -1269,7 +1427,8 @@ export async function applyBatch(
             // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
             await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
-            const written = await context.create(create);
+            fileProgress.planned(create.length);
+            const written = await context.create(create, fileProgress.handled);
             const unlinked = [...written.unlinked];
             // IMP-04@main-flows FR 4 (#1798): a table row another row of the space already stands for (by its
             // fingerprint, written meanwhile by another import or a «Взяти») is not written: it is a duplicate of that
@@ -1356,6 +1515,7 @@ export async function applyBatch(
               else if (o.kind === "revert") continue;
               else outcomes.push(o);
             }
+            fileProgress.end();
           }
           const counted: Record<string, number> = { ...outcomeCounts(outcomes) };
           counted["excluded"] = prepared.reduce((n, p) => n + p.excluded, idleExcluded);
@@ -1386,7 +1546,10 @@ export async function applyBatch(
   // C: the counts, once; the audit entry (IMP-04 FR 10).
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
-  const statements = statementBalances(prepared.map((p) => p.file));
+  const statements = statementBalances(
+    prepared.map((p) => p.file),
+    checked.decisions,
+  );
   const finished = await finish(
     deps,
     ports.run,
@@ -1620,10 +1783,12 @@ export function withRowCurrencies(
     for (const r of p.rows) set.add(r.amount.currency);
     seen.set(p.file.review.accountId, set);
   }
-  return creates.map((c) => ({
-    ...c,
-    otherCurrencies: [...(seen.get(c.accountId) ?? [])].filter((x) => x !== c.currency).sort(),
-  }));
+  return creates.map((c) => {
+    const found = [...(seen.get(c.accountId) ?? [])].sort();
+    // IMP-08@main-flows FR 7: an account in several currencies is made in one its rows really have.
+    const currency = c.several && found.length > 0 && !found.includes(c.currency) ? found[0]! : c.currency;
+    return { ...c, currency, otherCurrencies: found.filter((x) => x !== currency) };
+  });
 }
 
 /** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */
@@ -1636,14 +1801,19 @@ export function withoutBalance(
 }
 
 /** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
-export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
+export function statementBalances(
+  files: readonly ReadyFile[],
+  decisions: readonly Decided[] = [],
+): StatementBalance[] {
   const out: StatementBalance[] = [];
   for (const { review, plan } of files) {
     // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them (per account: a later part, it needs a step for each account — migration 0023).
     if (plan.accounts) continue;
     const { bounds } = review.checks;
-    const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
+    const currency = balanceCurrency(review, decisions);
     if (!bounds.end || bounds.closing === null || !currency) continue;
+    // IMP-17 FR 3 (#2492): a balance of unknown meaning goes to the account only by the person's explicit choice.
+    if (bounds.balanceUnclear && !plan.balance) continue;
     out.push({
       batchFileId: review.batchFileId,
       accountId: review.accountId,

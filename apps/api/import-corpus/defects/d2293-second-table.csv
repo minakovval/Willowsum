@@ -1,0 +1,8 @@
+Data contabile;Data valuta;Descrizione;Accrediti;Addebiti;Descrizione estesa
+02.03.26;02.03.26;BONIFICO ESEMPIO;500.00;;TESTO ESEMPIO
+05.03.26;05.03.26;PAGAMENTO ESEMPIO;;-42.10;TESTO ESEMPIO
+;;;;;
+;;;Operazioni non contabilizzate;;
+;;;;;
+;Data;Descrizione;Accrediti;Addebiti;Descrizione estesa
+;11.03.26;PRENOTAZIONE ESEMPIO;;-60.00;TESTO ESEMPIO

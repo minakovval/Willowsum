@@ -24,7 +24,7 @@ const INSURANCE: readonly IconName[] = [
 ];
 
 /**
- * The «Іконки» section in design v2 (release ds, row C2a): the board DS11 set in its five groups (96 glyphs) and the
+ * The «Іконки» section in design v2 (release ds, row C2a): the board DS11 set in its five groups (101 glyphs) and the
  * fallback «інше» outside them (DS-12@ds AC 9), the insurance family at 32 px and every composed pair (parent → child).
  * Design v1 keeps its PoC section unchanged.
  */

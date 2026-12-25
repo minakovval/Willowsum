@@ -28,11 +28,17 @@ resource "oci_identity_policy" "server" {
     # The KMS adapter wraps and unwraps space keys with the master key and reads its current version; the key never
     # leaves KMS. Only those three permissions, on that one key: no signing, no export, no other key (ARC-06 FR 1).
     "Allow ${local.server_group} to use keys in ${local.compartment} where all {target.key.id = '${var.master_key_id}', any {request.permission = 'KEY_ENCRYPT', request.permission = 'KEY_DECRYPT', request.permission = 'KEY_READ'}}",
-    # Users' files: read and write through the file-storage adapter.
-    "Allow ${local.server_group} to manage objects in ${local.compartment} where target.bucket.name = '${local.bucket_files}'",
+    # Users' files, for the server's own identity (files-sync, files-restore): add, list and read,
+    # no more (#2257): it can neither overwrite nor delete a file or a version of it. No bucket permission. The API,
+    # worker and scheduler do not use this identity here: they use the S3 key of api.env (WS_S3_ACCESS_KEY_ID), of the
+    # user "files_app" (app-key.tf).
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_files}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
     # Off-site copies: the server may add and read copies, never delete or overwrite history, so a
     # compromised server cannot destroy the backups. Expiry is done by the lifecycle policy.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups}', target.bucket.name = '${local.bucket_secrets_backup}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+    # The erasure log (NFR-16@cloud FR 9, ADR-0013; #2166): add, list and read; never delete or overwrite, so a
+    # compromised server cannot take an erasure back out of the log.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_erasure_log}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
     # Delivery (ADR-0016, C5c part 2): /opt/willowsum/deploy pulls the API image with the server's own identity, so
     # no registry credential is stored on the server. Read only, the one API repository: no push, no delete.
     "Allow ${local.server_group} to read repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ'}}",
@@ -43,6 +49,8 @@ resource "oci_identity_policy" "server" {
     # The copy buckets in the second EU region (CICD-07 FR2; off until users outside the family, Q-065 «а»): the same
     # add and read only as in Madrid, never delete or overwrite.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups_second_region}', target.bucket.name = '${local.bucket_secrets_backup_second_region}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+    # The copy of the erasure log there (NFR-03@cloud FR 10), the same add and read only.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_erasure_log_second_region}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
   ] : [])
 }
 

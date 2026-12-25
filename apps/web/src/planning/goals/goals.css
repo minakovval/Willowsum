@@ -280,6 +280,11 @@
   gap: var(--ws-space-2);
 }
 
+/* The three-line hint of an old, approximate average: closer fields keep the step within 624 px (DS-01@PoC AC26). */
+.ws-form-step:has(> .goal-cushion[data-long-hint]) {
+  gap: var(--ws-space-3);
+}
+
 .goal-cushion-row {
   display: flex;
   gap: var(--ws-space-2);
@@ -290,6 +295,12 @@
 .goal-cushion-target {
   display: grid;
   gap: var(--ws-space-1);
+}
+
+/* Design v2: the column's own gap is the whole space under its label; the field's label margin would double it, and the
+   taller `caption` lines (DS-08@ds) would then push the step over 624 px (DS-01@PoC AC26). */
+[data-design="v2"] .goal-cushion-row .ws-field-label {
+  margin-block-end: 0;
 }
 
 .goal-cushion-months {
@@ -355,8 +366,8 @@
 
 .goal-cushion-sum .ws-muted,
 .goal-cushion-hint {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .goal-cushion-hint {
@@ -370,8 +381,8 @@
 }
 
 .goal-spend-caption {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 .goal-spend-find {
@@ -458,8 +469,8 @@
 }
 
 .goal-spend-what .ws-muted {
-  font-size: var(--ws-text-label-size);
-  line-height: var(--ws-text-label-line);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
 }
 
 /* «Ще N транзакцій»: the last row of the list (board PocPlanGoalSpend), not a button of its own. */

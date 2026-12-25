@@ -32,10 +32,17 @@ export const tilesOf = (counts: BatchResult["result"]["counts"]): Tiles => ({
 });
 
 /** The plural form of a count in the user's language (uk: one, few, many; the keys end `.one`, `.few`, `.many`, `.other`). */
-export function plural(t: Translate, locale: string, base: string, count: number, shown?: string): string {
+export function plural(
+  t: Translate,
+  locale: string,
+  base: string,
+  count: number,
+  shown?: string,
+  more?: Record<string, string>,
+): string {
   const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(count);
   const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
-  return t(`${base}.${form}` as MessageKey, { count: shown ?? count });
+  return t(`${base}.${form}` as MessageKey, { ...more, count: shown ?? count });
 }
 
 /** One row the apply refused: the file it is in (a name, or `null` for the whole batch), its number, the engine's issue code. */
@@ -82,6 +89,9 @@ export function whenText(locale: Locale, instant: string): string {
   }
 }
 
-/** IMP-04 FR 8: the rollback is open until `rollbackUntil` (7 days after the apply); the API gives the moment. */
+/** IMP-04 FR 8: the rollback is open until `rollbackUntil` (30 days after the apply); the API gives the moment and whether this user may cancel. */
 export const canRollback = (batch: BatchResult["batch"], now: number): boolean =>
-  batch.state === "applied" && batch.rollbackUntil !== null && Date.parse(batch.rollbackUntil) > now;
+  batch.state === "applied" &&
+  batch.cancelAllowed !== false &&
+  batch.rollbackUntil !== null &&
+  Date.parse(batch.rollbackUntil) > now;

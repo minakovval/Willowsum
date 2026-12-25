@@ -1,3 +1,4 @@
+import type { ApplyProgress } from "./apply-progress.ts";
 import type { StatementBalance } from "./statements.ts";
 
 /**
@@ -9,6 +10,8 @@ import type { StatementBalance } from "./statements.ts";
 /** Counts by outcome (duplicate-matching `ROW_OUTCOMES`, `outcomeCounts`) and the apply step's own counts. */
 export interface ApplicationResult {
   readonly counts: Readonly<Record<string, number>>;
+  /** Only while «in progress» (IMP-08@main-flows FR 13); the finished result has none. */
+  readonly progress?: ApplyProgress;
 }
 
 export interface StoredApplication {

@@ -174,7 +174,14 @@
     },
     "reports": {
       "layer": "process",
-      "dependsOn": ["accounts", "ledger"]
+      "dependsOn": [
+        "accounts",
+        "categorization",
+        "ledger",
+        "liabilities",
+        "transactions",
+        "transfer-matching"
+      ]
     },
     "saved-views": {
       "layer": "platform",
@@ -199,7 +206,7 @@
     },
     "transfer-matching": {
       "layer": "subject",
-      "dependsOn": ["categorization", "fx-rates", "transactions"]
+      "dependsOn": ["bulk-actions", "categorization", "fx-rates", "transactions"]
     }
   }
 }

@@ -1,18 +1,29 @@
 import {
   analyzeTable,
+  preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
+  checkControls,
   detectAccount,
   feesTaken,
   hasCardMask,
   maskedMismatch,
   matchAccount,
+  isTradeJournal,
   readCardDebt,
   readFigures,
   reviewStatement,
+  settleAmountDecimal,
+  withoutDoubtfulThousands,
+  withoutZeroTailFees,
+  balanceDoubt,
+  isCreditCard,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
   readEvents,
   readFileAccounts,
+  withReadRows,
   withRowCurrencies,
   readFeeBasis,
   withFeeBasis,
@@ -21,12 +32,16 @@ import {
   type StatementOptions,
   ignoringColumns,
   userAnalysisColumns,
+  isTransferMark,
+  readsYesMarks,
   looksLikeHistory,
   EVENT_LIMITS,
   applyExtract,
   alignToTable,
   withLabelColumns,
+  alignSecondHeaders,
   blankEmptyMarks,
+  withCutSums,
   applyRules,
   RULE_GROUPS,
   ruleRows,
@@ -35,6 +50,7 @@ import {
   type RecipeReport,
   type RuleGroup,
   type RuleWarning,
+  wordSigns,
 } from "../domain/index.ts";
 import { fileCard } from "./file-card.ts";
 import { sheetNotes } from "./sheet-notes.ts";
@@ -61,6 +77,11 @@ export interface StatementParse {
   readonly checks: StatementChecks;
   /** IMP-06 FR 5, FR 6: what the recipe's rules did — the format fingerprint match, the groups that changed something, the warnings and the rows left out; null without a recipe. */
   readonly recipe: RecipeReport | null;
+  /**
+   * IMP-09@main-flows FR 2: the column whose cells are read into each of the person's own fields (`category`,
+   * `transferMark`, …) — the recipe's roles and the engine's own finds; empty when there is none.
+   */
+  readonly userCells: readonly { readonly column: number; readonly role: string }[];
 }
 
 /** The recipe's account value, opened in the worker (wave 2 row 41 part 3). Never leaves the worker. */
@@ -86,13 +107,21 @@ function withUserCells(
   return cells.length === 0 ? options : { ...options, userCells: cells };
 }
 
+/**
+ * `readDelimitedFile` with the sheet of a workbook chosen by the statement's own reading (IMP-15 FR 8, #2294): every
+ * reader of a statement file — the parse, the original page, the history parse — reads the same sheet.
+ */
+export function readStatementFile(bytes: Uint8Array, options: ReadOptions = {}): FileReading {
+  return readDelimitedFile(bytes, options, (sheet) => parseStatement(sheet).events.events);
+}
+
 export function parseStatement(
   bytes: Uint8Array,
   options: ReadOptions = {},
   statement: StatementOptions = {},
   binding?: OpenedAccountBinding,
 ): StatementParse {
-  const { rows: fileRows, headerRow, ...reading } = readDelimitedFile(bytes, options);
+  const { rows: fileRows, headerRow, ...reading } = readStatementFile(bytes, options);
   // IMP-06 v2 FR 10, FR 11: the file's locale and the currency the caller names are hints of the analysis.
   const hinted =
     statement.fixedCurrency ??
@@ -113,17 +142,35 @@ export function parseStatement(
       ? fileRows
       : fileRows.map((r, i) => (left.excluded.has(i) && i >= firstRow ? [] : r));
   // IMP-06@main-flows FR 1 (BUD-21 FR 29): «—», «N/A» and the like print «no value»: an empty cell in every column.
-  const rows = blankEmptyMarks(kept, headerRow === null ? firstRow : headerRow + 1);
+  // A second header of the same table reads as a repeated one (`alignSecondHeaders`).
+  const rows = alignSecondHeaders(
+    blankEmptyMarks(kept, headerRow === null ? firstRow : headerRow + 1),
+    firstRow,
+    headerRow,
+  );
+  // The figure lines of a block above a second table's header are no operations, when the engine chose the header (a
+  // given header reads every row under it). Told from the file's own rows, as `findHeaderRow` does.
+  const above =
+    options.headerRow === undefined ? preambleFigures(fileRows, firstRow, headerRow) : new Set<number>();
+  const operations = above.size === 0 ? rows : rows.map((r, i) => (above.has(i) ? [] : r));
+  // The lines about the file keep the figure lines: «Opening balance: 100,000 JPY» or an IBAN there still counts.
+  const preamble = preambleRows(rows, firstRow, headerRow, above);
+  const upper = options.headerRow === undefined ? rowsAboveSecondHeader(rows, firstRow, headerRow) : null;
   // IMP-05 FR 1: the statement's own figures («Вхідний залишок», «Разом») are found first and left out of the table's
   // analysis and of the events; their values are then read under the table's number format.
-  const labelled = readFigures(
-    rows,
-    headerRow,
-    firstRow,
-    analyzeTable(rows, headerRow, firstRow, context),
-  ).exclude;
+  const labelled = new Set([
+    ...above,
+    ...readFigures(
+      rows,
+      headerRow,
+      firstRow,
+      analyzeTable(operations, headerRow, firstRow, upper ? { ...context, preamble: upper } : context),
+      above,
+    ).exclude,
+  ]);
   const table = labelled.size === 0 ? rows : rows.map((r, i) => (labelled.has(i) ? [] : r));
-  const engine = analyzeTable(table, headerRow, firstRow, context);
+  const told = upper?.map((r, i) => (labelled.has(firstRow + i) && !above.has(firstRow + i) ? [] : r));
+  const engine = analyzeTable(table, headerRow, firstRow, told ? { ...context, preamble: told } : context);
   // BUD-21 FR 2, IMP-08 FR 17 (row 243): the columns of the user's own analysis, recognised as a history file's are;
   // for a file imported as a statement they are not read (each is «ignore» for the figures, the events and the checks).
   const userColumns = userAnalysisColumns(table, headerRow, firstRow, engine);
@@ -140,8 +187,8 @@ export function parseStatement(
   // repeated labels are no part of the description.
   const own = withLabelColumns(named, table, headerRow);
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
-  const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
-  const analysis = ruled?.analysis ?? own;
+  const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules, preamble) : null;
+  const read0 = ruled?.analysis ?? own;
   const options2: StatementOptions = ruled
     ? {
         ...statement,
@@ -151,24 +198,76 @@ export function parseStatement(
           : {}),
       }
     : statement;
-  const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis);
+  // #2278: in a three-decimal currency the balances settle how the amounts write decimals; a recipe's mark stands.
+  const analysis = rules?.numbers
+    ? read0
+    : settleAmountDecimal(rows, headerRow, firstRow, read0, options2, statement.account?.kind, labelled);
+  const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis, above);
+  // #2287: «####» in a debit or credit column is a sum the sheet cut, never a zero.
+  const sides = analysis.columns.filter((c) => ["debit", "credit"].includes(c.role.chosen.value));
+  const summed = withCutSums(
+    rows,
+    alignSecondHeaders(kept, firstRow, headerRow),
+    sides.map((c) => c.column),
+  );
   const zero = rules?.filters?.skipZeroAmounts
     ? zeroAmountRows(
-        rows,
+        summed,
         headerRow === null ? firstRow : headerRow + 1,
         analysis,
         new Set([...labelled, ...exclude]),
       )
     : new Set<number>();
-  const extracted = readEvents(
-    rows,
+  // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
+  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
+  const multi = readFileAccounts(
+    operations,
+    headerRow,
+    analysis.columns.find((c) => c.role.chosen.value === "account")?.column,
+    analysis.columns.some(
+      (c) =>
+        ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
+        c.role.evidence.some((e) => ["header-word", "recipe-rule", "debit-credit-columns"].includes(e.code)),
+    ) ||
+      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
+      isTradeJournal(headerRow === null ? [] : (rows[headerRow] ?? [])),
+  );
+  // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events —
+  // but not a column the recipe gives a role: the person's choice, «ignore» included, wins over the engine's find.
+  const chosen = new Set(rules?.columns?.map((c) => c.column));
+  const withCells = withUserCells(
+    options2,
+    statement.userColumns === "ignore" ? [] : userColumns.filter((c) => !chosen.has(c.column)),
+  );
+  const raw = readEvents(
+    summed,
     headerRow,
     firstRow,
     analysis,
-    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
-    withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
+    { ...withCells, preamble },
     new Set([...labelled, ...exclude, ...zero]),
+    multi.byRow,
   );
+  // A code of the operation («1», «+») in a «Тип» column is no transfer: the apply would take it for «yes».
+  const flag = withCells.userCells?.find((c) => c.role === "transfer-flag");
+  const yes =
+    flag === undefined ||
+    readsYesMarks(
+      analysis.columns.find((c) => c.column === flag.column)?.header ?? null,
+      options2.userCells?.includes(flag) === true,
+    );
+  const extracted = yes
+    ? raw
+    : {
+        ...raw,
+        events: raw.events.map((e) =>
+          e.transferMark != null &&
+          isTransferMark(e.transferMark, true) &&
+          !isTransferMark(e.transferMark, false)
+            ? { ...e, transferMark: null }
+            : e,
+        ),
+      };
   const extract = rules?.extract
     ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
     : null;
@@ -178,22 +277,20 @@ export function parseStatement(
   const card = readCardDebt(read, printed, statement.account?.kind);
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
-  const feeReading = readFeeBasis(card.events, figures, analysis);
-  const read2 = withFeeBasis(card.events, feeReading);
-  // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
-  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
-  const multi = readFileAccounts(
-    rows,
-    headerRow,
-    analysis.columns.find((c) => c.role.chosen.value === "account")?.column,
-    analysis.columns.some(
-      (c) =>
-        ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
-        c.role.evidence.some((e) => ["header-word", "recipe-rule", "debit-credit-columns"].includes(e.code)),
-    ) ||
-      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
-      read2.events.some((e) => e.flags.includes("not-cash-movement")),
+  const printedBasis = readFeeBasis(card.events, figures, analysis);
+  const { chainRows, equationVerified } = checkControls(
+    figures,
+    printedBasis?.basis === "excluded" ? feesTaken(card.events) : card.events,
   );
+  // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,
+  // counted with the fees, prove the reading.
+  // #2471: nor are the thousands of a doubtful operation's cell, unless the balances prove them.
+  const certain = equationVerified
+    ? card.events
+    : withoutDoubtfulThousands(rows, analysis, card.events, chainRows);
+  const taken = withoutZeroTailFees(rows, analysis, certain, chainRows);
+  const feeReading = readFeeBasis(taken, figures, analysis);
+  const read2 = withFeeBasis(taken, feeReading);
   const events =
     multi.wide !== null
       ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
@@ -211,15 +308,50 @@ export function parseStatement(
               return account === undefined ? e : { ...e, account };
             }),
           };
-  const preamble = rows.slice(firstRow, headerRow ?? firstRow);
+  // IMP-05 FR 5: a printed sign its direction word denies is «знак не підтверджено», unless the balance chain proves it.
+  // Amounts stay as printed. Not where a recipe chose the sign, nor where the engine reads it from elsewhere.
+  const signChosen = rules?.sign !== undefined && rules.sign.mode !== "auto";
+  const printedBoth =
+    analysis.sign?.chosen.value === "as-printed" &&
+    analysis.sign.evidence.some((e) => e.code === "negative-amounts");
+  const words = printedBoth && !signChosen && multi.wide === null ? wordSigns(kept, analysis, events) : null;
+  const moved = (e: typeof events) => (feeReading?.basis === "excluded" ? feesTaken(e) : e);
+  // A card's debt the chain does not confirm (FR 6), or a balance that may be a debt or a running total (FR 5): that
+  // chain proves no sign.
+  const chainOfSigns = () => {
+    const controls = checkControls(figures, moved(events));
+    const kind = statement.account?.kind;
+    const doubt = balanceDoubt(moved(events), analysis, {
+      creditCard: isCreditCard(kind, hasCardMask(preamble) || binding?.by === "mask"),
+      signChosen,
+      startsAtZero: controls.startsAtZero,
+      debtInverted: debt?.status === "inverted",
+    });
+    return doubt.balance ? new Set<number>() : controls.chainRows;
+  };
+  const proven =
+    words && words.denied.size > 0 && debt?.status !== "unconfirmed" ? chainOfSigns() : new Set<number>();
+  const marked =
+    words === null || words.denied.size === 0
+      ? events
+      : {
+          ...events,
+          events: events.events.map((e) =>
+            words.denied.has(e.row) && !proven.has(e.row) && !e.flags.includes("sign-unclear")
+              ? { ...e, flags: [...e.flags, "sign-unclear" as const] }
+              : e,
+          ),
+        };
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
   const checks = reviewStatement({
     rows,
     firstRow,
     analysis,
-    events: feeReading?.basis === "excluded" ? feesTaken(events) : events,
+    events: moved(marked),
     figures,
+    signChosen,
+    ...(words ? { wordRows: words.agreeing } : {}),
     ...(statement.account ? { account: statement.account } : {}),
     match: account,
     masked: binding ? maskedMismatch(preamble, binding.by, binding.value) : null,
@@ -237,14 +369,27 @@ export function parseStatement(
   return {
     reading,
     analysis,
-    events,
+    events: marked,
     account,
+    // Per role the first column is the one read; a table with one amount column per account reads none of them.
+    userCells: (multi.wide !== null ? [] : (withCells.userCells ?? [])).filter(
+      (c, i, all) => all.findIndex((x) => x.role === c.role) === i,
+    ),
     checks: {
       ...checks,
       detected,
       ...(userColumns.length > 0 ? { userColumns } : {}),
       // IMP-08@main-flows FR 7: an account named in the rows takes the one currency its rows print.
-      ...(multi.summary ? { accounts: withRowCurrencies(multi.summary, events.events) } : {}),
+      ...(multi.summary
+        ? {
+            accounts: withReadRows(
+              withRowCurrencies(multi.summary, events.events, events.derivedCurrencies),
+              events.events,
+            ),
+          }
+        : events.derivedCurrencies
+          ? { currencyDerived: true as const }
+          : {}),
       ...(sheets.length > 0 ? { sheets } : {}),
       card: fileCard({
         workbook: isExcelPackage(bytes),

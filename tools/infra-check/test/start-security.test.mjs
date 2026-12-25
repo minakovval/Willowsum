@@ -15,9 +15,9 @@ const statementsOf = (name) => {
   return [...p.body.matchAll(/^\s*"(Allow [^\n]*)",?$/gm)].map((m) => m[1]);
 };
 
-test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies, read of the API image repository and its own Run Commands", () => {
+test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies and on the erasure log, read of the API image repository and its own Run Commands", () => {
   const st = statementsOf("server");
-  assert.equal(st.length, 6, "no extra server statement (the sixth only with the second-region switch)");
+  assert.equal(st.length, 8, "no extra server statement (two of them only with the second-region switch)");
   const S = "\\$\\{local\\.server_group\\}";
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
@@ -25,7 +25,7 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
       `^Allow ${S} to use keys in ${C} where all \\{target\\.key\\.id = '\\$\\{var\\.master_key_id\\}', any \\{request\\.permission = 'KEY_ENCRYPT', request\\.permission = 'KEY_DECRYPT', request\\.permission = 'KEY_READ'\\}\\}$`,
     ),
     new RegExp(
-      `^Allow ${S} to manage objects in ${C} where target\\.bucket\\.name = '\\$\\{local\\.bucket_files\\}'$`,
+      `^Allow ${S} to manage objects in ${C} where all \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_files\\}', any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
     ),
     new RegExp(
       `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
@@ -33,6 +33,13 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
     // CICD-07@cloud FR 2: the copy buckets in the second EU region, the same add/read only (off, Q-065 «а»).
     new RegExp(
       `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups_second_region\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup_second_region\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
+    ),
+    // NFR-16@cloud FR 9 (#2166): the erasure log, add/list/read only, in Madrid and behind the switch in the second region.
+    ...["bucket_erasure_log", "bucket_erasure_log_second_region"].map(
+      (b) =>
+        new RegExp(
+          `^Allow ${S} to manage objects in ${C} where all \\{target\\.bucket\\.name = '\\$\\{local\\.${b}\\}', any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
+        ),
     ),
     // C5c part 2 (ADR-0016): the server pulls the API image by digest with its own principal — read only, one repository.
     new RegExp(

@@ -14,6 +14,7 @@ import { REPO_ROOT } from '../lib/hcl.mjs';
 const DIR = path.join(REPO_ROOT, 'infra/server/backup');
 const DRILL = path.join(DIR, 'restore-drill');
 const PULL = path.join(DIR, 'drill-image-pull');
+const LIB = path.join(REPO_ROOT, 'infra/server/registry-login.sh'); // installed as /opt/willowsum/registry-login.sh
 const REPO = 'xx.ocir.io/ns/willowsum/api';
 const HEX = 'c'.repeat(64);
 const IMAGE = `${REPO}@sha256:${HEX}`;
@@ -42,8 +43,8 @@ case "$url" in
   */identity/cert.pem|*/identity/intermediate.pem) cat "$FAKE_PKI/cert.pem" ;;
   */identity/key.pem) cat "$FAKE_PKI/key.pem" ;;
   */instance/canonicalRegionName) printf 'eu-madrid-3' ;;
-  */v1/x509) printf '{"token":"%s"}' "$FAKE_SESSION" >"$out"; printf '%s' "\${FAKE_SESSION_HTTP:-200}" ;;
-  */20180419/docker/token) printf '{"token":"%s"}' "$FAKE_TOKEN" >"$out"; printf '%s' "\${FAKE_TOKEN_HTTP:-200}" ;;
+  */v1/x509) if [ -n "$FAKE_SESSION_BODY" ]; then printf '%s' "$FAKE_SESSION_BODY" >"$out"; else printf '{"token":"%s"}' "$FAKE_SESSION" >"$out"; fi; printf '%s' "\${FAKE_SESSION_HTTP:-200}" ;;
+  */20180419/docker/token) if [ -n "$FAKE_TOKEN_BODY" ]; then printf '%s' "$FAKE_TOKEN_BODY" >"$out"; else printf '{"token":"%s"}' "$FAKE_TOKEN" >"$out"; fi; printf '%s' "\${FAKE_TOKEN_HTTP:-200}" ;;
   *) exit 7 ;;
 esac
 `;
@@ -101,6 +102,7 @@ function sandbox({ image = IMAGE, release = REPO } = {}) {
     WS_BACKUP_ENV: path.join(root, 'backup.env'),
     WS_DRILL_STATE: path.join(root, 'state'),
     WS_DRILL_PULL: PULL,
+    WS_REGISTRY_LIB: LIB,
     WS_RCLONE: path.join(root, 'bin/rclone'),
     WS_ALERT_SEND: path.join(root, 'alert-send'),
     WS_DRILL_INSIDE: path.join(root, 'inside'),
@@ -244,14 +246,53 @@ test('CICD-07@cloud FR 3: a login folder left by a killed run is removed by the 
   assert.ok(!fs.existsSync(path.join(s.root, 'state/login-old')));
 });
 
+test('CICD-07@cloud FR 3, #2191: an instance certificate with no tenancy stops the login with its reason, before anything is sent', () => {
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-pki-'));
+  roots.push(other);
+  const r0 = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/OU=synthetic',
+    '-keyout', path.join(other, 'key.pem'), '-out', path.join(other, 'cert.pem')]);
+  assert.equal(r0.status, 0, String(r0.stderr));
+  const s = sandbox();
+  const r = s.pull(IMAGE, { FAKE_PKI: other });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^drill-image-pull: ERROR: no tenancy in the instance certificate$/m);
+  assert.deepEqual(s.log().filter((l) => /v1\/x509|docker\/token|^DOCKER (login|pull)/.test(l)), []);
+});
+
+test('CICD-07@cloud FR 3, #2191: an answer that is not JSON stops the login with the step that got no token, and nothing is pulled', () => {
+  for (const [extra, reason] of [
+    [{ FAKE_SESSION_BODY: '<html>bad gateway</html>' }, /^drill-image-pull: ERROR: instance principal session: no token$/m],
+    [{ FAKE_TOKEN_BODY: '<html>bad gateway</html>' }, /^drill-image-pull: ERROR: registry token: empty$/m],
+  ]) {
+    const s = sandbox();
+    const r = s.pull(IMAGE, extra);
+    assert.equal(r.status, 1, JSON.stringify(extra));
+    assert.match(r.stderr, reason);
+    assert.deepEqual(s.log().filter((l) => /^DOCKER (login|pull)/.test(l)), []);
+    clean(s, r);
+  }
+});
+
+test('CICD-07@cloud FR 3, #2191: without the shared login file the pull fails with what to run again, before any call', () => {
+  const s = sandbox();
+  for (const present of ['0', '1']) {
+    const r = s.pull(IMAGE, { WS_REGISTRY_LIB: path.join(s.root, 'no-such-file'), FAKE_PRESENT: present });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^drill-image-pull: ERROR: missing \S+: copy the whole infra\/server folder and run setup\.sh and setup-backup\.sh again$/m);
+  }
+  assert.deepEqual(s.log(), []);
+});
+
 test('CICD-07@cloud FR 3: every network call has a time limit (docker pull: the one restore-drill gives the step), and setup installs the script for root only', () => {
-  const text = fs.readFileSync(PULL, 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  const text = [PULL, LIB].map((f) => fs.readFileSync(f, 'utf8')).join('\n').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
   const curls = text.split('\n').filter((l) => /(^|\| |\s)curl /.test(l));
   assert.equal(curls.length, 3);
   for (const l of curls) assert.match(l, /curl [^\n]*--max-time \d+/);
-  for (const cmd of ['login', 'logout', 'image']) assert.match(text, new RegExp(`timeout -k \\d+ \\d+ "\\$docker" ${cmd}`));
+  for (const cmd of ['logout', 'image']) assert.match(text, new RegExp(`timeout -k \\d+ \\d+ "\\$docker" ${cmd}`));
+  assert.match(text, /timeout -k \d+ \d+ "\$\{registry_docker:-docker\}" login/);
   assert.match(fs.readFileSync(DRILL, 'utf8'), /timeout -k 30 "\$pull_wait" "\$pull" "\$image"/);
   const setup = fs.readFileSync(path.join(DIR, 'setup-backup.sh'), 'utf8');
   assert.match(setup, /for p in restore-drill restore-drill-inside drill-image-pull; do/);
+  assert.match(setup, /install -o root -g root -m 0644 "\$here\/\.\.\/registry-login\.sh" \/opt\/willowsum\/registry-login\.sh$/m);
   assert.doesNotMatch(setup, /NOPASSWD: [^\n]*drill-image-pull/);
 });

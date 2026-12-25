@@ -30,31 +30,42 @@ export const categoryFigures = (created: CreatedCategories): { categories: numbe
   newGroups: new Set(created.filter((c) => c.groupMade).map((c) => c.groupId)).size,
 });
 
-/** The pairs the apply stored as doubtful (`reason`), and those left to confirm — the batch's proposals without one. */
+/**
+ * The pairs of transfers left to confirm (the batch's proposals) and the merges the apply stored as doubtful
+ * (`reason`). The two are different lists: a doubtful merge is not one of the proposed transfers.
+ */
 export const pairFigures = (
   followUp: FollowUp,
   proposals: DoubtfulProposals | null,
-): { toConfirm: number; more: boolean; doubtful: number } => {
-  const doubtful = proposals ? proposals.items.filter((i) => i.reason !== undefined).length : 0;
-  return {
-    toConfirm: Math.max(followUp.transferProposals.count - doubtful, 0),
-    more: followUp.transferProposals.more,
-    doubtful,
-  };
-};
+): { toConfirm: number; more: boolean; doubtful: number } => ({
+  toConfirm: followUp.transferProposals.count,
+  more: followUp.transferProposals.more,
+  doubtful: proposals ? proposals.items.filter((i) => i.reason !== undefined).length : 0,
+});
 
 /** The items of the list in the recommended order (IMP-08@main-flows FR 14; «Правила з історії» first, BUD-21@main-flows FR 8; «Рядки, які не імпортовано», IMP-14@main-flows AC1, last as in FR 14); an item is in the list while it has a count. */
 export const ITEM_ORDER = ["history", "pairs", "doubtful", "balances", "uncategorized", "errors"] as const;
 export type ItemId = (typeof ITEM_ORDER)[number];
 export type ItemCounts = Readonly<Record<ItemId, number>>;
 
+/**
+ * «Рядки, які не імпортовано» asks nothing: the apply refuses a batch while a row with an error is neither fixed nor
+ * skipped, so on «Готово» every such row was skipped by the person. It is shown as done and is never one of those left.
+ */
+export type OpenItemId = Exclude<ItemId, "errors">;
+export const isOpenable = (id: ItemId): id is OpenItemId => id !== "errors";
+
 /** Items the import gave: with a count now, or seen with one earlier on this visit (then they are «вирішено»). */
 export function listedItems(counts: ItemCounts, seen: ReadonlySet<ItemId>): { id: ItemId; done: boolean }[] {
   return ITEM_ORDER.filter((id) => counts[id] > 0 || seen.has(id)).map((id) => ({
     id,
-    done: counts[id] === 0,
+    done: !isOpenable(id) || counts[id] === 0,
   }));
 }
 
+/** The items that still wait for the person, in the order of the list. */
+export const openItems = (counts: ItemCounts): OpenItemId[] =>
+  ITEM_ORDER.filter(isOpenable).filter((id) => counts[id] > 0);
+
 /** How many items are left (the banner on «Транзакції» shows while this is above zero). */
-export const itemsLeft = (counts: ItemCounts): number => ITEM_ORDER.filter((id) => counts[id] > 0).length;
+export const itemsLeft = (counts: ItemCounts): number => openItems(counts).length;

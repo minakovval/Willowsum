@@ -4,7 +4,7 @@
 
 Read when you request the reviewers' confirmation after a merge (`sync-branch` §7).
 
-Every merge into a PR that has a reviewer verdict needs a confirmation on the new head SHA:
+Every merge into a full PR that has a reviewer verdict needs a confirmation on the new head SHA:
 
 - the merge changed reviewed code of the PR (conflicts, adaptations, auto-merged files both sides touched) → the
   reviewers (a fresh agent, narrow brief: the merge commit's diff against the previous head restricted to the branch's
@@ -16,6 +16,5 @@ Every merge into a PR that has a reviewer verdict needs a confirmation on the ne
   «6. Confirmation rounds»).
 
 The lead confirms without an agent when the merge checklist allows it
-([merge checklist](../../pr-pipeline/references/merge-checklist.md), «The lead confirms a sync itself»; conditions per
-kind of PR: [sync confirm](../../pr-pipeline/references/merge-sync-confirm.md)). Report both SHAs to the lead in the
+([merge checklist](../../pr-pipeline/references/merge-checklist.md), «The lead confirms a sync itself»). Report both SHAs to the lead in the
 fixed form of `sync-branch` §7.

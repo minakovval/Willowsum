@@ -4,7 +4,7 @@ import { motion } from "../tokens/motion.ts";
 
 /**
  * `running` — the fill follows `value` of `max`; `counting` — the number of steps is not known yet: an empty
- * track and «Рахуємо…»; `done` — the whole track in `gain`, «✓ Готово · N»; `error` — the fill stops where it
+ * track and «Рахуємо…» (or the place's `text`); `done` — the whole track in `gain`, «✓ Готово · N»; `error` — the fill stops where it
  * was, «✕ Помилка · N з M» in `loss` and the place's `action`.
  */
 export type ProgressState = "running" | "counting" | "done" | "error";
@@ -22,12 +22,14 @@ export interface ProgressProps {
   state?: ProgressState | undefined;
   /** What is counted, for the announcement of the completion («транзакцій» → «Готово, 1 214 транзакцій»). */
   unit?: string;
-  /** While running: the status in the place's own words («Розпізнаємо сторінку 4 з 12») instead of «4 з 12 · лишилось 8». */
+  /** While running or counting: the status in the place's own words («Розпізнаємо сторінку 4 з 12») instead of «4 з 12 · лишилось 8». */
   text?: ReactNode;
   /** The place's action for an error («Спробувати ще раз»); shown only in the `error` state. */
   action?: ReactNode;
   /** `inline` — the text beside the bar (12 px); `stacked` — the text above it (6 px). */
   layout?: "inline" | "stacked";
+  /** `false` — no live region: the place says what matters itself, the changing number is not read out. */
+  announce?: boolean;
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function Progress({
   text,
   action,
   layout = "inline",
+  announce = true,
   className,
 }: ProgressProps) {
   const { t, locale } = useI18n();
@@ -77,7 +80,7 @@ export function Progress({
 
   const status =
     current === "counting" ? (
-      <span className="ws-progress-text">{t("progress.counting")}</span>
+      <span className="ws-progress-text">{text ?? t("progress.counting")}</span>
     ) : current === "done" ? (
       <span className="ws-progress-text ws-progress-text--done">
         {t("progress.done", { count: counts.total })}
@@ -136,9 +139,11 @@ export function Progress({
         )}
       </div>
       {/* One polite status outside the bar: running changes at most once every 5 s, the end at once. */}
-      <span role="status" className="ws-visually-hidden">
-        {announcement}
-      </span>
+      {announce && (
+        <span role="status" className="ws-visually-hidden">
+          {announcement}
+        </span>
+      )}
     </div>
   );
 }

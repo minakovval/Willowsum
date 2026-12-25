@@ -1,6 +1,7 @@
 import { exchangeRate, Money, type ExchangeRate } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import { transferDate, transferDifference, type OneSidedState } from "../../domain/index.ts";
+import type { ObviousFacts } from "../../application/transactions.ts";
 
 /**
  * IMP-03@PoC FR 14, FR 18, FR 20, FR 22 — what «Пари → Односторонні» and «Пари → Підтверджені» read, and the free single
@@ -38,6 +39,8 @@ export interface ConfirmedPair {
   readonly difference: { readonly amount: Money; readonly side: "outflow" | "inflow" } | null;
   /** FR 21: the category chosen for it; null — «Комісії банку». */
   readonly feeCategoryId: string | null;
+  /** IMP-03@PoC FR 29: the system joined the pair itself (the mark on «Підтверджені»). */
+  readonly joinedBySystem: boolean;
 }
 
 export interface OneSidedSide extends PairListSide {
@@ -105,6 +108,10 @@ export async function pairingSingles(
   }));
 }
 
+/** IMP-03@PoC FR 33: a bulk action of «Односторонні» changed the row: the system joins no pair with it. */
+const BLOCKED = `EXISTS (SELECT 1 FROM auto_join_blocks b
+                          WHERE b.household_id = transactions.household_id AND b.transaction_id = transactions.id)`;
+
 /**
  * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the free transactions the import batch `batchId` wrote from rows its user's
  * table marked as transfers (0026_table_transfer.sql) — in no transfer, shown, posted, not split, not merged, not zero,
@@ -122,7 +129,7 @@ export async function tableTransferSides(
             NULLIF(concat_ws(' ', description, bank_description), '') AS description, import_batch_id
        FROM transactions
       WHERE household_id = $1 AND ${FREE} AND table_transfer AND import_batch_id = $2::uuid AND amount <> 0
-        AND (one_sided IS NULL OR one_sided <> 'dismissed')
+        AND (one_sided IS NULL OR one_sided <> 'dismissed') AND NOT ${BLOCKED}
       ORDER BY occurred_on, id
       LIMIT $3`,
     [householdId, batchId, limit],
@@ -154,6 +161,38 @@ export async function pairingTexts(
     [householdId, [...ids]],
   );
   return rows.map((r) => ({ transactionId: r.id, counterparty: r.counterparty, description: r.description }));
+}
+
+/** IMP-03@PoC FR 25–27: the facts of `ids`, as they are in this transaction. */
+export async function obviousFacts(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<readonly ObviousFacts[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await q.query<SideRow & { free: boolean; not_transfer: boolean }>(
+    `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
+            NULLIF(concat_ws(' ', description, bank_description), '') AS description,
+            (${FREE} AND one_sided IS DISTINCT FROM 'marked') AS free,
+            (one_sided IS NOT DISTINCT FROM 'dismissed' OR ${BLOCKED}) AS not_transfer
+       FROM transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, [...ids]],
+  );
+  return rows.map((r) => ({ ...sideOf(r), free: r.free, notTransfer: r.not_transfer }));
+}
+
+/** IMP-03@PoC FR 17: how many transfers the system joined in the search of the import batch `batchId`. */
+export async function joinedTransferCount(
+  q: ModuleQueryRunner,
+  householdId: string,
+  batchId: string,
+): Promise<number> {
+  const { rows } = await q.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM transfers WHERE household_id = $1 AND joined_batch_id = $2`,
+    [householdId, batchId],
+  );
+  return rows[0]!.n;
 }
 
 /**
@@ -193,11 +232,12 @@ export async function confirmedPairs(
     rate_date: string | null;
     rate_source: string | null;
     fee_category_id: string | null;
+    joined_by_system: boolean;
     rows_in_all: number;
     o: SideRow;
     i: SideRow;
   }>(
-    `SELECT f.id, f.rate::text AS rate, f.rate_date::text AS rate_date, f.rate_source, f.fee_category_id,
+    `SELECT f.id, f.rate::text AS rate, f.rate_date::text AS rate_date, f.rate_source, f.fee_category_id, f.joined_by_system,
             count(*) OVER ()::int AS rows_in_all,
             json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
                               'occurred_on', o.occurred_on::text, 'counterparty', o.counterparty,
@@ -235,6 +275,7 @@ export async function confirmedPairs(
         rate,
         difference: transferDifference(outflow, inflow, rate),
         feeCategoryId: r.fee_category_id,
+        joinedBySystem: r.joined_by_system,
       };
     }),
     count: rows[0]?.rows_in_all ?? 0,

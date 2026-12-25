@@ -8,8 +8,10 @@ import {
   type StatementBounds,
   type StatementChecks,
 } from "../../file-parsers/index.ts";
-import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
+import { filledAfterGroup, keptHeader, withFilledSigns } from "./fill-amount.ts";
+import { typedRows, checkedFields, type RowFacts, type RowFields } from "./typed-fields.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, cutLabel } from "./category-ids.ts";
 import { ibanVerdict, type AccountIbanTails } from "../domain/iban-tail.ts";
@@ -36,6 +38,25 @@ export const DATE_ORDER_CHOICES = ["dmy", "mdy"] as const;
 
 /** A decision as the person sends it. `fileId` is the batch file's id; null in a group or flag decision — the batch. */
 export type DecisionInput =
+  /** IMP-05@main-flows FR 7: the fields of a row the person typed by hand; `fields: null` takes them back. */
+  | {
+      readonly kind: "row-fields";
+      readonly fileId: string;
+      readonly row: number;
+      readonly fields: RowFields | null;
+    }
+  /**
+   * IMP-05@main-flows: an empty amount is taken from the column `column` of no role, in `currency`; `column: null` takes
+   * the choice back. `header` and `unsure` are the check's own (`fill-amount.ts`), never the person's.
+   */
+  | {
+      readonly kind: "fill-amount";
+      readonly fileId: string;
+      readonly column: number | null;
+      readonly currency: string | null;
+      readonly header?: string;
+      readonly unsure?: readonly number[];
+    }
   | { readonly kind: "row"; readonly fileId: string; readonly row: number; readonly action: RowAction }
   | {
       readonly kind: "reading";
@@ -72,6 +93,11 @@ export type DecisionInput =
       readonly accountId?: string;
       readonly into?: string;
       /**
+       * IMP-08@main-flows FR 21, only a file's own account with `merge`: another file of the batch whose own account this
+       * file's operations go to (files of one account over different periods). Never chained.
+       */
+      readonly intoFile?: string;
+      /**
        * FR 7 (the wide format's column): the account's name as the person renamed it; IMP-08@main-flows FR 8 (G3) with
        * `create`: the name the account is made under (a file's own: required).
        */
@@ -90,6 +116,23 @@ export type DecisionInput =
        * each one a currency the file has. Absent — none.
        */
       readonly addCurrencies?: readonly string[];
+      /**
+       * IMP-08@main-flows FR 21, only a file's own account with `create` and no `intoFile`: the screen saved its default
+       * and the person did not answer. The apply does the same with it; an offer to join the file comes back.
+       */
+      readonly byDefault?: true;
+    }
+  /**
+   * IMP-08@main-flows FR 7: the currency of one account of a file as the person says it — in one currency (`currency`)
+   * or in several (`currency` null). Its own decision, apart from the account's; it changes only how the draft is read
+   * (`account-currency.ts`).
+   */
+  | {
+      readonly kind: "account-currency";
+      readonly fileId: string;
+      readonly account: string;
+      readonly currency: string | null;
+      readonly multiCurrency: boolean;
     }
   /**
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
@@ -184,11 +227,18 @@ export const historyOf = (previous: StatementBounds | null, checks: StatementChe
   historyGap(previous, checks.bounds);
 
 /** The slot a decision fills; a new decision in the same slot replaces the old one (FR 10). */
+/** The rows of each file's parse; a map also says what was read of a row. */
+export type EventRows = ReadonlyMap<string, ReadonlySet<number> | ReadonlyMap<number, RowFacts>>;
+
 export function slotOf(d: DecisionInput): string {
   const scope = d.fileId ?? "batch";
   switch (d.kind) {
     case "row":
       return `row:${scope}:${d.row}`;
+    case "row-fields":
+      return `row-fields:${scope}:${d.row}`;
+    case "fill-amount":
+      return `fill-amount:${scope}`;
     case "reading":
       return d.applyToFile ? `reading:${scope}:file` : `reading:${scope}:${d.row}`;
     case "date-order":
@@ -203,6 +253,8 @@ export function slotOf(d: DecisionInput): string {
       return `balance:${scope}`;
     case "file-account":
       return `file-account:${scope}:${d.account}`;
+    case "account-currency":
+      return `account-currency:${scope}:${d.account}`;
     case "file-accounts-confirm":
       return `file-accounts-confirm:${scope}`;
     case "file-category":
@@ -278,12 +330,18 @@ export type DecisionIssue =
   /** IMP-08@main-flows FR 8: «Створити рахунок» has no name (a file's own account) or no currency to be made in. */
   | "ACCOUNT_NAME_REQUIRED"
   | "ACCOUNT_CURRENCY_REQUIRED"
+  /** IMP-08@main-flows FR 7, AC49: the existing account has another currency (or several): its own wins. */
+  | "ACCOUNT_CURRENCY_MISMATCH"
   /** IMP-08@main-flows FR 8: a balance with an unknown currency, a repeated one, more decimals than the currency has, or not a number. */
   | "ACCOUNT_BALANCE_INVALID"
   /** IMP-02@main-flows FR 3 (G14 part 2): a currency to add that is not a known code, not one the file has, repeated beyond use, or too many. */
   | "ADD_CURRENCY_INVALID"
   /** IMP-08@main-flows FR 9: «Створити категорію» with no value, a name or group name that is too long or empty, or with no group (or both). */
-  | "CATEGORY_INVALID";
+  | "CATEGORY_INVALID"
+  /** IMP-05@main-flows FR 7: a typed field that is not a value of its kind (a date, an amount, a text), or none at all. */
+  | "FIELD_INVALID"
+  /** IMP-05@main-flows FR 7: a typed currency that is not known, or not accepted on the row's date. */
+  | "FIELD_CURRENCY_INVALID";
 
 export class DecisionRefused extends Error {
   readonly issue: DecisionIssue;
@@ -300,6 +358,13 @@ export class DecisionRefused extends Error {
 /** The currency a file's readings are checked against (FR 7): the statement's, else its account's. */
 const currencyOf = (f: FileReview): string | null => f.checks.currency ?? f.accountCurrency;
 
+/** The rows the column holds a number for, with the date of each. */
+const offeredBy = (rows: ReadonlyMap<number, RowFacts>, column: number) =>
+  [...rows].flatMap(([row, facts]) => {
+    const filler = facts.fillers?.find((f) => f.column === column);
+    return filler ? [[row, { ...filler, date: facts.date }] as const] : [];
+  });
+
 /** Flags with a decision of their own: the account (FR 4) and the balance choice (FR 2). */
 const OWN_DECISION: ReadonlySet<BatchFlagCode> = new Set(["foreign-account", "checksum-mismatch"]);
 
@@ -313,6 +378,9 @@ export function checkDecision(
   index: number,
   tails?: ReadonlyMap<string, AccountIbanTails>,
   ownBound: ReadonlySet<string> = new Set(),
+  /** The accounts («file:key») the person said are in several currencies. */
+  several: ReadonlySet<string> = new Set(),
+  eventRows?: EventRows,
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -324,7 +392,42 @@ export function checkDecision(
     case "row": {
       const rows = new Set(file!.checks.signs.rows.map((r) => r.row));
       for (const c of file!.checks.clarifications) if (c.kind === "amount") rows.add(c.row);
-      return rows.has(d.row) ? d : refuse();
+      // IMP-01 FR 11: leaving a row out (and back) is for any row of the file, also one with no amount (not in the checks).
+      const any = d.action === "exclude" || d.action === "include";
+      // IMP-05@main-flows FR 12 (#2485): consent to write a row a column may fill, though the checks do not list it.
+      const events = eventRows?.get(d.fileId);
+      const facts = events && "get" in events ? events.get(d.row) : undefined;
+      const consent = d.action === "import-anyway" && (facts?.fillers?.length ?? 0) > 0;
+      return rows.has(d.row) || (any && events?.has(d.row)) || consent ? d : refuse();
+    }
+    case "fill-amount": {
+      const { kind, fileId, column, currency } = d;
+      if (column === null) return { kind, fileId, column: null, currency: null };
+      const rows = eventRows?.get(fileId);
+      const offered = !rows || !("get" in rows) ? [] : offeredBy(rows, column);
+      const header = offered[0] && keptHeader(offered[0][1].header);
+      if (header === undefined || (d.header !== undefined && d.header !== header)) return refuse();
+      if (
+        currency === null ||
+        !isCurrencyCode(currency) ||
+        offered.some(([, f]) => f.date !== null && !isCurrencyAcceptedOn(currency, f.date))
+      )
+        return refuse("FIELD_CURRENCY_INVALID");
+      // «Знак картки»: the file's printed signs are not trusted, so a filled one is not either (and flips with them).
+      const card = file!.checks.flags.some((flag) => flag.code === "card-sign");
+      const unsure = offered.flatMap(([row, f]) =>
+        (f.unsure || card) && (f.printed?.includes(currency) ?? true) ? [row] : [],
+      );
+      return { kind, fileId, column, currency, header, unsure };
+    }
+    case "row-fields": {
+      const rows = eventRows?.get(d.fileId);
+      if (!rows?.has(d.row)) return refuse();
+      if (d.fields === null) return d;
+      const fields = checkedFields(d.fields, "get" in rows ? rows.get(d.row) : undefined);
+      if (fields === "precision") return refuse("READING_TOO_PRECISE");
+      if (fields === "currency") return refuse("FIELD_CURRENCY_INVALID");
+      return fields === "invalid" ? refuse("FIELD_INVALID") : { ...d, fields };
     }
     case "reading": {
       if (!readingFits(d.value, currencyOf(file!))) return refuse("READING_TOO_PRECISE");
@@ -367,6 +470,18 @@ export function checkDecision(
           // IMP-05 FR 10: the account came from the file's own decision — that decision is replaced like any.
           ownBound.has(d.fileId));
       if (!listed && !own) return refuse();
+      if (d.byDefault && (!own || d.action !== "create" || d.intoFile !== undefined)) return refuse();
+      if (d.intoFile !== undefined) {
+        // FR 21: two files with one account each; this one bound to none. Chains are refused by `decide`.
+        if (!own || d.action !== "merge" || d.into !== undefined || file!.accountId !== null) return refuse();
+        const target = files.get(d.intoFile.toLowerCase());
+        if (!target) throw new DecisionRefused("UNKNOWN_FILE", index);
+        if (target === file || target.checks.accounts) return refuse();
+        // A target bound to a space account makes none («create» on it is never applied); bound by its own decision, it may.
+        if (target.accountId !== null && !ownBound.has(target.batchFileId)) return refuse();
+        const intoFile = target.batchFileId;
+        return { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, intoFile };
+      }
       // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
       const name =
         (found?.source === "wide" || d.action === "create") && d.name !== undefined ? tidyName(d.name) : "";
@@ -378,12 +493,21 @@ export function checkDecision(
       // G14 part 2: only «Це мій наявний» takes currencies to add.
       if (d.action !== "existing" && d.addCurrencies !== undefined && d.addCurrencies.length > 0)
         return refuse("ADD_CURRENCY_INVALID");
+      // IMP-08@main-flows FR 7, AC49: a bound file's rows go to its account whatever is decided here (`accountParts`), so
+      // «Створити рахунок» is never stored for it — it would lift the refusal of a currency that is not the account's.
+      if (d.action === "create" && !found && file!.accountId !== null && !ownBound.has(d.fileId))
+        return refuse();
       if (d.action === "create") {
         // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
         // person's or the file's, so the apply needs nothing else.
         const made = name || listed?.name || "";
         if (made === "") return refuse("ACCOUNT_NAME_REQUIRED");
-        const currency = d.currency ?? listed?.currency ?? file!.checks.currency ?? null;
+        // FR 7: an account in several currencies names none; the apply takes the wallets from its rows.
+        const currency =
+          d.currency ??
+          listed?.currency ??
+          file!.checks.currency ??
+          (several.has(`${d.fileId}:${d.account}`) ? (fileCurrencies(file!)[0] ?? null) : null);
         if (currency === null) return refuse("ACCOUNT_CURRENCY_REQUIRED");
         return {
           kind: d.kind,
@@ -393,6 +517,7 @@ export function checkDecision(
           name: made,
           currency,
           ...balances,
+          ...(d.byDefault ? { byDefault: true as const } : {}),
         };
       }
       if (d.action === "existing") {
@@ -428,6 +553,13 @@ export function checkDecision(
           ? { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, into: d.into, ...named }
           : refuse();
       return { kind: d.kind, fileId: d.fileId, account: d.account, action: "skip" };
+    }
+    case "account-currency": {
+      const found = file!.checks.accounts;
+      const listed = found ? found.accounts.some((a) => a.key === d.account) : d.account === OWN_ACCOUNT;
+      if (!listed) return refuse();
+      if (d.multiCurrency) return { ...d, currency: null };
+      return d.currency !== null && isCurrencyCode(d.currency) ? d : refuse("ACCOUNT_CURRENCY_REQUIRED");
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();
@@ -638,6 +770,12 @@ export interface FileDispositions {
   readonly group: (g: Group) => GroupAction | null;
   /** A row's own decision, else its groups' («виключити» over «перевернути знак» over «прийняти»). */
   readonly disposition: (row: number) => Disposition;
+  /**
+   * What answers one question of a row (#2392; `review` — the sign, `clarify` — the amount): the row's own decision,
+   * else «виключити» of any of its groups, else the decision of that question's group. «Повернути» answers nothing: only
+   * the question's group does, without its «виключити».
+   */
+  readonly answer: (row: number, question: Group) => Disposition;
   /** The row's own decision; null — none (its groups may still decide it). */
   readonly own: (row: number) => RowAction | null;
   /** The rows with an amount question (FR 7). */
@@ -654,9 +792,18 @@ const slotsOf = (decisions: readonly Decided[]): ReadonlyMap<string, StoredDecis
 
 /** One file's dispositions under the batch's decisions (IMP-08@PoC FR 6, AC6: the review shows what readiness reads). */
 export const dispositionsOf = (f: FileReview, decisions: readonly Decided[]): FileDispositions =>
-  dispositionsAt(f, slotsOf(decisions));
+  dispositionsAt(
+    withFilledSigns(f, decisions),
+    slotsOf(decisions),
+    filledAfterGroup(f.batchFileId, decisions),
+  );
 
-function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>): FileDispositions {
+function dispositionsAt(
+  f: FileReview,
+  at: ReadonlyMap<string, StoredDecision>,
+  /** The rows the decision on the group «review» does not answer (`filledAfterGroup`). */
+  later: ReadonlySet<number>,
+): FileDispositions {
   const id = f.batchFileId;
   const { checks } = f;
   const group = (g: Group): GroupAction | null => {
@@ -676,20 +823,32 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
     at.get(`flag:${id}:card-sign`)?.kind !== "flag" &&
     at.get("flag:batch:card-sign")?.kind !== "flag";
   const amountRows = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
-  const disposition = (row: number): Disposition => {
-    const own = rowOwn(row);
-    if (own) return own;
-    const groups = [
-      ...(unconfirmed.has(row) || cardFlip ? [group("review")] : []),
+  const groupsOf = (row: number): GroupAction[] =>
+    [
+      ...((unconfirmed.has(row) && !later.has(row)) || cardFlip ? [group("review")] : []),
       ...(amountRows.has(row) ? [group("clarify")] : []),
     ].filter((g): g is GroupAction => g !== null);
+  const disposition = (row: number): Disposition => {
+    const own = rowOwn(row);
+    if (own && own !== "include") return own;
+    const groups = groupsOf(row);
+    // «Повернути» takes back the exclusion only: a sign flipped for the group stays flipped on the row.
+    if (own === "include") return groups.includes("flip-sign") ? "flip-sign" : own;
     return groups.includes("exclude")
       ? "exclude"
       : groups.includes("flip-sign")
         ? "flip-sign"
         : (groups[0] ?? null);
   };
-  return { group, disposition, own: rowOwn, amountRows };
+  const answer = (row: number, question: Group): Disposition => {
+    const own = rowOwn(row);
+    if (own && own !== "include") return own;
+    const decided = question === "review" && later.has(row) ? null : group(question);
+    // «Повернути» answers no question: the group's «виключити» is taken back, its other decision stands.
+    if (own === "include") return decided === "exclude" ? null : decided;
+    return groupsOf(row).includes("exclude") ? "exclude" : decided;
+  };
+  return { group, disposition, answer, own: rowOwn, amountRows };
 }
 
 /**
@@ -745,12 +904,42 @@ function foreignCurrenciesAdded(f: FileReview, at: ReadonlyMap<string, StoredDec
   return foreign.length > 0 && foreign.every((c) => added.has(c));
 }
 
-/** The account a file with none bound goes to by the person's decision on its `own` account; null — no decision yet. */
+/**
+ * IMP-08@main-flows FR 13, IMP-15@main-flows FR 3: «Пропустити» on the only account of a file (no list of accounts) —
+ * the whole file is left out, whether it has an account bound or not. It asks nothing and none of its rows are written.
+ */
+export function ownSkipped(f: FileReview, at: ReadonlyMap<string, StoredDecision>): boolean {
+  const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
+  return !f.checks.accounts && d?.kind === "file-account" && d.action === "skip";
+}
+
+/** The plan of a skipped file: its one account goes nowhere, so no part of it is applied. */
+const skippedPlan = (fileId: string): FilePlan => ({
+  fileId,
+  balance: null,
+  excluded: [],
+  flipped: [],
+  forced: [],
+  readings: [],
+  dateOrder: null,
+  system: { reading: 0, "date-order": 0, sign: 0, flag: 0 },
+  openFlags: [],
+  accounts: [{ key: OWN_ACCOUNT, accountId: null }],
+});
+
+/** The account a file with none bound goes to by the person's decision on its `own` account; null — no decision yet (or «Пропустити»: {@link ownSkipped}). */
 export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecision>): string | null {
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
   if (d?.kind !== "file-account") return null;
   if (d.action === "existing") return d.accountId ?? null;
-  return d.action === "create" ? createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT) : null;
+  if (d.action === "create") return createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT);
+  // IMP-08@main-flows FR 21: the account made for the target file. Anything else decided there (or nothing, or a new
+  // reading dropped it) leaves this file undecided — never written elsewhere, never dropped.
+  if (d.intoFile === undefined) return null;
+  const target = at.get(`file-account:${d.intoFile}:${OWN_ACCOUNT}`);
+  return target?.kind === "file-account" && target.action === "create"
+    ? createdAccountId(f.batchId, d.intoFile, OWN_ACCOUNT)
+    : null;
 }
 
 /**
@@ -759,18 +948,31 @@ export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecisi
  * blocks: an unanswered clarification, an unconfirmed sign, the order of day and month and the other flags are
  * questions with the system's chosen variant; the plan counts them in `system` (what the system answered).
  * With no mismatch it is ready with no decision at all (AC9).
+ *
+ * IMP-08@main-flows FR 21: `unanswered` — files whose saved default no longer stands (`overtakenDefaults`), given where
+ * the answer lets an apply start: each is asked for its account, as the step asks. The plans do not depend on it.
  */
-export function readiness(files: readonly FileReview[], decisions: readonly Decided[]): Readiness {
+export function readiness(
+  files: readonly FileReview[],
+  decisions: readonly Decided[],
+  unanswered: ReadonlySet<string> = new Set(),
+): Readiness {
   const at = slotsOf(decisions);
   const accounts: Extract<Refusal, { code: "confirm-account" }>["files"][number][] = [];
   const flagsLeft: Extract<Refusal, { code: "flags" }>["files"][number][] = [];
   const undecided: Extract<Refusal, { code: "file-accounts" }>["files"][number][] = [];
   const plans: FilePlan[] = [];
 
-  for (const f of files) {
+  for (const file of files) {
+    const f = withFilledSigns(file, decisions);
     const id = f.batchFileId;
     const { checks } = f;
-    const { group, disposition, amountRows } = dispositionsAt(f, at);
+    // Before anything is asked of the file: a skipped one holds nothing up, also when it is bound to an account.
+    if (ownSkipped(f, at)) {
+      plans.push(skippedPlan(id));
+      continue;
+    }
+    const { group, disposition, answer, amountRows } = dispositionsAt(f, at, filledAfterGroup(id, decisions));
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
     const several = checks.accounts ? fileAccountPlan(f.batchId, id, checks.accounts, at) : null;
@@ -779,7 +981,8 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     // IMP-08@main-flows FR 8 (G3): a file with no account of its own yet goes where the person decided («Це мій
     // наявний» or «Створити рахунок»).
     const own = several || f.accountId !== null ? null : ownAccountOf(f, at);
-    if (several || own !== null) {
+    // IMP-08@main-flows FR 21: a default saved for this file alone answers nothing once it is proven one of several.
+    if (!unanswered.has(id) && (several || own !== null)) {
       // Decided above.
     } else if (f.accountId === null)
       accounts.push({ fileId: id, missing: true, reasons: [], suggestedAccountId: f.suggestedAccountId });
@@ -795,11 +998,15 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
         suggestedAccountId: f.suggestedAccountId,
       });
 
+    // IMP-05@main-flows FR 8: a typed amount answers the row's reading and sign.
+    const typed = typedRows(id, decisions);
+    const amountTyped = (row: number) => typed.get(row)?.amount !== undefined;
+
     // FR 7, FR 8, AC6, AC8: a row's own reading, else the file's («застосувати до файлу»), else the row is accepted as
     // read or excluded (its own decision or the group's).
     const fileReading = at.get(`reading:${id}:file`);
     const readings: { row: number; value: string }[] = [];
-    const unanswered: number[] = [];
+    const unread: number[] = [];
     for (const c of checks.clarifications) {
       if (c.kind !== "amount") continue;
       const own = at.get(`reading:${id}:${c.row}`);
@@ -812,8 +1019,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
           : c.readings.find((r) => r.decimal === decimal && readingFits(r.value, currencyOf(f)));
       if (reading) readings.push({ row: c.row, value: reading.value });
       else {
-        const d = disposition(c.row);
-        if (!closesQuestion(d)) unanswered.push(c.row);
+        if (!closesQuestion(answer(c.row, "clarify")) && !amountTyped(c.row)) unread.push(c.row);
       }
     }
     const order = at.get(`date-order:${id}`);
@@ -824,7 +1030,9 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     // IMP-05@main-flows FR 6: not blocking; the engine's reading and order stand, and the history says so.
 
     // FR 5, AC4: every row of «потребує перегляду» has a decision.
-    const unreviewed = checks.signs.unconfirmed.filter((row) => disposition(row) === null);
+    const unreviewed = checks.signs.unconfirmed.filter(
+      (row) => answer(row, "review") === null && !amountTyped(row),
+    );
 
     // FR 2, FR 6, FR 9: every flag but the account's is confirmed; a control-sum mismatch by its balance choice.
     const balanceDecision = at.get(`balance:${id}`);
@@ -859,6 +1067,8 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       });
 
     const rows = new Set([...checks.signs.rows.map((r) => r.row), ...amountRows]);
+    // A row decided on its own counts also when the checks do not list it (no readable amount).
+    for (const d of at.values()) if (d.kind === "row" && d.fileId === id) rows.add(d.row);
     const by = (action: Disposition) =>
       [...rows].filter((r) => disposition(r) === action).sort((a, b) => a - b);
     plans.push({
@@ -870,7 +1080,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       readings,
       dateOrder,
       system: {
-        reading: unanswered.length,
+        reading: unread.length,
         "date-order": dateOpen ? 1 : 0,
         sign: unreviewed.length,
         flag: open.filter((flag) => flag.code !== "checksum-mismatch").length,

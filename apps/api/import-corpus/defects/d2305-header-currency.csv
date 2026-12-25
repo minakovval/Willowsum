@@ -1,0 +1,4 @@
+Date,Payee,Amount (EUR),Amount (Foreign Currency),Type Foreign Currency,Exchange Rate
+2026-03-02,SAMPLE ONE,-21.00,,,
+2026-03-03,SAMPLE TWO,-9.40,,,
+2026-03-04,SAMPLE CAFE,-20.00,18.80,CHF,0.94

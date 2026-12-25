@@ -72,7 +72,7 @@ variable "region" {
 }
 
 variable "backup_region_enabled" {
-  description = "Grant access to the copy buckets in the second EU region (backup_region). false until users outside the family (owner decision Q-065 «а», 2026-12-10); set true together with infra/start's switch, after the owner has subscribed the region."
+  description = "Grant access to the copy buckets and the erasure-log copy in the second EU region (backup_region). false until users outside the family (owner decision Q-065 «а», 2026-12-10); set true together with infra/start's switch, after the owner has subscribed the region."
   type        = bool
   default     = false
 }
@@ -143,5 +143,16 @@ variable "state_passphrase" {
   validation {
     condition     = var.state_passphrase == null || length(coalesce(var.state_passphrase, "")) >= 32
     error_message = "state_passphrase must be at least 32 characters."
+  }
+}
+
+variable "files_app_user_email" {
+  description = "E-mail address of the user that holds the application's S3 key (#2257); an identity domain requires one, not used by another user."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@ ]+@[^@ ]+$", var.files_app_user_email))
+    error_message = "files_app_user_email must be an e-mail address."
   }
 }

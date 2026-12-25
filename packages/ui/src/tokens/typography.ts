@@ -18,7 +18,7 @@ export interface TypeStyle {
   family: FontFamilyName;
   size: number;
   lineHeight: number;
-  weight: 400 | 500 | 600;
+  weight: 300 | 400 | 500 | 600;
   /** em; −0.03 is −3 %. */
   tracking: number;
   uppercase?: true;
@@ -137,6 +137,46 @@ export const typeScale = {
  * line height in DS-08; it is set equal to the font size (single line inside a circle).
  */
 export const componentTypeScale = {
+  /** DS-08@ds: captions, field labels and small notes; v1 keeps the metrics of its `label`. */
+  caption: {
+    family: "sans",
+    size: 13,
+    lineHeight: 16,
+    weight: 500,
+    tracking: 0.08,
+    usage: "Captions, field labels, hints and small notes (sentence case)",
+  },
+  /** DS-08@ds: the column headings of a table (CMP-26@ds); v1 keeps the metrics of its `label`. */
+  "table-head": {
+    family: "sans",
+    size: 13,
+    lineHeight: 16,
+    weight: 500,
+    tracking: 0.08,
+    usage: "Table column headings",
+  },
+  /** DS-08@ds: the «Вкладки сторінки» of design v2 (CMP-11@ds); v1 pills are `body-sm`. */
+  "page-tab": { family: "sans", size: 14, lineHeight: 20, weight: 400, tracking: 0, usage: "Page tabs" },
+  /** DS-08@ds: the value of a KPI tile (CMP-70@ds); v1 keeps the metrics of `amount-l`. */
+  "kpi-value": {
+    family: "display",
+    size: 24,
+    lineHeight: 30,
+    weight: 600,
+    tracking: -0.01,
+    tabularNumbers: true,
+    usage: "Value of a KPI tile",
+  },
+  /** CMP-49@ds FR 1: the percent in the centre of the goal ring, in the amount font. */
+  "ring-value": {
+    family: "display",
+    size: 22,
+    lineHeight: 28,
+    weight: 600,
+    tracking: 0,
+    tabularNumbers: true,
+    usage: "Percent in the centre of the goal ring",
+  },
   "chart-axis": {
     family: "sans",
     size: 12,
