@@ -76,3 +76,21 @@ export type { CellStyle, Shows } from "./excel/styles.ts";
 export { CELL_KINDS, type CellKind } from "./excel/values.ts";
 export { readWorkbook } from "./excel/workbook.ts";
 export type { Book, BookSheet, OtherSheet, Visibility } from "./excel/workbook.ts";
+export { answerDirection, decideDirection, DirectionError, MAX_TYPE_VALUES } from "./direction/decide.ts";
+export type {
+  BalanceMeaning,
+  Direction,
+  DirectionAnswer,
+  DirectionCell,
+  DirectionChoice,
+  DirectionInput,
+  DirectionKind,
+  DirectionMark,
+  DirectionRow,
+  FileDirectionMark,
+  RowDirection,
+  TypeField,
+} from "./direction/decide.ts";
+export { chainDoubts, rowOrder } from "./direction/chain.ts";
+export type { ChainDoubt, ChainEvidence, DateColumn, RowOrder } from "./direction/chain.ts";
+export { allowsDirectionMark, sideOfHeader, sideOfWord, type Side } from "./direction/words.ts";
