@@ -199,10 +199,33 @@ export function parseStatement(
           : {}),
       }
     : statement;
+  // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
+  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
+  const multi = readFileAccounts(
+    operations,
+    headerRow,
+    read0.columns.find((c) => c.role.chosen.value === "account")?.column,
+    read0.columns.some(
+      (c) =>
+        ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
+        c.role.evidence.some((e) => ["header-word", "recipe-rule", "debit-credit-columns"].includes(e.code)),
+    ) ||
+      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
+      isTradeJournal(headerRow === null ? [] : (rows[headerRow] ?? [])),
+  );
   // #2278: in a three-decimal currency the balances settle how the amounts write decimals; a recipe's mark stands.
   const analysis = rules?.numbers
     ? read0
-    : settleAmountDecimal(rows, headerRow, firstRow, read0, options2, statement.account?.kind, labelled);
+    : settleAmountDecimal(
+        rows,
+        headerRow,
+        firstRow,
+        read0,
+        options2,
+        statement.account?.kind,
+        labelled,
+        multi.byRow,
+      );
   const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis, above);
   // #2287: «####» in a debit or credit column is a sum the sheet cut, never a zero.
   const sides = analysis.columns.filter((c) => ["debit", "credit"].includes(c.role.chosen.value));
@@ -219,20 +242,6 @@ export function parseStatement(
         new Set([...labelled, ...exclude]),
       )
     : new Set<number>();
-  // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
-  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
-  const multi = readFileAccounts(
-    operations,
-    headerRow,
-    analysis.columns.find((c) => c.role.chosen.value === "account")?.column,
-    analysis.columns.some(
-      (c) =>
-        ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
-        c.role.evidence.some((e) => ["header-word", "recipe-rule", "debit-credit-columns"].includes(e.code)),
-    ) ||
-      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
-      isTradeJournal(headerRow === null ? [] : (rows[headerRow] ?? [])),
-  );
   // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events —
   // but not a column the recipe gives a role: the person's choice, «ignore» included, wins over the engine's find.
   const chosen = new Set(rules?.columns?.map((c) => c.column));
