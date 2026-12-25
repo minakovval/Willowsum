@@ -6,7 +6,7 @@
 // "Too few" also asks that no figure follows the quote: rows of a narrower table are short too.
 // Otherwise the field is kept whole. A record that does not read as one shortly after a stray quote, or one with a
 // closing quote nothing opens, may be the end of a cut field, and the records before it its inside; so may the records
-// after a stray quote that left its own record short. Whatever stays uncertain either way has a mark. Quotes and lines
+// after a stray quote that left its own record short or opened its last cell. Whatever stays uncertain either way has a mark. Quotes and lines
 // are looked at only forwards, each a fixed number of times, so the time grows with the size of the text.
 import { stripInvisible } from "../text/clean.ts";
 import { cellShape } from "./shape.ts";
@@ -435,6 +435,8 @@ export function splitByDelimiter(
   let asked = -1;
   /** The last record with a stray quote. */
   let lastStray = -Infinity;
+  // The last record whose last cell opens a field that finds no end.
+  let lastOpen = -1;
   /** The record that a stray quote left short, while the end of its field is not found. */
   let short = -1;
   /** The first record with the usual number of cells, or how far it was looked for. */
@@ -584,8 +586,13 @@ export function splitByDelimiter(
         markFrom(records, short);
         short = -1;
       }
+      // The field is in the last column: its record is full, so nothing shows where the field ends.
+      if (lastOpen >= 0 && here - lastOpen <= MAX_FIELD_RECORDS) markFrom(records, here);
       // Up to `doubtfulTo` the end is known.
       if (stray && row.length < width && line > doubtfulTo) short = here;
+      if (stray && row.length >= width && row.at(-1)!.trimStart().startsWith('"') && line > doubtfulTo) {
+        lastOpen = here;
+      }
     }
     if (stray) lastStray = here;
   }
