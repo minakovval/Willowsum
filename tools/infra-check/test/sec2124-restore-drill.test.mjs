@@ -75,6 +75,7 @@ function sandbox() {
     WS_DRILL_CIPHER: path.join(root, 'cipher.conf'),
     WS_APP_DIR: root,
     WS_DRILL_PULL: path.join(REPO_ROOT, 'infra/server/backup/drill-image-pull'),
+    WS_REGISTRY_LIB: path.join(REPO_ROOT, 'infra/server/registry-login.sh'),
     WS_DRILL_PGRUN: '',
     WS_DRILL_NOW: String(NOW),
     FAKE_LOG: path.join(root, 'log'),
