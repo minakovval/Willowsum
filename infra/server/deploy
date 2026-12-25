@@ -160,7 +160,7 @@ path="${repo#*/}"
 # shellcheck source=registry-login.sh
 . "$registry_lib"
 
-# The tag in the registry must point at the digest the pipeline passed (the tags are immutable, infra/start/registry.tf).
+# The tag in the registry must point at the digest the pipeline passed (the tags are immutable, infra/start-owner/registry.tf).
 check_tag() {
   local accept='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json'
   local found

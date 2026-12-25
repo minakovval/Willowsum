@@ -11,7 +11,7 @@
 | Корінь | Що в ньому | Хто застосовує | Стан |
 | --- | --- | --- | --- |
 | `infra/start` | Vault, ключі, відра (файли, копії) | CI (`willowsum-ci`): `plan` після злиття в `main`, `apply` вручну із двома схваленнями | ключ `start/production.tfstate` |
-| `infra/start-owner` | Динамічна група сервера, політики (`willowsum-production-server`, `-services`), користувач, група й політика ключа файлів (`willowsum-production-files-app`), бюджет, квота | **власник, локально**; CI його не запускає й не бачить | відро `willowsum-tofu-state-owner`, ключ `owner/production.tfstate` |
+| `infra/start-owner` | Динамічна група сервера, політики (`willowsum-production-server`, `-services`), користувач, група й політика ключа файлів (`willowsum-production-files-app`), бюджет, квота, приватне сховище образу API (`willowsum-production/api`, `registry.tf`) | **власник, локально**; CI його не запускає й не бачить | відро `willowsum-tofu-state-owner`, ключ `owner/production.tfstate` |
 
 Чому так: група `willowsum-ci` навмисно не має `manage policies` і прав на рівні орендатора, тож CI не може застосувати IAM, бюджет і квоту. Тепер вони окремо, і CI не потрібні ні права на політики, ні OCID сервера, ні адреса пошти для сповіщень. Стан власницького кореня лежить в **окремому** відрі `willowsum-tofu-state-owner` (`eu-madrid-3`, приватне, з версіями), до якого немає доступу в жодного суб'єкта CI: ні ключа S3 `willowsum-state`, ні групи `willowsum-ci`; CI не може ні прочитати, ні підмінити чи видалити цей стан. Додатково стан шифрується **власною** ключ-фразою власника з менеджера паролів (не секретом із Vault, який читає CI). Відро створює **власник** (не CI і не OpenTofu) до першого `apply`; доступ до нього має лише окремий користувач `willowsum-state-owner`, а не особистий ключ адміністратора.
 
@@ -47,12 +47,16 @@
    - `… 'oci_budget_alert_rule.rules["forecast_50"]' 'budgets/<OCID бюджету>/alertRules/<OCID правила>'` (`alertrule20261106133111`, FORECAST 50 %)
    - `tofu import -var-file=env/production.tfvars 'oci_limits_quota.always_free_only' '<OCID квоти>'`
    Лапки навколо адреси з `["…"]` обов'язкові. OCID не клади в чат, PR чи репозиторій.
-6. **План.** `tofu plan -var-file=env/production.tfvars`. Очікується: **створення** `oci_identity_dynamic_group.server`, `oci_identity_policy.server` і `oci_identity_policy.services`; **без змін** для імпортованих. Будь-який `replace`/`destroy` або зміна імпортованого — стоп, напиши ведучому.
+6. **План.** `tofu plan -var-file=env/production.tfvars`. Очікується: **створення** `oci_identity_dynamic_group.server`, `oci_identity_policy.server`, `oci_identity_policy.services` і `oci_artifacts_container_repository.api`; **без змін** для імпортованих. Будь-який `replace`/`destroy` або зміна імпортованого — стоп, напиши ведучому.
 7. **Застосування.** `tofu apply -var-file=env/production.tfvars`. Потім закрий оболонку (змінні S3 і ключ-фраза зникнуть) і виконай крок 3 розділу «Порядок» (PR зі зміною `owner_iam_applied` на `true`).
 
 Наступні зміни цього кореня: PR з кодом, після злиття власник повторює кроки 4, 6 і 7 (`init` один раз на комп'ютер).
 
 **Право сервера на відро файлів (#2257):** застосуй цей корінь сам; `plan` має показати зміну на місці `oci_identity_policy.server`, де в `statements` рядок `manage objects … target.bucket.name = '…-files'` без умови на дозволи замінено на той самий з `any {request.permission = …}` (`OBJECT_CREATE`, `OBJECT_INSPECT`, `OBJECT_READ`); `replace` чи `destroy` — стоп. Інші ще не застосовані зміни цього кореня `plan` покаже окремо.
+
+## Сховище образу API
+
+`registry.tf` створює одне приватне сховище `willowsum-production/api` з незмінними тегами; CI права створювати сховища не має. На вже застосованому корені наступний `plan` покаже його **створення** (`oci_artifacts_container_repository.api`); `replace` чи `destroy` — стоп. Решта кроків реєстру (середовище GitHub `registry`, користувач пуша, `registry_push_group`, змінні репозиторію) — [browser-task-16](browser-tasks/16-oci-registry.md).
 
 ## Ключ S3 застосунку: окремий користувач (#2257)
 
