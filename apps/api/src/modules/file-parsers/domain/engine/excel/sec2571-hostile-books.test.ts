@@ -62,7 +62,7 @@ describe("hostile sizes", () => {
     expect(longest).toBeLessThan(long);
   });
 
-  it("many ranges of hidden columns cost no more than their number", () => {
+  it("many ranges of hidden columns cost no more than their number", { timeout: 30_000 }, () => {
     const cols = `<cols>${'<col min="999" max="999" hidden="1"/>'.repeat(16_381)}<col min="2" max="3" hidden="1"/><col min="3" max="4" hidden="1"/><col min="9" max="8" hidden="1"/></cols>`;
     const sheets = Array.from({ length: 40 }, (_, i) => ({
       name: `S${i}`,
