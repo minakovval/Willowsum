@@ -570,6 +570,8 @@ function typesByEnds(
 } | null {
   const change = movement(input, drafts);
   if (!change || values.length > MAX_TYPES_BY_ENDS) return null;
+  // A row without a side may move no money (a neutral one), so no sum over the rows is certain.
+  if (drafts.some(isUnsided)) return null;
   const sums = new Map(values.map((value) => [value, ZERO]));
   for (let row = 0; row < drafts.length; row++) {
     const sum = sums.get(groups[row]!);

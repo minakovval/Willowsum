@@ -124,3 +124,11 @@ it("ENG-06@engine FR 4: rows of zero do not make up the six links", () => {
   );
   expect(found.rule!.basis).toBe("open");
 });
+
+it("ENG-03@engine FR 5, FR 6: a row the bank calls neutral may move no money, so the ends prove no type beside it", () => {
+  // The truth is an income of 30 and a neutral row that moved nothing; +60 − 30 adds up to the same.
+  const rows = [row("60", "Neutral"), row("30", "Alpha")];
+  const found = decideDirection(input(rows, { opening: dec("0"), closing: dec("30") }));
+  expect(found.types.map((t) => [t.value, t.rule.basis])).toEqual([["Alpha", "open"]]);
+  expect(found.rows.map((r) => r.amount)).toEqual([null, null]);
+});

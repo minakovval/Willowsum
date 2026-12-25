@@ -34,6 +34,7 @@ const FORMS = [
   "words",
   "types",
   "mixed-types",
+  "neutral-types",
   "unsigned",
 ] as const;
 
@@ -51,9 +52,11 @@ function table(seed: number) {
   const skew = r.pick([2, 2, 5]);
   const operations = Array.from({ length: count }, () => {
     const type = r.below(4);
-    const out = form === "types" ? typeSides[type]! : !r.chance(skew);
+    const out = form === "types" || form === "neutral-types" ? typeSides[type]! : !r.chance(skew);
     const size = new Decimal(r.pick(pool));
-    return { type, out, size, money: out ? size.negated() : size };
+    // What the bank calls neutral moves no money here, though its amount is printed.
+    const still = form === "neutral-types" && type === 0;
+    return { type, out, size, money: still ? new Decimal(0) : out ? size.negated() : size };
   });
   const swapped = r.chance(3);
   const markedSide = r.chance(2);
@@ -80,6 +83,8 @@ function table(seed: number) {
       case "types":
       case "mixed-types":
         return { cells: [cell(size, null)], type: `T${type}` };
+      case "neutral-types":
+        return { cells: [cell(size, null)], type: type === 0 ? "Neutral" : `T${type}` };
       case "unsigned":
         return { cells: [cell(size, null)], type: null };
     }
