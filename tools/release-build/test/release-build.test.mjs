@@ -148,15 +148,19 @@ test('CICD-12: every action is pinned to a full commit hash, every container ima
   }
 });
 
-test('CICD-05@cloud FR1: the registry repository is private, immutable-tagged and not planned until the owner enables it', () => {
-  const tf = read('infra/start/registry.tf');
-  const body = code(tf);
+test('CICD-05@cloud FR1: the registry repository is private, immutable-tagged, created by the owner root and never by CI', () => {
+  const body = code(read('infra/start-owner/registry.tf'));
   assert.match(body, /resource "oci_artifacts_container_repository" "api"/);
-  assert.match(body, /count\s*=\s*var\.registry_enabled \? 1 : 0/);
+  assert.doesNotMatch(body, /\b(count|for_each)\s*=/);
+  assert.match(body, /compartment_id\s*=\s*local\.compartment_id\n/);
+  assert.match(body, /display_name\s*=\s*local\.registry_repository\n/);
   assert.match(body, /is_public\s*=\s*false/);
   assert.match(body, /is_immutable\s*=\s*true/);
   assert.match(body, /freeform_tags\s*=\s*local\.tags/);
-  const v = read('infra/start/variables.tf');
-  assert.match(v, /variable "registry_enabled" \{[^}]*default\s*=\s*false/s);
+  assert.match(body, /lifecycle \{\s*prevent_destroy = true\s*\}/);
+  assert.match(read('infra/start-owner/locals.tf'), /registry_repository\s+= "\$\{local\.name\}\/api"/);
+  // The older declaration in infra/start stays switched off: CI has no right to create a repository.
+  assert.match(code(read('infra/start/registry.tf')), /count\s*=\s*var\.registry_enabled \? 1 : 0/);
+  assert.match(read('infra/start/variables.tf'), /variable "registry_enabled" \{[^}]*default\s*=\s*false/s);
   assert.doesNotMatch(read('infra/start/env/production.tfvars'), /registry_enabled/, 'still off in production');
 });
