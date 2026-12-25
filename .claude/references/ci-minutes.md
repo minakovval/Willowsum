@@ -1,6 +1,6 @@
 # CI minutes and path filters
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-25
 
 Read when you add or change a workflow, or a job was skipped by its path filter.
 
@@ -22,6 +22,12 @@ no earlier run or a manual start always runs. A failure turns the run red and co
 labelled `main-check`, naming the range tested (last green SHA..tested SHA). The PR check `e2e` stays in
 `pr-checks.yml`; `tools/pr-rules` (`REQUIRED_WORKFLOWS`) requires it. The steps of the two `e2e` jobs are kept equal by
 `tools/pr-rules/test/e2e-main.test.mjs`. No selection by section: pages assemble several modules.
+
+**Idle engine files** (owner, 2026-12-25): a PR that changes only recognition engine `.ts` files (with docs and the
+module card) that no code outside the engine reaches skips `e2e` and the integration shards
+(`tools/pr-rules/lib/engine-idle.mjs`, read from the checkout; in doubt everything runs). Connecting a file brings the
+full run back. The backstop for the shards is «Integration tests on main» (`integration-main.yml`, nightly and by hand),
+which alerts like «e2e on main»; its check names start with «main».
 
 **Evaluator scenarios** (`.github/workflows/evaluator.yml`): `pnpm evaluator` nightly on `main` (03:17 UTC; a failure
 turns the run red) and on a PR that changes `docs/requirements/**` (informational, `continue-on-error`). Who reacts to
