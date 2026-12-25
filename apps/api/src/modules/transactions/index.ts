@@ -130,6 +130,7 @@ import {
   transactionImportMerged,
   transactionImportUnmerged,
   type TransactionImportMerged,
+  transactionPairingChanged,
 } from "./events.ts";
 import {
   applyHandOff,
@@ -164,7 +165,12 @@ import { logEvent } from "../../platform/telemetry/signals.ts";
 
 export const transactionsModule = defineModule({
   name: "transactions",
-  publishes: [transactionCreated, transactionImportMerged, transactionImportUnmerged],
+  publishes: [
+    transactionCreated,
+    transactionImportMerged,
+    transactionImportUnmerged,
+    transactionPairingChanged,
+  ],
   consumes: [],
   routes: transactionsRoutes,
 });
@@ -173,6 +179,7 @@ export {
   transactionCreated,
   transactionImportMerged,
   transactionImportUnmerged,
+  transactionPairingChanged,
   type TransactionCreated,
   type TransactionImportMerged,
   type TransactionImportUnmerged,

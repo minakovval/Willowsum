@@ -238,11 +238,9 @@
     },
     "gb-card-debt.csv": {
       "group": "working",
-      "silent": {
-        "sign": 11
-      },
+      "silent": {},
       "ending": "several",
-      "unproven": 1,
+      "unproven": 13,
       "other": 12,
       "transforms": []
     },
@@ -700,11 +698,9 @@
     },
     "ua-own-running-total.csv": {
       "group": "working",
-      "silent": {
-        "sign": 11
-      },
+      "silent": {},
       "ending": "several",
-      "unproven": 1,
+      "unproven": 12,
       "other": 12,
       "transforms": []
     },

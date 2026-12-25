@@ -1,6 +1,7 @@
 -- Generated, do not edit: node apps/api/scripts/db-bootstrap.ts --sql > infra/server/db-bootstrap.sql
 DO $ws$
 BEGIN
+  PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
   IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
     RAISE EXCEPTION 'db:bootstrap runs once per database as a superuser';
   END IF;
@@ -9,6 +10,7 @@ END $ws$;
     DO $ws$
     DECLARE f regprocedure;
     BEGIN
+      PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
       FOR f IN SELECT q.oid::regprocedure FROM (SELECT p.oid FROM pg_proc p
   WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ '^(lo_|loread$|lowrite$)') q
                 WHERE has_function_privilege('public', q.oid, 'EXECUTE') LOOP
@@ -227,6 +229,7 @@ END $ws$;
   DO $ws$
   DECLARE owner name;
   BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
     SELECT pg_get_userbyid(datdba) INTO STRICT owner FROM pg_database WHERE datname = current_database();
     EXECUTE format('GRANT EXECUTE ON FUNCTION pg_catalog.pg_create_restore_point(text) TO %I', owner);
   END $ws$;

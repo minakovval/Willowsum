@@ -341,11 +341,11 @@ describe("IMP-05@poc FR 5: the sign is not trusted without a basis", () => {
     const chained = parse([
       "Дата;Сума;Залишок;Опис",
       "01.03.2026;10,00;110,00;А",
-      "02.03.2026;5,00;115,00;Б",
+      "02.03.2026;-5,00;105,00;Б",
     ]);
-    // The oldest row links to an opening balance the file does not declare: only the majority holds it.
+    // The oldest row links to an opening balance the file does not declare: only its printed sign holds it.
     expect(chained.checks.signs.rows.map((r) => [r.basis, r.confirmed])).toEqual([
-      ["majority", false],
+      ["printed-both-signs", true],
       ["balance-chain", true],
     ]);
     const columns = parse(["Дата;Дебет;Кредит;Опис", "01.03.2026;10,00;;А", "02.03.2026;;5,00;Б"]);

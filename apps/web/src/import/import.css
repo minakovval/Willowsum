@@ -1489,3 +1489,19 @@
 .imp-typed p {
   margin: 0;
 }
+
+/* IMP-05@main-flows FR 10: filling empty amounts from another column. */
+.imp-fill-facts {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imp-fill-account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.imp-fill-account p {
+  margin: 0;
+}

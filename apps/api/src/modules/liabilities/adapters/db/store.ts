@@ -1,7 +1,9 @@
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
+import { publishEvent } from "../../../../platform/queue/index.ts";
 import type { LiabilitiesTx, Liability } from "../../application/index.ts";
 import { termsMissing, type CardStatement, type LiabilityKind } from "../../domain/index.ts";
+import { liabilityTermsChanged } from "../../events.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 
 /**
@@ -112,6 +114,12 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
           termsMissing(l),
           l.rateVariable,
         ],
+      );
+      // ARC-10@accounts FR 2: the accrued interest may have moved, and the journal does not say so.
+      await publishEvent(
+        { query: (text, values) => q.query(text, values), householdId },
+        liabilityTermsChanged,
+        {},
       );
     },
     async termsHistory(householdId, liabilityId) {
