@@ -1526,6 +1526,46 @@ function noNumberBesideSide(
 }
 
 /**
+ * IMP-02@PoC FR 9 (#2510): a column of numbers whose header names no sum does not stand in for a side the header names
+ * («Витрата;Разом», «Debit;Points»): with a sum in such a side and no column named as the amount, nothing is the amount,
+ * a side or a fee by its cells alone. The column that would have been the amount is no balance or rate either: a running
+ * total of expenses is not the account's balance. A column headed by a currency's code («CAD$») names its sums and stays,
+ * and so does one that prints its own minus signs (#2465), unless it is the running total of the other columns' sums.
+ */
+function noStandInForSide(
+  facts: readonly ColumnFacts[],
+  scored: readonly Scores[],
+  read: (cell: string) => string | null,
+): void {
+  const side = facts.some(
+    (f, i) =>
+      f.kind.kind === "number" &&
+      !guards.numberNamed(f.header) &&
+      (["debit", "credit"] as const).some((role) => scored[i]!.get(role)?.word !== undefined) &&
+      !f.cells.every(holdsNoSum),
+  );
+  if (!side || scored.some((s) => s.get("amount")?.word !== undefined)) return;
+  const numbers = facts.filter((f) => f.kind.kind === "number");
+  const signed = (f: ColumnFacts) =>
+    f.cells.some((c) => numberCell(c)?.negative === true) &&
+    !guards.runningTotal(numbers, numbers.indexOf(f), read);
+  const taken = facts.flatMap((f, i) =>
+    scored[i]!.has("amount") && guards.codeHeader(f.header) === null && !signed(f) ? [i] : [],
+  );
+  // The first of them that no header word names at all would have been the amount.
+  const unworded = (i: number) => [...scored[i]!].every(([role, s]) => role === "ignore" || !s.word);
+  const first = taken.find(unworded);
+  for (const i of taken)
+    drop(scored[i]!, [
+      "amount",
+      "debit",
+      "credit",
+      "fee",
+      ...(i === first ? (["balance", "exchange-rate"] as const) : []),
+    ]);
+}
+
+/**
  * The debit and the credit columns are both titled by their side and nothing more («Debit», «Transaction Credit»); a side
  * that names its currency («Debit (UAH)») is in that one, not in «Transaction Currency».
  */
@@ -1720,6 +1760,7 @@ function decideColumns(
     codeAmounts(facts, scored);
     noStandIn(facts, scored);
     noNumberBesideSide(facts, scored, (c) => readCell("amount", c));
+    noStandInForSide(facts, scored, (c) => readCell("amount", c));
   }
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));

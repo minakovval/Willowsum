@@ -113,6 +113,11 @@ function chains(sums: Sums, own: number): boolean {
   return holding > 0 && holding * 2 >= links;
 }
 
+/** Whether the column (by index) is the running total of the other columns' sums. */
+export function runningTotal(columns: readonly Column[], own: number, read: Read): boolean {
+  return chains(sumsOf(columns, read), own);
+}
+
 const NUMBER_NAMES: ReadonlySet<string> = new Set(["no", "number", "num", "nr", "номер", "numero"]);
 
 /** «UTR No», «Cheque Number», «Чек №»: the header says the column holds numbers of something. */
