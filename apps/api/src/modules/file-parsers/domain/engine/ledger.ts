@@ -4,6 +4,7 @@ import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import type { TableLayout } from "./layout.ts";
 import type { RecordMarkOfSplit } from "./table/records.ts";
+import { findFigures, wordingOf, type Figures, type Finding, type FigureRecord } from "./table/totals.ts";
 import {
   cutColumns,
   extentOf,
@@ -11,6 +12,7 @@ import {
   looksCutAt,
   looksLikeData,
   looksLikeRow,
+  looksUnsplit,
   rowShapeOf,
 } from "./table/values.ts";
 
@@ -47,9 +49,22 @@ export type RecordReason =
   | "balance-unreadable"
   | "too-few-undated-records"
   | "no-date-above"
-  | "no-amount";
+  | "no-amount"
+  | "balance-word"
+  | "balance-two-values"
+  | "balance-or-operation"
+  | "sum-of-records"
+  | "sum-proven-by-balance"
+  | "total-does-not-match"
+  | "total-or-operation";
 
-export type RecordMark = "date-from-row-above" | "pending" | "doubtful-quote" | "possible-header";
+export type RecordMark =
+  | "date-from-row-above"
+  | "pending"
+  | "doubtful-quote"
+  | "possible-header"
+  | "possible-total"
+  | "possible-balance";
 
 export interface LedgerRecord {
   /** Index of the record in the file, from 0. */
@@ -61,6 +76,9 @@ export interface LedgerRecord {
   readonly date: string | null;
   /** For a continuation, the index of its operation. */
   readonly continuationOf: number | null;
+  /** The figures read from the record's cells, whatever its class; null where none was read. */
+  readonly amount: Decimal | null;
+  readonly balance: Decimal | null;
 }
 
 export interface OpenState {
@@ -68,11 +86,29 @@ export interface OpenState {
   readonly records: readonly number[];
 }
 
+/** A record whose class is the person's choice (ENG-02 FR 6): it has no class until they answer. */
+export interface OpenChoice {
+  readonly record: number;
+  readonly variants: readonly ["total" | "balance", "operation"];
+}
+
+export interface PrintedBalance {
+  readonly record: number;
+  /** Null only for a record the caller named whose figure cannot be read. */
+  readonly value: Decimal | null;
+}
+
 export interface RecordLedger {
   readonly records: readonly LedgerRecord[];
   readonly counts: Readonly<Record<RecordClass, number>>;
   /** State values whose meaning is not proven (ENG-07 FR 10). */
   readonly openStates: readonly OpenState[];
+  readonly openChoices: readonly OpenChoice[];
+  /** Totals that do not add up: records that stay unrecognised. */
+  readonly failedChecks: readonly number[];
+  readonly balances: readonly PrintedBalance[];
+  /** Printed balances and surely no operation (ENG-02 FR 10): nothing is left unrecognised. */
+  readonly noOperations: boolean;
 }
 
 /** ENG-02 FR 4: fewer undated records with an amount than this in a table are not given the date above. */
@@ -269,7 +305,11 @@ const continuesChain = (older: Row, newer: Row): boolean =>
  * both ways count. What cannot be read in such a line does not keep it a header: `classifyRow` makes it unrecognised,
  * which a person sees.
  */
-function misreadHeaders(rows: ReadonlyMap<number, Row>, layout: TableLayout): ReadonlySet<number> {
+function misreadHeaders(
+  rows: ReadonlyMap<number, Row>,
+  layout: TableLayout,
+  isTotalLine: (index: number) => boolean,
+): ReadonlySet<number> {
   const misread = new Set<number>();
   const pass = (indexes: Iterable<number>): void => {
     let neighbour: Row | null = null;
@@ -284,7 +324,8 @@ function misreadHeaders(rows: ReadonlyMap<number, Row>, layout: TableLayout): Re
         misread.add(index);
       }
       // No line of text alone, total or pending record without a balance parts a row from the balance next to it.
-      if (layout.totalRecords.has(index) || (row.pending && row.balance === null)) continue;
+      if (layout.totalRecords.has(index) || isTotalLine(index) || (row.pending && row.balance === null))
+        continue;
       if (row.date !== null || row.amount !== null || row.balance !== null) neighbour = row;
     }
   };
@@ -302,6 +343,51 @@ export class TableOrderError extends DomainError {
 interface Account {
   readonly records: LedgerRecord[];
   readonly openStates: Map<string, number[]>;
+  readonly openChoices: OpenChoice[];
+  readonly failedChecks: number[];
+  readonly balances: PrintedBalance[];
+}
+
+const FOUND: Readonly<Record<Finding, readonly [RecordClass, RecordReason]>> = {
+  balance: ["balance", "balance-word"],
+  "balance-two-values": ["unrecognised", "balance-two-values"],
+  "balance-or-operation": ["unrecognised", "balance-or-operation"],
+  total: ["total", "sum-of-records"],
+  "total-by-balance": ["total", "sum-proven-by-balance"],
+  "total-does-not-match": ["unrecognised", "total-does-not-match"],
+  "total-or-operation": ["unrecognised", "total-or-operation"],
+};
+
+const NO_FIGURES: Figures = { findings: new Map(), sumLike: new Set(), carryLike: new Set() };
+
+/** ENG-02 FR 6, FR 11 over the data records of one table. */
+function figuresOf(
+  rows: ReadonlyMap<number, Row>,
+  layout: TableLayout,
+  wordings: ReadonlyMap<number, FigureRecord["wording"]>,
+  isData: (index: number) => boolean,
+): Figures {
+  const records: FigureRecord[] = [];
+  for (const [index, row] of rows) {
+    const known = layout.balanceRecords.has(index)
+      ? "balance"
+      : layout.totalRecords.has(index)
+        ? "total"
+        : null;
+    const inRange = index >= layout.firstRecord && index <= layout.lastRecord;
+    if (!isData(index) && !(known !== null && inRange)) continue;
+    records.push({
+      index,
+      wording: wordings.get(index)!,
+      known,
+      sound: row.fault === null,
+      amount: row.amount,
+      balance: row.balance,
+      dated: row.date !== null,
+      pending: row.pending,
+    });
+  }
+  return findFigures(records, layout.balanceColumn !== null);
 }
 
 /**
@@ -323,10 +409,20 @@ function accountFor(
     const row = readRow(record, layout, facts);
     rows.set(index, marks[index]?.includes("stray-quote") ? { ...row, fault: "stray-quote" } : row);
   }
-  const misread = layout ? misreadHeaders(rows, layout) : new Set<number>();
+  const wordings = new Map<number, FigureRecord["wording"]>();
+  for (const index of layout ? rows.keys() : []) {
+    const text = layout!.descriptionColumns.map((column) => cells[index]![column] ?? "").join(" ");
+    wordings.set(index, wordingOf(text));
+  }
+  const misread = layout
+    ? misreadHeaders(rows, layout, (index) => wordings.get(index) === "total")
+    : new Set<number>();
+  const isData = (index: number) => misread.has(index) || isDataRecord(index, layout!);
+  const figures = layout ? figuresOf(rows, layout, wordings, isData) : NO_FIGURES;
   let undated = 0;
   for (const [index, row] of rows) {
-    if (layout && isUndatedCandidate(row) && (misread.has(index) || isDataRecord(index, layout))) undated++;
+    // What is found to be a balance or a total is not an undated operation.
+    if (layout && isUndatedCandidate(row) && !figures.findings.has(index) && isData(index)) undated++;
   }
   let dateAbove: string | null = null;
   let operationAbove: number | null = null;
@@ -339,12 +435,14 @@ function accountFor(
     // Outside a table only the intro of the first one may hold figures; elsewhere they may be a lost row, also when only
     // the readers of a table next to it know the date or the amount («120,50 грн» has no shape of a figure).
     const lost = () =>
-      layout && before && !span.previous
+      looksUnsplit(record) ||
+      (layout && before && !span.previous
         ? facts!.isShapedAsRow(record) || looksLikeRow(record)
         : looksLikeData(record) ||
           [span.previous, layout].some((table) => table !== null && isReadable(record, table)) ||
-          ((marks[index]?.length ?? 0) > 0 && record.some((cell) => /\d/.test(cell)));
+          ((marks[index]?.length ?? 0) > 0 && record.some((cell) => /\d/.test(cell))));
 
+    const finding = figures.findings.get(index);
     let verdict: Verdict;
     if (isBlank(record)) verdict = plain("empty", "blank");
     else if (layout?.headerRecords.has(index) && !misread.has(index))
@@ -353,11 +451,15 @@ function accountFor(
       verdict = plain("unrecognised", "stray-quote");
     else if (layout?.balanceRecords.has(index)) verdict = plain("balance", "known-balance");
     else if (layout?.totalRecords.has(index)) verdict = plain("total", "known-total");
+    else if (finding !== undefined) verdict = plain(...FOUND[finding]);
     else if (outside && (lost() || (marks[index]?.includes("off-grid") && looksLikeData(record))))
       verdict = plain("unrecognised", "outside-table");
     else if (outside && before) verdict = plain("intro", "before-table");
     else if (outside) verdict = plain("footer", "after-table");
     else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
+    const possible: RecordMark[] = figures.sumLike.has(index) ? ["possible-total"] : [];
+    if (figures.carryLike.has(index)) possible.push("possible-balance");
+    verdict = { ...verdict, marks: [...verdict.marks, ...possible] };
     if (marks[index]?.includes("doubtful-quote")) {
       verdict = { ...verdict, marks: [...verdict.marks, "doubtful-quote"] };
     }
@@ -369,7 +471,11 @@ function accountFor(
     if (verdict.class === "operation") operationAbove = index;
     else if (!["continuation", "empty", "header"].includes(verdict.class)) operationAbove = null;
 
-    if (row !== null && !outside && !["header", "continuation"].includes(verdict.class)) {
+    // A found balance or total is the nearest dated record too; one left unrecognised hides which date is the nearest.
+    if (finding !== undefined && row!.date !== null && row!.date !== dateAbove) {
+      dateAbove = verdict.class === "unrecognised" ? null : row!.date;
+    }
+    if (row !== null && !outside && !finding && !["header", "continuation"].includes(verdict.class)) {
       // A data record whose date cannot be told hides which date is the nearest one: none is passed down.
       const unknown = ["date-unreadable", "cell-count-differs", "stray-quote"].includes(row.fault ?? "");
       if (row.date !== null) dateAbove = row.date;
@@ -380,7 +486,15 @@ function accountFor(
       if (seen === undefined) account.openStates.set(row.openState, [index]);
       else seen.push(index);
     }
-    account.records.push({ index, ...verdict });
+    if (verdict.class === "balance") {
+      account.balances.push({ record: index, value: row?.balance ?? row?.amount ?? null });
+    }
+    if (finding === "total-or-operation" || finding === "balance-or-operation") {
+      const figure = finding === "total-or-operation" ? "total" : "balance";
+      account.openChoices.push({ record: index, variants: [figure, "operation"] });
+    }
+    if (verdict.reason === "total-does-not-match") account.failedChecks.push(index);
+    account.records.push({ index, ...verdict, amount: row?.amount ?? null, balance: row?.balance ?? null });
   }
 }
 
@@ -395,7 +509,13 @@ export function buildLedger(
   marks: readonly (readonly RecordMarkOfSplit[])[] = [],
 ): RecordLedger {
   const layouts: readonly TableLayout[] = [layout].flat();
-  const account: Account = { records: [], openStates: new Map() };
+  const account: Account = {
+    records: [],
+    openStates: new Map(),
+    openChoices: [],
+    failedChecks: [],
+    balances: [],
+  };
   let from = 0;
   layouts.forEach((table, k) => {
     if (k > 0 && table.firstRecord < from) throw new TableOrderError();
@@ -406,15 +526,19 @@ export function buildLedger(
   if (layouts.length === 0)
     accountFor(cells, null, marks, { from: 0, to: cells.length, previous: null }, account);
 
-  const { records, openStates } = account;
+  const { records, openStates, openChoices, failedChecks, balances } = account;
   const counts = Object.fromEntries(RECORD_CLASSES.map((name) => [name, 0])) as Record<RecordClass, number>;
   for (const record of records) counts[record.class] += 1;
   const ledger: RecordLedger = {
     records,
     counts,
     openStates: [...openStates].map(([value, indexes]) => ({ value, records: indexes })),
+    openChoices,
+    failedChecks,
+    balances,
+    noOperations: balances.length > 0 && counts.operation === 0 && counts.unrecognised === 0,
   };
-  const nonEmpty = counts.empty < records.length;
+  const nonEmpty = counts.empty < records.length && openChoices.length === 0;
   if (nonEmpty && counts.operation === 0 && counts.balance === 0) throw new NothingToImportError(ledger);
   return ledger;
 }

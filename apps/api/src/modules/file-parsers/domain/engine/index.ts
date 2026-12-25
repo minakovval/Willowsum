@@ -9,7 +9,9 @@ export {
 } from "./ledger.ts";
 export type {
   LedgerRecord,
+  OpenChoice,
   OpenState,
+  PrintedBalance,
   RecordClass,
   RecordLedger,
   RecordMark,
@@ -22,6 +24,8 @@ export { MAX_TEXT_BYTES, readText, tableRefusal } from "./text/read-text.ts";
 export type { FileText, TextBasis, TextReading, TextRefusal } from "./text/read-text.ts";
 export type { TextEncoding } from "./text/tables.ts";
 export { splitTable, type SplitCandidate, type TableSplit } from "./table/split.ts";
+export { chooseReading, readingOf } from "./table/choose.ts";
+export type { Reading, ReadingChoice, ReadingOperation } from "./table/choose.ts";
 export { findSheetTables, findTables, layoutOf } from "./table/find.ts";
 export type { FoundTable, SheetTables, TableDoubt, TableRoles } from "./table/find.ts";
 export type { SplitRecord } from "./table/records.ts";
