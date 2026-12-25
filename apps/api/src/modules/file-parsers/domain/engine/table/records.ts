@@ -165,9 +165,9 @@ function usualWidth(text: string, lines: readonly Line[], delimiter: string): nu
   return best[2] || best[1] || best[0]!;
 }
 
-/** Dates `cellShape` calls a figure or text, since only their column tells: `20260305`, `05032026`, `Mar 5, 2026`. */
+/** Dates `cellShape` calls a figure or text, since only their column tells: `20260305`, `05032026`, `05/03`, `Mar 5, 2026`. */
 const OTHER_DATE =
-  /^(?:(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d{2}|\p{L}{3,9}\.? \d{1,2},? \d{4})$/u;
+  /^(?:(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d{2}|\d{1,2}\/\d{1,2}|\p{L}{3,9}\.? \d{1,2},? \d{4})$/u;
 
 const isDateCell = (cell: string): boolean =>
   cellShape(cell) === "date" || (cell.length <= MAX_HEAD && OTHER_DATE.test(stripInvisible(cell).trim()));
@@ -187,11 +187,18 @@ function readsAsOperation(cells: readonly string[], width: number): boolean {
 }
 
 /**
- * Whether a line swallowed by a quoted field reads as a record by itself: it starts with a date cell, or its quotes pair
- * and it has the usual number of cells with a figure and either a date or an empty cell.
+ * Whether a line swallowed by a quoted field reads as a record by itself: it starts with a date cell and has a figure or
+ * the usual number of cells (`04.03.2026, Kyiv"` has neither), or its quotes pair and it has the usual number of cells
+ * with a figure and either a date or an empty cell.
  */
 function readsAsRecord(text: string, line: Line, delimiter: string, width: number): boolean {
-  if (startsWithDate(text, line, delimiter)) return true;
+  if (
+    startsWithDate(text, line, delimiter) &&
+    (rawWidth(text, line.start, line.end, delimiter) >= width ||
+      valuesIn(text, line.start, line.end, delimiter).has("figure"))
+  ) {
+    return true;
+  }
   return readsAsFullRecord(text, line, delimiter, width);
 }
 
@@ -228,14 +235,19 @@ function rawWidth(text: string, from: number, end: number, delimiter: string): n
 /** A cell that starts as a figure, also one with a unit `cellShape` does not know: `105,50 грн.`. */
 const STARTS_AS_FIGURE = /^[(+\-−]?\s?\d/;
 
-/** The dates and figures among the pieces of a part of the text between delimiters and line breaks, without quotes. */
+/**
+ * The dates and figures among the pieces of a part of the text between delimiters and line breaks, without quotes. A date
+ * may hold the delimiter itself: `"Mar 5, 2026"` in a comma file is two pieces.
+ */
 function valuesIn(text: string, from: number, end: number, delimiter: string): Set<"date" | "figure"> {
   const found = new Set<"date" | "figure">();
+  let before = "";
   for (let i = from; i <= end && found.size < 2; i++) {
     if (i < end && text[i] !== delimiter && text[i] !== "\n" && text[i] !== "\r") continue;
     const cell = i - from > MAX_HEAD ? "" : text.slice(from, i).replaceAll('"', "");
-    if (isDateCell(cell)) found.add("date");
+    if (isDateCell(cell) || (before !== "" && isDateCell(before + cell))) found.add("date");
     else if (cellShape(cell) === "figure" || STARTS_AS_FIGURE.test(cell.trimStart())) found.add("figure");
+    before = i < end && text[i] === delimiter && cell !== "" ? cell + delimiter : "";
     from = i + 1;
   }
   return found;
@@ -254,8 +266,8 @@ function mayJoinTwo(
   width: number,
 ): boolean {
   const { open, close, first, last, cellsBefore } = field;
-  const next = text.indexOf(delimiter, open);
-  if (next < 0 || next > close) return false;
+  // Only the field is searched: a search of the whole text would pass the rest of the file once for every field.
+  if (!text.slice(open, close).includes(delimiter)) return false;
   const inside = valuesIn(text, open, close, delimiter);
   if (inside.has("date")) return true;
   if (width < 2 || cellsBefore + rawWidth(text, open, first.end, delimiter) < width) return false;
@@ -269,13 +281,56 @@ function mayJoinTwo(
   return inside.size > 0;
 }
 
-/** Whether two lines of one record hold a date and a figure each: the fields between them may join two records. */
+/** The place of the first date among the pieces of a line between delimiters, without quotes; -1 when it has none. */
+function datePlace(text: string, line: Line, delimiter: string): number {
+  let from = line.start;
+  let before = "";
+  for (let i = from, place = 0; i <= line.end && place <= TABLE_LIMITS.maxColumns; i++) {
+    if (i < line.end && text[i] !== delimiter) continue;
+    const cell = i - from > MAX_HEAD ? "" : text.slice(from, i).replaceAll('"', "");
+    if (isDateCell(cell)) return place;
+    if (before !== "" && isDateCell(before + cell)) return place - 1;
+    before = cell === "" ? "" : cell + delimiter;
+    from = i + 1;
+    place++;
+  }
+  return -1;
+}
+
+/**
+ * Whether two lines of one record hold a date and a figure each, or a date in the same place, whatever the form of the
+ * amounts: the fields between them may join two records.
+ */
 function holdsTwoOperations(text: string, lines: readonly Line[], delimiter: string): boolean {
   let full = 0;
-  for (const { start, end } of lines) {
-    if (valuesIn(text, start, end, delimiter).size === 2 && ++full === 2) return true;
+  const places = new Set<number>();
+  for (const line of lines) {
+    const place = datePlace(text, line, delimiter);
+    if (place < 0) continue;
+    if (places.has(place)) return true;
+    places.add(place);
+    if (valuesIn(text, line.start, line.end, delimiter).size === 2 && ++full === 2) return true;
   }
   return false;
+}
+
+/**
+ * Whether two lines of a record are as wide as the usual row or as a whole line before or after it, their quotes read as
+ * text: each may be a record of its own, its dates in a form not known here. A known date tells by itself.
+ */
+function holdsTwoFullLines(
+  text: string,
+  lines: readonly Line[],
+  { first, next }: { first: number; next: number },
+  delimiter: string,
+  width: number,
+): boolean {
+  if (lines.slice(first, next).some((line) => datePlace(text, line, delimiter) >= 0)) return false;
+  const widthOf = ({ start, end }: Line): number => rawWidth(text, start, end, delimiter);
+  const whole = [lines[first - 1], lines[next]].filter((line) => line && cellsAlone(text, line, delimiter));
+  const expected = new Set([width, ...whole.map((line) => widthOf(line!))].filter((cells) => cells > 1));
+  let full = 0;
+  return lines.slice(first, next).some((line) => expected.has(widthOf(line)) && ++full === 2);
 }
 
 /** The quotes of a line after a closing one: they pair, or the last of them opens a field that runs on, or is stray. */
@@ -427,7 +482,14 @@ export function splitByDelimiter(
     if (
       line - first > 1 &&
       marks.size === 0 &&
-      holdsTwoOperations(text, lines.slice(first, line), delimiter)
+      (holdsTwoOperations(text, lines.slice(first, line), delimiter) ||
+        holdsTwoFullLines(
+          text,
+          lines,
+          { first, next: line },
+          delimiter,
+          (width ??= usualWidth(text, lines, delimiter)),
+        ))
     ) {
       marks.add("doubtful-quote");
     }

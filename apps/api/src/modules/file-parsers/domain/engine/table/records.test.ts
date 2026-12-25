@@ -47,6 +47,22 @@ describe("ENG-02@engine FR 3: quoted fields", () => {
     expect(records[4]).toMatchObject({ cells: [DAY(3), "Gym", "-5.00"], marks: [] });
   });
 
+  it.each([
+    ["a date", "Trip\n04.03.2026, Kyiv"],
+    ["a time", "Trip\n12:30, Kyiv"],
+    ["a date in the middle", "Rent, March\n04.03.2026, Kyiv\nthanks"],
+  ])("ENG-02@engine AC 3: the description is the last column and a line of it starts with %s", (_, payee) => {
+    const text = [
+      "Date,Amount,Payee",
+      `${DAY(0)},-1.00,Shop`,
+      `${DAY(1)},-9.00,"${payee}"`,
+      `${DAY(2)},-2.00,Gym`,
+    ];
+    const { records } = read(text.join("\n"), ",");
+    expect(records).toHaveLength(4);
+    expect(records[2]).toMatchObject({ cells: [DAY(1), "-9.00", payee], marks: ["doubtful-quote"] });
+  });
+
   it.each(["\n", "\r\n", "\r"])("ENG-02@engine FR 3: a break %j inside quotes stays in the cell", (end) => {
     const text = [`a;"x${end}y";1`, "b;z;2"].join(end);
     expect(cells(text)).toEqual([
@@ -164,6 +180,22 @@ describe("ENG-02@engine FR 3: two operations joined by a stray quote are never o
     const narrow = [`Cafe;${DAY(1)};"6,00 грн.;UAH;1`, `Pipe 12";${DAY(2)};7,00 грн.;UAH;1`];
     const joined = read([...wide, ...narrow].join("\n")).records.filter((r) => r.lines > 1);
     expect(joined.every((r) => r.marks.length > 0)).toBe(true);
+  });
+
+  it.each([
+    ["a date that holds the delimiter", ",", (i: number) => `"Mar ${i}, 2026"`, (i: number) => `-${i}.50`],
+    ["amounts like -.50", ";", (i: number) => DAY(i), (i: number) => `-.${i + 10}`],
+    ["amounts like R$ 5,00", ";", (i: number) => DAY(i), (i: number) => `R$ ${i},00`],
+    ["amounts like грн 5,00", ";", (i: number) => DAY(i), (i: number) => `грн ${i},00`],
+    ["a date without a year", ";", (i: number) => `0${i}/03`, (i: number) => `-${i},50`],
+    ["a date in a form not known here", ";", (i: number) => `Mon 0${i}.03.2026`, (i: number) => `-${i},50`],
+  ])("ENG-02@engine edge case 6: the quote opens the last cell, %s", (_, delimiter, date, amount) => {
+    const row = (i: number, payee: string, open = "") =>
+      [payee, date(i), `${open}${amount(i)}`].join(delimiter);
+    const text = [row(1, "Shop"), row(2, "Bar"), row(3, "Cafe", '"'), row(4, 'Pipe 12"'), row(5, "Gym")];
+    const { records } = read(text.join("\n"), delimiter);
+    const holding = records.filter((r) => r.cells.join(" ").includes("Cafe"));
+    expect(holding.every((r) => r.marks.length > 0)).toBe(true);
   });
 
   it("ENG-02@engine FR 3: a description with a break between two date columns has no mark", () => {
@@ -339,6 +371,16 @@ describe("ENG-02@engine FR 3: descriptions with quotes, breaks and rows of anoth
   }, 20_000);
 });
 
+describe("ENG-02@engine FR 3: the search inside a quoted field stops at its end", () => {
+  it("ENG-02@engine FR 3: many two-line fields before a long text with no delimiter are read in linear time", () => {
+    // The low byte of U+043B is that of ";": a search passes such a text slowly.
+    const text = `${'"a\nb"\n'.repeat(90_000)}${"\u043b".repeat(50_000)}`;
+    const from = performance.now();
+    expect(read(text).records).toHaveLength(90_001);
+    expect(performance.now() - from).toBeLessThan(10_000);
+  }, 120_000);
+});
+
 /** A small seeded generator: the same files on every run. */
 function random(seed: number) {
   return (below: number): number => {
@@ -392,6 +434,7 @@ describe("ENG-01@engine FR 7: ceilings of one reading", () => {
     const refusal = (text: string) => splitByDelimiter(text, linesOf(text) as Line[], ";", false);
     expect(refusal("2026-03-01;a;1\n".repeat(100_001))).toBe("too-many-rows");
     expect(refusal("1;".repeat(600))).toBe("too-many-columns");
+    expect(refusal(`${";".repeat(499)}\n`.repeat(20_001))).toBe("too-many-cells");
     expect(linesOf("\n".repeat(300_000))).toBe("too-many-rows");
   });
 });
