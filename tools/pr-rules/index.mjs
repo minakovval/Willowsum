@@ -26,6 +26,8 @@ import { readLog } from './lib/process-changes.mjs';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { apiIntegrationNeeded, heavyDeferred, jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { selectE2e } from './lib/e2e-select.mjs';
+import { engineIdle } from './lib/engine-idle.mjs';
+import { recordEngineIdle } from './lib/engine-idle-at.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { continuationProblems, readContinuation } from './lib/direction-line.mjs';
@@ -187,10 +189,14 @@ async function changes() {
     const gh = client();
     const files = await changedFiles(gh, pr.number);
     const truncated = files.length < (pr.changed_files ?? 0);
-    run = jobsToRun(files, { truncated });
-    integration = apiIntegrationNeeded(files, { truncated });
+    const root = process.env.GITHUB_WORKSPACE || process.cwd();
+    // Owner 2026-12-25: engine files the product does not use yet need no e2e and no integration shards.
+    const idle = engineIdle(files, { root, truncated });
+    if (idle) console.log('Only recognition engine files that the product does not use yet: e2e and the integration shards are skipped (owner, 2026-12-25).');
+    run = jobsToRun(files, { truncated, engineIdle: idle });
+    integration = apiIntegrationNeeded(files, { truncated, engineIdle: idle });
     // NFR-07@PoC, owner 2026-12-12: the e2e specs the changed interface files affect (lib/e2e-select.mjs; never narrower than the old rule).
-    const sel = selectE2e(files, { truncated, root: process.env.GITHUB_WORKSPACE || process.cwd() });
+    const sel = selectE2e(files, { truncated, root, engineIdle: idle });
     run.e2e = run.e2e || sel.run;
     if (!sel.all) specs = sel.specs.map((s) => `e2e/${s}`).join(' ');
     if (!run.e2e) specs = '';
@@ -280,6 +286,8 @@ async function daily() {
     // replayed `--input`, which carries its own).
     input.browserTables = readBrowserTables(ROOT);
     input.processChanges = readLog(ROOT, fs, path);
+    // Owner 2026-12-25: whether a skip of e2e and the shards was right is judged on the tree each PR was merged into.
+    recordEngineIdle(input.pulls, ROOT);
   }
   if (flag('--save-input')) fs.writeFileSync(flag('--save-input'), `${JSON.stringify(input, null, 2)}\n`);
   const result = evaluate(input);
