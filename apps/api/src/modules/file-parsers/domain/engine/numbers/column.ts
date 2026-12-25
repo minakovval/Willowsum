@@ -91,7 +91,8 @@ const MACHINE = /^-?\d{1,20}(?:\.\d{1,18})?$/;
 function readBoth(cell: string, allows: TextAllowed, excel: boolean): Cell | null {
   if (isNoValue(cell)) return null;
   if (excel) {
-    const value = MACHINE.test(cell) ? new Decimal(cell) : null;
+    const read = MACHINE.test(cell) ? new Decimal(cell) : null;
+    const value = read?.isZero() ? read.abs() : read;
     return { parsed: null, dot: value, comma: value };
   }
   const parsed = parseNumber(cell, allows);
@@ -138,6 +139,10 @@ function totalProofs(
 ): DecimalMark[] {
   const value = unambiguous(readBoth(total.cell, allows, false));
   if (value === null) return [];
+  // A row named twice or not in the column: the total is not of these cells.
+  const named = total.rows ?? [];
+  const inColumn = (row: number) => Number.isInteger(row) && row >= 0 && row < cells.length;
+  if (new Set(named).size !== named.length || !named.every(inColumn)) return [];
   const rows = total.rows ?? cells.keys();
   const added: Cell[] = [];
   for (const row of rows) {
@@ -245,7 +250,10 @@ export function decideNumberColumn(input: ColumnInput): NumberColumn {
   });
 }
 
-const UNREADABLE: MarkedReading = { reading: { kind: "unreadable" }, marks: [] };
+const UNREADABLE: MarkedReading = Object.freeze({
+  reading: Object.freeze({ kind: "unreadable" }),
+  marks: Object.freeze([]),
+});
 
 /** One cell under the column's decision. A cell that contradicts it is unreadable. */
 export function readNumberCell(column: NumberColumn, text: string): MarkedReading {
@@ -292,11 +300,17 @@ const isAsked = ({ rule }: NumberColumn): boolean => rule.basis === "open" && ru
 export function numberQuestion(columns: ReadonlyMap<number, NumberColumn>): NumberQuestion | null {
   const asked = [...columns].filter(([, column]) => isAsked(column));
   if (asked.length === 0) return null;
-  const all = asked.flatMap(([index, column]) =>
-    column.ambiguous.map((cell) => ({ column: index, ...cell })),
-  );
+  const examplesIn = (of: typeof asked) =>
+    of.flatMap(([index, column]) => column.ambiguous.map((cell) => ({ column: index, ...cell })));
+  const all = examplesIn(asked);
+  // One answer goes to every open column: a column that likelier means the other mark must be shown.
+  const likelier = asked[0]![1].rule.alive[0];
+  const opposite = examplesIn(asked.filter(([, column]) => column.rule.alive[0] !== likelier));
   // Two different texts where there are any.
-  const second = all.find((example) => example.text !== all[0]!.text) ?? all[1];
+  const second =
+    (opposite.length > 0 ? opposite : all).find((example) => example.text !== all[0]!.text) ??
+    opposite[0] ??
+    all[1];
   return {
     columns: asked.map(([index]) => index),
     variants: asked[0]![1].rule.alive as readonly DecimalMark[],

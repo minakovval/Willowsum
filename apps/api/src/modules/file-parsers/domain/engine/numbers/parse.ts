@@ -3,7 +3,7 @@
 // allowed makes the cell unreadable. No expression here backtracks and a cell is bounded, so the work is linear.
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
 
-import { stripInvisible } from "../text/clean.ts";
+import { hidesDigitBreak, stripInvisible } from "../text/clean.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 
 export const DECIMAL_MARKS = ["dot", "comma"] as const;
@@ -98,7 +98,7 @@ function tokens(core: string): Pick<ParsedNumber, "groups" | "separators"> | nul
 
 /** Null for a cell that is no number under any mark. An empty cell is the caller's to tell (`isNoValue`). */
 export function parseNumber(cell: string, allows: TextAllowed): ParsedNumber | null {
-  if (cell.length > MAX_SHAPED_CHARS) return null;
+  if (cell.length > MAX_SHAPED_CHARS || hidesDigitBreak(cell)) return null;
   const seen = stripInvisible(cell).trim();
   if (FOREIGN.test(seen.replace(DASH_OF_WHOLE, "-"))) return null;
   let first = 0;
@@ -183,6 +183,8 @@ export function valueOf(parsed: ParsedNumber, mark: DecimalMark): Decimal | null
       fraction = groups.at(-1)!;
       whole = groups.slice(0, -1);
       between = separators.slice(0, -1);
+      // «012.345»: a padded figure that may be 12345 or 12.345. FR 4 has no proof for it, so it is not read.
+      if (separators.length === 1 && fraction.length === 3 && /^0[0-9]{1,2}$/.test(groups[0]!)) return null;
     }
   }
   if (fraction === "" && whole[0] === "") return null;

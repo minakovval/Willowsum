@@ -56,6 +56,12 @@ describe("the decision of a column", () => {
     expect(of.rule.rejected).toHaveLength(1);
   });
 
+  it.each(["012.345", "00.500", "001,234"])("ENG-03@engine FR 4: a padded «%s» proves no mark", (cell) => {
+    const of = column(["1.234", "2.500", cell]);
+    expect(of.rule).toMatchObject({ value: null, basis: "open", because: "no-proof" });
+    expect(values(of, ["1.234", cell])).toEqual(["unreadable", "unreadable"]);
+  });
+
   it("ENG-03@engine FR 4: any digits after the mark, in a currency without a fraction proven by the file", () => {
     const of = column(["1.234", "5.000"], { currency: jpy });
     expect(of.rule).toMatchObject({ value: "comma", basis: "proof", because: "currency-without-fraction" });
@@ -110,6 +116,16 @@ describe("the decision of a column", () => {
     expect(broken.rule.basis).toBe("open");
   });
 
+  it.each([
+    ["repeated", [0, 0]],
+    ["past the column", [0, 1]],
+    ["negative", [0, -1]],
+    ["no whole number", [0, 0.5]],
+  ])("ENG-03@engine FR 4: a total over a row that is %s proves nothing", (_, rows) => {
+    const cell = rows[1] === 0 ? "3" : "1.5";
+    expect(column(["1.500"], { totals: [{ cell, rows }] }).rule.basis).toBe("open");
+  });
+
   it("ENG-03@engine FR 4: numeric cells of Excel are exact and prove another column", () => {
     const excel = column(["1234.5", "1.234"], { excel: true });
     expect(excel.rule).toMatchObject({ value: "dot", basis: "proof", because: "excel-number" });
@@ -149,6 +165,19 @@ describe("the decision of a column", () => {
     expect(question.columns).toEqual([2, 3]);
     expect(question.variants).toEqual(["dot", "comma"]);
     expect(question.examples).toHaveLength(2);
+  });
+
+  it("ENG-03@engine AC2: columns with opposite likelier notations give an example each", () => {
+    const columns = new Map([
+      [0, column(["1.234", "2.345"])],
+      [1, column(["3.456"])],
+      [2, column(["4,567"])],
+    ]);
+    const { examples } = numberQuestion(columns)!;
+    expect(examples.map(({ column, text }) => [column, text])).toEqual([
+      [0, "1.234"],
+      [2, "4,567"],
+    ]);
   });
 
   it("ENG-03@engine, edge case 5: «Amount EUR» with three digits after the only dot asks one question", () => {

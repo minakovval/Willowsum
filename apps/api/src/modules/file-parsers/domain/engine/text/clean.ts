@@ -3,3 +3,8 @@ const INVISIBLE = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u
 
 /** ENG-01 FR 6: a cell as numbers, dates and headers read it; the caller keeps the source text. */
 export const stripInvisible = (cell: string): string => cell.replace(INVISIBLE, "");
+
+const BETWEEN_DIGITS = new RegExp(`[0-9]${INVISIBLE.source}+[0-9]`);
+
+/** Whether removing the invisible characters would join two digits into one number. */
+export const hidesDigitBreak = (cell: string): boolean => BETWEEN_DIGITS.test(cell);

@@ -117,6 +117,13 @@ describe("the grammar of one cell", () => {
     expect(read("-.50")).toEqual(["-0.5", null]);
   });
 
+  it("an invisible character between two digits makes the cell unreadable, at the edges it is removed", () => {
+    for (const mark of ["\u200b", "\u200e", "\u2060\ufeff"]) {
+      expect(read(`10${mark}20`), JSON.stringify(mark)).toEqual(unreadable);
+      expect(read(`${mark}-1020${mark}`)).toEqual(["-1020", "-1020"]);
+    }
+  });
+
   it("ENG-03@engine FR 10: only the digits 0–9 are read", () => {
     for (const cell of ["١٢٣", "１２３", "12३", "५"]) expect(read(cell, anyText), cell).toEqual(unreadable);
   });
