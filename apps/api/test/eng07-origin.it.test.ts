@@ -701,4 +701,62 @@ describe("ENG-07@engine FR 6, AC7: the row is read as the parse read it", () => 
       width: 3,
     });
   });
+
+  it("ENG-07@engine AC7: a corrected error file read again as uploaded shows the uploaded file's own rows", async () => {
+    const space = await newSpace();
+    const days = ["17.03.2026", "18.03.2026", "19.03.2026"];
+    const csv = Buffer.from(
+      errorFileCsv(
+        days.map((date, i) => ({
+          row: 5 + i,
+          reason: "date-unreadable" as const,
+          date,
+          amount: `${7 + i}.00`,
+          currency: "EUR",
+          description: `Синтетичний рядок ${i}`,
+          balance: null,
+          account: null,
+          category: null,
+          note: null,
+          tags: null,
+        })),
+        { locale: "uk", batchId: randomUUID() },
+      ),
+    ).toString("utf8");
+    // A blank line after the first row: the rebuilt statement has no such row, the uploaded file has.
+    const lines = csv.split("\r\n");
+    lines.splice(2, 0, "");
+    const batch = await parsed(space, Buffer.from(lines.join("\r\n"), "utf8"));
+    const res = await call(space, "POST", url(batch, "reparse"), {
+      recipe: { schemaVersion: 1, file: { delimiter: "," } },
+      confirmed: true,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const done = await apply(space, batch);
+    const shown = [];
+    for (const id of done.ids) shown.push(await origin(space, id));
+    expect(shown.map((o) => [o.status, o.row, o.cells?.[4]])).toEqual([
+      ["available", 2, days[0]],
+      ["available", 4, days[1]],
+      ["available", 5, days[2]],
+    ]);
+  });
+
+  it("ENG-07@engine AC7: a book whose table is on the first sheet, the second empty, gives the sheet's own row", async () => {
+    const space = await newSpace();
+    const book = workbook([
+      ["Звіт"],
+      ["Дата", "Сума", "Опис"],
+      ["15.03.2026", "-12.50", "перша"],
+      ["", "", ""],
+      ["16.03.2026", "-13.50", "друга"],
+    ]);
+    const done = await apply(space, await parsed(space, book, undefined, "kniga.xlsx"));
+    const shown = [];
+    for (const id of done.ids) shown.push(await origin(space, id));
+    expect(shown.map((o) => [o.row, o.cells[2]])).toEqual([
+      [3, "перша"],
+      [5, "друга"],
+    ]);
+  });
 });

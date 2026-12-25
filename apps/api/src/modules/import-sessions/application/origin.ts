@@ -95,9 +95,11 @@ export async function operationOrigin(
     target.recipeId,
     target.reading,
     Math.ceil(fileRow / ORIGINAL_LIMITS.pageRows),
-    { asParsed: true },
+    { asParsed: target.asParsed },
   );
   if (!page) return none("original-gone", rules);
+  // A rebuilt table's number is not the file's: it is given with no answer.
+  if (page.rebuilt) row = null;
   const cells = page.rows.find((r) => r.row === fileRow)?.cells;
   if (!cells) return none("row-not-found", rules);
   if (!target.exact) {
@@ -120,7 +122,7 @@ export async function operationOrigin(
     reason: null,
     batchId,
     fileId,
-    row: page.rebuilt ? null : row,
+    row,
     cells: added ? masked.filter((_, i) => i !== page.sheetColumn) : masked,
     width: page.sheetColumn === undefined ? page.width : page.width - 1,
     rules,

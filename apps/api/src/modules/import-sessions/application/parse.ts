@@ -534,6 +534,8 @@ export interface SealedParse {
    * a row is read again only so). Absent — a parse sealed before they were kept.
    */
   readonly readOptions?: ReadOptions;
+  /** The rows are those of a corrected error file's statement; a re-parse reads the file as uploaded (no such mark). */
+  readonly corrected?: true;
 }
 
 /** The encoding and delimiter a reading chose, as read options. */
@@ -715,6 +717,7 @@ export async function runParse(
     analysis: parsed.analysis,
     events: parsed.events,
     readOptions: { ...recipe?.options, ...chosenBy(parsed.reading) },
+    ...(corrected ? { corrected: true as const } : {}),
   };
   // The worker bounds the answer in characters; as UTF-8 it can be three times that. Over the stored ceiling the file
   // is refused for good, never retried (a job that fails on every attempt would keep the batch «в обробці»).

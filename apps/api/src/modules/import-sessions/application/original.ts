@@ -45,6 +45,8 @@ export async function originalTarget(
   readonly events: SealedParse["events"];
   /** `reading` is what the parse applied; false — an older parse that kept none, so the row is not proven. */
   readonly exact: boolean;
+  /** The parse read a corrected error file's statement; an older parse does not say, so its row is checked. */
+  readonly asParsed: boolean;
 }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -57,10 +59,18 @@ export async function originalTarget(
   const { reading, analysis, events, readOptions } = sealed;
   const found = { analysis, events, fileId: file.fileId };
   // The options the parse applied, never the template's version of today.
-  if (readOptions) return { ...found, exact: true, recipeId: null, reading: readOptions };
+  if (readOptions)
+    return {
+      ...found,
+      exact: true,
+      asParsed: sealed.corrected === true,
+      recipeId: null,
+      reading: readOptions,
+    };
   return {
     ...found,
     exact: false,
+    asParsed: true,
     recipeId: parse.usedRecipeId,
     reading: chosenBy(reading),
   };

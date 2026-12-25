@@ -64,4 +64,10 @@ describe("ENG-07@engine FR 6: the source cells show numbers by their last 4 only
     expect(maskCells(["Рахунок 26001234567, оплата"])).toEqual(["Рахунок …4567, оплата"]);
     expect(maskCells(["20260315", "20260316"])).toEqual(["20260315", "20260316"]);
   });
+
+  it("ENG-07@engine AC7: a date under a header that names a card stays as written", () => {
+    const date = { column: 1, role: "value-date", header: "Дата списання з картки", named: false };
+    expect(maskCells(["16.03.2026"], [date])).toEqual(["16.03.2026"]);
+    expect(maskCells(["26001234567"], [date])).toEqual(["…4567"]);
+  });
 });

@@ -1,7 +1,7 @@
 import { readStatementFile } from "./parse-statement.ts";
 import type { ReadOptions } from "./read-file.ts";
 import { SHEET_ACCOUNT_HEADER } from "./workbook-delimited.ts";
-import { excelSheetNames, isExcelPackage } from "./xlsx.ts";
+import { excelRows, excelSheetNames, isExcelPackage } from "./xlsx.ts";
 
 /**
  * A page of the original of a statement file as a grid of text (IMP-08@PoC FR 4, AC2, AC15: «оригінал» beside the
@@ -67,8 +67,17 @@ export function originalPage(bytes: Uint8Array, options: ReadOptions, page: numb
     sheets.length > 1 &&
     rows[0]?.at(-1) === SHEET_ACCOUNT_HEADER &&
     rows.slice(1).every((r) => sheets.includes(r.at(-1) ?? ""));
+  // The first sheet read as it is (the others are empty or notes) keeps its own row numbers.
+  const first = sheets.length > 1 && !added ? excelRows(bytes) : [];
+  const ownRows = rows
+    .slice(from, from + ORIGINAL_LIMITS.pageRows)
+    .every((r, i) =>
+      Array.from({ length: Math.max(r.length, first[from + i]?.length ?? 0) }).every(
+        (_, c) => (r[c] ?? "").trim() === (first[from + i]?.[c] ?? "").trim(),
+      ),
+    );
   return {
-    ...(sheets.length > 1 ? { rebuilt: true as const } : {}),
+    ...(sheets.length > 1 && !ownRows ? { rebuilt: true as const } : {}),
     ...(added ? { sheetColumn: width - 1 } : {}),
     page,
     pages,

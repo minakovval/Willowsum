@@ -70,6 +70,7 @@ export function accountColumns(
   );
 }
 
+const WRITTEN_DATE = /^\s*(?:\d{1,2}([./-])\d{1,2}\1\d{4}|\d{4}([./-])\d{1,2}\2\d{1,2})(?:[T ,]|$)/;
 const digitsOf = (cell: string) => cell.replace(/[\s-]/g, "");
 const DATE_LIKE = /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;
 /** A card number's parts in adjacent cells: two halves of 8, or 4-6-5. */
@@ -100,6 +101,8 @@ export function maskCells(
       .replace(PARTED_CARD, last4)
       .replace(NAMED_NUMBER, (_, word: string, run: string) => word + last4(run));
     const c = of.get(i);
+    // «Дата списання з картки»: a column read as dates keeps a written date though its header names a card.
+    if (c?.role.endsWith("date") && WRITTEN_DATE.test(cell)) return masked;
     if (marked.has(i) || (c && isAccountColumn(c.role, c.header, c.named)))
       return masked.replace(ACCOUNT_NUMBER, last4);
     const headless = c && c.header === null && !figure(i) && !c.role.endsWith("date");
