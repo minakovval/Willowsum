@@ -25,7 +25,7 @@
 - [engine] Спільні правила: П-8, П-10, П-13, П-16
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: —
+- [engine] Перевіряється: `apps/api/src/modules/import-sessions/domain/eng07-mask-cells.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу бачити, чи перевірено файл, щоб знати, коли на нього можна покластися.
 
