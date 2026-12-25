@@ -44,6 +44,7 @@ export {
   replaceTolerance,
   REPLACE_WINDOW_DAYS,
   ROW_OUTCOMES,
+  type FilledBatch,
   type IncomingRow,
   type KnownTransaction,
   type PlanInput,

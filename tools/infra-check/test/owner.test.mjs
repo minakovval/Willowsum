@@ -48,11 +48,16 @@ test('C2b + C3 + C5c: the owner root holds exactly the IAM, the budget, the quot
     'oci_budget_budget.monthly',
     'oci_core_public_ip.server',
     'oci_identity_dynamic_group.server',
+    'oci_identity_group.files_app',
     'oci_identity_policy.delivery',
     'oci_identity_policy.drill',
+    'oci_identity_policy.files_app',
     'oci_identity_policy.registry_push',
     'oci_identity_policy.server',
     'oci_identity_policy.services',
+    'oci_identity_user.files_app',
+    'oci_identity_user_capabilities_management.files_app',
+    'oci_identity_user_group_membership.files_app',
     'oci_limits_quota.always_free_only',
   ]);
   const data = allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels.join('.')).sort();
@@ -123,7 +128,7 @@ test('C2b: the compartment and region are the same as in infra/start; the compar
   for (const b of allBlocks(OWNER_DIR)) {
     const m = /^\s*compartment_id\s*=\s*(\S+)/m.exec(b.body);
     if (!m || b.kind !== 'resource') continue;
-    const tenancyLevel = ['oci_identity_dynamic_group', 'oci_budget_budget', 'oci_limits_quota'].includes(b.labels[0]);
+    const tenancyLevel = ['oci_identity_dynamic_group', 'oci_identity_user', 'oci_identity_group', 'oci_budget_budget', 'oci_limits_quota'].includes(b.labels[0]);
     assert.equal(m[1], tenancyLevel ? 'var.tenancy_ocid' : 'local.compartment_id', b.labels.join('.'));
   }
 });
@@ -193,7 +198,10 @@ test('CICD-07 FR1: every owner resource is tagged, except policies and lifecycle
   // The imported cost guards mirror the console exactly (no freeform tags, import without a diff; lead decision
   // 2026-12-10): they are excluded until a later change tags them.
   const imported = ['oci_budget_budget', 'oci_budget_alert_rule', 'oci_limits_quota'];
+  // A membership and a user's capabilities are links between objects: OCI has no tags on them.
+  const untaggable = ['oci_identity_user_group_membership', 'oci_identity_user_capabilities_management'];
   for (const r of allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource')) {
+    if (untaggable.includes(r.labels[0])) continue;
     if (imported.includes(r.labels[0])) assert.doesNotMatch(r.body, /freeform_tags/, `${r.labels.join('.')}: mirrors the console`);
     else assert.match(r.body, /freeform_tags\s*=\s*local\.tags/, r.labels.join('.'));
   }
@@ -205,7 +213,7 @@ test('CICD-12 FR1: no credentials, tenancy identifiers or OCIDs in the owner roo
   for (const f of files) {
     const body = code(f.text).replace(/^compartment_ocid\s*=\s*"ocid1\.compartment\.oc1\.\.[a-z0-9]+"$/m, '');
     assert.doesNotMatch(body, /ocid1\.[a-z]+\.oc1\./, `${f.name}: no hard-coded OCID`);
-    assert.doesNotMatch(body, /(private_key|fingerprint|user_ocid|password)\s*=/i, `${f.name}: no credentials`);
+    assert.doesNotMatch(body, /(private_key|fingerprint|user_ocid|(?<!can_use_console_)password)\s*=/i, `${f.name}: no credentials`);
     assert.doesNotMatch(body, /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/, `${f.name}: no e-mail address`);
   }
 });

@@ -8,7 +8,7 @@ import type { ColumnChoice } from "../columns/ColumnPicker.tsx";
 
 /**
  * CMP-62@ds FR 1, FR 5, AC 2, AC 4 and CMP-63@ds FR 1, FR 6 on the markup: «Сортувати» and «Колонки» are two buttons of
- * the toolbar over the table, «Параметри» is the small «…» for the rest. In design v1 the table view's «Сортувати» sits
+ * the toolbar over the table, «Параметри» is the small «…» for the rest, the view among it (CMP-32@ds FR 1, AC 12). In design v1 the table view's «Сортувати» sits
  * under `hidden` (the stylesheet test in `ColumnPicker.ds.css.test.ts` shows it in v2), so it is not read and not a stop
  * of the arrow keys there.
  */
@@ -21,7 +21,7 @@ const columns: ColumnChoice[] = [
   { key: "amount", label: "Сума" },
 ];
 
-function Bar() {
+function Bar({ reason }: { reason?: string }) {
   const [view, setView] = useStoredView("ds-list", views, "table");
   const cols = useStoredColumns("ds-list", columns);
   return (
@@ -37,6 +37,7 @@ function Bar() {
           onToggleColumn={cols.toggle}
           onResetColumns={cols.reset}
           sort={{ items: [], current: "сума, від більшої", applied: true }}
+          {...(reason ? { viewDisabledReason: reason } : {})}
           options={[{ id: "x", label: "Показати закриті", icon: "money", onSelect: () => undefined }]}
         />
       }
@@ -48,16 +49,17 @@ function Bar() {
 
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
-const renderBar = () =>
+const renderBar = (reason?: string) =>
   render(
     <I18nProvider initialLocale="uk">
-      <Bar />
+      <Bar {...(reason ? { reason } : {})} />
     </I18nProvider>,
   );
+const openRest = () => fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
 const SORT = { name: "Сортувати: сума, від більшої", hidden: true };
 
 describe("CMP-62@ds / CMP-63@ds: the buttons over the table", () => {
-  it("CMP-62@ds FR1, AC2, AC4 / CMP-63@ds FR1: over the table «Сортувати» and «Колонки» are separate buttons, «Сортувати» first, then the view switch and «Параметри»", () => {
+  it("CMP-62@ds FR1, AC2, AC4 / CMP-63@ds FR1: over the table «Сортувати» and «Колонки» are separate buttons, «Сортувати» first, then «Параметри»", () => {
     renderBar();
     const names = [...document.querySelectorAll<HTMLElement>("button[aria-label], [role=radio]")].map(
       (b) => b.getAttribute("aria-label") ?? b.textContent,
@@ -65,7 +67,8 @@ describe("CMP-62@ds / CMP-63@ds: the buttons over the table", () => {
     expect(names.indexOf("Сортувати: сума, від більшої")).toBeGreaterThanOrEqual(0);
     expect(names.indexOf("Сортувати: сума, від більшої")).toBeLessThan(names.indexOf("Колонки"));
     expect(names.indexOf("Колонки")).toBeLessThan(names.indexOf("Параметри"));
-    fireEvent.click(screen.getByRole("radio", { name: "Картки" }));
+    openRest();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Картки" }));
     expect(screen.getByRole("button", { name: SORT.name })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Колонки" })).toBeNull();
   });
@@ -96,5 +99,60 @@ describe("CMP-62@ds / CMP-63@ds: the buttons over the table", () => {
     fireEvent.click(screen.getByRole("button", { name: "Колонки" }));
     expect((screen.getByRole("checkbox", { name: "Сума" }) as HTMLInputElement).checked).toBe(false);
     expect(window.localStorage.getItem("ws.columns.other")).toBeNull();
+  });
+
+  it("CMP-32@ds FR1, AC12: the view is not a group of the toolbar: «…» holds «Вигляд» with a radio item per view, the current one checked and focused, then the other items", () => {
+    renderBar();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    openRest();
+    const menu = screen.getByRole("menu", { name: "Параметри" });
+    expect(menu.textContent).toBe("ВиглядКарткиТаблицяПоказати закриті");
+    const radios = screen.getAllByRole("menuitemradio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(document.activeElement).toBe(radios[1]);
+    expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(1);
+  });
+
+  it("CMP-32@ds AC12: the view opens «…», with no dividing line above its caption", () => {
+    renderBar();
+    openRest();
+    expect(screen.getByRole("menu").querySelector("li")!.getAttribute("role")).not.toBe("separator");
+  });
+
+  it("CMP-32@ds AC12: choosing a view changes it, is remembered, is announced and closes the menu", () => {
+    renderBar();
+    openRest();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Картки" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByText("Показано: Картки").getAttribute("role")).toBe("status");
+    expect(window.localStorage.getItem("ws.view.ds-list")).toBe("cards");
+  });
+
+  it("CMP-32@ds AC12: a view that cannot be changed stays in the menu as disabled, reached by the keyboard, with the reason as its description", () => {
+    renderBar("дані ще не готові");
+    openRest();
+    const cards = screen.getByRole("menuitemradio", { name: "Картки" });
+    expect(cards.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(cards.getAttribute("aria-describedby")!)!.textContent).toBe(
+      "дані ще не готові",
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(cards);
+    fireEvent.click(cards);
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(window.localStorage.getItem("ws.view.ds-list")).toBeNull();
+  });
+
+  it("CMP-32@ds AC12: design v1 keeps the view group in the toolbar and no view in «…»", () => {
+    render(
+      <I18nProvider initialLocale="uk">
+        <div data-design="v1">
+          <Bar />
+        </div>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("radiogroup", { name: "Показати як" })).toBeTruthy();
+    openRest();
+    expect(screen.queryByRole("menuitemradio")).toBeNull();
   });
 });

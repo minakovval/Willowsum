@@ -1,6 +1,6 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatDelta, useI18n, type DeltaDirection, type DeltaInput } from "@willowsum/i18n";
-import { HIDDEN_AMOUNT, useHideAmounts } from "../privacy/HideAmounts.tsx";
+import { AmountMask, useHideAmounts } from "../privacy/HideAmounts.tsx";
 
 const TONE = { good: "ws-gain", bad: "ws-loss", none: "ws-muted" } as const;
 
@@ -39,7 +39,7 @@ export function Delta(props: DeltaProps) {
   if (hidden && shown.percent === undefined && shown.points === undefined)
     return (
       <span className="ws-delta ws-muted">
-        <span aria-hidden="true">{HIDDEN_AMOUNT}</span>
+        <AmountMask />
         <span className="ws-visually-hidden">{t("amount.hidden")}</span>
       </span>
     );

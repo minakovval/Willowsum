@@ -14,6 +14,7 @@ import {
   readFigures,
   reviewStatement,
   settleAmountDecimal,
+  withoutDoubtfulThousands,
   withoutZeroTailFees,
   balanceDoubt,
   isCreditCard,
@@ -277,13 +278,17 @@ export function parseStatement(
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
   const printedBasis = readFeeBasis(card.events, figures, analysis);
-  const { chainRows } = checkControls(
+  const { chainRows, equationVerified } = checkControls(
     figures,
     printedBasis?.basis === "excluded" ? feesTaken(card.events) : card.events,
   );
   // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,
   // counted with the fees, prove the reading.
-  const taken = withoutZeroTailFees(rows, analysis, card.events, chainRows);
+  // #2471: nor are the thousands of a doubtful operation's cell, unless the balances prove them.
+  const certain = equationVerified
+    ? card.events
+    : withoutDoubtfulThousands(rows, analysis, card.events, chainRows);
+  const taken = withoutZeroTailFees(rows, analysis, certain, chainRows);
   const feeReading = readFeeBasis(taken, figures, analysis);
   const read2 = withFeeBasis(taken, feeReading);
   const events =

@@ -20,7 +20,7 @@ const server = statements.filter((s) => subjectOf(s) === '${local.server_group}'
 
 test('#2257: every statement of the owner root has a known subject, so no other name of the server goes unseen', () => {
   assert.ok(server.length > 0, 'statements are found');
-  const known = /^(\$\{local\.server_group\}|service (blockstorage, )?objectstorage-\$\{var\.(backup_)?region\}|group \$\{var\.(registry_push|delivery|drill)_group\})$/;
+  const known = /^(\$\{local\.server_group\}|service (blockstorage, )?objectstorage-\$\{var\.(backup_)?region\}|group \$\{var\.(registry_push|delivery|drill)_group\}|group \$\{oci_identity_group\.files_app\.name\})$/;
   for (const s of statements) assert.match(subjectOf(s) ?? '', known, `unknown subject or form: ${s}`);
   assert.equal(resources('oci_identity_dynamic_group', OWNER_DIR).length, 1, 'the server is in one dynamic group');
 });

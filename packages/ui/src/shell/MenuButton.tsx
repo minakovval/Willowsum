@@ -33,6 +33,11 @@ export interface MenuItem {
    * focus when the menu opens and shows a check mark.
    */
   selected?: boolean;
+  /**
+   * The item cannot be picked now: `aria-disabled`, so it keeps its place for the keyboard and a screen reader; say why
+   * in the menu's `note`, which describes it.
+   */
+  disabled?: boolean;
   /** A key that picks this item while the menu is open, shown on the right (UX-09 item 14). */
   shortcut?: { code: string; label: string };
   /**
@@ -148,7 +153,7 @@ export function MenuButton({
       const step = e.key === "ArrowDown" ? 1 : -1;
       links[(at + step + links.length) % links.length]?.focus();
     } else if (!e.altKey && !e.ctrlKey && !e.metaKey) {
-      const item = items.find((i) => i.shortcut?.code === e.code);
+      const item = items.find((i) => i.shortcut?.code === e.code && !i.disabled);
       if (item) {
         e.preventDefault();
         e.stopPropagation();
@@ -209,7 +214,7 @@ export function MenuButton({
               {kicker}
             </li>
           ) : null}
-          {items.map((item) => {
+          {items.map((item, index) => {
             const named = item.subtitle
               ? { "aria-labelledby": `${id}-${item.id}-label`, "aria-describedby": `${id}-${item.id}-sub` }
               : {};
@@ -253,8 +258,9 @@ export function MenuButton({
                   ? "menuitem"
                   : "menuitemcheckbox";
             const ariaChecked = item.selected ?? item.checked;
+            // No line above the first item, unless a header stands over it.
             const separator =
-              item.danger || item.separator || item.group ? (
+              (index > 0 || header) && (item.danger || item.separator || item.group) ? (
                 <li role="separator" className="ws-menu-separator" key={`${item.id}-separator`} />
               ) : null;
             const group = item.group ? (
@@ -289,7 +295,10 @@ export function MenuButton({
                     className="ws-menu-item"
                     data-tone={item.danger ? "danger" : undefined}
                     aria-keyshortcuts={item.shortcut?.label}
+                    aria-disabled={item.disabled || undefined}
+                    {...(item.disabled && note ? { "aria-describedby": `${id}-note` } : {})}
                     onClick={() => {
+                      if (item.disabled) return;
                       close(true);
                       item.onSelect?.();
                     }}
