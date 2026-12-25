@@ -9,6 +9,7 @@ import {
   type FilledBatch,
   type IncomingRow,
   type KnownTransaction,
+  type OwnFiles,
   type RowOutcome,
 } from "../domain/index.ts";
 
@@ -50,6 +51,11 @@ export interface PlanRequest {
   readonly failed?: readonly IncomingRow[];
   /** FR 3: the applied batch whose file has the same content (import-sessions `sameFileApplied`); null — none. */
   readonly sameFileAppliedIn: string | null;
+  /**
+   * IMP-05@main-flows FR 12 (#2545): the files of that batch with the same content (import-sessions `sameFileIn`); read
+   * only for a consented row. Absent — unknown, no row is taken for its own earlier one.
+   */
+  readonly sameFileIds?: readonly string[];
   /** FR 4 (#655): the account is a credit card — a balance also matches by its size (`PlanInput.creditCard`). */
   readonly creditCard?: boolean;
   /** IMP-05@main-flows FR 12 (#2485): the earlier choices of a column (`PlanInput.filledBefore`). */
@@ -74,19 +80,24 @@ export const isKnownSheetRow = (
 export async function planImport(
   deps: PlanDeps,
   householdId: string,
-  request: PlanRequest,
+  request: PlanRequest & { readonly ownFiles?: OwnFiles },
 ): Promise<readonly RowOutcome[]> {
   // IMP-05@main-flows FR 12 (#2485): of a file applied before, a filled row the person consented to is planned as a row of
-  // another file; the others stay «уже імпортовано».
-  const consented = request.sameFileAppliedIn === null ? [] : request.rows.filter((r) => r.consented);
-  if (consented.length > 0) {
+  // another file; the others stay «уже імпортовано». The ordinary rows are planned with it (#2545): each is the operation
+  // of its own recorded transaction, which is therefore not the consented row's. A consented row holds the one its own row
+  // of that file was recorded as, so it is not written twice.
+  const consented = new Set(
+    request.sameFileAppliedIn === null ? [] : request.rows.filter((r) => r.consented).map((r) => r.row),
+  );
+  if (consented.size > 0) {
     const own = await planImport(deps, householdId, {
       ...request,
-      rows: consented,
+      rows: request.rows.filter((r) => r.consented || !r.filled),
       failed: [],
       sameFileAppliedIn: null,
+      ownFiles: { batchId: request.sameFileAppliedIn!, fileIds: request.sameFileIds ?? [] },
     });
-    const byRow = new Map(own.map((o) => [o.row, o]));
+    const byRow = new Map(own.filter((o) => consented.has(o.row)).map((o) => [o.row, o]));
     return planBatch({ ...request, existing: [] }).map((o) => byRow.get(o.row) ?? o);
   }
   const restored = new Set(request.rows.map((r) => r.row));
