@@ -55,7 +55,12 @@ export type AmountMark =
   | "rate-mismatch"
   | "beyond-currency-digits";
 
-export type CurrencyFileMark = "account-currency-differs" | "codes-differ" | "unknown-currency";
+export type CurrencyFileMark =
+  | "account-currency-differs"
+  /** The code stands only in a column that may speak of the purchase, and no account is chosen to compare with. */
+  | "account-currency-unnamed"
+  | "codes-differ"
+  | "unknown-currency";
 
 export interface AmountRow {
   /** As printed, with its sign; null is no value. Without it the row is no operation yet. */
@@ -390,6 +395,8 @@ function currencyRule(
   const stated = merge([lines, ...account.flatMap((s) => [s.named, s.printed])]).codes;
 
   if (code !== null) {
+    const byAmount = merge(amounts.filter(debit).flatMap((s) => [s.named, s.printed])).codes;
+    if (chosen === null && !stated.has(code) && !byAmount.has(code)) marks.push("account-currency-unnamed");
     const rule = makeRule<string>({ field: "currency", value: code, basis: "proof", because });
     return { rule, everyRow, stated, marks, contradiction };
   }
@@ -442,9 +449,10 @@ function read(input: AmountsInput, answers: Answers): AmountsReading {
   const purchases = [...kinds.keys()].filter((i) => isPurchase(kinds[i]!) && i !== debited);
   const original = purchases.length === 1 ? purchases[0]! : null;
   const originalCurrencies = currencies.filter((source) => isPurchase(source.kind));
-  // The only amount may be the purchase itself, unless the balances prove it or its name says the account.
-  const mayBePurchase =
-    input.amounts.length === 1 && column.chain.length === 0 && kinds[0] !== "account" && debited !== null;
+  // The only amount, or one printed twice, may be the purchase itself, unless the balances prove it or a name says
+  // the account.
+  const single = input.amounts.length === 1 || column.rule.because === "same-in-all-rows";
+  const mayBePurchase = single && column.chain.length === 0 && !kinds.includes("account") && debited !== null;
   // Currency columns that speak of the debited amount, row by row.
   const debitedKind = debited === null ? null : kinds[debited]!;
   const rowSources = [
