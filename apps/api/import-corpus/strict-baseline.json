@@ -344,8 +344,8 @@
       "group": "working",
       "silent": {},
       "ending": "several",
-      "unproven": 3,
-      "other": 41,
+      "unproven": 0,
+      "other": 48,
       "transforms": []
     },
     "ie-debit-credit.csv": {
@@ -454,8 +454,8 @@
       "group": "working",
       "silent": {},
       "ending": "several",
-      "unproven": 9,
-      "other": 23,
+      "unproven": 0,
+      "other": 48,
       "transforms": ["column-order"]
     },
     "kr-euckr-won.csv": {
@@ -530,7 +530,7 @@
       "ending": "several",
       "unproven": 0,
       "other": 48,
-      "transforms": ["encoding"]
+      "transforms": []
     },
     "nl-af-bij.csv": {
       "group": "working",
@@ -564,7 +564,7 @@
       "ending": "several",
       "unproven": 0,
       "other": 48,
-      "transforms": ["encoding"]
+      "transforms": []
     },
     "pk-mmm.csv": {
       "group": "working",

@@ -1,6 +1,9 @@
-import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
+import { currencyInfo, Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import { ANALYSIS_LIMITS, type Role, type StatementAnalysis } from "./analysis.ts";
+import { checkControls } from "./checks.ts";
 import type { StatementEvent, StatementEvents } from "./events.ts";
+import { feesTaken } from "./fees.ts";
+import type { DeclaredFigures } from "./figures.ts";
 import {
   dateCell,
   isAmbiguousInteger,
@@ -176,6 +179,89 @@ function zeroTails(
     });
     return readings.every((r): r is AmountReading => r !== null && r.value !== null) ? readings : null;
   };
+}
+
+/** The other reading of a cell whose one `mark` may be either; null where `value` was not read from it that way. */
+function otherReading(value: string, cell: string, mark: DecimalSeparator): string | null {
+  const n = numberCell(cell);
+  if (!n || isZeroCell(n) || !isAmbiguousInteger(n) || markOf(n) !== mark) return null;
+  const [a, b] = (["," as const, "." as const] as const).map((d) => readNumber(n, d)?.value);
+  if (a === undefined || b === undefined) return null;
+  const size = new Decimal(value).abs();
+  const other = size.eq(new Decimal(a).abs()) ? b : size.eq(new Decimal(b).abs()) ? a : null;
+  if (other === null) return null;
+  // The sign stays the event's: a debit column or a card's debt may have turned it.
+  const unsigned = new Decimal(other).abs().toFixed();
+  return value.startsWith("-") ? `-${unsigned}` : unsigned;
+}
+
+/**
+ * #2378: a balance chain may hold under both readings of «0.500» (rows printed the other way round). It proves the
+ * reading taken only where, with every cell of that mark read the other way, it confirms fewer rows of the currency.
+ * These are the rows of `chainRows` it proves nothing of. At most a few passes of the checks: linear in the rows.
+ */
+export function unprovenChainRows(
+  rows: readonly (readonly string[])[],
+  analysis: StatementAnalysis,
+  figures: DeclaredFigures,
+  statement: StatementEvents,
+  feesExcluded: boolean,
+  chainRows: ReadonlySet<number>,
+): ReadonlySet<number> {
+  const unproven = new Set<number>();
+  if (!numbersAssumed(analysis) || chainRows.size === 0) return unproven;
+  const balance = columnOf(analysis, "balance");
+  const fee = columnOf(analysis, "fee");
+  const perCurrency = (confirmed: ReadonlySet<number>): Map<string | null, number> => {
+    const count = new Map<string | null, number>();
+    for (const e of statement.events)
+      if (confirmed.has(e.row)) count.set(e.currency, (count.get(e.currency) ?? 0) + 1);
+    return count;
+  };
+  const taken = perCurrency(chainRows);
+  // The declared opening balance has no cell here: it may be either reading too.
+  const { opening } = figures;
+  const openings =
+    opening === null
+      ? [null]
+      : [opening, new Decimal(opening).times(1000).toFixed(), new Decimal(opening).div(1000).toFixed()];
+  for (const mark of ["," as const, "." as const] as const) {
+    const flipped: StatementEvent[] = [];
+    const events = statement.events.map((e) => {
+      const cells = amountCells(rows, analysis, e, null);
+      const other = (value: string, column: number) =>
+        column > 0 ? otherReading(value, rows[e.row - 1]?.[column - 1] ?? "", mark) : null;
+      let changed = false;
+      const legs = e.legs.map((leg) => {
+        for (const cell of cells) {
+          const amount = otherReading(leg.amount, cell, mark);
+          if (amount === null) continue;
+          changed = true;
+          return { ...leg, amount };
+        }
+        return leg;
+      });
+      // Only where `zeroTails` takes the chain's word: a currency that prints fewer than three decimals.
+      if (changed && shortUnits(e.currency) !== null) flipped.push(e);
+      const otherBalance = e.balance === null ? null : other(e.balance, balance);
+      const otherFee = e.fee ? other(e.fee.amount, fee) : null;
+      return {
+        ...e,
+        legs,
+        balance: otherBalance ?? e.balance,
+        fee: e.fee && otherFee !== null ? { ...e.fee, amount: otherFee } : e.fee,
+      };
+    });
+    if (!flipped.some((e) => chainRows.has(e.row))) continue;
+    const read = { ...statement, events };
+    const counts = openings.map((o) =>
+      perCurrency(checkControls({ ...figures, opening: o }, feesExcluded ? feesTaken(read) : read).chainRows),
+    );
+    for (const e of flipped)
+      if (chainRows.has(e.row) && counts.some((c) => (c.get(e.currency) ?? 0) >= taken.get(e.currency)!))
+        unproven.add(e.row);
+  }
+  return unproven;
 }
 
 /**

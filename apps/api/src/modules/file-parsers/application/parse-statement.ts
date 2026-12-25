@@ -15,6 +15,7 @@ import {
   reviewStatement,
   settleAmountDecimal,
   withoutDoubtfulThousands,
+  unprovenChainRows,
   withoutZeroTailFees,
   balanceDoubt,
   isCreditCard,
@@ -278,17 +279,24 @@ export function parseStatement(
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
   const printedBasis = readFeeBasis(card.events, figures, analysis);
+  const feesExcluded = printedBasis?.basis === "excluded";
   const { chainRows, equationVerified } = checkControls(
     figures,
-    printedBasis?.basis === "excluded" ? feesTaken(card.events) : card.events,
+    feesExcluded ? feesTaken(card.events) : card.events,
   );
+  // #2378: the chain proves a reading of a mark only where it confirms fewer rows under the other one.
+  const unproven =
+    multi.wide === null
+      ? unprovenChainRows(rows, analysis, figures, card.events, feesExcluded, chainRows)
+      : new Set<number>();
+  const numberRows = new Set([...chainRows].filter((row) => !unproven.has(row)));
   // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,
   // counted with the fees, prove the reading.
   // #2471: nor are the thousands of a doubtful operation's cell, unless the balances prove them.
   const certain = equationVerified
     ? card.events
     : withoutDoubtfulThousands(rows, analysis, card.events, chainRows);
-  const taken = withoutZeroTailFees(rows, analysis, certain, chainRows);
+  const taken = withoutZeroTailFees(rows, analysis, certain, numberRows);
   const feeReading = readFeeBasis(taken, figures, analysis);
   const read2 = withFeeBasis(taken, feeReading);
   const events =
@@ -345,6 +353,7 @@ export function parseStatement(
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
   const checks = reviewStatement({
+    unprovenRows: unproven,
     rows,
     firstRow,
     analysis,
