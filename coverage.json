@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-25T08:47:23.060Z",
-  "sha": "e82da27270eb3776ada7fab7a04c6e97cd059e76",
+  "generatedAt": "2026-12-25T09:37:28.616Z",
+  "sha": "087a737aeda7348a2cf2a5e595ecb5559f9555cf",
   "releases": [
     {
       "release": "PoC",
@@ -914,7 +914,7 @@
   ],
   "distinct": {
     "covered": 3707,
-    "mentions": 21317
+    "mentions": 21328
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1891,8 +1891,8 @@
     "CICD-12:65518adf42711cff",
     "CICD-12:6fe28025c71eb024",
     "CICD-12:998e643628438a93",
-    "CICD-12:9b73011b5367e808",
     "CICD-12:b4b4a8cd752caba0",
+    "CICD-12:bc37be2bcba7967c",
     "CICD-12:ef9913bbc45518be",
     "CMP-01:060c4c0b88a17333",
     "CMP-01:08557bb22932f8d7",
