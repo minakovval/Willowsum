@@ -223,7 +223,9 @@ function checkCi(pr, findings) {
   const heavy = heavyState(every.filter((r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at)));
   const runs = withoutDraftSkips(every, heavy);
   // A job skipped by its path filter (ci-paths.mjs) passes only when the PR's files did not need it.
-  const needed = jobsToRun(pr.files ?? [], { truncated: pr.filesTruncated });
+  // `pr.engineIdle` (owner 2026-12-25) was read from the merge commit; absent means the tests were needed.
+  const paths = { truncated: pr.filesTruncated, engineIdle: pr.engineIdle };
+  const needed = jobsToRun(pr.files ?? [], paths);
   const bad = [];
   for (const job of pr.requiredJobs) {
     const all = runs.filter((r) => r.name === job);
@@ -244,7 +246,7 @@ function checkCi(pr, findings) {
   // The integration shards of `api` (owner and lead 2026-12-17) are not required by name: the gate `api` accepts them
   // skipped only when `changes` said so. Cross-check that answer with the merged PR's files: a shard skipped while the
   // same function says it was needed is a violation. A skipped matrix job may report its unexpanded name.
-  if (apiIntegrationNeeded(pr.files ?? [], { truncated: pr.filesTruncated })) {
+  if (apiIntegrationNeeded(pr.files ?? [], paths)) {
     const latest = new Map();
     for (const r of runs) {
       if (!API_INTEGRATION_RUN.test(r.name ?? '') || !r.completed_at || at(r.completed_at) > at(pr.merged_at)) continue;
