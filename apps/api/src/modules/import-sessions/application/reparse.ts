@@ -357,7 +357,16 @@ export function carryDecisions(
         several,
         eventRows,
       );
-      carried.push({ ...d, slot: slotOf(input), decision });
+      // #2379: `checkDecision` takes no server's note from its input; the account is the same, so its currency is too.
+      const held = stored.kind === "file-account" ? stored.heldCurrency : undefined;
+      carried.push({
+        ...d,
+        slot: slotOf(input),
+        decision:
+          held !== undefined && decision.kind === "file-account"
+            ? { ...decision, heldCurrency: held }
+            : decision,
+      });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;
       lost.push(d);

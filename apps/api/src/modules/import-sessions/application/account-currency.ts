@@ -362,8 +362,20 @@ export function eventsInAccountCurrency(
   return accountReading(events, review, decisions, column).map((under) => {
     const fields = typed.get(under.row);
     const e = choice ? filledUnder(under, choice, fields) : under;
-    return heldToNames(fields ? withTypedFields(e, fields, feesApart) : e, column, analysis);
+    const named = heldToNames(fields ? withTypedFields(e, fields, feesApart) : e, column, analysis);
+    return review.checks.accounts ? heldToMark(named) : named;
   });
+}
+
+/**
+ * IMP-08@main-flows FR 8 (#2379), a file with several accounts: a row whose amount prints a sign that settles on no
+ * currency («-45.00 $», «kr») is lent the account's only where the sign can mean it, as `inSingle` reads a choice.
+ */
+function heldToMark(e: StatementEvent): StatementEvent {
+  const open = e.flags.includes("currency-ambiguous") || e.flags.includes("currency-unknown");
+  if (!open || e.currency !== null || !e.currencyMark) return e;
+  const may = e.currencyMark.candidates;
+  return { ...e, currencyOneOf: e.currencyOneOf?.filter((c) => may.includes(c)) ?? may };
 }
 
 /**

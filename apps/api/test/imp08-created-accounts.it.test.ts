@@ -1082,6 +1082,65 @@ describe("IMP-08@main-flows FR 8: a file with several accounts and no currency c
     await decide(space, batchId, [create(file, "a1", { name: "Готівка", currency: "UAH" })]);
     expect(await written(space.householdId)).toEqual([]);
   });
+
+  it("IMP-08@main-flows FR 8: the file read again keeps the chosen accounts' currencies: the preview, the review and the apply agree", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD");
+    const cash = await held(space, "Готівка", "UAH");
+    const { batchId, file } = await uploaded(space);
+    await decide(space, batchId, [existing(file, "a0", mono), existing(file, "a1", cash)]);
+    const recipe = {
+      schemaVersion: 1,
+      file: { delimiter: ";", headerRow: 1 },
+      columns: ["date", "account", "description", "amount"].map((role, i) => ({ column: i + 1, role })),
+    };
+    const url = `/v1/import/batches/${batchId}/files/${file}/reparse`;
+    const preview = await call(space, "POST", `${url}/preview`, { recipe });
+    expect(preview.statusCode, preview.body).toBe(200);
+    expect(preview.json()).toMatchObject({ changed: 0, errorsAfter: 0, decisionsCarried: 2 });
+    const read = await call(space, "POST", url, { recipe, confirmed: true });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.json()).toMatchObject({ changed: 0, errorsAfter: 0, decisionsCarried: 2 });
+    expect(await refusedBy(space, batchId, file)).toEqual([]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await currenciesWritten(space.householdId)).toEqual([
+      "Готівка UAH -120.5",
+      "Готівка UAH -30",
+      "Моно USD -45",
+      "Моно USD -80",
+    ]);
+  });
+
+  it.each([
+    ["existing", "$", "UAH", false],
+    ["existing", "kr", "UAH", false],
+    ["existing", "$", "USD", true],
+    ["create", "$", "UAH", false],
+    ["create", "$", "USD", true],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — a row that prints «%s» goes to an account in %s only where the sign can mean it: %s",
+    async (how, sign, currency, taken) => {
+      const space = await newSpace();
+      const cash = await held(space, "Готівка", "UAH");
+      const { batchId, file } = await uploaded(
+        space,
+        BARE.map((l, i) => (i === 1 ? `${l} ${sign}` : l)),
+      );
+      const res = await decide(space, batchId, [
+        how === "existing"
+          ? existing(file, "a0", await held(space, "Моно", currency))
+          : create(file, "a0", { name: "Моно", currency }),
+        existing(file, "a1", cash),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual(taken ? [] : [2]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(taken ? 200 : 422);
+      if (taken) expect(await currenciesWritten(space.householdId)).toContain(`Моно ${currency} -45`);
+      else expect(await written(space.householdId)).toEqual([]);
+    },
+  );
 });
 
 describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {
