@@ -198,6 +198,31 @@ describe("ENG-02@engine FR 3: two operations joined by a stray quote are never o
     expect(holding.every((r) => r.marks.length > 0)).toBe(true);
   });
 
+  const WIDE = [1, 2, 3, 4, 5].map((i) => `r${i},${DAY(i)},Shop,-${i}.00,9.00`);
+  it.each([
+    [
+      "known dates, the next description has a break",
+      ["-1.00,Bar,04.02.2026", '-.88,Nine,"05.02.2026', '-.47","Ten, Kyiv', 'thanks",13.03.2026'],
+    ],
+    [
+      "a date that holds the delimiter, under a wider table",
+      ['Cafe,"Mar 2, 2026","-.50', 'Pipe 12","Mar 3, 2026",-.60'],
+    ],
+    [
+      "unknown dates under a wider table, beside a whole row",
+      ["Bar,Mon 01.03.2026,-.40", 'Cafe,Mon 02.03.2026,"-.50', 'Pipe 12",Mon 03.03.2026,-.60'],
+    ],
+  ])("ENG-02@engine edge case 6: two operations are not joined without a mark, %s", (_, rows) => {
+    const { records } = read([...WIDE, ...rows].join("\n"), ",");
+    expect(records.at(-1)!.lines).toBeGreaterThan(1);
+    expect(records.at(-1)!.marks).toEqual(["doubtful-quote"]);
+  });
+
+  it("ENG-02@engine edge case 6: rows with dates without a year are not swallowed", () => {
+    const rows = ["05/03;Shop;-1,00", '06/03;"Cafe;-2,00', "07/03;Bar;-3,00", '08/03;Pipe 12";-4,00'];
+    expect(read(rows.join("\n")).records.map((r) => r.lines)).toEqual([1, 1, 1, 1]);
+  });
+
   it("ENG-02@engine FR 3: a description with a break between two date columns has no mark", () => {
     const text = operations(5).map((line, i) => `${line};${DAY(i)}`);
     const { records } = read([...text, `${DAY(5)};"Rent\nflat 5; Kyiv";-5,00;${DAY(6)}`].join("\n"));
@@ -309,7 +334,104 @@ describe("ENG-02@engine FR 3: two rows joined, or a row made of a description, c
   }, 20_000);
 });
 
-describe("ENG-02@engine FR 3: descriptions with quotes, breaks and rows of another width", () => {
+describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () => {
+  const inside = [`${DAY(6)};Hotel;-12,50`, `${DAY(7)};Hotel;-13,50`];
+
+  it.each([
+    ["the closing one", '"Booking', "end"],
+    ["the opening one", "Booking", 'end"'],
+  ])(
+    "ENG-02@engine FR 3: %s: the rows from its text and its pieces are all marked, the rows after it are not",
+    (_, opened, closed) => {
+      const text = [
+        HEADER,
+        ...operations(5),
+        `${DAY(5)};${opened}`,
+        ...inside,
+        `${closed};-5,00`,
+        ...operations(3),
+      ];
+      const { records } = read(text.join("\n"));
+      const marked = records.map((r) => r.marks.length > 0);
+      // Rows above the field may be marked too: where it starts is not always known.
+      expect(marked.slice(6)).toEqual([true, true, true, true, false, false, false]);
+    },
+  );
+
+  it.each([
+    [
+      "description first, the opening one",
+      "Payee;Date;Amount",
+      ["Booking", `Hotel;${DAY(6)};-12,50`, `end";${DAY(5)};-5,00`],
+    ],
+    [
+      "description first, the closing one",
+      "Payee;Date;Amount",
+      [`"Booking`, `Hotel;${DAY(6)};-12,50`, `end;${DAY(5)};-5,00`],
+    ],
+    [
+      "description last, the opening one",
+      "Date;Amount;Payee",
+      [`${DAY(5)};-5,00;Booking`, `${DAY(6)};-12,50;Hotel"`],
+    ],
+    [
+      "description last, the closing one",
+      "Date;Amount;Payee",
+      [`${DAY(5)};-5,00;"Booking`, `${DAY(6)};-12,50;Hotel`, "ref 1", `${DAY(7)};-13,50;Hotel`],
+    ],
+    ["its last line like a row, the opening one", HEADER, [`${DAY(5)};Booking`, `${DAY(6)};Hotel";-5,00`]],
+    ["its last line like a row, the closing one", HEADER, [`${DAY(5)};"Booking`, `${DAY(6)};Hotel;-5,00`]],
+    [
+      "a plain line before the row, the closing one",
+      HEADER,
+      [`${DAY(5)};"Booking`, "ref 1", `${DAY(6)};Hotel;-12,50`, "end;-5,00"],
+    ],
+    [
+      "a plain line after the row, the opening one",
+      HEADER,
+      [`${DAY(5)};Booking`, `${DAY(6)};Hotel;-12,50`, "ref 1", `${DAY(7)};Hotel;-13,50`, `end";-5,00`],
+    ],
+  ])("ENG-02@engine FR 3: no row from the text is an unmarked operation: %s", (_, header, field) => {
+    const order = header.split(";");
+    const rows = Array.from({ length: 5 }, (__, i) => {
+      const row: Record<string, string> = { Date: DAY(i), Payee: `Shop ${i}`, Amount: `-${i + 1},50` };
+      return order.map((name) => row[name]).join(";");
+    });
+    const { records } = read([header, ...rows, ...field].join("\n"));
+    expect(records).toHaveLength(6 + field.length);
+    const unmarked = records.slice(6).filter((r) => r.cells.length === 3 && r.marks.length === 0);
+    expect(unmarked).toEqual([]);
+  });
+
+  it.each([
+    ["two fields one after another", [`${DAY(7)};"Rent`, `${DAY(8)};Flat;-6,00`]],
+    ["a word in quotes on a later line", [`${DAY(7)};""Cafe"" bar;-1,00`, "end;-6,00"]],
+  ])("ENG-02@engine FR 3: a lost closing quote before another stray quote keeps its marks: %s", (_, rest) => {
+    const field = [`${DAY(5)};"Booking`, `${DAY(6)};Hotel;-5,00`];
+    const { records } = read([HEADER, ...operations(5), ...field, ...rest].join("\n"));
+    expect(records[7]!.cells).toEqual([DAY(6), "Hotel", "-5,00"]);
+    expect(records.slice(6).filter((r) => r.marks.length === 0)).toEqual([]);
+  });
+
+  it("ENG-02@engine FR 3: a wide first row is not read again for every closing quote", () => {
+    const wide = `${DAY(1)};-1,00;${Array(510).fill("1 234 567 890 123 456 789 012 345 678 901 234 567 890x").join(";")}`;
+    const started = performance.now();
+    const { records } = read([wide, ...Array<string>(50_000).fill('x"')].join("\n"));
+    expect(records).toHaveLength(50_001);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  }, 120_000);
+
+  it.each([
+    ["before a closing quote nothing opens", 'Pipe 12"', 5, 25],
+    ["after an opening quote nothing closes", '"Pipe', 25, 45],
+  ])("ENG-02@engine FR 3: 20 records are marked %s in the last column", (_, payee, from, to) => {
+    const rows = Array.from({ length: 50 }, (__, i) => `${DAY(i % 28)};-${i + 1},50;Shop ${i}`);
+    rows[25] = `${DAY(25)};-26,50;${payee}`;
+    const { records } = read(rows.join("\n"));
+    const marked = records.flatMap((r, i) => (r.marks.length > 0 ? [i] : []));
+    expect([marked[0], marked.at(-1), marked.length]).toEqual([from, to, 21]);
+  });
+
   it("ENG-02@engine FR 3, edge case 6: the last quotes of a file end a word in quotes, and the reading ends", () => {
     const field = [`${DAY(5)};""Rose"" hotel`, `${DAY(6)};Booking;-12,50`, 'cafe ""Lily""";-5,00'];
     const { records } = read([HEADER, ...operations(5), ...field].join("\n"));
@@ -326,10 +448,21 @@ describe("ENG-02@engine FR 3: descriptions with quotes, breaks and rows of anoth
       { length: 8 },
       (_, i) => `"Shop ${i}\nKyiv; Ukraine\nflat; 5";${DAY(i)};-${i + 1},50`,
     );
+    const file = (...field: string[]) => read(["Payee;Date;Amount", ...rows, ...field].join("\n"));
+
     it("ENG-02@engine AC 3: an undamaged file has no marks", () => {
-      const reading = read(["Payee;Date;Amount", ...rows].join("\n"));
+      const reading = file();
       expect(reading.records).toHaveLength(9);
       expect(marked(reading)).toEqual([]);
+    });
+
+    it.each([
+      ["the opening one", ["Booking", `Hotel;${DAY(9)};-12,50`, `end";${DAY(8)};-5,00`]],
+      ["the closing one", ['"Booking', `Hotel;${DAY(9)};-12,50`, `end;${DAY(8)};-5,00`]],
+    ])("ENG-02@engine FR 3: a lost quote, %s: no row from the text is an unmarked operation", (_, field) => {
+      const { records } = file(...field);
+      expect(records.slice(9).flatMap((r) => r.cells)).toContain("-12,50");
+      expect(records.slice(9).filter((r) => r.cells.length === 3 && r.marks.length === 0)).toEqual([]);
     });
   });
 
