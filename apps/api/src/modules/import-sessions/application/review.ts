@@ -394,7 +394,11 @@ export function checkDecision(
       for (const c of file!.checks.clarifications) if (c.kind === "amount") rows.add(c.row);
       // IMP-01 FR 11: leaving a row out (and back) is for any row of the file, also one with no amount (not in the checks).
       const any = d.action === "exclude" || d.action === "include";
-      return rows.has(d.row) || (any && eventRows?.get(d.fileId)?.has(d.row)) ? d : refuse();
+      // IMP-05@main-flows FR 12 (#2485): consent to write a row a column may fill, though the checks do not list it.
+      const events = eventRows?.get(d.fileId);
+      const facts = events && "get" in events ? events.get(d.row) : undefined;
+      const consent = d.action === "import-anyway" && (facts?.fillers?.length ?? 0) > 0;
+      return rows.has(d.row) || (any && events?.has(d.row)) || consent ? d : refuse();
     }
     case "fill-amount": {
       const { kind, fileId, column, currency } = d;

@@ -145,3 +145,14 @@ variable "state_passphrase" {
     error_message = "state_passphrase must be at least 32 characters."
   }
 }
+
+variable "files_app_user_email" {
+  description = "E-mail address of the user that holds the application's S3 key (#2257); an identity domain requires one, not used by another user."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@ ]+@[^@ ]+$", var.files_app_user_email))
+    error_message = "files_app_user_email must be an e-mail address."
+  }
+}

@@ -30,7 +30,7 @@ import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
-import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./pages/DataV2Demo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo, RingProgressDemo } from "./pages/DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./pages/FieldV2Demo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -194,15 +194,17 @@ describe("/gallery/tokens (DS-22)", () => {
     askForV1();
     // The app itself at `#/gallery/tokens`: only the router shows that the page opens outside the app shell.
     render(<App />);
-    // The only `nav` landmarks are the Pagination demos (CMP-13); there is no app navigation.
+    // The only `nav` landmarks are the Pagination demos (CMP-13) and the samples of the header (CMP-69, each named
+    // apart, ShellHeader.test.tsx); there is no app navigation.
     // DOM selectors, not `*ByRole`: a role query computes the accessible tree of the whole page (4 350 elements) and
     // took about 0.4 s of this test's 2 s; the page has no hidden navigation or heading, so the lists are the same.
     // A DOM selector would still match an element whose role was overridden, so the explicit role is asserted too
     // (no explicit role, or the one the query looked for): what `*ByRole` checked, without the accessible tree.
     for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
       expect(nav.getAttribute("role") ?? "navigation").toBe("navigation");
-      expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
+      if (!nav.closest(".gallery-shell")) expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
     }
+    expect(document.querySelector(".ws-shell, #ws-nav")).toBeNull();
     const h1s = [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')];
     expect(h1s.map((h) => h.getAttribute("role") ?? "heading")).toEqual(["heading"]);
     expect(h1s.map((h) => h.textContent)).toEqual(["Дизайн-токени"]);
@@ -1034,6 +1036,23 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(en.container.querySelector(".ws-goal-home")!.textContent).toBe("★ Main");
   });
 
+  it("CMP-49@ds AC1, AC2, AC3, AC4 gallery: rings at 0, 53, 62, 100 and 130 %, one not a goal, a link, a long name and the skeleton", () => {
+    const { container } = renderDemo("g-ring", "gallery.ring.title", <RingProgressDemo />);
+    const values = [...container.querySelectorAll(".ws-ring-value")].map((v) => norm(v.textContent));
+    expect(values).toEqual(["0 %", "53 %", "62 %", "Готово", "Готово", "70 %", "62 %", "75 %"]);
+    const arcs = [...container.querySelectorAll<SVGCircleElement>(".ws-ring-arc")];
+    expect(arcs.map((a) => a.style.getPropertyValue("--ws-ring-arc"))[4]).toBe("var(--ws-brand)");
+    expect(within(container).getByRole("link", { name: /Відпустка,\s62\s%/ })).toBeTruthy();
+    expect(container.querySelectorAll(".ws-ring-skeleton")).toHaveLength(1);
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <RingProgressDemo />
+      </I18nProvider>,
+    );
+    expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
+  });
+
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {
     const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
     expect(container.querySelector("#g-field")!.textContent).toBe("Поле введення");
@@ -1190,7 +1209,10 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
     expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(at("one").queryByRole("radiogroup")).toBeNull();
-    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    act(() => at("disabled").getByRole("button", { name: "Параметри" }).click());
+    expect(at("disabled").getByRole("menuitemradio", { name: "Картки" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
     expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
   });

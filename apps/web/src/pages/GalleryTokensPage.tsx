@@ -53,6 +53,7 @@ import { GALLERY_TOKENS_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
+import { ShellDemo } from "./ShellDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { IconSetV2Demo } from "./IconSetV2Demo.tsx";
@@ -70,7 +71,7 @@ import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
-import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./DataV2Demo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo, RingProgressDemo } from "./DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./FieldV2Demo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
@@ -590,7 +591,7 @@ export function AmountsSection() {
   return (
     <Section id="g-amounts" component="CMP-07 CMP-08" title={t("gallery.section.amounts")}>
       <dl className="gallery-amounts">
-        <div>
+        <div className="gallery-amounts__total">
           <dt className="ws-text-label ws-muted">{t("gallery.amounts.total")}</dt>
           <dd>
             <Amount value={SAMPLE.total} size="amount-xl" />
@@ -711,6 +712,10 @@ export function GalleryTokensPage() {
         {pageDesign === "v2" && <GoalProgressDemo />}
       </Section>
 
+      <Section id="g-ring" component="CMP-49" title={t("gallery.ring.title")}>
+        <RingProgressDemo />
+      </Section>
+
       <Section id="g-charts" component="CMP-47" title={t("gallery.charts.title")}>
         <ChartsDemo />
       </Section>
@@ -748,6 +753,10 @@ export function GalleryTokensPage() {
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
         </PageTabs>
         <TabsDemo />
+      </Section>
+
+      <Section id="g-shell" component="CMP-69" title={t("gallery.shell.title")}>
+        <ShellDemo />
       </Section>
 
       <Section id="g-changed" component="CMP-79" title={t("gallery.changedValue.title")}>

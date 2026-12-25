@@ -368,6 +368,8 @@ describe("ACC-04@poc FR 3: a sign-in ends the session this browser already had (
   it("ACC-04@poc FR 3: the same person again: this browser's earlier session ends, another browser's lives", async () => {
     const { browser, email } = await signedIn("again");
     const other = new Browser();
+    // The clock is the test's own: sessions of one instant have no order in `sessionRows`.
+    t += MINUTE;
     await other.send("POST", "/v1/sessions", { email, password: PASSWORD });
     const old = browser.cookie;
     t += MINUTE;

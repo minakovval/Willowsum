@@ -10,7 +10,14 @@ type Tool = "search" | "hide" | "bell";
  * takes their sums for hidden, and the bell has no counter. One panel at a time; Esc closes it and returns focus to
  * its button. A click outside closes search and the eye panel; the notifications stay beside the page.
  */
-export function HeaderTools({ searchHref }: { searchHref: string }) {
+export function HeaderTools({
+  searchHref,
+  idSuffix = "",
+}: {
+  searchHref: string;
+  /** For a second header on a page: keeps the ids of the panels unique. */
+  idSuffix?: string;
+}) {
   const t = useT();
   const [open, setOpen] = useState<Tool | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -71,12 +78,12 @@ export function HeaderTools({ searchHref }: { searchHref: string }) {
                 autoFocus
                 aria-label={t("shell.search.field")}
                 placeholder={t("shell.search.field")}
-                aria-describedby="ws-search-note"
+                aria-describedby={`ws-search-note${idSuffix}`}
               />
               <kbd aria-hidden="true">/</kbd>
             </div>
             <div className="ws-header-panel ws-search-panel">
-              <p id="ws-search-note">{t("shell.search.unbuilt")}</p>
+              <p id={`ws-search-note${idSuffix}`}>{t("shell.search.unbuilt")}</p>
               <a href={searchHref} onClick={() => setOpen(null)}>
                 {t("shell.search.transactions")}
               </a>
@@ -95,9 +102,9 @@ export function HeaderTools({ searchHref }: { searchHref: string }) {
       <div className="ws-header-toolbox">
         {button("bell", "notifications", t("shell.notifications"))}
         {open === "bell" ? (
-          <section className="ws-header-panel ws-bell-panel" aria-labelledby="ws-bell-title">
+          <section className="ws-header-panel ws-bell-panel" aria-labelledby={`ws-bell-title${idSuffix}`}>
             <div className="ws-bell-head">
-              <h2 id="ws-bell-title">{t("shell.notifications")}</h2>
+              <h2 id={`ws-bell-title${idSuffix}`}>{t("shell.notifications")}</h2>
               <button
                 type="button"
                 className="ws-icon-button"
