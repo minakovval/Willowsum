@@ -51,8 +51,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * file does, not every row of its slice (IMP-08@main-flows FR 6). "20": empty charge cells do not turn a row to the
  * purchase in a statement either, nor do words in the charged cells in either reading; a currency column named as the
  * purchase's is not the charge's currency (#2491, #2494).
+ * "21": the balance chain and «opening + rows = closing» confirm no sign where the balance may be a debt or a running
+ * total (#2487).
  */
-export const PARSE_ENGINE_VERSION = "20";
+export const PARSE_ENGINE_VERSION = "21";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's

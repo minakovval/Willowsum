@@ -58,8 +58,15 @@ export interface ControlResult {
   readonly bounds: StatementBounds;
   /** Rows (from 1) whose sign the balance chain confirms (FR 5, the strongest basis). */
   readonly chainRows: ReadonlySet<number>;
-  /** The statement's own totals (not only the chain) agree with the rows (FR 5, the second basis). */
+  /** The statement's debit and credit totals agree with the rows (FR 5, the second basis). */
   readonly totalsVerified: boolean;
+  /** «Opening + rows = closing» holds against a printed balance; like the chain, it ties columns, not directions. */
+  readonly equationVerified: boolean;
+  /**
+   * The balance starts from zero, as a running total does (#2487): the declared opening balance is zero, or the oldest
+   * printed balance is the sum of the amounts up to it (also where a row has no balance and there is no chain).
+   */
+  readonly startsAtZero: boolean;
 }
 
 /**
@@ -301,6 +308,34 @@ function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   };
 }
 
+/**
+ * Whether the oldest printed balance of rows in one currency is the sum of the amounts up to it (within the bank's
+ * rounding, `halfUnit`). The oldest end is told by the dates; where they do not tell, either end counts. A row without
+ * a date beside dated ones («Total» under the table) is no operation of the column. Linear.
+ */
+function runsFromZero(ops: readonly StatementEvent[]): boolean {
+  // Rows that are all zero say nothing of the column, as an idle chain (#2327).
+  if (ops.every((e) => new Decimal(e.legs[0]!.amount).isZero())) return false;
+  const dated = ops.filter((e) => e.date !== null);
+  const rows = dated.length > 0 ? dated : ops;
+  const from = (oldestFirst: readonly StatementEvent[]): boolean => {
+    let sum = zero;
+    for (const e of oldestFirst) {
+      sum = sum.plus(e.legs[0]!.amount);
+      if (e.balance === null) continue;
+      const balance = new Decimal(e.balance);
+      return sum
+        .minus(balance)
+        .abs()
+        .lte(halfUnit(e.legs[0]!.currency, sum, balance) ?? zero);
+    }
+    return false;
+  };
+  const first = rows[0]?.date ?? "";
+  const last = rows.at(-1)?.date ?? "";
+  return (first <= last && from(rows)) || (first >= last && from([...rows].reverse()));
+}
+
 const DAY_AMOUNTS_MAX = 200;
 
 export function checkControls(figures: DeclaredFigures, statement: StatementEvents): ControlResult {
@@ -475,9 +510,14 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
       currency,
     },
     chainRows: new Set([...(chain?.confirmed ?? []), ...series.flatMap((x) => [...x.chain.confirmed])]),
-    totalsVerified:
-      equationFromStatement ||
-      (status("debit-total") === "verified" && status("credit-total") === "verified"),
+    totalsVerified: status("debit-total") === "verified" && status("credit-total") === "verified",
+    equationVerified: equationFromStatement,
+    startsAtZero:
+      declaredOpening?.isZero() === true ||
+      [chain, ...series.map((x) => x.chain)].some((x) => x !== null && !x.idle && !!x.opening?.isZero()) ||
+      [...new Set(ops.map((e) => e.legs[0]!.currency))].some((code) =>
+        runsFromZero(ops.filter((e) => e.legs[0]!.currency === code)),
+      ),
   };
 }
 
