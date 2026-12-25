@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-13, П-16
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: —
+- Перевіряється: `apps/api/test/eng07-origin.it.test.ts`, `apps/api/src/modules/file-parsers/eng07-engine-version.test.ts`
 
 **Мета.** Як учасник простору, я хочу бачити, чи перевірено файл, щоб знати, коли на нього можна покластися.
 

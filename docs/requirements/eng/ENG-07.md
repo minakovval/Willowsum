@@ -25,7 +25,7 @@
 - [engine] Спільні правила: П-8, П-10, П-13, П-16
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: —
+- [engine] Перевіряється: `apps/api/test/eng07-origin.it.test.ts`, `apps/api/src/modules/file-parsers/eng07-engine-version.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу бачити, чи перевірено файл, щоб знати, коли на нього можна покластися.
 
