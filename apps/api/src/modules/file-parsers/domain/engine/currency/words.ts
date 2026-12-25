@@ -96,11 +96,23 @@ export const SIGNS: Readonly<Record<string, readonly string[]>> = {
   "€": ["EUR"],
   "₴": ["UAH"],
   "₹": ["INR"],
+  "₺": ["TRY"],
+  "₽": ["RUB"],
+  "₪": ["ILS"],
+  "₩": ["KRW", "KPW"],
+  "₫": ["VND"],
+  "₱": ["PHP"],
+  "₦": ["NGN"],
+  "₸": ["KZT"],
+  "₾": ["GEL"],
+  "฿": ["THB"],
 };
 
 /** Codes that are also words or names: in running text they count only where a currency is expected. */
 export const WORD_CODES: ReadonlySet<string> = new Set(
-  "ALL AMD BAM BOB BTN CHE CUP GEL KGS LBP MAD MOP MUR NAD PEN RON SAR SCR SOL SOS TOP TRY".split(" "),
+  "ALL AMD ANG COP CVE ERN ETH LAK BAM BOB BTN CHE CUP GEL KGS LBP MAD MOP MUR NAD PEN RON SAR SCR SOL SOS STN SVC TOP TRY".split(
+    " ",
+  ),
 );
 
 /** The word before a name or a word-like code that says a currency follows. */
@@ -134,6 +146,11 @@ export const ORIGINAL_HEADERS: readonly string[] = [
   "вихідна",
   "d'origine",
   "originale",
+  "fremdwährung",
+  "devise étrangère",
+  "divisa extranjera",
+  "valuta estera",
+  "waluta obca",
 ];
 /** These name the purchase only beside another amount column: many banks head their only column so. */
 export const PURCHASE_HEADERS: readonly string[] = [
@@ -141,8 +158,24 @@ export const PURCHASE_HEADERS: readonly string[] = [
   "валюта операції",
   "валюті операції",
   "transaction currency",
+  "transaction amount",
+  "purchase amount",
+  "сума покупки",
   "валюта покупки",
   "purchase currency",
+  "merchant currency",
+  "local currency",
+  "валюта транзакції",
+  "валюті транзакції",
+  "transaktionswährung",
+  "devise de la transaction",
+  "devise de l'opération",
+  "moneda de la operación",
+  "divisa de la operación",
+  "valuta operazione",
+  "valuta transazione",
+  "waluta transakcji",
+  "waluta operacji",
 ];
 export const CONVERTED_HEADER =
   /(?:^|\s)(?:sum|amount|total|сума|betrag|montant|importe)\s+(?:in|en|в|у)\s+([a-z]{3})(?![\p{L}])/u;

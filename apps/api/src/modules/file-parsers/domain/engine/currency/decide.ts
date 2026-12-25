@@ -156,15 +156,21 @@ interface Source {
   readonly named: Evidence;
   /** What its rows say, together and one by one. */
   readonly printed: Evidence;
-  readonly rows: readonly (string | null)[];
+  readonly rows: readonly (Mention | null)[];
 }
 
+/** A printed text that names no known currency: it may be any. */
+const isUnread = ({ codes, shared }: Mention): boolean =>
+  codes.length === 0 && shared.every((candidates) => candidates.length === 0);
+
+/** Whether a printed text leaves this code possible. */
+const allows = (mention: Mention, code: string): boolean =>
+  !isUnread(mention) &&
+  mention.codes.every((said) => said === code) &&
+  mention.shared.every((candidates) => candidates.includes(code));
+
 /** A column of amounts (with the text beside its numbers) or of currencies (with its cells). */
-function sourceOf(
-  header: string,
-  texts: readonly (string | null)[] | undefined,
-  isCurrency: boolean,
-): Source {
+function sourceOf(header: string, texts: readonly (string | null)[] | undefined): Source {
   const read = reader("cell");
   const named = noEvidence();
   add(named, mentionOf(header, "header"));
@@ -173,9 +179,8 @@ function sourceOf(
     if (text === null || isNoValue(text)) return null;
     const mention = read(text);
     add(printed, mention, row);
-    if (isCurrency && mention.codes.length === 0 && mention.shared.length === 0) printed.unknown = true;
-    const [code] = mention.codes;
-    return mention.codes.length === 1 ? code! : null;
+    if (isUnread(mention)) printed.unknown = true;
+    return mention;
   });
   return { kind: headerKind(header), named, printed, rows };
 }
@@ -199,7 +204,8 @@ const same = (a: DirectionCell | null, b: DirectionCell | null): boolean =>
   a === null || b === null ? a === b : a.value.equals(b.value);
 
 /**
- * The column the evidential chain picks, with the columns equal to it, or none. Each rival needs a witness: a row whose own link (both balances
+ * The column the evidential chain picks, with the columns equal to it, or none. Every own link of that column must
+ * follow it, and each rival needs a witness: a row whose own link (both balances
  * printed, nothing summed) moves by the picked amount and not by the rival's. A rival without one may be the true
  * column: its sums may agree by chance, or a hole in it may have silenced its chain.
  */
@@ -208,6 +214,13 @@ function pickedByChain(input: AmountsInput): readonly number[] {
   const order = rowOrder(input.dateColumns ?? []);
   if (!balances || !order || amounts.length > MAX_AMOUNT_COLUMNS) return [];
   const before = order === "oldest-first" ? -1 : 1;
+  // A witness means something only where the balance follows its own row: read as the balance before it, a repeated
+  // amount would agree with the neighbour's link by chance.
+  const follows = (own: AmountColumn) =>
+    own.cells.every((cell, row) => {
+      const [now, then] = [balances[row], balances[row + before]];
+      return !cell || !now || !then || now.minus(then).abs().equals(cell.value.abs());
+    });
   const witnesses = (own: AmountColumn, rival: AmountColumn) =>
     own.cells.some((cell, row) => {
       const [now, then, other] = [balances[row], balances[row + before], rival.cells[row]];
@@ -216,6 +229,9 @@ function pickedByChain(input: AmountsInput): readonly number[] {
     });
   const picked: number[] = [];
   amounts.forEach((column, index) => {
+    // The cheap conditions first: the chain is run only for a column that could be picked.
+    const equal = (other: AmountColumn) => other.cells.every((cell, row) => same(cell, column.cells[row]!));
+    if (!follows(column) || !amounts.every((other) => equal(other) || witnesses(column, other))) return;
     const found = decideDirection({
       rows: column.cells.map((cell, row) => ({ cells: [cell], type: null, balance: balances[row]! })),
       headers: [column.header],
@@ -233,8 +249,7 @@ function pickedByChain(input: AmountsInput): readonly number[] {
         ? found.rows.every((row, i) => unchecked.has(i) || !row.magnitude || row.rule.basis === "proof") &&
           found.rows.some((row) => row.rule.because === "balance-chain")
         : found.rule?.because === "balance-chain";
-    const equal = (other: AmountColumn) => other.cells.every((cell, row) => same(cell, column.cells[row]!));
-    if (proven && amounts.every((other) => equal(other) || witnesses(column, other))) picked.push(index);
+    if (proven) picked.push(index);
   });
   // Two columns the balances accept: equal ones give the same amounts, any others are not told apart.
   const [first] = picked;
@@ -268,7 +283,8 @@ function columnRule(input: AmountsInput, kinds: readonly HeaderKind[], answer?: 
   const equal = input.amounts.every((c) => c.cells.every((cell, row) => same(cell, first!.cells[row]!)));
   // One named as the purchase or a conversion alone proves no debit.
   const plain = byRank(all).find((i) => rank(i) < 2);
-  const only = input.amounts.length === 1 && kinds[0] !== "original" ? 0 : undefined;
+  const only =
+    input.amounts.length === 1 && kinds[0] !== "original" && kinds[0] !== "converted" ? 0 : undefined;
   const sure = equal ? (plain ?? only) : undefined;
   if (sure !== undefined)
     return rule(sure, "proof", input.amounts.length > 1 ? "same-in-all-rows" : "one-reading");
@@ -279,10 +295,21 @@ function columnRule(input: AmountsInput, kinds: readonly HeaderKind[], answer?: 
   return { rule: open, index: null, chain: [] };
 }
 
+/**
+ * Several amounts that differ, a conversion aside: a currency column not named as the account's may speak of the
+ * purchase, so it neither proves the debited currency nor is silently ignored.
+ */
+function severalAmounts(input: AmountsInput, kinds: readonly HeaderKind[]): boolean {
+  const [first, ...rest] = input.amounts.filter((_, i) => kinds[i] !== "converted");
+  return rest.some((column) => column.cells.some((cell, row) => !same(cell, first!.cells[row]!)));
+}
+
 interface CurrencyVerdict {
   readonly rule: Rule<string>;
   /** A header or a line says the code for every row; otherwise each row needs its own. */
   readonly everyRow: boolean;
+  /** Codes a line, or a column named as the account's, says for the account. */
+  readonly stated: ReadonlySet<string>;
   readonly marks: CurrencyFileMark[];
   readonly contradiction: Contradiction | null;
 }
@@ -292,6 +319,7 @@ function currencyRule(
   column: ColumnVerdict,
   amounts: readonly Source[],
   currencies: readonly Source[],
+  several: boolean,
 ): CurrencyVerdict {
   const lines = noEvidence();
   for (const line of input.lines ?? []) add(lines, mentionOf(line, "line"));
@@ -304,7 +332,17 @@ function currencyRule(
   );
   // The purchase and a conversion in a third currency never say the account's, though they may spoil a proof.
   const debit = (source: Source) => !isPurchase(source.kind) && source.kind !== "converted";
-  const sources = [...amounts, ...currencies].filter(debit);
+  // Beside several amounts a currency column not named as the account's gives no code, but may still spoil one.
+  const speaking = currencies.map((s) =>
+    !several || s.kind === "account"
+      ? s
+      : {
+          ...s,
+          named: { ...s.named, codes: new Set<string>() },
+          printed: { ...s.printed, codes: new Set<string>() },
+        },
+  );
+  const sources = [...amounts, ...speaking].filter(debit);
   const proving = merge([lines, ...sources.flatMap((s) => [s.named, s.printed])]);
   // The chain's column says its code. Equal columns the chain cannot tell apart speak only with one voice.
   const picked = column.chain.map((i) => amounts[i]!);
@@ -318,7 +356,10 @@ function currencyRule(
   let everyRow = false;
   if (picked.length > 0 && own.codes.size > 0) {
     // A sign or an unreadable cell that may speak of the debit spoils the column's code too.
-    code = soleCode({ ...merge([own, proving]), codes: own.codes });
+    // A currency column that is not named as the account's may be the purchase's: any other code spoils it.
+    const unnamed = paired.some((source) => source.kind !== "account");
+    const both = merge([own, proving]);
+    code = soleCode(unnamed ? both : { ...both, codes: own.codes });
     because = "balance-chain";
     everyRow = agreed && picked[0]!.named.codes.size > 0;
   } else if (proving.codes.size > 0) {
@@ -330,16 +371,27 @@ function currencyRule(
   if (file.codes.size > 1) marks.push("codes-differ");
   if (file.unknown) marks.push("unknown-currency");
   const chosen = input.chosenCurrency ?? null;
+  // The purchase and a conversion say nothing against the chosen account either.
+  const ofDebit = [...amounts, ...currencies].filter(debit).flatMap((s) => [s.named, s.printed]);
+  const debitSaid = merge([lines, ...ofDebit]);
   const against =
-    chosen !== null && (code !== null ? code !== chosen : file.codes.size > 0 && !file.codes.has(chosen));
+    chosen !== null &&
+    (code !== null ? code !== chosen : debitSaid.codes.size > 0 && !debitSaid.codes.has(chosen));
   if (against) marks.push("account-currency-differs");
   const contradiction = against
-    ? Object.freeze({ chosen, file: Object.freeze([...(code ? [code] : file.codes)]), example: file.example })
+    ? Object.freeze({
+        chosen,
+        file: Object.freeze([...(code ? [code] : debitSaid.codes)]),
+        example: debitSaid.example,
+      })
     : null;
+
+  const account = [...amounts, ...currencies].filter((source) => source.kind === "account");
+  const stated = merge([lines, ...account.flatMap((s) => [s.named, s.printed])]).codes;
 
   if (code !== null) {
     const rule = makeRule<string>({ field: "currency", value: code, basis: "proof", because });
-    return { rule, everyRow, marks, contradiction };
+    return { rule, everyRow, stated, marks, contradiction };
   }
   // Order only: the chosen account, the bank's country, the codes of the file, then what the signs allow.
   const country = COUNTRY_CURRENCY[input.country ?? ""];
@@ -357,7 +409,7 @@ function currencyRule(
     because: "no-proof",
     alive,
   });
-  return { rule, everyRow: false, marks, contradiction };
+  return { rule, everyRow: false, stated, marks, contradiction };
 }
 
 /** Whether the printed rate turns some other amount of the row into this one, read either way. */
@@ -370,11 +422,12 @@ function rateFits(amount: Decimal, rate: Decimal, others: readonly Decimal[]): b
 
 function read(input: AmountsInput, answers: Answers): AmountsReading {
   const length = assertInput(input);
-  const amounts = input.amounts.map((c) => sourceOf(c.header, c.beside, false));
-  const currencies = (input.currencies ?? []).map((c) => sourceOf(c.header, c.cells, true));
+  const amounts = input.amounts.map((c) => sourceOf(c.header, c.beside));
+  const currencies = (input.currencies ?? []).map((c) => sourceOf(c.header, c.cells));
   const kinds = amounts.map((source) => source.kind);
   const column = columnRule(input, kinds, answers.column);
-  const found = currencyRule(input, column, amounts, currencies);
+  const several = severalAmounts(input, kinds);
+  const found = currencyRule(input, column, amounts, currencies, several);
   const currency =
     answers.currency === undefined
       ? found.rule
@@ -389,9 +442,17 @@ function read(input: AmountsInput, answers: Answers): AmountsReading {
   const purchases = [...kinds.keys()].filter((i) => isPurchase(kinds[i]!) && i !== debited);
   const original = purchases.length === 1 ? purchases[0]! : null;
   const originalCurrencies = currencies.filter((source) => isPurchase(source.kind));
+  // The only amount may be the purchase itself, unless the balances prove it or its name says the account.
+  const mayBePurchase =
+    input.amounts.length === 1 && column.chain.length === 0 && kinds[0] !== "account" && debited !== null;
   // Currency columns that speak of the debited amount, row by row.
+  const debitedKind = debited === null ? null : kinds[debited]!;
   const rowSources = [
-    ...currencies.filter((s) => !isPurchase(s.kind)),
+    ...currencies.filter((s) =>
+      isPurchase(s.kind)
+        ? isPurchase(debitedKind)
+        : s.kind === "account" || !several || debitedKind !== "account",
+    ),
     ...(debited === null ? [] : [amounts[debited]!]),
   ];
   const converted = [...kinds.keys()].filter((i) => kinds[i] === "converted" && i !== debited);
@@ -405,23 +466,48 @@ function read(input: AmountsInput, answers: Answers): AmountsReading {
       if (amount === null) marks.push("no-amount");
     }
     let code = currency.value;
-    const codes = rowSources.map((source) => source.rows[row]).filter((c): c is string => !!c);
-    if (code === null) marks.push("currency-open");
-    else if (codes.some((c) => c !== code)) {
-      code = null;
-      marks.push("row-code-differs");
-    } else if (currency.basis === "proof" && !found.everyRow && codes.length === 0) {
-      code = null;
-      marks.push("no-code-in-row");
-    }
     const cellOf = (i: number) => input.amounts[i]!.cells[row]?.value;
     let purchase: AmountRow["original"] = null;
+    // A purchase in another currency than the account's is no operation until the person types the debited amount
+    // (IMP-06 FR 3). Where the purchase's own column is the only amount, the file must name the account's currency;
+    // else the row just differs from the answer.
+    const spent = mayBePurchase ? cellOf(debited!) : undefined;
+    const boughtIn = new Set(originalCurrencies.flatMap((s) => s.rows[row]?.codes ?? []));
+    const elsewhere = code !== null && boughtIn.size > 0 && (boughtIn.size > 1 || !boughtIn.has(code));
+    const aside = !!spent && elsewhere && (!isPurchase(debitedKind) || found.stated.has(code!));
+    if (aside) {
+      const [one] = boughtIn;
+      purchase = Object.freeze({ amount: spent!, currency: boughtIn.size === 1 ? one! : null });
+      amount = answers.entered?.get(row) ?? null;
+      if (amount === null) marks.push("no-amount");
+      if (purchase.currency === null) marks.push("original-currency-unknown");
+    }
+    const speaking = aside ? rowSources.filter((s) => !originalCurrencies.includes(s)) : rowSources;
+    const said = speaking.map((source) => source.rows[row]).filter((m): m is Mention => !!m);
+    if (code === null) marks.push("currency-open");
+    else if (said.some(({ codes }) => codes.some((c) => c !== code))) {
+      code = null;
+      marks.push("row-code-differs");
+    } else if (currency.basis === "proof" && !found.everyRow && !said.some((m) => m.codes.length > 0)) {
+      code = null;
+      marks.push("no-code-in-row");
+    } else if (
+      currency.basis === "person" &&
+      !aside &&
+      said.length === 0 &&
+      found.marks.includes("codes-differ")
+    ) {
+      // The person's currency stands, but the other rows print several: this one is looked at.
+      marks.push("no-code-in-row");
+    }
+    // A sign or a word that does not fit is no code: the currency stands, but a person looks at the row.
+    if (code !== null && said.some((mention) => !allows(mention, code!))) marks.push("row-code-differs");
     const bought = original === null ? undefined : cellOf(original);
     if (bought) {
       const sources = [...originalCurrencies, amounts[original!]!];
-      const said = new Set(sources.flatMap((s) => s.rows[row] ?? [...s.named.codes]));
-      const [one] = said;
-      purchase = Object.freeze({ amount: bought, currency: said.size === 1 ? one! : null });
+      const codes = new Set(sources.flatMap((s) => s.rows[row]?.codes ?? [...s.named.codes]));
+      const [one] = codes;
+      purchase = Object.freeze({ amount: bought, currency: codes.size === 1 ? one! : null });
       if (purchase.currency === null) marks.push("original-currency-unknown");
     }
     if (amount && !amount.isZero()) {
@@ -466,12 +552,25 @@ export type AmountsAnswer =
   /** The debited amount of one row that prints none; it fills that row only. */
   | { readonly field: "amount"; readonly row: number; readonly value: Decimal };
 
+/** Amounts typed for one column or currency, and a column's currency, are not those of another. */
+function keptBeside(answers: Answers, answer: Exclude<AmountsAnswer, { field: "amount" }>): Answers {
+  const { column, currency, entered } = answers;
+  if (answer.field === "currency") {
+    const changed = currency !== undefined && currency !== answer.value;
+    return changed && entered ? { ...(column === undefined ? {} : { column }) } : answers;
+  }
+  const another = column !== undefined && column !== answer.value;
+  return currency === undefined || another ? {} : { currency };
+}
+
 /** The person's answer. A proof is never overridden: an answer against it is refused. */
 export function answerAmounts(reading: AmountsReading, answer: AmountsAnswer): AmountsReading {
   const { input, answers } = reading;
   if (answer.field === "amount") {
-    if (!reading.rows[answer.row]?.marks.includes("no-amount"))
-      throw new AmountsError("AMOUNTS_NO_FIELD", answer.row);
+    const row = reading.rows[answer.row];
+    // A row without an amount, or one that shows what the person typed before.
+    const typed = !!row?.amount && row.amount === answers.entered?.get(answer.row);
+    if (!row?.marks.includes("no-amount") && !typed) throw new AmountsError("AMOUNTS_NO_FIELD", answer.row);
     const entered = new Map(answers.entered).set(answer.row, answer.value);
     return read(input, { ...answers, entered });
   }
@@ -482,10 +581,7 @@ export function answerAmounts(reading: AmountsReading, answer: AmountsAnswer): A
   }
   const valid = answer.field === "column" ? !!input.amounts[answer.value] : isCurrencyCode(answer.value);
   if (!valid) throw new AmountsError("AMOUNTS_NO_FIELD");
-  // Amounts typed for one column are not amounts of another.
-  const { currency } = answers;
-  const kept = answer.field !== "column" ? answers : currency === undefined ? {} : { currency };
-  return read(input, { ...kept, [answer.field]: answer.value });
+  return read(input, { ...keptBeside(answers, answer), [answer.field]: answer.value });
 }
 
 export interface AmountQuestion {

@@ -27,18 +27,24 @@ const SHARED: ReadonlyMap<string, readonly string[]> = new Map(
   data.SHARED_NAMES.flatMap(([names, codes]) => names.map((name) => [name, codes] as const)),
 );
 const MAX_NAME_WORDS = 3;
-const SIGN = /[$£¥€₴₹]|(?<![\p{L}\p{N}])kr(?![\p{L}])/giu;
+const SIGN = /\p{Sc}|(?<![\p{L}\p{N}])kr(?![\p{L}])/giu;
 const WORD = /\p{L}+/gu;
 
-const plain = (text: string): string =>
-  stripInvisible(text.slice(0, MAX_SHAPED_CHARS)).normalize("NFC").trim();
+/** Candidates of a sign nobody lists, or of the part of a text past the bound: no code fits them. */
+const UNKNOWN: readonly string[] = Object.freeze([]);
+/** Lines above a table and column names are longer than cells. */
+const MAX_LINE_CHARS = 512;
+
+const plain = (text: string, bound: number = MAX_LINE_CHARS): string =>
+  stripInvisible(text.slice(0, bound)).normalize("NFC").trim();
 
 export function mentionOf(text: string, place: Place): Mention {
-  const seen = plain(text);
+  const bound = place === "cell" ? MAX_SHAPED_CHARS : MAX_LINE_CHARS;
+  const seen = plain(text, bound);
   if (seen === "") return NONE;
   const codes = new Set<string>();
-  const shared: (readonly string[])[] = [];
-  for (const [sign] of seen.matchAll(SIGN)) shared.push(data.SIGNS[sign.toLowerCase()]!);
+  const shared: (readonly string[])[] = text.length > bound ? [UNKNOWN] : [];
+  for (const [sign] of seen.matchAll(SIGN)) shared.push(data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
   if (place === "cell" && seen.length === 3 && isCurrencyCode(seen.toUpperCase())) {
     return { codes: [seen.toUpperCase()], shared };
   }
@@ -50,9 +56,12 @@ export function mentionOf(text: string, place: Place): Mention {
     const start = words[from]!.index;
     const end = words[to]!.index + words[to]![0].length;
     const before = seen.slice(0, start).trimEnd();
-    if (start === 0 && end === seen.length) return true;
-    if (/[([]$/u.test(before) && /^\s*[)\]]/u.test(seen.slice(end))) return true;
-    if (/\p{N}$/u.test(before)) return true;
+    const after = seen.slice(end);
+    // A whole line may be one word («ALL»): there only a name counts.
+    if (start === 0 && after === "") return place === "header" || !data.WORD_CODES.has(words[from]![0]);
+    if (/[([]$/u.test(before) && /^\s*[)\]]/u.test(after)) return true;
+    // «1 000,00 TRY» ends there; «31.01.2026 ALL ACCOUNTS» goes on.
+    if (/\p{N}$/u.test(before) && /^\s*(?:$|[,;.)])/u.test(after)) return true;
     const previous = lower[from - 1] ?? "";
     return data.CURRENCY_WORDS.has(previous) || (place === "header" && data.IN_WORDS.has(previous));
   };

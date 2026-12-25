@@ -418,6 +418,129 @@ describe("ENG-05@engine", () => {
     ).toBe(true);
   });
 
+  it("IMP-06@engine AC5 (FR 3): the only amount beside a purchase currency is no debit in another currency", () => {
+    const input: AmountsInput = {
+      amounts: [column("Сума операції", ["12"])],
+      currencies: [texts("Валюта операції", ["GBP"])],
+      lines: ["Currency: EUR"],
+      chosenCurrency: "EUR",
+    };
+    const answeredIn = (value: string) => answerAmounts(decideAmounts(input), { field: "currency", value });
+    const [row] = answeredIn("EUR").rows;
+    expect([row!.amount, shown(row!.original!.amount), row!.original!.currency, row!.marks]).toEqual([
+      null,
+      "12",
+      "GBP",
+      ["no-amount"],
+    ]);
+    const typed = answerAmounts(answeredIn("EUR"), { field: "amount", row: 0, value: new Decimal("14.02") });
+    expect(shown(typed.rows[0]!.amount)).toBe("14.02");
+    expect(shown(answeredIn("GBP").rows[0]!.amount)).toBe("12");
+  });
+
+  it("ENG-05@engine FR 2: a currency column not named as the account's never beats another code of the file", () => {
+    const currency = (amounts: AmountsInput["amounts"]) =>
+      decideAmounts({
+        amounts,
+        currencies: [
+          texts(
+            "Currency",
+            SPENT.map(() => "USD"),
+          ),
+        ],
+        lines: ["Account currency: UAH"],
+        balances: balancesOf(SPENT),
+        dateColumns: dates(8),
+      }).currency.value;
+    expect(currency([column("Amount", negated)])).toBeNull();
+    expect(currency([column("Amount", negated), column("Amount 2", PURCHASE)])).toBeNull();
+  });
+
+  it("ENG-05@engine FR 4: with the balance before each operation a repeated amount picks no column", () => {
+    const decide = (first: string, second: string, missing: number | null) => {
+      const [a, b] = [first, second].map((list) => list.split(" ").map((amount) => `-${amount}`));
+      let balance = new Decimal("1000");
+      const balances = a!.map((amount, i) => {
+        const printed = balance;
+        balance = balance.plus(new Decimal(amount));
+        return i === missing ? null : printed;
+      });
+      const amounts = [column("A", a!), column("B", b!)];
+      return decideAmounts({ amounts, balances, dateColumns: dates(a!.length) }).column.basis;
+    };
+    expect(decide("18.4 5 7.25 31 2.5 11 9 40", "18.4 5 7.25 31 2.5 11 9 9", null)).toBe("open");
+    // Each column has its own accidental witness.
+    expect(decide("3 5 5 4 7 11 2 9 6 20", "3 5 6 3 7 11 2 9 6 6", 3)).toBe("open");
+  });
+
+  it("ENG-05@engine FR 3: a word that is also a code, or a sign of another currency, proves nothing", () => {
+    const of = (line: string, beside?: string) =>
+      decideAmounts({ amounts: [column("Amount", ["-5"], beside)], lines: [line] }).currency.value;
+    for (const line of ["01.01.2026 - 31.01.2026 ALL ACCOUNTS", "Page 1 TRY AGAIN", "MONTHLY SVC FEE", "ALL"])
+      expect(of(line), line).toBeNull();
+    expect(of("Balance: 1 000,00 TRY")).toBe("TRY");
+    expect(of("Currency: EUR", "₺")).toBeNull();
+  });
+
+  it("ENG-05@engine FR 2: another column opens the currency again", () => {
+    const first = answerAmounts(answered(card), { field: "currency", value: "UAH" });
+    expect(answerAmounts(first, { field: "column", value: 0 }).currency.basis).toBe("open");
+    expect(answerAmounts(first, { field: "column", value: 1 }).currency.value).toBe("UAH");
+  });
+
+  it("ENG-05@engine FR 4: a purchase amount under another name is kept beside the billing amount", () => {
+    for (const header of ["Transaction amount", "Purchase amount", "Сума покупки"]) {
+      const [row] = answered({
+        amounts: [column(header, ["20"]), column("Billing amount", ["23"])],
+        currencies: [texts("Transaction currency", ["GBP"])],
+      }).rows;
+      expect([shown(row!.original?.amount), row!.original?.currency], header).toEqual(["20", "GBP"]);
+    }
+  });
+
+  it("ENG-05@engine FR 2: a typed amount is corrected by a new answer, and another currency drops it", () => {
+    const empty = decideAmounts({ amounts: [column("Amount", [null, "1"])] });
+    const type = (reading: typeof empty, value: string) =>
+      answerAmounts(reading, { field: "amount", row: 0, value: new Decimal(value) });
+    const inEuros = answerAmounts(empty, { field: "currency", value: "EUR" });
+    const corrected = type(type(inEuros, "7"), "8");
+    expect(shown(corrected.rows[0]!.amount)).toBe("8");
+    expect(answerAmounts(corrected, { field: "currency", value: "EUR" }).rows[0]!.amount).not.toBeNull();
+    expect(answerAmounts(corrected, { field: "currency", value: "CHF" }).rows[0]!.amount).toBeNull();
+    expect(() => answerAmounts(corrected, { field: "amount", row: 1, value: new Decimal("2") })).toThrow(
+      AmountsError,
+    );
+  });
+
+  it("IMP-06@engine FR 3: the purchase's currency says nothing against the chosen account", () => {
+    const reading = decideAmounts({
+      amounts: [column("Billing amount", ["9"])],
+      currencies: [texts("Original currency", ["GBP"])],
+      chosenCurrency: "EUR",
+    });
+    expect([reading.marks, reading.contradiction]).toEqual([[], null]);
+  });
+
+  it("IMP-06@engine FR 3: a purchase column taken from two amounts keeps a row of another currency open", () => {
+    const amounts = [column("Сума операції", ["20", "35"]), column("Total", ["21", "36"])];
+    const currencies = [texts("Валюта операції", ["EUR", "GBP"])];
+    const chosen = answered({ amounts, currencies, lines: ["Currency: EUR"] }, 0);
+    const { rows } = answerAmounts(chosen, { field: "currency", value: "EUR" });
+    expect(rows.map((row) => [row.currency, ...row.marks])).toEqual([["EUR"], [null, "row-code-differs"]]);
+  });
+
+  it("IMP-06@engine FR 3: the only amount named as a conversion is asked, not proven", () => {
+    const reading = decideAmounts({ amounts: [column("SUM in EUR", ["9"])] });
+    expect(reading.column).toMatchObject({ basis: "open", alive: ["0"] });
+    expect(reading.rows[0]!.amount).toBeNull();
+  });
+
+  it("ENG-05@engine FR 3: a chosen code outside ISO 4217 is never filled in", () => {
+    const reading = decideAmounts({ amounts: [column("Amount", ["-5"])], chosenCurrency: "QQQ" });
+    expect(amountQuestions(reading)).toEqual([expect.objectContaining({ prefill: null })]);
+    expect(reading.currency.alive).not.toContain("QQQ");
+  });
+
   it("tries no chain over more than the allowed number of columns", () => {
     const amounts = Array.from({ length: MAX_AMOUNT_COLUMNS + 1 }, (_, i) =>
       column(`C${i}`, i === 0 ? negated : PURCHASE),
@@ -426,6 +549,20 @@ describe("ENG-05@engine", () => {
       "open",
     );
   });
+
+  it("reads the most columns a chain tries over 20 000 rows in bounded time", () => {
+    const rows = Array.from({ length: 20_000 }, (_, i) => String((i % 97) + 1));
+    const amounts = Array.from({ length: MAX_AMOUNT_COLUMNS }, (_, c) =>
+      column(
+        `C${c}`,
+        rows.map((v, i) => (c === 0 ? `-${v}` : `-${((i + c) % 89) + 100}`)),
+      ),
+    );
+    const input = { amounts, balances: balancesOf(rows), dateColumns: dates(rows.length) };
+    const started = performance.now();
+    expect(decideAmounts(input).column).toMatchObject({ value: "0", because: "balance-chain" });
+    expect(performance.now() - started).toBeLessThan(20_000);
+  }, 60_000);
 
   it("reads 100 000 rows in linear time", () => {
     const rows = Array.from({ length: 100_000 }, (_, i) => String((i % 97) + 1));
