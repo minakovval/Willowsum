@@ -39,6 +39,8 @@ import {
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 import { ErrorRows } from "./errorRows.tsx";
+import { FilledRows, FillDialog, FillOffer } from "./FillAmount.tsx";
+import { fillChoiceOf } from "./fillAmount.ts";
 import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
 import { TypedRowDialog, type TypingRow } from "./TypedRowDialog.tsx";
 import type { TypedRow } from "./typedFields.ts";
@@ -105,6 +107,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         : new Map<string, ReadonlySet<number>>(),
     [view],
   );
+  // IMP-05@main-flows FR 10–12: the file whose empty amounts are being filled, and the block to focus once it is drawn.
+  const [filling, setFilling] = useState<string | null>(null);
+  const focusBlock = useRef<{ id: string; from: unknown } | null>(null);
   // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
   const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
   const [opened, setOpened] = useState(0);
@@ -144,6 +149,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     });
     awaited.current.observe(document.body, { childList: true, subtree: true });
   }, [typed, view, t, locale]);
+
+  useEffect(() => {
+    const want = focusBlock.current;
+    if (!want || view === want.from || view.kind !== "ready") return;
+    focusBlock.current = null;
+    document.getElementById(want.id)?.focus();
+  }, [view]);
 
   const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
   const head = (
@@ -468,6 +480,14 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           // file's rows opens. The error file has no button before the apply: there is none yet.
           // In the footer, beside «Відкрити файл»: the body is a grid and would stretch a lone button over the card.
           <>
+            {q.excluded || fillChoiceOf(view.data.get(q.fileId)!.decisions, q.fileId) ? null : (
+              <FillOffer
+                batchId={batchId}
+                fileId={q.fileId}
+                again={view.data}
+                onOpen={() => setFilling(q.fileId)}
+              />
+            )}
             {q.excluded ? null : (
               <Button label={t("importQ.errors.skip")} onClick={() => leaveOut.current?.skip(q.fileId)} />
             )}
@@ -713,6 +733,24 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
             </div>
           ))}
           {view.files.map((f) => {
+            const choice = fillChoiceOf(view.data.get(f.fileId)?.decisions ?? [], f.fileId);
+            return choice ? (
+              <FilledRows
+                key={f.fileId}
+                batchId={batchId}
+                fileId={f.fileId}
+                file={f.name}
+                choice={choice}
+                again={view.data}
+                onChange={() => setFilling(f.fileId)}
+                onReturned={() => {
+                  focusBlock.current = { id: `errors:${f.fileId}-h`, from: view };
+                  step.refresh();
+                }}
+              />
+            ) : null;
+          })}
+          {view.files.map((f) => {
             const rows = typed.get(f.fileId);
             return rows ? (
               <TypedRows
@@ -757,6 +795,22 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           onSaved={() => {
             focusRow.current = { fileId: typing.fileId, row: typing.row, typed: true, from: view };
             setTyping(null);
+            step.refresh();
+          }}
+        />
+      ) : null}
+      {filling ? (
+        <FillDialog
+          batchId={batchId}
+          fileId={filling}
+          file={nameOf(filling)}
+          chosen={fillChoiceOf(view.data.get(filling)?.decisions ?? [], filling)}
+          decisions={view.data.get(filling)?.decisions ?? []}
+          fileCurrency={view.files.find((f) => f.fileId === filling)?.currency ?? null}
+          onClose={() => setFilling(null)}
+          onSaved={() => {
+            focusBlock.current = { id: `filled:${filling}-h`, from: view };
+            setFilling(null);
             step.refresh();
           }}
         />
