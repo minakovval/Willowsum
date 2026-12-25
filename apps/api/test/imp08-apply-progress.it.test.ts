@@ -21,6 +21,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -302,6 +303,10 @@ describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on
     const res = await held(space, batchId, async () => {
       await progressIs(space, batchId, { done: 6, rows: 7 });
       expect((await read(other, batchId)).statusCode).toBe(404);
+      // A scoped member of the same space gets the answer of an unknown batch, with no progress in it.
+      const scoped = await call(space, "GET", `/v1/import/batches/${batchId}`, undefined, true);
+      expect(scoped.statusCode).toBe(404);
+      expect(leakText(scoped.body)).not.toContain("applyProgress");
       // Another attempt's save touches nothing.
       await save(space, batchId, randomUUID());
       expect((await read(space, batchId)).json().applyProgress).toEqual({ done: 6, rows: 7 });
@@ -317,6 +322,42 @@ describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on
     expect(finished!.result).not.toHaveProperty("progress");
     await save(space, batchId, finished!.attempt_id);
     expect(await storedResult(batchId)).toEqual(finished);
+  });
+
+  it("IMP-08@main-flows FR 13: a save names its own space and batch even without the database's row policy", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const attemptId = randomUUID();
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const created = await createBatchBeside(db.owner, space, () =>
+        call(space, "POST", "/v1/import/batches", {}),
+      );
+      expect(created.statusCode, created.body).toBe(201);
+      const id = created.json().id as string;
+      ids.push(id);
+      await db.owner.query(
+        `INSERT INTO import_sessions.batch_applications
+           (household_id, batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id)
+         VALUES ($1, $2, '{"counts":{}}', $3, now(), true, 'parsed', $4)`,
+        [space.householdId, id, space.accountId, attemptId],
+      );
+    }
+    // The owner's connection passes the row policy, so only the statement's own conditions are left.
+    const saveAs = (householdId: string, batchId: string) =>
+      applicationsTx({
+        householdId,
+        query: (text, values) =>
+          db.owner.query(
+            text.replace("UPDATE batch_applications", "UPDATE import_sessions.batch_applications"),
+            values as unknown[],
+          ),
+      }).saveProgress(batchId, attemptId, { done: 1, rows: 9 });
+    const results = () => Promise.all(ids.map(async (id) => (await storedResult(id))!.result));
+    await saveAs(other.householdId, ids[0]!);
+    expect(await results()).toEqual([{ counts: {} }, { counts: {} }]);
+    await saveAs(space.householdId, ids[0]!);
+    expect(await results()).toEqual([{ counts: {}, progress: { done: 1, rows: 9 } }, { counts: {} }]);
   });
 
   it("IMP-08@import FR 13: a file's end is saved whatever the time, and rows are counted over all files", async () => {

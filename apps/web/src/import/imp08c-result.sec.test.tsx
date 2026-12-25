@@ -273,19 +273,26 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("P7 IMP-08@poc c): a batch applied but reported applying:true gets the idempotent apply again, then its result", async () => {
+  it("P7 IMP-08@main-flows FR 13: a batch applied but reported applying:true is only read; no apply without a click, and the result follows", async () => {
+    let applying = true;
     const { client, calls } = api(
       {
         [`GET /v1/import/batches/${BATCH}`]: () => ({
           status: 200,
-          body: { ...detail("applied"), applying: true },
+          body: { ...detail("applied"), applying },
         }),
       },
       "applied",
     );
+    takeApplyIntent(BATCH);
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
-    expect(posts(calls, "/apply")).toHaveLength(1);
+    await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
+    expect(posts(calls, "/apply")).toHaveLength(0);
+    applying = false;
+    expect(
+      await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" }, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(posts(calls, "/apply")).toHaveLength(0);
   });
 
   it("P8 IMP-08@poc c): «Спробувати ще раз» after a failed apply applies again (a new click), once", async () => {

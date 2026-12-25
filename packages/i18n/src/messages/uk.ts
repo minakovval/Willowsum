@@ -5076,6 +5076,15 @@ export const uk = {
   "importResult.applying.title": "Застосовуємо імпорт…",
   "importResult.applying.progress": "Записуємо транзакції",
   "importResult.applying.mayClose": "Можна закрити вікно, запис триватиме.",
+  "importResult.applying.rows.one": "Опрацьовано {done} з {count} рядка",
+  "importResult.applying.rows.few": "Опрацьовано {done} з {count} рядків",
+  "importResult.applying.rows.many": "Опрацьовано {done} з {count} рядків",
+  "importResult.applying.rows.other": "Опрацьовано {done} з {count} рядка",
+  "importResult.applying.finishing": "Усі рядки опрацьовано, завершуємо імпорт.",
+  "importResult.applying.stalled":
+    "Запис давно не просувається. Можна перевірити ще раз або продовжити запис: двічі нічого не запишеться.",
+  "importResult.applying.refresh": "Оновити",
+  "importResult.applying.resume": "Продовжити запис",
   "importResult.ready.title": "Застосувати імпорт?",
   "importResult.ready.text":
     "Імпорт перевірено, але ще не застосовано. Поки ви його не застосуєте, до обліку нічого не записується.",
