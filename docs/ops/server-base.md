@@ -153,7 +153,7 @@ openssl s_client -connect willowsum.mina.yachts:443 -tls1_1 </dev/null 2>&1 | gr
 | `WS_SIGNUP_ALLOWLIST` | адреси родини через кому; адресу smoke не додавай, її запис створює команда | не стартує |
 | `WS_CAPTCHA_SECRET` | секрет: Secret Key Turnstile ([browser-task-01](browser-tasks/01-mail-captcha.md)) | не стартує |
 | `WS_MAIL_API_KEY` | секрет: ключ Resend, запис «Willowsum — Resend API key (production)» | не стартує |
-| `WS_MAIL_FROM=Willowsum <no-reply@mina.yachts>` | так і пиши | не стартує |
+| `WS_MAIL_FROM=Willowsum <адреса відправника>` | адреса `no-reply` на домені `mina.yachts`, повністю записана в рядку домену в [integrations.md](integrations.md); кутові дужки лишаються | не стартує |
 | `WS_ALERT_EMAIL` | твоя адреса для листів тривоги | стартує, але листів тривоги немає |
 | `WS_KMS_KEY_ID` | OCID ключа `willowsum-production-master` (output `master_key_id` коду `infra/start`) | не стартує |
 | `WS_KMS_CRYPTO_ENDPOINT` | консоль → Key Management → Vaults → `willowsum-production-vault` → Cryptographic Endpoint (output `kms_crypto_endpoint`); `https://…`, без шляху в кінці | не стартує |
