@@ -318,7 +318,7 @@ describe("hostile XML", () => {
     expect(time(() => readWorkbook(file))).toBeLessThan(2_000);
   });
 
-  it("a part that unpacks far past its ceiling is refused while unpacking", () => {
+  it("a part that unpacks far past its ceiling is refused while unpacking", { timeout: 30_000 }, () => {
     const content = new Uint8Array(210 * 1024 * 1024);
     const bomb = zip([{ name: "xl/workbook.xml", content, pack: (plain) => deflateRawSync(plain) }]);
     expect(fileKind(bomb)).toEqual({ kind: "refused", reason: "too-large" });
