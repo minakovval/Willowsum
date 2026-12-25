@@ -16,6 +16,7 @@ import {
   headerCurrency,
   historyMissing,
   historyRows,
+  isAmountHeader,
   operationKind,
   operationTypes,
   readEvents,
@@ -41,7 +42,13 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
-import { purchaseBeside } from "../domain/analysis.ts";
+import {
+  isAccountCurrencyHeader,
+  isAccountSumHeader,
+  notAmountHeader,
+  purchaseBeside,
+  roleHeaderWord,
+} from "../domain/analysis.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -99,6 +106,43 @@ function historyCurrency(view: StatementAnalysis, amount: AmountVariant | null):
 
 const columnOfRole = (view: StatementAnalysis, role: string): number | undefined =>
   view.columns.find((c) => c.role.chosen.value === role)?.column;
+
+/**
+ * #2458: the two sides of a purchase the statement's reading does not name «original amount» («Foreign amount», «Сума
+ * покупки»). Both sides are told by the columns' names, not by the reading's roles, which lose or swap a currency column
+ * where the charge has gaps: two currency columns, one the account's, and two sums, one of them the account's («Local»
+ * says no account). Null — the sides are not that clear.
+ */
+function namedPair(view: StatementAnalysis) {
+  const codes = view.columns.filter(
+    ({ header }) =>
+      !!header &&
+      !isAmountHeader(header) &&
+      !roleHeaderWord(header, "exchange-rate") &&
+      (roleHeaderWord(header, "currency") || roleHeaderWord(header, "original-currency")),
+  );
+  const [code, otherCode] = [true, false].map((own) =>
+    codes.filter((c) => isAccountCurrencyHeader(c.header!) === own),
+  );
+  const sums = view.columns.filter(
+    ({ header }) =>
+      !!header &&
+      isAmountHeader(header) &&
+      !notAmountHeader(header) &&
+      !roleHeaderWord(header, "balance") &&
+      !roleHeaderWord(header, "fee"),
+  );
+  const account = sums.filter((c) => isAccountSumHeader(c.header!) && !/local/i.test(c.header!));
+  const others = sums.filter((c) => c !== account[0]);
+  if (code!.length !== 1 || otherCode!.length !== 1 || account.length !== 1 || others.length !== 1)
+    return null;
+  return {
+    charge: account[0]!.column,
+    purchase: others[0]!.column,
+    chargeCode: code![0]!.column,
+    purchaseCode: otherCode![0]!.column,
+  };
+}
 
 /**
  * The view with the currency column of the chosen amount's side (#2408): `column` — that side's currency column, absent
@@ -192,11 +236,13 @@ export function parseHistory(
   const pairs = analyzeTable(rows, headerRow, firstRow, {
     ...(upper ? { preamble: upper } : {}),
   });
-  const purchaseColumn = columnOfRole(pairs, "original-amount");
-  const chargeColumn = purchaseColumn === undefined ? undefined : columnOfRole(pairs, "amount");
+  const originalColumn = columnOfRole(pairs, "original-amount");
+  const named = originalColumn === undefined ? namedPair(pairs) : null;
+  const purchaseColumn = originalColumn ?? named?.purchase;
+  const chargeColumn = originalColumn === undefined ? named?.charge : columnOfRole(pairs, "amount");
   // Whose currency a column holds, its name decides in that reading (`purchaseCurrency`).
-  const purchaseCode = columnOfRole(pairs, "original-currency");
-  const chargeCode = columnOfRole(pairs, "currency");
+  const purchaseCode = named?.purchaseCode ?? columnOfRole(pairs, "original-currency");
+  const chargeCode = named?.chargeCode ?? columnOfRole(pairs, "currency");
   const historyCode = columnOfRole(analysis, "currency");
   const headerOf = (column: number | undefined) =>
     pairs.columns.find((c) => c.column === column)?.header ?? "";
@@ -220,11 +266,15 @@ export function parseHistory(
   // the charge would leave those rows unread (IMP-06@main-flows FR 1: they are read by the operation's amount).
   const readCode = userRole(given, "currency") ?? historyCode;
   const rowsOf = (column: number | undefined) => amounts.find((v) => v.column === column)?.rows ?? 0;
+  // FR 28: beside a currency column named «Original», «Transaction» or «Валюта операції», the charge is the choice.
+  const namesOriginal =
+    named !== null && roleHeaderWord(headerOf(purchaseCode), "original-currency") !== null;
   const purchaseStays =
     readCode !== undefined &&
     readCode === purchaseCode &&
     (userRole(given, "currency") !== null ||
-      (rowsOf(chargeColumn) < rowsOf(purchaseColumn) &&
+      (!namesOriginal &&
+        rowsOf(chargeColumn) < rowsOf(purchaseColumn) &&
         // «Amount» beside «Original amount», each with its currency: the gaps do not change the pair (AC 55).
         !(chargeCode !== undefined && purchaseBeside(headerOf(chargeColumn), headerOf(purchaseColumn)))));
   if (chargeColumn !== undefined && amounts[0]?.column === purchaseColumn && !purchaseStays)

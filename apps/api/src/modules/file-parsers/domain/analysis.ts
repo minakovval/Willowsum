@@ -927,6 +927,13 @@ const namesPurchase = (header: string): boolean =>
 export const purchaseBeside = (charge: string | null, other: string): boolean =>
   namesAccountAmount(withoutCurrency(charge ?? "")) && namesPurchase(other);
 
+/** A header that names the account's sum, a currency in it aside («Amount (USD)»). */
+export const isAccountSumHeader = (header: string): boolean => namesAccountAmount(withoutCurrency(header));
+
+/** A currency column's header that names the account's side: a bare «Currency», or «Billing currency». */
+export const isAccountCurrencyHeader = (header: string): boolean =>
+  isOnlyPhrase(header, [...HEADER_WORDS.currency, ...PAYMENT_CURRENCY_WORDS]);
+
 /**
  * IMP-05@PoC FR 4, BUD-21@PoC FR 28 (#2491, #2494): the charge beside a purchase is a column of numbers also where any
  * number of its cells are empty or hold words («pending») — those rows are unread; the purchase does not stand in.
