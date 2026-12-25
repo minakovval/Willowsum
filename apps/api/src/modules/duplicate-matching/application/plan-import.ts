@@ -77,16 +77,19 @@ export async function planImport(
   request: PlanRequest,
 ): Promise<readonly RowOutcome[]> {
   // IMP-05@main-flows FR 12 (#2485): of a file applied before, a filled row the person consented to is planned as a row of
-  // another file; the others stay «уже імпортовано».
-  const consented = request.sameFileAppliedIn === null ? [] : request.rows.filter((r) => r.consented);
-  if (consented.length > 0) {
+  // another file; the others stay «уже імпортовано». The ordinary rows are planned with it (#2545): each is the operation
+  // of its own recorded transaction, which is therefore not the consented row's.
+  const consented = new Set(
+    request.sameFileAppliedIn === null ? [] : request.rows.filter((r) => r.consented).map((r) => r.row),
+  );
+  if (consented.size > 0) {
     const own = await planImport(deps, householdId, {
       ...request,
-      rows: consented,
+      rows: request.rows.filter((r) => r.consented || !r.filled),
       failed: [],
       sameFileAppliedIn: null,
     });
-    const byRow = new Map(own.map((o) => [o.row, o]));
+    const byRow = new Map(own.filter((o) => consented.has(o.row)).map((o) => [o.row, o]));
     return planBatch({ ...request, existing: [] }).map((o) => byRow.get(o.row) ?? o);
   }
   const restored = new Set(request.rows.map((r) => r.row));

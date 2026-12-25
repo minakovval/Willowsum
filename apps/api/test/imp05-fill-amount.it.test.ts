@@ -302,7 +302,7 @@ const preview = (space: Space, b: { batchId: string; fileId: string }, body: obj
 async function written(space: Space) {
   const { rows } = await db.owner.query<{ row: number; amount: string; currency: string }>(
     `SELECT import_row AS row, amount::float8::text AS amount, currency
-       FROM transactions.transactions WHERE household_id = $1 ORDER BY import_row`,
+       FROM transactions.transactions WHERE household_id = $1 ORDER BY import_row, currency, amount`,
     [space.householdId],
   );
   return rows.filter((r) => r.row <= 7);
@@ -616,6 +616,15 @@ describe("IMP-05@main-flows (#2485): the same rows filled from another column or
       .map((r) => [r.row, r.kind]);
   }
 
+  /** Which of the rows 3 and 4 in the preview «імпортувати все одно» would really write. */
+  async function importable(space: Space, b: { batchId: string; fileId: string }) {
+    const res = await call(space, "GET", fileUrl(b, "duplicates"));
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json().items as { row: number; importable: boolean }[])
+      .filter((r) => r.row === 3 || r.row === 4)
+      .map((r) => [r.row, r.importable]);
+  }
+
   /** The first import: rows 3 and 4 filled from «SUM in EUR» in EUR. */
   async function first(space: Space) {
     const b = await chosen(space, STATEMENT, "EUR");
@@ -642,6 +651,55 @@ describe("IMP-05@main-flows (#2485): the same rows filled from another column or
       expect(await written(space)).toEqual(rows);
     },
   );
+
+  it.each([
+    ["a changed copy, another currency", COPY, "USD", true],
+    ["a changed copy, the same currency", COPY, "EUR", false],
+    ["the very same file, another currency", STATEMENT, "USD", true],
+    ["the very same file, the same currency", STATEMENT, "EUR", false],
+  ])(
+    "IMP-05@main-flows FR 12, AC13 (#2545): %s — the preview says whether «імпортувати все одно» would write the held row",
+    async (_name, bytes, currency, would) => {
+      const space = await newSpace();
+      await first(space);
+      const again = await chosen(space, bytes, currency);
+      expect(await importable(space, again)).toEqual([
+        [3, would],
+        [4, would],
+      ]);
+      // A consented row is held no more; «include» takes the consent back.
+      const row = { kind: "row", fileId: again.fileId, row: 3 };
+      expect((await decide(space, again.batchId, [{ ...row, action: "import-anyway" }])).statusCode).toBe(
+        200,
+      );
+      expect(await importable(space, again)).toEqual(
+        would
+          ? [[4, true]]
+          : [
+              [3, false],
+              [4, false],
+            ],
+      );
+      expect((await decide(space, again.batchId, [{ ...row, action: "include" }])).statusCode).toBe(200);
+      expect(await importable(space, again)).toEqual([
+        [3, would],
+        [4, would],
+      ]);
+    },
+  );
+
+  it("IMP-05@main-flows FR 12, AC13 (#2545): of two equal rows of the same file with one transaction recorded neither is offered — one alone would write nothing", async () => {
+    const space = await newSpace();
+    const b = await chosen(space, TWICE, "USD");
+    const out = { kind: "row", fileId: b.fileId, row: 4, action: "exclude" };
+    expect((await decide(space, b.batchId, [out])).statusCode).toBe(200);
+    await apply(space, b);
+    const again = await chosen(space, TWICE, "USD");
+    expect(await importable(space, again)).toEqual([
+      [3, false],
+      [4, false],
+    ]);
+  });
 
   it("IMP-05@main-flows FR 12, AC13: «імпортувати все одно» writes that one row; the same choice again stays silent", async () => {
     const space = await newSpace();
@@ -835,6 +893,77 @@ describe("IMP-05@main-flows (#2485): the same rows filled from another column or
       expect(await live(space), String(lost)).toEqual(["3 USD", "4 USD"]);
     }
   });
+
+  it("IMP-05@main-flows FR 12, AC13 (#2545): «Перевернути знак» of the group stays with a row imported anyway", async () => {
+    const space = await newSpace();
+    // A column of one sign only: the direction of its figures is the person's to confirm.
+    const oneWay = Buffer.from(STATEMENT.toString("utf8").replace(";7.00;", ";-7.00;"));
+    const run = async (bytes: Buffer, currency: string, anyway: readonly number[]) => {
+      const b = await chosen(space, bytes, currency);
+      const sent = await decide(space, b.batchId, [
+        { kind: "group", fileId: b.fileId, group: "review", action: "flip-sign" },
+        ...anyway.map((row) => ({ kind: "row", fileId: b.fileId, row, action: "import-anyway" })),
+      ]);
+      expect(sent.statusCode, sent.body).toBe(200);
+      await apply(space, b);
+      return written(space);
+    };
+    const first = await run(oneWay, "EUR", []);
+    const flipped = first.filter((r) => r.row === 3 || r.row === 4);
+    expect(flipped.map((r) => r.amount)).toEqual(["5", "7"]);
+    const after = await run(Buffer.concat([oneWay, Buffer.from("\r\n")]), "USD", [3]);
+    expect(after).toHaveLength(first.length + 1);
+    expect(after).toContainEqual({ row: 3, amount: "5", currency: "USD" });
+  });
+
+  /** Rows 3 and 4: one operation, once with its amount (an ordinary row) and once without (a filled one). */
+  const beside = (ordinaryFirst: boolean) => {
+    const [header, coffee, book, , , , lunch] = STATEMENT.toString("utf8")
+      .split("\r\n")
+      .map((line) => line.split(";").toSpliced(6, 1));
+    const ordinary = book!.toSpliced(1, 2, "-5.00", "-5.00");
+    const pair = ordinaryFirst ? [ordinary, book!] : [book!, ordinary];
+    return Buffer.from([header!, coffee!, ...pair, lunch!].map((c) => c.join(";")).join("\r\n") + "\r\n");
+  };
+
+  it.each([
+    ["the very same file", true],
+    ["the very same file", false],
+    ["a changed copy", true],
+    ["a changed copy", false],
+  ])(
+    "IMP-05@main-flows FR 12, AC13 (#2545): %s, the ordinary row first: %s — the consented row equal to it is written, and only once",
+    async (name, ordinaryFirst) => {
+      const space = await newSpace();
+      const file = beside(ordinaryFirst);
+      const [filledRow, ordinaryRow] = ordinaryFirst ? [4, 3] : [3, 4];
+      const run = async (bytes: Buffer, currency: string, consent: boolean) => {
+        const b = await parsed(space, bytes, space.uah);
+        const sent = await decide(space, b.batchId, [
+          fill(b, FILL_COLUMN, currency),
+          ...(currency === "EUR" ? [{ ...addEur(space, b), addCurrencies: [currency] }] : []),
+          ...(consent ? [{ kind: "row", fileId: b.fileId, row: filledRow, action: "import-anyway" }] : []),
+        ]);
+        expect(sent.statusCode, sent.body).toBe(200);
+        await apply(space, b);
+      };
+      await run(file, "EUR", false);
+      const first = await written(space);
+      const copy = (n: number) =>
+        name === "a changed copy" ? Buffer.concat([file, Buffer.from("\r\n".repeat(n))]) : file;
+      await run(copy(1), "UAH", true);
+      const all = [...first, { row: filledRow, amount: "-5", currency: "UAH" }];
+      const expectAll = async () => {
+        const now = await written(space);
+        expect(now).toHaveLength(all.length);
+        expect(now).toEqual(expect.arrayContaining(all));
+      };
+      await expectAll();
+      expect(first).toContainEqual({ row: ordinaryRow, amount: "-5", currency: "UAH" });
+      await run(copy(2), "UAH", true);
+      await expectAll();
+    },
+  );
 
   it("IMP-05@main-flows FR 12, AC13: «імпортувати все одно» is no decision for a row nothing can fill", async () => {
     const space = await newSpace();

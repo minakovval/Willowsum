@@ -395,7 +395,10 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const otherAmount = new Map<number, string>();
   // Reversed by a «Невдала» row above: no longer an operation a row may be the duplicate of.
   const reversed = new Set(used);
-  for (const r of ordered) {
+  // IMP-05@main-flows FR 12 (#2545): an ordinary row takes its transaction before a consented one of the same key, so the
+  // row the person asked to import anyway is never the «дубль» of the other row's transaction.
+  const claiming = [...ordered.filter((r) => !r.consented), ...ordered.filter((r) => r.consented)];
+  for (const r of claiming) {
     if (!r.operationKey) continue;
     const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !reversed.has(t.transactionId));
     // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate. The count k of n (FR 2) is the key's
@@ -455,7 +458,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     ...balancePasses.map((p) => [keyOf, p] as const),
     ...balancePasses.map((p) => [legacyKey, p] as const),
   ])
-    for (const r of ordered) {
+    for (const r of claiming) {
       if (duplicateOf.has(r.row)) continue;
       const rowKey = keyFor(r);
       if (rowKey === null) continue;

@@ -54584,6 +54584,9 @@
                           },
                           "merge": {
                             "type": "boolean"
+                          },
+                          "importable": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -54592,7 +54595,8 @@
                           "kind",
                           "transactionIds",
                           "batchId",
-                          "merge"
+                          "merge",
+                          "importable"
                         ],
                         "additionalProperties": false
                       }

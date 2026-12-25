@@ -1,7 +1,13 @@
 import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { Decimal, type Money } from "@willowsum/domain-kernel";
 import { wideSourceRow } from "../../file-parsers/index.ts";
-import type { RowOutcome, SheetComparison, SheetRowGroup } from "../../duplicate-matching/index.ts";
+import {
+  duplicateKey,
+  type PlanRequest,
+  type RowOutcome,
+  type SheetComparison,
+  type SheetRowGroup,
+} from "../../duplicate-matching/index.ts";
 import type {
   AmountReading,
   Decision,
@@ -579,7 +585,7 @@ export async function duplicatePreviewOf(
 ): Promise<{
   readonly accountId: string | null;
   readonly afterEarlierFile: boolean;
-  readonly rows: readonly DuplicatePreview[];
+  readonly rows: readonly (DuplicatePreview & { readonly importable: boolean })[];
 }> {
   // The batch's part in its own transaction; the plan reads the other modules after it (no connection held meanwhile).
   const read = await run(async (tx) => {
@@ -607,24 +613,62 @@ export async function duplicatePreviewOf(
     };
   });
   if (read === null) return { accountId: null, afterEarlierFile: false, rows: [] };
-  const outcomes = await ports.plan(
-    { candidates: ports.candidates },
-    {
-      batchId,
-      accountId: read.accountId,
-      rows: read.rows,
-      sameFileAppliedIn: read.sameFileAppliedIn,
-      filledBefore: read.filledBefore,
-      creditCard: await ports.creditCard(read.accountId),
-    },
-  );
+  const creditCard = await ports.creditCard(read.accountId);
+  const plan = (rows: typeof read.rows) =>
+    ports.plan(
+      { candidates: ports.candidates },
+      {
+        batchId,
+        accountId: read.accountId,
+        rows,
+        sameFileAppliedIn: read.sameFileAppliedIn,
+        filledBefore: read.filledBefore,
+        creditCard,
+      },
+    );
+  const outcomes = await plan(read.rows);
+  const importable = await writtenIfConsented(read, outcomes, plan);
   return {
     accountId: read.accountId,
     afterEarlierFile: read.afterEarlierFile,
     rows: outcomes
       .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
-      .sort((a, b) => a.row - b.row),
+      .sort((a, b) => a.row - b.row)
+      .map((o) => ({ ...o, importable: importable.has(o.row) })),
   };
+}
+
+/** The row the apply leaves unwritten: «уже імпортовано», or a «дубль» that is not the merge with a manual one. */
+const isHeld = (o: RowOutcome) => o.kind === "already-imported" || (o.kind === "duplicate" && !o.merge);
+
+/**
+ * IMP-05@main-flows FR 12 (#2545): the held rows «імпортувати все одно» would really write — asked of the plan itself,
+ * with the held filled rows consented to. An exact repeat stays held. Of a file applied before, the other filled rows
+ * take no part in the plan, so equal ones of which one stays held are not offered: one alone might write nothing.
+ */
+async function writtenIfConsented<R extends PlanRequest["rows"][number]>(
+  read: {
+    readonly accountId: string;
+    readonly rows: readonly R[];
+    readonly sameFileAppliedIn: string | null;
+  },
+  outcomes: readonly RowOutcome[],
+  plan: (rows: readonly R[]) => Promise<readonly RowOutcome[]>,
+): Promise<ReadonlySet<number>> {
+  const held = new Set(outcomes.filter(isHeld).map((o) => o.row));
+  const asked = read.rows.filter((r) => r.filled && held.has(r.row));
+  if (asked.length === 0) return new Set();
+  const numbers = new Set(asked.map((r) => r.row));
+  const second = await plan(
+    read.rows.map((r) => (numbers.has(r.row) ? ({ ...r, filled: undefined, consented: true } as R) : r)),
+  );
+  const still = new Set(second.filter(isHeld).map((o) => o.row));
+  const same = (r: (typeof asked)[number]) =>
+    JSON.stringify([duplicateKey(read.accountId, r), r.balance?.amount.toString() ?? null]);
+  const doubtful = new Set(
+    read.sameFileAppliedIn === null ? [] : asked.filter((r) => still.has(r.row)).map(same),
+  );
+  return new Set(asked.filter((r) => !still.has(r.row) && !doubtful.has(same(r))).map((r) => r.row));
 }
 
 // ——— IMP-04@main-flows FR 3: the comparison of a re-imported table before «Застосувати» ———

@@ -728,6 +728,24 @@ describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded under ano
     expect(out[0]!.kind).not.toBe("duplicate");
   });
 
+  it.each(["before", "after"])(
+    "IMP-05@main-flows FR 12, AC13: a consented row %s the equal ordinary row — the recorded one stays the ordinary row's",
+    (order) => {
+      const e = recordedIn(EUR("-5.00"));
+      const consented = () => row({ amount: EUR("-5.00"), ...day, consented: true });
+      const ordinary = () => row({ amount: EUR("-5.00"), ...day });
+      const rows = order === "before" ? [consented(), ordinary()] : [ordinary(), consented()];
+      const out = plan(rows, [e]);
+      const of = (i: number) => out.find((o) => o.row === rows[i]!.row)!;
+      const [yes, plain] = order === "before" ? [0, 1] : [1, 0];
+      expect(of(plain!)).toMatchObject({ kind: "duplicate", of: e.transactionId });
+      expect(of(yes!).kind).not.toBe("duplicate");
+      // With both recorded, the consented row is the duplicate of the other one: nothing twice.
+      const two = plan(rows, [e, recordedIn(EUR("-5.00"))]);
+      expect(kinds(two)).toEqual(["duplicate", "duplicate"]);
+    },
+  );
+
   it("IMP-05@main-flows FR 12: ordinary rows, no earlier choice, another batch or currency — planned as before", () => {
     const e = recordedIn(EUR("-5.00"));
     const notHeld = (out: readonly RowOutcome[]) => expect(kinds(out)).not.toContain("duplicate");
