@@ -285,8 +285,8 @@ describe("ENG-07@engine AC7, FR 6: the origin of an imported operation", () => {
       row: 3,
       cells: ["16.03.2026", "-60.00", "Переказ на …4821", "…", "…", "…", "4444"],
     });
-    expect(res.body).not.toContain(OTHER_IBAN);
-    for (const part of SPLIT.slice(0, 3)) expect(res.body).not.toContain(part);
+    expect(leakText(res.body)).not.toContain(OTHER_IBAN);
+    for (const part of SPLIT.slice(0, 3)) expect(leakText(res.body)).not.toContain(part);
     // Sealed at rest: the database holds no cell in the clear.
     const { rows } = await db.owner.query<{ sealed: Buffer }>(
       `SELECT rows_sealed AS sealed FROM import_sessions.file_parses WHERE batch_id = $1`,
@@ -434,7 +434,7 @@ describe("ENG-07@engine FR 6: security review of the origin", () => {
     );
     const res = await call(space, "GET", originUrl(batch.ids[0]!));
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.body).not.toContain(other);
+    expect(leakText(res.body)).not.toContain(other);
     expect(res.json().cells).toEqual([
       "15.03.2026",
       "-12.50",
