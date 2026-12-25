@@ -6,8 +6,9 @@
 // "Too few" also asks that no figure follows the quote: rows of a narrower table are short too.
 // Otherwise the field is kept whole. A record that does not read as one shortly after a stray quote, or one with a
 // closing quote nothing opens, may be the end of a cut field, and the records before it its inside; so may the records
-// after a stray quote that left its own record short or opened its last cell. Whatever stays uncertain either way has a mark. Quotes and lines
-// are looked at only forwards, each a fixed number of times, so the time grows with the size of the text.
+// after a stray quote that left its own record short or opened its last cell. Whatever stays uncertain either way has a
+// mark. Quotes and lines are looked at only forwards, each a fixed number of times, so the time grows with the size of
+// the text.
 import { stripInvisible } from "../text/clean.ts";
 import { cellShape } from "./shape.ts";
 import { TABLE_LIMITS } from "../../table.ts";
@@ -259,15 +260,14 @@ function markFrom(records: SplitRecord[], from: number): void {
 function cutFieldStart(
   records: readonly SplitRecord[],
   width: number,
-  table: number,
+  /** Where the search may begin: lines above the header are no pieces. */
+  from: number,
   inLast: boolean,
   /** Whether the record at this place is a piece; asked again for the records before every such quote. */
   pieceAt: (index: number) => boolean,
 ): number {
   const last = records.length - 1;
   const piece = pieceAt(last);
-  // Lines above the header are no pieces; where the table has none, the lines before its first operation may be.
-  const from = readsAsOperation(records[table]!.cells, width) ? 0 : table + 1;
   const furthest = Math.max(last - MAX_FIELD_RECORDS, from);
   if (inLast && (piece || readsAsOperation(records[last]!.cells, width))) return furthest;
   for (let i = furthest; i < last; i++) {
@@ -441,6 +441,9 @@ export function splitByDelimiter(
   let short = -1;
   /** The first record with the usual number of cells, or how far it was looked for. */
   let table = 0;
+  /** The record `piecesFrom` was found for: a wide first row is read once, not for every quote. */
+  let headed = -1;
+  let piecesFrom = 0;
   const pieces: boolean[] = [];
   const pieceAt = (index: number): boolean =>
     (pieces[index] ??= isPiece(records[index]!, (width ??= usualWidth(text, lines, delimiter))));
@@ -573,11 +576,16 @@ export function splitByDelimiter(
       const piece = pieceAt(here);
       if (cut >= 0) {
         while (table < here && records[table]!.cells.length !== width) table++;
-        const from = cutFieldStart(records, width, table, cut === row.length - 1, pieceAt);
+        if (headed !== table) {
+          headed = table;
+          // Where the table has no header, the lines before its first operation may be pieces.
+          piecesFrom = readsAsOperation(records[table]!.cells, width) ? 0 : table + 1;
+        }
+        const from = cutFieldStart(records, width, piecesFrom, cut === row.length - 1, pieceAt);
         if (from >= 0) markFrom(records, from);
       }
       if (piece && strayed) {
-        markFrom(records, lastStray);
+        markFrom(records, short >= 0 ? short : lastStray);
         // Together with the short record it makes a full one: the end of the field.
         if (short >= 0 && records[short]!.cells.length + row.length > width) short = -1;
       }
@@ -589,7 +597,11 @@ export function splitByDelimiter(
       // The field is in the last column: its record is full, so nothing shows where the field ends.
       if (lastOpen >= 0 && here - lastOpen <= MAX_FIELD_RECORDS) markFrom(records, here);
       // Up to `doubtfulTo` the end is known.
-      if (stray && row.length < width && line > doubtfulTo) short = here;
+      if (stray && row.length < width && line > doubtfulTo) {
+        // The end of the field before was not found: the records up to here may be its lines.
+        if (short >= 0) markFrom(records, short);
+        short = here;
+      }
       if (stray && row.length >= width && row.at(-1)!.trimStart().startsWith('"') && line > doubtfulTo) {
         lastOpen = here;
       }
