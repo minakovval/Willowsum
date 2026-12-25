@@ -63,11 +63,29 @@ describe("IMP-08@main-flows AC47: a chosen currency never relabels a row of anot
     ["Amount ($),Transaction currency", "USD", "COP"],
     ["Amount ($),Валюта операції", "USD", "COP"],
     ["Amount (£),Transaction currency", "GBP", "EGP"],
+    ["Amount (Rs),Transaction currency", "INR", "SCR"],
   ])("IMP-08@main-flows AC47: «%s», the %s row under the choice of %s", async (header, other, own) => {
     expect(await written(header, [`-48.00,${other}`, `-7000.00,${own}`], own)).toEqual([
       "currency",
       `-7000.00 ${own}`,
     ]);
+  });
+
+  it.each([
+    ["Amount ($),Transaction currency", "USD", "COP"],
+    ["Amount ($),Валюта операції", "USD", "JMD"],
+    ["Amount (£),Transaction currency", "GBP", "EGP"],
+    ["Amount (Rs),Transaction currency", "INR", "SCR"],
+  ])("IMP-08@main-flows AC47: «%s» with an empty cell, the %s row is not %s", async (header, other, own) => {
+    const rows = [`-48.00,${other}`, `-7000.00,${own}`, "-8.00,"];
+    expect((await written(header, rows, own))[0]).toBe("currency");
+    expect((await written(header, rows, other))[0]).toBe(`-48.00 ${other}`);
+  });
+
+  it("IMP-08@main-flows AC47: a purchase amount beside the account's «$» leaves the choice of COP", async () => {
+    const header = "Amount ($),Original amount,Original currency";
+    const rows = ["-7000.00,-2.00,USD", "-9000.00,-3.00,EUR", "-8000.00,,"];
+    expect((await written(header, rows, "COP")).slice(0, 2)).toEqual(["-7000.00 COP", "-9000.00 COP"]);
   });
 
   it.each([

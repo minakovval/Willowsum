@@ -210,7 +210,11 @@ function amountColumnOf(analysis: StatementAnalysis): {
   const currency = columnOf(analysis, "currency")?.header;
   const codes = namedCodes(true);
   if (codes) {
-    if (currency && namesOperationCurrency(currency)) return { codes, beside: namedCodes(false) ?? [] };
+    // An operation's currency column with an empty cell is read as the purchase's; with no purchase amount beside it, the
+    // codes it prints are still about the one amount there is.
+    const operation = !columnOf(analysis, "original-amount") && columnOf(analysis, "original-currency");
+    if (operation || (currency && namesOperationCurrency(currency)))
+      return { codes, beside: namedCodes(false) ?? [] };
     return { codes, shared: codes.length > 1 && !!currency };
   }
   if (!currency || !namesOperationCurrency(currency)) return {};

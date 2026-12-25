@@ -175,7 +175,10 @@ export function sumCurrencies(header: string, alsoPrinted = true): readonly stri
     const codes = seen?.status === "code" ? [seen.code] : seen?.status === "ambiguous" ? seen.candidates : [];
     return codes.length > 0 ? [[...codes, ...((alsoPrinted && ALSO_PRINTED[m]) || [])]] : [];
   });
-  for (const [name, codes] of HEADER_NAMES) if (name.test(plain)) marks.push(codes);
+  // The Seychelles rupee merely prints «Rs» too: an INR row is never put into it.
+  for (const [name, codes] of HEADER_NAMES)
+    if (name.test(plain))
+      marks.push(codes === RUPEES && !alsoPrinted ? codes.filter((c) => c !== "SCR") : codes);
   return marks[0]?.filter((c) => marks.every((codes) => codes.includes(c))) ?? null;
 }
 
