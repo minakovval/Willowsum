@@ -17,7 +17,7 @@ locals {
   bucket_secrets_backup_second_region = "${local.name}-secrets-backup-second-region"
   bucket_erasure_log_second_region    = "${local.name}-erasure-log-second-region"
 
-  # The API image repository of infra/start (registry.tf, display_name): a name, not a reference to the CI state.
+  # The API image repository (registry.tf): its display name, also the condition of the policies that name it.
   registry_repository = "${local.name}/api"
 }
 

@@ -121,6 +121,22 @@ describe("ENG-02@engine FR 5: the header", () => {
     expect(verdict(ledger, 0)).toEqual(["unrecognised", "too-few-undated-records"]);
   });
 
+  it.each(["-4 грн", "4 zł", "5.-", "Rs 5"])(
+    "ENG-02@engine FR 5: a row with the amount «%s» is not a header line",
+    (amount) => {
+      const table = [HEADER, `;Bakery;${amount}`, ...operations(3)];
+      const { found, ledger } = read(file(...table, `;Bakery;${amount}`, ...operations(3)));
+      expect(found.flatMap((t) => t.headerRecords)).not.toContain(1);
+      expect(found.flatMap((t) => t.headerRecords)).not.toContain(5);
+      expect(ledger.records[5]!.class).toBe("unrecognised");
+    },
+  );
+
+  it("ENG-02@engine FR 5: a header may have a number in its words", () => {
+    const { found } = read(file("Date;Payee 1;Amount 2", ...operations(3)));
+    expect(found[0]!.headerRecords).toEqual([0]);
+  });
+
   it("ENG-02@engine FR 5: a lone dated intro line of another width is intro", () => {
     const { found, ledger } = read(file("Period;2026-03-01", HEADER, ...operations(3)));
     expect(ranges(found)).toEqual([[[1], 2, 4, 3]]);
@@ -190,6 +206,35 @@ describe("ENG-02@engine FR 4: data above the first header is not intro", () => {
   });
 });
 
+describe("ENG-02@engine FR 4: the first rows of a table are not lost as intro", () => {
+  /** A reader that knows a currency word: the shape of «-4 грн» is text. */
+  const WORDED: Partial<TableRoles> = {
+    readFigure: (cell, column) => readFigure(cell.replace(/ грн$/, ""), column),
+  };
+
+  it.each([1, 7])("ENG-02@engine edge case 15: %i undated rows under the header are seen", (count) => {
+    const undated = Array.from({ length: count }, (_, i) => `;Bakery;-12${i}.50 грн`);
+    const { found, ledger } = read(file("Bank", HEADER, ...undated, ...operations(3)), WORDED);
+    expect(ranges(found)).toEqual([[[1], 2, count + 4, 3]]);
+    expect(ledger.counts).toMatchObject({ intro: 1, header: 1, unrecognised: count, operation: 3 });
+  });
+
+  it.each([true, false])(
+    "ENG-02@engine FR 4: a first row off the text columns is seen, header %s",
+    (headed) => {
+      const line = (...[date, payee, amount]: [string, string, string]) =>
+        date.padEnd(12) + payee.padEnd(14) + amount.padStart(10);
+      const rows = Array.from({ length: 30 }, (_, i) =>
+        line(day(i), `Shop ${"abcdefg"[i % 7]}`, `-${i + 10}.50`),
+      );
+      const long = "2026-03-01  A very long description of a shop   -999.99";
+      const { ledger } = read(file(...(headed ? [line("Date", "Payee", "Amount")] : []), long, ...rows));
+      expect(ledger.records[headed ? 1 : 0]!.class).toBe("unrecognised");
+      expect(ledger.counts).toMatchObject({ operation: 30, intro: 0, header: headed ? 1 : 0 });
+    },
+  );
+});
+
 describe("ENG-02@engine FR 5: a line of words inside a table", () => {
   const rows = operations(3);
 
@@ -250,6 +295,46 @@ describe("ENG-02@engine FR 7: several tables and sheets", () => {
     ]);
   });
 
+  it.each([
+    ["nothing", [], []],
+    ["a line of two cells", ["", "Card;*1234"], []],
+    ["a padded line of two cells", ["", "Card;*1234;;"], []],
+    ["a line under the header", [""], ["Card 1234"]],
+  ])("ENG-02@engine AC4: the same columns in another order start a table after %s", (_, above, under) => {
+    const { found, ledger } = read(
+      file(
+        ...["Date;Payee;Amount;Balance", "2026-03-01;Shop;-10;90", "2026-03-02;Bar;-11;79"],
+        ...above,
+        "Date;Payee;Balance;Amount",
+        ...under,
+        ...["2026-03-03;Cafe;500;-5", "2026-03-04;Fuel;455;-45"],
+      ),
+      { balanceColumn: 3 },
+      { balanceColumn: 2, amountColumns: [3] },
+    );
+    const header = 3 + above.length;
+    expect(found.map((t) => t.headerRecords)).toEqual([[0], [header]]);
+    expect(ledger.records[header]).toMatchObject({ class: "header", marks: ["possible-header"] });
+  });
+
+  it("ENG-02@engine AC4: digits in a header that repeats words of the first do not hide its table", () => {
+    const { found, ledger } = read(
+      file(
+        ...["Date;Payee;Amount;Balance", "2026-03-01;Shop;-10;90", ""],
+        ...["Date;Payee;Balance;Amount 2026", "2026-03-03;Cafe;500;-5"],
+      ),
+      { balanceColumn: 3 },
+      { balanceColumn: 2, amountColumns: [3] },
+    );
+    expect(found.map((t) => t.headerRecords)).toEqual([[0], [3]]);
+    expect(ledger.records[3]).toMatchObject({ class: "header", marks: ["possible-header"] });
+  });
+
+  it("ENG-02@engine FR 5: a line of one cell keeps the lines of the intro out of the header", () => {
+    const { ledger } = read(file("Owner;John;", "Card 1234;;", HEADER, ...operations(3)));
+    expect(ledger.counts).toMatchObject({ intro: 2, header: 1, operation: 3 });
+  });
+
   it("ENG-02@engine FR 7: a headed table without amounts under the operations is found by itself", () => {
     const { found } = read(file(...ACCOUNT, "", "Booked;Note", "2026-03-05;closed"));
     expect(ranges(found)).toEqual([
@@ -299,6 +384,23 @@ describe("ENG-02@engine FR 7: several tables and sheets", () => {
   it("ENG-02@engine FR 7: the same header on two sheets does not join them into one table", () => {
     const sheet = ACCOUNT.map((line) => line.split(";"));
     expect(findSheetTables([sheet, sheet]).tables.map((t) => t.firstRecord)).toEqual([1, 4]);
+  });
+
+  it.each([
+    ["dates without a year", "01 Mar;Shop;-10.00", "02 Mar;Bar;-11.00"],
+    ["amounts with a currency word", "2026-03-01;Shop;-10.00 zł", "2026-03-02;Bar;-11.00 zł"],
+  ])("ENG-02@engine AC4: a first table with %s is not intro of the second", (_, ...rows) => {
+    for (const header of [[HEADER], []]) {
+      const { found } = read(file(...header, ...rows, "", ...CARD), {}, CARD_ROLES);
+      expect(found.map((t) => t.columns)).toEqual([3, 4]);
+      expect(found[0]).toMatchObject({ firstRecord: header.length, lastRecord: header.length + 1 });
+    }
+  });
+
+  it("ENG-02@engine FR 4: one operation without a header above another table waits for a person", () => {
+    const { ledger } = read(file("2026-03-01;Shop;-10", "", ...CARD), CARD_ROLES);
+    expect(verdict(ledger, 0)).toEqual(["unrecognised", "outside-table"]);
+    expect(ledger.counts.operation).toBe(2);
   });
 
   it("ENG-02@engine FR 7: tables that overlap are refused", () => {
@@ -358,6 +460,31 @@ describe("ENG-02@engine FR 8: a record with another number of cells", () => {
     expect(ledger.counts.operation).toBe(1);
   });
 
+  it.each([
+    ["Fee", "-1,200.00,", ["-4.50,0.50", "-3.50,0.50", "-2.50,0.10"], [2]],
+    ["Credit", "1,200.00,", [",40.50", ",30.50", "3.50,"], [2, 3]],
+  ])(
+    "ENG-02@engine edge case 9: a cut amount is no operation when the «%s» column holds figures",
+    (name, cutAmount, others, amountColumns) => {
+      const { ledger } = read(
+        file(
+          `Date,Description,Amount,${name}`,
+          `2026-03-02,Rent,${cutAmount}`,
+          ...others.map((rest, i) => `${day(i)},Shop,${rest}`),
+        ),
+        { amountColumns },
+      );
+      expect(verdict(ledger, 1)).toEqual(["unrecognised", "cell-count-differs"]);
+      expect(ledger.counts).toMatchObject({ operation: 3, unrecognised: 1 });
+    },
+  );
+
+  it("ENG-02@engine FR 8: an extra delimiter at the end of every record is not a cut amount", () => {
+    const rows = ["-1;200.00;", "-4.50;195.50;", "-3.50;192.00;"].map((rest, i) => `${day(i)};Shop;${rest}`);
+    const { ledger } = read(file("Date;Payee;Amount;Balance", ...rows), { balanceColumn: 3 });
+    expect(ledger.counts).toMatchObject({ operation: 3, unrecognised: 0 });
+  });
+
   it("ENG-02@engine edge case 13: an unquoted thousands comma is named and gives no operation of -1.00", () => {
     const { ledger } = read(
       file("Date,Description,Amount,Note", "2026-03-02,Rent,-1,200.00", "2026-03-03,Coffee,-4.50,"),
@@ -366,7 +493,7 @@ describe("ENG-02@engine FR 8: a record with another number of cells", () => {
     expect(verdict(ledger, 1)).toEqual(["unrecognised", "maybe-thousands-comma"]);
   });
 
-  it.each(["1", "-12", "+999", "(5", "-$1"])(
+  it.each(["1", "-12", "+999", "(5", "-$1", "USD -1", "-EUR 999", "\u200e-1"])(
     "ENG-02@engine FR 8: «%s» before three digits in a column of text is suspect",
     (amount) => {
       const { ledger } = read(
@@ -437,6 +564,27 @@ describe("ENG-02@engine FR 4: nothing is lost outside a table", () => {
       ["unrecognised", "outside-table"],
       ["footer", "after-table"],
     ]);
+  });
+
+  it("ENG-02@engine FR 4: an undated row under the last one waits for a person when only the reader knows its amount", () => {
+    const rows = ["Payee;Date;Amount", "Shop;2026-03-01;-10.50 гривень", "Cafe;2026-03-02;-20.50 гривень"];
+    const byDate: Partial<TableRoles> = {
+      dateColumn: 1,
+      descriptionColumns: [0],
+      readFigure: (cell, column) => readFigure(cell.replace(/ гривень$/, ""), column),
+    };
+    const last = read(file(...rows, "Bakery;;-120.50 гривень", "Printed;by;bank"), byDate).ledger;
+    expect(verdict(last, 3)).toEqual(["unrecognised", "outside-table"]);
+    expect(verdict(last, 4)).toEqual(["footer", "after-table"]);
+    // Between two tables the readers of the one above count too.
+    const cells = [...rows, "Bakery;;-120.50 гривень", ...CARD].map((line) => line.split(";"));
+    const [table] = findTables(cells.slice(0, 3));
+    const [card] = findTables(cells.slice(4));
+    const ledger = buildLedger(cells, [
+      layoutOf(table!, roles(byDate)),
+      { ...layoutOf(card!, roles(CARD_ROLES)), headerRecords: new Set([4]), firstRecord: 5, lastRecord: 6 },
+    ]);
+    expect(verdict(ledger, 3)).toEqual(["unrecognised", "outside-table"]);
   });
 
   it("ENG-02@engine FR 4: a whole row left in one cell past the end waits for a person", () => {
@@ -614,4 +762,69 @@ describe("tables of random records", () => {
       });
     }
   }, 60_000);
+});
+
+describe("ENG-02@engine FR 4, FR 7, FR 8: guards against a lost or changed row", () => {
+  const cellsOf = (...lines: string[]) => lines.map((line) => line.split(";"));
+
+  it("ENG-02@engine FR 4: a marked line with a digit under the table waits for a person, an unmarked one is footer", () => {
+    const cells = [...cellsOf(...ACCOUNT), ["Shop 5 paid"]];
+    const layouts = findTables(cells).map((table) => layoutOf(table, roles()));
+    expect(verdict(buildLedger(cells, layouts, [[], [], [], ["off-grid"]]), 3)).toEqual([
+      "unrecognised",
+      "outside-table",
+    ]);
+    expect(verdict(buildLedger(cells, layouts), 3)).toEqual(["footer", "after-table"]);
+  });
+
+  it("ENG-02@engine FR 4: an undated row with a stray quote passes no date down", () => {
+    const cells = cellsOf(HEADER, "2026-03-01;a;-1", ";b;-2", ";c;-3", ";d;-4");
+    const layouts = findTables(cells).map((table) => layoutOf(table, roles()));
+    const ledger = buildLedger(cells, layouts, [[], [], ["stray-quote"], [], []]);
+    expect(verdict(ledger, 3)).toEqual(["unrecognised", "no-date-above"]);
+  });
+
+  it("ENG-02@engine FR 8: a tie in the next column keeps the cut amount suspect", () => {
+    const { ledger } = read(
+      file("A;B;C;D", "2026-03-02;Rent;-1;200", "2026-03-03;x;-4.50;card", "2026-03-04;y;-5.50;7.50"),
+    );
+    expect(verdict(ledger, 1)).toEqual(["unrecognised", "maybe-thousands-comma"]);
+  });
+
+  it("ENG-02@engine FR 7: a header of another width starts a table though the shapes under it are the same", () => {
+    const { found } = read(file(...ACCOUNT, "Booked;Merchant;Sum;Note", "2026-03-03;Cafe;-5;lunch"));
+    expect(ranges(found)).toEqual([
+      [[0], 1, 2, 3],
+      [[3], 4, 4, 4],
+    ]);
+  });
+
+  it("ENG-02@engine FR 5: words with an empty first cell after a blank line start no table", () => {
+    const { found } = read(file(...ACCOUNT, "", ";more;words", "2026-03-03;Cafe;-5"));
+    expect(ranges(found)).toEqual([[[0], 1, 5, 3]]);
+  });
+
+  it("ENG-02@engine FR 4: undated rows with a currency word above the first dated one are rows, not intro", () => {
+    const rows = [";Shop;-549 грн", "03 Mar;Cafe;-4 Kč", "2026-03-16;Bakery;-3 грн"];
+    expect(ranges(findTables(cellsOf(...rows)))).toEqual([[[], 0, 2, 3]]);
+    // The same above a headed table of another width, with one dated row only.
+    const wide = ["-549 грн;;;Shop", "-465 грн;133.00;;Cafe", "-46 грн;87.00;2026-03-16;Shop"];
+    expect(ranges(findTables(cellsOf(...wide, ...ACCOUNT)))).toEqual([
+      [[], 0, 2, 4],
+      [[3], 4, 5, 3],
+    ]);
+  });
+
+  it("ENG-02@engine FR 4: an undated row with a currency word ends the last table and is no footer", () => {
+    const { found, ledger } = read(file(...ACCOUNT, ";Shop;-4 грн", "Printed by the bank"));
+    expect(ranges(found)).toEqual([[[0], 1, 3, 3]]);
+    expect(ledger.records.slice(3).map((record) => record.class)).toEqual(["unrecognised", "footer"]);
+  });
+
+  it("ENG-02@engine FR 5: usual lines above a header stay intro", () => {
+    const intro = ["Statement of account", "Holder;John", "Card 1234", "Period;01.03.2026;31.03.2026"];
+    const { found, ledger } = read(file(...intro, "Opening balance;100.00 EUR", ...ACCOUNT));
+    expect(ranges(found)).toEqual([[[5], 6, 7, 3]]);
+    expect(ledger.records.slice(0, 5).map((record) => record.class)).toEqual(Array(5).fill("intro"));
+  });
 });

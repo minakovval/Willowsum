@@ -499,7 +499,8 @@ describe("BUD-14@poc FR 18 / AC19: 1 200 transactions, the background and «Ві
       [space.householdId, groceries],
     );
     expect(Number(left.rows[0].n)).toBe(0);
-  });
+    // 1 200 operations through the run, the undo and the queue: 18–30 s in CI (#2525, #2530, #2540), on the edge of the 30 s.
+  }, 60_000);
 
   it("BUD-14@poc FR 18 / AC19: on the 8th day after the run «Відмінити» is refused with «Час для відміни минув», on the 7th it still works; an undone run — «Запуск уже відмінено»", async () => {
     const space = await newSpace();
