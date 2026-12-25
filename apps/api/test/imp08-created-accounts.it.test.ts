@@ -1293,7 +1293,7 @@ describe("IMP-08@main-flows FR 8 (issue #2368): a made account is found by what 
     return { space, read: read.json() };
   }
 
-  it("IMP-08@main-flows FR 8: read again with the accounts in another order, each account's rows go to the account of its name", async () => {
+  it("IMP-08@main-flows AC63 (FR 8): read again with the accounts in another order, each account's rows go to the account of its name", async () => {
     const { space } = await firstMadeThenRead();
     expect((await accountsOfSpace(space.householdId)).map((a) => a.name)).toEqual(["Готівка", "Моно"]);
     expect(await placed(space.householdId)).toEqual(["Готівка: -120.5", "Готівка: -30", "Моно: -80"]);

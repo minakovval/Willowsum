@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ImportedRowInput } from "../../transactions/index.ts";
 import { createdAccountId } from "./account-ids.ts";
+import type { FileAccounts } from "../../file-parsers/index.ts";
 import { accountParts } from "./apply.ts";
 import { restoreSkippedRows, RestoreNotReady, type RestorePorts } from "./restore.ts";
 
@@ -122,7 +123,7 @@ describe("IMP-16@poc FR 7 (sec2352): the account and the currency of a restored 
       LATER,
       FILE,
       "a1",
-      review({ checks: checks(["a0", "a1"]) }).checks.accounts,
+      review({ checks: checks(["a0", "a1"]) }).checks.accounts as unknown as FileAccounts,
     );
     const w = restore({
       reviews: [review({ checks: checks(["a0", "a1"]) })],
