@@ -510,5 +510,6 @@ describe("ENG-01@engine FR 7: ceilings of one reading", () => {
     expect(refusal("1;".repeat(600))).toBe("too-many-columns");
     expect(refusal(`${";".repeat(499)}\n`.repeat(20_001))).toBe("too-many-cells");
     expect(linesOf("\n".repeat(300_000))).toBe("too-many-rows");
-  });
+    // Ten million cells: about a second alone, several on a loaded CI machine with coverage.
+  }, 30_000);
 });
