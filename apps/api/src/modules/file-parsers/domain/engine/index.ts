@@ -47,3 +47,25 @@ export { MAX_DISTINCT_RULES, OPERATION_FIELDS, operationFactsBuilder, ruleAt } f
 export type { OperationFacts, OperationFactsBuilder, OperationField } from "./facts/operations.ts";
 export { BECAUSE, FactsError, makeRule, RULE_FIELDS } from "./facts/rule.ts";
 export type { Basis, Because, Rejected, Rule, RuleField, RuleInput } from "./facts/rule.ts";
+export { DECIMAL_MARKS, parseNumber, valueOf } from "./numbers/parse.ts";
+export type { DecimalMark, ParsedNumber, TextAllowed } from "./numbers/parse.ts";
+export {
+  answerNumberQuestion,
+  decideNumberColumn,
+  numberQuestion,
+  numberReader,
+  readNumberCell,
+} from "./numbers/column.ts";
+export type {
+  AmbiguousCell,
+  ColumnInput,
+  MarkedReading,
+  NumberColumn,
+  NumberFormat,
+  NumberMark,
+  NumberQuestion,
+  NumberValue,
+  PrintedTotal,
+  Witness,
+} from "./numbers/column.ts";
+export { compareWithRounding, type Equality, type Rounding } from "./numbers/compare.ts";
