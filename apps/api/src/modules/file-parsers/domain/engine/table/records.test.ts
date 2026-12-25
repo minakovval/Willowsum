@@ -17,6 +17,12 @@ const DAY = (i: number) => `${String((i % 28) + 1).padStart(2, "0")}.03.2026`;
 const operations = (count: number) =>
   Array.from({ length: count }, (_, i) => `${DAY(i)};Shop ${i};-${i + 1},50`);
 const HEADER = "Date;Payee;Amount";
+/** Five undamaged rows in the order of the header. */
+const wholeRows = (header: string) =>
+  operations(5).map((row) => {
+    const [date, payee, amount] = row.split(";");
+    return header === HEADER ? row : [date, amount, payee].join(";");
+  });
 
 describe("ENG-02@engine FR 3: quoted fields", () => {
   it("ENG-02@engine AC 3: a quoted description with a line break and a comma is one operation", () => {
@@ -412,6 +418,26 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
     expect(records[7]!.cells).toEqual([DAY(6), "Hotel", "-5,00"]);
     expect(records.slice(6).filter((r) => r.marks.length === 0)).toEqual([]);
   });
+
+  it.each([
+    ["last", "Date;Amount;Payee", `${DAY(5)};-5,00;"Booking; Kyiv`, `${DAY(6)};-12,50;Hotel`],
+    ["in the middle", HEADER, `${DAY(5)};"Booking; Kyiv`, `${DAY(6)};Hotel;-5,00`],
+  ])(
+    "ENG-02@engine FR 3: a cut description with a delimiter in its first line, %s",
+    (_, header, open, row) => {
+      const { records } = read([header, ...wholeRows(header), open, row].join("\n"));
+      expect(records.map((r) => r.marks)).toEqual([
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        ["stray-quote"],
+        ["doubtful-quote"],
+      ]);
+    },
+  );
 
   it("ENG-02@engine FR 3: a wide first row is not read again for every closing quote", () => {
     const wide = `${DAY(1)};-1,00;${Array(510).fill("1 234 567 890 123 456 789 012 345 678 901 234 567 890x").join(";")}`;
