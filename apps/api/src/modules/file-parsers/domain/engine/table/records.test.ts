@@ -374,6 +374,11 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
       "Date;Amount;Payee",
       [`${DAY(5)};-5,00;Booking`, `${DAY(6)};-12,50;Hotel"`],
     ],
+    [
+      "description last, the closing one",
+      "Date;Amount;Payee",
+      [`${DAY(5)};-5,00;"Booking`, `${DAY(6)};-12,50;Hotel`, "ref 1", `${DAY(7)};-13,50;Hotel`],
+    ],
     ["its last line like a row, the opening one", HEADER, [`${DAY(5)};Booking`, `${DAY(6)};Hotel";-5,00`]],
     ["its last line like a row, the closing one", HEADER, [`${DAY(5)};"Booking`, `${DAY(6)};Hotel;-5,00`]],
     [
@@ -396,6 +401,17 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
     expect(records).toHaveLength(6 + field.length);
     const unmarked = records.slice(6).filter((r) => r.cells.length === 3 && r.marks.length === 0);
     expect(unmarked).toEqual([]);
+  });
+
+  it.each([
+    ["before a closing quote nothing opens", 'Pipe 12"', 5, 25],
+    ["after an opening quote nothing closes", '"Pipe', 25, 45],
+  ])("ENG-02@engine FR 3: 20 records are marked %s in the last column", (_, payee, from, to) => {
+    const rows = Array.from({ length: 50 }, (__, i) => `${DAY(i % 28)};-${i + 1},50;Shop ${i}`);
+    rows[25] = `${DAY(25)};-26,50;${payee}`;
+    const { records } = read(rows.join("\n"));
+    const marked = records.flatMap((r, i) => (r.marks.length > 0 ? [i] : []));
+    expect([marked[0], marked.at(-1), marked.length]).toEqual([from, to, 21]);
   });
 
   it("ENG-02@engine FR 3, edge case 6: the last quotes of a file end a word in quotes, and the reading ends", () => {
