@@ -46,7 +46,8 @@ const isBinaryFormat = (bytes: Uint8Array): boolean =>
   startsWith(bytes, 0x4d, 0x4d, 0x00, 0x2a) ||
   /^(?:%PDF-|GIF8[79]a)/.test(ascii(bytes, 0, 6)) ||
   (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP") ||
-  ascii(bytes, 4, 8) === "ftyp" ||
+  // MP4 and HEIC: the first box is small, so its length starts with zeros.
+  (startsWith(bytes, 0, 0) && ascii(bytes, 4, 8) === "ftyp") ||
   // BMP: «BM» alone may start a text; its two reserved words are zero.
   (ascii(bytes, 0, 2) === "BM" && startsWith(bytes.subarray(6), 0, 0, 0, 0));
 

@@ -162,7 +162,7 @@ function read(bytes: Uint8Array, limits: PackageLimits): Book {
     styles: styleBytes ? readStyles(styleBytes) : [],
     strings: stringBytes ? readStrings(stringBytes) : [],
     date1904: workbook.date1904,
-    used: { rows: 0, lines: 0, cells: 0, bytes: 0 },
+    used: { rows: 0, lines: 0, cells: 0, bytes: 0, ranged: 0 },
   };
   const sheets: BookSheet[] = [];
   const otherSheets: OtherSheet[] = [];
@@ -174,8 +174,9 @@ function read(bytes: Uint8Array, limits: PackageLimits): Book {
       continue;
     }
     // One part listed twice would be read as two sheets.
-    if (relation.type !== "worksheet" || relation.external || parts.has(relation.target)) refuse();
-    parts.add(relation.target);
+    const target = relation.target.toLowerCase();
+    if (relation.type !== "worksheet" || relation.external || parts.has(target)) refuse();
+    parts.add(target);
     const part = pkg.read(relation.target) ?? refuse();
     sheets.push({ name, visibility, ...readSheet(part, book) });
   }

@@ -44,7 +44,8 @@ export function xmlText(bytes: Uint8Array): string {
     return refuse();
   }
   if (/<!(?:DOCTYPE|ENTITY)/i.test(text)) refuse();
-  return text;
+  // XML reads every line end as a line feed.
+  return text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text;
 }
 
 export class XmlReader {
