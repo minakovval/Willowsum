@@ -2,8 +2,8 @@
 // columns. Nothing here names a column's role: that needs words or proof and belongs to the caller. One pass forwards,
 // and every record is looked at a bounded number of times. A record that no table takes stays visible to the ledger.
 import type { TableLayout } from "../layout.ts";
-import { cellShape, type CellShape } from "./shape.ts";
-import { extentOf, isNoValue, valueShape } from "./values.ts";
+import type { CellShape } from "./shape.ts";
+import { extentOf, isNoValue, rowShape, valueShape } from "./values.ts";
 
 /** ENG-02 FR 5: a header has at most this many lines. */
 export const MAX_HEADER_LINES = 3;
@@ -39,6 +39,8 @@ interface Info {
   readonly strong: boolean;
   /** Words only: it may be a header line. */
   readonly title: boolean;
+  /** A title but for the digits inside its words («Amount 2026»). */
+  readonly numbered: boolean;
 }
 
 function infoOf(cells: readonly string[]): Info {
@@ -46,14 +48,16 @@ function infoOf(cells: readonly string[]): Info {
   let date = false;
   let figure = false;
   let digits = false;
+  let mark = false;
   for (const cell of cells) {
     if (cell.trim() === "") continue;
     filled++;
-    const shape = cellShape(cell);
+    const shape = rowShape(cell);
     if (shape === "date") date = true;
     else if (shape === "figure") figure = true;
-    // A figure inside a longer text, or a «no value» mark, is a row's, not a header's.
-    else if (/\d\d/.test(cell) || isNoValue(cell)) digits = true;
+    // A «no value» mark is a row's, not a header's.
+    else if (isNoValue(cell)) mark = true;
+    else if (/\d\d/.test(cell)) digits = true;
   }
   const wide = cells.length >= 2 && filled >= 2;
   return {
@@ -62,7 +66,8 @@ function infoOf(cells: readonly string[]): Info {
     filled,
     data: wide && (date || figure),
     strong: wide && date && figure,
-    title: wide && !date && !figure && !digits,
+    title: wide && !date && !figure && !mark && !digits,
+    numbered: wide && !date && !figure && !mark && digits,
   };
 }
 
@@ -81,24 +86,32 @@ const SHAPE_BIT = { date: 1, figure: 2, currency: 0, text: 0, empty: 0 } as cons
 interface Draft {
   readonly headers: number[];
   readonly keys: Set<string>;
+  /** The words of the header cells. */
+  readonly words: ReadonlySet<string>;
   readonly first: number;
   last: number;
   /** Data records that can anchor a table. */
   anchors: number;
   records: number;
+  /** Data records with three filled cells or more. */
+  full: number;
   readonly widths: Map<number, number>;
   /** Per column, the date and figure bits met so far. */
   readonly seen: number[];
   readonly doubts: TableDoubt[];
 }
 
+const wordOf = (cell: string): string => cell.trim().toLowerCase();
+
 const draft = (headers: number[], cells: Cells, first: number): Draft => ({
   headers,
   keys: new Set(headers.map((index) => keyOf(cells[index]!))),
+  words: new Set(headers.flatMap((index) => cells[index]!.map(wordOf)).filter((word) => word !== "")),
   first,
   last: first,
   anchors: 0,
   records: 0,
+  full: 0,
   widths: new Map(),
   seen: [],
   doubts: [],
@@ -128,9 +141,17 @@ function headerAbove(titles: readonly number[], info: readonly Info[], next: rea
   return header;
 }
 
+/** Two words of the table's header in a line of words: it is a header too, though its columns may differ. */
+function repeatsWords(table: Draft, record: readonly string[]): boolean {
+  let shared = 0;
+  for (const word of new Set(record.map(wordOf))) if (table.words.has(word)) shared++;
+  return shared >= 2;
+}
+
 /**
  * Whether a title inside a table heads another one. Other columns under it say yes. With the same width and shapes there
- * is no reason for another table, unless a gap stands above the title; then it may be one, and the doubt goes with it.
+ * it is another table only when the title repeats words of the header (its columns may stand in another order) or a gap
+ * or a line of another width stands above it; then it may be one, and the doubt goes with it.
  */
 function startsAnotherTable(
   table: Draft,
@@ -149,13 +170,20 @@ function startsAnotherTable(
     return bit !== 0 && ((table.seen[column] ?? 0) & bit) === 0;
   });
   if (otherShapes) return "yes";
-  const before = info[header[0]! - 1];
-  return before && !before.data && before.filled <= 1 ? "doubtful" : "no";
+  if (repeatsWords(table, cells[last]!)) return "doubtful";
+  const columns = columnsOf(table, cells);
+  for (let i = header[0]! - 1; i >= Math.max(0, header[0]! - HEADER_LOOKAHEAD); i--) {
+    const before = info[i]!;
+    if (before.data) break;
+    if (before.filled <= 1 || before.length !== columns) return "doubtful";
+  }
+  return "no";
 }
 
 function addData(table: Draft, index: number, cells: Cells, info: Info, anchor: boolean): void {
   table.last = index;
   table.records++;
+  if (info.filled >= 3) table.full++;
   if (anchor) table.anchors++;
   table.widths.set(info.length, (table.widths.get(info.length) ?? 0) + 1);
   cells[index]!.forEach((cell, column) => {
@@ -163,7 +191,7 @@ function addData(table: Draft, index: number, cells: Cells, info: Info, anchor: 
   });
 }
 
-function draftsOf(cells: Cells, info: readonly Info[]): Draft[] {
+function draftsOf(cells: Cells, info: Info[]): Draft[] {
   const strong = info.some((record) => record.strong);
   const isAnchor = (record: Info) => (strong ? record.strong : record.data);
   const dataRecords: number[] = [];
@@ -174,27 +202,40 @@ function draftsOf(cells: Cells, info: readonly Info[]): Draft[] {
   const drafts: Draft[] = [];
   let table: Draft | null = null;
   const close = () => {
-    // Before the first table with anchors, a block without them is intro; after it, a headed block is a table too.
-    if (table && (table.anchors > 0 || drafts.length > 0)) drafts.push(table);
+    // Before the first table with anchors, a block without them is intro unless it has rows of a table (dates without a
+    // year, amounts with a currency word): another table's anchors must not hide them. After it, a headed block is one.
+    if (table && (table.anchors > 0 || table.full >= 2 || drafts.length > 0)) drafts.push(table);
     table = null;
   };
   let ahead = 0;
   for (let i = 0; i < cells.length;) {
+    if (table && info[i]!.numbered && repeatsWords(table, cells[i]!)) info[i] = { ...info[i]!, title: true };
     const record = info[i]!;
     if (record.title) {
       // A run of titles and blank lines is taken whole, so a long one is not walked again from each of its lines.
       let end = i;
       const fresh: number[] = [];
-      for (; end < cells.length && (info[end]!.title || info[end]!.filled === 0); end++) {
+      // A line of one cell between a header and its rows («Card 1234») does not part them; it parts two titles.
+      let parted = false;
+      for (; end < cells.length && (info[end]!.title || info[end]!.filled <= 1); end++) {
+        if (info[end]!.filled === 1) parted = true;
         if (!info[end]!.title) continue;
         if (table?.keys.has(keyOf(cells[end]!))) table.headers.push(end);
-        else fresh.push(end);
+        else {
+          if (parted) fresh.length = 0;
+          parted = false;
+          fresh.push(end);
+        }
       }
       while (ahead < dataRecords.length && dataRecords[ahead]! < end) ahead++;
-      if (info[end]?.data && fresh.length > 0) {
+      // Records that are neither data nor titles may be rows whose date or amount only the caller can read: they do not
+      // part a header from its data, and stay in its table. The walk ends at a title, so no record is walked twice.
+      let data = end;
+      while (data < cells.length && !info[data]!.data && !info[data]!.title) data++;
+      if (info[data]?.data && fresh.length > 0) {
         const header = headerAbove(fresh, info, dataRecords.slice(ahead, ahead + HEADER_LOOKAHEAD));
         if (header.length > 0) {
-          const another = table ? startsAnotherTable(table, header, end, cells, info) : "yes";
+          const another = table ? startsAnotherTable(table, header, data, cells, info) : "yes";
           const last = info[header.at(-1)!]!;
           if (another !== "no") {
             close();
@@ -209,16 +250,24 @@ function draftsOf(cells: Cells, info: readonly Info[]): Draft[] {
       continue;
     }
     if (record.data) {
-      if (!table && isAnchor(record)) table = draft([], cells, i);
-      if (table) addData(table, i, cells, record, isAnchor(record));
+      const anchor = isAnchor(record);
+      const onlyIntro = table?.headers.length === 0 && table.anchors === 0 && table.full < 2;
+      if (anchor ? !table || onlyIntro : !table && drafts.length === 0 && record.filled >= 3) {
+        table = draft([], cells, i);
+      }
+      if (table) addData(table, i, cells, record, anchor);
     }
     i++;
   }
   close();
-  // A lone dated line of another width above a headed table is a line of the intro («period», «opening»).
+  // A lone dated line of another width above a headed table is a line of the intro («period», «opening»), but not under
+  // an undated row: the two are a block of rows.
   return drafts.filter((found, k) => {
     const following = drafts[k + 1];
+    const above = info[found.first - 1];
+    const ofBlock = above?.data && above.filled >= 3 && above.length === usualWidth(found);
     return !(
+      !ofBlock &&
       found.headers.length === 0 &&
       found.records === 1 &&
       following &&

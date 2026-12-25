@@ -4,7 +4,15 @@ import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import type { TableLayout } from "./layout.ts";
 import type { RecordMarkOfSplit } from "./table/records.ts";
-import { cutColumns, extentOf, isNoValue, looksCutAt, looksLikeData, rowShapeOf } from "./table/values.ts";
+import {
+  cutColumns,
+  extentOf,
+  isNoValue,
+  looksCutAt,
+  looksLikeData,
+  looksLikeRow,
+  rowShapeOf,
+} from "./table/values.ts";
 
 export const RECORD_CLASSES = [
   "intro",
@@ -106,12 +114,15 @@ interface TableFacts {
   /** The cells up to the last one that is not blank in any record of the table, its header lines included. */
   readonly used: number;
   readonly cut: ReadonlySet<number>;
+  /** What most records have, trailing empty cells included. */
+  readonly usual: number;
   /** Whether a record outside the table has a date and a figure where its rows have them. */
   readonly isShapedAsRow: (cells: readonly string[]) => boolean;
 }
 
 function factsOf(cells: readonly (readonly string[])[], layout: TableLayout): TableFacts {
   const data: (readonly string[])[] = [];
+  const lengths = new Map<number, number>();
   let used = 0;
   for (const index of layout.headerRecords) used = Math.max(used, extentOf(cells[index] ?? []));
   for (let index = layout.firstRecord; index <= Math.min(layout.lastRecord, cells.length - 1); index++) {
@@ -119,7 +130,10 @@ function factsOf(cells: readonly (readonly string[])[], layout: TableLayout): Ta
     if (layout.headerRecords.has(index) || isBlank(record)) continue;
     used = Math.max(used, extentOf(record));
     data.push(record);
+    lengths.set(record.length, (lengths.get(record.length) ?? 0) + 1);
   }
+  let usual = layout.columns;
+  for (const [length, count] of lengths) if (count > (lengths.get(usual) ?? 0)) usual = length;
   const looksLikeRows = rowShapeOf(data, Math.min(layout.columns, used));
   const isShapedAsRow = (record: readonly string[]) =>
     looksLikeRows(record) ||
@@ -127,15 +141,25 @@ function factsOf(cells: readonly (readonly string[])[], layout: TableLayout): Ta
       layout.amountColumns.some(
         (column) => layout.readFigure(record[column] ?? "", column).kind === "value",
       ));
-  return { used, cut: cutColumns(data, layout.amountColumns), isShapedAsRow };
+  return { used, usual, cut: cutColumns(data, layout.amountColumns), isShapedAsRow };
 }
+
+/** Whether the table's own readers find a date or an amount in its columns. */
+const isReadable = (cells: readonly string[], layout: TableLayout): boolean =>
+  layout.readDate(cells[layout.dateColumn] ?? "").kind === "value" ||
+  layout.amountColumns.some((column) => layout.readFigure(cells[column] ?? "", column).kind === "value");
 
 const NOTHING = { kind: "empty" } as const;
 
 function readRow(cells: readonly string[], layout: TableLayout, facts: TableFacts): Row {
   const cut = layout.amountColumns.some((column) => facts.cut.has(column) && looksCutAt(cells, column));
   // Trailing cells empty in the whole table are ignored; an extra cell of a record that looks cut is not.
-  const length = cut && cells.length > layout.columns ? cells.length : Math.min(cells.length, facts.used);
+  // So is one more cell than the other records have, whatever stands in the next column (ENG-02 edge case 9).
+  const extra =
+    cells.length > Math.max(layout.columns, facts.usual) &&
+    layout.amountColumns.some((column) => looksCutAt(cells, column));
+  const length =
+    extra || (cut && cells.length > layout.columns) ? cells.length : Math.min(cells.length, facts.used);
   // With another number of cells the columns are not where they should be: nothing is read from them.
   if (length !== Math.min(layout.columns, facts.used)) return { ...NO_ROW, fault: "cell-count-differs" };
   let fault: RecordReason | null = cut ? "maybe-thousands-comma" : null;
@@ -286,7 +310,7 @@ function accountFor(
   cells: readonly (readonly string[])[],
   layout: TableLayout | null,
   marks: readonly (readonly RecordMarkOfSplit[])[],
-  span: { readonly from: number; readonly to: number; readonly first: boolean },
+  span: { readonly from: number; readonly to: number; readonly previous: TableLayout | null },
   account: Account,
 ): void {
   const facts = layout ? factsOf(cells, layout) : null;
@@ -310,11 +334,13 @@ function accountFor(
     const row = rows.get(index) ?? null;
     const before = !layout || index < layout.firstRecord;
     const outside = !layout || (!misread.has(index) && (before || index > layout.lastRecord));
-    // Outside a table only the intro of the first one may hold figures; elsewhere they may be a lost row.
+    // Outside a table only the intro of the first one may hold figures; elsewhere they may be a lost row, also when only
+    // the readers of a table next to it know the date or the amount («120,50 грн» has no shape of a figure).
     const lost = () =>
-      layout && before && span.first
-        ? facts!.isShapedAsRow(record)
+      layout && before && !span.previous
+        ? facts!.isShapedAsRow(record) || looksLikeRow(record)
         : looksLikeData(record) ||
+          [span.previous, layout].some((table) => table !== null && isReadable(record, table)) ||
           ((marks[index]?.length ?? 0) > 0 && record.some((cell) => /\d/.test(cell)));
 
     let verdict: Verdict;
@@ -325,7 +351,8 @@ function accountFor(
       verdict = plain("unrecognised", "stray-quote");
     else if (layout?.balanceRecords.has(index)) verdict = plain("balance", "known-balance");
     else if (layout?.totalRecords.has(index)) verdict = plain("total", "known-total");
-    else if (outside && lost()) verdict = plain("unrecognised", "outside-table");
+    else if (outside && (lost() || (marks[index]?.includes("off-grid") && looksLikeData(record))))
+      verdict = plain("unrecognised", "outside-table");
     else if (outside && before) verdict = plain("intro", "before-table");
     else if (outside) verdict = plain("footer", "after-table");
     else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
@@ -371,11 +398,11 @@ export function buildLedger(
   layouts.forEach((table, k) => {
     if (k > 0 && table.firstRecord < from) throw new TableOrderError();
     const to = k === layouts.length - 1 ? cells.length : Math.min(cells.length, table.lastRecord + 1);
-    accountFor(cells, table, marks, { from, to, first: k === 0 }, account);
+    accountFor(cells, table, marks, { from, to, previous: layouts[k - 1] ?? null }, account);
     from = to;
   });
   if (layouts.length === 0)
-    accountFor(cells, null, marks, { from: 0, to: cells.length, first: true }, account);
+    accountFor(cells, null, marks, { from: 0, to: cells.length, previous: null }, account);
 
   const { records, openStates } = account;
   const counts = Object.fromEntries(RECORD_CLASSES.map((name) => [name, 0])) as Record<RecordClass, number>;

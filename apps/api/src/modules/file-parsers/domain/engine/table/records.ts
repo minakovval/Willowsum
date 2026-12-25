@@ -171,7 +171,7 @@ function usualWidth(text: string, lines: readonly Line[], delimiter: string): nu
 const OTHER_DATE =
   /^(?:(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d{2}|\d{1,2}\/\d{1,2}|\p{L}{3,9}\.? \d{1,2},? \d{4})$/u;
 
-const isDateCell = (cell: string): boolean =>
+export const isDateCell = (cell: string): boolean =>
   cellShape(cell) === "date" || (cell.length <= MAX_HEAD && OTHER_DATE.test(stripInvisible(cell).trim()));
 
 /** Whether the line's first cell is a date and a delimiter follows it, however its quotes stand. */
