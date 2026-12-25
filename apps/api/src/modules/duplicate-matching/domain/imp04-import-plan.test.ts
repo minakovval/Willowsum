@@ -923,4 +923,33 @@ describe("IMP-05@main-flows FR 12, AC13: a filled row already recorded under ano
     );
     expect(() => planFilled(rows, existing)).toThrow(PlanTooLargeError);
   });
+
+  it("IMP-05@main-flows FR 12 (sec2530): the scan of the recorded ones is counted by itself, whatever the later steps read", () => {
+    const over = (i: number) => ({ balanceAfter: EUR(`${i}.00`), hidden: true });
+    const existing = Array.from({ length: 1_500 }, (_, i) => recordedIn(EUR("-5.00"), over(i + 1)));
+    const rows = Array.from({ length: 1_500 }, (_, i) =>
+      filled(EUR("-5.00"), { balance: EUR(`${i + 5_000}.00`) }),
+    );
+    expect(() => planFilled(rows, existing)).toThrow(PlanTooLargeError);
+  });
+
+  it("IMP-05@main-flows FR 12 (sec2530): a «в обробці» one of a chosen batch holds filled rows only, none that replaces another one or has its duplicate already", () => {
+    const waiting = () => recordedIn(EUR("-5.00"), { bankStatus: "processing" });
+    // An ordinary row of the same day and text is another operation.
+    expect(kinds(planFilled([row({ amount: USD("-90.00"), ...day })], [waiting()]))).toEqual(["import"]);
+    // The row that replaces its own «в обробці» one (FR 6) keeps doing so.
+    const own = tx({ amount: USD("-5.00"), date: day.date, description: "KNYHA", bankStatus: "processing" });
+    expect(planFilled([filled(USD("-5.00"))], [waiting(), own])[0]).toMatchObject({
+      kind: "replace",
+      replaces: own.transactionId,
+    });
+    // A key match with a manual one keeps its link (FR 5), though its identifier names the «в обробці» one.
+    const manual = tx({ amount: USD("-5.00"), ...day, source: "manual", importBatchId: null });
+    const named = recordedIn(EUR("-5.00"), { bankStatus: "processing", operationKey: "op-9" });
+    expect(planFilled([filled(USD("-5.00"), { operationKey: "op-9" })], [manual, named])[0]).toMatchObject({
+      kind: "duplicate",
+      of: manual.transactionId,
+      merge: true,
+    });
+  });
 });

@@ -206,6 +206,7 @@ export async function restoreSkippedRows(
                 sameFileAppliedIn: null,
                 creditCard: context.creditCard(f.accountId),
                 filledBefore,
+                restoredFile: f.fileId,
               },
             );
             const byRow = new Map(f.rows.map((r) => [r.row, r]));
