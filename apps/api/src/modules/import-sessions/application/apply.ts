@@ -1789,6 +1789,8 @@ export function statementBalances(
     const { bounds } = review.checks;
     const currency = balanceCurrency(review, decisions);
     if (!bounds.end || bounds.closing === null || !currency) continue;
+    // IMP-17 FR 3 (#2492): a balance of unknown meaning goes to the account only by the person's explicit choice.
+    if (bounds.balanceUnclear && !plan.balance) continue;
     out.push({
       batchFileId: review.batchFileId,
       accountId: review.accountId,

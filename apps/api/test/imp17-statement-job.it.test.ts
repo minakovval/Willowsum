@@ -137,7 +137,7 @@ function statement(lines: readonly Line[], printed?: string): Buffer {
   );
 }
 
-async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<string> {
+async function parsedBatch(space: Space, name: string, bytes: Buffer, bound = true): Promise<string> {
   const created = await call(space, "POST", "/v1/import/batches", {});
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
@@ -162,7 +162,7 @@ async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<s
   expect(uploaded.statusCode, uploaded.body).toBe(201);
   const fileIds = (uploaded.json().files as { id: string }[]).map((f) => f.id);
   const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
-    files: fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    files: fileIds.map((fileId) => ({ fileId, ...(bound ? { accountId: space.eur } : {}) })),
   });
   expect(started.statusCode, started.body).toBe(200);
   const worker = createWorker({
@@ -613,5 +613,65 @@ describe("IMP-17@poc FR 3: a batch's rollback gives the adjustment back", () => 
     await drain(space);
     expect(calls).toEqual([]);
     expect(await steps(space.householdId)).toMatchObject([{ state: "cancelled" }]);
+  });
+});
+
+/**
+ * #2492: a balance whose meaning the file does not show is neither offered in the step «Рахунки» nor recorded on the
+ * account the file is applied to; the person types it.
+ */
+const table = (rows: readonly string[]) =>
+  Buffer.from(
+    ["Date,Description,Amount,Balance,Currency", ...rows.map((r) => `${r},EUR`)].join("\r\n") + "\r\n",
+  );
+const CARD = table(["2026-10-01,Shop,10.00,510.00", "2026-10-02,Cafe,5.00,515.00"]);
+const RUNNING = table(["2026-10-01,Shop,10.00,10.00", "2026-10-02,Cafe,5.00,15.00"]);
+const CARD_CONFIRMED = table(["2026-10-01,Shop,-10.00,510.00", "2026-10-02,Cafe,-5.00,515.00"]);
+const ORDINARY = table(["2026-10-01,Shop,-10.00,990.00", "2026-10-02,Pay,50.00,1040.00"]);
+
+async function suggested(space: Space, batchId: string) {
+  const res = await call(space, "GET", `/v1/import/batches/${batchId}/accounts`);
+  expect(res.statusCode, res.body).toBe(200);
+  return (res.json() as { accounts: { suggestedBalance: { amount: string } | null }[] }).accounts.map(
+    (a) => a.suggestedBalance?.amount ?? null,
+  );
+}
+
+/** The closing balances the apply handed to the account of a file bound to an account of `kind`. */
+async function recorded(bytes: Buffer, kind: "current" | "credit-card"): Promise<unknown[]> {
+  const space = await newSpace();
+  const key = `${space.householdId}/${space.eur}`;
+  accountsOf.set(key, { ...accountsOf.get(key)!, kind });
+  const batchId = await parsedBatch(space, "p.csv", bytes);
+  const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  expect(res.statusCode, res.body).toBe(200);
+  await drain(space);
+  return calls.splice(0).map((c) => c.input["closingBalance"]);
+}
+
+describe("IMP-17@poc FR 3: a balance of unknown meaning is not the account's balance", () => {
+  it("IMP-17@poc FR 3: the step «Рахунки» offers none for a card debt or a running total, and offers an ordinary one", async () => {
+    for (const [bytes, offer] of [
+      [CARD, null],
+      [RUNNING, null],
+      [ORDINARY, "1040.00"],
+    ] as const) {
+      const space = await newSpace();
+      expect(await suggested(space, await parsedBatch(space, "p.csv", bytes, false))).toEqual([offer]);
+    }
+  });
+
+  it("IMP-17@poc FR 3: the apply records none on an existing account; a confirmed card debt keeps its minus, an ordinary balance is recorded", async () => {
+    expect(await recorded(CARD, "credit-card")).toEqual([]);
+    expect(await recorded(CARD, "current")).toEqual([]);
+    expect(await recorded(RUNNING, "current")).toEqual([]);
+    expect(await recorded(CARD_CONFIRMED, "credit-card")).toEqual(["-515"]);
+    expect(await recorded(ORDINARY, "current")).toEqual(["1040"]);
+  });
+
+  it("IMP-17@poc FR 3: a printed balance below zero is recorded, also beside money in only", async () => {
+    const OWED = table(["2026-10-01,Pay,10.00,-500.00", "2026-10-02,Pay,10.00,-490.00"]);
+    expect(await recorded(OWED, "credit-card")).toEqual(["-490"]);
+    expect(await recorded(OWED, "current")).toEqual(["-490"]);
   });
 });

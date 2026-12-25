@@ -43,6 +43,11 @@ export interface StatementBounds {
   readonly closing: string | null;
   readonly currency: string | null;
   /**
+   * IMP-17@poc FR 3 (#2492): the file does not show that the closing balance is money of the account (a card's
+   * unconfirmed debt, or a balance that may be a debt or a running total): it is offered and recorded as none.
+   */
+  readonly balanceUnclear?: true;
+  /**
    * IMP-08@main-flows FR 21: the balance before the operations of the last day (`end`) — what a next statement which
    * repeats that day opens with. Absent — not known (also in checks recorded before it was kept).
    */
