@@ -103,7 +103,7 @@ test('CICD-12@cloud FR 11 (security review #2046): only a manual run starts the 
   assert.deepEqual([...on.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), ['workflow_dispatch']);
 });
 
-test('CICD-05@cloud FR1: the build jobs push nothing, and nothing in the workflow calls the server (delivery is a later part of C5c)', () => {
+test('CICD-05@cloud FR1: the build jobs push nothing, and nothing in the workflow calls the server (delivery is delivery.yml)', () => {
   for (const j of BUILD_JOBS) assert.doesNotMatch(jobOf(j), /docker (login|push)|skopeo|buildx[^\n]*--push|type=registry|push=true|oci /i, j);
   assert.doesNotMatch(code(wf), /run-command|instance-agent|ssh\b/i);
 });

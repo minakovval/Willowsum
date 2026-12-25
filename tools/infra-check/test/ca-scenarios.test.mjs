@@ -27,7 +27,7 @@ const services = (text) => {
 test('CA scenario 1: one public address; only ports 80 and 443 are published, so the address opens over HTTPS or redirects to it', () => {
   assert.match(proxyCompose, /ports:\s*\n\s*- "80:80"\s*\n\s*- "443:443"\s*\n(?!\s*- )/, 'exactly 80 and 443');
   assert.doesNotMatch(appCompose, /^\s*ports:/m, 'the app publishes no port: the proxy is the only way in');
-  const sites = [...caddy.matchAll(/^([^\s#{][^\n{]*)\{\s*$/gm)].map((m) => m[1].trim()).filter((s) => !/^servers|^timeouts/.test(s));
+  const sites = [...caddy.matchAll(/^([^\s#{][^\n{]*)\{\s*$/gm)].map((m) => m[1].trim()).filter((s) => !/^servers|^timeouts|^\([a-z]+\)$/.test(s)); // `(name)` defines a snippet, not a site
   assert.deepEqual(sites, ['willowsum.mina.yachts'], 'one site, named by its host');
   assert.match(caddy, /@app path \/v1\/\* \/health\/live/, 'the API and the liveness probe are what the address serves');
 });
@@ -35,9 +35,9 @@ test('CA scenario 1: one public address; only ports 80 and 443 are published, so
 test('CA scenario 1 (NFR-01@cloud FR 1): every answer of the site carries HSTS, also an error of the proxy and the API behind it', () => {
   // The header block is at site level: it is added to the answers of /healthz, the placeholder, /v1 and the proxy errors.
   const site = /willowsum\.mina\.yachts\s*\{([^]*)\n\}\s*$/.exec(caddy)?.[1] ?? '';
-  const handles = [...site.matchAll(/^\s*handle[^\n]*\{/gm)].length;
-  assert.ok(handles >= 3, 'the site has several routes');
-  assert.equal([...site.matchAll(/Strict-Transport-Security/g)].length, 1, 'one header block for all of them');
+  assert.match(site, /^\thandle \/healthz \{/m, 'the site has its own route');
+  assert.match(site, /^\timport \/etc\/caddy\/upstream\/active\.caddy$/m, 'and the routes of the API and the web app (C5)');
+  assert.equal([...caddy.matchAll(/Strict-Transport-Security/g)].length, 1, 'one header block for all of them, the web app snippet included');
   const hsts = /Strict-Transport-Security\s+"max-age=(\d+); includeSubDomains"/.exec(site);
   assert.ok(hsts && Number(hsts[1]) >= 31536000, 'HSTS for at least one year, subdomains included');
   assert.match(site, /^\theader \{[^}]*Strict-Transport-Security/m, 'that block is at site level, not inside one route');

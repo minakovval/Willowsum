@@ -657,16 +657,15 @@ export function readEvents(
         decimal,
       )
     : { mark: null, asCard: false, doubt: [] };
-  // A recipe that says the number format is the person's own answer: nothing to ask then.
-  const formatChosen =
-    options.rules?.numbers?.decimalSeparator !== undefined ||
-    options.rules?.numbers?.ambiguousIntegers !== undefined;
+  // The person's number format answers a doubt no evidence speaks to — not one where the column itself disagrees with the
+  // file (both marks in doubt). `ambiguousIntegers` settles no proven file (`applyRules`), so it answers nothing here.
+  const formatChosen = options.rules?.numbers?.decimalSeparator !== undefined && written.doubt.length === 1;
   const opMark = written.mark;
   /** An operation's amount under its column's proven mark: the zeros past the currency's decimals are no decimals. */
-  const operationOf = (cell: string, currency: string | null): Amount | null => {
-    const n = opMark === null ? null : numberCell(cell);
+  const operationOf = (cell: string, currency: string | null, mark = opMark): Amount | null => {
+    const n = mark === null ? null : numberCell(cell);
     if (!n || !isAmbiguousInteger(n)) return null;
-    const read = amountOf(cell, opMark!);
+    const read = amountOf(cell, mark!);
     if (!read || currency === null || !isCurrencyCode(currency)) return read;
     const units = currencyInfo(currency).minorUnits;
     return read.value.decimalPlaces() <= units
@@ -718,23 +717,6 @@ export function readEvents(
     return codes?.length ? codes : null;
   };
   const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
-
-  const formatAssumed = analysis.numbers?.flags.some(
-    (f) => f === "ambiguous-integer" || f === "decimal-assumed",
-  );
-  /**
-   * Whether «-8.123», read as thousands in a proven file, has a mark in doubt and a fraction the currency cannot hold.
-   * A currency without fractions («JPY») tells so itself, unless the column's proofs disagree (both marks in doubt).
-   */
-  const doubtfulThousands = (cell: string, currency: string | null): boolean => {
-    const n = numberCell(cell);
-    if (formatAssumed || formatChosen || !n || !isAmbiguousInteger(n)) return false;
-    const mark: DecimalSeparator = n.body.includes(".") ? "." : ",";
-    if (mark === decimal || !written.doubt.includes(mark)) return false;
-    if (currency === null || !isCurrencyCode(currency)) return false;
-    const units = currencyInfo(currency).minorUnits;
-    return /[1-9]/.test(n.body.slice(-3).slice(units)) && (units > 0 || written.doubt.length === 2);
-  };
 
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
@@ -943,9 +925,6 @@ export function readEvents(
       if (info.kind !== "crypto" && a.scale > info.minorUnits) flags.add("precision-exceeds-currency");
     };
     precise(main, currency);
-    // #2471: a doubtful cell the currency's decimals leave one reading of is not written unmarked.
-    if (amountFromOperation && doubtfulThousands(at(r, "original-amount"), currency))
-      flags.add("precision-exceeds-currency");
 
     // «—» and «–» print «no fee» (#694); anything else that does not read is flagged, never taken as no fee.
     const feeCell = at(r, "fee").trim();
@@ -994,8 +973,15 @@ export function readEvents(
         candidates: originalCurrency.status === "ambiguous" ? originalCurrency.candidates : [],
       };
     }
+    // Under disagreeing proofs a pair still proves its own row: «-950.000» beside the card's «-950» is 950 (#2471).
+    const paired =
+      written.doubt.length === 2 && main !== null && originalCode === currency
+        ? (([".", ","] as const)
+            .map((mark) => operationOf(at(r, "original-amount"), originalCode, mark))
+            .find((a) => a?.value.abs().eq(main.value.abs())) ?? null)
+        : null;
     const originalAmount =
-      operationOf(at(r, "original-amount"), originalCode) ?? amountOf(at(r, "original-amount"));
+      paired ?? operationOf(at(r, "original-amount"), originalCode) ?? amountOf(at(r, "original-amount"));
     precise(originalAmount, originalCode);
     // The operation's amount is the row's own here: no separate original one.
     const original = fromOperation ? null : originalAmount;

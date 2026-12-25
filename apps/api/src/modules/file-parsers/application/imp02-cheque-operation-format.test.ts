@@ -43,6 +43,19 @@ describe("IMP-02@PoC FR 9: a cheque's number is no sum beside one side (#2472)",
     expect(amounts(p)).toEqual(["-450.00", "-1200.00"]);
   });
 
+  it.each([
+    ["Withdrawal,Cheque,Fee", "450.00,100234,1.00", "1200.00,100235,1.00"],
+    ["Withdrawal,Cheque", "1.00,100234", "1200.00,100235"],
+    ["S.No,Withdrawal,Cheque", "1,450.00,100234", "2,1200.00,100235"],
+  ])(
+    "IMP-02@PoC FR 9: consecutive cheque numbers beside a one are no balance and no sum — %s",
+    (header, a, b) => {
+      const p = parse(file(header, a, b), "INR");
+      expect(amounts(p)).toEqual([undefined, undefined]);
+      for (const e of p.events.events) expect(e.flags).toContain("amount-unreadable");
+    },
+  );
+
   it("IMP-02@PoC FR 9: a pair of sides with a cheque reads as before", () => {
     const p = parse(file("Withdrawal,Deposit,Cheque", "450.00,,100234", ",1200.00,"), "INR");
     expect(amounts(p)).toEqual(["-450.00", "1200.00"]);

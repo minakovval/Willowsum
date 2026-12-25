@@ -73,15 +73,19 @@ test('CICD-05@cloud FR1 / ADR-0016: the image runs by digest, the registry tag m
   assert.doesNotMatch(deployCode, /^\s*img_\w+="(?!\$(new_img|old_img)")/m, 'a slot gets only the new or the previous digest');
   assert.doesNotMatch(deployCode, /\$repo:\$tag|:latest/, 'never by a tag');
   assert.match(deployCode, /sed -n 's\/\^WS_API_REPOSITORY=\/\/p' "\$app\/release\.conf"/);
-  assert.doesNotMatch(deployCode, /^\s*(source|\.)\s+\S/m, 'no file is sourced');
+  // #2191: the one exception is the root-owned login file of setup.sh, shared with drill-image-pull; never a data file.
+  assert.deepEqual(deployCode.match(/^\s*(source|\.)\s+\S.*$/gm)?.map((l) => l.trim()), ['. "$registry_lib"'], 'no other file is sourced');
+  assert.match(deployCode, /^registry_lib=\/opt\/willowsum\/registry-login\.sh(\s|$)/m);
   assert.match(deployCode, /REPO_RE='\^\[a-z0-9-\]\+\\\.ocir\\\.io/, 'the token goes to an OCI registry host only');
   assert.match(deployCode, /flock -n 9/, 'one delivery at a time');
 });
 
 test('CICD-12@cloud / CICD-07@cloud FR6: the server pulls with its own instance principal — no stored registry credential, no GitHub token; the login is removed on exit', () => {
-  assert.match(deployCode, /http:\/\/169\.254\.169\.254\/opc\/v2\//);
-  assert.match(deployCode, /\/v1\/x509/);
-  assert.match(deployCode, /docker login --username BEARER_TOKEN --password-stdin "\$host" <"\$work\/registry\.token"/);
+  const loginCode = stripShell(read('infra/server/registry-login.sh')); // registry_login, sourced by the delivery (#2191)
+  assert.match(loginCode, /http:\/\/169\.254\.169\.254\/opc\/v2\//);
+  assert.match(loginCode, /\/v1\/x509/);
+  assert.match(loginCode, /"\$\{registry_docker:-docker\}" login --username BEARER_TOKEN --password-stdin "\$host" <"\$work\/registry\.token"/);
+  assert.doesNotMatch(loginCode, /GITHUB|ghp_|gh_token|api\.github\.com|OCI_[A-Z_]*SECRET|password=|curl[^\n]*\s(-u|--user)\s|--password\s+[^-\s]|\bset -x\b/i);
   assert.match(deployCode, /export DOCKER_CONFIG="\$work\/docker"/);
   assert.match(deployCode, /trap cleanup EXIT/);
   assert.match(deployCode, /cleanup\(\) \{[^]*docker logout "\$host"/);

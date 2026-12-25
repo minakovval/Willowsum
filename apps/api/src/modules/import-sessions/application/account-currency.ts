@@ -192,17 +192,30 @@ function amountColumnOf(analysis: StatementAnalysis): {
   readonly apart?: true;
   /** `codes` are those of a sign several currencies print, beside a currency column that prints the row's own. */
   readonly shared?: boolean;
+  /**
+   * Beside the operation's currency column: `codes` without those that merely print the sign too. Only one of them is
+   * taken for a row that prints another code («Amount ($)», a USD row, never into COP).
+   */
+  readonly beside?: readonly string[];
 } {
   const amount = columnOf(analysis, "amount");
   const read = amount ? [amount] : [columnOf(analysis, "debit"), columnOf(analysis, "credit")];
-  const named = read.flatMap((c) => {
-    const codes = c?.header ? headerCurrencies(c.header, true) : null;
-    return codes ? [codes] : [];
-  });
+  const namedCodes = (alsoPrinted: boolean) => {
+    const named = read.flatMap((c) => {
+      const codes = c?.header ? headerCurrencies(c.header, alsoPrinted) : null;
+      return codes ? [codes] : [];
+    });
+    return named[0]?.filter((c) => named.every((each) => each.includes(c)));
+  };
   const currency = columnOf(analysis, "currency")?.header;
-  if (named.length > 0) {
-    const codes = named[0]!.filter((c) => named.every((each) => each.includes(c)));
-    return { codes, shared: codes.length > 1 && !!currency && !namesOperationCurrency(currency) };
+  const codes = namedCodes(true);
+  if (codes) {
+    // An operation's currency column with an empty cell is read as the purchase's; with no purchase amount beside it, the
+    // codes it prints are still about the one amount there is.
+    const operation = !columnOf(analysis, "original-amount") && columnOf(analysis, "original-currency");
+    if (operation || (currency && namesOperationCurrency(currency)))
+      return { codes, beside: namedCodes(false) ?? [] };
+    return { codes, shared: codes.length > 1 && !!currency };
   }
   if (!currency || !namesOperationCurrency(currency)) return {};
   if (
@@ -246,10 +259,19 @@ function inSingle(
   // #2462: a code the row prints outweighs a sign its column's name shares with other currencies.
   if (column.shared && !e.currencyOfOperation) {
     if (e.currency !== null && e.currency !== code) return asQuestion(e);
-    const mark = e.flags.includes("currency-ambiguous") ? e.currencyMark?.text : undefined;
-    if (e.currency === null && mark !== undefined && /^[A-Z]{3}$/.test(mark) && mark !== code) return e;
+    // An empty cell beside rows of several currencies: the shared sign does not tell which one is the row's.
+    if (!oneReading && e.currencyAbsent && !e.flags.includes("currency-ambiguous")) return asQuestion(e);
+    const asked = e.flags.includes("currency-ambiguous") || e.flags.includes("currency-unknown");
+    const mark = asked && e.currency === null ? e.currencyMark?.text : undefined;
+    // Another code, current or not («BGN»), or a sign that is never `code`'s («kr» under «Amount ($)»).
+    if (
+      mark !== undefined &&
+      mark !== code &&
+      (/^[A-Z]{3}$/.test(mark) || headerCurrencies(mark, true)?.includes(code) === false)
+    )
+      return asQuestion(e);
   }
-  const headed = column.codes?.includes(code) === true;
+  const headed = (column.beside ?? column.codes)?.includes(code) === true;
   // The header names `code` and the currency column another one (#2336): the person's choice settles it for the header.
   if (e.flags.includes("currency-ambiguous") && e.currencyAbsent && headed)
     return {
@@ -275,12 +297,14 @@ function inSingle(
   return silent ? inCurrency(e, code) : asQuestion(e);
 }
 
-/**
- * The currencies a fee column's name lets its fees be in; null — it names none («Fee (VAT)»: no currency's code).
- */
+/** The codes a name writes that are a currency's; null — none («Fee (VAT)», «Amount (NET)»). */
+const realCodes = (codes: readonly string[] | null | undefined): readonly string[] | null =>
+  codes?.some((c) => isCurrencyCode(c) || c === "RUR") ? codes : null;
+
+/** The currencies a fee column's name lets its fees be in; null — it names none. A fee in RUR is one in RUB. */
 function feeCurrencies(analysis: StatementAnalysis): readonly string[] | null {
-  const codes = headerCurrencies(columnOf(analysis, "fee")?.header ?? "", true);
-  return codes?.some((c) => isCurrencyCode(c) || c === "RUR") ? codes : null;
+  const codes = realCodes(headerCurrencies(columnOf(analysis, "fee")?.header ?? "", true));
+  return codes?.includes("RUR") ? [...codes, "RUB"] : codes;
 }
 
 /**
@@ -297,14 +321,13 @@ function heldToNames(
   const currency = e.legs[0]?.currency ?? e.currency;
   if (currency !== null) {
     if (!fee || fee.includes(currency)) return e;
-    // A row filled from a column has its currency by the person's choice: the question is the fee's.
-    return filledOf(e)
+    // A currency the person typed, or chose with the column that fills the row, is settled: the question is the fee's.
+    return filledOf(e) || typedOf(e)?.fields.currency !== undefined
       ? { ...e, flags: [...new Set([...e.flags, "fee-unreadable" as const])] }
       : asQuestion(e);
   }
   if (e.currencyAbsent) return e;
-  const amounts = column().codes;
-  const names = [amounts?.length ? amounts : null, fee].filter((codes) => codes !== null);
+  const names = [realCodes(column().codes), fee].filter((codes) => codes !== null);
   if (names.length === 0) return e;
   return { ...e, currencyOneOf: names[0]!.filter((c) => names.every((codes) => codes.includes(c))) };
 }

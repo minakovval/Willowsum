@@ -1520,14 +1520,19 @@ function noNumberBesideSide(
   scored: readonly Scores[],
   read: (cell: string) => string | null,
 ): void {
-  if (!facts.some((f) => f.kind.kind === "number" && !!f.header && sideTitle(f.header) !== null)) return;
+  const beside = (names: (header: string) => boolean): boolean =>
+    facts.some((f) => f.kind.kind === "number" && !!f.header && names(f.header));
+  const titled = beside((h) => sideTitle(h) !== null);
+  // «Withdrawal Amt» is no title of a side, yet a cheque's number is no sum beside it either (#2472).
+  if (!titled && !beside((h) => namesSide(h, "debit") || namesSide(h, "credit"))) return;
   const numbers = facts.flatMap((f, i) => (f.kind.kind === "number" ? [{ f, i }] : []));
   const found = guards.identifiers(
     numbers.map(({ f }) => f),
     read,
   );
   numbers.forEach(({ f, i }, k) => {
-    if ((found.has(k) || guards.numberNamed(f.header)) && !namesSum(f.header))
+    const numbered = guards.documentNumbers(f) || (titled && (found.has(k) || guards.numberNamed(f.header)));
+    if (numbered && !namesSum(f.header))
       drop(scored[i]!, ["amount", "debit", "credit", "balance", "fee", "original-amount", "exchange-rate"]);
   });
 }
