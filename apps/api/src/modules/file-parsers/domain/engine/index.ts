@@ -34,6 +34,7 @@ export { checkBalanceChain, CHECK_KINDS, compareFigures, isPassed } from "./fact
 export type {
   Check,
   CheckKind,
+  CheckReference,
   CheckState,
   FigureComparison,
   Reference,
@@ -42,7 +43,7 @@ export type {
 export { COLUMN_ROLES, columnFacts } from "./facts/columns.ts";
 export type { ColumnFacts, ColumnRole } from "./facts/columns.ts";
 export { ENGINE_VERSION, fileFacts, type FileFacts } from "./facts/file.ts";
-export { OPERATION_FIELDS, operationFactsBuilder, ruleAt } from "./facts/operations.ts";
+export { MAX_DISTINCT_RULES, OPERATION_FIELDS, operationFactsBuilder, ruleAt } from "./facts/operations.ts";
 export type { OperationFacts, OperationFactsBuilder, OperationField } from "./facts/operations.ts";
-export { BECAUSE, FactsError, makeRule } from "./facts/rule.ts";
-export type { Basis, Because, Rejected, Rule, RuleInput } from "./facts/rule.ts";
+export { BECAUSE, FactsError, makeRule, RULE_FIELDS } from "./facts/rule.ts";
+export type { Basis, Because, Rejected, Rule, RuleField, RuleInput } from "./facts/rule.ts";

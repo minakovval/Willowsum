@@ -1,5 +1,6 @@
-// A fact with its basis (ENG-06 FR 7): one decision, valid for a whole table or a group of records. Codes only, never
-// free text or a cell's text, because they may reach reports.
+// A fact with its basis (ENG-06 FR 7): one decision, valid for a whole table or a group of records. `field`, `basis`
+// and `because` are codes of closed sets. `value` and the variants are a code or the file's content, so a rule is never
+// safe for logs or reports.
 import { DomainError } from "@willowsum/domain-kernel";
 
 import type { TextBasis } from "../text/read-text.ts";
@@ -34,14 +35,27 @@ export const BECAUSE = [
 ] as const;
 export type Because = (typeof BECAUSE)[number];
 
+/** What a rule can be about: the role of a column, or a field of an operation. */
+export const RULE_FIELDS = [
+  "role",
+  "date",
+  "amount",
+  "direction",
+  "currency",
+  "account",
+  "state",
+  "description",
+] as const;
+export type RuleField = (typeof RULE_FIELDS)[number];
+
 export interface Rejected<R extends string> {
   readonly value: R;
   readonly because: Because;
 }
 
 export interface Rule<R extends string = string> {
-  readonly field: string;
-  /** Null exactly when the basis is `open`. */
+  readonly field: RuleField;
+  /** Null exactly when the basis is `open`. A code or the file's content: never safe for logs or reports. */
   readonly value: R | null;
   readonly basis: Basis;
   readonly because: Because;
@@ -58,7 +72,9 @@ export type FactsErrorCode =
   | "LINE_MISSING"
   | "FIELD_WITHOUT_RULE"
   | "REFERENCE_NOT_PRINTED"
-  | "CHAIN_RECORD_INVALID";
+  | "CHAIN_RECORD_INVALID"
+  | "TOO_MANY_RULES"
+  | "FILE_FACTS_INCOMPLETE";
 
 export class FactsError extends DomainError {
   /** The record or column concerned; never a value of the file. */
@@ -83,10 +99,12 @@ export function makeRule<R extends string>(input: RuleInput<R>): Rule<R> {
   const variants = [...alive, ...rejected.map((v) => v.value)];
   if (value !== null) variants.push(value);
   const valid =
+    RULE_FIELDS.includes(field) &&
     BASES.includes(basis) &&
     [because, ...rejected.map((v) => v.because)].every((code) => BECAUSE.includes(code)) &&
-    // ENG-06 FR 11: a single candidate without a proof stays open.
     (basis === "open" ? value === null && alive.length > 0 : value !== null) &&
+    // ENG-06 FR 11: a single candidate without a proof stays open. A proof or an answer is its own reason.
+    (basis === "open" || because !== "single-candidate") &&
     // A proof or an answer leaves nothing else alive.
     (basis === "strong" || basis === "open" || alive.length === 0) &&
     new Set(variants).size === variants.length;

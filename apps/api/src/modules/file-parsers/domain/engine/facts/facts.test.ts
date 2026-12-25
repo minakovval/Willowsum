@@ -12,6 +12,7 @@ import {
   ENGINE_VERSION,
   fileFacts,
   isPassed,
+  MAX_DISTINCT_RULES,
   makeRule,
   NothingToImportError,
   OPERATION_FIELDS,
@@ -24,6 +25,7 @@ import {
   type OperationField,
   type RecordLedger,
   type Rule,
+  type RuleField,
   type TableLayout,
 } from "../index.ts";
 
@@ -63,7 +65,7 @@ const linesOf = (ledger: RecordLedger) => ledger.records.map((_, index) => ({ li
 const rows = (...figures: [amount: string, balance: string][]) =>
   ledgerOf(figures.map(([amount, balance], day) => [`2026-03-0${day + 1}`, "x", amount, balance]));
 
-const rule = (field: string, value: string | null = "v"): Rule =>
+const rule = (field: RuleField, value: string | null = "v"): Rule =>
   value === null
     ? makeRule({ field, value, basis: "open", because: "no-proof", alive: ["a"] })
     : makeRule({ field, value, basis: "strong", because: "header-word" });
@@ -80,6 +82,7 @@ describe("rules", () => {
     expect(kept).toMatchObject({ value: "amount", basis: "proof", alive: [] });
     expect(kept.rejected).toEqual([{ value: "balance", because: "chain-breaks" }]);
     expect(Object.isFrozen(kept.rejected)).toBe(true);
+    expect(Object.isFrozen(kept.rejected[0])).toBe(true);
     // ENG-06 FR 11: a single unproven candidate stays open.
     expect(rule("role", null)).toMatchObject({ value: null, basis: "open", alive: ["a"] });
   });
@@ -94,6 +97,10 @@ describe("rules", () => {
     ["a variant both alive and rejected", { value: null, basis: "open", alive: ["b"], rejected: ["b"] }],
     ["free text instead of a code", { value: "a", basis: "proof", because: "Coffee 12,50" }],
     ["an unknown basis", { value: "a", basis: "guess" }],
+    ["an unknown field", { field: "Coffee 12,50", value: "a", basis: "proof" }],
+    ["a single candidate as a strong sign", { value: "a", basis: "strong", because: "single-candidate" }],
+    ["a single candidate as a proof", { value: "a", basis: "proof", because: "single-candidate" }],
+    ["a single candidate as an answer", { value: "a", basis: "person", because: "single-candidate" }],
   ])("ENG-06@engine FR 7: refuses %s", (_, over) => {
     const { rejected = [], ...rest } = over as { rejected?: string[] };
     const input = { field: "date", because: "no-proof", ...rest };
@@ -137,6 +144,23 @@ describe("column facts", () => {
     );
   });
 
+  it("ENG-06@engine FR 11: a single candidate is the reason of an open field only", () => {
+    const open = { field: "role", value: null, basis: "open", because: "single-candidate" } as const;
+    expect(makeRule({ ...open, alive: ["amount"] }).because).toBe("single-candidate");
+  });
+
+  it("ENG-06@engine FR 7: the column facts are checked, frozen copies", () => {
+    const own = { ...role("date"), rejected: [], alive: [] };
+    const facts = columnFacts(1, [{ column: 0, rule: own }]);
+    (own as { value: ColumnRole }).value = "balance";
+    expect(facts[0]!.value).toBe("date");
+    expect(Object.isFrozen(facts)).toBe(true);
+    const forged = { ...role("date"), because: "cell text" } as never;
+    expect(() => columnFacts(1, [{ column: 0, rule: forged }])).toThrow(
+      expect.objectContaining({ code: "RULE_INVALID" }),
+    );
+  });
+
   it("ENG-06@engine FR 7: refuses a rule of another field or an unknown role", () => {
     for (const bad of [rule("date"), rule("role", "cell text")]) {
       expect(() => columnFacts(1, [{ column: 0, rule: bad as Rule<ColumnRole> }])).toThrow(
@@ -164,6 +188,45 @@ describe("operation facts", () => {
     expect([...facts.lines]).toEqual([2, 4]);
     expect(() => operationFactsBuilder(ledger, [])).toThrow(
       expect.objectContaining({ code: "LINE_MISSING", at: 1 }),
+    );
+  });
+
+  it("ENG-07@engine FR 6: a file line is a whole number from 1", () => {
+    for (const line of [0, -1, 1.5, Number.NaN]) {
+      const split = ledger.records.map(() => ({ line }));
+      expect(() => operationFactsBuilder(ledger, split)).toThrow(
+        expect.objectContaining({ code: "LINE_MISSING" }),
+      );
+    }
+  });
+
+  it("ENG-06@engine FR 7: a rule is checked and copied when applied", () => {
+    const builder = everyField();
+    const own = { ...rule("date", "mine") };
+    builder.apply(own);
+    (own as { value: string }).value = "changed";
+    expect(ruleAt(builder.build(), 0, "date").value).toBe("mine");
+    const forged = { ...rule("date"), because: "cell text" } as never;
+    expect(() => builder.apply(forged)).toThrow(expect.objectContaining({ code: "RULE_INVALID" }));
+  });
+
+  it("ENG-06@engine FR 7: each build gives its own arrays", () => {
+    const builder = everyField();
+    const first = builder.build();
+    expect([first, first.rules, first.ruleOf].every((part) => Object.isFrozen(part))).toBe(true);
+    first.records[0] = 99;
+    first.lines[0] = 99;
+    first.ruleOf.date[0] = 99;
+    const second = builder.build();
+    expect([second.records[0], second.lines[0], second.ruleOf.date[0]]).toEqual([1, 2, 0]);
+  });
+
+  it("ENG-06@engine FR 7: refuses one distinct rule over the cap, never an equal one", () => {
+    const builder = operationFactsBuilder(ledger, linesOf(ledger));
+    for (let n = 0; n < MAX_DISTINCT_RULES; n++) builder.apply(rule("currency", `v${n}`), [1]);
+    builder.apply(rule("currency", "v0"), [3]);
+    expect(() => builder.apply(rule("currency", "one more"), [1])).toThrow(
+      expect.objectContaining({ code: "TOO_MANY_RULES" }),
     );
   });
 
@@ -295,7 +358,7 @@ describe("checks", () => {
     expect(compare()).toMatchObject({ state: "passed", because: "equal", difference: null, records: [] });
     const failed = compare({ computed: d("300"), records: [3] });
     expect(failed).toMatchObject({ state: "failed", because: "differs", records: [3] });
-    expect(failed.difference!.toString()).toBe("-250");
+    expect(failed.difference).toBe("-250");
     const missing = compare({ reference: { unavailable: "periods-overlap" } });
     expect(missing).toMatchObject({ state: "impossible", because: "periods-overlap", difference: null });
     expect(compare({ computed: null })).toMatchObject({ state: "impossible", because: "rows-unread" });
@@ -305,11 +368,14 @@ describe("checks", () => {
   it("ENG-07@engine FR 3: a printed line, the previous statement and the person are references", () => {
     expect(ledger.records[1]!.class).toBe("balance");
     for (const reference of [
-      { origin: "printed", record: 1, value: d("50") },
-      { origin: "previous-statement", value: d("50") },
-      { origin: "person", value: d("50") },
+      { origin: "printed", record: 1, value: d("100") },
+      { origin: "previous-statement", value: d("100") },
+      { origin: "person", value: d("100") },
     ] as const) {
-      expect(compare({ kind: "opening-balance", reference })).toMatchObject({ state: "passed", reference });
+      expect(compare({ kind: "opening-balance", computed: d("100"), reference })).toMatchObject({
+        state: "passed",
+        reference: { ...reference, value: "100" },
+      });
     }
   });
 
@@ -323,6 +389,8 @@ describe("checks", () => {
       { kind: "turnover-out", reference: { origin: "printed", record: 3, value: d("50") } },
       { reference: { origin: "printed", record: 0, value: d("50") } },
       { reference: { origin: "printed", record: 9, value: d("50") } },
+      // A balance line that prints 100 does not prove 50.
+      { kind: "opening-balance", reference: { origin: "printed", record: 1, value: d("50") } },
     ];
     for (const over of refused) {
       expect(() => compare(over)).toThrow(expect.objectContaining({ code: "REFERENCE_NOT_PRINTED" }));
@@ -345,12 +413,12 @@ describe("checks", () => {
   it("ENG-07@engine FR 1: a broken chain names the records where it breaks", () => {
     const broken = chain(rows(["-1", "99"], ["-2", "97"], ["-3", "90"], ["1", "92"]));
     expect(broken).toMatchObject({ state: "failed", records: [3, 4] });
-    expect(broken.difference!.toString()).toBe("-4");
+    expect(broken.difference).toBe("-4");
   });
 
   it("ENG-07@engine FR 1: a chain without a link is impossible, and takes each operation once", () => {
     const one = chain(rows(["-1", "99"], ["-2", ""]), [1, 2]);
-    expect(one).toMatchObject({ state: "impossible", because: "no-printed-figure" });
+    expect(one).toMatchObject({ state: "impossible", because: "no-printed-figure", unlinked: [1, 2] });
     expect(isPassed(one)).toBe(false);
     // Twice the same record, a balance line, no record.
     for (const records of [[2, 2], [1], [9]]) {
@@ -358,11 +426,154 @@ describe("checks", () => {
     }
   });
 
+  const line = (over: Partial<LedgerRecord>): RecordLedger["records"][number] => ({
+    index: 0,
+    class: "total",
+    reason: "known-total",
+    marks: [],
+    date: null,
+    continuationOf: null,
+    amount: null,
+    balance: null,
+    ...over,
+  });
+  const against = (record: LedgerRecord, value: string) =>
+    compareFigures(
+      { records: [record] },
+      {
+        ...scope,
+        kind: "printed-total",
+        computed: d(value),
+        reference: { origin: "printed", record: 0, value: d(value) },
+      },
+    );
+
+  it.each([
+    ["balance", "balance-word"],
+    ["total", "known-total"],
+    ["intro", "before-table"],
+    ["footer", "after-table"],
+    ["unrecognised", "total-does-not-match"],
+  ] as const)("ENG-07@engine FR 3: a %s line proves only the figure read in it", (kind, reason) => {
+    for (const read of [{ amount: d("7") }, { balance: d("7") }]) {
+      const record = line({ class: kind, reason, ...read });
+      expect(against(record, "7").state).toBe("passed");
+      expect(() => against(record, "8")).toThrow(expect.objectContaining({ code: "REFERENCE_NOT_PRINTED" }));
+    }
+    expect(() => against(line({ class: kind, reason }), "7")).toThrow(
+      expect.objectContaining({ code: "REFERENCE_NOT_PRINTED" }),
+    );
+  });
+
+  it.each([
+    ["unrecognised", "amount-unreadable"],
+    ["continuation", "text-of-operation-above"],
+    ["header", "header-line"],
+    ["empty", "blank"],
+  ] as const)(
+    "ENG-07@engine FR 3: a %s record with a figure read in it is no printed line",
+    (kind, reason) => {
+      const record = line({ class: kind, reason, amount: d("7") });
+      expect(() => against(record, "7")).toThrow(expect.objectContaining({ code: "REFERENCE_NOT_PRINTED" }));
+    },
+  );
+
+  it("ENG-07@engine FR 3: of the operations only an end one gives an opening or closing balance", () => {
+    const three = rows(["-30", "70"], ["-20", "50"], ["-5", "45"]);
+    for (const kind of ["opening-balance", "closing-balance"] as const) {
+      const at = (record: number, value: string) => () =>
+        compareFigures(three, {
+          ...scope,
+          kind,
+          computed: d(value),
+          reference: { origin: "printed", record, value: d(value) },
+        });
+      // The file may run from new to old, so either end serves either kind.
+      expect([at(1, "70")().state, at(3, "45")().state]).toEqual(["passed", "passed"]);
+      expect(at(2, "50")).toThrow(expect.objectContaining({ code: "REFERENCE_NOT_PRINTED" }));
+    }
+    // The end is the end among the operations that print a balance.
+    const gaps = rows(["-30", ""], ["-20", "50"], ["-5", ""]);
+    const reference = { origin: "printed", record: 2, value: d("50") } as const;
+    expect(
+      compareFigures(gaps, { ...scope, kind: "closing-balance", computed: d("50"), reference }).state,
+    ).toBe("passed");
+  });
+
+  it("ENG-07@engine FR 1: a figure no amount can hold proves nothing", () => {
+    const widest = `${"9".repeat(20)}.${"9".repeat(18)}`;
+    const person = (value: string) => ({ origin: "person", value: d(value) }) as const;
+    expect(compare({ computed: d(widest), reference: person(widest) }).state).toBe("passed");
+    for (const long of [`1${"0".repeat(20)}`, `0.${"0".repeat(18)}1`, "Infinity"]) {
+      for (const over of [
+        { computed: d(long), reference: person("1") },
+        { computed: d("1"), reference: person(long) },
+      ]) {
+        expect(compare(over)).toMatchObject({
+          state: "impossible",
+          because: "figure-out-of-range",
+          difference: null,
+          reference: null,
+        });
+      }
+    }
+    const long = `5${"0".repeat(62)}`;
+    for (const whole of [rows(["1", "100"], ["1", long]), rows([long, "100"], ["1", "101"])]) {
+      expect(chain(whole, [1, 2])).toMatchObject({ state: "impossible", because: "figure-out-of-range" });
+    }
+  });
+
+  it("ENG-07@engine FR 1: a chain takes only operations, even where another record has an amount", () => {
+    const records = [line({ amount: d("1"), balance: d("1") })];
+    expect(() => checkBalanceChain({ records }, { ...scope, records: [0] })).toThrow(
+      expect.objectContaining({ code: "CHAIN_RECORD_INVALID" }),
+    );
+  });
+
+  it("ENG-07@engine FR 1: a chain names the records it has no link for", () => {
+    const whole = rows(["-1", ""], ["-2", "97"], ["-3", ""], ["-4", "90"], ["-500", ""]);
+    expect(chain(whole, [1, 2, 3, 4, 5])).toMatchObject({ state: "passed", unlinked: [1, 2, 5] });
+    const long = `5${"0".repeat(62)}`;
+    const cut = rows(["-1", "99"], ["-2", "97"], [long, ""], ["-1", "50"], ["-1", "49"]);
+    expect(chain(cut, [1, 2, 3, 4, 5])).toMatchObject({
+      state: "impossible",
+      because: "figure-out-of-range",
+      unlinked: [1, 3, 4],
+    });
+    expect(compare().unlinked).toEqual([]);
+  });
+
+  it("ENG-07@engine FR 1: a check keeps its own frozen copies, and its figures survive a clone", () => {
+    const records = [3];
+    const value = d("50");
+    const reference = { origin: "printed", record: 3, value } as {
+      origin: "printed";
+      record: number;
+      value: Decimal;
+    };
+    const exact = "90071992547409.930000000000000001";
+    const failed = compare({ computed: d("300"), reference, records });
+    records.push(9);
+    reference.record = 9;
+    reference.value = d("999");
+    expect(failed).toMatchObject({ records: [3], reference: { origin: "printed", record: 3, value: "50" } });
+    const whole = chain(rows(["-1", "99"], ["-2", "90"]), [1, 2]);
+    for (const given of [failed, whole]) {
+      for (const part of [given, given.records, given.unlinked]) expect(Object.isFrozen(part)).toBe(true);
+    }
+    expect(Object.isFrozen(failed.reference)).toBe(true);
+    const long = compare({ computed: d("0"), reference: { origin: "person", value: d(exact) } });
+    expect(long).toMatchObject({ difference: exact, reference: { value: exact } });
+    for (const given of [failed, whole, long]) expect(structuredClone(given)).toStrictEqual({ ...given });
+  });
+
   it("ENG-07@engine FR 6: the reading has the engine version and every check, the impossible ones too", () => {
     const checks = [compare(), compare({ reference: { unavailable: "no-printed-figure" } })];
     const builder = operationFactsBuilder(ledger, linesOf(ledger));
     for (const field of OPERATION_FIELDS) builder.apply(rule(field satisfies OperationField));
-    const facts = fileFacts({ tables: [], operations: builder.build(), checks });
+    const tables = [columnFacts(1, [{ column: 0, rule: rule("role", "unused") as Rule<ColumnRole> }])];
+    const operations = builder.build();
+    const facts = fileFacts({ tables, operations, checks });
     expect(facts.engineVersion).toBe(ENGINE_VERSION);
     expect(ENGINE_VERSION.length).toBeGreaterThan(0);
     expect(ENGINE_VERSION.length).toBeLessThanOrEqual(16);
@@ -370,6 +581,13 @@ describe("checks", () => {
     expect(ENGINE_VERSION).not.toMatch(/^\d+$/);
     expect(facts.checks.map((check) => check.state)).toEqual(["passed", "impossible"]);
     // Plain data: it can leave the parse worker.
-    expect(structuredClone(facts.operations)).toEqual(facts.operations);
+    expect(structuredClone(facts)).toEqual(facts);
+    const extra = { tables, operations, checks, engineVersion: "9" };
+    expect(fileFacts(extra).engineVersion).toBe(ENGINE_VERSION);
+    for (const empty of [{ tables: [] }, { checks: [] }]) {
+      expect(() => fileFacts({ tables, operations, checks, ...empty })).toThrow(
+        expect.objectContaining({ code: "FILE_FACTS_INCOMPLETE" }),
+      );
+    }
   });
 });

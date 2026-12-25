@@ -3,7 +3,7 @@
 // the parse worker.
 import type { RecordLedger } from "../ledger.ts";
 import type { SplitRecord } from "../table/records.ts";
-import { FactsError, makeRule, type Rule } from "./rule.ts";
+import { FactsError, makeRule, type Rule, type RuleField } from "./rule.ts";
 
 /** The fields that change the money or the count, and the description. */
 export const OPERATION_FIELDS = [
@@ -14,7 +14,7 @@ export const OPERATION_FIELDS = [
   "account",
   "state",
   "description",
-] as const;
+] as const satisfies readonly RuleField[];
 export type OperationField = (typeof OPERATION_FIELDS)[number];
 
 export interface OperationFacts {
@@ -32,6 +32,13 @@ export interface OperationFactsBuilder {
   /** Throws while any operation lacks a rule for any field: an open or «no-column» rule is fine, a gap is not. */
   readonly build: () => OperationFacts;
 }
+
+/**
+ * A rule is a decision for a whole table or a group of records, so a real file has few. The cap stops a file that makes
+ * one per operation and field: 20 000 rules with 20 short variants each keep about 30 MiB (6 MiB without), 700 000 rules
+ * kept over 300 MiB. It bounds the number of rules, not the variants or the length of one.
+ */
+export const MAX_DISTINCT_RULES = 20_000;
 
 const perField = <T>(make: (field: OperationField) => T) =>
   Object.fromEntries(OPERATION_FIELDS.map((field) => [field, make(field)])) as Record<OperationField, T>;
@@ -63,6 +70,7 @@ export function operationFactsBuilder(
     const key = JSON.stringify(copy);
     let id = ids.get(key);
     if (id === undefined) {
+      if (rules.length === MAX_DISTINCT_RULES) throw new FactsError("TOO_MANY_RULES");
       id = rules.push(copy) - 1;
       ids.set(key, id);
     }
@@ -91,7 +99,13 @@ export function operationFactsBuilder(
           return slot - 1;
         }),
       );
-      return { records, lines, rules: [...rules], ruleOf };
+      // Typed arrays cannot be frozen, so each result gets its own copies.
+      return Object.freeze({
+        records: records.slice(),
+        lines: lines.slice(),
+        rules: Object.freeze([...rules]),
+        ruleOf: Object.freeze(ruleOf),
+      });
     },
   };
 }

@@ -45,5 +45,5 @@ export function columnFacts(
     if (rule.field !== "role" || !known) throw new FactsError("RULE_INVALID", column);
     byColumn.set(column, makeRule(rule));
   }
-  return Array.from({ length: columns }, (_, column) => byColumn.get(column)!);
+  return Object.freeze(Array.from({ length: columns }, (_, column) => byColumn.get(column)!));
 }

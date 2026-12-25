@@ -2,6 +2,7 @@
 import type { Check } from "./checks.ts";
 import type { ColumnFacts } from "./columns.ts";
 import type { OperationFacts } from "./operations.ts";
+import { FactsError } from "./rule.ts";
 
 /** 1 to 16 characters; never a plain integer, which the old reader's versions are. Grows with the reading (FR 15). */
 export const ENGINE_VERSION = "n1";
@@ -15,7 +16,9 @@ export interface FileFacts {
   readonly checks: readonly Check[];
 }
 
-export const fileFacts = (facts: Omit<FileFacts, "engineVersion">): FileFacts => ({
-  engineVersion: ENGINE_VERSION,
-  ...facts,
-});
+/** Refuses a reading without a table or without a check: the impossible checks are named too (ENG-07 FR 6). */
+export function fileFacts(facts: Omit<FileFacts, "engineVersion">): FileFacts {
+  if (facts.tables.length === 0 || facts.checks.length === 0) throw new FactsError("FILE_FACTS_INCOMPLETE");
+  // The version goes last: no extra key of the input replaces it.
+  return { ...facts, engineVersion: ENGINE_VERSION };
+}
