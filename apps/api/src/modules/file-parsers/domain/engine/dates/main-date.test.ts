@@ -7,11 +7,13 @@ import {
   answerDateOrder,
   answerPrimaryDate,
   answerYear,
+  dateQuestion,
   dateReader,
   decideDates,
   mainDates,
   type DateDecision,
   type DateRole,
+  yearQuestion,
 } from "./column.ts";
 
 const UPLOADED = "2026-12-25";
@@ -109,6 +111,50 @@ describe("the main date of a record", () => {
       column: 0,
       dates: ["2026-03-01", null, null, null, null],
     });
+  });
+
+  it("ENG-04@engine FR 4, FR 7: a main column that contradicts itself dates only its certain rows and asks for a look", () => {
+    const main = ["13/01/2026", "01/14/2026", "02/03/2026"];
+    const decision = decide([main, ["2026-01-15", "2026-01-16", "2026-03-04"]]);
+    expect(mainDates(decision)).toBeNull();
+    const chosen = answerPrimaryDate(decision, 0);
+    const read = mainDates(chosen)!;
+    expect(read).toEqual({ column: 0, dates: ["2026-01-13", "2026-01-14", null] });
+    expect(chosen.columns[read.column]!.review).toBe(true);
+  });
+
+  it("ENG-04@engine FR 4, FR 5: a row whose year is open has no main date and the year is asked", () => {
+    const decision = decide([["13/04", "14/04/2026"]]);
+    expect(mainDates(decision)).toEqual({ column: 0, dates: [null, "2026-04-14"] });
+    expect(yearQuestion(decision)?.columns).toEqual([0]);
+    const answered = answerYear(decision, 2025);
+    expect(mainDates(answered)?.dates).toEqual(["2025-04-13", "2026-04-14"]);
+    expect(yearQuestion(answered)).toBeNull();
+  });
+
+  it("ENG-04@engine FR 4: columns that look the same read nothing while an open order may still tell them apart", () => {
+    const decision = decide([
+      ["03/04/2026", "13/04/2026"],
+      ["03/04/2026", "2026-04-13"],
+    ]);
+    expect(decision.primary).toMatchObject({ value: "0", because: "same-in-all-rows" });
+    expect(dateQuestion(decision)?.columns).toEqual([1]);
+    expect(mainDates(decision)).toBeNull();
+    const differing = answerDateOrder(decision, "mdy");
+    expect(differing.primary!.basis).toBe("open");
+    expect(mainDates(differing)).toBeNull();
+    expect(mainDates(answerPrimaryDate(differing, 1))?.dates).toEqual(["2026-03-04", "2026-04-13"]);
+    expect(mainDates(answerDateOrder(decision, "dmy"))?.dates).toEqual(["2026-04-03", "2026-04-13"]);
+  });
+
+  it("ENG-04@engine EC 8: a proven order still leaves the main date to the person", () => {
+    const decision = decide([
+      ["03/04/2026", "05/04/2026"],
+      ["2026-04-04", "2026-04-06"],
+    ]);
+    expect(mainDates(decision)).toBeNull();
+    expect(mainDates(answerPrimaryDate(decision, 0))?.dates).toEqual(["2026-04-03", "2026-04-05"]);
+    expect(mainDates(answerPrimaryDate(decision, 1))?.dates).toEqual(["2026-04-04", "2026-04-06"]);
   });
 
   it("ENG-04@engine FR 4: the operations of the ledger carry the dates of the chosen column", () => {
