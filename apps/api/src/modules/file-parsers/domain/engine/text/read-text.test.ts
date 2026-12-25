@@ -156,6 +156,11 @@ describe("ENG-01@engine: encoding and text of the file", () => {
     ["5 únor 2026;-1.50", "cp852", "windows-1252"],
     ["5. říjen;-1.50", "mac-centraleurope", null],
     ["Kraków;-321.50 zł", "windows-1250", "windows-1252"],
+    // A no-break space is a letter in another reading: it must not hide the month or the currency.
+    ["5-го\u00a0травня 2026;-1.50", "windows-1251", "windows-1252"],
+    ["5 грудня\u00a0Shop;-1.50", "windows-1251", null],
+    ["Воскресенье\u00a0декабря 5;-1.50", "windows-1251", "windows-1252"],
+    ["Café Nord;1\u00a0250,00\u00a0zł", "cp852", null],
   ])("ENG-01@engine FR 3: «%s» in %s, declared %s, is an open field", (row, encoding, declared) => {
     expect(read(encode(`Date;Payee;Sum\n${row}\n`, encoding), declared).basis).toBe("open");
   });

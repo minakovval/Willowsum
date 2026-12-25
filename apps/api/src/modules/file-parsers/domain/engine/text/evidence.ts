@@ -154,10 +154,10 @@ const FIGURE_SEPARATORS = new Set(Array.from(" .,-/'", (c) => c.charCodeAt(0)));
 const MAX_WORDS = 20_000;
 const isDigit = (b: number | undefined) => b !== undefined && b >= 48 && b <= 57;
 
-function besideFigure(bytes: Uint8Array, from: number, step: 1 | -1): boolean {
+function besideFigure(bytes: Uint8Array, from: number, step: 1 | -1, spaces: ReadonlySet<number>): boolean {
   for (let i = from, passed = 0; passed < 3; i += step, passed++) {
     if (isDigit(bytes[i])) return true;
-    if (!FIGURE_SEPARATORS.has(bytes[i]!) && bytes[i] !== 0xa0) return false;
+    if (!FIGURE_SEPARATORS.has(bytes[i]!) && !spaces.has(bytes[i]!)) return false;
   }
   return false;
 }
@@ -203,23 +203,28 @@ export function figuresDepend(
     return signs.length > 0 && !readings[0]![before]!.letter && !readings[0]![after]!.letter;
   });
   if (decides) return true;
+  // A no-break space is 0xA0 in Windows and ISO pages, 0xFF in DOS pages, 0xCA in Mac pages.
+  const spaces = new Set(
+    [0xa0, 0xca, 0xff].filter((b) => readings.some((list) => list[b]!.text === "\u00a0")),
+  );
   const words = new Set<string>();
   for (let i = 0; i < bytes.length; i++) {
     if (!letter(bytes[i]!)) continue;
     let end = i;
     let changes = false;
     for (; end < bytes.length && letter(bytes[end]!); end++) if (differs[bytes[end]!]) changes = true;
-    if (changes && (besideFigure(bytes, i - 1, -1) || besideFigure(bytes, end, 1))) {
-      // Longer than any month or currency word: its beginning is enough.
-      const word = String.fromCharCode(...bytes.subarray(i, Math.min(end, i + 16)));
+    if (changes && (besideFigure(bytes, i - 1, -1, spaces) || besideFigure(bytes, end, 1, spaces))) {
+      // Longer than a month or currency word with its neighbours: the beginning is enough.
+      const word = String.fromCharCode(...bytes.subarray(i, Math.min(end, i + 64)));
       if (!words.has(word)) {
         if (words.size === MAX_WORDS) return true;
         words.add(word);
-        const read = (list: readonly Char[]) =>
+        // «5 травня<NBSP>Shop»: that space is a letter in another reading, so each reading cuts its own words.
+        const parts = (list: readonly Char[]) =>
           Array.from(word, (c) => list[c.charCodeAt(0)]!.text)
             .join("")
-            .replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, "");
-        if (readings.some((list) => namesFigure(read(list)))) return true;
+            .split(/[^\p{L}\p{M}]+/u);
+        if (readings.some((list) => parts(list).some(namesFigure))) return true;
       }
     }
     i = end - 1;
