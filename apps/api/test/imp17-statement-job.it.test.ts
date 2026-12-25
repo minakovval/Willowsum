@@ -668,4 +668,10 @@ describe("IMP-17@poc FR 3: a balance of unknown meaning is not the account's bal
     expect(await recorded(CARD_CONFIRMED, "credit-card")).toEqual(["-515"]);
     expect(await recorded(ORDINARY, "current")).toEqual(["1040"]);
   });
+
+  it("IMP-17@poc FR 3: a printed balance below zero is recorded, also beside money in only", async () => {
+    const OWED = table(["2026-10-01,Pay,10.00,-500.00", "2026-10-02,Pay,10.00,-490.00"]);
+    expect(await recorded(OWED, "credit-card")).toEqual(["-490"]);
+    expect(await recorded(OWED, "current")).toEqual(["-490"]);
+  });
 });

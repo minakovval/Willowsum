@@ -1,0 +1,424 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import { applicationsTx } from "../src/modules/import-sessions/adapters/db/applications.ts";
+import {
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+} from "../src/modules/import-sessions/index.ts";
+import { createLedger } from "../src/modules/ledger/index.ts";
+import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+
+/**
+ * IMP-08@main-flows FR 13, IMP-08@import FR 13: while «Застосувати» writes, the batch read says how many rows are
+ * handled of how many — through the real API and a real PostgreSQL. The write is held open by an advisory lock the test
+ * takes, which a test-only trigger waits for on the row «Пауза». Synthetic data only.
+ */
+const WEB = "http://localhost:5173";
+const now = Date.parse("2026-11-20T10:00:00Z");
+/** Each reading a second later while `ticking`, so every row's progress is due; else the time stands. */
+let ticking = false;
+let ticks = 0;
+const clock = { now: () => (ticking ? now + 1000 * (ticks += 1) : now) };
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let app: ReturnType<typeof buildServer>;
+const accountsOf = new Map<string, PostingAccount>();
+const closed = new Set<string>();
+const accounts: Pick<AccountDirectory, "postingAccount"> = {
+  postingAccount: async (householdId, accountId) => {
+    const found = accountsOf.get(`${householdId}/${accountId}`) ?? null;
+    return found && closed.has(householdId) ? { ...found, status: "closed" as const } : found;
+  },
+};
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly eur: string;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  const eur = randomUUID();
+  accountsOf.set(`${householdId}/${eur}`, {
+    accountId: eur,
+    kind: "current",
+    status: "active",
+    subaccounts: [{ subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() }],
+  });
+  return { accountId, householdId, eur };
+}
+
+function call(space: Space, method: "GET" | "POST", url: string, body?: unknown, scoped = false) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({
+        userId: space.accountId,
+        householdId: space.householdId,
+        ...(scoped ? { role: "editor", scoped: true } : {}),
+      }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+/** A statement of `rows` rows of 10.00 EUR each (date, description), its balances agreeing. */
+function statement(rows: readonly (readonly [string, string])[]): Buffer {
+  const lines = [
+    "Вхідний залишок:;1000.00 EUR",
+    "Дата;Сума;Опис",
+    ...rows.map(([date, description]) => `${date};10.00;${description}`),
+    `Кінцевий залишок:;${1000 + 10 * rows.length}.00 EUR`,
+  ];
+  return Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
+}
+
+async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const body = Buffer.concat([
+    ...parts.map((p) =>
+      Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${p.name}"\r\nContent-Type: text/csv\r\n\r\n`,
+        ),
+        p.bytes,
+        Buffer.from("\r\n"),
+      ]),
+    ),
+    Buffer.from(`--${boundary}--\r\n`),
+  ]);
+  const res = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: body,
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return { batchId, fileIds: (res.json().files as { id: string }[]).map((f) => f.id) };
+}
+
+/** Runs the space's import queue until nothing is due (the parse jobs, then their audit hand-offs). */
+async function work(householdId: string): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: {
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+/** A batch of these files parsed for the space's EUR account (or for none). */
+async function parsedBatch(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
+  const batch = await batchWith(space, parts);
+  const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+    files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  await work(space.householdId);
+  return batch;
+}
+
+beforeAll(async () => {
+  db = await setupRealModules(8);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          apply: {
+            transactions: createImportedTransactions(db.databases.for("transactions"), {
+              accounts,
+              ledger: createLedger(db.databases.for("ledger")),
+              audit,
+              newId: randomUUID,
+              now: clock.now,
+            }),
+          },
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+const apply = (space: Space, batchId: string) => call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+const read = (space: Space, batchId: string) => call(space, "GET", `/v1/import/batches/${batchId}`);
+
+const HOLD = 1_308_201;
+
+/** Holds the write at the row «Пауза» while `during` runs; resolves with the apply's answer. */
+async function held(space: Space, batchId: string, during: () => Promise<void>) {
+  const lock = new pg.Client({ connectionString: db.url });
+  await lock.connect();
+  try {
+    await lock.query("SELECT pg_advisory_lock($1)", [HOLD]);
+    const answer = apply(space, batchId).then((r) => r);
+    try {
+      await during();
+    } finally {
+      await lock.query("SELECT pg_advisory_unlock($1)", [HOLD]);
+    }
+    return await answer;
+  } finally {
+    await lock.end();
+  }
+}
+
+/** The batch read once its progress is this; each read while the write is held. */
+const progressIs = (space: Space, batchId: string, expected: { done: number; rows: number }) =>
+  vi.waitFor(
+    async () => {
+      const body = (await read(space, batchId)).json();
+      expect(body).toMatchObject({ applying: true, applyProgress: expected });
+    },
+    { timeout: 4000, interval: 25 },
+  );
+
+const rowsWritten = async (householdId: string) =>
+  Number(
+    (
+      await db.owner.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM transactions.transactions WHERE household_id = $1`,
+        [householdId],
+      )
+    ).rows[0]!.n,
+  );
+
+const storedResult = async (batchId: string) =>
+  (
+    await db.owner.query<{ result: unknown; attempt_id: string }>(
+      `SELECT result, attempt_id FROM import_sessions.batch_applications WHERE batch_id = $1`,
+      [batchId],
+    )
+  ).rows[0];
+
+const save = (space: Space, batchId: string, attemptId: string) =>
+  db.databases
+    .for("import-sessions")
+    .inHousehold(space.householdId, (q) =>
+      applicationsTx(q).saveProgress(batchId, attemptId, { done: 1, rows: 9 }),
+    );
+
+const JANUARY = [
+  ["05.01.2026", "Перша"],
+  ["06.01.2026", "Друга"],
+  ["07.01.2026", "Третя"],
+] as const;
+
+describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on the batch read", () => {
+  beforeAll(async () => {
+    await db.owner.query(`
+      CREATE FUNCTION public.imp08_hold() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN PERFORM pg_advisory_xact_lock(${HOLD}); RETURN NEW; END $$;
+      CREATE TRIGGER imp08_hold BEFORE INSERT ON transactions.transactions
+        FOR EACH ROW WHEN (NEW.bank_description = 'Пауза') EXECUTE FUNCTION public.imp08_hold();`);
+  });
+
+  it("IMP-08@main-flows FR 13: while the rows are written the read says done of rows, duplicates done once planned; afterwards null and the counts are whole", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { batchId } = await parsedBatch(space, [
+      { name: "sichen.csv", bytes: statement(JANUARY) },
+      { name: "sichen-ta-pauza.csv", bytes: statement([...JANUARY, ["20.01.2026", "Пауза"]]) },
+    ]);
+    expect((await read(space, batchId)).json().applyProgress).toBeNull();
+    ticking = true;
+    const res = await held(space, batchId, async () => {
+      await progressIs(space, batchId, { done: 6, rows: 7 });
+      expect((await read(other, batchId)).statusCode).toBe(404);
+      // A scoped member of the same space gets the answer of an unknown batch, with no progress in it.
+      const scoped = await call(space, "GET", `/v1/import/batches/${batchId}`, undefined, true);
+      expect(scoped.statusCode).toBe(404);
+      expect(leakText(scoped.body)).not.toContain("applyProgress");
+      // Another attempt's save touches nothing.
+      await save(space, batchId, randomUUID());
+      expect((await read(space, batchId)).json().applyProgress).toEqual({ done: 6, rows: 7 });
+      expect(await rowsWritten(space.householdId)).toBe(0);
+    }).finally(() => (ticking = false));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 4, duplicate: 3, files: 2 });
+    expect((await read(space, batchId)).json()).toMatchObject({ applying: false, applyProgress: null });
+    expect(await rowsWritten(space.householdId)).toBe(4);
+
+    // A save that comes after the finish changes nothing.
+    const finished = await storedResult(batchId);
+    expect(finished!.result).not.toHaveProperty("progress");
+    await save(space, batchId, finished!.attempt_id);
+    expect(await storedResult(batchId)).toEqual(finished);
+  });
+
+  it("IMP-08@main-flows FR 13: a save names its own space and batch even without the database's row policy", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const attemptId = randomUUID();
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const created = await createBatchBeside(db.owner, space, () =>
+        call(space, "POST", "/v1/import/batches", {}),
+      );
+      expect(created.statusCode, created.body).toBe(201);
+      const id = created.json().id as string;
+      ids.push(id);
+      await db.owner.query(
+        `INSERT INTO import_sessions.batch_applications
+           (household_id, batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id)
+         VALUES ($1, $2, '{"counts":{}}', $3, now(), true, 'parsed', $4)`,
+        [space.householdId, id, space.accountId, attemptId],
+      );
+    }
+    // The owner's connection passes the row policy, so only the statement's own conditions are left.
+    const saveAs = (householdId: string, batchId: string) =>
+      applicationsTx({
+        householdId,
+        query: (text, values) =>
+          db.owner.query(
+            text.replace("UPDATE batch_applications", "UPDATE import_sessions.batch_applications"),
+            values as unknown[],
+          ),
+      }).saveProgress(batchId, attemptId, { done: 1, rows: 9 });
+    const results = () => Promise.all(ids.map(async (id) => (await storedResult(id))!.result));
+    await saveAs(other.householdId, ids[0]!);
+    expect(await results()).toEqual([{ counts: {} }, { counts: {} }]);
+    await saveAs(space.householdId, ids[0]!);
+    expect(await results()).toEqual([{ counts: {}, progress: { done: 1, rows: 9 } }, { counts: {} }]);
+  });
+
+  it("IMP-08@import FR 13: a file's end is saved whatever the time, and rows are counted over all files", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, [
+      { name: "sichen.csv", bytes: statement(JANUARY) },
+      {
+        name: "liutyi.csv",
+        bytes: statement([
+          ["05.02.2026", "Пауза"],
+          ["06.02.2026", "Пʼята"],
+          ["07.02.2026", "Шоста"],
+        ]),
+      },
+    ]);
+    const res = await held(space, batchId, () => progressIs(space, batchId, { done: 3, rows: 6 }));
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await read(space, batchId)).json().applyProgress).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 13: a write refused after progress was shown leaves no progress and nothing written", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, [
+      { name: "sichen.csv", bytes: statement(JANUARY) },
+      { name: "liutyi.csv", bytes: statement([["05.02.2026", "Пауза"]]) },
+    ]);
+    const res = await held(space, batchId, async () => {
+      await progressIs(space, batchId, { done: 3, rows: 4 });
+      closed.add(space.householdId);
+    });
+    expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    expect((await read(space, batchId)).json()).toMatchObject({ applying: false, applyProgress: null });
+    expect(await storedResult(batchId)).toBeUndefined();
+    expect(await rowsWritten(space.householdId)).toBe(0);
+  });
+
+  it("IMP-08@main-flows FR 13: a save of the progress that fails does not fail the apply", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, [{ name: "sichen.csv", bytes: statement(JANUARY) }]);
+    await db.owner.query(`
+      CREATE SEQUENCE public.imp08_failed_saves;
+      GRANT USAGE ON SEQUENCE public.imp08_failed_saves TO PUBLIC;
+      CREATE FUNCTION public.imp08_fail() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN PERFORM nextval('public.imp08_failed_saves'); RAISE EXCEPTION 'synthetic'; END $$;
+      CREATE TRIGGER imp08_fail BEFORE UPDATE ON import_sessions.batch_applications
+        FOR EACH ROW WHEN (NEW.result ? 'progress') EXECUTE FUNCTION public.imp08_fail();`);
+    try {
+      const res = await apply(space, batchId);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json().result.counts).toMatchObject({ import: 3 });
+      expect(await rowsWritten(space.householdId)).toBe(3);
+      // The trigger did fire: the saves were tried and failed (a sequence is not rolled back).
+      await vi.waitFor(async () => {
+        const { rows } = await db.owner.query<{ called: boolean }>(
+          `SELECT is_called AS called FROM public.imp08_failed_saves`,
+        );
+        expect(rows[0]!.called).toBe(true);
+      });
+    } finally {
+      await db.owner.query("DROP TRIGGER imp08_fail ON import_sessions.batch_applications");
+    }
+  });
+});

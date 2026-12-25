@@ -49,6 +49,9 @@ async function open(page: Page) {
     const send = (body: unknown) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     if (path === `/v1/import/batches/${BATCH}/accounts`) return send({ accounts });
+    if (path === `/v1/import/batches/${BATCH}/transactions`)
+      return send({ items: [], nextCursor: null, count: 170, from: "2026-10-01", to: "2026-10-30" });
+    if (path === `/v1/import/batches/${BATCH}/pairs`) return send({ items: [], more: false });
     if (path === `/v1/import/batches/${BATCH}/parse`) return send({ files: [] });
     if (path === `/v1/import/batches/${BATCH}`) return send(batch);
     if (path === "/v1/accounts") return send({ items: [], nextCursor: null });
@@ -220,6 +223,9 @@ async function openDone(page: Page) {
     if (path === `/v1/import/batches/${BATCH}/rollback`) return send({ batch: applied, rollback });
     if (path === `/v1/import/batches/${BATCH}/created-accounts`) return send({ accounts: [] });
     if (path === `/v1/import/batches/${BATCH}/created-categories`) return send({ categories: [] });
+    if (path === `/v1/import/batches/${BATCH}/transactions`)
+      return send({ items: [], nextCursor: null, count: 170, from: "2026-10-01", to: "2026-10-30" });
+    if (path === `/v1/import/batches/${BATCH}/pairs`) return send({ items: [], more: false });
     if (path === `/v1/import/batches/${BATCH}/parse`) return send({ files: [] });
     if (path === "/v1/category-rule-derivations") return send({ items: [] });
     if (path === "/v1/import/history") return send({}, 500);

@@ -9,8 +9,9 @@
 #
 # Steps: check both arguments again; log in to the registry with the server's own instance principal (no stored
 # credential, no GitHub token on the server); check that the tag in the registry points at this very digest; pull by
-# digest; then the release itself (C5d; CICD-05 FR2, FR3, FR5): a named restore point in the WAL (refused unless the
-# WAL archive is on and working), the migrations as a step of their own, the new image in the free API slot next to
+# digest; check the database passwords of api.env (#2191); then the release itself (C5d; CICD-05 FR2, FR3, FR5): a named
+# restore point in the WAL (refused unless the WAL archive is on and working), the migrations as a step of their own, a
+# login for the roles they made (db-logins, #2191), the new image in the free API slot next to
 # the live one, the proxy switched to it once Docker's probe says «готовий», the worker and the scheduler replaced, the
 # old slot stopped after its last requests. Until the switch the previous release serves; a failure after it goes back
 # to the previous image without touching the schema. After the switch the smoke test of the new image (C5e; CICD-05
@@ -34,6 +35,8 @@ umask 077
 app=/opt/willowsum/app
 proxy=/opt/willowsum/proxy
 journal="$app/releases.log"
+db_logins=/opt/willowsum/db-logins
+registry_lib=/opt/willowsum/registry-login.sh # registry_login, shared with drill-image-pull (#2191)
 TAG_RE='^[0-9a-f]{7}$'
 DIGEST_RE='^sha256:[0-9a-f]{64}$'
 REPO_RE='^[a-z0-9-]+\.ocir\.io(/[a-z0-9]+([._-][a-z0-9]+)*)+/api$'
@@ -102,6 +105,8 @@ journal_open=1
 
 # The repository comes from the server's own file, never from the command: read one checked line, nothing is sourced.
 # Checked after the lock with the journal open, so a refusal for missing configuration is a journal line too.
+[ -r "$registry_lib" ] || die "missing $registry_lib: copy the whole infra/server folder and run setup.sh again"
+[ -x "$db_logins" ] || die "missing $db_logins: copy the whole infra/server folder and run setup.sh again"
 [ -f "$app/release.conf" ] || die "missing $app/release.conf (docs/ops/server-base.md)"
 repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
 [[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
@@ -140,57 +145,13 @@ if [ -f "$app/migrate.env" ] && { ! grep -q '^DATABASE_URL=.' "$app/migrate.env"
   die "migrate.env has no DATABASE_URL (docs/ops/server-base.md, section 5)"
 fi
 # end of the variable files check
-# The watch of the release before this run ends: it must not read the new release's requests as the old one's. After
-# the check above, so a refused run leaves it watching.
-[ "$1" = rollback ] || systemctl stop willowsum-watch >/dev/null 2>&1 || true
 host="${repo%%/*}"
 path="${repo#*/}"
 # The metadata guard for the Run Command user again (idempotent): a firewall reload since boot drops it.
 /opt/willowsum/imds-guard >/dev/null || die "the instance metadata guard for ocarun could not be applied"
 
-imds() { curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' "http://169.254.169.254/opc/v2/$1"; }
-pem_body() { sed '/-----/d' "$1" | tr -d '\n'; }
-sign() { openssl dgst -sha256 -sign "$1" | base64 -w0; } # sign <key file>, signing string on stdin
-
-# Instance principal → session token (X.509 federation at the auth service of the region) → registry token, signed
-# with that session (the same token endpoint as the push job of image-build.yml). Oracle documents this flow for its
-# SDKs, not for a shell; verify on the first run (key id format «fed-x509-sha256» and the request body).
-registry_login() {
-  local region tenancy fp pub body_sha len date auth sig code
-  imds identity/cert.pem >"$work/leaf.pem"
-  imds identity/key.pem >"$work/leaf.key"
-  imds identity/intermediate.pem >"$work/inter.pem"
-  region="$(imds instance/canonicalRegionName)"
-  [[ "$region" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]] || die "unexpected region name from the instance metadata"
-  tenancy="$(openssl x509 -in "$work/leaf.pem" -noout -subject -nameopt RFC2253 | grep -oE 'opc-tenant:ocid1\.tenancy\.[a-z0-9._-]+' | head -n1 | cut -d: -f2)"
-  [ -n "$tenancy" ] || die "no tenancy in the instance certificate"
-  fp="$(openssl x509 -in "$work/leaf.pem" -noout -fingerprint -sha256 | cut -d= -f2)"
-  openssl genrsa -out "$work/session.pem" 2048 2>/dev/null
-  openssl rsa -in "$work/session.pem" -pubout -out "$work/session.pub" 2>/dev/null
-  pub="$(pem_body "$work/session.pub")"
-  jq -n --arg c "$(pem_body "$work/leaf.pem")" --arg p "$pub" --arg i "$(pem_body "$work/inter.pem")" \
-    '{certificate: $c, publicKey: $p, intermediateCertificates: [$i], purpose: "DEFAULT", fingerprintAlgorithm: "SHA256"}' >"$work/x509.json"
-  auth="auth.$region.oraclecloud.com"
-  body_sha="$(openssl dgst -sha256 -binary "$work/x509.json" | base64 -w0)"
-  len="$(wc -c <"$work/x509.json")"
-  date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
-  sig="$(printf 'date: %s\n(request-target): post /v1/x509\nhost: %s\nx-content-sha256: %s\ncontent-type: application/json\ncontent-length: %s' \
-    "$date" "$auth" "$body_sha" "$len" | sign "$work/leaf.key")"
-  code="$(printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"%s/fed-x509-sha256/%s\\",algorithm=\\"rsa-sha256\\",headers=\\"date (request-target) host x-content-sha256 content-type content-length\\",signature=\\"%s\\""\n' "$tenancy" "$fp" "$sig" \
-    | curl -sS -K - -o "$work/session.json" -w '%{http_code}' -X POST "https://$auth/v1/x509" -H "date: $date" \
-      -H "x-content-sha256: $body_sha" -H 'content-type: application/json' --data-binary "@$work/x509.json")" || code="no response"
-  [[ "$code" =~ ^2[0-9][0-9]$ ]] || die "instance principal session: HTTP $code"
-  jq -r '.token // empty' "$work/session.json" >"$work/session.token"
-  [ -s "$work/session.token" ] || die "instance principal session: no token"
-  date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
-  sig="$(printf 'date: %s\n(request-target): get /20180419/docker/token\nhost: %s' "$date" "$host" | sign "$work/session.pem")"
-  code="$(printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"ST$%s\\",algorithm=\\"rsa-sha256\\",headers=\\"date (request-target) host\\",signature=\\"%s\\""\n' "$(cat "$work/session.token")" "$sig" \
-    | curl -sS -K - -o "$work/registry.json" -w '%{http_code}' -H "date: $date" "https://$host/20180419/docker/token")" || code="no response"
-  [[ "$code" =~ ^2[0-9][0-9]$ ]] || die "registry token: HTTP $code"
-  jq -r '.token // empty' "$work/registry.json" >"$work/registry.token"
-  [ -s "$work/registry.token" ] || die "registry token: empty"
-  docker login --username BEARER_TOKEN --password-stdin "$host" <"$work/registry.token" >/dev/null
-}
+# shellcheck source=registry-login.sh
+. "$registry_lib"
 
 # The tag in the registry must point at the digest the pipeline passed (the tags are immutable, infra/start/registry.tf).
 check_tag() {
@@ -231,6 +192,20 @@ restore_point() {
 
 # CICD-05@cloud FR 2: the migrations of the new image, a step of their own before any code is switched.
 migrate_schema() { compose run --rm --no-deps -T release scripts/migrate.ts; }
+
+# #2191: before any change, api.env must hold the database passwords the new image needs: its modules (its own
+# module-rules.json) and every role that already logs in. db-logins names the variables, never a value.
+check_db_passwords() {
+  local modules why
+  modules="$(docker run --rm --network none --read-only --cap-drop=ALL --entrypoint cat "$new_img" module-rules.json | jq -r '.modules | keys[]')" \
+    && [ -n "$modules" ] || die "the module list of the image $tag cannot be read"
+  # shellcheck disable=SC2086 # one word per module; db-logins checks each
+  why="$("$db_logins" check $modules 2>&1)" && return 0
+  printf '%s\n' "$why" >&2 # the whole message; the journal line below keeps its alphabet
+  why="${why##*ERROR: }"
+  why="${why//$'\n'/ }"
+  die "database passwords: ${why//[^A-Za-z0-9 ,;:()._\/-]/}"
+}
 
 # CICD-05@cloud FR 4: the smoke account of the test space, made by the new release's image before its smoke test can need
 # it (scripts/smoke-account.ts: api.env's module roles and smoke.env). A repeated run changes nothing.
@@ -340,6 +315,10 @@ check_tag
 docker pull -q "$repo@$digest" >/dev/null || die "the pull of $tag failed"
 
 new_img="$repo@$digest"
+[ "$action" = rollback ] || check_db_passwords
+# The watch of the release before this run ends: it must not read the new release's requests as the old one's. After
+# every check above, so a refused run leaves it watching.
+[ "$action" = rollback ] || systemctl stop willowsum-watch >/dev/null 2>&1 || true
 serving="${prev_tag:-no release}"
 live="$(live_slot)" # the slot the proxy serves now; empty before the first release and in the C5c layout
 old_slot=""         # the slot of the previous release to go back to; empty when there is none
@@ -357,7 +336,7 @@ img_b="$new_img"
 img_roles="$old_img"
 save_env
 
-# 1. Restore point, 2. migrations: the previous release keeps serving through both (its code works with the new schema,
+# 1. Restore point, 2. migrations and the logins of new roles: the previous release keeps serving through both (its code works with the new schema,
 #    ARC-03 FR 4), and a failure here changes no code (CICD-05 FR 5: no schema rollback). A rollback skips both.
 if [ "$action" = release ]; then
   restore_point || { WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag refused: no restore point"; die "no restore point (WAL archive off, never archived a segment or failing, or the database refused); nothing changed"; }
@@ -365,6 +344,13 @@ if [ "$action" = release ]; then
   if ! migrate_schema; then
     WS_ALERT_KIND=migration-failed WS_ALERT_TAG="$tag" alert "release $tag: the migrations failed; $serving still serves"
     record "failed: migrations; $serving still serves"
+    exit 1
+  fi
+  # #2191: the roles the migrations have just made get their login, before anything of the new image connects. Only
+  # those: the passwords the live release uses stay as they are, so a later failure of this run leaves it working.
+  if ! "$db_logins" new; then
+    WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag failed: database logins; $serving still serves"
+    record "failed: database logins; $serving still serves"
     exit 1
   fi
   if ! smoke_account; then

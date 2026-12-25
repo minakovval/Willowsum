@@ -27,7 +27,7 @@
 - [engine] Спільні правила: —
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: —
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/text/read-text.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/text/tables.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу завантажити файл у поширеному кодуванні, щоб назви й описи читалися без зіпсованих символів.
 

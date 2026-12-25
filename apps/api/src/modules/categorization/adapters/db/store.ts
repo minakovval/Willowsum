@@ -5,6 +5,7 @@ import type {
   StoredTransactionCategory,
 } from "../../application/index.ts";
 import type { CategorySource } from "../../domain/index.ts";
+import { publishCategoriesChanged } from "./publish.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 
 /**
@@ -56,7 +57,9 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (household_id, transaction_id) DO NOTHING`,
         [householdId, transactionId, next.categoryId, next.source, next.ruleId ?? null],
       );
-      return (rowCount ?? 0) === 1;
+      if (rowCount !== 1) return false;
+      await publishCategoriesChanged(q);
+      return true;
     },
     async update(householdId, transactionId, next, version) {
       await q.query(
@@ -64,6 +67,7 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
           WHERE household_id = $1 AND transaction_id = $2`,
         [householdId, transactionId, next.categoryId, next.source, version, next.ruleId ?? null],
       );
+      await publishCategoriesChanged(q);
     },
     async manualAmong(householdId, ids) {
       if (ids.length === 0) return [];
@@ -103,6 +107,7 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
           WHERE household_id = $1 AND category_id = $2`,
         [householdId, sourceId, targetId],
       );
+      if (rowCount) await publishCategoriesChanged(q);
       return rowCount ?? 0;
     },
     async setTagRule(householdId, transactionId, ruleId) {

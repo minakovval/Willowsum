@@ -30,18 +30,18 @@ export const categoryFigures = (created: CreatedCategories): { categories: numbe
   newGroups: new Set(created.filter((c) => c.groupMade).map((c) => c.groupId)).size,
 });
 
-/** The pairs the apply stored as doubtful (`reason`), and those left to confirm — the batch's proposals without one. */
+/**
+ * The pairs of transfers left to confirm (the batch's proposals) and the merges the apply stored as doubtful
+ * (`reason`). The two are different lists: a doubtful merge is not one of the proposed transfers.
+ */
 export const pairFigures = (
   followUp: FollowUp,
   proposals: DoubtfulProposals | null,
-): { toConfirm: number; more: boolean; doubtful: number } => {
-  const doubtful = proposals ? proposals.items.filter((i) => i.reason !== undefined).length : 0;
-  return {
-    toConfirm: Math.max(followUp.transferProposals.count - doubtful, 0),
-    more: followUp.transferProposals.more,
-    doubtful,
-  };
-};
+): { toConfirm: number; more: boolean; doubtful: number } => ({
+  toConfirm: followUp.transferProposals.count,
+  more: followUp.transferProposals.more,
+  doubtful: proposals ? proposals.items.filter((i) => i.reason !== undefined).length : 0,
+});
 
 /** The items of the list in the recommended order (IMP-08@main-flows FR 14; «Правила з історії» first, BUD-21@main-flows FR 8; «Рядки, які не імпортовано», IMP-14@main-flows AC1, last as in FR 14); an item is in the list while it has a count. */
 export const ITEM_ORDER = ["history", "pairs", "doubtful", "balances", "uncategorized", "errors"] as const;

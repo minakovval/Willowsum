@@ -120,8 +120,11 @@ const LETTERED_DOLLARS: Readonly<Record<string, string>> = {
  * them («Amount ($)» of pesos).
  */
 const ALSO_PRINTED: Readonly<Record<string, readonly string[]>> = {
-  $: ["ARS", "CLP", "COP", "UYU", "DOP", "TWD", "BRL"],
-  "£": ["EGP", "LBP", "GIP", "FKP", "SHP"],
+  $: [
+    ...["ARS", "CLP", "COP", "UYU", "DOP", "TWD", "BRL", "CUP", "CVE", "JMD", "TTD", "XCD", "BBD", "BSD"],
+    ...["BMD", "BZD", "KYD", "GYD", "SRD", "FJD", "SBD", "BND", "NAD", "LRD"],
+  ],
+  "£": ["EGP", "LBP", "GIP", "FKP", "SHP", "SYP", "SDG", "SSP"],
 };
 
 /** Codes that are English words too: a currency only in brackets or after a comma («Amount ALL» names none). */
@@ -130,7 +133,7 @@ const isWordOnly = (header: string, found: string): boolean =>
   new RegExp(`^(?:${WORD_CODES})$`).test(found) && !new RegExp(`[([,]\\s*${found}(?![A-Z])`).test(header);
 
 /** «Rs» as a header prints it: no mark of the dictionary, several currencies share it. */
-export const RUPEES: readonly string[] = ["INR", "PKR", "LKR", "NPR", "MUR"];
+export const RUPEES: readonly string[] = ["INR", "PKR", "LKR", "NPR", "MUR", "SCR"];
 
 /** The currencies a header writes by a name or «Rs», not by a code or a symbol («Сума в гривнях»). */
 const HEADER_NAMES: readonly (readonly [RegExp, readonly string[]])[] = [

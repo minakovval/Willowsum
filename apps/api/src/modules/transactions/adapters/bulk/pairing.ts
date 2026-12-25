@@ -1,4 +1,5 @@
 import type { HouseholdQueryRunner, ModuleDatabase } from "../../../../platform/db/module-db.ts";
+import { publishEvent } from "../../../../platform/queue/index.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import {
   applyHandOff,
@@ -9,6 +10,7 @@ import {
   type TransferResult,
   type TransactionsTx,
 } from "../../application/index.ts";
+import { transactionPairingChanged } from "../../events.ts";
 import { transactionsTx } from "../db/store.ts";
 import { transactionRows } from "../queue/hand-off.ts";
 
@@ -192,7 +194,10 @@ export function createPairing(deps: {
           `DELETE FROM transfer_dismissals WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3`,
           [householdId, outflowId, inflowId],
         );
-        return rowCount === 1;
+        if (rowCount !== 1) return false;
+        // ARC-10@accounts FR 2: the pair is proposed again, and no row or journal entry changed to say so.
+        await publishEvent(q, transactionPairingChanged, {});
+        return true;
       });
     },
   };

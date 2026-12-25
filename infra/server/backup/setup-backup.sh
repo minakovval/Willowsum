@@ -31,6 +31,7 @@ for f in pgbackrest.conf postgresql-archive.conf backup-upload backup.env.exampl
   willowsum-secrets-package.service willowsum-secrets-package.timer willowsum-secrets-package.path; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server/backup folder"
 done
+[ -f "$here/../registry-login.sh" ] || die "missing $here/../registry-login.sh: copy the whole infra/server folder"
 
 # 0. The switch. Without the file: write the example (copies off) and stop.
 if [ ! -f "$env_file" ]; then
@@ -90,6 +91,8 @@ done
 for p in backup-health alert-send; do # C6c: the age check and the letter
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
+# The registry login drill-image-pull sources (#2191), one folder up; setup.sh installs the same file.
+cmp -s "$here/../registry-login.sh" /opt/willowsum/registry-login.sh 2>/dev/null || install -o root -g root -m 0644 "$here/../registry-login.sh" /opt/willowsum/registry-login.sh
 for p in restore-drill restore-drill-inside drill-image-pull; do
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done

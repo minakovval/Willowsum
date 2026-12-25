@@ -69,3 +69,14 @@ export const transactionImportUnmerged = defineEvent({
 });
 
 export type TransactionImportUnmerged = z.infer<typeof transactionImportUnmerged.schema>;
+
+/**
+ * ARC-10@accounts FR 2, #2212: a change of a transaction that writes nothing to the journal but moves which
+ * transactions are proposed as a transfer («Не пара», one-sided, split, hide, show) — and with it the accrued loan
+ * interest. Also «Відмінити» of a bulk «Не пара» (the pair is proposed again). Written to the outbox in the transaction of the change. Nothing but the space the event row carries.
+ */
+export const transactionPairingChanged = defineEvent({
+  name: "transactions.pairing-changed",
+  version: 1,
+  schema: z.strictObject({}),
+});

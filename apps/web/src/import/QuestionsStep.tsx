@@ -39,9 +39,12 @@ import {
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 import { ErrorRows } from "./errorRows.tsx";
+import { FilledRows, FillDialog, FillOffer } from "./FillAmount.tsx";
+import { fillChoiceOf } from "./fillAmount.ts";
 import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
 import { TypedRowDialog, type TypingRow } from "./TypedRowDialog.tsx";
 import type { TypedRow } from "./typedFields.ts";
+import { TypedRows } from "./TypedRows.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -104,24 +107,54 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         : new Map<string, ReadonlySet<number>>(),
     [view],
   );
+  // IMP-05@main-flows FR 10–12: the file whose empty amounts are being filled, and the block to focus once it is drawn.
+  const [filling, setFilling] = useState<string | null>(null);
+  const focusBlock = useRef<{ id: string; from: unknown } | null>(null);
   // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
   const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
   const [opened, setOpened] = useState(0);
   const [done, setDone] = useState<{ changed: number; added: number; removed: number } | null>(null);
-  // IMP-05@main-flows FR 7: the rows typed by hand, the row open in «Вписати» and the row just saved there.
+  // IMP-05@main-flows FR 7: the rows typed by hand, the row open in «Вписати» and the row whose button takes the focus.
   const [typed, setTyped] = useState<ReadonlyMap<string, readonly TypedRow[]>>(new Map());
   const [typing, setTyping] = useState<TypingRow | null>(null);
-  const saved = useRef<{ fileId: string; row: number; from: typeof view } | null>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  // A row whose error is gone takes its button with it: the focus lost that way goes to the question of the rows with
-  // an error, or to the heading of the step.
+  const focusRow = useRef<{ fileId: string; row: number; typed: boolean; from: typeof view } | null>(null);
+  // The row moves between the error question and the typed rows: once the server's list says so, its button (or the
+  // heading of the block) gets the focus the closed dialog or the pressed button lost.
+  const awaited = useRef<MutationObserver | null>(null);
+  useEffect(() => () => awaited.current?.disconnect(), []);
   useEffect(() => {
-    const want = saved.current;
+    const want = focusRow.current;
     if (!want || view === want.from || view.kind !== "ready") return;
-    saved.current = null;
-    if (view.data.get(want.fileId)?.errorRows.some((r) => r.row === want.row)) return;
-    if (document.activeElement !== document.body) return;
-    (document.getElementById(`errors:${want.fileId}-h`) ?? title.current)?.focus();
+    if ((typed.get(want.fileId)?.some((r) => r.row === want.row) ?? false) !== want.typed) return;
+    focusRow.current = null;
+    // A row whose error stays keeps its button, and the focus the closed dialog gave it.
+    if (want.typed && view.data.get(want.fileId)?.errorRows.some((r) => r.row === want.row)) return;
+    // The typed block's button is «Змінити», a list's is «Вписати».
+    const name = t(want.typed ? "importQ.typed.change.of" : "importQ.type.of", {
+      row: formatNumber(locale, String(want.row)),
+    });
+    const block = document.getElementById(`typed:${want.fileId}-h`);
+    const within = want.typed ? block?.parentElement : document;
+    const button = within?.querySelector<HTMLElement>(`button[aria-label="${name}"]`);
+    if (button) return button.focus();
+    const fallback = block ?? document.getElementById(`errors:${want.fileId}-h`);
+    fallback?.focus();
+    // The list of rows may still be reading: its button takes the focus once drawn, unless the person moved on.
+    awaited.current?.disconnect();
+    awaited.current = new MutationObserver(() => {
+      const late = document.querySelector<HTMLElement>(`button[aria-label="${name}"]`);
+      if (!late) return;
+      awaited.current?.disconnect();
+      if (document.activeElement === fallback || document.activeElement === document.body) late.focus();
+    });
+    awaited.current.observe(document.body, { childList: true, subtree: true });
+  }, [typed, view, t, locale]);
+
+  useEffect(() => {
+    const want = focusBlock.current;
+    if (!want || view === want.from || view.kind !== "ready") return;
+    focusBlock.current = null;
+    document.getElementById(want.id)?.focus();
   }, [view]);
 
   const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
@@ -214,6 +247,14 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       x.kind === "errors" &&
       !x.excluded &&
       x.errors.some((r) => !["account", "unknown"].includes(reasonOf(r))),
+  );
+  // Of the rows read as they are, those the person typed: the summary names them apart.
+  const typedClear = Math.min(
+    step.clear,
+    view.files.reduce((n, f) => {
+      const wrong = new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row));
+      return n + (typed.get(f.fileId)?.filter((r) => !wrong.has(r.row)).length ?? 0);
+    }, 0),
   );
   const refusal = view.readiness.refusals[0];
   const reason = refusal
@@ -439,6 +480,14 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           // file's rows opens. The error file has no button before the apply: there is none yet.
           // In the footer, beside «Відкрити файл»: the body is a grid and would stretch a lone button over the card.
           <>
+            {q.excluded || fillChoiceOf(view.data.get(q.fileId)!.decisions, q.fileId) ? null : (
+              <FillOffer
+                batchId={batchId}
+                fileId={q.fileId}
+                again={view.data}
+                onOpen={() => setFilling(q.fileId)}
+              />
+            )}
             {q.excluded ? null : (
               <Button label={t("importQ.errors.skip")} onClick={() => leaveOut.current?.skip(q.fileId)} />
             )}
@@ -535,7 +584,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     <div className="imp" aria-busy={step.deciding || undefined}>
       {head}
       {asking.length > 0 || !blocked ? (
-        <h2 className="imp-q-title" ref={title} tabIndex={-1}>
+        <h2 className="imp-q-title">
           {asking.length > 0
             ? t("importQ.title", { questions: questionsText(t, locale, asking.length) })
             : t("importQ.none.title")}
@@ -545,20 +594,36 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           of rows «without a doubt» then. */}
       {noAccounts || step.clear === 0 || (asking.length === 0 && (questions.length > 0 || blocked)) ? null : (
         <p className="imp-note">
-          {asking.length > 0
-            ? // «Можна застосувати й так» only when «Застосувати» below really is available.
-              t(
-                reason === null && !questions.some((q) => q.kind === "errors")
-                  ? "importQ.summary"
-                  : "importQ.summary.held",
-                {
+          {typedClear > 0
+            ? [
+                t(step.clear > typedClear ? "importQ.counts.typed" : "importQ.counts.typedOnly", {
+                  rows: rowsText(t, locale, step.clear - typedClear),
+                  typed: num(typedClear),
+                }),
+                asking.length > 0
+                  ? reason === null && !questions.some((q) => q.kind === "errors")
+                    ? t("importQ.counts.chosen")
+                    : null
+                  : reason === null
+                    ? t("importQ.counts.canApply")
+                    : null,
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : asking.length > 0
+              ? // «Можна застосувати й так» only when «Застосувати» below really is available.
+                t(
+                  reason === null && !questions.some((q) => q.kind === "errors")
+                    ? "importQ.summary"
+                    : "importQ.summary.held",
+                  {
+                    rows: rowsText(t, locale, step.clear),
+                  },
+                )
+              : // «Можна застосовувати» only when «Застосувати» below really is available.
+                t(reason === null ? "importQ.none.text" : "importQ.none.read", {
                   rows: rowsText(t, locale, step.clear),
-                },
-              )
-            : // «Можна застосовувати» only when «Застосувати» below really is available.
-              t(reason === null ? "importQ.none.text" : "importQ.none.read", {
-                rows: rowsText(t, locale, step.clear),
-              })}
+                })}
         </p>
       )}
       {noAccounts ? (
@@ -667,17 +732,40 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               ) : null}
             </div>
           ))}
-          {/* A typed row may leave its file with no question: the file still opens, to type the row again. */}
           {view.files.map((f) => {
-            const first = typed.get(f.fileId)?.[0];
-            return first && !questions.some((q) => q.fileId === f.fileId) ? (
-              <p key={f.fileId} className="imp-q-text">
-                <bdi>{f.name}</bdi>{" "}
-                <Button
-                  label={t("importQ.openFile")}
-                  onClick={() => setOpen({ fileId: f.fileId, row: first.row })}
-                />
-              </p>
+            const choice = fillChoiceOf(view.data.get(f.fileId)?.decisions ?? [], f.fileId);
+            return choice ? (
+              <FilledRows
+                key={f.fileId}
+                batchId={batchId}
+                fileId={f.fileId}
+                file={f.name}
+                choice={choice}
+                again={view.data}
+                onChange={() => setFilling(f.fileId)}
+                onReturned={() => {
+                  focusBlock.current = { id: `errors:${f.fileId}-h`, from: view };
+                  step.refresh();
+                }}
+              />
+            ) : null;
+          })}
+          {view.files.map((f) => {
+            const rows = typed.get(f.fileId);
+            return rows ? (
+              <TypedRows
+                key={f.fileId}
+                batchId={batchId}
+                fileId={f.fileId}
+                file={f.name}
+                rows={rows}
+                recorded={recordedOf(f.fileId)}
+                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
+                onReturned={(row) => {
+                  focusRow.current = { fileId: f.fileId, row, typed: false, from: view };
+                  step.refresh();
+                }}
+              />
             ) : null;
           })}
         </div>
@@ -705,8 +793,24 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           recorded={recordedOf(typing.fileId).has(typing.row)}
           onClose={() => setTyping(null)}
           onSaved={() => {
-            saved.current = { fileId: typing.fileId, row: typing.row, from: view };
+            focusRow.current = { fileId: typing.fileId, row: typing.row, typed: true, from: view };
             setTyping(null);
+            step.refresh();
+          }}
+        />
+      ) : null}
+      {filling ? (
+        <FillDialog
+          batchId={batchId}
+          fileId={filling}
+          file={nameOf(filling)}
+          chosen={fillChoiceOf(view.data.get(filling)?.decisions ?? [], filling)}
+          decisions={view.data.get(filling)?.decisions ?? []}
+          fileCurrency={view.files.find((f) => f.fileId === filling)?.currency ?? null}
+          onClose={() => setFilling(null)}
+          onSaved={() => {
+            focusBlock.current = { id: `filled:${filling}-h`, from: view };
+            setFilling(null);
             step.refresh();
           }}
         />
