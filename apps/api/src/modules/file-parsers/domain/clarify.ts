@@ -207,6 +207,24 @@ export function withoutZeroTailFees(
   };
 }
 
+/** #2471: both readings of an operation's cell whose mark is in doubt, the fraction in the currency's decimals. */
+function doubtReadings(
+  cell: string,
+  currency: string | null,
+  doubt: readonly DecimalSeparator[],
+): AmountReading[] | null {
+  const n = numberCell(cell);
+  if (!n || isZeroCell(n) || !isAmbiguousInteger(n) || !doubt.includes(markOf(n))) return null;
+  const units = shortUnits(currency);
+  const readings = (["," as const, "." as const] as const).flatMap((decimal) => {
+    const read = readNumber(n, decimal)?.value;
+    const value =
+      read !== undefined && units !== null && decimal === markOf(n) ? withoutZeroTail(read, units) : read;
+    return value != null && readingFits(value, currency) ? [{ decimal, value }] : [];
+  });
+  return readings.length === 2 ? readings : null;
+}
+
 export function clarifications(
   rows: readonly (readonly string[])[],
   analysis: StatementAnalysis,
@@ -217,9 +235,19 @@ export function clarifications(
 ): Clarification[] {
   const column = (role: Role): number => columnOf(analysis, role);
   const out: Clarification[] = [];
-  if (numbersAssumed(analysis)) {
+  const assumed = numbersAssumed(analysis);
+  // #2471: in a proven file only the operation's cells whose format is in doubt are asked.
+  if (assumed || statement.operationDoubt !== undefined) {
     const zeroTail = zeroTails(rows, analysis, statement, sources, chainRows);
     for (const e of statement.events) {
+      if (!assumed) {
+        if (e.amountFromOperation && !chainRows.has(e.row))
+          for (const cell of amountCells(rows, analysis, e, sources)) {
+            const readings = doubtReadings(cell, e.currency, statement.operationDoubt!);
+            if (readings) out.push({ kind: "amount", row: e.row, cell: clip(cell), readings });
+          }
+        continue;
+      }
       // #2446: the operation column's own pairs prove its mark.
       if (e.amountFromOperation && statement.operationMark !== undefined) continue;
       for (const cell of amountCells(rows, analysis, e, sources)) {

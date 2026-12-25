@@ -292,6 +292,8 @@ export interface StatementEvents {
   readonly operationMark?: DecimalSeparator;
   /** The operation's amount column prints its cells as the card's one does (#2446). */
   readonly operationAsCard?: boolean;
+  /** The marks of the operation's cells like «-8.400» to ask about though the file's mark is proven (#2471). */
+  readonly operationDoubt?: readonly DecimalSeparator[];
   /** The country an ambiguous symbol was read by, and where it came from. Never the IBAN itself. */
   readonly country: { readonly code: string; readonly from: "options" | "file" } | null;
 }
@@ -640,7 +642,7 @@ export function readEvents(
       )
     : null;
 
-  // #2446: the operation's amounts are written their own way where their pairs with the card's prove it.
+  // #2446, #2471: the operation's amounts are written their own way where their cells or their pairs show it.
   const written = cardPair
     ? operationMark(
         data.flatMap(({ r, i }) => {
@@ -651,8 +653,14 @@ export function readEvents(
             ? [{ card: at(r, "amount"), sum: card.value.toFixed(), operation: at(r, "original-amount") }]
             : [];
         }),
+        data.map(({ r }) => at(r, "original-amount")),
+        decimal,
       )
-    : { mark: null, asCard: false };
+    : { mark: null, asCard: false, doubt: [] };
+  // A recipe that says the number format is the person's own answer: nothing to ask then.
+  const formatChosen =
+    options.rules?.numbers?.decimalSeparator !== undefined ||
+    options.rules?.numbers?.ambiguousIntegers !== undefined;
   const opMark = written.mark;
   /** An operation's amount under its column's proven mark: the zeros past the currency's decimals are no decimals. */
   const operationOf = (cell: string, currency: string | null): Amount | null => {
@@ -710,6 +718,23 @@ export function readEvents(
     return codes?.length ? codes : null;
   };
   const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
+
+  const formatAssumed = analysis.numbers?.flags.some(
+    (f) => f === "ambiguous-integer" || f === "decimal-assumed",
+  );
+  /**
+   * Whether «-8.123», read as thousands in a proven file, has a mark in doubt and a fraction the currency cannot hold.
+   * A currency without fractions («JPY») tells so itself, unless the column's proofs disagree (both marks in doubt).
+   */
+  const doubtfulThousands = (cell: string, currency: string | null): boolean => {
+    const n = numberCell(cell);
+    if (formatAssumed || formatChosen || !n || !isAmbiguousInteger(n)) return false;
+    const mark: DecimalSeparator = n.body.includes(".") ? "." : ",";
+    if (mark === decimal || !written.doubt.includes(mark)) return false;
+    if (currency === null || !isCurrencyCode(currency)) return false;
+    const units = currencyInfo(currency).minorUnits;
+    return /[1-9]/.test(n.body.slice(-3).slice(units)) && (units > 0 || written.doubt.length === 2);
+  };
 
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
@@ -918,6 +943,9 @@ export function readEvents(
       if (info.kind !== "crypto" && a.scale > info.minorUnits) flags.add("precision-exceeds-currency");
     };
     precise(main, currency);
+    // #2471: a doubtful cell the currency's decimals leave one reading of is not written unmarked.
+    if (amountFromOperation && doubtfulThousands(at(r, "original-amount"), currency))
+      flags.add("precision-exceeds-currency");
 
     // «—» and «–» print «no fee» (#694); anything else that does not read is flagged, never taken as no fee.
     const feeCell = at(r, "fee").trim();
@@ -1063,6 +1091,7 @@ export function readEvents(
     ...(derived.length > 0 ? { derivedCurrencies: derived.sort() } : {}),
     ...(opMark !== null ? { operationMark: opMark } : {}),
     ...(written.asCard ? { operationAsCard: true } : {}),
+    ...(written.doubt.length > 0 && !formatChosen ? { operationDoubt: written.doubt } : {}),
     country,
   };
 }
