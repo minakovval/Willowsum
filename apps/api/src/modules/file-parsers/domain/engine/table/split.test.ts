@@ -347,6 +347,51 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
     },
   );
 
+  it.each([
+    [
+      "description first, the opening one",
+      "Payee;Date;Amount",
+      ["Booking", `Hotel;${DAY(6)};-12,50`, `end";${DAY(5)};-5,00`],
+    ],
+    [
+      "description first, the closing one",
+      "Payee;Date;Amount",
+      [`"Booking`, `Hotel;${DAY(6)};-12,50`, `end;${DAY(5)};-5,00`],
+    ],
+    [
+      "description last, the opening one",
+      "Date;Amount;Payee",
+      [`${DAY(5)};-5,00;Booking`, `${DAY(6)};-12,50;Hotel"`],
+    ],
+    ["its last line like a row, the opening one", HEADER, [`${DAY(5)};Booking`, `${DAY(6)};Hotel";-5,00`]],
+    ["its last line like a row, the closing one", HEADER, [`${DAY(5)};"Booking`, `${DAY(6)};Hotel;-5,00`]],
+    [
+      "a plain line before the row, the closing one",
+      HEADER,
+      [`${DAY(5)};"Booking`, "ref 1", `${DAY(6)};Hotel;-12,50`, "end;-5,00"],
+    ],
+    [
+      "a plain line after the row, the opening one",
+      HEADER,
+      [`${DAY(5)};Booking`, `${DAY(6)};Hotel;-12,50`, "ref 1", `${DAY(7)};Hotel;-13,50`, `end";-5,00`],
+    ],
+  ])("ENG-02@engine FR 3: no row from the text is an unmarked operation: %s", (_, header, field) => {
+    const order = header.split(";");
+    const rows = Array.from({ length: 5 }, (__, i) => {
+      const row: Record<string, string> = { Date: DAY(i), Payee: `Shop ${i}`, Amount: `-${i + 1},50` };
+      return order.map((name) => row[name]).join(";");
+    });
+    const { records } = best([header, ...rows, ...field].join("\n"));
+    expect(records).toHaveLength(6 + field.length);
+    const unmarked = records.slice(6).filter((r) => r.cells.length === 3 && r.marks.length === 0);
+    expect(unmarked).toEqual([]);
+  });
+
+  it("ENG-02@engine FR 3: an inch mark in a file with a title line leaves no mark", () => {
+    const text = ["Statement", HEADER, ...operations(3), `${DAY(3)};Pipe 12";-4,50`, ...operations(3)];
+    expect(marked(best(text.join("\n")))).toEqual([]);
+  });
+
   it("ENG-02@engine FR 3: a description with a break and delimiters on both its lines has no mark", () => {
     const text = [HEADER, ...operations(5), `${DAY(5)};"Rent; a\nMarch; flat";-9,00`].join("\n");
     expect(best(text).records[6]).toMatchObject({ lines: 2, marks: [] });
