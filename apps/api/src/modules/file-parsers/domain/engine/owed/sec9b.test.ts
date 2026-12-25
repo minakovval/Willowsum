@@ -94,3 +94,65 @@ it("ENG-05@engine FR 7: the answer is about the figure shown, and only money or 
   expect(answerOwed(open, "money").balanceMeans!.value).toBe("money");
   expect(() => answerOwed(open, "other" as BalanceMeaning)).toThrow("cannot be taken");
 });
+
+// Rows shown as spending in one way must not outvote those shown in another: a majority is counted for each.
+it("ENG-05@engine FR 7, edge case 14: minus rows that raise the balance are a sign beside typed debits", () => {
+  const rows = chained([
+    ["12", "-12", "Debit"],
+    ["-5.50", "5.50", "Adjustment"],
+    ["20", "-20", "Debit"],
+    ["41", "-41", "Debit"],
+    ["7", "-7", "Debit"],
+    ["-20", "20", "Adjustment"],
+    ["30", "-30", "Debit"],
+    ["-11", "11", "Adjustment"],
+    ["99", "-99", "Debit"],
+  ]);
+  const owed = decideOwed(input(rows));
+  expect(owed.signs).toEqual(["expense-rows-come-in"]);
+  expect(owed.direction.rows.every((r) => r.amount === null)).toBe(true);
+});
+
+it("ENG-05@engine FR 7: typed debits that raise the balance are a sign beside minus rows that lower it", () => {
+  const rows = chained([
+    ["-10", "-10", "Transfer"],
+    ["-7", "-7", "Transfer"],
+    ["41", "41", "Debit"],
+    ["30", "30", "Debit"],
+    ["-42", "-42", "Transfer"],
+    ["20", "20", "Debit"],
+    ["-31", "-31", "Transfer"],
+    ["99", "99", "Debit"],
+    ["-15", "-15", "Transfer"],
+  ]);
+  expect(decideOwed(input(rows)).signs).toEqual(["expense-rows-come-in"]);
+});
+
+it.each([
+  ["expense-rows-come-in", null],
+  ["purchase-rows-come-in", "POS SHOP"],
+])("ENG-05@engine FR 7: %s is not hidden by rows that are asked about anyway", (sign, bought) => {
+  const type = bought ? "Kind" : "Debit";
+  // «+» beside «Debit» contradicts it: those rows stay open and say nothing for the others.
+  const signs = [
+    ["+12", "Debit"],
+    ["99", "Refund"],
+    ["+13", "Debit"],
+    ["30", type],
+    ["7", "Refund"],
+    ["+14", "Debit"],
+    ["8", "Refund"],
+    ["+15", "Debit"],
+    ["41", type],
+    ["5.50", "Refund"],
+    ["+16", "Debit"],
+    ["21", type],
+  ] as const;
+  const rows = chained(
+    signs.map(([amount, name]) => [amount, name === "Refund" ? `-${amount}` : amount, name] as const),
+  ).map((r, i) =>
+    signs[i]![0].startsWith("+") ? { ...r, cells: [{ ...r.cells[0]!, sign: "plus-sign" as const }] } : r,
+  );
+  const descriptions = rows.map((r) => (r.type === "Refund" ? null : bought));
+  expect(decideOwed(input(rows, { descriptions })).signs).toEqual([sign]);
+});

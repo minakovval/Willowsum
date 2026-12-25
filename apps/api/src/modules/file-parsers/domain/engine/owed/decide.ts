@@ -138,12 +138,20 @@ interface Tally {
   in: number;
 }
 
+/** Each way a file shows spending has its own majority: rows shown one way never outvote those shown another. */
 interface Tallies {
-  readonly expense: Tally;
+  /** Marked as spending: a minus, a mark beside the amount, the column of expenses. */
+  readonly marked: Tally;
+  /** Named as spending by the type or by the header of the filled column. */
+  readonly named: Tally;
   readonly purchase: Tally;
 }
 
-const tallies = (): Tallies => ({ expense: { rows: 0, in: 0 }, purchase: { rows: 0, in: 0 } });
+const tallies = (): Tallies => ({
+  marked: { rows: 0, in: 0 },
+  named: { rows: 0, in: 0 },
+  purchase: { rows: 0, in: 0 },
+});
 
 const count = (tally: Tally, side: Side | null): void => {
   tally.rows++;
@@ -184,21 +192,19 @@ function tally(to: Tallies, direction: Direction, shown: Shown, first: number): 
   const silent = new Set(none && direction.rule ? [] : direction.unlinked);
   direction.rows.forEach((row, i) => {
     if (silent.has(i) && (row.amount === null || row.rule.basis !== "proof")) return;
-    if (!row.magnitude || row.magnitude.isZero()) return;
-    // `side` is the file's own «spent»: a minus, a mark, a word or a column of expenses.
-    const expense = row.side === "out" || shown.spent[first + i]!;
-    const bought = shown.bought[first + i]!;
-    if (!expense && !bought) return;
+    // A row whose marks contradict each other is always asked about, so it never votes against those applied unasked.
+    if (!row.magnitude || row.magnitude.isZero() || row.side === null) return;
     const side = likelySide(direction, i);
-    if (expense) count(to.expense, side);
-    if (bought) count(to.purchase, side);
+    if (row.side === "out") count(to.marked, side);
+    if (shown.spent[first + i]) count(to.named, side);
+    if (shown.bought[first + i]) count(to.purchase, side);
   });
 }
 
-function incomeSigns({ expense, purchase }: Tallies): OwedSign[] {
+function incomeSigns({ marked, named, purchase }: Tallies): OwedSign[] {
   const most = ({ rows, in: came }: Tally) => came * 2 > rows;
   return [
-    ...(most(expense) ? (["expense-rows-come-in"] as const) : []),
+    ...(most(marked) || most(named) ? (["expense-rows-come-in"] as const) : []),
     ...(most(purchase) ? (["purchase-rows-come-in"] as const) : []),
   ];
 }
