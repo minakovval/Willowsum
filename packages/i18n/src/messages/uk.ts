@@ -6266,7 +6266,7 @@ export const uk = {
   "importQ.fill.refused.failed": "Не вдалося виконати. Спробуйте ще раз.",
   "importQ.fill.refused.currency": "Цю валюту не приймають. Виберіть іншу.",
   "importQ.fill.refused.column": "У цій колонці вже нічим заповнити суми. Виберіть іншу колонку.",
-  "importQ.fill.refused.add": "Цю валюту не вдалося додати до рахунку.",
+  "importQ.fill.refused.currencyNotAdded": "Цю валюту не вдалося додати до рахунку.",
   "importQ.fill.refused.state": "Імпорт уже змінився. Оновіть сторінку.",
   "importQ.errors.skip": "Пропустити ці рядки",
   "importQ.compare.title": "Порівняння пар",

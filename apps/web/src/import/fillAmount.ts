@@ -108,7 +108,7 @@ export function refusalKey(o: Outcome<unknown>): MessageKey | null {
     case "NOT_IN_CHECKS":
       return "importQ.fill.refused.column";
     case "ADD_CURRENCY_INVALID":
-      return "importQ.fill.refused.add";
+      return "importQ.fill.refused.currencyNotAdded";
     case "BATCH_STATE_CONFLICT":
       return "importQ.fill.refused.state";
     default:
