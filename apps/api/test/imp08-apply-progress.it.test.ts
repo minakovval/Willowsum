@@ -21,6 +21,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -305,7 +306,7 @@ describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on
       // A scoped member of the same space gets the answer of an unknown batch, with no progress in it.
       const scoped = await call(space, "GET", `/v1/import/batches/${batchId}`, undefined, true);
       expect(scoped.statusCode).toBe(404);
-      expect(scoped.body).not.toContain("applyProgress");
+      expect(leakText(scoped.body)).not.toContain("applyProgress");
       // Another attempt's save touches nothing.
       await save(space, batchId, randomUUID());
       expect((await read(space, batchId)).json().applyProgress).toEqual({ done: 6, rows: 7 });
