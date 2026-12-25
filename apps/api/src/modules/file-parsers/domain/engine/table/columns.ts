@@ -1,6 +1,7 @@
 // Text columns aligned by spaces (ENG-02 FR 1). The boundaries are the positions blank in nearly all data lines; a line
 // is cut at them only when every one of its words stands in one column and two columns stay visibly apart. Otherwise the
-// whole line is one cell with a mark: nothing is cut through, and no figure moves to another column silently.
+// whole line is one cell with a mark. A line pushed right by a long text is marked when its last figure ends past the
+// table; when over 5 % of the lines are pushed so, their figures still may stand under the next column.
 import { TABLE_LIMITS } from "../../table.ts";
 import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
 import type { Line, Records, SplitRecord } from "./records.ts";
@@ -115,6 +116,12 @@ function cut(line: string, cores: readonly Word[]): string[] | null {
     const span = spans[core];
     if (span) span.to = word.to;
     else spans[core] = { from: word.from, to: word.to };
+  }
+  // A long text pushed the line right: its figures may stand under the next column. A figure that starts where its column
+  // does is only longer than the others of a column aligned to the left.
+  const last = previous && spans[previous.column];
+  if (last && last.to > cores.at(-1)!.to && last.from > cores.at(-1)!.from) {
+    if (cellShape(line.slice(last.from, last.to)) === "figure") return null;
   }
   return spans.map((span) => (span ? line.slice(span.from, span.to) : ""));
 }

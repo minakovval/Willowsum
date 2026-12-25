@@ -44,7 +44,7 @@ const DATED = row("2026-03-01", "-1");
 
 describe("ENG-02@engine FR 4, ENG-07@engine FR 7: guards of the ledger", () => {
   it("an unreadable amount or balance is unrecognised with its own reason, and its open state is listed", () => {
-    const ledger = read([DATED, row("2026-03-02", "-1", "x"), row("2026-03-02", "-1", "", "x", "hold")]);
+    const ledger = read([DATED, row("2026-03-02", "-1", "?"), row("2026-03-02", "-1", "", "?", "hold")]);
     expect(ledger.records.slice(2).map((record) => [record.class, record.reason])).toEqual([
       ["unrecognised", "amount-unreadable"],
       ["unrecognised", "balance-unreadable"],
@@ -85,7 +85,7 @@ describe("ENG-07@engine FR 7: what a would-be header hides", () => {
   });
 
   it("a pending would-be header with an amount and an unreadable date or balance waits for a person", () => {
-    const pending = [row("02/03", "-5", "", "", "pending"), row("", "-5", "", "x", "pending")];
+    const pending = [row("02/03", "-5", "", "", "pending"), row("", "-5", "", "?", "pending")];
     const ledger = read([DATED, ...pending], [0, 2, 3]);
     expect(ledger.records.slice(2).map((record) => [record.class, record.reason])).toEqual([
       ["unrecognised", "date-unreadable"],
