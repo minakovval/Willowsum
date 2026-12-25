@@ -69,3 +69,21 @@ export type {
   Witness,
 } from "./numbers/column.ts";
 export { compareWithRounding, type Equality, type Rounding } from "./numbers/compare.ts";
+export { answerDirection, decideDirection, DirectionError, MAX_TYPE_VALUES } from "./direction/decide.ts";
+export type {
+  BalanceMeaning,
+  Direction,
+  DirectionAnswer,
+  DirectionCell,
+  DirectionChoice,
+  DirectionInput,
+  DirectionKind,
+  DirectionMark,
+  DirectionRow,
+  FileDirectionMark,
+  RowDirection,
+  TypeField,
+} from "./direction/decide.ts";
+export { chainDoubts, rowOrder } from "./direction/chain.ts";
+export type { ChainDoubt, ChainEvidence, DateColumn, RowOrder } from "./direction/chain.ts";
+export { allowsDirectionMark, sideOfHeader, sideOfWord, type Side } from "./direction/words.ts";
