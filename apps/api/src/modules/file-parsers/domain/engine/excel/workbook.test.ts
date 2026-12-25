@@ -286,7 +286,7 @@ const classOf = (ledger: RecordLedger, index: number) =>
   `${ledger.records[index]!.class}/${ledger.records[index]!.reason}`;
 
 describe("formulas without a stored value", () => {
-  it("ENG-13@engine EC3: the text is the formula, never empty or zero", () => {
+  it("ENG-13@engine edge case 3: the text is the formula, never empty or zero", () => {
     const sheet = sheetOf(
       row(
         1,
@@ -310,7 +310,7 @@ describe("formulas without a stored value", () => {
     expect(sheet.kinds[0]![1]).toBe(CELL_KINDS.empty);
   });
 
-  it("ENG-13@engine EC3: a row with such an amount is unrecognised, not an operation of zero", () => {
+  it("ENG-13@engine edge case 3: a row with such an amount is unrecognised, not an operation of zero", () => {
     const rows = head + operation(2) + operation(3, formula("C3")) + operation(4);
     expect(classOf(ledgerOf(rows), 2)).toBe("unrecognised/amount-unreadable");
   });

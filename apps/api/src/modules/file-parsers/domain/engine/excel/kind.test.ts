@@ -60,7 +60,7 @@ describe("the type of a file by its content", () => {
     }
   });
 
-  it("ENG-13@engine EC2: a web page under an Excel name is refused as a web page", () => {
+  it("ENG-13@engine edge case 2: a web page under an Excel name is refused as a web page", () => {
     const pages = [
       "<html><table><tr><td>1</td></tr></table></html>",
       "\ufeff  \r\n<!-- saved -->\n<!DOCTYPE html PUBLIC '-//W3C'>\n<html>",
