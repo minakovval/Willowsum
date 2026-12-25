@@ -1116,54 +1116,63 @@ describe("IMP-16@poc AC3: the later file got its account by a decision, not at t
     ]);
   });
 
-  it("IMP-16@poc AC3: a file with several accounts — each account's skipped rows are written into that account", async () => {
-    nowMs = start;
-    const space = await newSpace();
-    const cash = await addAccount(space.householdId);
-    const table = (...more: string[]) =>
-      Buffer.from(
-        [
-          "Дата;Рахунок;Опис;Сума;Валюта",
-          "13.04.2026;Картка;Кава;-10.00;EUR",
-          "14.04.2026;Готівка;Ринок;-20.00;EUR",
-          "17.04.2026;Картка;Аптека;-30.00;EUR",
-          "18.04.2026;Готівка;Квиток;-40.00;EUR",
-          ...more,
-        ].join("\r\n") + "\r\n",
-        "utf8",
+  // #2379: without a currency column the restore reads the rows in the chosen accounts' currencies, as the apply does.
+  it.each([
+    ["", true],
+    [", also with no currency column (IMP-08@main-flows FR 8)", false],
+  ] as const)(
+    "IMP-16@poc AC3: a file with several accounts — each account's skipped rows are written into that account%s",
+    async (_title, named) => {
+      nowMs = start;
+      const space = await newSpace();
+      const cash = await addAccount(space.householdId);
+      const table = (...more: string[]) =>
+        Buffer.from(
+          [
+            "Дата;Рахунок;Опис;Сума;Валюта",
+            "13.04.2026;Картка;Кава;-10.00;EUR",
+            "14.04.2026;Готівка;Ринок;-20.00;EUR",
+            "17.04.2026;Картка;Аптека;-30.00;EUR",
+            "18.04.2026;Готівка;Квиток;-40.00;EUR",
+            ...more,
+          ]
+            .map((line) => (named ? line : line.slice(0, line.lastIndexOf(";"))))
+            .join("\r\n") + "\r\n",
+          "utf8",
+        );
+      const applyTable = async (name: string, bytes: Buffer) => {
+        const batchId = await parsedBatch(space, name, bytes, false);
+        await decide(space, batchId, (fileId) => [
+          { kind: "file-account", fileId, account: "a0", action: "existing", accountId: space.eur },
+          { kind: "file-account", fileId, account: "a1", action: "existing", accountId: cash },
+        ]);
+        const res = await applyNow(space, batchId);
+        expect(res.statusCode, res.body).toBe(200);
+        return batchId;
+      };
+      const first = await applyTable("a.csv", table());
+      const later = await applyTable(
+        "b.csv",
+        table("15.04.2026;Картка;Хліб;-3.00;EUR", "16.04.2026;Готівка;Сік;-4.00;EUR"),
       );
-    const applyTable = async (name: string, bytes: Buffer) => {
-      const batchId = await parsedBatch(space, name, bytes, false);
-      await decide(space, batchId, (fileId) => [
-        { kind: "file-account", fileId, account: "a0", action: "existing", accountId: space.eur },
-        { kind: "file-account", fileId, account: "a1", action: "existing", accountId: cash },
+      expect(await inAccount(space, later)).toEqual([
+        ["-3", space.eur],
+        ["-4", cash],
       ]);
-      const res = await applyNow(space, batchId);
-      expect(res.statusCode, res.body).toBe(200);
-      return batchId;
-    };
-    const first = await applyTable("a.csv", table());
-    const later = await applyTable(
-      "b.csv",
-      table("15.04.2026;Картка;Хліб;-3.00;EUR", "16.04.2026;Готівка;Сік;-4.00;EUR"),
-    );
-    expect(await inAccount(space, later)).toEqual([
-      ["-3", space.eur],
-      ["-4", cash],
-    ]);
-    expect((await rollback(space, first, "all")).statusCode).toBe(200);
-    await drain(space);
-    expect(await states(space)).toEqual(["done"]);
-    expect(await inAccount(space, later)).toEqual([
-      ["-10", space.eur],
-      ["-20", cash],
-      ["-30", space.eur],
-      ["-40", cash],
-      ["-3", space.eur],
-      ["-4", cash],
-    ]);
-    expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
-  });
+      expect((await rollback(space, first, "all")).statusCode).toBe(200);
+      await drain(space);
+      expect(await states(space)).toEqual(["done"]);
+      expect(await inAccount(space, later)).toEqual([
+        ["-10", space.eur],
+        ["-20", cash],
+        ["-30", space.eur],
+        ["-40", cash],
+        ["-3", space.eur],
+        ["-4", cash],
+      ]);
+      expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
+    },
+  );
 });
 
 describe("IMP-16@poc FR 7: the rollback dialog counts the rows later batches skipped", () => {

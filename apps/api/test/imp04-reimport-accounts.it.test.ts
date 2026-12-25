@@ -533,3 +533,19 @@ describe("#1761 scenario 5 (security review): who may see the comparison and who
     expect((await comparisonOf(victim, later)).counts).toEqual(c.counts);
   });
 });
+
+describe("#2379: a table with an account column and no currency column", () => {
+  it("IMP-08@main-flows FR 8: the comparison reads the rows of the existing account in its currency, as «Застосувати» writes them", async () => {
+    const space = await newSpace();
+    const bare = (lines: readonly string[]) => lines.map((l) => l.slice(0, l.lastIndexOf(";")));
+    await appliedTable(space, bare(TABLE));
+    const later = await decidedTable(space, bare(LATER), "tablytsia-kviten.csv");
+    expect((await comparisonOf(space, later)).counts).toEqual({
+      all: 4,
+      changed: 1,
+      new: 1,
+      missing: 1,
+      unchanged: 1,
+    });
+  });
+});

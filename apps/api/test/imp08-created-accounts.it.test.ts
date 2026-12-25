@@ -33,6 +33,7 @@ import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { leakText } from "./leak-text.ts";
 
 /**
  * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
@@ -923,6 +924,272 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): the gate of «Створи
       offFor.clear();
     }
   });
+});
+
+describe("IMP-08@main-flows FR 8: a file with several accounts and no currency column (#2379)", () => {
+  beforeAll(() => {
+    uploadFrom = "10.0.0.79";
+  });
+  const BARE = [
+    "Дата;Рахунок;Опис;Сума",
+    "13.03.2026;Моно;Кава;-45.00",
+    "14.03.2026;Готівка;Ринок;-120.50",
+    "16.03.2026;Моно;Аптека;-80.00",
+    "17.03.2026;Готівка;Хліб;-30.00",
+  ];
+
+  async function held(space: Space, name: string, currency: string, other?: string) {
+    const id = randomUUID();
+    const made = await fileAccounts.create(space.householdId, space.accountId, {
+      id,
+      name,
+      bank: null,
+      currency,
+      number: null,
+      ...(other ? { otherCurrencies: [other] } : {}),
+    });
+    expect(made.kind).toBe("created");
+    return id;
+  }
+  const existing = (fileId: string, account: string, accountId: string) => ({
+    kind: "file-account",
+    fileId,
+    account,
+    action: "existing",
+    accountId,
+  });
+  async function uploaded(space: Space, lines: readonly string[] = BARE) {
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    return { batchId, file: fileIds[0]! };
+  }
+  /** What the step shows and what the history's error rows and the leave-out summary count. */
+  async function refusedBy(space: Space, batchId: string, file: string) {
+    const step = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${batchId}/files/${file}/review/rows?filter=error`,
+    );
+    const summary = await call(space, "GET", `/v1/import/batches/${batchId}/error-rows`);
+    expect(summary.statusCode, summary.body).toBe(200);
+    const rows = (step.json().items as { row: number }[]).map((x) => x.row);
+    expect(summary.json().files.flatMap((f: { rows: number[] }) => f.rows)).toEqual(rows);
+    return rows;
+  }
+  const currenciesWritten = async (householdId: string) =>
+    (await walletsAndRows(householdId)).rows.map((r) => r.join(" ")).sort();
+
+  it("IMP-08@main-flows FR 8: the rows of «Це мій наявний» take its currency beside a created account; a retry writes nothing more", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD");
+    const { batchId, file } = await uploaded(space);
+    const res = await decide(space, batchId, [
+      existing(file, "a0", mono),
+      create(file, "a1", { name: "Готівка", currency: "UAH" }),
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    // The server's own note on the decision is never sent.
+    expect(JSON.stringify(res.json())).not.toContain("heldCurrency");
+    const listed = await call(space, "GET", `/v1/import/batches/${batchId}/decisions`);
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect(JSON.stringify(listed.json())).not.toContain("heldCurrency");
+    expect(await refusedBy(space, batchId, file)).toEqual([]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    const rows = ["Готівка UAH -120.5", "Готівка UAH -30", "Моно USD -45", "Моно USD -80"];
+    expect(await currenciesWritten(space.householdId)).toEqual(rows);
+    expect((await apply(space, batchId)).statusCode).toBe(200);
+    expect(await currenciesWritten(space.householdId)).toEqual(rows);
+  });
+
+  it("IMP-08@main-flows FR 8: two existing accounts each lend their own currency", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD");
+    const cash = await held(space, "Готівка", "PLN");
+    const { batchId, file } = await uploaded(space);
+    await decide(space, batchId, [existing(file, "a0", mono), existing(file, "a1", cash)]);
+    expect(await refusedBy(space, batchId, file)).toEqual([]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await currenciesWritten(space.householdId)).toEqual([
+      "Готівка PLN -120.5",
+      "Готівка PLN -30",
+      "Моно USD -45",
+      "Моно USD -80",
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 8: an account put into an existing one («Додати до іншого…») takes its currency too", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD");
+    const { batchId, file } = await uploaded(space);
+    const res = await decide(space, batchId, [
+      existing(file, "a0", mono),
+      { kind: "file-account", fileId: file, account: "a1", action: "merge", into: "a0" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await refusedBy(space, batchId, file)).toEqual([]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect((await currenciesWritten(space.householdId)).map((r) => r.split(" ").slice(0, 2))).toEqual(
+      Array(4).fill(["Моно", "USD"]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8: an existing account in several currencies lends none: the rows are refused, listed and in the error file", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD", "EUR");
+    const cash = await held(space, "Готівка", "UAH");
+    const { batchId, file } = await uploaded(space);
+    await decide(space, batchId, [existing(file, "a0", mono), existing(file, "a1", cash)]);
+    expect(await refusedBy(space, batchId, file)).toEqual([2, 4]);
+    const link = await call(space, "POST", `/v1/import/batches/${batchId}/files/${file}/errors/link`);
+    expect(link.statusCode, link.body).toBe(200);
+    expect(link.json().rows).toBe(2);
+    const no = await apply(space, batchId);
+    expect(no.statusCode, no.body).toBe(422);
+    expect((no.json().errors as { path: string }[]).map((x) => x.path).sort()).toEqual(
+      [2, 4].map((row) => `files[${file}].rows[${row}]`),
+    );
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 8: a row's own currency is never replaced by the account's", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD");
+    const lines = BARE.map((l, i) => `${l};${i === 0 ? "Валюта" : "EUR"}`);
+    const { batchId, file } = await uploaded(space, lines);
+    await decide(space, batchId, [
+      existing(file, "a0", mono),
+      create(file, "a1", { name: "Готівка", currency: "EUR" }),
+    ]);
+    const done = await apply(space, batchId);
+    // EUR rows of a USD account are refused as they stand, never written as USD.
+    expect(done.statusCode, done.body).toBe(422);
+    expect((done.json().errors as { issue: string }[]).map((x) => x.issue)).toEqual(["currency"]);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 8: another space's account lends nothing and says nothing of itself; a request cannot name the currency", async () => {
+    const other = await newSpace();
+    const theirs = await held(other, "Чужий", "CHF");
+    const space = await newSpace();
+    const { batchId, file } = await uploaded(space);
+    const refused = await decide(space, batchId, [existing(file, "a0", theirs)]);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(leakText(refused.body)).not.toContain("CHF");
+    const claimed = await decide(space, batchId, [{ ...existing(file, "a0", theirs), heldCurrency: "CHF" }]);
+    expect(claimed.statusCode, claimed.body).toBe(400);
+    await decide(space, batchId, [create(file, "a1", { name: "Готівка", currency: "UAH" })]);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 8: the file read again keeps the chosen accounts' currencies: the preview, the review and the apply agree", async () => {
+    const space = await newSpace();
+    const mono = await held(space, "Моно", "USD");
+    const cash = await held(space, "Готівка", "UAH");
+    const { batchId, file } = await uploaded(space);
+    await decide(space, batchId, [existing(file, "a0", mono), existing(file, "a1", cash)]);
+    const recipe = {
+      schemaVersion: 1,
+      file: { delimiter: ";", headerRow: 1 },
+      columns: ["date", "account", "description", "amount"].map((role, i) => ({ column: i + 1, role })),
+    };
+    const url = `/v1/import/batches/${batchId}/files/${file}/reparse`;
+    const preview = await call(space, "POST", `${url}/preview`, { recipe });
+    expect(preview.statusCode, preview.body).toBe(200);
+    expect(preview.json()).toMatchObject({ changed: 0, errorsAfter: 0, decisionsCarried: 2 });
+    const read = await call(space, "POST", url, { recipe, confirmed: true });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.json()).toMatchObject({ changed: 0, errorsAfter: 0, decisionsCarried: 2 });
+    expect(await refusedBy(space, batchId, file)).toEqual([]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await currenciesWritten(space.householdId)).toEqual([
+      "Готівка UAH -120.5",
+      "Готівка UAH -30",
+      "Моно USD -45",
+      "Моно USD -80",
+    ]);
+  });
+
+  it.each([
+    ["existing", "$", "UAH", false],
+    ["existing", "kr", "UAH", false],
+    ["existing", "$", "USD", true],
+    ["create", "$", "UAH", false],
+    ["create", "$", "USD", true],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — a row that prints «%s» goes to an account in %s only where the sign can mean it: %s",
+    async (how, sign, currency, taken) => {
+      const space = await newSpace();
+      const cash = await held(space, "Готівка", "UAH");
+      const { batchId, file } = await uploaded(
+        space,
+        BARE.map((l, i) => (i === 1 ? `${l} ${sign}` : l)),
+      );
+      const res = await decide(space, batchId, [
+        how === "existing"
+          ? existing(file, "a0", await held(space, "Моно", currency))
+          : create(file, "a0", { name: "Моно", currency }),
+        existing(file, "a1", cash),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual(taken ? [] : [2]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(taken ? 200 : 422);
+      if (taken) expect(await currenciesWritten(space.householdId)).toContain(`Моно ${currency} -45`);
+      else expect(await written(space.householdId)).toEqual([]);
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: a row that prints «¥» under «Amount ($)» is not lent JPY: the column's name still holds it", async () => {
+    const space = await newSpace();
+    const cash = await held(space, "Готівка", "USD");
+    const { batchId, file } = await uploaded(space, [
+      "Date;Account;Description;Amount ($)",
+      "13.03.2026;Моно;Кава;-45.00 ¥",
+      ...BARE.slice(2),
+    ]);
+    await decide(space, batchId, [
+      create(file, "a0", { name: "Моно", currency: "JPY" }),
+      existing(file, "a1", cash),
+    ]);
+    expect(await refusedBy(space, batchId, file)).toContain(2);
+    expect((await apply(space, batchId)).statusCode).toBe(422);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it.each([
+    ["existing", "$", "-45.00", true],
+    ["existing", "kr", "-45.00", true],
+    ["create", "$", "-45.00", true],
+    ["create", "$", "-1850.00", false],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — the purchase's «%s» (%s) beside an amount of -1850.00 leaves it in the account's UAH: %s",
+    async (how, sign, bought, taken) => {
+      const space = await newSpace();
+      const cash = await held(space, "Готівка", "UAH");
+      const { batchId, file } = await uploaded(space, [
+        "Date;Account;Description;Amount;Original amount;Original currency",
+        `13.03.2026;Моно;Кава;-1850.00;${bought};${sign}`,
+        "14.03.2026;Готівка;Ринок;-120.50;;",
+        "16.03.2026;Моно;Аптека;-80.00;;",
+        "17.03.2026;Готівка;Хліб;-30.00;;",
+      ]);
+      const res = await decide(space, batchId, [
+        how === "existing"
+          ? existing(file, "a0", await held(space, "Моно", "UAH"))
+          : create(file, "a0", { name: "Моно", currency: "UAH" }),
+        existing(file, "a1", cash),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual(taken ? [] : [2]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(taken ? 200 : 422);
+      if (taken) expect(await currenciesWritten(space.householdId)).toContain("Моно UAH -1850");
+      else expect(await written(space.householdId)).toEqual([]);
+    },
+  );
 });
 
 describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {
