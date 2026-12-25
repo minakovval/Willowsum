@@ -152,7 +152,8 @@ export async function eraseSpaceData(
   // Transactions (FIN-03), accounts and liabilities (FIN-01), then the journal they posted to.
   await deps.platformAudit.spaceStep(householdId, "transactions.records", reason);
   await deps.transactions.eraseHousehold(householdId);
-  // Confirmed refund pairs (IMP-03): they name transactions by id only; the module publishes and consumes no events.
+  // Confirmed refund and hold pairs (IMP-03): they name transactions by id only. The outbox («pairs-changed») feeds the
+  // reports queue — a publisher before its consumer.
   await deps.platformAudit.spaceStep(householdId, "transfer-matching.records", reason);
   await deps.transferMatching.eraseHousehold(householdId);
   // The category tree (BUD-01): after the transactions that will refer to it.
