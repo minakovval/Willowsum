@@ -1,11 +1,11 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { errorFileCsv, type ErrorFileLocale, type ErrorReason, type ErrorRow } from "../domain/index.ts";
-import type { ApplyBatchesTx } from "./apply.ts";
+import { accountCurrencies, type AccountCurrencies, type ApplyBatchesTx } from "./apply.ts";
 import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import type { Decided } from "./review.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
-import { currenciesMade, rowIssues } from "./review-rows.ts";
+import { rowIssues } from "./review-rows.ts";
 import { readiness, type FilePlan, type FileReview } from "./review.ts";
 
 /**
@@ -34,14 +34,14 @@ export function errorRowsOf(
   events: readonly StatementEvent[],
   plan: FilePlan,
   review: FileReview,
-  /** The accounts the batch makes: their currency reads the rows, as in the apply. */
-  madeIn: ReadonlyMap<string, string>,
+  /** The accounts' currencies, as in the apply (`accountCurrencies`). */
+  currencies: AccountCurrencies,
   decisions: readonly Decided[],
 ): ErrorRow[] {
   const accountNames = new Map((review.checks.accounts?.accounts ?? []).map((a) => [a.key, a.name]));
   const byRow = new Map(events.map((e) => [e.row, e]));
   // Excluded rows are not skipped here: a row the person left out because it cannot be read is exactly what the file is for.
-  const issues = rowIssues(events, review, { ...plan, excluded: [] }, madeIn, decisions);
+  const issues = rowIssues(events, review, { ...plan, excluded: [] }, currencies, decisions);
   return issues.map((i) => {
     const e = byRow.get(i.row)!;
     const reason: ErrorReason =
@@ -139,7 +139,7 @@ async function errorRowsIn(
     eventsInAccountCurrency(sealed.events.events, review, loaded.decisions, sealed.analysis),
     plan,
     reviewUnderChoice(review, loaded.decisions),
-    currenciesMade(loaded.reviews, loaded.decisions),
+    accountCurrencies(loaded.reviews, loaded.decisions),
     loaded.decisions,
   );
 }

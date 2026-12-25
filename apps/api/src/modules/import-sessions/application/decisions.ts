@@ -493,7 +493,10 @@ export async function decide(
   const filled = [...inputs.map((decision) => ({ decision })), ...stored];
   const checked = new Map([...files].map(([id, r]) => [id, underFill(r, filled)]));
   const decided = inputs.map((d, i): Decided => {
-    const decision = checkDecision(d, checked, i, tails, bound, several, eventRows);
+    const decision = withHeldCurrency(
+      checkDecision(d, checked, i, tails, bound, several, eventRows),
+      currencies,
+    );
     if (decision.kind === "account-currency") {
       // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
       const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
@@ -533,6 +536,20 @@ export async function decide(
   // The answer is this request's decisions as stored (≤ DECISIONS_PER_REQUEST), never the whole batch's.
   const slots = [...new Set(decided.map((d) => d.slot))];
   return { result: await tx.decisions(batchId, { limit: slots.length, slots }), handOffs: [h] };
+}
+
+/**
+ * IMP-08@main-flows FR 8 (#2379): an account of a file with several that goes to an existing one keeps that account's
+ * currency (`currencies`, as `ownCurrencies` takes it for a file's one account; `accountCurrencies` reads it). Kept at
+ * the choice, so a wallet added later — by the apply itself too — never changes how the rows are read.
+ */
+function withHeldCurrency(
+  d: Decided["decision"],
+  currencies: ReadonlyMap<string, string | null> | undefined,
+): Decided["decision"] {
+  if (d.kind !== "file-account" || d.action !== "existing" || d.account === OWN_ACCOUNT) return d;
+  const held = currencies?.get(d.accountId!.toLowerCase());
+  return held === undefined ? d : { ...d, heldCurrency: held };
 }
 
 /** The `own` decision of each file of the batch (by file id), this request's over the stored ones. */

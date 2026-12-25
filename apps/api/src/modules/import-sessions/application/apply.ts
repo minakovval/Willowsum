@@ -846,20 +846,55 @@ export function currenciesToAdd(
   return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort().slice(0, ADD_CURRENCIES_MAX)]));
 }
 
+/** Keys: an account the batch makes, by its id; an existing one a file with several goes to, by «file:account id». */
+export type AccountCurrencies = ReadonlyMap<string, string | null>;
+
+/**
+ * IMP-08@main-flows FR 8: the currencies the batch's decisions give its accounts, for the rows that have none of their
+ * own — an account it makes: the one it is made in; an existing account of a file with several (#2379): the one it had
+ * when chosen; null — it holds several, or two choices of one file differ: never guessed. Pure.
+ */
+export function accountCurrencies(
+  reviews: readonly FileReview[],
+  decisions: readonly Decided[],
+): AccountCurrencies {
+  const out = new Map<string, string | null>(
+    accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]),
+  );
+  for (const { decision: d } of decisions) {
+    if (d.kind !== "file-account" || d.action !== "existing" || d.heldCurrency === undefined) continue;
+    const at = `${d.fileId}:${d.accountId!.toLowerCase()}`;
+    out.set(at, out.has(at) && out.get(at) !== d.heldCurrency ? null : d.heldCurrency);
+  }
+  return out;
+}
+
+/** The currency the file's rows are read in for the account they go to; `fallback` — the decisions give it none. */
+export function currencyFor(
+  currencies: AccountCurrencies,
+  fileId: string,
+  accountId: string,
+  fallback: string | null,
+): string | null {
+  const held = currencies.get(`${fileId}:${accountId.toLowerCase()}`);
+  if (held !== undefined) return held;
+  return currencies.get(accountId) ?? fallback;
+}
+
 /**
  * The account(s) one file goes to under the person's decisions, as the review and the plan of each part; the apply's and
- * the restore's (#2347). `madeIn`: the currency of each account the batch makes. Empty — every account of a file with
+ * the restore's (#2347). `currencies`: of `accountCurrencies`. Empty — every account of a file with
  * several is skipped; null — the file has no account. Pure.
  */
 export function accountParts(
   review: FileReview,
   plan: FilePlan,
-  madeIn: ReadonlyMap<string, string>,
+  currencies: AccountCurrencies,
 ): readonly Pick<ReadyFile, "review" | "plan">[] | null {
   const to = (accountId: string) => ({
     ...review,
     accountId,
-    accountCurrency: madeIn.get(accountId) ?? review.accountCurrency,
+    accountCurrency: currencyFor(currencies, review.batchFileId, accountId, review.accountCurrency),
   });
   const several = plan.accounts;
   if (several) {
@@ -905,16 +940,15 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     : overtakenDefaults(decisions, joinFiles(reviews, decisions, formsOf(read)));
   const r = readiness(reviews, decisions, unanswered);
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
-  // IMP-08@main-flows FR 8: an account the apply makes has no stored currency yet — the one it is made in stands for it.
   const creates = accountsToCreate(reviews, decisions);
-  const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
+  const currencies = accountCurrencies(reviews, decisions);
   const parses = new Map(read.map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   const idle: ParsedOf[] = [];
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;
     const parse = parses.get(review.batchFileId);
-    const parts = accountParts(review, plan, madeIn);
+    const parts = accountParts(review, plan, currencies);
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
     if (parts === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);

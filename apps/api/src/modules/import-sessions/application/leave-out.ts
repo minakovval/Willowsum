@@ -1,11 +1,11 @@
 import { Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
-import { lentCurrency, movementOf } from "./apply.ts";
+import { accountCurrencies, currencyFor, lentCurrency, movementOf } from "./apply.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
-import { currenciesMade, rowIssues, typedViews, type TypedView } from "./review-rows.ts";
+import { rowIssues, typedViews, type TypedView } from "./review-rows.ts";
 import { dispositionsOf, readiness, slotOf, type DecisionInput, type EventRows } from "./review.ts";
 import { rowFacts, type RowFacts } from "./typed-fields.ts";
 
@@ -73,7 +73,7 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
   const bySlot = new Map(decisions.map((d) => [d.slot, d.decision]));
   const files: LeaveOutSummary["files"][number][] = [];
   const accounts = new Map<string, Tally>();
-  const madeIn = currenciesMade(reviews, decisions);
+  const currencies = accountCurrencies(reviews, decisions);
   for (const stored of reviews) {
     const id = stored.batchFileId;
     const parse = parses.find((p) => p.batchFileId === id);
@@ -83,14 +83,14 @@ export async function leaveOutSummaryOf(tx: Tx, open: Open, batchId: string): Pr
     // IMP-08@main-flows FR 7: the rows in their accounts' currencies, as the review and the apply read them.
     const events = eventsInAccountCurrency(sealed.events.events, stored, decisions, sealed.analysis);
     const review = reviewUnderChoice(stored, decisions);
-    const inError = new Set(rowIssues(events, review, plan, madeIn, decisions).map((i) => i.row));
+    const inError = new Set(rowIssues(events, review, plan, currencies, decisions).map((i) => i.row));
     const own = dispositionsOf(review, decisions).own;
     const lent = (accountId: string | null) =>
       reviewUnderChoice(
-        { ...stored, accountCurrency: madeIn.get(accountId ?? "") ?? stored.accountCurrency },
+        { ...stored, accountCurrency: currencyFor(currencies, id, accountId ?? "", stored.accountCurrency) },
         decisions,
       ).accountCurrency;
-    const leftOut = rowIssues(events, review, { ...plan, excluded: [] }, madeIn, decisions)
+    const leftOut = rowIssues(events, review, { ...plan, excluded: [] }, currencies, decisions)
       .map((i) => i.row)
       .filter((row) => own(row) === "exclude");
     const readings = new Map(plan.readings.map((r) => [r.row, r.value]));

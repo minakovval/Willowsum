@@ -13,7 +13,9 @@ import type {
 } from "../../file-parsers/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
 import {
+  accountCurrencies,
   accountParts,
+  type AccountCurrencies,
   fileRows,
   lentCurrency,
   movementOf,
@@ -23,7 +25,6 @@ import {
   type RowIssueDetail,
 } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
-import { accountsToCreate } from "./created-accounts.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import {
@@ -183,10 +184,6 @@ export interface Guess {
   readonly reason?: string;
 }
 
-/** The currency of each account the batch's decisions make, as the apply takes it. Pure. */
-export const currenciesMade = (reviews: readonly FileReview[], decisions: readonly Decided[]) =>
-  new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
-
 /**
  * IMP-08@main-flows FR 12: the rows the apply would refuse, judged as the apply judges them: each part of the file with
  * the currency of the account it goes to (`accountParts`). The rows of a skipped account go nowhere, so none of them is
@@ -197,10 +194,10 @@ function refusedRows(
   events: readonly StatementEvent[],
   review: FileReview,
   plan: FilePlan,
-  madeIn: ReadonlyMap<string, string>,
+  currencies: AccountCurrencies,
   decisions: readonly Decided[],
 ) {
-  const parts = accountParts(review, plan, madeIn) ?? [{ review, plan }];
+  const parts = accountParts(review, plan, currencies) ?? [{ review, plan }];
   return parts.flatMap((p) => fileRows(events, p.plan, reviewUnderChoice(p.review, decisions)).issues);
 }
 
@@ -213,11 +210,11 @@ export function rowIssues(
   events: readonly StatementEvent[],
   review: FileReview,
   plan: FilePlan,
-  madeIn: ReadonlyMap<string, string>,
+  currencies: AccountCurrencies,
   decisions: readonly Decided[],
 ): ReturnType<typeof fileRows>["issues"] {
   return [
-    ...refusedRows(events, review, plan, madeIn, decisions),
+    ...refusedRows(events, review, plan, currencies, decisions),
     ...undecidedIssues(events, plan, review),
   ].sort((a, b) => a.row - b.row);
 }
@@ -230,7 +227,7 @@ export function reviewRows(
   decisions: readonly Decided[],
   plan: FilePlan,
   /** The accounts the whole batch makes: a row may be added to an account of another file. */
-  madeIn: ReadonlyMap<string, string> = currenciesMade([review], decisions),
+  currencies: AccountCurrencies = accountCurrencies([review], decisions),
 ): readonly ReviewRow[] {
   const { checks } = review;
   const d = dispositionsOf(review, decisions);
@@ -241,7 +238,7 @@ export function reviewRows(
   );
   const chosen = new Map(plan.readings.map((r) => [r.row, r.value]));
   const flipped = new Set(plan.flipped);
-  const found = rowIssues(events, review, plan, madeIn, decisions);
+  const found = rowIssues(events, review, plan, currencies, decisions);
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
@@ -416,7 +413,7 @@ interface Opened {
   readonly parse: FileParse;
   readonly sealed: SealedParse;
   /** See `reviewRows`. */
-  readonly madeIn: ReadonlyMap<string, string>;
+  readonly currencies: AccountCurrencies;
 }
 
 /** The file's parse opened and its plan under the batch's decisions; 404 for a file not of the batch, 409 unparsed. */
@@ -451,7 +448,7 @@ export async function openFile(
         events: eventsInAccountCurrency(sealed.events.events, review, decisions, sealed.analysis),
       },
     },
-    madeIn: currenciesMade(reviews, decisions),
+    currencies: accountCurrencies(reviews, decisions),
   };
 }
 
@@ -487,7 +484,14 @@ export async function reviewRowsOf(
   page: { readonly limit: number; readonly after: number; readonly filter?: ReviewRowFilter },
 ): Promise<{ readonly rows: readonly ReviewRow[]; readonly more: boolean }> {
   const f = await openFile(tx, open, batchId, batchFileId);
-  const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan, f.madeIn);
+  const all = reviewRows(
+    f.sealed.events.events,
+    f.sealed.analysis,
+    f.review,
+    f.decisions,
+    f.plan,
+    f.currencies,
+  );
   if (
     all.length > REVIEW_QUESTIONS_ONLY_ROWS &&
     !(page.filter && REVIEW_QUESTION_FILTERS.includes(page.filter))
@@ -505,7 +509,14 @@ export async function fileReviewOf(
   batchFileId: string,
 ): Promise<FileReviewSummary> {
   const f = await openFile(tx, open, batchId, batchFileId);
-  const rows = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan, f.madeIn);
+  const rows = reviewRows(
+    f.sealed.events.events,
+    f.sealed.analysis,
+    f.review,
+    f.decisions,
+    f.plan,
+    f.currencies,
+  );
   const { groupAction, ...counts } = summaryOf(rows, f.review, f.decisions);
   const { reading } = f.sealed;
   return {
@@ -682,29 +693,17 @@ export async function tableComparisonOf(
     if (f.review.checks.card?.kind !== "table") return [];
     const events = f.sealed.events.events;
     const plan = f.plan;
-    const targets: { accountId: string; plan: FilePlan }[] = [];
-    if (plan.accounts) {
-      const ids = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
-      for (const [i, accountId] of ids.entries())
-        targets.push({
-          accountId,
-          plan: {
-            ...plan,
-            accounts: plan.accounts.filter((a) => a.accountId === accountId),
-            elsewhere: plan.accounts
-              .filter((a) => a.accountId !== null && a.accountId !== accountId)
-              .map((a) => a.key),
-            leader: i === 0,
-          },
-        });
-    } else {
+    // An account column: the parts and their currencies as the apply takes them (`accountParts`).
+    const targets: { review: FileReview & { readonly accountId: string }; plan: FilePlan }[] = [];
+    if (plan.accounts) targets.push(...accountParts(f.review, plan, f.currencies)!);
+    else {
       const accountId = f.review.accountId ?? plan.ownAccountId ?? null;
-      if (accountId !== null) targets.push({ accountId, plan });
+      if (accountId !== null) targets.push({ review: { ...f.review, accountId }, plan });
     }
     const byRow = new Map(events.map((e) => [e.row, e]));
-    return targets.map(({ accountId, plan: part }) => ({
-      accountId,
-      rows: fileRows(events, part, { ...f.review, accountId }).rows.flatMap((r) => {
+    return targets.map(({ review, plan: part }) => ({
+      accountId: review.accountId,
+      rows: fileRows(events, part, review).rows.flatMap((r) => {
         if (r.sheetFingerprint === undefined) return [];
         const e = byRow.get(r.row);
         const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
