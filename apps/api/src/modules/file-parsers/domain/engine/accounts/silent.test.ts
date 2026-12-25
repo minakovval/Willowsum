@@ -194,3 +194,72 @@ describe("ENG-05@engine: round 1, what the lead decided", () => {
     expect(read(rows).marks).toEqual(["account-line-unread"]);
   });
 });
+
+describe("ENG-05@engine: round 2, the chosen number in an unread line and the answer «one account»", () => {
+  const loose = (more = "") => [`Statement for account 00123456${more}`];
+
+  it("FR 5, 12: rows above the line that nothing names as the chosen account's are not taken with it", () => {
+    const heads = [[], [["Account: Savings"]], [["Account: ****3456"]], [["Statement for account 00987654"]]];
+    for (const head of heads) {
+      const reading = read([...head, COLUMNS, op(1), loose(), op(2)]);
+      expect([head, reading.split.basis, reading.marks]).toEqual([head, "open", ["account-line-unread"]]);
+      expect(reading.blocks.map((block) => block.records.length)).toEqual([1, 1]);
+      expect(owners(reading)).toEqual([null, null]);
+    }
+  });
+
+  it("FR 5: sub-accounts of one number stay apart in unread lines too", () => {
+    for (const [one, other] of [
+      [" Savings", " Checking"],
+      ["/0100", "/0800"],
+      [".01", ".02"],
+    ]) {
+      const reading = read([loose(one), COLUMNS, op(1), loose(other), op(2)]);
+      expect([one, reading.split.basis, owners(reading)]).toEqual([one, "open", [null, null]]);
+    }
+    expect(read([OWN, COLUMNS, op(1), loose(" Savings"), op(2)]).split.basis).toBe("open");
+  });
+
+  it("FR 5, 9: the same number again with another currency is not one proven block", () => {
+    for (const line of [
+      (code: string) => loose(` ${code}`),
+      (code: string) => [`Account: 00123456 ${code}`],
+    ]) {
+      const reading = read([line("EUR"), COLUMNS, op(1), line("USD"), op(2)]);
+      expect([reading.blocks[0]!.marks, owners(reading)]).toEqual([["several-currencies"], [null]]);
+    }
+  });
+
+  it("FR 9: a sheet of «Savings» does not join the sheet of the chosen number by balances", () => {
+    const first = statement("500", SPENT);
+    const second = statement(first.closing, SPENT, 20);
+    const reading = read([["Account: Savings"], HEADER, ...first.rows], [loose(), HEADER, ...second.rows]);
+    expect(owners(reading)).toEqual([null, null]);
+  });
+
+  it("FR 5, 12: the same line repeated on each page asks nothing", () => {
+    for (const first of [OWN, loose(), loose(" EUR")]) {
+      const reading = read([first, COLUMNS, op(1), first === OWN ? loose() : first, op(2)]);
+      expect([first, reading.review, owners(reading)]).toEqual([first, false, ["a"]]);
+    }
+  });
+
+  it("FR 12, edge case 15: «one account» does not say whose the other number is", () => {
+    const column = [
+      ["Date", "Kontonummer", "Amount"],
+      ["2026-01-01", "00987654", "-5"],
+    ];
+    for (const rows of [
+      [["Savings account 00987654"], COLUMNS, op(1)],
+      [COLUMNS, op(1), ["Account: 00987654"]],
+      column,
+    ]) {
+      const input = book([{ rows }], { chosen });
+      const one = answerAccounts(input, decideAccounts(input), { field: "split", value: "one" });
+      expect(one.blocks[0]!.owner).toMatchObject({ basis: "open", alive: ["skip", "a"] });
+      expect(one.review).toBe(true);
+      const taken = answerAccounts(input, one, { field: "owner", block: 0, value: "a" });
+      expect(owners(taken)).toEqual(["a"]);
+    }
+  });
+});

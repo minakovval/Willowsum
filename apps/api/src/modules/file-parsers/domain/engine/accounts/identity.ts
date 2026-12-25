@@ -205,17 +205,32 @@ export function lineAccount(cells: readonly string[]): AccountRef | null {
 
 const SOME_NUMBER = /\d(?:[ -]?\d){5,}|[*•xX]{2}[ *•xX-]*\d{4}/;
 
+/** What a text says after a number, without currencies: «Savings», «0100». */
+function afterNumber(text: string, number: string): string {
+  const upper = text.toUpperCase();
+  // `number` has only letters and digits.
+  const found = new RegExp([...number].join("[ -]{0,3}"), "u").exec(upper);
+  const words = (found ? text.slice(found.index + found[0].length) : text).split(/[^\p{L}\p{N}]+/u);
+  return words.filter((word) => word !== "" && !isCurrencyCode(word)).join(" ");
+}
+
 /**
- * A line that speaks of an account and has a number, in a form `lineAccount` does not read: the number when the line
- * has one full one, else null. Undefined for any other line. A card's line says nothing (ENG-05 FR 11), nor does a
+ * A line that speaks of an account and has a number, in a form `lineAccount` does not read: the account when the line
+ * has one full number, else null. It tells accounts apart but proves and joins none. Undefined for any other line. A card's line says nothing (ENG-05 FR 11), nor does a
  * date or the figure of a balance, an amount or a reference.
  */
-export function unreadAccountLine(cells: readonly string[]): string | null | undefined {
+export function unreadAccountLine(cells: readonly string[]): AccountRef | null | undefined {
   const text = clean(cells.join(" ").slice(0, MAX_CHARS * 5));
   if (!ACCOUNT_STEMS.test(text.toLowerCase()) || CARD_WORD.test(text)) return undefined;
   const rest = text.replace(DATES, " ").replace(FIGURE_OF_ANOTHER_KIND, " ");
   if (!SOME_NUMBER.test(rest) && !IBAN.test(rest.toUpperCase())) return undefined;
-  return accountOf(rest)?.number ?? null;
+  const found = accountOf(rest);
+  // An IBAN, the longest number of an account, has 34 characters.
+  if (!found?.number || found.number.length > 34) return null;
+  const { number, last4 } = found;
+  const more = afterNumber(rest, number);
+  const kind = found.key.slice(0, found.key.indexOf(":"));
+  return ref(kind, number + keyEnd(more), { number, last4, name: more ? besideName(number, more) : null });
 }
 
 /** A sheet name that is a number long enough for an account's and no date. */

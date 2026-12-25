@@ -123,12 +123,8 @@ function rowRef(
   return { ...best, card: false, key: found.map((ref) => ref.key).join("|"), name };
 }
 
-/** A number the reader could not place is consistent only when it is the chosen account's, as the rows around it. */
-function isOwn(input: AccountsInput, number: string | null, section: Section | null): boolean {
-  const chosen = input.chosen?.number;
-  if (!chosen || !number || compact(number) !== compact(chosen)) return false;
-  return !section?.ref || !isOtherNumber(section.ref, chosen);
-}
+const isOwn = (input: AccountsInput, number: string | null | undefined): boolean =>
+  !!input.chosen?.number && !!number && compact(number) === compact(input.chosen.number);
 
 /** A column of names does not hide the number of the line above it. */
 function withLine(ref: AccountRef | null, line: AccountRef | null): AccountRef | null {
@@ -139,6 +135,8 @@ function withLine(ref: AccountRef | null, line: AccountRef | null): AccountRef |
 interface Columns {
   readonly use: readonly number[];
   readonly known: Map<string, AccountRef | null>;
+  /** Every row has one and the same other number in a column that only may name accounts. */
+  readonly other?: boolean;
 }
 
 /** Which columns of a table name the account of each row. */
@@ -172,7 +170,7 @@ function accountColumns(
   const other = !!number && [...known.values()].some((ref) => ref !== null && isOtherNumber(ref, number));
   if (maybe < 2 && !other) return { use: [], known };
   marks.add(maybe > MAX_ACCOUNTS ? "too-many-accounts" : "doubtful-account-column");
-  return { use: useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [], known };
+  return { use: useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [], known, other: other && maybe === 1 };
 }
 
 /** Column names that carry two account numbers: their amounts may be of two accounts (ENG-05 FR 8). */
@@ -191,6 +189,8 @@ export interface FileParts {
   readonly parts: readonly Part[];
   readonly marks: Set<FileMark>;
   readonly skipped: SkippedSheet[];
+  /** A line, a sheet name or a column of one value names an account that is on no block. */
+  readonly unplaced: boolean;
 }
 
 export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts {
@@ -202,6 +202,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
   const columnLines = tables.map(columnLine);
   let t = 0;
   let sections = 0;
+  let unplaced = false;
   input.sheets.forEach((sheet, s) => {
     const end = input.sheets[s + 1]?.start ?? input.cells.length;
     const sheetSaid = mentionOf(sheet.name, "line");
@@ -242,9 +243,13 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       if (names >= 0 && (index === names || sameCells(cells, input.cells[names]!))) continue;
       if (record.class === "continuation" && (cells[0] ?? "").trim() === "") continue;
       const found = lineAccount(cells);
-      const unreadNumber = found ? undefined : unreadAccountLine(cells);
+      const loose = found ? undefined : unreadAccountLine(cells);
       if (found) head.refs.push(found);
-      else if (unreadNumber !== undefined && !isOwn(input, unreadNumber, section)) unreadLine = true;
+      else if (loose && isOwn(input, loose.number)) {
+        // The chosen account's number names the rows below; rows above that are not named by it still ask.
+        head.refs.push(loose);
+        if (section && !isOwn(input, section.ref?.number)) unreadLine = true;
+      } else if (loose !== undefined) unreadLine = true;
       const text = cells.join(" ").slice(0, 400);
       const said = mentionOf(text, "line");
       say(head.said, said);
@@ -253,16 +258,21 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     }
     // A line after the last row that names another account: the rows above may be that account's.
     const late = head.refs.filter((found) => !found.card);
-    if (section && late.some((found) => found.key !== section!.ref?.key))
+    if (section && late.some((found) => found.key !== section!.ref?.key)) {
       marks.add("account-line-after-rows");
+      unplaced = true;
+    }
     // Several cards on one sheet may be cards of one account: they are not offered as a split.
     const all = [...rows.values()].flat();
     const cards = new Set(all.flatMap(({ section }) => (section.ref?.card ? [section.ref.key] : [])));
     const plain = cards.size > 1;
     const numbered = numberedName(sheet.name);
     // A sheet named by a bare number may be that account's.
-    if (rows.size > 0 && numbered && !isOwn(input, numbered, null)) unreadLine = true;
-    if (unreadLine && rows.size > 0) marks.add("account-line-unread");
+    if (rows.size > 0 && numbered && !isOwn(input, numbered)) unreadLine = true;
+    if (unreadLine && rows.size > 0) {
+      marks.add("account-line-unread");
+      unplaced = true;
+    }
     if (rows.size === 0) {
       const reason = blank ? "sheet-empty" : unread ? "rows-unread" : "no-operations";
       skipped.push(Object.freeze({ sheet: s, name: shownText(sheet.name), reason }));
@@ -272,10 +282,12 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const names = columnLines[k] ?? -1;
       const headers = names >= 0 ? input.cells[names]! : [];
       const columns = accountColumns(input, headers, list, useDoubtful, marks);
+      if (columns.other) unplaced = true;
       if (namesAccounts(headers)) marks.add("columns-name-accounts");
       const titles = headers.map((header) => mentionOf(header, "header"));
       const signature = headers.map(headerOf).join("\u0000");
       const grouped = new Map<string, Part>();
+      const told = new Map<Part, Section>();
       for (const { record, section } of list) {
         const byColumn = columns.use.length > 0;
         const hidden = !byColumn && plain && section.ref?.card === true;
@@ -299,6 +311,10 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
           grouped.set(key, part);
           parts.push(part);
           for (const said of [sheetSaid, ...titles]) say(part, said);
+        }
+        // Each section once: the same account may come again with another currency.
+        if (told.get(part) !== section) {
+          told.set(part, section);
           for (const code of section.said.codes) part.codes.add(code);
           for (const candidates of section.said.signs) part.signs.add(candidates);
         }
@@ -313,5 +329,5 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       }
     }
   });
-  return { parts, marks, skipped };
+  return { parts, marks, skipped, unplaced };
 }

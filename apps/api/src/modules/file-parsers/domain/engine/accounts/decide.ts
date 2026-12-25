@@ -352,8 +352,9 @@ export function decideAccounts(input: AccountsInput, answers: AccountsAnswers = 
     // Nothing proves an owner while the split is open, nor where a part of the block is joined by balances alone.
     same: rule.basis === "open" || guessed ? -1 : proof,
     byPerson,
-    // One block of a split that is settled: the account the person imports into may take it.
-    oneAccount: groups.length === 1 && rule.basis !== "open",
+    // One block of a split that is settled: the account the person imports into may take it. «One account» does
+    // not say whose it is when the file names a number that is on no block.
+    oneAccount: groups.length === 1 && rule.basis !== "open" && !read.unplaced,
   };
   for (const id of answers.owners?.keys() ?? []) {
     if (!Number.isInteger(id) || !groups[id]) throw new AccountsError("ACCOUNTS_NO_FIELD", id);
