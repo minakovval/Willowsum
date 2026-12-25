@@ -6,7 +6,15 @@ import type { SplitRecord } from "../table/records.ts";
 import { MAX_TEXT_BYTES, tableRefusal } from "../text/read-text.ts";
 import { refuse } from "./refusal.ts";
 import type { CellStyle } from "./styles.ts";
-import { CELL_KINDS, isoValue, numberValue, unescaped, type CellKind, type Value } from "./values.ts";
+import {
+  CELL_KINDS,
+  isoValue,
+  numberValue,
+  storable,
+  unescaped,
+  type CellKind,
+  type Value,
+} from "./values.ts";
 import { XmlReader } from "./xml.ts";
 
 export interface SheetCells {
@@ -110,6 +118,8 @@ interface Raw {
   /** The range the formula fills, as written. */
   range: string | null;
   inline: string[] | null;
+  /** A value or a formula stands deeper than the cell's own children, where none is looked for. */
+  buried: boolean;
 }
 
 const formulaText = (parts: readonly string[]): string => `=${parts.join("").slice(0, MAX_FORMULA_CHARS)}`;
@@ -163,7 +173,7 @@ function fill(row: Row, column: number, value: Value, style: number, book: BookC
   if (row.columns.length === 0 && ++used.rows > TABLE_LIMITS.maxRows) refuse("too-many-rows");
   if (++used.cells > TABLE_LIMITS.maxCells) refuse("too-many-cells");
   row.columns.push(column);
-  row.texts.push(value.text);
+  row.texts.push(storable(value.text));
   row.kinds.push(value.kind);
   row.styles.push(style);
 }
@@ -248,7 +258,7 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
       } else if (name === "sheetFormatPr" && !data) {
         zeroHeight = isOn(xml.get("zeroHeight"));
       } else if (name === "col" && !data) {
-        if (isOn(xml.get("hidden"))) {
+        if (isOn(xml.get("hidden")) || xml.get("width") === "0") {
           hidden.push([whole(xml.get("min") ?? "", LAST_COLUMN), whole(xml.get("max") ?? "", LAST_COLUMN)]);
           // Each column is named once at most.
           if (hidden.length > LAST_COLUMN) refuse();
@@ -277,7 +287,7 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
         const stated = xml.get("s") ?? "0";
         const style = /^\d{1,5}$/.test(stated) && Number(stated) <= 65_535 ? Number(stated) : refuse();
         const type = xml.get("t") ?? "n";
-        cell = { type, style, column, value: null, formula: null, range: null, inline: null };
+        cell = { type, style, column, value: null, formula: null, range: null, inline: null, buried: false };
         cellDepth = depth;
       } else if (cell && depth === cellDepth + 1) {
         if (name === "v") into = cell.value = cell.value === null ? [] : refuse();
@@ -289,12 +299,14 @@ function rowsOf(bytes: Uint8Array, book: BookContext) {
       } else if (cell?.inline) {
         if (name === "rPh") phonetic++;
         else if (name === "t" && !phonetic) into = cell.inline;
-      }
+      } else if (cell && (name === "v" || name === "f")) cell.buried = true;
     } else {
       if (name === "rPh" && phonetic) phonetic--;
       into = null;
       if (cell && depth === cellDepth - 1) {
         const value = valueOf(cell, book);
+        // Read as empty it would be lost in silence.
+        if (cell.buried && value.kind === CELL_KINDS.empty) refuse();
         if (cell.range !== null) {
           const range = rangeOf(cell.range, formulaText(cell.formula!));
           // A range is a few bytes that may name billions of cells: the area of all of them is bounded first.

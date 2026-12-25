@@ -103,7 +103,8 @@ export function readStyles(bytes: Uint8Array): CellStyle[] {
   for (let event = xml.next(); event !== null; event = xml.next()) {
     if (event === "open") {
       const parent = parents.at(-1);
-      if (xml.name === "numFmt" && parent === "numFmts") {
+      // Newer Excel wraps some formats in `mc:AlternateContent`.
+      if (xml.name === "numFmt" && parents.includes("numFmts")) {
         const code = xml.get("formatCode") ?? "";
         custom.set(idOf(xml.get("numFmtId")), code);
         if (code.length > MAX_CODE || custom.size > MAX_FORMATS) refuse("too-large");

@@ -76,3 +76,20 @@ export type { CellStyle, Shows } from "./excel/styles.ts";
 export { CELL_KINDS, type CellKind } from "./excel/values.ts";
 export { readWorkbook } from "./excel/workbook.ts";
 export type { Book, BookSheet, OtherSheet, Visibility } from "./excel/workbook.ts";
+export type { UnvaluedCell } from "./ledger.ts";
+export { accountCell, type AccountCell } from "./excel/account.ts";
+export { typedDates } from "./excel/dates.ts";
+export type {
+  DateCell,
+  DateEvidence,
+  DateOption,
+  SheetCell,
+  TwoReadings,
+  TypedDates,
+} from "./excel/dates.ts";
+export { notStatement, type NotStatement } from "./excel/not-statement.ts";
+export { placesOf, type Place, type Places } from "./excel/places.ts";
+export { repeatedSheets } from "./excel/repeated.ts";
+export type { OperationSheet, OperationTable, RepeatedSheet } from "./excel/repeated.ts";
+export { signedAmount, signedColumn } from "./excel/signs.ts";
+export type { NumberCell, SignedAmount, SignedColumn } from "./excel/signs.ts";

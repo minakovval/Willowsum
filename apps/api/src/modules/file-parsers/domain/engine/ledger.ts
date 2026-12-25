@@ -390,6 +390,30 @@ function figuresOf(
   return findFigures(records, layout.balanceColumn !== null);
 }
 
+/** Whether the cell is a formula without a stored value (ENG-13 FR 6); only a reader of books knows it. */
+export type UnvaluedCell = (record: number, column: number) => boolean;
+
+/**
+ * Whether a line about to be set aside may be an operation whose values were never stored: its date and amount are such
+ * formulas, or every filled cell is one and the line stands right under a table or between a header and the first row. A
+ * total after a blank line has no date and is not under the table: it stays what it was.
+ */
+function hidesOperation(
+  record: readonly string[],
+  index: number,
+  layout: TableLayout,
+  unvalued: UnvaluedCell,
+  under: boolean,
+): boolean {
+  const after = index > layout.lastRecord;
+  if (unvalued(index, layout.dateColumn) && layout.amountColumns.some((column) => unvalued(index, column))) {
+    return true;
+  }
+  let belowHeader = false;
+  for (const header of after ? [] : layout.headerRecords) belowHeader ||= header < index;
+  return (under || belowHeader) && record.every((cell, column) => cell === "" || unvalued(index, column));
+}
+
 /**
  * The records from `from` up to `to`: one table with what stands before it and, for the last, after it. Without a layout
  * the file has no table at all.
@@ -400,6 +424,7 @@ function accountFor(
   marks: readonly (readonly RecordMarkOfSplit[])[],
   span: { readonly from: number; readonly to: number; readonly previous: TableLayout | null },
   account: Account,
+  unvalued: UnvaluedCell | null,
 ): void {
   const facts = layout ? factsOf(cells, layout) : null;
   const rows = new Map<number, Row>();
@@ -426,6 +451,8 @@ function accountFor(
   }
   let dateAbove: string | null = null;
   let operationAbove: number | null = null;
+  /** The last line found to stand right under a table. */
+  let lastUnder = -2;
 
   for (let index = span.from; index < span.to; index++) {
     const record = cells[index]!;
@@ -457,6 +484,13 @@ function accountFor(
     else if (outside && before) verdict = plain("intro", "before-table");
     else if (outside) verdict = plain("footer", "after-table");
     else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
+    if (unvalued && layout && ["intro", "header", "footer"].includes(verdict.class)) {
+      const under = [layout.lastRecord, span.previous?.lastRecord, lastUnder].includes(index - 1);
+      if (hidesOperation(record, index, layout, unvalued, under)) {
+        verdict = plain("unrecognised", "outside-table");
+        if (under) lastUnder = index;
+      }
+    }
     const possible: RecordMark[] = figures.sumLike.has(index) ? ["possible-total"] : [];
     if (figures.carryLike.has(index)) possible.push("possible-balance");
     verdict = { ...verdict, marks: [...verdict.marks, ...possible] };
@@ -507,6 +541,8 @@ export function buildLedger(
   cells: readonly (readonly string[])[],
   layout: TableLayout | readonly TableLayout[],
   marks: readonly (readonly RecordMarkOfSplit[])[] = [],
+  /** For a book: without it no cell is taken for a formula, so a text that only starts with «=» changes nothing. */
+  unvalued: UnvaluedCell | null = null,
 ): RecordLedger {
   const layouts: readonly TableLayout[] = [layout].flat();
   const account: Account = {
@@ -520,11 +556,11 @@ export function buildLedger(
   layouts.forEach((table, k) => {
     if (k > 0 && table.firstRecord < from) throw new TableOrderError();
     const to = k === layouts.length - 1 ? cells.length : Math.min(cells.length, table.lastRecord + 1);
-    accountFor(cells, table, marks, { from, to, previous: layouts[k - 1] ?? null }, account);
+    accountFor(cells, table, marks, { from, to, previous: layouts[k - 1] ?? null }, account, unvalued);
     from = to;
   });
   if (layouts.length === 0)
-    accountFor(cells, null, marks, { from: 0, to: cells.length, previous: null }, account);
+    accountFor(cells, null, marks, { from: 0, to: cells.length, previous: null }, account, unvalued);
 
   const { records, openStates, openChoices, failedChecks, balances } = account;
   const counts = Object.fromEntries(RECORD_CLASSES.map((name) => [name, 0])) as Record<RecordClass, number>;
