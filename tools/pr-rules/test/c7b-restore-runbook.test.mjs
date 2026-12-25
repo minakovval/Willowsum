@@ -45,11 +45,25 @@ test('NFR-16@cloud FR 7: the target time is checked, on the owner’s computer, 
   assert.ok(runbook.indexOf('Перевірити цільовий час') < runbook.indexOf('## A. '), 'the check comes before every scenario');
 });
 
-test('NFR-16@cloud FR 9: scenario A reapplies the erasure journal and names the stop condition of the missing live journal', () => {
+test('NFR-16@cloud FR 9 (#2266): scenario A reapplies the erasure journal by numbered steps, before the application opens, and says what to do on failure', () => {
   const a = section('A. Відновлення на момент у UTC або останній стан');
   assert.match(a, /apps\/api\/scripts\/erasure\.ts/);
-  assert.match(a, /reapply/);
-  assert.match(a, /Стоп-умова/);
+  assert.match(a, /доки застосунок не відкрито людям[^]*між кроками 5 і 6[^]*до\*\* прикріплення адреси/);
+  const steps = a.slice(a.indexOf('### Повторити стирання'), a.indexOf('### Повернути файли'));
+  // the exact command names the service and the project the server runs
+  const service = steps.match(/`erasure\(\) \{ sudo docker compose --project-name willowsum-app [^`]* run --rm --no-deps -T (\S+) "\$@"; \}`/)?.[1];
+  assert.match(read('infra/server/compose.app.yaml'), new RegExp(`^  ${service}:\\n    <<: \\*app$`, 'm'));
+  for (const n of [1, 2, 3, 4, 5, 6]) assert.match(steps, new RegExp(`^${n}\\. `, 'm'), `step ${n}`);
+  assert.match(steps, /лише власник[^]*ADR-0013|ADR-0013[^]*лише власник/);
+  assert.match(steps, /\{ "reapplied": N \}[^]*Якщо не вдалося[^]*reapply NOT completed[^]*трафік не відкривати/);
+  assert.doesNotMatch(a, /поки немає\)/);
+  // a server without the service is not delivered to before the reapply (a delivery opens the traffic): only the image is pulled
+  const first = steps.slice(steps.indexOf('\n1. '), steps.indexOf('\n3. '));
+  assert.doesNotMatch(first, /доставити його/);
+  assert.match(first, /drill-image-pull[^]*WS_API_IMAGE=/);
+  // a pending «clear all data» has no job in the restored queue: the owner runs it like an account's
+  assert.doesNotMatch(steps, /виконує воркер/);
+  assert.match(steps, /обох областей[^]*`erasure run <requestId>`/);
   assert.match(a, /Сесії, створені після `T`/);
   assert.match(a, /Сесії, \*\*завершені\*\* після `T`/);
 });

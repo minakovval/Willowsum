@@ -1549,18 +1549,31 @@ function noStandInForSide(
   scored: readonly Scores[],
   read: (cell: string) => string | null,
 ): void {
-  const side = facts.some(
+  const numbers = facts.filter((f) => f.kind.kind === "number");
+  const found = guards.identifiers(numbers, read);
+  // «Debit» with account numbers, «Credit card» with «1234» and «Available credit» hold no sums of a side.
+  const sides = facts.filter(
     (f, i) =>
       f.kind.kind === "number" &&
       !guards.numberNamed(f.header) &&
+      !found.has(numbers.indexOf(f)) &&
+      !guards.noSideSums(f) &&
       (["debit", "credit"] as const).some((role) => scored[i]!.get(role)?.word !== undefined) &&
       !f.cells.every(holdsNoSum),
   );
-  if (!side || scored.some((s) => s.get("amount")?.word !== undefined)) return;
-  const numbers = facts.filter((f) => f.kind.kind === "number");
+  // A column named as the amount counts when it holds numbers and its name says no other role better («Original amount»).
+  const named = facts.some((f, i) => {
+    const own = scored[i]!.get("amount");
+    return (
+      f.kind.kind === "number" &&
+      own?.word !== undefined &&
+      [...scored[i]!].every(([role, s]) => role === "amount" || !s.word || s.score <= own.score)
+    );
+  });
+  if (sides.length === 0 || named) return;
+  const runningTotal = guards.runningTotals(numbers, new Set(sides.map((f) => numbers.indexOf(f))), read);
   const signed = (f: ColumnFacts) =>
-    f.cells.some((c) => numberCell(c)?.negative === true) &&
-    !guards.runningTotal(numbers, numbers.indexOf(f), read);
+    f.cells.some((c) => numberCell(c)?.negative === true) && !runningTotal(numbers.indexOf(f));
   const taken = facts.flatMap((f, i) =>
     scored[i]!.has("amount") && guards.codeHeader(f.header) === null && !signed(f) ? [i] : [],
   );
