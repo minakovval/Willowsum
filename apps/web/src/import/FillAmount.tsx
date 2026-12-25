@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatDate, formatNumber, useI18n } from "@willowsum/i18n";
 import {
+  Badge,
   Banner,
   Button,
   Checkbox,
@@ -27,7 +28,14 @@ import {
   type FillPreview,
 } from "./fillAmount.ts";
 import { money } from "./leaveOut.tsx";
-import { decide, loadReviewRows, type DecisionInput, type ReviewRow } from "./reviewApi.ts";
+import {
+  decide,
+  loadReviewRows,
+  loadTransaction,
+  type DecisionInput,
+  type Duplicate,
+  type ReviewRow,
+} from "./reviewApi.ts";
 import { useFileRows } from "./useFileRows.ts";
 import { bounded } from "./useReviewStep.ts";
 
@@ -272,8 +280,14 @@ export function FillDialog({
   );
 }
 
-/** The rows of the file that hold a filled amount, a page of the review rows at a time until `wanted` are found. */
-function useFilledRows(batchId: string, fileId: string, wanted: number, again: unknown) {
+/** The row the import leaves unwritten: «уже імпортовано», or a «дубль» that is not the merge with a manual one. */
+const isHeld = (d: Duplicate) => d.kind === "already-imported" || (d.kind === "duplicate" && !d.merge);
+
+/**
+ * The rows of the file that hold a filled amount, a page of the review rows at a time until `wanted` are found and the
+ * row `through` is read (the rows shown first may stand anywhere in the file).
+ */
+function useFilledRows(batchId: string, fileId: string, wanted: number, through: number, again: unknown) {
   const api = useAuthApi();
   const [read, setRead] = useState<{ rows: readonly ReviewRow[]; done: boolean; failed: boolean }>({
     rows: [],
@@ -286,6 +300,7 @@ function useFilledRows(batchId: string, fileId: string, wanted: number, again: u
     void (async () => {
       const rows: ReviewRow[] = [];
       let cursor: string | null = null;
+      let last = 0;
       do {
         const o: Awaited<ReturnType<typeof loadReviewRows>> = await bounded(
           loadReviewRows(api, batchId, fileId, undefined, cursor),
@@ -293,20 +308,48 @@ function useFilledRows(batchId: string, fileId: string, wanted: number, again: u
         if (!live) return;
         if (!o.ok) return setRead((x) => ({ ...x, failed: true }));
         rows.push(...o.data.items.filter((r) => r.filled));
+        last = o.data.items.at(-1)?.row ?? last;
         cursor = o.data.nextCursor;
-      } while (cursor !== null && rows.length < wanted);
+      } while (cursor !== null && (rows.length < wanted || last < through));
       setRead({ rows, done: cursor === null, failed: false });
     })();
     return () => {
       live = false;
     };
-  }, [api, batchId, fileId, wanted, again, round]);
+  }, [api, batchId, fileId, wanted, through, again, round]);
   return { ...read, retry: () => setRound((n) => n + 1) };
+}
+
+/** «Уже записано: сума · дата» of the transaction a held row repeats; none named — the row of this very file. */
+function Recorded({ id }: { id: string | undefined }) {
+  const { t, locale } = useI18n();
+  const api = useAuthApi();
+  const tx = useLoaded(id ?? "", () =>
+    id ? bounded(loadTransaction(api, id)) : Promise.resolve({ ok: true, data: null }),
+  );
+  if (!id) return <p className="imp-note">{t("importQ.fill.row.sameFile")}</p>;
+  if (tx.failed)
+    return <ErrorState placement="block" text={t("importQ.fill.row.recordedError")} onRetry={tx.retry} />;
+  if (!tx.data)
+    return (
+      <div aria-busy="true" role="status" aria-label={t("importQ.fill.row.loading")}>
+        <Skeleton variant="row" lines={1} />
+      </div>
+    );
+  return (
+    <p className="imp-note">
+      {t("importQ.fill.row.recordedAs", {
+        amount: money(locale, tx.data.amount.amount, tx.data.amount.currency),
+        date: formatDate(locale, tx.data.date),
+      })}
+    </p>
+  );
 }
 
 /**
  * IMP-05@main-flows FR 12: the filled rows of one file in one block — each amount with «з колонки «…»», the whole choice
- * changed by «Змінити» and taken back by «Повернути порожні суми».
+ * changed by «Змінити» and taken back by «Повернути порожні суми». A row already recorded (AC13) stands first, with
+ * «Імпортувати все одно» where that would write it, and «Не імпортувати» once consented.
  */
 export function FilledRows({
   batchId,
@@ -314,16 +357,24 @@ export function FilledRows({
   file,
   choice,
   again,
+  duplicates,
+  decisions,
   onChange,
   onReturned,
+  onDecided,
 }: {
   batchId: string;
   fileId: string;
   file: string;
   choice: FillChoice;
   again: unknown;
+  /** The file's duplicate preview. */
+  duplicates: readonly Duplicate[];
+  decisions: readonly DecisionInput[];
   onChange: () => void;
   onReturned: () => void;
+  /** A decision on one row is saved: the step reads anew. */
+  onDecided: () => void;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -336,8 +387,31 @@ export function FilledRows({
     () => loadFillPreview(api, batchId, fileId, choice),
     again,
   );
-  const filled = useFilledRows(batchId, fileId, limit, again);
-  const shown = filled.rows.slice(0, limit);
+  const held = new Map(duplicates.filter(isHeld).map((d) => [d.row, d]));
+  const consented = new Set(
+    decisions.flatMap((d) =>
+      d.kind === "row" && d.fileId === fileId && d.action === "import-anyway" ? [d.row] : [],
+    ),
+  );
+  const first = (row: number) => held.has(row) || consented.has(row);
+  const through = Math.max(0, ...held.keys(), ...consented);
+  const filled = useFilledRows(batchId, fileId, limit, through, again);
+  const shown = [
+    ...filled.rows.filter((r) => first(r.row)),
+    ...filled.rows.filter((r) => !first(r.row)),
+  ].slice(0, limit);
+  // By row: the request on its way, or saved and waiting for the step to read anew — then no second one goes.
+  const [sent, setSent] = useState<ReadonlyMap<number, unknown>>(new Map());
+  const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
+  const waits = (row: number) => sent.has(row) && sent.get(row) === again;
+  const say = async (row: number, action: "import-anyway" | "include") => {
+    setSent((s) => new Map(s).set(row, again));
+    setFailed((s) => new Set([...s].filter((n) => n !== row)));
+    const out = await bounded(decide(api, batchId, [{ kind: "row", fileId, row, action }]));
+    if (out.ok) return onDecided();
+    setSent((s) => new Map([...s].filter(([n]) => n !== row)));
+    setFailed((s) => new Set(s).add(row));
+  };
   const read = useFileRows(
     batchId,
     fileId,
@@ -388,17 +462,44 @@ export function FilledRows({
         {shown.map((r) => {
           const v = read.values.get(r.row);
           const name = v?.counterparty ?? v?.description;
+          const number = num(r.fileRow ?? r.row);
+          const dup = held.get(r.row);
+          const yes = consented.has(r.row);
+          const offered = !yes && dup?.importable === true;
+          const badge = offered ? "maybe" : dup ? "recorded" : yes ? "will" : null;
           return (
             <li key={r.row}>
               <div className="imp-typed-head">
-                <b>{t("importQ.typed.row", { row: num(r.fileRow ?? r.row) })}</b>
+                <b>{t("importQ.typed.row", { row: number })}</b>
                 {v?.date ? <span>{formatDate(locale, v.date)}</span> : null}
                 {name ? <bdi>{name}</bdi> : null}
+                {badge ? (
+                  <Badge
+                    tone={badge === "maybe" ? "attention" : "info"}
+                    label={t(`importQ.fill.row.${badge}`)}
+                  />
+                ) : null}
               </div>
               <div>
                 <span className="imp-cur-amounts">{money(locale, r.filled!.amount, r.filled!.currency)}</span>{" "}
                 <span className="imp-note">{t("importQ.fill.from", { column: r.filled!.header })}</span>
               </div>
+              {offered ? <Recorded id={dup.transactionIds[0]} /> : null}
+              {failed.has(r.row) ? <Banner tone="error" title={t("importQ.fill.row.error")} /> : null}
+              {offered || yes ? (
+                <div className="imp-q-foot">
+                  <Button
+                    size="sm"
+                    variant={yes ? "quiet" : "secondary"}
+                    label={t(yes ? "importQ.fill.row.skip" : "importQ.fill.row.anyway")}
+                    ariaLabel={t(yes ? "importQ.fill.row.skip.of" : "importQ.fill.row.anyway.of", {
+                      row: number,
+                    })}
+                    loading={waits(r.row)}
+                    onClick={() => void say(r.row, yes ? "include" : "import-anyway")}
+                  />
+                </div>
+              ) : null}
             </li>
           );
         })}

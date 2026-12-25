@@ -1,26 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatDate, formatMoney, useI18n } from "@willowsum/i18n";
 import { Button, EmptyState, ErrorState, Segmented, Table, type TableRow } from "@willowsum/ui";
-import { outcome, useAuthApi } from "../auth/api.ts";
+import { useAuthApi } from "../auth/api.ts";
 import { rowsText } from "./model.ts";
-import { loadFileRows, type Duplicate, type FileRow } from "./reviewApi.ts";
+import { loadFileRows, loadTransaction, type Duplicate, type FileRow, type RecordedTx } from "./reviewApi.ts";
 import { bounded } from "./useReviewStep.ts";
 
 /** The pairs shown at once: the list is a check, not an editor, and a file may hold thousands of duplicates. */
 const SHOWN = 100;
 const FILE_PAGES = 30;
 
-interface Tx {
-  date: string;
-  description: string | null;
-  counterparty: string | null;
-  amount: { amount: string; currency: string };
-}
-
 type Loaded =
   | { kind: "loading" }
   | { kind: "error"; at: string }
-  | { kind: "ready"; at: string; file: ReadonlyMap<number, FileRow>; tx: ReadonlyMap<string, Tx> };
+  | { kind: "ready"; at: string; file: ReadonlyMap<number, FileRow>; tx: ReadonlyMap<string, RecordedTx> };
 
 /**
  * IMP-08@main-flows FR 12 (G16, board «ReviewDupes5», «Порівняти пари»): each duplicate beside the transaction it
@@ -75,20 +68,14 @@ export function DuplicatesCompare(props: {
         if (!cursor) break;
       }
       const ids = [...new Set(shown.map((d) => d.transactionIds[0]!))];
-      const got = await Promise.all(
-        ids.map((id) =>
-          bounded(
-            outcome(api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId: id } } })),
-          ),
-        ),
-      );
+      const got = await Promise.all(ids.map((id) => bounded(loadTransaction(api, id))));
       if (!live) return;
       if (got.some((g) => !g.ok)) {
         setData({ kind: "error", at });
         return;
       }
-      const tx = new Map<string, Tx>();
-      got.forEach((g, i) => g.ok && tx.set(ids[i]!, g.data as Tx));
+      const tx = new Map<string, RecordedTx>();
+      got.forEach((g, i) => g.ok && tx.set(ids[i]!, g.data));
       setData({ kind: "ready", at, file, tx });
     })();
     return () => {
@@ -117,7 +104,10 @@ export function DuplicatesCompare(props: {
           const marks: Record<string, "diff"> = {};
           if (f.date !== x.date) marks["fDate"] = marks["tDate"] = "diff";
           if (fileText !== txText) marks["fText"] = marks["tText"] = "diff";
-          if (leg?.amount !== x.amount.amount) marks["fAmount"] = marks["tAmount"] = "diff";
+          const currency = leg?.currency ?? f.currency;
+          // The same number in another currency is another amount.
+          if (leg?.amount !== x.amount.amount || (currency !== null && currency !== x.amount.currency))
+            marks["fAmount"] = marks["tAmount"] = "diff";
           return [
             {
               id: String(d.row),
