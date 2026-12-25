@@ -58,6 +58,14 @@ export const FLAGS = {
     description:
       "Ручні рахунки (FIN-01@PoC): створення рахунку з початковим залишком, картка рахунку, перевірка дубля; маршрути /v1/accounts",
   },
+  "accounts.snapshots": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-20",
+    requires: "accounts.manual",
+    description:
+      "Знімки net worth (ARC-10@accounts FR 2): поточне значення і кінці 12 місяців; маршрути /v1/net-worth",
+  },
   "data-erasure.clear-data": {
     kind: "release",
     owner: "product-owner",
