@@ -231,7 +231,8 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     // What changed is highlighted, the purchase line is not.
     expect(examples[0]!.querySelector("del")!.textContent).toMatch(/^було .48,00/);
     expect(examples[0]!.querySelector("ins")!.textContent).toMatch(/^стало .?2\s236,80/);
-    expect(examples[1]!.querySelector("ins")!.textContent).toBe("стане питанням");
+    expect(examples[1]!.querySelector("del")!.textContent).toMatch(/^було ./);
+    expect(examples[1]!.querySelector("ins")!.textContent).toBe("стало стане питанням");
     expect(dialog.getByText(/спиралася на заголовок колонки «Валюта операції»/)).toBeTruthy();
     expect(dialog.getByText("UAH · одна валюта. Вказали ви.")).toBeTruthy();
     expect(dialog.getByText("Залишок із файлу сходиться з новим прочитанням.")).toBeTruthy();

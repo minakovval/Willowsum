@@ -53,9 +53,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * purchase's is not the charge's currency (#2491, #2494).
  * "21": the balance chain and «opening + rows = closing» confirm no sign where the balance may be a debt or a running
  * total (#2487). "22": a closing balance whose meaning the file does not show (a card's unconfirmed debt, a possible
- * debt or running total) is marked so and offered to no account (#2492).
+ * debt or running total) is marked so and offered to no account (#2492). "23": a currency only a column's name writes never
+ * lends an account another one (#2462).
  */
-export const PARSE_ENGINE_VERSION = "22";
+export const PARSE_ENGINE_VERSION = "23";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
