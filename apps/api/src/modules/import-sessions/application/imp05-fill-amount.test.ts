@@ -175,6 +175,20 @@ describe("IMP-05@main-flows FR 11: which rows are filled, in which currency and 
     expect([out.rows, out.issues.map((i) => i.issue)]).toEqual([[], ["fee"]]);
   });
 
+  it("IMP-05@main-flows FR 11: a fee whose column names another currency than the filled amount's is refused (#2464)", () => {
+    const fee = { amount: "2.00", currency: "EUR" };
+    const events = [event(3, { currency: "EUR", fee, feeIncluded: false, fillers: [filler("7.00")] })];
+    const under = (header: string) => {
+      const columns = [{ header, role: { chosen: { value: "fee" } } }];
+      const analysis = { numbers: null, columns } as unknown as StatementAnalysis;
+      const rows = eventsInAccountCurrency(events, review, [decided(choose())], analysis);
+      const out = fileRows(rows, plan(), reviewUnderChoice(review, []));
+      return [filledOf(rows[0]!) !== undefined, out.issues.map((i) => i.issue)];
+    };
+    expect(under("Fee (UAH)")).toEqual([true, ["fee"]]);
+    expect((under("Fee (EUR)")[1] as string[]).includes("fee")).toBe(false);
+  });
+
   it("IMP-05@main-flows FR 11: «перевернути знак» of a card file flips a filled row with the others", () => {
     const flags = [{ code: "card-sign" }];
     const signs = { rows: [{ row: 2 }], unconfirmed: [2] };
