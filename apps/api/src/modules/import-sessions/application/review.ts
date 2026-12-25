@@ -117,6 +117,11 @@ export type DecisionInput =
        */
       readonly addCurrencies?: readonly string[];
       /**
+       * IMP-08@main-flows FR 8 (#2379), set by the server, with `existing` for an account of a file with several: the
+       * currency of the chosen account when it was chosen; null — it holds several. Never taken from a request or sent.
+       */
+      readonly heldCurrency?: string | null;
+      /**
        * IMP-08@main-flows FR 21, only a file's own account with `create` and no `intoFile`: the screen saved its default
        * and the person did not answer. The apply does the same with it; an offer to join the file comes back.
        */

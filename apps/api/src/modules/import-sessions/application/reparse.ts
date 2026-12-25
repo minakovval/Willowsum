@@ -56,7 +56,8 @@ import {
   type ParseRecipe,
   type SealedParse,
 } from "./parse.ts";
-import { currenciesMade, reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
+import { accountCurrencies, currencyFor, type AccountCurrencies } from "./apply.ts";
+import { reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
 import {
   checkDecision,
   DecisionRefused,
@@ -366,12 +367,12 @@ interface Reading {
 }
 
 /** The rows of a reading with their states under its decisions (the review's own rule, `reviewRows`). */
-function sidesOf(r: Reading, madeIn?: ReadonlyMap<string, string>): Map<number, ReparseRowSide> {
+function sidesOf(r: Reading, currencies?: AccountCurrencies): Map<number, ReparseRowSide> {
   const review = reviewUnderChoice(r.review, r.decisions);
   const plan = readiness([review], r.decisions).files[0]!;
   const events = eventsInAccountCurrency(r.events, r.review, r.decisions, r.analysis);
   const rows = new Map(
-    reviewRows(events, r.analysis, review, r.decisions, plan, madeIn).map((x) => [x.row, x]),
+    reviewRows(events, r.analysis, review, r.decisions, plan, currencies).map((x) => [x.row, x]),
   );
   const names = new Map(r.review.checks.accounts?.accounts.map((a) => [a.key, a.name]));
   return new Map(
@@ -427,8 +428,8 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
  * The rows as the apply would take them (sign, chosen reading, fee, the account's currency; a row of a skipped account,
  * of no listed account or «Невдала» is left out), and the account each goes to: null — left out, undefined — not chosen.
  */
-function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
-  const sides = sidesOf(r, madeIn);
+function appliedSides(r: Reading, currencies: AccountCurrencies) {
+  const sides = sidesOf(r, currencies);
   const goesTo = new Map<number, string | null | undefined>();
   const review = reviewUnderChoice(r.review, r.decisions);
   const plan = readiness([r.review], r.decisions).files[0]!;
@@ -453,11 +454,13 @@ function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
         // A text that is no number stays as read: the row is «помилка».
       }
     // The account the row goes to lends its currency, as in the apply; none chosen yet — the file's account does.
-    const lent = to ? madeIn.get(to) : listed?.find((a) => a.key === e.account)?.currency;
+    const lent = to
+      ? currencyFor(currencies, review.batchFileId, to, review.accountCurrency)
+      : (listed?.find((a) => a.key === e.account)?.currency ?? review.accountCurrency);
     sides.set(e.row, {
       ...side,
       amount,
-      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent ?? review.accountCurrency),
+      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent),
       state: to === null || e.bankStatus === "failed" ? "excluded" : side.state,
     });
   }
@@ -478,7 +481,7 @@ export function reparseDiff(
   const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files, after.events);
   const { sides: old, goesTo: went } = appliedSides(
     before,
-    currenciesMade([...files.values(), before.review], before.decisions),
+    accountCurrencies([...files.values(), before.review], before.decisions),
   );
   // The carried decisions are this file's and the batch's. A row may go to an account another file of the batch makes
   // (FR 21), so that file's decisions and currency choice are read too, as the apply reads them.
@@ -488,7 +491,7 @@ export function reparseDiff(
   ];
   const { sides: now, goesTo: goes } = appliedSides(
     { ...after, decisions: kept },
-    currenciesMade([...files.values()], kept),
+    accountCurrencies([...files.values()], kept),
   );
   const changes: ReparseChange[] = [];
   // Both readings have accounts: a row now in another one (or in none) goes elsewhere, and the person sees it.

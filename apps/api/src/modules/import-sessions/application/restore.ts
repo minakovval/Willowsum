@@ -3,6 +3,7 @@ import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.t
 import { ADDED_WALLETS_MAX, walletsAdded, type AddedWallet, type AddedWalletsTx } from "./added-wallets.ts";
 import type { SkippedRow } from "./applications.ts";
 import {
+  accountCurrencies,
   accountParts,
   fileRows,
   importedRowInput,
@@ -13,7 +14,6 @@ import {
   currenciesToAdd,
 } from "./apply.ts";
 import type { BatchesDeps, BatchHandOff } from "./batches.ts";
-import { accountsToCreate } from "./created-accounts.ts";
 import { categoriesToCreate } from "./created-categories.ts";
 import { fileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
@@ -116,7 +116,7 @@ export async function restoreSkippedRows(
     const reviews = await tx.reviews(batchId);
     const decisions = await tx.decisions(batchId);
     const plans = readiness(reviews, decisions).files;
-    const madeIn = new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
+    const currencies = accountCurrencies(reviews, decisions);
     const toCreate = categoriesToCreate(reviews, decisions);
     const choices = fileCategoryChoices(reviews, decisions);
     const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
@@ -127,7 +127,7 @@ export async function restoreSkippedRows(
       const parse = parses.get(fileId);
       if (!review || !plan || parse?.state !== "parsed" || !parse.rowsSealed) throw new RestoreNotReady();
       // #2347: the file's account(s) as the apply took them — bound, decided, made by the batch, or one for each part.
-      const parts = accountParts(review, plan, madeIn);
+      const parts = accountParts(review, plan, currencies);
       if (parts === null) throw new RestoreNotReady();
       const plain = await ports.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
       const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;

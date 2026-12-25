@@ -828,7 +828,12 @@ const decidedSchema = z.object({
 
 /** A stored decision as sent (the reading's separator is the server's own). */
 function presentDecided(d: Decided): z.input<typeof decidedSchema> {
-  const { decision } = d;
+  // IMP-08@main-flows FR 8 (#2379): `heldCurrency` is the server's own.
+  let { decision } = d;
+  if (decision.kind === "file-account") {
+    decision = { ...decision };
+    Reflect.deleteProperty(decision, "heldCurrency");
+  }
   const sent =
     decision.kind === "reading"
       ? {
