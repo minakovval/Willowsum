@@ -404,6 +404,24 @@ describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () =>
   });
 
   it.each([
+    ["two fields one after another", [`${DAY(7)};"Rent`, `${DAY(8)};Flat;-6,00`]],
+    ["a word in quotes on a later line", [`${DAY(7)};""Cafe"" bar;-1,00`, "end;-6,00"]],
+  ])("ENG-02@engine FR 3: a lost closing quote before another stray quote keeps its marks: %s", (_, rest) => {
+    const field = [`${DAY(5)};"Booking`, `${DAY(6)};Hotel;-5,00`];
+    const { records } = read([HEADER, ...operations(5), ...field, ...rest].join("\n"));
+    expect(records[7]!.cells).toEqual([DAY(6), "Hotel", "-5,00"]);
+    expect(records.slice(6).filter((r) => r.marks.length === 0)).toEqual([]);
+  });
+
+  it("ENG-02@engine FR 3: a wide first row is not read again for every closing quote", () => {
+    const wide = `${DAY(1)};-1,00;${Array(510).fill("1 234 567 890 123 456 789 012 345 678 901 234 567 890x").join(";")}`;
+    const started = performance.now();
+    const { records } = read([wide, ...Array<string>(50_000).fill('x"')].join("\n"));
+    expect(records).toHaveLength(50_001);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  }, 120_000);
+
+  it.each([
     ["before a closing quote nothing opens", 'Pipe 12"', 5, 25],
     ["after an opening quote nothing closes", '"Pipe', 25, 45],
   ])("ENG-02@engine FR 3: 20 records are marked %s in the last column", (_, payee, from, to) => {
