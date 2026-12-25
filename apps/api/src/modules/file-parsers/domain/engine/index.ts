@@ -70,6 +70,7 @@ export type {
 } from "./numbers/column.ts";
 export { compareWithRounding, type Equality, type Rounding } from "./numbers/compare.ts";
 export { fileKind, type FileKind } from "./excel/kind.ts";
+export type { Unzip } from "./excel/package.ts";
 export type { BookRefusal, Refused } from "./excel/refusal.ts";
 export type { CellStyle, Shows } from "./excel/styles.ts";
 export { CELL_KINDS, type CellKind } from "./excel/values.ts";

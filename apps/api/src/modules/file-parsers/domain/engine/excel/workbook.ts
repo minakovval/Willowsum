@@ -1,6 +1,13 @@
 // An XLSX book as sheets of records (ENG-13 FR 1, FR 4–FR 6). No formula is run and no link is followed.
 import { TABLE_LIMITS } from "../../table.ts";
-import { isZip, openPackage, PACKAGE_LIMITS, type Package, type PackageLimits } from "./package.ts";
+import {
+  isZip,
+  openPackage,
+  PACKAGE_LIMITS,
+  type Package,
+  type PackageLimits,
+  type Unzip,
+} from "./package.ts";
 import { refuse, refused, type Refused } from "./refusal.ts";
 import { readSheet, type BookContext, type SheetCells } from "./sheet.ts";
 import { readStyles, type CellStyle } from "./styles.ts";
@@ -147,8 +154,8 @@ const OTHER_SHEETS: Readonly<Record<string, OtherSheet["type"]>> = {
   xlIntlMacrosheet: "macro",
 };
 
-function read(bytes: Uint8Array, limits: PackageLimits): Book {
-  const pkg = openPackage(bytes, limits);
+function read(bytes: Uint8Array, unzip: Unzip, limits: PackageLimits): Book {
+  const pkg = openPackage(bytes, unzip, limits);
   const workbook = findWorkbook(pkg) ?? refuse("unsupported-content");
   const relations = relationsOf(pkg, workbook.part);
   /** The part a relation of this type names; a named part must be there. */
@@ -193,10 +200,14 @@ function read(bytes: Uint8Array, limits: PackageLimits): Book {
 }
 
 /** Never throws: whatever the bytes, a full reading or a refusal. */
-export function readWorkbook(bytes: Uint8Array, limits: PackageLimits = PACKAGE_LIMITS): Book | Refused {
+export function readWorkbook(
+  bytes: Uint8Array,
+  unzip: Unzip,
+  limits: PackageLimits = PACKAGE_LIMITS,
+): Book | Refused {
   if (!isZip(bytes)) return { kind: "refused", reason: "unsupported-content" };
   try {
-    return read(bytes, limits);
+    return read(bytes, unzip, limits);
   } catch (error) {
     return refused(error);
   }

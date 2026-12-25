@@ -1,6 +1,6 @@
 // The type of a file by its content, never by its name (IMP-01@engine FR 1, ENG-13 FR 5).
 import { MAX_TEXT_BYTES } from "../text/read-text.ts";
-import { isZip, openPackage } from "./package.ts";
+import { isZip, openPackage, type Unzip } from "./package.ts";
 import { refused, type BookRefusal, type Refused } from "./refusal.ts";
 import { findWorkbook } from "./workbook.ts";
 
@@ -90,10 +90,10 @@ function markupKind(bytes: Uint8Array): Refused | null {
 }
 
 /** Never throws; a refusal is returned, so one bad file does not stop a batch (IMP-01@engine AC 1). */
-export function fileKind(bytes: Uint8Array): FileKind {
+export function fileKind(bytes: Uint8Array, unzip: Unzip): FileKind {
   try {
     if (isZip(bytes)) {
-      return findWorkbook(openPackage(bytes)) ? { kind: "book" } : refusedAs("unsupported-content");
+      return findWorkbook(openPackage(bytes, unzip)) ? { kind: "book" } : refusedAs("unsupported-content");
     }
     if (startsWith(bytes, 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return compoundKind(bytes);
     if (isBareBiff(bytes)) return refusedAs("old-excel");

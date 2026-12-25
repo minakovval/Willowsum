@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { fileKind, MAX_TEXT_BYTES, readWorkbook } from "../index.ts";
+import { zlibUnzip } from "../../../adapters/excel/unzip.ts";
+import { fileKind as kindWith, MAX_TEXT_BYTES, readWorkbook as readWith } from "../index.ts";
 import { num, oneSheet, row, zip } from "./testing.ts";
 
+const fileKind = (file: Uint8Array) => kindWith(file, zlibUnzip);
+const readWorkbook = (file: Uint8Array) => readWith(file, zlibUnzip);
 const bytes = (text: string): Uint8Array => Buffer.from(text, "utf8");
 const utf16 = (text: string): Uint8Array => Buffer.from(`\ufeff${text}`, "utf16le");
 const reasonOf = (file: Uint8Array): string => {

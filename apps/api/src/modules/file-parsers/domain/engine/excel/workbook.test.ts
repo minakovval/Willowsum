@@ -3,6 +3,7 @@ import { deflateRawSync } from "node:zlib";
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
+import { zlibUnzip } from "../../../adapters/excel/unzip.ts";
 import {
   buildLedger,
   CELL_KINDS,
@@ -10,15 +11,16 @@ import {
   findSheetTables,
   layoutOf,
   readNumberCell,
-  readWorkbook,
+  readWorkbook as readWith,
   type Book,
   type BookSheet,
   type RecordLedger,
   type TableRoles,
 } from "../index.ts";
-import { PACKAGE_LIMITS } from "./package.ts";
+import { PACKAGE_LIMITS, type PackageLimits } from "./package.ts";
 import { book, num, oneSheet, partsOf, row, text, zip, type BookSpec, type Part } from "./testing.ts";
 
+const readWorkbook = (file: Uint8Array, limits?: PackageLimits) => readWith(file, zlibUnzip, limits);
 const read = (file: Uint8Array): Book => {
   const found = readWorkbook(file);
   if (found.kind !== "book") throw new Error(found.reason);
@@ -471,6 +473,18 @@ describe("damaged and hostile books are refused with a code", () => {
     const spec = { sheets: [{ name: "S", rows: row(1, text("A1", "packed ".repeat(50))) }] };
     const parts = partsOf(spec).map((part) => ({ ...part, pack: (plain: Buffer) => deflateRawSync(plain) }));
     expect(cellsOf(read(zip(parts)).sheets[0]!)).toEqual(cellsOf(read(book(spec)).sheets[0]!));
+  });
+
+  it("a part over its cap is «too-large», a damaged one «damaged-book»", () => {
+    const parts = partsOf({ sheets: [{ name: "S", rows: "" }] });
+    const file = zip(parts.map((part) => ({ ...part, pack: (plain: Buffer) => deflateRawSync(plain) })));
+    for (const [answer, reason] of [
+      ["too-large", "too-large"],
+      ["damaged", "damaged-book"],
+    ] as const) {
+      const unzip = { ...zlibUnzip, inflate: () => answer };
+      expect(readWith(file, unzip)).toEqual({ kind: "refused", reason });
+    }
   });
 
   it("checks the elements of the package", () => {

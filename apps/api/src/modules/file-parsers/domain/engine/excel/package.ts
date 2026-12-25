@@ -1,7 +1,5 @@
 // The ZIP package of a book, read by its central directory. The bytes are hostile: elements may not overlap or repeat a
 // name, every part is unpacked under a ceiling and its size and CRC are checked. No ZIP64, no encryption.
-import { crc32, inflateRawSync } from "node:zlib";
-
 import { refuse } from "./refusal.ts";
 
 export interface PackageLimits {
@@ -16,6 +14,13 @@ export const PACKAGE_LIMITS: PackageLimits = {
   partBytes: 200 * 1024 * 1024,
   totalBytes: 512 * 1024 * 1024,
 };
+
+/** Unpacking is a port: the domain has no I/O, the real one is in `adapters/excel/`. */
+export interface Unzip {
+  /** A raw deflate stream unpacked; never more than `cap` bytes (at least one) are written. */
+  readonly inflate: (data: Uint8Array, cap: number) => Uint8Array | "too-large" | "damaged";
+  readonly crc32: (bytes: Uint8Array) => number;
+}
 
 export interface Package {
   /** The unpacked part, or null when the package has none of this name. Names are case-insensitive. */
@@ -89,20 +94,18 @@ function entriesOf(buf: Buffer, limits: PackageLimits): Map<string, Entry> {
   return entries;
 }
 
-function inflate(data: Buffer, cap: number): Buffer {
-  try {
-    return inflateRawSync(data, { maxOutputLength: Math.max(cap, 1) });
-  } catch (error) {
-    return refuse(
-      (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE" ? "too-large" : "damaged-book",
-    );
-  }
-}
-
-export function openPackage(bytes: Uint8Array, limits: PackageLimits = PACKAGE_LIMITS): Package {
+export function openPackage(
+  bytes: Uint8Array,
+  unzip: Unzip,
+  limits: PackageLimits = PACKAGE_LIMITS,
+): Package {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const entries = entriesOf(buf, limits);
   let left = limits.totalBytes;
+  const inflate = (data: Uint8Array, cap: number): Uint8Array => {
+    const part = unzip.inflate(data, cap);
+    return typeof part === "string" ? refuse(part === "too-large" ? "too-large" : "damaged-book") : part;
+  };
   return {
     read(name) {
       const entry = entries.get(name.toLowerCase());
@@ -111,7 +114,7 @@ export function openPackage(bytes: Uint8Array, limits: PackageLimits = PACKAGE_L
       if (entry.unpacked > cap) refuse("too-large");
       const data = buf.subarray(entry.from, entry.from + entry.packed);
       const part = entry.method === 0 ? data : entry.method === 8 ? inflate(data, cap) : refuse();
-      if (part.length !== entry.unpacked || crc32(part) !== entry.crc) refuse();
+      if (part.length !== entry.unpacked || unzip.crc32(part) !== entry.crc) refuse();
       left -= part.length;
       return part;
     },

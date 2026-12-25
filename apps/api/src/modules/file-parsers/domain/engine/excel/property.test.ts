@@ -4,12 +4,15 @@ import { deflateRawSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
-import { fileKind, readWorkbook, type Book } from "../index.ts";
+import { zlibUnzip } from "../../../adapters/excel/unzip.ts";
+import { fileKind as kindWith, readWorkbook as readWith, type Book } from "../index.ts";
 import { Refusal } from "./refusal.ts";
 import { readSheet, type BookContext } from "./sheet.ts";
 import { escaped, oneSheet, partsOf, zip } from "./testing.ts";
 import { XmlReader } from "./xml.ts";
 
+const fileKind = (file: Uint8Array) => kindWith(file, zlibUnzip);
+const readWorkbook = (file: Uint8Array) => readWith(file, zlibUnzip);
 const RUNS = Number(process.env.PROPERTY_RUNS ?? 300);
 const SEED = Number(process.env.PROPERTY_SEED ?? 1);
 
