@@ -1141,6 +1141,55 @@ describe("IMP-08@main-flows FR 8: a file with several accounts and no currency c
       else expect(await written(space.householdId)).toEqual([]);
     },
   );
+
+  it("IMP-08@main-flows FR 8: a row that prints «¥» under «Amount ($)» is not lent JPY: the column's name still holds it", async () => {
+    const space = await newSpace();
+    const cash = await held(space, "Готівка", "USD");
+    const { batchId, file } = await uploaded(space, [
+      "Date;Account;Description;Amount ($)",
+      "13.03.2026;Моно;Кава;-45.00 ¥",
+      ...BARE.slice(2),
+    ]);
+    await decide(space, batchId, [
+      create(file, "a0", { name: "Моно", currency: "JPY" }),
+      existing(file, "a1", cash),
+    ]);
+    expect(await refusedBy(space, batchId, file)).toContain(2);
+    expect((await apply(space, batchId)).statusCode).toBe(422);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it.each([
+    ["existing", "$", "-45.00", true],
+    ["existing", "kr", "-45.00", true],
+    ["create", "$", "-45.00", true],
+    ["create", "$", "-1850.00", false],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — the purchase's «%s» (%s) beside an amount of -1850.00 leaves it in the account's UAH: %s",
+    async (how, sign, bought, taken) => {
+      const space = await newSpace();
+      const cash = await held(space, "Готівка", "UAH");
+      const { batchId, file } = await uploaded(space, [
+        "Date;Account;Description;Amount;Original amount;Original currency",
+        `13.03.2026;Моно;Кава;-1850.00;${bought};${sign}`,
+        "14.03.2026;Готівка;Ринок;-120.50;;",
+        "16.03.2026;Моно;Аптека;-80.00;;",
+        "17.03.2026;Готівка;Хліб;-30.00;;",
+      ]);
+      const res = await decide(space, batchId, [
+        how === "existing"
+          ? existing(file, "a0", await held(space, "Моно", "UAH"))
+          : create(file, "a0", { name: "Моно", currency: "UAH" }),
+        existing(file, "a1", cash),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await refusedBy(space, batchId, file)).toEqual(taken ? [] : [2]);
+      const done = await apply(space, batchId);
+      expect(done.statusCode, done.body).toBe(taken ? 200 : 422);
+      if (taken) expect(await currenciesWritten(space.householdId)).toContain("Моно UAH -1850");
+      else expect(await written(space.householdId)).toEqual([]);
+    },
+  );
 });
 
 describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {

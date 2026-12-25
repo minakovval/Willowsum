@@ -369,11 +369,15 @@ export function eventsInAccountCurrency(
 
 /**
  * IMP-08@main-flows FR 8 (#2379), a file with several accounts: a row whose amount prints a sign that settles on no
- * currency («-45.00 $», «kr») is lent the account's only where the sign can mean it, as `inSingle` reads a choice.
+ * currency («-45.00 $», «kr») is lent the account's only where the sign can mean it, as `inSingle` reads a choice. The
+ * purchase's sign beside an amount that prints none (`currency-missing`) says nothing of it, unless both are one size.
  */
 function heldToMark(e: StatementEvent): StatementEvent {
   const open = e.flags.includes("currency-ambiguous") || e.flags.includes("currency-unknown");
   if (!open || e.currency !== null || !e.currencyMark) return e;
+  const amount = e.legs[0]?.amount;
+  const purchase = amount !== undefined && e.original !== null && e.flags.includes("currency-missing");
+  if (purchase && !new Decimal(amount).abs().equals(new Decimal(e.original!.amount).abs())) return e;
   const may = e.currencyMark.candidates;
   return { ...e, currencyOneOf: e.currencyOneOf?.filter((c) => may.includes(c)) ?? may };
 }
