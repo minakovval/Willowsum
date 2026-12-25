@@ -198,6 +198,31 @@ describe("ENG-02@engine FR 3: two operations joined by a stray quote are never o
     expect(holding.every((r) => r.marks.length > 0)).toBe(true);
   });
 
+  const WIDE = [1, 2, 3, 4, 5].map((i) => `r${i},${DAY(i)},Shop,-${i}.00,9.00`);
+  it.each([
+    [
+      "known dates, the next description has a break",
+      ["-1.00,Bar,04.02.2026", '-.88,Nine,"05.02.2026', '-.47","Ten, Kyiv', 'thanks",13.03.2026'],
+    ],
+    [
+      "a date that holds the delimiter, under a wider table",
+      ['Cafe,"Mar 2, 2026","-.50', 'Pipe 12","Mar 3, 2026",-.60'],
+    ],
+    [
+      "unknown dates under a wider table, beside a whole row",
+      ["Bar,Mon 01.03.2026,-.40", 'Cafe,Mon 02.03.2026,"-.50', 'Pipe 12",Mon 03.03.2026,-.60'],
+    ],
+  ])("ENG-02@engine edge case 6: two operations are not joined without a mark, %s", (_, rows) => {
+    const { records } = read([...WIDE, ...rows].join("\n"), ",");
+    expect(records.at(-1)!.lines).toBeGreaterThan(1);
+    expect(records.at(-1)!.marks).toEqual(["doubtful-quote"]);
+  });
+
+  it("ENG-02@engine edge case 6: rows with dates without a year are not swallowed", () => {
+    const rows = ["05/03;Shop;-1,00", '06/03;"Cafe;-2,00', "07/03;Bar;-3,00", '08/03;Pipe 12";-4,00'];
+    expect(read(rows.join("\n")).records.map((r) => r.lines)).toEqual([1, 1, 1, 1]);
+  });
+
   it("ENG-02@engine FR 3: a description with a break between two date columns has no mark", () => {
     const text = operations(5).map((line, i) => `${line};${DAY(i)}`);
     const { records } = read([...text, `${DAY(5)};"Rent\nflat 5; Kyiv";-5,00;${DAY(6)}`].join("\n"));

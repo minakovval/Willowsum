@@ -368,7 +368,8 @@ function holdsTwoOperations(text: string, lines: readonly Line[], delimiter: str
 
 /**
  * Whether two lines of a record are as wide as the usual row or as a whole line before or after it, their quotes read as
- * text: each may be a record of its own, its dates in a form not known here. A known date tells by itself.
+ * text: each may be a record of its own, its dates in a form not known here, or in another place after a delimiter in a
+ * cell or in another table. One known date tells that the record is one.
  */
 function holdsTwoFullLines(
   text: string,
@@ -377,7 +378,8 @@ function holdsTwoFullLines(
   delimiter: string,
   width: number,
 ): boolean {
-  if (lines.slice(first, next).some((line) => datePlace(text, line, delimiter) >= 0)) return false;
+  if (lines.slice(first, next).filter((line) => datePlace(text, line, delimiter) >= 0).length === 1)
+    return false;
   const widthOf = ({ start, end }: Line): number => rawWidth(text, start, end, delimiter);
   const whole = [lines[first - 1], lines[next]].filter((line) => line && cellsAlone(text, line, delimiter));
   const expected = new Set([width, ...whole.map((line) => widthOf(line!))].filter((cells) => cells > 1));
