@@ -132,3 +132,69 @@ it("ENG-03@engine FR 5, FR 6: a row the bank calls neutral may move no money, so
   expect(found.types.map((t) => [t.value, t.rule.basis])).toEqual([["Alpha", "open"]]);
   expect(found.rows.map((r) => r.amount)).toEqual([null, null]);
 });
+
+/** The balance printed before each operation; null on the rows that print none. */
+function chainedBefore(rows: readonly Row[], changes: readonly string[], hidden: readonly number[]): Row[] {
+  let balance = dec("1000");
+  return rows.map((r, i) => {
+    const before = balance;
+    balance = balance.plus(changes[i]!);
+    return { ...r, balance: hidden.includes(i) ? null : before };
+  });
+}
+
+it.each([["Sale"], [null]])(
+  "ENG-03@engine FR 5: a row one possible reading of the balances leaves unchecked has no direction (type %s)",
+  (type) => {
+    // Read after or before the operation the balances add up alike, but only the first reading checks the last row.
+    const changes = ["1", "1", "2", "1", "3", "1", "1", "1", "1", "-1"];
+    const rows = changes.map((c) => row(c.replace("-", ""), type));
+    const found = decideDirection(input(chainedBefore(rows, changes, [2, 4])));
+    expect(found.unlinked).toEqual([0, 9]);
+    expect(found.rows[9]).toMatchObject({ amount: null, marks: ["direction-open"] });
+    expect(found.rows[8]!.amount?.toFixed()).toBe("1");
+    expect(answerDirection(found, { field: "row", row: 9, value: "out" }).rows[9]!.amount?.toFixed()).toBe(
+      "-1",
+    );
+  },
+);
+
+it("ENG-03@engine FR 5: a reading that fails only because a type holds both sides still stops the proof", () => {
+  // The truth, oldest first. A is mostly out, but once +4 inside a sum; the balance read as «before» fits whole types.
+  const operations: [string, string, boolean][] = [
+    ["-1", "A", true],
+    ["1", "B", true],
+    ["-1", "A", true],
+    ["-1", "B", false],
+    ["4", "A", false],
+    ["1", "B", true],
+    ["-1", "A", true],
+    ["1", "B", true],
+    ["-2", "A", false],
+    ["2", "B", false],
+    ["-1", "A", true],
+    ["4", "B", false],
+    ["-1", "A", false],
+  ];
+  const made = chained(
+    operations.map(([c, type]) => row(c.replace("-", ""), type)),
+    operations.map(([c]) => c),
+  ).map((r, i) => (operations[i]![2] ? r : { ...r, balance: null }));
+  const found = decideDirection(input(made));
+  expect(found.types.map((t) => t.rule.basis)).toEqual(["open", "open"]);
+  expect(found.rows.every((r) => r.amount === null)).toBe(true);
+});
+
+it("ENG-03@engine FR 5: a neutral row of zero does not switch off the ends' veto on the chain", () => {
+  const changes = ["-10", "20", "-30", "40", "50", "-60", "70", "80", "0"];
+  const rows = changes.map((c, i) =>
+    row(c.replace("-", ""), i === 8 ? "Neutral" : c.startsWith("-") ? "Fee" : "Sale"),
+  );
+  const made = chained(rows, changes);
+  const basis = (closing: string) =>
+    decideDirection(input(made, { opening: dec("1000"), closing: dec(closing) })).types.map(
+      (t) => t.rule.basis,
+    );
+  expect(basis("1160")).toEqual(["proof", "proof"]);
+  expect(basis("5")).toEqual(["open", "open"]);
+});

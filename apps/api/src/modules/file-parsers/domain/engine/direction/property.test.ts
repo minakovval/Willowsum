@@ -49,11 +49,14 @@ function table(seed: number) {
     ["10", "20", "30", "40", "50"],
   ]);
   const typeSides = [r.chance(2), r.chance(2), r.chance(2), r.chance(2)];
-  const skew = r.pick([2, 2, 5]);
-  const operations = Array.from({ length: count }, () => {
+  // Balances left out on many rows, and one amount on all the others: several orders of the rows may add up.
+  const sparse = r.chance(4);
+  const skew = sparse ? 12 : r.pick([2, 2, 5]);
+  const hidden = Array.from({ length: count }, () => sparse && r.chance(3));
+  const operations = Array.from({ length: count }, (_, i) => {
     const type = r.below(4);
     const out = form === "types" || form === "neutral-types" ? typeSides[type]! : !r.chance(skew);
-    const size = new Decimal(r.pick(pool));
+    const size = new Decimal(sparse && !hidden[i] ? pool[0]! : r.pick(pool));
     // What the bank calls neutral moves no money here, though its amount is printed.
     const still = form === "neutral-types" && type === 0;
     return { type, out, size, money: still ? new Decimal(0) : out ? size.negated() : size };
@@ -96,10 +99,10 @@ function table(seed: number) {
   const before = r.chance(3);
   const opening = new Decimal(r.pick(["0", "100", "-50"]));
   let balance = opening;
-  const balances = operations.map(({ money }) => {
+  const balances = operations.map(({ money }, i) => {
     const earlier = balance;
     balance = balance.plus(money.times(turn));
-    return printed ? (before ? earlier : balance) : null;
+    return printed && !hidden[i] ? (before ? earlier : balance) : null;
   });
   // Noise a real file has: a balance left out or misprinted.
   const spoiled = r.below(count);

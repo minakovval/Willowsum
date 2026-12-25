@@ -408,7 +408,7 @@ function tableRule(
   const alive = new Set<DirectionChoice>();
   let weak = false;
   let unknown = false;
-  let unlinked: readonly number[] = [...input.rows.keys()];
+  const unlinked = new Set<number>();
   if (hasChain(input)) {
     for (const placed of placements(input)) {
       for (const choice of choices) {
@@ -424,7 +424,8 @@ function tableRule(
         const walked = walk(input, placed, signed, drafts);
         if (walked.state === "unknown") unknown = true;
         if (walked.state !== "holds") continue;
-        if (alive.size === 0 || placed.turn === 1) unlinked = walked.unlinked;
+        // A row is checked only when every placement that holds has checked it.
+        for (const row of walked.unlinked) unlinked.add(row);
         alive.add(choice);
         weak ||= !isEvidential(input, drafts, walked);
       }
@@ -455,7 +456,7 @@ function tableRule(
     : null;
   return {
     rule: ruleOf(order, proven, because),
-    unlinked,
+    unlinked: alive.size > 0 ? [...unlinked].sort((a, b) => a - b) : [...input.rows.keys()],
     holds: alive.size > 0,
     byEnds: agreed && byEnds === value,
   };
@@ -481,33 +482,45 @@ function groupsByChain(
   groups: readonly string[],
 ): GroupVerdict {
   const debt = input.balanceMeans === "debt" ? -1 : 1;
-  const holding: { sides: Map<string, Side>; strong: boolean; unlinked: readonly number[] }[] = [];
-  // Rows whose link holds only as a sum: another choice of their sides might add up to the same.
-  const summed = new Set<number>();
+  const holding: { sides: Map<string, Side>; strong: boolean }[] = [];
+  // Rows some placement that holds has not checked: no link reaches them, or theirs holds only as a sum, and another
+  // choice of their sides might add up to the same.
+  const unchecked = new Set<number>();
   let unknown = false;
+  // A placement that fails only because a type holds both sides, or a neutral row moved nothing, may still be the true one.
+  let rival = false;
   const likely = new Map<string, Side>();
   for (const placed of hasChain(input) ? placements(input) : []) {
     const sides = new Map<string, Side>();
     let previous: Decimal | null = null;
     let since = 0;
-    let broken = false;
+    let refuted = false;
+    let split = false;
     for (const row of placed.sequence) {
       const { balance } = input.rows[row]!;
       since++;
       if (balance === null) continue;
       const magnitude = drafts[row]!.magnitude;
-      if (previous !== null && since === 1 && magnitude && !magnitude.isZero()) {
+      if (previous !== null && since === 1 && magnitude) {
         const change = balance.minus(previous);
-        const side: Side = change.isPositive() === debt * placed.turn > 0 ? "in" : "out";
-        const group = groups[row]!;
-        // A wrong difference or two sides for one group: no direction makes this placement hold.
-        broken ||= !change.abs().equals(magnitude) || (sides.get(group) ?? side) !== side;
-        sides.set(group, side);
+        const still = change.isZero() && isUnsided(drafts[row]!);
+        refuted ||= !still && !change.abs().equals(magnitude);
+        if (!magnitude.isZero()) {
+          const side: Side = change.isPositive() === debt * placed.turn > 0 ? "in" : "out";
+          const group = groups[row]!;
+          // Two sides for one group: no direction of whole groups makes this placement hold.
+          split ||= still || (sides.get(group) ?? side) !== side;
+          sides.set(group, side);
+        }
       }
       previous = balance;
       since = 0;
     }
-    if (broken) continue;
+    if (refuted) continue;
+    if (split) {
+      rival = true;
+      continue;
+    }
     const signed = drafts.map(({ magnitude }, row) => {
       const side = sides.get(groups[row]!);
       if (!magnitude) return null;
@@ -538,21 +551,19 @@ function groupsByChain(
     const walked = walk(input, placed, signed, drafts);
     if (open || walked.state === "unknown") unknown = true;
     else if (walked.state === "holds") {
-      holding.push({ sides, strong: isEvidential(input, drafts, walked), unlinked: walked.unlinked });
-      for (const row of mixed) summed.add(row);
-    }
+      holding.push({ sides, strong: isEvidential(input, drafts, walked) });
+      for (const row of [...walked.unlinked, ...mixed]) unchecked.add(row);
+    } else rival = true;
   }
   const proven = new Map<string, Side>();
   for (const [group, side] of holding[0]?.sides ?? []) {
     likely.set(group, side);
     const same = holding.every((placed) => placed.strong && placed.sides.get(group) === side);
-    if (same && !unknown && input.balanceMeans) proven.set(group, side);
+    if (same && !unknown && !rival && input.balanceMeans) proven.set(group, side);
   }
   const allows = (group: string, side: Side) =>
     !hasChain(input) || unknown || holding.some(({ sides }) => (sides.get(group) ?? side) === side);
-  const unlinked = holding[0]
-    ? [...new Set([...holding[0].unlinked, ...summed])].sort((a, b) => a - b)
-    : [...input.rows.keys()];
+  const unlinked = holding.length > 0 ? [...unchecked].sort((a, b) => a - b) : [...input.rows.keys()];
   return { proven, likely, unlinked, allows };
 }
 
@@ -571,7 +582,7 @@ function typesByEnds(
   const change = movement(input, drafts);
   if (!change || values.length > MAX_TYPES_BY_ENDS) return null;
   // A row without a side may move no money (a neutral one), so no sum over the rows is certain.
-  if (drafts.some(isUnsided)) return null;
+  if (drafts.some((draft) => isUnsided(draft) && !draft.magnitude!.isZero())) return null;
   const sums = new Map(values.map((value) => [value, ZERO]));
   for (let row = 0; row < drafts.length; row++) {
     const sum = sums.get(groups[row]!);
