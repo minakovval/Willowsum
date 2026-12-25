@@ -85,6 +85,11 @@ export interface JobStore {
   pendingEvents(householdId: string, limit: number): Promise<PendingEvent[]>;
   markDispatched(householdId: string, ids: readonly string[]): Promise<void>;
   /**
+   * Read only: whether the space has an event not yet handed over, and a job `claim` could take now (due, or its lease
+   * ran out). With it the worker's sweep over all spaces runs beside the passes (worker.ts).
+   */
+  pendingWork?(householdId: string): Promise<{ events: boolean; jobs: boolean }>;
+  /**
    * Retention (retention.ts): deletes the space's events dispatched before `dispatchedBefore`, its jobs done before
    * `doneBefore` and its dead-lettered jobs ended before `deadBefore`. Queued and running jobs and events not yet
    * dispatched are never deleted. Returns how many rows went.
@@ -276,6 +281,19 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
            WHERE household_id = $1 AND id = ANY($2::uuid[]) AND dispatched_at IS NULL`,
           [q.householdId, ids],
         );
+      }),
+
+    pendingWork: (householdId) =>
+      db.inHousehold(householdId, async (q) => {
+        // `state IN (…)` lets the planner use the partial index jobs_due.
+        const { rows } = await q.query<{ events: boolean; jobs: boolean }>(
+          `SELECT
+             EXISTS (SELECT 1 FROM outbox_events WHERE household_id = $1 AND dispatched_at IS NULL) AS events,
+             EXISTS (SELECT 1 FROM jobs WHERE household_id = $1 AND state IN ('queued', 'running')
+               AND ((state = 'queued' AND run_after <= now()) OR (state = 'running' AND lease_until <= now()))) AS jobs`,
+          [q.householdId],
+        );
+        return { events: rows[0]!.events, jobs: rows[0]!.jobs };
       }),
 
     purge: (householdId, cutoffs) =>

@@ -23,6 +23,9 @@ import type { Wakeups } from "./wakeups.ts";
  * across all spaces and modules and up to the limit of one space (ARC-04@accounts FR 5), and run each in its module's
  * household transaction. Spaces take turns as modules do: a pass starts with the space after the one that last
  * started a job, so a space with a backlog never keeps the others waiting for a free slot (FR 5, fair distribution).
+ *
+ * With `wakeups` and stores that answer `pendingWork`, no pass visits every space: once in `sweepMs` a sweep beside the
+ * passes only asks which spaces have work and names them to the next passes, which do all the taking and handing over.
  */
 export interface WorkerQueue {
   readonly store: JobStore;
@@ -63,12 +66,16 @@ export interface WorkerOptions {
   readonly dispatchBatch?: number;
   /**
    * Which spaces have new work (wakeups.ts). With it a pass serves the spaces that were woken, that had work in the
-   * last pass or were left waiting for a free slot, and every space only once in `sweepMs`: a pass over all spaces
-   * costs queries in proportion to modules × spaces, which an idle space does not need on every second. Without it
-   * every pass serves every space.
+   * last pass or were left waiting for a free slot; all spaces are looked at only once in `sweepMs`: that costs queries
+   * in proportion to modules × spaces, which an idle space does not need on every second. If every store has
+   * `pendingWork`, the look is a read-only sweep beside the passes (one query at a time), so it never holds a busy space
+   * back; otherwise it is a pass that serves every space. Without `wakeups` every pass serves every space.
    */
   readonly wakeups?: Wakeups;
-  /** The longest time a space with no wake-up waits for a pass that serves it, with `wakeups` (default 10 s). */
+  /**
+   * With `wakeups`: how often all spaces are looked at, from one start to the next (default 10 s). A space with no
+   * wake-up waits at most this long and the sweep itself; a sweep longer than this is followed by the next at once.
+   */
   readonly sweepMs?: number;
   /**
    * ARC-04@PoC FR 5, aging (#1269): the longest time the background tier may stay without a slot while it asks for
@@ -168,6 +175,8 @@ export function createWorker(options: WorkerOptions): Worker {
   const wanted = new Set<string>();
   let sweepAll = true;
   let lastSweep = Number.NEGATIVE_INFINITY;
+  // How many wake-ups have come: a reading of the spaces list sees whether one arrived while it ran.
+  let wakeUps = 0;
   // The spaces that found no free slot in their last step, with the modules that waited: a job that ends wakes the
   // worker for them, and the next pass asks only those modules (#1743: a pass over every module of a space costs
   // dozens of round trips, and one such pass per freed slot kept a backlog at ~4 jobs a second on a CI runner).
@@ -176,7 +185,12 @@ export function createWorker(options: WorkerOptions): Worker {
   const slotWanted = new Map<string, Set<string>>();
   let waiting = false;
   let wakeNow: (() => void) | undefined;
+  const scoutable =
+    options.wakeups !== undefined && [...byModule.values()].every((m) => m.store.pendingWork !== undefined);
+  // The sweep that runs beside the passes now (never two).
+  let scouting: Promise<void> | undefined;
   const unsubscribe = options.wakeups?.subscribe((householdId) => {
+    wakeUps += 1;
     if (householdId === null) sweepAll = true;
     else wanted.add(householdId);
     wakeNow?.();
@@ -328,17 +342,83 @@ export function createWorker(options: WorkerOptions): Worker {
     return started;
   }
 
+  /**
+   * The sweep beside the passes: asks every space, module by module (a module's connection is reused) and one query at a
+   * time, what is left to do, and names it to the next passes. It takes and changes nothing.
+   */
+  async function scout(households: readonly string[]): Promise<void> {
+    let steps = 0;
+    let failures = 0;
+    let first: { error: unknown } | undefined;
+    for (const [module, { store }] of byModule) {
+      for (const householdId of households) {
+        if (stopped) return;
+        steps += 1;
+        try {
+          const work = await store.pendingWork!(householdId);
+          if (work.events) wanted.add(householdId);
+          else if (work.jobs) {
+            // Jobs only: the next pass asks this module, not every module of the space.
+            const modules = slotWanted.get(householdId) ?? new Set<string>();
+            modules.add(module);
+            slotWanted.set(householdId, modules);
+          } else continue;
+          wakeNow?.();
+        } catch (error) {
+          failures += 1;
+          first ??= { error };
+          logEvent("worker.space_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
+        }
+      }
+    }
+    if (first && failures === steps)
+      logEvent("worker.pass_failed", "warn", { "error.type": errorClass(first.error) });
+  }
+
+  function startScout(households: readonly string[]): void {
+    scouting = scout(households)
+      .catch((error: unknown) => {
+        logEvent("worker.pass_failed", "warn", { "error.type": errorClass(error) });
+      })
+      .finally(() => {
+        scouting = undefined;
+        // Asked for while it ran (a lost connection), or it took longer than `sweepMs`: the next one starts now.
+        if (sweepAll || clock() - lastSweep >= sweepMs) wakeNow?.();
+      });
+  }
+
   // The spaces whose last step did work or found no free slot: they are served in the next pass too.
   let active = new Set<string>();
 
   async function pass(): Promise<number> {
     if (stopped || byModule.size === 0) return 0;
+    const heard = wakeUps;
     let households = [...(await options.households())];
-    if (households.length === 0) return 0;
-    // A light pass serves only the spaces with something to do; a sweep serves them all (and sees what no wake-up told:
-    // a job waiting for its `run_after`, a lost notification).
+    if (households.length === 0) {
+      slotWanted.clear();
+      // No space, so nothing to go on with: what was asked for is dropped, or the loop would read the list without a
+      // pause, and the first pass that finds a space sweeps. A wake-up that came during the reading is kept: the list
+      // may be older than it, so the loop reads it again at once.
+      if (wakeUps === heard) {
+        wanted.clear();
+        sweepAll = false;
+        lastSweep = Number.NEGATIVE_INFINITY;
+      }
+      return 0;
+    }
+    // A light pass serves only the spaces with something to do; a sweep looks at them all (and sees what no wake-up
+    // told: a job waiting for its `run_after`, a lost notification).
     const now = clock();
-    const sweep = !options.wakeups || sweepAll || now - lastSweep >= sweepMs;
+    let sweep = !options.wakeups || sweepAll || now - lastSweep >= sweepMs;
+    if (sweep && scoutable) {
+      // The sweep runs beside: this pass stays light. One due while another runs is left for after it.
+      sweep = false;
+      if (!scouting && !stopped) {
+        sweepAll = false;
+        lastSweep = now;
+        startScout(households);
+      }
+    }
     const serve = new Set(wanted);
     wanted.clear();
     // The spaces that only waited for a slot: a pass asks the modules that waited, no other module and no outbox, unless
@@ -483,12 +563,16 @@ export function createWorker(options: WorkerOptions): Worker {
           waiting = false;
           void worker
             .tick()
-            .catch((error: unknown) => {
-              // The database may be away for a moment; the next pass tries again. The class only.
-              logEvent("worker.pass_failed", "warn", { "error.type": errorClass(error) });
-              return 0;
+            .then((handled) => {
+              // A sweep asked for while one runs waits for its end, which wakes the loop.
+              const more = handled > 0 || wanted.size > 0 || slotWanted.size > 0 || (sweepAll && !scouting);
+              loop(more ? 0 : pollMs);
             })
-            .then((handled) => loop(handled > 0 || wanted.size > 0 || sweepAll ? 0 : pollMs));
+            .catch((error: unknown) => {
+              // The database may be away for a moment; the next pass tries again, not at once. The class only.
+              logEvent("worker.pass_failed", "warn", { "error.type": errorClass(error) });
+              loop(pollMs);
+            });
         }, wait);
       };
       loop(0);
@@ -499,6 +583,7 @@ export function createWorker(options: WorkerOptions): Worker {
       if (timer) clearTimeout(timer);
       abort.abort();
       await current?.catch(() => undefined);
+      await scouting;
       await worker.idle();
     },
     get running() {
