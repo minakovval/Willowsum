@@ -1,26 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatDate, formatMoney, useI18n } from "@willowsum/i18n";
 import { Button, EmptyState, ErrorState, Segmented, Table, type TableRow } from "@willowsum/ui";
-import { outcome, useAuthApi } from "../auth/api.ts";
+import { useAuthApi } from "../auth/api.ts";
 import { rowsText } from "./model.ts";
-import { loadFileRows, type Duplicate, type FileRow } from "./reviewApi.ts";
+import {
+  loadFileRows,
+  loadReviewRows,
+  loadTransaction,
+  type Duplicate,
+  type FileRow,
+  type RecordedTx,
+  type ReviewRow,
+} from "./reviewApi.ts";
 import { bounded } from "./useReviewStep.ts";
 
 /** The pairs shown at once: the list is a check, not an editor, and a file may hold thousands of duplicates. */
 const SHOWN = 100;
 const FILE_PAGES = 30;
 
-interface Tx {
-  date: string;
-  description: string | null;
-  counterparty: string | null;
-  amount: { amount: string; currency: string };
-}
-
 type Loaded =
   | { kind: "loading" }
   | { kind: "error"; at: string }
-  | { kind: "ready"; at: string; file: ReadonlyMap<number, FileRow>; tx: ReadonlyMap<string, Tx> };
+  | {
+      kind: "ready";
+      at: string;
+      file: ReadonlyMap<number, FileRow>;
+      /** IMP-05@main-flows FR 12: the amounts filled from another column, of the rows with none of their own. */
+      filled: ReadonlyMap<number, NonNullable<ReviewRow["filled"]>>;
+      tx: ReadonlyMap<string, RecordedTx>;
+    };
 
 /**
  * IMP-08@main-flows FR 12 (G16, board «ReviewDupes5», «Порівняти пари»): each duplicate beside the transaction it
@@ -74,22 +82,34 @@ export function DuplicatesCompare(props: {
         cursor = o.data.nextCursor;
         if (!cursor) break;
       }
+      const empty = new Set([...file.values()].filter((r) => r.legs.length === 0).map((r) => r.row));
+      const filled = new Map<number, NonNullable<ReviewRow["filled"]>>();
+      let next: string | null = null;
+      for (let page = 0; page < FILE_PAGES && filled.size < empty.size; page++) {
+        const o: Awaited<ReturnType<typeof loadReviewRows>> = await bounded(
+          loadReviewRows(api, batchId, fileId, undefined, next),
+        );
+        if (!o.ok) {
+          // IMP-19 AC1: a large file lists no rows without a question — the amount stays «—», the pairs are shown.
+          if (o.kind === "problem" && o.problem.code === "VALIDATION_FAILED") break;
+          if (live) setData({ kind: "error", at });
+          return;
+        }
+        for (const r of o.data.items) if (empty.has(r.row) && r.filled) filled.set(r.row, r.filled);
+        next = o.data.nextCursor;
+        // The rows come in order: past the last one with no amount there is nothing to find.
+        if (!next || (o.data.items.at(-1)?.row ?? 0) >= Math.max(...empty)) break;
+      }
       const ids = [...new Set(shown.map((d) => d.transactionIds[0]!))];
-      const got = await Promise.all(
-        ids.map((id) =>
-          bounded(
-            outcome(api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId: id } } })),
-          ),
-        ),
-      );
+      const got = await Promise.all(ids.map((id) => bounded(loadTransaction(api, id))));
       if (!live) return;
       if (got.some((g) => !g.ok)) {
         setData({ kind: "error", at });
         return;
       }
-      const tx = new Map<string, Tx>();
-      got.forEach((g, i) => g.ok && tx.set(ids[i]!, g.data as Tx));
-      setData({ kind: "ready", at, file, tx });
+      const tx = new Map<string, RecordedTx>();
+      got.forEach((g, i) => g.ok && tx.set(ids[i]!, g.data));
+      setData({ kind: "ready", at, file, filled, tx });
     })();
     return () => {
       live = false;
@@ -109,7 +129,7 @@ export function DuplicatesCompare(props: {
           const f = data.file.get(d.row);
           const x = data.tx.get(d.transactionIds[0]!);
           if (!f || !x) return [];
-          const leg = f.legs[0];
+          const leg = f.legs[0] ?? data.filled.get(d.row);
           const fileAmount = leg ? money(leg.amount, leg.currency ?? f.currency) : "—";
           const txAmount = money(x.amount.amount, x.amount.currency);
           const fileText = f.counterparty ?? f.description ?? "—";
@@ -117,7 +137,10 @@ export function DuplicatesCompare(props: {
           const marks: Record<string, "diff"> = {};
           if (f.date !== x.date) marks["fDate"] = marks["tDate"] = "diff";
           if (fileText !== txText) marks["fText"] = marks["tText"] = "diff";
-          if (leg?.amount !== x.amount.amount) marks["fAmount"] = marks["tAmount"] = "diff";
+          const currency = leg?.currency ?? f.currency;
+          // The same number in another currency is another amount.
+          if (leg?.amount !== x.amount.amount || (currency !== null && currency !== x.amount.currency))
+            marks["fAmount"] = marks["tAmount"] = "diff";
           return [
             {
               id: String(d.row),

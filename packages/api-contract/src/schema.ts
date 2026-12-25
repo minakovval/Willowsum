@@ -24458,6 +24458,8 @@ export interface operations {
                         afterEarlierFile: boolean;
                         items: {
                             batchId: string | null;
+                            /** @constant */
+                            importable?: true;
                             /** @enum {string} */
                             kind: "repeat" | "duplicate" | "already-imported" | "merge" | "possible-duplicate" | "replace";
                             merge: boolean;

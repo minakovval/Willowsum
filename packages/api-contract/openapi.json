@@ -54584,6 +54584,10 @@
                           },
                           "merge": {
                             "type": "boolean"
+                          },
+                          "importable": {
+                            "type": "boolean",
+                            "const": true
                           }
                         },
                         "required": [
