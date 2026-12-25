@@ -316,7 +316,8 @@ async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> 
       },
     );
     // The parse lends a row of a file that lists accounts no currency: the review lends the account's after the account
-    // decision (account-currency-service.ts), so the measure does the same for a file of one currency.
+    // decision (account-currency-service.ts), so the measure lends the same way for a file of one currency. Not repeated
+    // here: the check of the column's name («Amount ($)» lends no UAH), which the review adds.
     const listed = parsed.checks.accounts;
     const events = parsed.events.events.map((e) => {
       const lend =

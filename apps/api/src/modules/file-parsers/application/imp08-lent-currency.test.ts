@@ -60,4 +60,30 @@ describe("IMP-08@main-flows FR 8: the account a file is uploaded for lends nothi
     expect(other.analysis).toEqual(unbound.analysis);
     expect(other.events.events).toEqual(unbound.events.events);
   });
+
+  it.each([["Synthetic A"], ["Synthetic B"]])(
+    "IMP-05@poc FR 7: balances that hold under both readings leave the question on every row (accounts A and %s)",
+    (second) => {
+      const lines = [
+        "Date;Account;Description;Amount;Balance",
+        "2026-11-10;Synthetic A;x;-62,250;937,750",
+        `2026-11-11;${second};y;-95,300;842,450`,
+        "2026-11-12;Synthetic A;z;-83,490;758,960",
+        `2026-11-13;${second};w;-58,250;700,710`,
+      ];
+      const asked = parse(lines, single("HUF")).checks.clarifications;
+      expect(asked.map((c) => (c.kind === "amount" ? c.row : c.kind))).toEqual([2, 3, 4, 5]);
+    },
+  );
+
+  it("IMP-05@poc FR 7: a fee that may be a fraction or a thousand is not taken", () => {
+    const lines = [
+      "Date;Account;Description;Amount;Fee;Balance",
+      "2026-11-10;Synthetic A;x;-62,250;1,500;937,750",
+      "2026-11-11;Synthetic A;y;-95,300;1,500;842,450",
+      "2026-11-12;Synthetic A;z;-83,490;1,500;758,960",
+    ];
+    const read = events(lines, single("HUF"));
+    expect(read.map((e) => e.flags.includes("fee-unreadable"))).toEqual([true, true, true]);
+  });
 });
