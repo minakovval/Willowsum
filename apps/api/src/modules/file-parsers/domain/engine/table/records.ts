@@ -1,6 +1,14 @@
 // Records of one delimiter (ENG-02 FR 3): quoted fields hold delimiters, doubled quotes and line breaks. A quote opens
-// a field only at its start; elsewhere it is text. One pass over the text: the closing quotes are found once, and the
-// lines inside a quoted field are looked at only forwards.
+// a field only at its start; elsewhere it is text.
+//
+// A quote that opens a field and finds its closing quote on a later line is stray, and only its own line is read, when
+//  1. a quote on a line in between opens another field (inside a written field every quote is doubled), or
+//  2. a line in between reads as a record.
+// Otherwise the field is kept whole. A record that does not read as one, soon after a stray quote or with a closing
+// quote nothing opens, may be the end of a cut field, and the records before it its inside. Whatever stays uncertain
+// either way has a mark. Quotes and lines are looked at only forwards, each a fixed number of times, so the time grows
+// with the size of the text.
+import { stripInvisible } from "../text/clean.ts";
 import { cellShape } from "./shape.ts";
 import { TABLE_LIMITS } from "../../table.ts";
 import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
@@ -8,7 +16,8 @@ import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
 /**
  * `stray-quote`: a quote that opens no field was read as text, on this line only; the caller can make the record
  * unrecognised. `doubtful-quote`: a multi-line quoted field was kept whole, but a line inside it may be a record; or the
- * record stands between a stray quote and a quote that may close it after all. `off-grid`: the line breaks the text columns and is one cell, not cut.
+ * record may be the inside or the end of a quoted field that was cut. `off-grid`: the line breaks the text columns and
+ * is one cell, not cut.
  */
 export type RecordMarkOfSplit = "stray-quote" | "doubtful-quote" | "off-grid";
 
@@ -68,18 +77,32 @@ const quoteRun = (text: string, at: number): number => {
   return end - at;
 };
 
-/** Every quote that can close a field: the last of an odd run of quotes followed by the delimiter or a line end. */
-function closersOf(text: string, delimiter: string): number[] {
-  const closers: number[] = [];
-  for (let at = text.indexOf('"'); at >= 0;) {
-    const run = quoteRun(text, at);
-    if (run % 2 === 1 && endsField(text, at + run, delimiter)) closers.push(at + run - 1);
-    at = text.indexOf('"', at + run);
-  }
-  return closers;
+/**
+ * Finds the last quote of the first odd run after a position that `accepts` takes. Even runs are doubled quotes. The
+ * positions asked for only grow, so the text is passed once and nothing is stored.
+ */
+function quoteFinder(text: string, accepts: (start: number, end: number) => boolean) {
+  let from = 0;
+  let found = -1;
+  return (after: number): number => {
+    while (found <= after) {
+      const start = text.indexOf('"', from);
+      if (start < 0) return (found = Infinity);
+      from = start + quoteRun(text, start);
+      if ((from - start) % 2 === 1 && accepts(start, from)) found = from - 1;
+    }
+    return found;
+  };
 }
 
-/** The cells of one line read alone; null where its quotes do not pair. */
+/** Whether a field starts at the position or at the blanks before it. */
+function startsField(text: string, at: number, delimiter: string): boolean {
+  while (at > 0 && isBlankAt(text, at - 1, delimiter)) at--;
+  const before = text[at - 1];
+  return before === undefined || before === delimiter || before === "\r" || before === "\n";
+}
+
+/** The cells of one line read alone; null where its quotes do not pair or it is wider than any table may be. */
 function cellsAlone(text: string, line: Line, delimiter: string): string[] | null {
   const cells: string[] = [];
   let quoted = false;
@@ -87,6 +110,7 @@ function cellsAlone(text: string, line: Line, delimiter: string): string[] | nul
   for (let i = line.start; i < line.end; i++) {
     if (text[i] === '"') quoted = !quoted;
     else if (!quoted && text[i] === delimiter) {
+      if (cells.length >= TABLE_LIMITS.maxColumns) return null;
       cells.push(text.slice(from, i));
       from = i + 1;
     }
@@ -109,11 +133,25 @@ function usualWidth(text: string, lines: readonly Line[], delimiter: string): nu
   return best;
 }
 
+/** Dates `cellShape` calls a figure or text, since only their column tells: `20260305`, `05032026`, `Mar 5, 2026`. */
+const OTHER_DATE =
+  /^(?:(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d{2}|\p{L}{3,9}\.? \d{1,2},? \d{4})$/u;
+
+const isDateCell = (cell: string): boolean =>
+  cellShape(cell) === "date" || (cell.length <= MAX_HEAD && OTHER_DATE.test(stripInvisible(cell).trim()));
+
 /** Whether the line's first cell is a date and a delimiter follows it, however its quotes stand. */
 function startsWithDate(text: string, line: Line, delimiter: string): boolean {
   const head = text.slice(line.start, Math.min(line.end, line.start + MAX_HEAD));
   const end = head.indexOf(delimiter);
-  return end >= 0 && cellShape(head.slice(0, end)) === "date";
+  return end >= 0 && isDateCell(head.slice(0, end));
+}
+
+/** Whether the cells are of the usual number, with a figure and either a date or an empty cell. */
+function readsAsOperation(cells: readonly string[], width: number): boolean {
+  if (cells.length < 2 || cells.length !== width) return false;
+  const shapes = cells.map((cell) => (isDateCell(cell) ? "date" : cellShape(cell)));
+  return shapes.includes("figure") && shapes.some((s) => s === "date" || s === "empty");
 }
 
 /**
@@ -123,9 +161,7 @@ function startsWithDate(text: string, line: Line, delimiter: string): boolean {
 function readsAsRecord(text: string, line: Line, delimiter: string, width: number): boolean {
   if (startsWithDate(text, line, delimiter)) return true;
   const cells = cellsAlone(text, line, delimiter);
-  if (!cells || cells.length < 2 || cells.length !== width) return false;
-  const shapes = cells.map(cellShape);
-  return shapes.includes("figure") && shapes.some((s) => s === "date" || s === "empty");
+  return cells !== null && readsAsOperation(cells, width);
 }
 
 /**
@@ -137,6 +173,108 @@ function mayBeRecord(text: string, line: Line, delimiter: string, width: number)
   if (!cells) return true;
   if (cells.length < 2) return false;
   return cells.length === width || cells.map(cellShape).some((s) => s === "date" || s === "figure");
+}
+
+/** How many records back a cut field is looked for: no description has more lines. */
+const MAX_FIELD_RECORDS = 20;
+
+/** Whether the cell, read as text, ends with a quote that nothing in it opens. */
+function endsCutField(cell: string): boolean {
+  if (!cell.includes('"')) return false;
+  const seen = stripInvisible(cell).trimEnd();
+  return seen.endsWith('"') && (seen.split('"').length - 1) % 2 === 1;
+}
+
+/** Whether the record may be a piece of a cut field: it is not blank and does not read as a record. */
+const isPiece = ({ cells }: SplitRecord, width: number): boolean =>
+  cells.some((cell) => cell.trim() !== "") &&
+  !(cells.length > 1 && isDateCell(cells[0]!)) &&
+  !readsAsOperation(cells, width);
+
+/**
+ * The last record does not read as one. Where it may be the end of a cut field, marks it and the records back to the one
+ * where the field may start: the nearest that is marked or does not read as one either.
+ */
+function markCutField(records: SplitRecord[], width: number, endsWithQuote: boolean): void {
+  const last = records.length - 1;
+  let from = last - 1;
+  while (from > 0 && last - from < MAX_FIELD_RECORDS) {
+    if (records[from]!.marks.length > 0 || isPiece(records[from]!, width)) break;
+    from--;
+  }
+  if (!endsWithQuote && !records[from]?.marks.includes("stray-quote")) return;
+  for (let i = Math.max(from, 0); i <= last; i++) {
+    if (records[i]!.marks.length === 0) records[i] = { ...records[i]!, marks: ["doubtful-quote"] };
+  }
+}
+
+/** How many cells the part of a line has when its quotes are text; counted up to the ceiling. */
+function rawWidth(text: string, from: number, end: number, delimiter: string): number {
+  let width = 1;
+  for (let i = from; i < end && width <= TABLE_LIMITS.maxColumns; i++) if (text[i] === delimiter) width++;
+  return width;
+}
+
+/** The dates and figures among the cells of a part of a line, its quotes read as text. */
+function valuesIn(text: string, from: number, end: number, delimiter: string): Set<"date" | "figure"> {
+  const found = new Set<"date" | "figure">();
+  for (let i = from; i <= end && found.size < 2; i++) {
+    if (i < end && text[i] !== delimiter) continue;
+    const cell = i - from > MAX_HEAD ? "" : text.slice(from, i);
+    if (isDateCell(cell)) found.add("date");
+    else if (cellShape(cell) === "figure") found.add("figure");
+    from = i + 1;
+  }
+  return found;
+}
+
+/**
+ * Whether a quoted field may be the end of one record and the start of another, the second with an inch mark or the
+ * like: a whole cell before the closing quote is a date, or there is a figure and both records would be full.
+ */
+function mayJoinTwo(
+  text: string,
+  field: { open: number; close: number; first: Line; last: Line; cellsBefore: number },
+  delimiter: string,
+  width: number,
+): boolean {
+  const { open, close, first, last, cellsBefore } = field;
+  let lastCell = close;
+  while (lastCell > last.start && text[lastCell] !== delimiter) lastCell--;
+  const before = valuesIn(text, last.start, lastCell, delimiter);
+  if (before.has("date")) return true;
+  if (width < 2 || cellsBefore + rawWidth(text, open, first.end, delimiter) < width) return false;
+  // The last line may be full, or open another field that runs on.
+  if (
+    rawWidth(text, last.start, last.end, delimiter) < width &&
+    quotesAfter(text, last, close, delimiter) !== "open"
+  ) {
+    return false;
+  }
+  return before.size + valuesIn(text, open, first.end, delimiter).size > 0;
+}
+
+/** The quotes of a line after a closing one: they pair, or the last of them opens a field that runs on, or is stray. */
+function quotesAfter(text: string, line: Line, close: number, delimiter: string): "pair" | "open" | "stray" {
+  let count = 0;
+  let last = close;
+  for (let i = close + 1; i < line.end; i++) {
+    if (text[i] !== '"') continue;
+    count++;
+    last = i;
+  }
+  if (count % 2 === 0) return "pair";
+  return startsField(text, last, delimiter) ? "open" : "stray";
+}
+
+/** Whether the quote may close a field opened on an earlier line: it closes none of its own, and the rest reads on. */
+function mayCloseEarlier(text: string, line: Line, close: number, delimiter: string): boolean {
+  for (let i = text.indexOf('"', line.start); i < close; i = text.indexOf('"', i)) {
+    const run = quoteRun(text, i);
+    if (run % 2 === 1 && i + run <= close && startsField(text, i, delimiter)) return false;
+    i += run;
+  }
+  return quotesAfter(text, line, close, delimiter) !== "stray";
 }
 
 export function splitByDelimiter(
@@ -151,14 +289,18 @@ export function splitByDelimiter(
   let cells = 0;
   let splits = 0;
   let insideValue = 0;
-  let closers: number[] | null = null;
-  let closer = 0;
+  const closerAfter = quoteFinder(text, (_, end) => endsField(text, end, delimiter));
+  const openerAfter = quoteFinder(text, (start) => startsField(text, start, delimiter));
   let width: number | null = null;
   /** The first line that reads as a record at or after the last one asked for. */
   let recordLine = -1;
   let checkedTo = 0;
   /** Up to this line the records may be the inside of a quoted field that was read as opened by a stray quote. */
   let doubtfulTo = -1;
+  /** The last closing quote `mayCloseEarlier` was asked about: many stray quotes may meet the same one on a long line. */
+  let asked = -1;
+  /** The last record with a stray quote. */
+  let lastStray = -Infinity;
 
   let at = 0;
   let line = 0;
@@ -184,6 +326,7 @@ export function splitByDelimiter(
     const row: string[] = [];
     const marks = new Set<RecordMarkOfSplit>(line <= doubtfulTo ? ["doubtful-quote"] : []);
     const first = line;
+    let cut = false;
     let ended = false;
     while (!ended) {
       let open = at;
@@ -191,28 +334,30 @@ export function splitByDelimiter(
       let value: string | null = null;
       if (text[open] === '"') {
         const run = quoteRun(text, open);
-        let close: number;
-        if ((run - 1) % 2 === 1 && endsField(text, open + run, delimiter)) close = open + run - 1;
-        else {
-          closers ??= closersOf(text, delimiter);
-          while (closer < closers.length && closers[closer]! <= open + run - 1) closer++;
-          close = closers[closer] ?? -1;
+        const closed = run % 2 === 0 && endsField(text, open + run, delimiter);
+        let close = closed ? open + run - 1 : closerAfter(open + run - 1);
+        const last = close === Infinity ? line : lineAt(lines, close, line);
+        if (last > line) {
+          if (openerAfter(lines[line]!.end) < close || nextRecordLine(line) <= last) {
+            // The field may be real all the same, with such lines in it.
+            if (last > doubtfulTo && close !== asked) {
+              asked = close;
+              if (mayCloseEarlier(text, lines[last]!, close, delimiter)) doubtfulTo = last;
+            }
+            close = Infinity;
+          }
         }
-        const last = close < 0 ? line : lineAt(lines, close, line);
-        // A field that swallows lines reading as records was opened by a stray quote.
-        if (close >= 0 && last > line && nextRecordLine(line) <= last) {
-          // Unless the closing quote pairs on its own line, the field may still be a description with such lines in it.
-          if (last > doubtfulTo && !cellsAlone(text, lines[last]!, delimiter)) doubtfulTo = last;
-          close = -1;
-        }
-        if (close < 0) marks.add("stray-quote");
+        if (close === Infinity) marks.add("stray-quote");
         else {
           value = text.slice(open + 1, close).replaceAll('""', '"');
-          if (last > line) width ??= usualWidth(text, lines, delimiter);
-          for (let i = line + 1; i <= last; i++) {
-            // The last line holds the closing quote, so there an unpaired quote is as it should be.
-            if (i === last && !cellsAlone(text, lines[i]!, delimiter)) continue;
-            if (mayBeRecord(text, lines[i]!, delimiter, width!)) marks.add("doubtful-quote");
+          if (last > line) {
+            width ??= usualWidth(text, lines, delimiter);
+            const field = { open, close, first: lines[line]!, last: lines[last]!, cellsBefore: row.length };
+            let doubtful = mayJoinTwo(text, field, delimiter, width);
+            for (let i = line + 1; i < last && !doubtful; i++) {
+              doubtful = mayBeRecord(text, lines[i]!, delimiter, width);
+            }
+            if (doubtful) marks.add("doubtful-quote");
           }
           line = last;
           at = close + 1;
@@ -224,6 +369,7 @@ export function splitByDelimiter(
         while (end < text.length && text[end] !== delimiter && text[end] !== "\n" && text[end] !== "\r")
           end++;
         value = text.slice(at, end);
+        cut ||= endsCutField(value);
       }
       row.push(value);
       if (tableRefusal({ rows: 0, columns: row.length, cells: ++cells })) {
@@ -243,6 +389,12 @@ export function splitByDelimiter(
     const refusal = tableRefusal({ rows, columns: row.length, cells });
     if (refusal) return refusal;
     records.push({ cells: row, line: first + 1, lines: line - first, marks: [...marks] });
+    const strayed = records.length - 1 - lastStray <= MAX_FIELD_RECORDS;
+    if (marks.has("stray-quote")) lastStray = records.length - 1;
+    if (cut || strayed) {
+      width ??= usualWidth(text, lines, delimiter);
+      if (isPiece(records.at(-1)!, width)) markCutField(records, width, cut);
+    }
   }
   return { records, splits, insideValue };
 }
@@ -264,7 +416,7 @@ const MAX_HEAD = 80;
 const isDigit = (char: string | undefined): boolean => char !== undefined && char >= "0" && char <= "9";
 
 /** A decimal comma (`-45,10`) or the colon of a time (`12:30`). */
-function isInsideValue(text: string, at: number, delimiter: string): boolean {
+export function isInsideValue(text: string, at: number, delimiter: string): boolean {
   if (delimiter !== "," && delimiter !== ":") return false;
   if (!isDigit(text[at - 1]) || !isDigit(text[at + 1])) return false;
   if (delimiter === ":") return isDigit(text[at + 2]) && !isDigit(text[at + 3]);

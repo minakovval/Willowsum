@@ -208,6 +208,155 @@ describe("ENG-02@engine FR 3: what a quote may have swallowed is never silent", 
   });
 });
 
+describe("ENG-02@engine FR 3, ENG-01@engine FR 7: hostile and unusual files (security review)", () => {
+  it.each([
+    ["20260301", (i: number) => `202603${String(i + 1).padStart(2, "0")}`],
+    ["01032026", (i: number) => `${String(i + 1).padStart(2, "0")}032026`],
+    ["Mar 1, 2026", (i: number) => `Mar ${i + 1}, 2026`],
+  ])("ENG-02@engine edge case 6: dates like %s: a stray quote swallows no operation", (_, date) => {
+    const lines = Array.from({ length: 30 }, (__, i) => `${date(i)};Shop ${i};-${i + 1},50`);
+    lines[9] = `${date(9)};"Shop 9;-10,50`;
+    lines[20] = `${date(20)};"Shop; 20";-21,50`;
+    const reading = split([HEADER, ...lines].join("\n")).candidates.find((c) => c.delimiter === ";")!;
+    expect(reading.records).toHaveLength(31);
+    expect(marked(reading)).toEqual([[11, "stray-quote"]]);
+  });
+
+  it("ENG-02@engine FR 3: a line of a description is marked when its last line opens another quoted field", () => {
+    const usual = Array.from({ length: 5 }, (_, i) => `${DAY(i)};Shop;n;-1,00`);
+    const text = [...usual, `${DAY(5)};"Booking`, `${DAY(6)};Hotel;n;-12,50`, `end";"next`, `more";-5,00`];
+    const reading = split(text.join("\n")).candidates.find((c) => c.delimiter === ";")!;
+    expect(reading.records[6]).toMatchObject({
+      cells: [DAY(6), "Hotel", "n", "-12,50"],
+      marks: ["doubtful-quote"],
+    });
+    expect(reading.records.slice(5).every((r) => r.marks.length > 0)).toBe(true);
+  });
+
+  it.each(["-1,50", "-1,234.56"])(
+    "ENG-01@engine FR 7: a row over 512 columns refuses the file, amounts %s are not cut at the comma",
+    (amount) => {
+      const rows = Array.from({ length: 12 }, (_, i) => `${DAY(i)};Shop;${amount}`);
+      expect(splitTable([...rows, `x${";".repeat(600)}`].join("\n"))).toEqual({
+        kind: "refused",
+        reason: "too-many-columns",
+      });
+    },
+  );
+
+  it("ENG-01@engine FR 7: many commas in one description do not refuse a file the semicolon reads", () => {
+    const text = [...operations(12), `${DAY(12)};${"a,".repeat(600)};-1,50`].join("\n");
+    expect(best(text)).toMatchObject({ delimiter: ";", plausible: true });
+  });
+
+  it.each([";", ",", "\t"])(
+    "ENG-02@engine FR 3: a missing closing quote merges no operation of a fully quoted file, delimiter %j",
+    (delimiter) => {
+      const rows = Array.from({ length: 12 }, (_, i) => [DAY(i), `Shop ${i}`, `-${i + 1},50`]);
+      rows[3]![1] = "Two\nlines";
+      const lines = rows.map((row) => row.map((cell) => `"${cell}"`).join(delimiter));
+      lines[2] = lines[2]!.slice(0, -1);
+      const reading = split(lines.join("\n")).candidates.find((c) => c.delimiter === delimiter)!;
+      expect(reading.records).toHaveLength(12);
+      expect(reading.records[3]!.cells).toEqual(rows[3]);
+      expect(marked(reading)).toContainEqual([3, "stray-quote"]);
+    },
+  );
+
+  it("ENG-02@engine FR 3: the same with a number before the date leaves a mark", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => [`N${i}`, DAY(i), `Shop ${i}`, `-${i + 1},50`]);
+    rows[3]![2] = "Two\nlines";
+    const lines = rows.map((row) => row.map((cell) => `"${cell}"`).join(";"));
+    lines[2] = lines[2]!.slice(0, -1);
+    const reading = split(lines.join("\n")).candidates.find((c) => c.delimiter === ";")!;
+    expect(reading.records.find((r) => r.line === 3)!.marks.length).toBeGreaterThan(0);
+  });
+
+  it("ENG-02@engine FR 3: many stray quotes before one long line cost one look at it", () => {
+    const text = `${DAY(0)};"x\n`.repeat(20_000) + `${DAY(1)};a"${"b".repeat(1_000_000)}";1`;
+    const from = performance.now();
+    expect(best(text).records).toHaveLength(20_001);
+    expect(performance.now() - from).toBeLessThan(10_000);
+  });
+});
+
+describe("ENG-02@engine FR 3: two rows joined, or a row made of a description, carry a mark", () => {
+  it.each([
+    ["a number column first", `11;${DAY(11)};"Shop;-11,50`, `12;${DAY(12)};Pipe 12";-12,50`],
+    ["the date only above", `;;"Shop;-11,50`, `;;Pipe 12";-12,50`],
+  ])("ENG-02@engine edge case 6: a stray quote closed by an inch mark, %s", (_, stray, inch) => {
+    const lines = operations(10).map((line, i) => `${i + 1};${line}`);
+    const { records } = best(
+      ["No;Date;Payee;Amount", ...lines, stray, inch, `13;${DAY(13)};Gym;-1,00`].join("\n"),
+    );
+    const joined = records.filter((r) => r.lines > 1);
+    expect(joined.map((r) => r.marks)).toEqual([["doubtful-quote"]]);
+    expect(records.at(-1)).toMatchObject({ cells: ["13", DAY(13), "Gym", "-1,00"], marks: [] });
+  });
+
+  it("ENG-02@engine FR 3: a break and a delimiter in a description alone leave no mark", () => {
+    const text = [HEADER, ...operations(5), `${DAY(5)};"Rent\nMarch; flat";-9,00`].join("\n");
+    expect(best(text).records[6]).toMatchObject({ lines: 2, marks: [] });
+  });
+
+  it("ENG-02@engine FR 3: a row inside a description is marked when a second long field follows it", () => {
+    const text = [
+      `${HEADER};Note`,
+      ...operations(5).map((line) => `${line};n`),
+      `${DAY(5)};"Booking`,
+      `${DAY(6)};Hotel;-12,50;n`,
+      `end";-5,00;"note`,
+      `more"`,
+    ].join("\n");
+    const { records } = best(text);
+    expect(records.slice(6).map((r) => r.marks)).toEqual([
+      ["stray-quote"],
+      ["doubtful-quote"],
+      ["doubtful-quote"],
+    ]);
+  });
+
+  it("ENG-02@engine FR 3: many stray quotes before one long line are read in linear time", () => {
+    const strays = `${DAY(0)};"Shop;-1,00\n`.repeat(20_000);
+    const { records } = best(`${strays}${DAY(1)};a";${"z".repeat(4_000_000)}" ;5`);
+    expect(records).toHaveLength(20_001);
+  }, 20_000);
+});
+
+describe("ENG-02@engine FR 3: a quoted field that lost one of its quotes", () => {
+  const inside = [`${DAY(6)};Hotel;-12,50`, `${DAY(7)};Hotel;-13,50`];
+
+  it.each([
+    ["the closing one", '"Booking', "end"],
+    ["the opening one", "Booking", 'end"'],
+  ])(
+    "ENG-02@engine FR 3: %s: the rows from its text and its pieces are all marked, the rows after it are not",
+    (_, opened, closed) => {
+      const text = [
+        HEADER,
+        ...operations(5),
+        `${DAY(5)};${opened}`,
+        ...inside,
+        `${closed};-5,00`,
+        ...operations(3),
+      ];
+      const { records } = best(text.join("\n"));
+      const marked = records.map((r) => r.marks.length > 0);
+      // Rows above the field may be marked too: where it starts is not always known.
+      expect(marked.slice(6)).toEqual([true, true, true, true, false, false, false]);
+    },
+  );
+
+  it("ENG-02@engine FR 3: a description with a break and delimiters on both its lines has no mark", () => {
+    const text = [HEADER, ...operations(5), `${DAY(5)};"Rent; a\nMarch; flat";-9,00`].join("\n");
+    expect(best(text).records[6]).toMatchObject({ lines: 2, marks: [] });
+  });
+
+  it("ENG-02@engine FR 3: many two-line fields with no delimiter near are read in linear time", () => {
+    expect(best(`${operations(5).join("\n")}\n${'"a\nb"\n'.repeat(90_000)}`).records).toHaveLength(90_005);
+  }, 20_000);
+});
+
 /** A small seeded generator: the same files on every run. */
 function random(seed: number) {
   return (below: number): number => {

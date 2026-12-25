@@ -17,18 +17,20 @@ interface Word {
   readonly to: number;
 }
 
-function wordsOf(line: string): Word[] {
-  return Array.from(line.matchAll(/[^ ]+/g), (m) => ({ from: m.index, to: m.index + m[0].length }));
+/** One word at a time: a line of 100 MiB may hold tens of millions. */
+function* wordsOf(line: string): Generator<Word> {
+  for (const m of line.matchAll(/[^ ]+/g)) yield { from: m.index, to: m.index + m[0].length };
 }
 
 /** A data line has a run of two or more spaces and a word that looks like a date or a figure. */
 function isData(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed.includes("  ")) return false;
-  return trimmed.split(/ +/).some((word) => {
-    const shape = cellShape(word);
-    return shape === "date" || shape === "figure";
-  });
+  for (const { from, to } of wordsOf(trimmed)) {
+    const shape = cellShape(trimmed.slice(from, to));
+    if (shape === "date" || shape === "figure") return true;
+  }
+  return false;
 }
 
 /** The columns' cores: runs of positions used by the data, apart by at least the gap. */

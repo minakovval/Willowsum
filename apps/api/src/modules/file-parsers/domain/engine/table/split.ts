@@ -4,7 +4,14 @@ import { TABLE_LIMITS } from "../../table.ts";
 import { stripInvisible } from "../text/clean.ts";
 import type { TextRefusal } from "../text/read-text.ts";
 import { splitByColumns } from "./columns.ts";
-import { linesOf, splitByDelimiter, type Line, type Records, type SplitRecord } from "./records.ts";
+import {
+  isInsideValue,
+  linesOf,
+  splitByDelimiter,
+  type Line,
+  type Records,
+  type SplitRecord,
+} from "./records.ts";
 import { cellShape } from "./shape.ts";
 
 export const TABLE_DELIMITERS = [",", ";", "\t", "|", ":"] as const;
@@ -102,6 +109,18 @@ function statedDelimiter(text: string, lines: readonly Line[]): string | null {
   return /^sep=([^"])$/i.exec(line)?.[1] ?? null;
 }
 
+/** Whether the delimiter stands, outside figures and times, in enough records of the reading to be the file's own. */
+function competes(delimiter: string, { records }: Measured): boolean {
+  const holds = (cell: string): boolean => {
+    for (let at = cell.indexOf(delimiter); at >= 0; at = cell.indexOf(delimiter, at + 1)) {
+      if (!isInsideValue(cell, at, delimiter)) return true;
+    }
+    return false;
+  };
+  const split = records.filter((record) => record.cells.length > 1);
+  return split.filter((record) => record.cells.some(holds)).length >= split.length * MIN_SPLIT_RECORDS;
+}
+
 const score = (c: Measured): number => ratio(c.typed) * ratio(c.sameWidth);
 
 export function splitTable(text: string): TableSplit {
@@ -111,6 +130,8 @@ export function splitTable(text: string): TableSplit {
   const delimiters: (string | null)[] = [...new Set([...(stated ? [stated] : []), ...TABLE_DELIMITERS])];
   let measured: Measured[] = [];
   let refused: TextRefusal | null = null;
+  /** Delimiters whose reading has too many columns or cells. */
+  const tooWide: string[] = [];
   for (const delimiter of [...delimiters, null]) {
     if (delimiter !== null && !text.includes(delimiter)) continue;
     const found =
@@ -118,8 +139,10 @@ export function splitTable(text: string): TableSplit {
         ? splitByColumns(text, lines)
         : splitByDelimiter(text, lines, delimiter, stated !== null);
     // A reading over a ceiling is no reading: a wrong delimiter must not refuse a file another one reads.
-    if (typeof found === "string") refused ??= found;
-    else if (found) {
+    if (typeof found === "string") {
+      refused ??= found;
+      if (delimiter !== null && found !== "too-many-rows") tooWide.push(delimiter);
+    } else if (found) {
       const reading = measure(delimiter, stated !== null && delimiter === stated, found);
       // A reading that fails is not kept beside one that passes: the records of a large file are held as few times as can be.
       if (reading?.passes) measured = [...measured.filter((c) => c.passes), reading];
@@ -127,7 +150,13 @@ export function splitTable(text: string): TableSplit {
     }
   }
   // Where a reading was over a ceiling and no other holds, the ceiling is the answer, not a leftover reading.
-  if (refused && !measured.some((c) => c.passes)) return { kind: "refused", reason: refused };
+  // Nor may a reading stand in for it whose cells still hold the refused delimiter (`-1,50` cut at its decimal comma).
+  if (refused) {
+    const passing = measured.filter((c) => c.passes);
+    if (passing.length === 0 || tooWide.some((d) => passing.every((c) => !c.stated && competes(d, c)))) {
+      return { kind: "refused", reason: refused };
+    }
+  }
   if (measured.length === 0) {
     const filled = lines.filter(({ start, end }) => text.slice(start, end).trim() !== "").length;
     if (filled > TABLE_LIMITS.maxRows) return { kind: "refused", reason: "too-many-rows" };
