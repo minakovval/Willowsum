@@ -352,3 +352,12 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 ланцюжок (порядок рядків за датами, пороги `chainDoubts` з ENG-06 FR 4) або початковий і кінцевий залишки;
 `answerDirection` приймає відповідь людини й не перекриває доказ. Слова й позначки (`table/figure-words.ts`,
 `sideOfWord`, `sideOfHeader`, `allowsDirectionMark`) лише впорядковують варіанти. Ніхто ще не викликає.
+
+Дати нового рушія (ENG-04 FR 1–FR 8, доменна частина; `domain/engine/dates/`): `decideDates({ columns, uploadedOn,
+period, prefer, calendar })` дає на колонку дат одне правило порядку (поле `date`, значення `dmy`, `mdy`, `ymd`, `ydm`
+або `self`, коли вибирати нічого) і, за кількох колонок, правило головної дати (`primary-date`); «сьогодні» лише з
+аргументу. Без доказу правило відкрите: `dateQuestion`, `yearQuestion`, відповіді `answerDateOrder`, `answerYear`,
+`answerPrimaryDate` доказу не перекривають. `readDateCell` дає ISO-дату з кодами позначок, порожню або нечитану
+клітинку; `dateReader` і `dateReadings` віддають те саме обліку записів і ланцюжку залишку. Назви місяців — дані
+`month-names.ts`. Тексти клітинок і приклади — вміст файлу, у журнали не йдуть. Серійних чисел Excel тут немає.
+Ніхто ще не викликає.
