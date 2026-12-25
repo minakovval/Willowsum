@@ -185,6 +185,11 @@
     "file": "defects/d2491-empty-charge.csv"
   },
   {
+    "issue": 2492,
+    "title": "a running total or a card's debt is offered as the account's balance",
+    "file": "files/ua-own-running-total.csv"
+  },
+  {
     "issue": 2494,
     "title": "a history file with words in several charged sums gives the purchase the charged currency",
     "file": "defects/d2494-text-charge.csv"

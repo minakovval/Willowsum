@@ -48,6 +48,21 @@ describe("IMP-17@poc FR 3, FR 4: the closing balance after the apply", () => {
     ]);
   });
 
+  it("IMP-17@poc FR 3: a closing balance of unknown meaning goes to no account unless the person chose what to do with it (#2492)", () => {
+    const unclear = (balance: "update" | null) => {
+      const f = file({ balance });
+      return {
+        ...f,
+        review: {
+          ...f.review,
+          checks: { ...f.review.checks, bounds: { ...f.review.checks.bounds, balanceUnclear: true } },
+        },
+      } as ReadyFile;
+    };
+    expect(statementBalances([unclear(null)])).toEqual([]);
+    expect(statementBalances([unclear("update")])).toMatchObject([{ closing: "640.00", choice: "update" }]);
+  });
+
   it("IMP-17@poc FR 3: each file goes to the accounts as Money with the user's choice; a failed one is reported and the next still goes", async () => {
     const seen: unknown[] = [];
     const failures: unknown[] = [];
