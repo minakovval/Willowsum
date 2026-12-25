@@ -16,6 +16,7 @@ export const deploy = fs.readFileSync(path.join(REPO_ROOT, 'infra/server/deploy'
 const FAKE_DOCKER = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$T/log"
 case "$*" in
+  "run --rm --network none "*" module-rules.json") [ -z "$FAIL_MODULES" ] || exit 1; echo '{"modules":{"accounts":{},"erasure-log":{}}}' ;;
   *" run "*restore-point.ts*) [ -z "$FAIL_RP" ] || exit 1; echo "restore point made" ;;
   *" run "*migrate.ts*) [ -z "$FAIL_MIGRATE" ] || exit 1 ;;
   *" run "*smoke-account.ts*) [ -z "$FAIL_SMOKE_ACCOUNT" ] || exit 1 ;;
@@ -47,6 +48,12 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
   for (const [name, text] of Object.entries(files)) if (text !== null) fs.writeFileSync(path.join(T, 'app', name), text);
   for (const [name, target] of Object.entries(links)) fs.symlinkSync(target, path.join(T, 'app', name));
   fs.writeFileSync(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
+  // #2191: /opt/willowsum/db-logins of the server; the fake logs the call (FAIL_DB_CHECK and FAIL_DB_LOGINS make it fail).
+  fs.writeFileSync(path.join(bin, 'db-logins'), `#!/bin/sh
+printf 'db-logins %s\\n' "$*" >>"$T/log"
+if [ "$1" = check ] && [ -n "$FAIL_DB_CHECK" ]; then echo "ERROR: $FAIL_DB_CHECK" >&2; exit 1; fi
+if [ "$1" = new ] && [ -n "$FAIL_DB_LOGINS" ]; then exit 1; fi
+`, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   // C5e part 3: the 5xx watch is started as a unit of its own; the fake only logs the call (FAIL_WATCH makes it fail).
   fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/sh\nprintf "systemd-run %s\\n" "$*" >>"$T/log"\n[ -z "$FAIL_WATCH" ]\n', { mode: 0o755 });
@@ -59,6 +66,7 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
     'set -euo pipefail',
     `app='${T}/app'; proxy='${T}/proxy'; repo='${REPO}'; action='${action}'; tag='${tag}'; digest='${digest}'; previous='${previous}'; restore=''`,
     `prev_tag="\${previous%% *}"; smoke='-'`,
+    `db_logins='${bin}/db-logins'`,
     `say() { :; }; registry_login() { :; }; check_tag() { :; }`,
     `record() { printf 'STATE smoke=%s digest=%s\\nRECORD %s restore=%s\\n' "$smoke" "$digest" "$1" "\${restore:--}" >>"$T/log"; }`,
     `die() { record "refused: $*"; exit 1; }`,

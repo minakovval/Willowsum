@@ -112,18 +112,9 @@ export function ResultStep({ batchId }: { batchId: string }) {
       return shell(
         <>
           {title(t("importResult.applying.title"))}
-          {/* The server gives no number of rows to write and no progress: an empty track that claims no share. */}
-          <Progress
-            label={t("importResult.applying.progress")}
-            text={t("importResult.applying.progress")}
-            state="counting"
-            layout="stacked"
-          />
-          <p role="status" className="imp-intro">
-            {view.sent ? t("importResult.applying.mayClose") : ""}
-          </p>
+          <Applying view={view} writing={step.writing} onResume={step.apply} />
         </>,
-        true,
+        !step.writing.stalled,
       );
     case "ready":
       return shell(
@@ -202,6 +193,58 @@ export function ResultStep({ batchId }: { batchId: string }) {
         />,
       );
   }
+}
+
+/**
+ * IMP-08@main-flows FR 13: the bar of the running write. The server gives «handled of rows», not «saved»: all is written
+ * together at the end. No number yet — an empty track that claims no share. The number is not announced.
+ */
+function Applying({
+  view,
+  writing,
+  onResume,
+}: {
+  view: Extract<ResultView, { kind: "applying" }>;
+  writing: ReturnType<typeof useResultStep>["writing"];
+  onResume: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const known = writing.progress && writing.progress.rows > 0 ? writing.progress : null;
+  const done = known ? Math.min(known.done, known.rows) : 0;
+  const num = (n: number) => formatNumber(locale, String(n));
+  const text = known
+    ? plural(t, locale, "importResult.applying.rows", known.rows, num(known.rows), { done: num(done) })
+    : t("importResult.applying.progress");
+  const finishing = known !== null && done === known.rows;
+  return (
+    <>
+      <Progress
+        label={t("importResult.applying.progress")}
+        text={text}
+        {...(known ? { value: done, max: known.rows } : { state: "counting" as const })}
+        layout="stacked"
+        announce={false}
+      />
+      <p role="status" className="imp-intro">
+        {writing.stalled
+          ? t("importResult.applying.stalled")
+          : [
+              finishing ? t("importResult.applying.finishing") : "",
+              view.sent ? t("importResult.applying.mayClose") : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+      </p>
+      {writing.stalled ? (
+        <WizardBarFrame>
+          <Button label={t("importResult.applying.refresh")} onClick={writing.checkAgain} />
+          <div className="ws-wizard-bar-actions">
+            <Button label={t("importResult.applying.resume")} variant="primary" onClick={onResume} />
+          </div>
+        </WizardBarFrame>
+      ) : null}
+    </>
+  );
 }
 
 function errorText(t: Translate, v: Extract<ResultView, { kind: "error" }>): string {
