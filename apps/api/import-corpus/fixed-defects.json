@@ -218,5 +218,10 @@
     "issue": 2494,
     "title": "a history file with words in several charged sums gives the purchase the charged currency",
     "file": "defects/d2494-text-charge.csv"
+  },
+  {
+    "issue": 2510,
+    "title": "an unnamed column of numbers becomes the sum beside a column of expenses",
+    "file": "defects/d2510-running-total-beside-expenses.csv"
   }
 ]
