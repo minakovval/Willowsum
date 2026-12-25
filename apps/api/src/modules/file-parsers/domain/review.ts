@@ -133,6 +133,8 @@ export interface StatementChecks {
 }
 
 export interface ReviewInput {
+  /** #2378: rows whose reading of a mark the balance chain does not prove. */
+  readonly unprovenRows?: ReadonlySet<number>;
   readonly rows: readonly (readonly string[])[];
   readonly firstRow: number;
   readonly analysis: StatementAnalysis;
@@ -277,7 +279,13 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     bounds: balanceUnclear ? { ...controls.bounds, balanceUnclear: true } : controls.bounds,
     account,
     signs,
-    clarifications: clarifications(rows, analysis, events, controls.chainRows, input.sources ?? null),
+    clarifications: clarifications(
+      rows,
+      analysis,
+      events,
+      new Set([...controls.chainRows].filter((row) => !input.unprovenRows?.has(row))),
+      input.sources ?? null,
+    ),
     flags,
     cardDebt: input.cardDebt ?? null,
   };

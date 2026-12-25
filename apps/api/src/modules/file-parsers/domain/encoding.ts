@@ -1,6 +1,8 @@
+import { isDoubtfulUtf8 } from "./engine/text/evidence.ts";
+
 /**
  * The file's encoding (IMP-06@PoC FR 1, FR 8, AC12): by its BOM if it has one; by a strict UTF-8 check of the whole file
- * when it has several different characters outside ASCII, whatever the script (Arabic, Chinese, Greek …); otherwise every supported encoding reads
+ * when it has characters outside ASCII, whatever the script (`isStrictUtf8`); otherwise every supported encoding reads
  * a sample and the most plausible reading wins — the share of letters of the expected alphabets, no broken characters
  * (replacement marks, control codes, stray symbols), no case flips or mixed scripts inside a word, and words of the
  * header that a statement uses. Every other reading is an alternative with its score and a live sample. Pure and
@@ -176,12 +178,16 @@ export function encodingSample(bytes: Uint8Array, encoding: Encoding): string {
   return firstLine(decodeText(sampleOf(bytes), encoding));
 }
 
-/** Fewer different characters outside ASCII prove nothing: Windows-1251 «Ні» (CD B3) is valid UTF-8 too. */
+/** This many different characters outside ASCII prove UTF-8 by themselves. */
 const PROOF_CHARS = 3;
 
 /**
- * Valid UTF-8 to the last byte with several different characters outside ASCII: text in a legacy encoding practically
- * never is. So is «₹» alone (#2290): its three bytes read as «в‚№» in Windows-1251. A NUL byte leaves the choice to the readings (UTF-16 without a BOM is often valid UTF-8 too).
+ * Valid UTF-8 to the last byte with a character outside ASCII: text in a legacy encoding practically never is, so the
+ * one «¥» or «₴» of a short file is proof enough (#2460). Not one or two characters unusual in a statement: Windows-1251
+ * «Ні» (CD B3) is valid UTF-8 too (`isDoubtfulUtf8`), and so is koi8-u «ні», a Greek letter. An emoji (F0 9F …) is no
+ * legacy word; another character of four bytes may be one, as cp866 «ЄВРО» (F2 82 90 8E). Several different ones prove
+ * it whatever they are, and so does «₹» (#2290). A NUL byte leaves the choice to the readings (UTF-16 without a BOM is
+ * often valid UTF-8 too).
  */
 function isStrictUtf8(bytes: Uint8Array): boolean {
   if (bytes.includes(0)) return false;
@@ -193,8 +199,12 @@ function isStrictUtf8(bytes: Uint8Array): boolean {
   }
   if (text.includes("₹")) return true;
   const distinct = new Set<string>();
-  for (const c of text) if (c > "\x7f" && distinct.add(c).size === PROOF_CHARS) return true;
-  return false;
+  for (const [c] of text.matchAll(/[^\0-\x7f]/gu))
+    if (/[\u{1f000}-\u{1faff}]/u.test(c) || distinct.add(c).size === PROOF_CHARS) return true;
+  // A lone Greek letter is what koi8-u «ні» (CE A6) reads as.
+  return (
+    distinct.size > 0 && !isDoubtfulUtf8(text) && ![...distinct].some((c) => /\p{Script=Greek}/u.test(c))
+  );
 }
 
 /** The file's encoding with the alternatives (FR 8). */
