@@ -819,7 +819,7 @@ export const en: Messages = {
   "txHistory.action.create": "Created",
   "txHistory.action.update": "Changed",
   "txHistory.action.delete": "Deleted",
-  "txHistory.change": "{field}: {before} → {after}",
+  "txHistory.change": "{field}:",
   "txHistory.value": "{field}: {value}",
   "txHistory.changed": "{field}: changed",
   "txHistory.yes": "yes",
@@ -1146,8 +1146,7 @@ export const en: Messages = {
   "planning.plan.empty.action": "Fill in by hand",
   "planning.plan.error.title": "Error. Could not load the plan",
   "planning.plan.error.past": "A past month cannot be changed",
-  "planning.plan.error.changed":
-    "The value was changed in another window: {category}, {month}: {from} → {to}",
+  "planning.plan.error.changed": "The value was changed in another window: {category}, {month}:",
   "planning.plan.error.save": "Could not save — try again",
   "planning.plan.error.negative": "Enter an amount of zero or more.",
   "planning.plan.error.tooLong": "The amount is too large: up to 15 digits before the point.",
@@ -1737,7 +1736,7 @@ export const en: Messages = {
     "The account balance fell below the sum set aside in goal envelopes.",
   "planning.goals.shortfall.reduce": "Reduce envelope",
   "planning.goals.shortfall.choose": "Which goal should the difference of {amount} come from?",
-  "planning.goals.shortfall.option": "starting amount {start} → {after}",
+  "planning.goals.shortfall.option": "starting amount",
   "planning.goals.shortfall.next": "Next",
   "planning.goals.shortfall.reduced":
     "starting amount reduced by {amount} so the envelopes do not exceed the balance",

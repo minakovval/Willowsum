@@ -750,7 +750,7 @@ export function GalleryTokensPage() {
         <TabsDemo />
       </Section>
 
-      <Section id="g-changed" component="CMP-26" title={t("gallery.changedValue.title")}>
+      <Section id="g-changed" component="CMP-79" title={t("gallery.changedValue.title")}>
         <ChangedValueDemo />
       </Section>
 
