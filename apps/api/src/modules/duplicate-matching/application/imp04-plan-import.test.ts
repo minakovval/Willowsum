@@ -188,3 +188,24 @@ describe("IMP-16 FR 7 (sec2530): the rows of a file restored after a rollback an
     });
   });
 });
+
+describe("IMP-05@main-flows FR 12, AC13: a consented row of a file applied before, beside an equal ordinary row (#2545)", () => {
+  it.each([
+    [1, 2],
+    [2, 1],
+  ])(
+    "IMP-05@main-flows FR 12, AC13: consented row %i, ordinary row %i — the recorded one is the ordinary row's",
+    async (yes, plain) => {
+      const { deps } = port(1);
+      const out = await planImport(deps, "h", {
+        batchId: "new",
+        accountId: "acc",
+        rows: [{ ...row(yes, "2026-05-04"), consented: true }, row(plain, "2026-05-04")],
+        sameFileAppliedIn: "old",
+      });
+      const of = (n: number) => out.find((o) => o.row === n)!;
+      expect(of(yes).kind).not.toMatch(/duplicate$|already-imported/);
+      expect(of(plain).kind).toBe("already-imported");
+    },
+  );
+});

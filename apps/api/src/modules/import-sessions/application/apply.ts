@@ -221,6 +221,8 @@ export interface ApplicationTx extends SkippedTx {
   stuckApplications(before: Date, limit: number): Promise<readonly StoredApplication[]>;
   /** FR 3: the applied batch with a file of the same content for the same account; null — none. */
   sameFileApplied(batchFileId: string, accountId: string): Promise<string | null>;
+  /** IMP-05@main-flows FR 12 (#2545): the files of `ofBatchId` with the same content as this batch file. */
+  sameFileIn(batchFileId: string, ofBatchId: string): Promise<readonly string[]>;
   /**
    * IMP-05@main-flows FR 12 (#2485): the space's other applied statement batches with a column chosen for empty amounts
    * (decision `fill-amount`), one entry for each currency chosen.
@@ -1343,6 +1345,12 @@ export async function applyBatch(
             const filledBefore = p.rows.some((r) => r.filled)
               ? await ports.run((tx) => tx.filledBefore(batchId))
               : [];
+            const same = p.file.sameFileAppliedIn;
+            // IMP-05@main-flows FR 12 (#2545): read only for a consented row of a file applied before.
+            const sameFileIds =
+              same !== null && p.rows.some((r) => r.consented)
+                ? await ports.run((tx) => tx.sameFileIn(fileId, same))
+                : [];
             const planOf = (sameFileAppliedIn: string | null) =>
               ports.plan(
                 { candidates },
@@ -1352,6 +1360,7 @@ export async function applyBatch(
                   rows: p.rows,
                   failed: p.failedRows,
                   sameFileAppliedIn,
+                  sameFileIds,
                   // FR 4 (#655): a card's balance also matches by its size (either basis); any other account by value.
                   creditCard: context.creditCard(accountId),
                   filledBefore,
@@ -1400,7 +1409,6 @@ export async function applyBatch(
             // the rows are bound to it, so its rollback (step C, which queues the restore) either finds them or comes
             // first — then the file is planned again without it (its rolled-back transactions are hidden from the plan)
             // and its rows are written, never lost as rows of a batch that was rolled back meanwhile.
-            const same = p.file.sameFileAppliedIn;
             const bound = await ports.run(async (tx) => {
               if (same !== null) {
                 const of = await tx.lockBatch(same);
