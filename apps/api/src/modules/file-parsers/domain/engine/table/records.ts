@@ -1,9 +1,7 @@
 // Records of one delimiter (ENG-02 FR 3): quoted fields hold delimiters, doubled quotes and line breaks. A quote opens
-// a field only at its start; elsewhere it is text.
-//
-// A quote that opens a field and finds its closing quote on a later line is stray, and only its own line is read, when
-//  1. a quote on a line in between opens another field (inside a written field every quote is doubled), or
-//  2. a line in between reads as a record.
+// a field only at its start; elsewhere it is text. A quote that opens a field and finds its closing quote on a later
+// line is stray, and only its own line is read, when a quote on a line in between opens another field (inside a written
+// field every quote is doubled) or a line in between reads as a record.
 // Otherwise the field is kept whole. A record that does not read as one shortly after a stray quote, or one with a
 // closing quote nothing opens, may be the end of a cut field, and the records before it its inside; so may the records
 // after a stray quote that left its own record short. Whatever stays uncertain either way has a mark. Quotes and lines
