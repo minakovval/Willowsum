@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-25T07:15:30.772Z",
-  "sha": "2f14eb879e4511ba186a804944b69277fa03386d",
+  "generatedAt": "2026-12-25T07:24:02.813Z",
+  "sha": "70deaa7a3c5ddf179935e876efb2b3bf421b53fc",
   "releases": [
     {
       "release": "PoC",
@@ -108,11 +108,11 @@
       "release": "accounts",
       "slices": 69,
       "FR": {
-        "covered": 594,
+        "covered": 596,
         "total": 699
       },
       "AC": {
-        "covered": 455,
+        "covered": 458,
         "total": 558
       },
       "EC": {
@@ -120,7 +120,7 @@
         "total": 83
       },
       "items": {
-        "covered": 1120,
+        "covered": 1125,
         "total": 1340
       }
     },
@@ -168,11 +168,11 @@
       "release": "ds",
       "slices": 41,
       "FR": {
-        "covered": 323,
+        "covered": 327,
         "total": 399
       },
       "AC": {
-        "covered": 343,
+        "covered": 348,
         "total": 407
       },
       "EC": {
@@ -180,7 +180,7 @@
         "total": 34
       },
       "items": {
-        "covered": 695,
+        "covered": 704,
         "total": 840
       }
     },
@@ -248,11 +248,11 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 206,
+        "covered": 210,
         "total": 376
       },
       "AC": {
-        "covered": 347,
+        "covered": 352,
         "total": 557
       },
       "EC": {
@@ -260,7 +260,7 @@
         "total": 43
       },
       "items": {
-        "covered": 572,
+        "covered": 581,
         "total": 976
       }
     },
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3699,
-    "mentions": 21252
+    "covered": 3707,
+    "mentions": 21278
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2329,6 +2329,14 @@
     "CMP-47:3a61a5baf6da93e1",
     "CMP-47:75e74700fd258d1d",
     "CMP-47:dd356197af73ac6a",
+    "CMP-49:184b36fd2629b396",
+    "CMP-49:19befea531d547e2",
+    "CMP-49:1dc136f7842502ac",
+    "CMP-49:5b69ad6cd3c266c8",
+    "CMP-49:9216de5c59da3f1f",
+    "CMP-49:ab0a859a4861ee59",
+    "CMP-49:ea601a3e9bebedba",
+    "CMP-49:eb1ac45d63d7a054",
     "CMP-53:136a3925a4fb61cd",
     "CMP-53:2062c040e0f903d0",
     "CMP-53:7228b7bdf70519cd",
@@ -8477,11 +8485,11 @@
     "slice": "accounts",
     "slices": 69,
     "FR": {
-      "covered": 594,
+      "covered": 596,
       "total": 699
     },
     "AC": {
-      "covered": 455,
+      "covered": 458,
       "total": 558
     },
     "EC": {
@@ -8489,7 +8497,7 @@
       "total": 83
     },
     "items": {
-      "covered": 1120,
+      "covered": 1125,
       "total": 1340
     },
     "features": [
@@ -9100,11 +9108,11 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 2,
           "total": 3
         },
         "AC": {
-          "covered": 0,
+          "covered": 3,
           "total": 5
         },
         "EC": {
@@ -9112,11 +9120,11 @@
           "total": 0
         },
         "items": {
-          "covered": 0,
+          "covered": 5,
           "total": 8
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "CMP-58",
