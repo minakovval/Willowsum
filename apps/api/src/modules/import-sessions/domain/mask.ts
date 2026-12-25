@@ -70,7 +70,9 @@ export function accountColumns(
   );
 }
 
-const WRITTEN_DATE = /^\s*(?:\d{1,2}([./-])\d{1,2}\1\d{4}|\d{4}([./-])\d{1,2}\2\d{1,2})(?:[T ,]|$)/;
+// A date and at most its time, nothing after them: a number beside the date is masked as in any account column.
+const WRITTEN_DATE =
+  /^\s*(?:\d{1,2}([./-])\d{1,2}\1\d{4}|\d{4}([./-])\d{1,2}\2\d{1,2})(?:(?:T|,?\s)\s?\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?\s*$/;
 const digitsOf = (cell: string) => cell.replace(/[\s-]/g, "");
 const DATE_LIKE = /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;
 /** A card number's parts in adjacent cells: two halves of 8, or 4-6-5. */

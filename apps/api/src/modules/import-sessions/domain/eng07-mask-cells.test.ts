@@ -70,4 +70,17 @@ describe("ENG-07@engine FR 6: the source cells show numbers by their last 4 only
     expect(maskCells(["16.03.2026"], [date])).toEqual(["16.03.2026"]);
     expect(maskCells(["26001234567"], [date])).toEqual(["…4567"]);
   });
+
+  it("ENG-07@engine FR 6: a number written after the date under such a header is hidden; a time is not", () => {
+    const date = { column: 1, role: "value-date", header: "Дата списання з картки", named: false };
+    for (const cell of ["16.03.2026, 26001234567", "2026-03-16 26001234", "16.03.2026 12:30, 26001234567"])
+      expect(maskCells([cell], [date])[0]).not.toMatch(/\d{5}/);
+    for (const cell of [
+      "16.03.2026 12:30:45",
+      "16.03.2026, 12:30",
+      "2026-03-16T10:11:12.000Z",
+      "2026-03-16T10:11:12+02:00",
+    ])
+      expect(maskCells([cell], [date])).toEqual([cell]);
+  });
 });
