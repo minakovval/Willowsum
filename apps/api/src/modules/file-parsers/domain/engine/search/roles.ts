@@ -7,6 +7,7 @@ import type { DirectionCell } from "../direction/decide.ts";
 import {
   answerNumberQuestion,
   decideNumberColumn,
+  numberQuestion,
   readNumberCell,
   type NumberColumn,
 } from "../numbers/column.ts";
@@ -15,8 +16,8 @@ import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
 
-/** The only header words of this part; the dictionary of FR 2 is another part's. */
-const HEADER_WORDS = {
+/** The only header words of this part, English and Ukrainian; the dictionary of FR 2 is another part's. */
+export const HEADER_WORDS = {
   /** A quantity, a number, a price or a securities position (ENG-06 FR 4). */
   contradicts: [
     ...["quantity", "qty", "number", "no", "№", "price", "position", "units", "shares"],
@@ -26,6 +27,28 @@ const HEADER_WORDS = {
   quantity: ["quantity", "qty", "number", "no", "№", "units", "shares", "кількість", "номер"],
   amount: ["amount", "sum", "total", "сума", "разом"],
   balance: ["balance", "saldo", "solde", "залишок"],
+  /** Columns only a statement of securities has (ENG-06 FR 10). */
+  securities: ["position", "units", "shares", "позиція", "акції", "паї"],
+  /** A count of what is held or bought: a row that fills one and no amount moves no money. */
+  holding: ["quantity", "qty", "units", "shares", "position", "кількість", "позиція", "акції", "паї"],
+  price: ["price", "ціна"],
+  counter: ["number", "no", "№", "номер"],
+  /** A header with one of these counts money, whatever else it says. */
+  money: [
+    "amount",
+    "sum",
+    "total",
+    "value",
+    "cost",
+    "paid",
+    "balance",
+    "сума",
+    "разом",
+    "вартість",
+    "залишок",
+  ],
+  principal: ["principal", "тіло"],
+  interest: ["interest", "відсотки", "проценти"],
 } as const;
 
 /** A constant whole number up to this is taken for a quantity. */
@@ -81,16 +104,23 @@ export interface Table {
   /** Text columns that may be money which is not read: they look like it, or their header names a balance. */
   readonly unreadColumns: readonly UnreadColumn[];
   readonly headers: readonly string[];
+  /** The person's decimal mark neither answers a question of the table nor equals what it proves. */
+  readonly numberRefused: boolean;
+}
+
+export function named(header: string, list: readonly string[]): boolean {
+  const words = header.toLowerCase().split(/[^\p{L}№]+/u);
+  return list.some((word) => words.includes(word));
+}
+
+/** A figure with a currency beside it is money. */
+export function currencyMarked(cell: string): boolean {
+  const parsed = parseNumber(cell, allows);
+  return [parsed?.before, parsed?.after].some((text) => !!text && CURRENCY_TEXT.test(text.trim()));
 }
 
 function hintOf(header: string): HeaderHint {
-  const words = new Set(
-    header
-      .toLowerCase()
-      .split(/[^\p{L}№]+/u)
-      .filter(Boolean),
-  );
-  const has = (list: readonly string[]) => list.some((word) => words.has(word));
+  const has = (list: readonly string[]) => named(header, list);
   return {
     contradicts: has(HEADER_WORDS.contradicts),
     quantity: has(HEADER_WORDS.quantity),
@@ -196,7 +226,15 @@ export function readTable(
       decideNumberColumn({ cells: own, allows, excel: excel.has(column) }),
     ]),
   );
-  if (number) numbers = answerNumberQuestion(numbers, number);
+  let numberRefused = false;
+  if (number) {
+    const marks = [...numbers.values()].map((column) => column.rule.value);
+    numberRefused =
+      !numberQuestion(numbers) &&
+      !marks.includes(number) &&
+      !(marks.length > 0 && marks.every((mark) => mark === "any"));
+    numbers = answerNumberQuestion(numbers, number);
+  }
   const figures = new Map<number, Figure>();
   const seen = new Map<string, number>();
   for (const [column, own] of figureCells) {
@@ -247,7 +285,7 @@ export function readTable(
     const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
     return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
   });
-  return { data, optional, dates, figures, marks, currencies, texts, unreadColumns, headers };
+  return { data, optional, dates, figures, marks, currencies, texts, unreadColumns, headers, numberRefused };
 }
 
 /** A cell as `decideDirection` takes it. */

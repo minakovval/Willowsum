@@ -1,0 +1,335 @@
+// What one card shows for the open fields of a table (ENG-06 FR 5, FR 11, IMP-06 FR 1). No reading logic of its own:
+// every variant is a set of answers run through the same search. Nothing is chosen or scored; the order and `because`
+// are all a variant says for itself. The rows and values returned are file content: never logged or put in an error.
+import { DomainError, type Decimal } from "@willowsum/domain-kernel";
+
+import type { Because } from "../facts/rule.ts";
+import { sideOfHeader } from "../direction/words.ts";
+import type { DecimalMark } from "../numbers/parse.ts";
+import { columnsOfAmount, type AmountColumns, type RoleSet } from "./enumerate.ts";
+import { refusalOf, type RefusalReason } from "./refusal.ts";
+import {
+  prepare,
+  searchPrepared,
+  type OpenField,
+  type Prepared,
+  type SearchInput,
+  type SearchOperation,
+  type SearchResult,
+  type TableAnswers,
+} from "./search.ts";
+
+/** More whole readings than this are not offered as rows: each field is asked on its own. */
+const MAX_ROW_VARIANTS = 4;
+/** Answers tried for whole readings, a count of searches. */
+export const MAX_TRIED_ANSWERS = 48;
+/** Variants of one field that are run. */
+export const MAX_FIELD_VARIANTS = 24;
+
+type FieldName = OpenField["field"];
+
+export interface VariantRead extends SearchOperation {
+  /** The amount without a sign: what is read of a row whose direction is still open. */
+  readonly magnitude: Decimal | null;
+}
+
+export interface Variant {
+  /** Given back, the search reads exactly this; the earlier answers are in it. */
+  readonly answers: TableAnswers;
+  readonly settles: readonly FieldName[];
+  /** Why it stands at this place in the order. */
+  readonly because: Because;
+  /** By `examples`; null: no operation there. */
+  readonly reads: readonly (VariantRead | null)[];
+  /** Fields in which answers that read the same operations differ. */
+  readonly doubts: readonly FieldName[];
+  /** What is still to type or ask under this variant. */
+  readonly left: readonly OpenField[];
+}
+
+export interface FieldShown {
+  readonly field: FieldName;
+  /** None for a field that has nothing to pick here. */
+  readonly variants: readonly Variant[];
+  /** Records. */
+  readonly examples: readonly number[];
+  /** Variants that were not run; all are in `result.open`. */
+  readonly unshown: number;
+}
+
+export type Shown =
+  | { readonly kind: "settled"; readonly result: SearchResult }
+  | { readonly kind: "refused"; readonly reason: RefusalReason }
+  | {
+      readonly kind: "rows";
+      readonly result: SearchResult;
+      readonly variants: readonly Variant[];
+      readonly examples: readonly number[];
+    }
+  | { readonly kind: "fields"; readonly result: SearchResult; readonly fields: readonly FieldShown[] };
+
+/** One set of answers with what the search reads for it. */
+interface Leaf {
+  readonly answers: TableAnswers;
+  readonly result: SearchResult;
+  readonly answered: readonly FieldName[];
+  /** By record. */
+  readonly rows: ReadonlyMap<number, VariantRead>;
+}
+
+const shownAs = (row: VariantRead | undefined): string =>
+  row ? `${row.date}|${row.amount?.toString() ?? `±${row.magnitude?.toString()}`}` : "";
+
+/** The operations read; while the amount is open only the dates of the data rows are known. */
+function rowsOf({ table }: Prepared, result: SearchResult): ReadonlyMap<number, VariantRead> {
+  const { direction, reading } = result;
+  const unknown = { amount: null, magnitude: null, balance: null };
+  const rows: VariantRead[] = direction
+    ? result.directionRecords.map((record, i) => ({
+        record,
+        date: reading?.operations[i]!.date ?? null,
+        amount: direction.rows[i]!.amount,
+        magnitude: direction.rows[i]!.magnitude,
+        balance: reading?.operations[i]!.balance ?? null,
+      }))
+    : table.data.flatMap((record, row) => {
+        const date = result.mainDates?.dates[row];
+        return date ? [{ ...unknown, record, date }] : [];
+      });
+  return new Map(rows.map((row) => [row.record, row]));
+}
+
+/** The answers that pick each variant of an open field; none where there is nothing to pick. */
+function picks(open: OpenField, result: SearchResult, answers: TableAnswers): TableAnswers[] {
+  switch (open.field) {
+    case "number":
+      return open.variants.map((number) => ({ ...answers, number }));
+    case "date-order":
+      return open.variants.map((dateOrder) => ({ ...answers, dateOrder }));
+    case "primary-date":
+      return open.variants.map((primaryDate) => ({ ...answers, primaryDate }));
+    case "amount":
+      return open.variants.flatMap((amount) => {
+        const key = JSON.stringify(amount);
+        const live = result.live.filter((set) => JSON.stringify(set.amount) === key);
+        // No live set names a balance: none is guessed.
+        const sets: readonly RoleSet[] = live.length > 0 ? live : [{ amount, balance: null }];
+        return sets.map((roles) => ({ ...answers, roles }));
+      });
+    case "direction":
+      return (open.variants ?? []).flatMap((value) =>
+        value === "as-marked" || value === "reversed"
+          ? [{ ...answers, direction: [...(answers.direction ?? []), { field: "table" as const, value }] }]
+          : [],
+      );
+    default:
+      return [];
+  }
+}
+
+/** The order the fields are taken in. */
+const PICKED: readonly FieldName[] = ["number", "date-order", "primary-date", "amount", "direction"];
+
+const pickable = (result: SearchResult, answered: readonly FieldName[]): OpenField | undefined =>
+  PICKED.filter((name) => !answered.includes(name))
+    .map((name) => result.open.find((open) => open.field === name))
+    .find((open) => open && (open.field !== "direction" || open.variants !== null));
+
+type Run = (answers: TableAnswers, field: FieldName, answered: readonly FieldName[]) => Leaf | null;
+
+function runner(input: SearchInput, first: Prepared): Run {
+  const prepared = new Map<DecimalMark | undefined, Prepared>([[input.answers?.number, first]]);
+  return (answers, field, answered) => {
+    const asked = { ...input, answers };
+    let own = prepared.get(answers.number);
+    if (!own) prepared.set(answers.number, (own = prepare(asked)));
+    let result: SearchResult;
+    try {
+      result = searchPrepared(asked, own);
+    } catch (error) {
+      // An earlier answer of the person rules this variant out.
+      if (error instanceof DomainError) return null;
+      throw error;
+    }
+    // Columns that read no operation are no reading.
+    if (field === "amount" && result.amount === null) return null;
+    return { answers, result, answered: [...answered, field], rows: rowsOf(own, result) };
+  };
+}
+
+/** Every whole reading; null when the bound of tried answers is spent or there are too many to tell apart. */
+function wholeReadings(run: Run, start: Leaf): Leaf[][] | null {
+  const groups = new Map<string, Leaf[]>();
+  let tried = 0;
+  const visit = (leaf: Leaf): boolean => {
+    const open = pickable(leaf.result, leaf.answered);
+    if (!open) {
+      const key = signature(leaf);
+      const group = groups.get(key);
+      if (group) group.push(leaf);
+      else groups.set(key, [leaf]);
+      return groups.size <= MAX_ROW_VARIANTS;
+    }
+    for (const answers of picks(open, leaf.result, leaf.answers)) {
+      if (tried++ >= MAX_TRIED_ANSWERS) return false;
+      const next = run(answers, open.field, leaf.answered);
+      if (next && !visit(next)) return false;
+    }
+    return true;
+  };
+  return visit(start) && groups.size > 0 ? [...groups.values()] : null;
+}
+
+/** Equal for equal operations. */
+function signature({ answers, result, rows }: Leaf): string {
+  const read = [...rows.values()].map((row) => `${row.record}|${shownAs(row)}`).join(";");
+  // While the year is open no date is read, yet another order or column is another date.
+  const yearless = result.open.some((open) => open.field === "year");
+  return yearless ? `${read}#${answers.dateOrder}#${answers.primaryDate}` : read;
+}
+
+/**
+ * The fewest records, taken greedily, on which the readings that differ anywhere differ. Among equals: an amount that is
+ * not zero, then an expense in the first reading, then the earliest record.
+ */
+function examplesOf(leaves: readonly Leaf[]): number[] {
+  const records = [...new Set(leaves.flatMap((leaf) => [...leaf.rows.keys()]))].sort((a, b) => a - b);
+  const worth = (record: number) => {
+    const moves = leaves.some((leaf) => {
+      const size = leaf.rows.get(record)?.magnitude;
+      return !!size && !size.isZero();
+    });
+    return (moves ? 2 : 0) + (leaves[0]!.rows.get(record)?.amount?.isNegative() ? 1 : 0);
+  };
+  let alike: [number, number][] = leaves.flatMap((_, a) =>
+    leaves.slice(a + 1).map((__, b): [number, number] => [a, a + 1 + b]),
+  );
+  const found: number[] = [];
+  do {
+    let best: { record: number; parted: number; worth: number; left: [number, number][] } | null = null;
+    for (const record of records) {
+      const keys = leaves.map((leaf) => shownAs(leaf.rows.get(record)));
+      const left = alike.filter(([a, b]) => keys[a] === keys[b]);
+      const parted = alike.length - left.length;
+      if (best && parted < best.parted) continue;
+      const own = worth(record);
+      if (!best || parted > best.parted || own > best.worth) best = { record, parted, worth: own, left };
+    }
+    if (!best || (found.length > 0 && best.parted === 0)) break;
+    found.push(best.record);
+    alike = best.left;
+  } while (alike.length > 0);
+  return found;
+}
+
+function becauseOf({ result, answers }: Leaf, prepared: Prepared): Because {
+  const { roles } = answers;
+  const amount: AmountColumns | null = roles?.amount ?? result.amount;
+  if (amount !== null && result.chain === "holds" && result.balance !== null) return "balance-chain";
+  const figures = amount === null ? [] : columnsOfAmount(amount).map((c) => prepared.table.figures.get(c));
+  if (figures.some((figure) => figure?.hint.contradicts)) return "header-contradicts";
+  const marked = answers.direction?.findLast((answer) => answer.field === "table")?.value;
+  const { direction } = result;
+  if (marked === "as-marked" && direction?.kind === "mark") return "direction-word";
+  if (marked === "as-marked" && direction?.kind === "sign" && direction.rows.some((row) => row.sign)) {
+    return "printed-sign";
+  }
+  if (marked === "as-marked" && direction?.kind === "columns" && typeof amount === "object") {
+    const named = columnsOfAmount(amount!).some((c) => sideOfHeader(prepared.table.headers[c]!) !== null);
+    if (named) return "header-word";
+  }
+  return !marked && figures.some((figure) => figure?.hint.amount) ? "header-word" : "several-readings";
+}
+
+/** The fields in which two answers differ. */
+function differing(a: TableAnswers, b: TableAnswers): FieldName[] {
+  const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  const fields: [FieldName, unknown, unknown][] = [
+    ["number", a.number, b.number],
+    ["date-order", a.dateOrder, b.dateOrder],
+    ["primary-date", a.primaryDate, b.primaryDate],
+    ["amount", a.roles?.amount, b.roles?.amount],
+    ["balance", a.roles?.balance, b.roles?.balance],
+    ["direction", a.direction, b.direction],
+  ];
+  return fields.flatMap(([field, x, y]) => (same(x, y) ? [] : [field]));
+}
+
+/** One variant of the answers that read the same: the first of them stands. */
+function variantOf(
+  group: readonly Leaf[],
+  asked: readonly FieldName[],
+  examples: readonly number[],
+  prepared: Prepared,
+): Variant {
+  const [first] = group as [Leaf];
+  const open = (leaf: Leaf) => leaf.result.open.map((field) => field.field);
+  const still = open(first);
+  const doubts = new Set(
+    group
+      .slice(1)
+      .flatMap((leaf) => [
+        ...differing(first.answers, leaf.answers),
+        ...open(leaf).filter((field) => !still.includes(field)),
+      ]),
+  );
+  // A balance alone is no question.
+  if (still.includes("balance")) doubts.add("balance");
+  return {
+    answers: first.answers,
+    settles: [...new Set([...first.answered, ...asked.filter((field) => !still.includes(field))])],
+    because: becauseOf(first, prepared),
+    reads: examples.map((record) => first.rows.get(record) ?? null),
+    doubts: [...doubts],
+    left: first.result.open.filter((field) => field.field !== "balance"),
+  };
+}
+
+/** One field on its own, the other fields left as they are. */
+function fieldShown(run: Run, start: Leaf, open: OpenField, prepared: Prepared): FieldShown {
+  const all = picks(open, start.result, start.answers);
+  const groups = new Map<string, Leaf[]>();
+  all.slice(0, MAX_FIELD_VARIANTS).forEach((answers, i) => {
+    const leaf = run(answers, open.field, []);
+    if (!leaf) return;
+    // Readings that show no money cannot be told to be the same.
+    const money = [...leaf.rows.values()].some((row) => row.magnitude);
+    const key = money ? signature(leaf) : `#${i}`;
+    const group = groups.get(key);
+    if (group) group.push(leaf);
+    else groups.set(key, [leaf]);
+  });
+  const found = [...groups.values()];
+  const examples = found.length > 0 ? examplesOf(found.map((group) => group[0]!)) : [];
+  const asked = start.result.open.map((field) => field.field);
+  return {
+    field: open.field,
+    variants: found.map((group) => variantOf(group, asked, examples, prepared)),
+    examples,
+    unshown: Math.max(0, all.length - MAX_FIELD_VARIANTS),
+  };
+}
+
+export function readingsToShow(input: SearchInput): Shown {
+  const prepared = prepare(input);
+  // A person who names the columns knows there is money.
+  if (!input.answers?.roles) {
+    const reason = refusalOf(input, prepared.table);
+    if (reason) return { kind: "refused", reason };
+  }
+  const result = searchPrepared(input, prepared);
+  const answers = input.answers ?? { table: input.table.firstRecord };
+  const start: Leaf = { answers, result, answered: [], rows: rowsOf(prepared, result) };
+  // Nothing to choose between: what is open is typed or asked row by row.
+  if (!pickable(result, [])) return { kind: "settled", result };
+  const run = runner(input, prepared);
+  const groups = wholeReadings(run, start);
+  if (!groups) {
+    const fields = result.open.map((open) => fieldShown(run, start, open, prepared));
+    return { kind: "fields", result, fields };
+  }
+  const examples = examplesOf(groups.map((group) => group[0]!));
+  const asked = result.open.map((field) => field.field);
+  const variants = groups.map((group) => variantOf(group, asked, examples, prepared));
+  return { kind: "rows", result, variants, examples };
+}

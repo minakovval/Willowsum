@@ -12,6 +12,7 @@ import {
   dateReadings,
   decideDates,
   mainDates,
+  readDateCell,
   yearQuestion,
   type DateDecision,
   type MainDates,
@@ -33,7 +34,7 @@ import {
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
 import { buildLedger, NothingToImportError, type RecordLedger } from "../ledger.ts";
-import { numberQuestion, numberReader } from "../numbers/column.ts";
+import { numberQuestion, numberReader, readNumberCell } from "../numbers/column.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import { layoutOf, type FoundTable } from "../table/find.ts";
 import { columnRules } from "./column-rules.ts";
@@ -50,6 +51,7 @@ import {
   type Enumeration,
   type RoleSet,
 } from "./enumerate.ts";
+import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, readTable, type Table } from "./roles.ts";
 
 /** What a person answered about one table. Columns are the table's. */
@@ -133,6 +135,12 @@ export interface SearchResult {
   readonly reading: SearchReading | null;
   /** «Не сходиться»: where the balance chain breaks. */
   readonly breaks: Broken | null;
+  /** The role sets the chain does not rule out; none under a person's roles that read operations. */
+  readonly live: readonly RoleSet[];
+  /** What the chain of the shown set does; null while the amount is open. */
+  readonly chain: ChainState["state"] | null;
+  /** Every record of the table that is no operation of `reading`, with its reason: nothing vanishes. */
+  readonly report: readonly ReportRow[];
   /** The bound of checked sets was spent: what is open stays open. */
   readonly exhausted: boolean;
   readonly checkedSets: number;
@@ -143,6 +151,8 @@ export class SearchError extends DomainError {
     super(code, "The answer does not belong to this table");
   }
 }
+
+const invalid = () => new SearchError("ANSWER_INVALID");
 
 /** Stands for a date the search does not know yet: the ledger then takes the row as dated. */
 const SOME_DATE = "2000-01-01";
@@ -274,6 +284,8 @@ interface Chosen {
   /** Every set the answer must hold for: the direction is proven only when all give one. */
   readonly rivals: readonly Read[];
   readonly live: readonly RoleSet[];
+  /** The ledger of a person's columns that read no operation, for the report. */
+  readonly unused?: Read | null;
 }
 
 function answeredRoles(table: Table, roles: RoleSet): RoleSet {
@@ -287,7 +299,12 @@ function choose(context: Context, found: Enumeration): Chosen {
   const roles = context.input.answers?.roles;
   if (roles) {
     const read = readSet(context, answeredRoles(context.table, roles));
-    return { read, amount: roles.amount, balance: roles.balance, rivals: read ? [read] : [], live: [] };
+    if (read && read.operations.length > 0) {
+      return { read, amount: roles.amount, balance: roles.balance, rivals: [read], live: [] };
+    }
+    // Columns that read no operation answer nothing: the amount is asked again.
+    const balance = found.balances.length > 1 ? undefined : null;
+    return { read: null, amount: null, balance, rivals: [], live: found.survivors, unused: read };
   }
   const nothing = {
     read: null,
@@ -383,9 +400,40 @@ function addsUp({ direction: input }: Read, direction: Direction, order: readonl
   );
 }
 
+/** The break is told from the rows read: a line taken for a header may be one of them. */
+function breakOfRead({ input, table }: Context, read: Read): Broken | null {
+  const data = [...new Set([...table.data, ...read.operations.map((record) => record.index)])].sort(
+    (a, b) => a - b,
+  );
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const figures = new Map(
+    [...table.figures].map(([column, figure]) => {
+      const rows = data.map((record) => {
+        const row = rowOf.get(record);
+        if (row !== undefined) return { value: figure.values[row]!, unread: figure.unread[row]! };
+        const cell = input.cells[record]![column] ?? "";
+        const { reading } = readNumberCell(figure.number, cell);
+        const value = reading.kind === "value" ? reading.value : null;
+        return { value, unread: reading.kind === "unreadable" };
+      });
+      return [
+        column,
+        { ...figure, values: rows.map((r) => r.value), unread: rows.map((r) => r.unread) },
+      ] as const;
+    }),
+  );
+  const optional = data.map((record) => table.optional[rowOf.get(record) ?? -1] ?? false);
+  const rows: Table = { ...table, data, optional, figures };
+  return breakOf(rows, scaledColumns(rows), [read.set]);
+}
+
 function datesOf(input: SearchInput, table: Table): DateDecision | null {
-  if (table.dates.length === 0) return null;
   const { answers, period } = input;
+  if (table.dates.length === 0) {
+    const told = [answers?.dateOrder, answers?.year, answers?.primaryDate];
+    if (told.some((answer) => answer !== undefined)) throw invalid();
+    return null;
+  }
   let decision = decideDates({
     columns: table.dates.map((column) => ({
       cells: table.data.map((record) => input.cells[record]![column] ?? ""),
@@ -393,13 +441,55 @@ function datesOf(input: SearchInput, table: Table): DateDecision | null {
     uploadedOn: input.uploadedOn,
     ...(period ? { period } : {}),
   });
-  if (answers?.dateOrder) decision = answerDateOrder(decision, answers.dateOrder);
-  if (answers?.year !== undefined) decision = answerYear(decision, answers.year);
+  if (answers?.dateOrder) decision = orderAnswered(decision, answers.dateOrder);
+  if (answers?.year !== undefined) decision = yearAnswered(decision, answers.year);
   if (answers?.primaryDate !== undefined) {
-    const position = table.dates.indexOf(answers.primaryDate);
-    if (position < 0) throw new SearchError("ANSWER_INVALID");
-    decision = answerPrimaryDate(decision, position);
+    decision = primaryAnswered(decision, table.dates.indexOf(answers.primaryDate));
   }
+  return decision;
+}
+
+// An answer that cannot apply is refused; one equal to what is proven is taken.
+
+/** With several date columns the order may apply to one of them only. */
+function orderAnswered(decision: DateDecision, order: DateOrder): DateDecision {
+  const next = answerDateOrder(decision, order);
+  const applied = next.columns.some((column, i) => column !== decision.columns[i]);
+  const proven = decision.columns.some(
+    ({ rule }) => rule.value === order || rule.because === "same-both-ways",
+  );
+  if (!applied && !proven) throw invalid();
+  return next;
+}
+
+function yearAnswered(decision: DateDecision, year: number): DateDecision {
+  if (!Number.isInteger(year) || year < 1970 || year > 9999) throw invalid();
+  // The year may be asked only once an open order is answered.
+  const orders = decision.columns.flatMap(({ rule }) =>
+    rule.basis === "open" ? (rule.alive as readonly DateOrder[]) : [],
+  );
+  const asked =
+    yearQuestion(decision) || orders.some((order) => yearQuestion(answerDateOrder(decision, order)));
+  if (!asked) {
+    const read = decision.columns.flatMap((column) =>
+      column.cells.flatMap((cell) => {
+        const { reading } = readDateCell(column, cell);
+        return reading.kind === "value" ? [reading.value] : [];
+      }),
+    );
+    if (read.length === 0 || read.some((date) => Number(date.slice(0, 4)) !== year)) throw invalid();
+  }
+  return answerYear(decision, year);
+}
+
+function primaryAnswered(decision: DateDecision, position: number): DateDecision {
+  const { primary } = decision;
+  if (position < 0) throw invalid();
+  if (primary?.basis === "open" && primary.alive.includes(String(position))) {
+    return answerPrimaryDate(decision, position);
+  }
+  if (primary && primary.value !== String(position) && primary.because !== "same-in-all-rows")
+    throw invalid();
   return decision;
 }
 
@@ -453,14 +543,27 @@ function variantsOf<T extends AmountColumns | number | null>(all: readonly T[], 
   return [...first.values(), ...all.filter((value) => !first.has(key(value)))];
 }
 
-export function searchTable(input: SearchInput): SearchResult {
+/** The part of a search that only the decimal mark of the answers changes: reused between answers. */
+export interface Prepared {
+  readonly table: Table;
+  readonly seen: Enumeration;
+}
+
+export function prepare(input: SearchInput): Prepared {
   const { table: found, answers } = input;
   if (answers && answers.table !== found.firstRecord) throw new SearchError("ANSWERS_OF_ANOTHER_TABLE");
   const table = readTable(input.cells, found, input.excel ?? new Set(), answers?.number);
+  if (table.numberRefused) throw invalid();
+  // Also with a person's roles: the column rules name what the search has seen.
+  return { table, seen: enumerate(table) };
+}
+
+export const searchTable = (input: SearchInput): SearchResult => searchPrepared(input, prepare(input));
+
+export function searchPrepared(input: SearchInput, { table, seen }: Prepared): SearchResult {
+  const { table: found, answers } = input;
   const context = contextOf(input, table);
   const { dates, main } = context;
-  // Also with a person's roles: the column rules name what the search has seen.
-  const seen = enumerate(table);
   const chosen = choose(context, seen);
   const { read, balance } = chosen;
   const direction = directionOf(context, chosen);
@@ -509,14 +612,21 @@ export function searchTable(input: SearchInput): SearchResult {
         };
   const columns = columnRules(
     table,
-    { amount: chosen.amount, balance, basis: person ? "person" : "proof", sides, date },
+    {
+      amount: chosen.amount,
+      balance,
+      basis: person ? "person" : "proof",
+      sides,
+      sidesBy: direction?.rows.some((row) => row.amount && row.rule.basis === "person") ? "person" : "proof",
+      date,
+    },
     seen,
     found.columns,
   );
   // A set that a person chose may not hold: its break is told too.
   const broken =
     person && read && read.set.balance !== null && read.chain.state === "broken"
-      ? breakOf(table, scaledColumns(table), [read.set])
+      ? breakOfRead(context, read)
       : null;
   const reading: SearchReading | null =
     read && direction && main
@@ -543,6 +653,16 @@ export function searchTable(input: SearchInput): SearchResult {
     mainDates: main,
     reading,
     breaks: broken ?? (person ? null : seen.broken),
+    live: chosen.live,
+    chain: read?.chain.state ?? null,
+    report: reportOf({
+      cells: input.cells,
+      found,
+      table,
+      ledger: (read ?? chosen.unused)?.ledger ?? null,
+      amountColumns: read ? columnsOfAmount(read.set.amount) : [],
+      operations: new Set(reading?.operations.map((operation) => operation.record)),
+    }),
     exhausted: seen.exhausted,
     checkedSets: seen.checked,
   });
