@@ -35,7 +35,7 @@ import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex } from "./enumerate.ts";
-import { besideOf, type Figure, type Table } from "./roles.ts";
+import { besideOf, directionCell, type Figure, type Table } from "./roles.ts";
 
 /** `one`: the account holds one currency. `by-row`: several, each operation in its row's code, `rest` without one. */
 export type CurrencyChoice =
@@ -103,6 +103,8 @@ export interface MoneyInput {
   readonly operations: readonly number[];
   /** The signed amount of each operation as the direction reads it, null while it is open. */
   readonly signed: ReadonlyMap<number, Decimal | null>;
+  /** The direction is read from the printed signs alone: no words, no pair of columns. */
+  readonly bySign: boolean;
   readonly lines: readonly string[];
   readonly chosenCurrency: string | null;
   readonly country: string | null;
@@ -583,6 +585,21 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   // ENG-06 FR 9: under «the account holds C only», a row that prints no sum of the account and one purchase in one
   // other currency needs no person: the caller converts it. Anything else printed on the row leaves it to a person.
   const ownColumns = new Set(own.map((c) => c.column));
+  // The columns whose figure may be a sum of the account. The headers are read once: a file may have long ones.
+  let tellingColumns: readonly number[] | null = null;
+  const telling = (C: string): readonly number[] =>
+    (tellingColumns ??= [...table.figures.values()]
+      .filter(({ column, excluded, hint }) => {
+        if (excluded || column === input.balance || ownColumns.has(column)) return false;
+        const name = table.headers[column]!;
+        const kind = headerKind(name);
+        // «Amount incl. fee» is a sum that has the word of a fee in its name: it may be the debit itself.
+        if (isFeeOrRate(name) && !hint.amount && !kind) return false;
+        // A figure the bank converted into a third currency is no sum of the account.
+        const third = sole(mentionOf(name, "header").codes);
+        return kind !== "converted" || third === null || third === C;
+      })
+      .map(({ column }) => column));
   const calculableAt = (record: number, C: string): Purchase | null => {
     const inColumn = aside.get(record);
     if (inColumn && (amountOf(record)?.isZero() ?? true)) return null;
@@ -591,13 +608,9 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     const row = rowOf.get(record);
     if (!bought?.currency || bought.currency === C || row === undefined) return null;
     const filled = (column: number) => !isNoValue(cells[record]![column] ?? "");
-    const printsMore = [...table.figures.values()].some(({ column, excluded }) => {
-      if (excluded || column === input.balance || ownColumns.has(column) || !filled(column)) return false;
-      if (isFeeOrRate(table.headers[column]!) || (!inColumn && column === candidate!.column)) return false;
-      // A figure the bank converted into a third currency is no sum of the account.
-      const third = sole(mentionOf(table.headers[column]!, "header").codes);
-      return headerKind(table.headers[column]!) !== "converted" || third === null || third === C;
-    });
+    const printsMore = telling(C).some(
+      (column) => filled(column) && (inColumn || column !== candidate!.column),
+    );
     if (printsMore || table.unreadColumns.some((u) => !u.balance && u.filled[row])) return null;
     const codes = new Set([C, bought.currency]);
     const beside = inColumn ? null : said(candidate!.beside(record));
@@ -618,8 +631,10 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   }
 
   // A row with no figure of the account has no direction of its own: the purchase column lends its sign only where
-  // every operation that prints both has them alike, and the direction reads all of those one way.
+  // every operation that prints both has them alike, and the direction reads all of those one way. Where words or the
+  // side of a pair say the direction, the sign of a purchase says nothing: a refund may be printed without a minus.
   const signOfPurchases = (): boolean | null => {
+    if (!input.bySign || table.marks !== null) return null;
     const ways = new Set<boolean | null>();
     for (const record of input.operations) {
       const [signed, value, bought] = [
@@ -635,13 +650,17 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     const [way] = ways;
     return ways.size === 1 ? way! : null;
   };
+  const purchaseWord = (record: number) =>
+    directionCell(table.figures.get(candidate!.column)!, cells[record]![candidate!.column] ?? "")?.word ??
+    null;
   const way = signOfPurchases();
   const byRate: RateRow[] = [];
   const signs = new Map<number, boolean>();
   for (const [record, bought] of calculable) {
     let negative: boolean | null = null;
     if (aside.has(record)) negative = input.signed.get(record)?.isNegative() ?? null;
-    else if (way !== null) negative = candidate!.values(record)!.isNegative() === way;
+    else if (way !== null && !purchaseWord(record))
+      negative = candidate!.values(record)!.isNegative() === way;
     if (negative === null) continue;
     signs.set(record, negative);
     const amount = negative ? bought.amount.negated() : bought.amount;
@@ -657,8 +676,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     typed.set(record, value);
     if (rateDate === undefined) continue;
     // A calculated sum goes the way of its purchase.
-    const opposite = signs.has(record) && signs.get(record) !== value.isNegative();
-    if (!calculable.has(record) || !isIsoDate(rateDate) || opposite) throw refuse();
+    if (!isIsoDate(rateDate) || signs.get(record) !== value.isNegative()) throw refuse();
     rateDates.set(record, rateDate);
   }
   const excluded = new Set(typable.filter((record) => !typed.has(record)));

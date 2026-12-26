@@ -673,6 +673,7 @@ function currencyOf({ input, table }: Context, read: Read, direction: Direction)
       unverified: direction.unlinked.map((row) => read.operations[row]!.index),
       operations: read.operations.map((record) => record.index),
       signed: new Map(read.operations.map((record, i) => [record.index, direction.rows[i]!.amount])),
+      bySign: direction.kind === "sign",
       lines: input.lines ?? [],
       chosenCurrency: input.chosenCurrency ?? null,
       country: input.country ?? null,
