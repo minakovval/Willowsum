@@ -27,11 +27,12 @@ import {
   type HeaderKind,
   type Mention,
 } from "../currency/mention.ts";
-import { COMMON_CODES, CURRENCY_WORDS } from "../currency/words.ts";
+import { COMMON_CODES } from "../currency/words.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
 import { readNumberCell } from "../numbers/column.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
+import { namesCurrency } from "../words/currency.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex } from "./enumerate.ts";
 import { besideOf, type Figure, type Table } from "./roles.ts";
 
@@ -132,12 +133,6 @@ interface Column {
   readonly unread: (record: number) => boolean;
   readonly beside: (record: number) => string | null;
 }
-
-/** A column name with a word for a currency: whatever its cells hold is about one. */
-const namesCurrency = (header: string): boolean =>
-  (header.toLowerCase().match(/\p{L}+/gu) ?? []).some(
-    (word) => CURRENCY_WORDS.has(word) || word.endsWith("währung"),
-  );
 
 const isFeeOrRate = (header: string): boolean => {
   const words = header.toLowerCase().split(/[^\p{L}]+/u);
@@ -255,7 +250,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
 
   // A column of three letters that are mostly no currency (kinds of operation) is not read as one. One named a currency
   // is, also where its cells are names, small letters or unknown: such a cell must never be silently the account's.
-  // The words for «currency» are a short list, so a column of whole currency names is one under any header.
+  // No list of words for «currency» is complete, so a column of whole currency names is one under any header.
   const whole = new Map<string, boolean>();
   const isWhole = (text: string): boolean => {
     let found = whole.get(text);
