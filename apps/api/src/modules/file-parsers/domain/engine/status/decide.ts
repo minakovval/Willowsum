@@ -89,6 +89,8 @@ export type StatusReason =
   | "no-operations"
   /** A state of rows is an open field (FR 10). */
   | "state-open"
+  /** A printed count or turnover agrees only if rows set aside by their state are counted in an unknown way. */
+  | "state-figure"
   | "amount-unknown"
   | "meaning-unknown"
   | "periods-overlap"

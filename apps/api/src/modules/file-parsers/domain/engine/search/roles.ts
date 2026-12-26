@@ -261,14 +261,13 @@ export function readTable(
   const marks = marksColumn(words);
   // A column of words that is not taken is read like any other: the operation keeps what it says.
   others.push(...words.map(({ column }) => column).filter((column) => column !== marks));
-  const named = stateColumns.length > 0;
   for (const column of others.sort((a, b) => a - b)) {
     const own = data.map((record) => cells[record]![column] ?? "");
     const filled = own.filter((cell) => !isNoValue(cell));
-    // Without a column named so: one that holds state words alone under no header of another meaning.
+    // Beside the columns named so: one that mostly holds state words under no header of another meaning.
     const hint = wordsOf(column);
     const known = hint.other || hint.amount || hint.balance || hint.credit || hint.debit || hint.fee;
-    if (!named && !known && filled.every(isStateWord)) stateColumns.push(column);
+    if (!known && mostly(own, isStateWord)) stateColumns.push(column);
     if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) {
       currencies.push(column);
       continue;
@@ -349,10 +348,19 @@ export function readTable(
     const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
     return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
   });
-  const states = data.map((record) => {
-    const parts = stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []);
-    return parts.join(STATE_JOINT) || null;
+  const stateParts = data.map((record) =>
+    stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []),
+  );
+  // A row with no date and no figure goes on with the operation above, and so does the state it prints.
+  let above: string[] | null = null;
+  data.forEach((record, row) => {
+    const blank = [...dates, ...figureCells.keys()].every((column) =>
+      isNoValue(cells[record]![column] ?? ""),
+    );
+    if (!blank) above = stateParts[row]!;
+    else if (above) above.push(...stateParts[row]!.splice(0));
   });
+  const states = stateParts.map((parts) => parts.join(STATE_JOINT) || null);
   const unsettled = states.map(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );

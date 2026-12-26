@@ -155,8 +155,15 @@ describe("states", () => {
   it("ENG-07@engine, edge case 10: a file of pending rows only is not recorded as booked", () => {
     const result = run(file(booked(20, "Pending"), [], "Status"));
     expect(stateFields(result)).toMatchObject([{ value: "Pending", count: 20 }]);
-    expect(result.reading?.operations.every((operation) => operation.pending) ?? true).toBe(true);
-    expect(result.status?.groups.some((group) => group.status === "verified") ?? false).toBe(false);
+    // No balance beside a settled row: nothing is read by itself.
+    expect(result.reading).toBeNull();
+    const told = run(file(booked(20, "Pending"), [], "Status"), [{ value: "Pending", meaning: "pending" }], {
+      ...NO_BALANCE,
+      direction: [{ field: "table", value: "as-marked" }],
+    });
+    expect(pending(told)).toHaveLength(20);
+    expect(moved(told)).toEqual([]);
+    expect(told.status!.status).toBe("unverified");
   });
 
   it("ENG-07@engine, edge case 11: «Hold» outside the chain is asked about as pending or not passing", () => {
@@ -184,11 +191,28 @@ describe("states", () => {
     expect(stateFields(result)).toHaveLength(1);
   });
 
-  it("ENG-07@engine, FR 10: a printed count of all rows is not failed by the rows set aside", () => {
-    const cells = file([...booked(20), [-1500, "Declined"]]);
-    const withCount = [["Number of transactions", "21"], ...cells];
-    const answered = run(withCount, [{ value: "Declined", meaning: "void" }]);
-    expect(answered.status!.groups[0]!.status).not.toBe("mismatch");
+  it("ENG-07@engine, FR 4: a printed figure that only rows set aside could explain never leaves «verified»", () => {
+    const rows: Row[] = [...booked(20), [-30000, "Declined"]];
+    const out = booked(20).filter(([cents]) => cents < 0).length;
+    const read = (debits: number) => {
+      const cells = [["Number of debits", String(debits)], ...file(rows)];
+      return search(cells, {
+        around: [0],
+        answers: { table: input(cells).table.firstRecord, states: [{ value: "Declined", meaning: "void" }] },
+      }).status!.groups[0]!;
+    };
+    expect(read(out)).toMatchObject({ status: "verified" });
+    expect(read(out + 1)).toMatchObject({ status: "unverified", reason: "state-figure" });
+    expect(read(out + 2)).toMatchObject({ status: "mismatch" });
+  });
+
+  it("ENG-07@engine, FR 10: the chain does not book a row without a date", () => {
+    const cells = file([...booked(20), [-3000, "Zorg"], ...booked(2)], ["Booked", "Zorg"]);
+    cells[22]![0] = "";
+    const result = run(cells);
+    expect(stateFields(result)).toMatchObject([{ value: "Zorg" }]);
+    expect(pending(result)).toMatchObject([{ record: 22, date: null }]);
+    expect(result.status!.groups[0]!.status).not.toBe("verified");
   });
 
   it("ENG-07@engine, FR 10: an answer that names no value, repeats one or is ruled out is refused", () => {

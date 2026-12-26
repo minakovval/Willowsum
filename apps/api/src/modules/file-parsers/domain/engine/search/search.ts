@@ -440,11 +440,15 @@ function judge(context: Context, set: RoleSet): Read | null {
   }
   const base = (ways.find(({ read }) => holds(read)) ?? left[0]!).read;
   if (!complete || !left.some(({ read }) => holds(read))) return base;
-  const printed = new Map(inside.ledger.records.map((record) => [record.index, record.balance !== null]));
+  const records = new Map(inside.ledger.records.map((record) => [record.index, record]));
   const proven = new Map<string, boolean>();
-  values.forEach(([value, records], i) => {
+  values.forEach(([value, own], i) => {
     const sides = new Set(left.map(({ way }) => (way & (1 << i)) === 0));
-    if (sides.size === 1 && records.every((record) => printed.get(record))) proven.set(value, [...sides][0]!);
+    const [moved] = sides;
+    if (sides.size !== 1 || own.some((record) => records.get(record)!.balance === null)) return;
+    // A row without a date is an operation only while it is pending: the chain does not book it.
+    if (moved && own.some((record) => records.get(record)!.date === null)) return;
+    proven.set(value, moved!);
   });
   return { ...base, proven };
 }
@@ -886,7 +890,7 @@ function stateFields({ table, meanings }: Context, read: Read | null) {
 
 /**
  * A printed count or turnover may count the rows set aside too: a difference no bigger than they are makes the check
- * impossible, not failed.
+ * impossible, not failed. Such a figure agrees with nothing, so the file is not «verified» beside it.
  */
 function statusBeside(status: FileStatus, input: ReadingStatusInput, aside: readonly Decimal[]): FileStatus {
   if (aside.length === 0) return status;
@@ -902,9 +906,13 @@ function statusBeside(status: FileStatus, input: ReadingStatusInput, aside: read
         return kind.replace(/-(.)/, (_, letter: string) => letter.toUpperCase());
       }),
   );
-  return explained.size === 0
-    ? status
-    : statusOf({ ...input, lines: input.lines.filter((line) => !explained.has(line.kind)) });
+  if (explained.size === 0) return status;
+  const left = statusOf({ ...input, lines: input.lines.filter((line) => !explained.has(line.kind)) });
+  return fileStatusOf(
+    left.groups.map((group) =>
+      group.status === "verified" ? { ...group, status: "unverified", reason: "state-figure" } : group,
+    ),
+  );
 }
 
 /** A state still open never leaves «verified»; one not proven either way leaves no difference to name too. */
