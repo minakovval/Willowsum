@@ -88,6 +88,8 @@ import {
   type DuplicateSide,
   type ImportCandidate,
   type ImportCandidatesQuery,
+  importOrigin,
+  type ImportOrigin,
   type ImportBatchTransaction,
   type ImportBatchTransactionsQuery,
   type RuleInput,
@@ -831,7 +833,20 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
       db.inHousehold(householdId, (q) => importWritten(q, householdId, batchId)),
   };
 }
-export type { ImportBatchTransaction, ImportBatchTransactionsQuery };
+export type { ImportBatchTransaction, ImportBatchTransactionsQuery, ImportOrigin };
+
+/** ENG-07@engine FR 6: the source, batch, file and row of an operation of the space; null — no such operation. */
+export interface ImportOrigins {
+  originOf(householdId: string, transactionId: string): Promise<ImportOrigin | null>;
+}
+
+/** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
+export function createImportOrigins(db: ModuleDatabase): ImportOrigins {
+  return {
+    originOf: (householdId, transactionId) =>
+      db.inHousehold(householdId, (q) => importOrigin(q, householdId, transactionId)),
+  };
+}
 export type { ImportedListed, ImportedNewestQuery, ImportedWritten };
 
 export {

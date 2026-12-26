@@ -26,6 +26,8 @@ export {
   reversalsPending,
   importNewest,
   importWritten,
+  importOrigin,
+  type ImportOrigin,
   type ImportedListed,
   type ImportedNewestQuery,
   type ImportedWritten,
