@@ -3,10 +3,12 @@
 // checkout, so connecting a file brings the full run back by itself. The daily full runs on main are the backstop
 // (e2e-main.yml, integration-main.yml). Fail closed: anything unclear is «used» and every heavy test runs.
 //
-// Live files: every engine file that a quoted relative path in code outside the engine folder points to (import, import
-// type, export from, import(), new URL, new Worker, a read path), and everything those reach the same way, test helpers
-// included. Code outside is apps/, packages/ and tools/, and the engine's own `.it.test.ts` files (the shards run
-// them); evaluator/ is never read.
+// Live files: every engine file that a quoted relative path in code outside the engine folder points to (import, export
+// from, import(), new URL, new Worker, a read path), and everything those reach the same way, test helpers included.
+// Code outside is apps/, packages/ and tools/, and the engine's own `.it.test.ts` files (the shards run them);
+// evaluator/ is never read. A whole `import type … from` or `export type … from` statement is not a use: it is erased
+// before code runs, so no skipped test can depend on it, and `api checks` and `web` still check the types. An inline
+// `{ type X }` keeps the module load, so it counts.
 //
 // Known limits (no such code today; the nightly run on main is the backstop): a listing of the file's own folder
 // (`new URL(".", import.meta.url)`, `import.meta.dirname`) or of a parent of the engine; a path assembled from parts; a
@@ -30,6 +32,8 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', 'playwri
 const CODE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
 const EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json'];
 const RELATIVE = /["'`](\.{1,2}\/[^"'`\s]*)["'`]/g;
+// No braces or quotes inside `{…}`, so a match cannot run over a neighbouring statement.
+const TYPE_ONLY = /^[ \t]*(?:import|export)\s+type\s+(?:\{[^{}"']*\}|\*(?:\s+as\s+\w+)?|\w+)\s+from\s+(["'])[^"'\n]*\1/gm;
 const TEMPLATE = /`(\.{1,2}\/[^`\n]*?)\$\{/g;
 const STRING = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
 
@@ -78,7 +82,7 @@ function liveFiles(root) {
       // Inside the engine, or a start of its path inside the module: the computed part may name any engine file.
       if (prefix.startsWith(`${ENGINE_DIR}/`) || (prefix.startsWith(MODULE) && `${ENGINE_DIR}/`.startsWith(prefix))) return null;
     }
-    for (const m of text.matchAll(RELATIVE)) {
+    for (const m of text.replace(TYPE_ONLY, '').matchAll(RELATIVE)) {
       const target = path.posix.join(from, m[1].split(/[?#]/)[0]).replace(/\/$/, '');
       if (target !== ENGINE_DIR && !target.startsWith(`${ENGINE_DIR}/`)) continue;
       const found = statOf(path.join(root, target));
