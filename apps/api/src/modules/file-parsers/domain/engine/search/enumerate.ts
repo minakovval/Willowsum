@@ -1,6 +1,8 @@
 // The sets of roles to try and the cheap test of their balance chain (ENG-06 FR 3). The test only drops a set that
 // surely breaks: it takes any sign for an amount and leaves the verdict to the ledger and `decideDirection`. The search
 // is bounded by the number of checked sets, never by time, so one file always gives one result.
+import { Decimal } from "@willowsum/domain-kernel";
+
 import type { Figure, Table } from "./roles.ts";
 
 /** A walk of one set in one order of the rows, or the look at one pair of columns, is one checked set. */
@@ -56,6 +58,8 @@ interface Walk {
   /** An amount or a balance is not read: a chain without a break may still be the true one. */
   readonly untold: boolean;
   readonly broken: Broken | null;
+  /** The balance at the break minus what the amounts give, in the scaled units. */
+  readonly off: bigint;
 }
 
 /** Figures of a column as integers of one scale; `undefined` for a cell that is not read. */
@@ -129,6 +133,10 @@ function walk(
   let exact = true;
   let untold = false;
   let broken: Broken | null = null;
+  // Whether the holding links add the amounts as printed (+1) or turned round (-1), and the sums at the break.
+  let turn = 0;
+  let atBreak: { change: bigint; sum: bigint } | null = null;
+  let sum = 0n;
   for (let n = 0; n < rows; n++) {
     const row = reverse ? rows - 1 - n : n;
     budget.rows--;
@@ -138,6 +146,7 @@ function walk(
     for (const column of amounts) {
       const amount = size(column[row] ?? 0n);
       if (amount !== 0n) pending.push({ amount, optional: table.optional[row]! });
+      sum += column[row] ?? 0n;
     }
     const printed = balance[row];
     if (printed === null || printed === undefined) continue;
@@ -147,19 +156,28 @@ function walk(
       links++;
       if (pending.length > 1 || Math.abs(row - at) > 1) exact = false;
       if (holds && pending.length > 0) held++;
+      if (holds && sum !== 0n) turn += change === sum ? 1 : change === -sum ? -1 : 0;
       if (holds && pending.length === 1 && change !== 0n) tight++;
       if (!holds) {
         const [from, to] = [table.data[at]!, table.data[row]!].sort((a, b) => a - b);
         broken ??= { from: from!, to: to! };
+        atBreak ??= { change, sum };
         if (!toEnd) break;
       }
     }
     previous = printed;
     at = row;
     pending = [];
+    sum = 0n;
     unknown = false;
   }
-  return { holds: !broken && held > 0, held, links, tight, exact: exact && !untold, untold, broken };
+  let off = 0n;
+  if (atBreak) {
+    const [plain, turned] = [atBreak.change - atBreak.sum, atBreak.change + atBreak.sum];
+    const nearer = (plain < 0n ? -plain : plain) <= (turned < 0n ? -turned : turned) ? plain : turned;
+    off = turn > 0 ? plain : turn < 0 ? turned : nearer;
+  }
+  return { holds: !broken && held > 0, held, links, tight, exact: exact && !untold, untold, broken, off };
 }
 
 /** Header words only order: a named column first, a contradicting one last, then the place in the file. */
@@ -174,6 +192,8 @@ export interface Enumeration {
   readonly survivors: readonly RoleSet[];
   /** Where the longest holding or header-backed chain breaks; only without any survivor. */
   readonly broken: Broken | null;
+  /** Of `broken`: the balance there minus what the rows give. */
+  readonly difference: string | null;
   readonly checked: number;
   readonly exhausted: boolean;
 }
@@ -309,7 +329,10 @@ export function enumerate(table: Table): Enumeration {
     balances: balances.map((figure) => figure.column),
     survivors: found.map(({ set }) => set),
     // With sets left unseen nothing says that the file does not add up.
-    broken: found.length === 0 && !exhausted ? breakOf(table, scaled, tried) : null,
+    ...((found.length === 0 && !exhausted && breakOf(table, scaled, tried)) || {
+      broken: null,
+      difference: null,
+    }),
     checked,
     exhausted,
   };
@@ -392,8 +415,8 @@ export function breakOf(
   table: Table,
   scaled: ReadonlyMap<number, Scaled>,
   sets: readonly RoleSet[],
-): Broken | null {
-  let best: { held: number; broken: Broken } | null = null;
+): { readonly broken: Broken; readonly difference: string } | null {
+  let best: { held: number; broken: Broken; off: bigint } | null = null;
   const budget = newBudget();
   for (const { amount, balance } of sets) {
     if (balance === null) continue;
@@ -415,10 +438,16 @@ export function breakOf(
       const named = table.figures.get(balance)!.hint.balance;
       const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);
       if (chain && walked.broken && walked.held > (best?.held ?? -1)) {
-        best = { held: walked.held, broken: walked.broken };
+        best = { held: walked.held, broken: walked.broken, off: walked.off };
       }
     }
   }
   // Past the bound a link is only taken to fit: a place found so may be a wrong one, so none is named.
-  return budget.rows <= 0 || budget.additions <= 0 ? null : (best?.broken ?? null);
+  if (budget.rows <= 0 || budget.additions <= 0 || !best) return null;
+  let places = 0;
+  for (const { values } of table.figures.values()) {
+    for (const value of values) if (value) places = Math.max(places, value.decimalPlaces());
+  }
+  const difference = new Decimal(best.off.toString()).dividedBy(new Decimal("10").pow(places)).toFixed();
+  return { broken: best.broken, difference };
 }

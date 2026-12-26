@@ -31,7 +31,8 @@ export interface StatusOperation {
 }
 
 export type PrintedFigure =
-  { readonly record: number; readonly value: Decimal } | { readonly unavailable: Unavailable };
+  | { readonly record: number; readonly column?: number; readonly value: Decimal }
+  | { readonly unavailable: Unavailable };
 
 export interface PrintedFigures {
   readonly opening?: PrintedFigure | null;
@@ -62,11 +63,20 @@ export interface StatusGroup {
   readonly balanceMeans: BalanceMeaning | null;
   readonly figures: PrintedFigures;
   readonly previous: PreviousStatement | null;
+  /** Printed totals of no known kind that nothing adds up to, each with the sum of the rows nearest to it. */
+  readonly unmatched?: readonly {
+    readonly record: number;
+    readonly value: Decimal;
+    readonly computed: Decimal;
+  }[];
+  /** Which operation is the older is not known: the caller gives no place of a balance. */
+  readonly orderUnknown?: boolean;
 }
 
 export interface StatusInput {
   readonly ledger: Pick<RecordLedger, "records">;
   readonly groups: readonly StatusGroup[];
+  readonly cellAt?: (record: number, column: number) => Decimal | null;
 }
 
 /** From the best to the worst (ENG-07 FR 2). «verified-by-person» comes with the entered balance (FR 12). */
@@ -80,6 +90,7 @@ export type StatusReason =
   | "amount-unknown"
   | "meaning-unknown"
   | "periods-overlap"
+  | "order-unknown"
   | "figure-unreadable"
   | "figure-out-of-range"
   | "no-printed-figure"
@@ -112,7 +123,7 @@ export interface FileStatus {
   readonly groups: readonly GroupStatus[];
 }
 
-const QUESTION: MismatchQuestion = Object.freeze({
+export const QUESTION: MismatchQuestion = Object.freeze({
   key: "balance-mismatch",
   variants: Object.freeze(["apply-and-update-balance", "apply-without-balance-update"] as const),
   chosen: null,
@@ -126,6 +137,7 @@ const ORDER: readonly CheckKind[] = [
   "opening-balance",
   "turnover-in",
   "turnover-out",
+  "printed-total",
   "count-in",
   "count-out",
 ];
@@ -174,7 +186,7 @@ function previousStart(group: StatusGroup): { value: Decimal; later?: true } | {
   return balance ? { value: balance } : overlap;
 }
 
-function groupStatus(ledger: StatusInput["ledger"], group: StatusGroup): GroupStatus {
+function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): GroupStatus {
   const { account, currency, operations, balanceMeans, balancePlace, figures } = group;
   const n = operations.length;
   const all = operations.map((operation) => operation.record);
@@ -243,7 +255,7 @@ function groupStatus(ledger: StatusInput["ledger"], group: StatusGroup): GroupSt
     records: readonly number[],
   ): Check => {
     const scope = { account, currency, kind, computed, records, operations: all };
-    const made = compareFigures(ledger, { ...scope, reference });
+    const made = compareFigures(ledger, { ...scope, reference, ...(cellAt ? { cellAt } : {}) });
     checks.push(made);
     return made;
   };
@@ -334,6 +346,11 @@ function groupStatus(ledger: StatusInput["ledger"], group: StatusGroup): GroupSt
   // Both turnovers hold every amount between them.
   if (turnovers.every((made) => made.state === "passed")) covered.fill(1);
 
+  for (const { record, value, computed } of group.unmatched ?? []) {
+    const made = compare("printed-total", { origin: "printed", record, value }, computed, [record]);
+    if (made.state === "failed") review.add(record);
+  }
+
   const ends = new Set<number>();
   if (chain.state === "passed") {
     const printedRows = operations.flatMap((operation, row) => (operation.balance === null ? [] : [row]));
@@ -367,13 +384,15 @@ function groupStatus(ledger: StatusInput["ledger"], group: StatusGroup): GroupSt
               ? "meaning-unknown"
               : because("periods-overlap")
                 ? "periods-overlap"
-                : because("figure-unreadable")
-                  ? "figure-unreadable"
-                  : because("figure-out-of-range")
-                    ? "figure-out-of-range"
-                    : nothingPrinted
-                      ? "no-printed-figure"
-                      : "not-covered";
+                : group.orderUnknown && operations.some((o) => o.balance !== null)
+                  ? "order-unknown"
+                  : because("figure-unreadable")
+                    ? "figure-unreadable"
+                    : because("figure-out-of-range")
+                      ? "figure-out-of-range"
+                      : nothingPrinted
+                        ? "no-printed-figure"
+                        : "not-covered";
   const worst = failed[0];
   return Object.freeze({
     account,
@@ -389,8 +408,12 @@ function groupStatus(ledger: StatusInput["ledger"], group: StatusGroup): GroupSt
   });
 }
 
-export function decideStatus({ ledger, groups }: StatusInput): FileStatus {
-  const made = groups.map((group) => groupStatus(ledger, group));
+export function decideStatus(input: StatusInput): FileStatus {
+  return fileStatusOf(input.groups.map((group) => groupStatus(input, group)));
+}
+
+/** The file takes the worst status of its groups. */
+export function fileStatusOf(made: readonly GroupStatus[]): FileStatus {
   const worst = made.reduce((rank, group) => Math.max(rank, STATUSES.indexOf(group.status)), -1);
   // A file without a group has nothing verified.
   return Object.freeze({
