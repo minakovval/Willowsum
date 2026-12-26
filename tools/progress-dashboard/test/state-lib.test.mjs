@@ -1401,3 +1401,13 @@ describe('leading of threads and research (owner, 2026-12-26)', () => {
     }
   });
 });
+
+describe('agents without a PR are not leading (owner, 2026-12-26)', () => {
+  it('leadView keeps `other` apart and journalSessions leaves it out of the lead share', async () => {
+    const { leadView } = await import('../../token-report/records.mjs');
+    const t = (n) => ({ model: 'opus', input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+    const view = leadView([{ kind: 'thread-lead', date: '2026-12-27', tokens: [t(1e6)], other: [t(3e6)] }]);
+    const [s] = L.journalSessions(view, '2026-12-19', (x) => x.input / 1e6, new Date('2026-12-28T00:00:00Z'));
+    assert.deepEqual([s.usd, s.leadShare, s.fixed.lead], [4, 0.25, 0.25]);
+  });
+});

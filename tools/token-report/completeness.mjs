@@ -9,7 +9,7 @@
 // PRs and the lists. README.md, «Щоденна перевірка повноти».
 // Zero dependencies, Node 22.
 import { groupOf } from "../pr-rules/lib/directions.mjs";
-import { costOf, modelFamily, parseRecords } from "./records.mjs";
+import { costOf, leadView, modelFamily, parseRecords } from "./records.mjs";
 
 /** The rules of АН-8; each is a key of `config.rules` with the PR whose merge day starts it (Q-080). */
 export const RULE_IDS = ["author-record", "lead-day", "owner-session", "register-header", "price-age", "rules-volume", "process-share", "review-model", "rule-start"];
@@ -119,7 +119,8 @@ export function checkCompleteness({ today, config, records, merged, registerText
   }
   for (const [kind, id] of [["lead-day", "lead-day"], ["owner-session", "owner-session"]]) {
     if (start[id] === null) continue;
-    const have = new Set(records.filter((r) => r.kind === kind).map((r) => r.date));
+    // the leading of threads (`thread-lead`) is the day's lead record since there is no lead session
+    const have = new Set((kind === "lead-day" ? leadView(records) : records).filter((r) => r.kind === kind).map((r) => r.date));
     const skip = new Set(config.exemptDays?.[kind] ?? []);
     for (const day of range(start[id], last)) if (!have.has(day) && !skip.has(day)) add(id, `${kind} ${day}`, `немає запису ${kind} за ${day}`);
   }

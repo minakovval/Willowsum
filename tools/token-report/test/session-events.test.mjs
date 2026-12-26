@@ -257,3 +257,13 @@ test("АН-8 review-model: a review-pr on Opus is a violation from the rule star
   });
   assert.deepEqual(r.violations.filter((v) => v.check === "review-model").map((v) => v.subject), ["#1"]);
 });
+
+test("journal: a model in `other` is a family name too", () => {
+  const t = tl("2026-12-27");
+  assert.match(recordsErrors(jl({ ...t, other: [{ ...t.tokens[0], model: "free text" }] })).join(), /not a family name/);
+});
+
+test("completeness: thread-lead records satisfy the daily lead record", () => {
+  const r = checkCompleteness({ today: "2026-12-29", config: { rules: { "lead-day": { pr: 1 } }, lagDays: 2 }, merged: [{ number: 1, epoch: Date.parse("2026-12-27T12:00:00Z") / 1000, title: "a" }], records: [tl("2026-12-27")], registerText: "", prices: PRICES, rulesChars: 0 });
+  assert.deepEqual(r.violations.filter((v) => v.subject === "lead-day 2026-12-27"), []);
+});

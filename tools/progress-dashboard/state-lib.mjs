@@ -992,8 +992,10 @@ export function journalSessions(records, afterDay, cost, until) {
       const priced = price(r.tokens ?? []), u = priced ?? 0, k = (r.tokens ?? []).reduce((a, t) => a + tokOf(t), 0);
       // the lead's day by step: coordination is «Ведучий», his own file edits take their file's category; a record
       // without `split` (before 2026-12-11) is all coordination
-      const sh = splitShares(r, 'lead'), x = add(r.date, u, k, u * (sh.lead ?? 0));
-      for (const [c, f] of Object.entries(sh)) x.cats[c] = (x.cats[c] ?? 0) + u * f;
+      // `other` (leadView: agents without a PR) is not leading: it stays unfixed and is split by the day's work kind
+      const own = u - (price(r.other ?? []) ?? 0);
+      const sh = splitShares(r, 'lead'), x = add(r.date, u, k, own * (sh.lead ?? 0));
+      for (const [c, f] of Object.entries(sh)) x.cats[c] = (x.cats[c] ?? 0) + own * f;
       x.unpriced ||= priced === null;
     } else if (r.kind === 'pr' && (r.days ?? []).some((d) => d.date > afterDay)) {
       const ts = r.tokens ?? [], all = ts.reduce((a, t) => a + tokOf(t), 0);

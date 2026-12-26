@@ -872,7 +872,11 @@ function runSessionEvents(opts, io, { readFile, exists }) {
   } catch (e) {
     throw new UsageError(e.message);
   }
-  const fresh = threads.filter((r) => !have.has(recordKey(r)));
+  const fresh = [];
+  for (const r of threads) {
+    if (have.has(recordKey(r))) io.stderr(`skipped ${recordKey(r)}: it already has a record`);
+    else fresh.push(r);
+  }
   const eventsLog = prs.size ? readEvents(readFile, opts.events) : [];
   for (const [n, { facts: f, calls }] of [...prs].sort(([a], [b]) => a - b)) {
     if (have.has(`pr#${n}`)) {

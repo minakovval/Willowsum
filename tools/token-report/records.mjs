@@ -260,6 +260,7 @@ export function leadView(records) {
       out.push(day);
     }
     day.tokens.push(...r.tokens, ...r.other);
+    if (r.other.length) (day.other ??= []).push(...r.other); // agents without a PR: in `tokens`, but not leading
   }
   return out;
 }
