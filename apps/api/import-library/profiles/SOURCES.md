@@ -35,4 +35,3 @@
 | reds-discover | Discover | https://github.com/redstreet/beancount_reds_importers/blob/7a3f7c73bac42696b5fb82d53030cf5dad241419/beancount_reds_importers/importers/discover/__init__.py | GPL-3.0 | 2026-12-26 |
 | reds-fidelity | Fidelity | https://github.com/redstreet/beancount_reds_importers/blob/7a3f7c73bac42696b5fb82d53030cf5dad241419/beancount_reds_importers/importers/fidelity/fidelity_cma_csv_examples/History_for_Account_X8YYYYYYY.csv | GPL-3.0 | 2026-12-26 |
 | reds-uob | UOB | https://github.com/redstreet/beancount_reds_importers/blob/7a3f7c73bac42696b5fb82d53030cf5dad241419/beancount_reds_importers/importers/unitedoverseas/uobbank.py | GPL-3.0 | 2026-12-26 |
-| wealthfolio-tr | Trade Republic | https://github.com/waldonso2/wealthfolio-importer-addon/blob/269efb2739e471457dfe449ba8d20eb2aa12456a/src/__fixtures__/tr-sample.csv | MIT | 2026-12-26 |

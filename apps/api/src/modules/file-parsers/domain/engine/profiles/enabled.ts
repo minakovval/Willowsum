@@ -26,7 +26,6 @@ export const ENABLED: readonly string[] = [
   "ocbc-sg#0",
   "rabobank-nl#0",
   "swissquote-ch#0",
-  "trade-republic-de#0",
   "trade-republic-de#1",
   "uob-sg#0",
   "wise-int#0",
