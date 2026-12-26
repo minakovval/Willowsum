@@ -56,17 +56,34 @@ describe("a sum by a rate against what the file prints", () => {
     expect(() => read(cells, amount, "-21.37")).toThrow(refused);
   });
 
-  it.each(["Amount incl. fee EUR", "Total with commission"])(
-    "ENG-06@engine FR 9: the debit printed under «%s» is not replaced by a rate",
+  it.each([
+    "Amount incl. fee EUR",
+    "Total with commission",
+    "Charged incl. fee EUR",
+    "Debited with fee",
+    "Billed incl. commission",
+    "Списано з урахуванням комісії",
+  ])("ENG-06@engine FR 9: the debit printed under «%s» is not replaced by a rate", (name) => {
+    const cells = lines(
+      `Date; Text; Amount; Currency; ${name}`,
+      "13.01.2026; a; -12,00; EUR; -12,00",
+      "14.01.2026; b; -7,00; EUR; -7,00",
+      "15.01.2026; c; -20,00; CHF; -18,40",
+    );
+    expect(read(cells, 2).money!.byRate).toEqual([]);
+    expect(() => read(cells, 2, "-21.37")).toThrow(refused);
+  });
+
+  it.each(["Fee", "Commission EUR", "Комісія", "Exchange rate"])(
+    "ENG-06@engine FR 9: a figure under «%s» is no sum of the account",
     (name) => {
       const cells = lines(
         `Date; Text; Amount; Currency; ${name}`,
-        "13.01.2026; a; -12,00; EUR; -12,00",
-        "14.01.2026; b; -7,00; EUR; -7,00",
-        "15.01.2026; c; -20,00; CHF; -18,40",
+        "13.01.2026; a; -12,00; EUR; ",
+        "14.01.2026; b; -7,00; EUR; ",
+        "15.01.2026; c; -20,00; CHF; 0,40",
       );
-      expect(read(cells, 2).money!.byRate).toEqual([]);
-      expect(() => read(cells, 2, "-21.37")).toThrow(refused);
+      expect(read(cells, 2).money!.byRate.map(({ record }) => record)).toEqual([3]);
     },
   );
 

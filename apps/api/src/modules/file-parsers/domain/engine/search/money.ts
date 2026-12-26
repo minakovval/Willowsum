@@ -129,6 +129,18 @@ export interface Money {
 
 /** A commission or a rate is no second amount. Leaving a column out only makes the reading more careful. */
 const FEE_OR_RATE = ["fee", "commission", "rate", "комісія", "комісії", "комісій", "курс"];
+/** The words that may stand beside a fee or a rate without making the figure a sum («Exchange rate», «Bank fee»). */
+const BESIDE_FEE = [
+  "bank",
+  "exchange",
+  "foreign",
+  "conversion",
+  "transaction",
+  "service",
+  "fx",
+  "банку",
+  "обміну",
+];
 /** A converted figure may differ from the debited one by this share. */
 const TOLERANCE = new Decimal("0.01");
 
@@ -158,6 +170,12 @@ interface Column {
 const isFeeOrRate = (header: string): boolean => {
   const words = header.toLowerCase().split(/[^\p{L}]+/u);
   return FEE_OR_RATE.some((word) => words.includes(word));
+};
+/** Whether the name says a fee or a rate and nothing else: «Charged incl. fee» may be the debit itself. */
+const isFeeOrRateAlone = (header: string): boolean => {
+  const words = header.split(/[^\p{L}]+/u).filter((word) => word !== "");
+  const known = (word: string) => FEE_OR_RATE.includes(word) || BESIDE_FEE.includes(word);
+  return isFeeOrRate(header) && words.every((word) => known(word.toLowerCase()) || isCurrencyCode(word));
 };
 const isPurchase = (kind: HeaderKind): boolean => kind === "original" || kind === "purchase";
 
@@ -594,7 +612,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
         const name = table.headers[column]!;
         const kind = headerKind(name);
         // «Amount incl. fee» is a sum that has the word of a fee in its name: it may be the debit itself.
-        if (isFeeOrRate(name) && !hint.amount && !kind) return false;
+        if (isFeeOrRateAlone(name) && !hint.amount && !kind) return false;
         // A figure the bank converted into a third currency is no sum of the account.
         const third = sole(mentionOf(name, "header").codes);
         return kind !== "converted" || third === null || third === C;
