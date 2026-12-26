@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-26T02:23:57.059Z",
-  "sha": "ea7a3eff09dd8e862791aadb4dd116c90a06969b",
+  "generatedAt": "2026-12-26T02:30:32.384Z",
+  "sha": "10b4bb756966e32582527ebff89cf8523264151b",
   "releases": [
     {
       "release": "PoC",
@@ -88,11 +88,11 @@
       "release": "engine",
       "slices": 20,
       "FR": {
-        "covered": 70,
+        "covered": 71,
         "total": 156
       },
       "AC": {
-        "covered": 59,
+        "covered": 62,
         "total": 174
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 1
       },
       "items": {
-        "covered": 129,
+        "covered": 133,
         "total": 331
       }
     },
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3792,
-    "mentions": 22012
+    "covered": 3796,
+    "mentions": 22043
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3113,8 +3113,12 @@
     "ENG-06:d655fdd3ef26a9c7",
     "ENG-06:e1a8e3869f53d3ae",
     "ENG-06:f31610342ef3b23a",
+    "ENG-07:04575d3c192e7085",
+    "ENG-07:274a336180a9b64d",
     "ENG-07:34508cdfae98a167",
     "ENG-07:431fccb563923016",
+    "ENG-07:5de55b3399110cc2",
+    "ENG-07:6ff5aefac8d2082f",
     "ENG-07:93067df4b9f93072",
     "ENG-07:9bc94a6dddfe4454",
     "ENG-07:bd0302dca6a6e883",
