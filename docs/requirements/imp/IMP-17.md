@@ -47,7 +47,7 @@
 - Модуль: import-sessions, ledger, accounts
 - [лише poc] Перевіряється: apps/api/test/fin12-accounts.it.test.ts, apps/api/test/imp05-batch-decisions.it.test.ts, apps/api/src/modules/import-sessions/application/imp17-statement-balances.test.ts, apps/api/src/modules/import-sessions/application/sec876-statement-refusal.test.ts, apps/api/test/imp17-statement-job.it.test.ts, apps/api/src/modules/file-parsers/application/imp17-balance-meaning.test.ts, apps/api/src/modules/file-parsers/application/sec2516-balance-meaning.test.ts, apps/api/src/modules/import-sessions/application/sec2516-balance-offer.test.ts
 - [лише main-flows] Перевіряється: —
-- [лише engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/status/decide.test.ts`
+- [лише engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/status/decide.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/search.test.ts`
 - [import] Перевіряється: —
 
 [лише poc] **Мета.** Як користувач, я хочу свідомо застосувати виписку, залишок якої не сходиться, і знати, що сталося з залишком рахунку, щоб цифри в продукті не розходилися з банком непомітно.

@@ -12,6 +12,8 @@ export interface WordHint {
   readonly fee: boolean;
   /** The header is known and names no money. */
   readonly other: boolean;
+  /** It names a column of states. */
+  readonly state: boolean;
   /** Null when no side is named, and when both are. */
   readonly side: "in" | "out" | null;
 }
@@ -43,6 +45,7 @@ export function wordHint(header: string): WordHint {
     debit,
     fee: roles.has("fee"),
     other: roles.size > 0 && !MONEY_ROLES.some((role) => roles.has(role)),
+    state: roles.has("state"),
     side: sides.size === 1 ? side! : null,
   };
 }
