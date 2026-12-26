@@ -1,5 +1,5 @@
 // The roles a column header can stand for (ENG-06 FR 2). The whole header is compared; every role of every language is
-// returned and nothing is chosen. Nothing calls it yet.
+// returned and nothing is chosen.
 import { isCurrencyCode } from "@willowsum/domain-kernel";
 import { EAST_DICTIONARIES } from "./headers-east.ts";
 import { LOCAL_DICTIONARIES } from "./headers-local.ts";

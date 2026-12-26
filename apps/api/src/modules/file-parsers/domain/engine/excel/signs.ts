@@ -3,7 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import type { DirectionCell } from "../direction/decide.ts";
-import { sideOfWord } from "../direction/words.ts";
+import { standsInFormat } from "../direction/words.ts";
 import type { ParsedNumber } from "../numbers/parse.ts";
 import type { CellStyle } from "./styles.ts";
 import { CELL_KINDS, type CellKind } from "./values.ts";
@@ -126,7 +126,7 @@ function addedBy({ text, digits }: Section): Added | null {
   const rest = text.replace(CURRENCY_SIGN, " ").replace(/\p{L}+\.?/gu, (printed) => {
     const plain = printed.replace(".", "");
     if (CURRENCY_CODES.has(plain) || CURRENCY_WORDS.has(plain.toLowerCase())) return " ";
-    if (word !== null || sideOfWord(plain) === null) unknown = true;
+    if (word !== null || !standsInFormat(plain)) unknown = true;
     // Without its dot, so the dictionary finds it again.
     word = plain;
     return " ";

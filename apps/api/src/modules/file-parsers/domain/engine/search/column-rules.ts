@@ -2,6 +2,7 @@
 import { columnFacts, type ColumnFacts, type ColumnRole } from "../facts/columns.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex, type Enumeration } from "./enumerate.ts";
+import { rolesOfHeader } from "../words/roles.ts";
 import type { Figure, Table } from "./roles.ts";
 
 export interface Settled {
@@ -65,12 +66,38 @@ function figureRule(figure: Figure, settled: Settled, found: Enumeration): Rule<
   return fact(basis, "unused", because, { rejected: ["amount", "balance"] });
 }
 
+/** What a header names that is no description of an operation. */
+const NOT_DESCRIPTIONS = ["account", "card", "reference", "state", "type", "counterparty"] as const;
+
+/**
+ * The role shown for each text column (ENG-06 FR 7): the header's where it names something else than a description, and
+ * a description otherwise. Only the role: the search reads the text of every one of them into the operation.
+ */
+function textRules({ texts, headers }: Table): ReadonlyMap<number, Rule<ColumnRole>> {
+  const description = fact("strong", "description", "cell-shape");
+  const rules = new Map(texts.map((column) => [column, description]));
+  const counterparties: number[] = [];
+  for (const column of texts) {
+    const roles = new Set(rolesOfHeader(headers[column]!).map((match) => match.role));
+    if (roles.has("counterparty")) counterparties.push(column);
+    if (roles.has("description") || !NOT_DESCRIPTIONS.some((role) => roles.has(role))) continue;
+    const role = roles.has("account") ? "account" : roles.has("state") ? "state" : "unused";
+    rules.set(column, fact("strong", role, "header-word"));
+  }
+  // One column at least tells what the operation was.
+  if (texts.length > 0 && [...rules.values()].every((rule) => rule.value !== "description")) {
+    rules.set(counterparties[0] ?? texts[0]!, description);
+  }
+  return rules;
+}
+
 export function columnRules(
   table: Table,
   settled: Settled,
   found: Enumeration,
   columns: number,
 ): ColumnFacts {
+  const texts = textRules(table);
   const rules = Array.from({ length: columns }, (_, column): Rule<ColumnRole> => {
     const figure = table.figures.get(column);
     if (figure) return figureRule(figure, settled, found);
@@ -83,8 +110,7 @@ export function columnRules(
     }
     if (table.marks === column) return fact("strong", "direction", "direction-word");
     if (table.currencies.includes(column)) return fact("strong", "currency", "cell-shape");
-    if (table.texts.includes(column)) return fact("strong", "description", "cell-shape");
-    return fact("strong", "unused", "cell-shape");
+    return texts.get(column) ?? fact("strong", "unused", "cell-shape");
   });
   return columnFacts(
     columns,

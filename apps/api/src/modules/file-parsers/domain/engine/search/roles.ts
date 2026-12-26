@@ -2,7 +2,7 @@
 // header words. Header words never prove a role and never remove the only candidate.
 import type { Decimal } from "@willowsum/domain-kernel";
 
-import { allowsDirectionMark, sideOfWord } from "../direction/words.ts";
+import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
   answerNumberQuestion,
@@ -15,8 +15,9 @@ import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/pars
 import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
+import { wordHint } from "../words/hints.ts";
 
-/** The only header words of this part, English and Ukrainian; the dictionary of FR 2 is another part's. */
+/** Words found inside a header, English and Ukrainian; the dictionaries of FR 2 (`words/`) read the whole header. */
 export const HEADER_WORDS = {
   /** A quantity, a number, a price or a securities position (ENG-06 FR 4). */
   contradicts: [
@@ -64,9 +65,13 @@ const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || C
 
 export interface HeaderHint {
   readonly contradicts: boolean;
+  /** The same by the words found inside the header alone: a dictionary never helps to leave a column out. */
+  readonly namedContradicts: boolean;
   readonly quantity: boolean;
   readonly amount: boolean;
   readonly balance: boolean;
+  /** A balance by the words found inside the header: only such a column is no money beside the amount. */
+  readonly namedBalance: boolean;
 }
 
 export interface Figure {
@@ -131,11 +136,16 @@ export function currencyMarked(cell: string): boolean {
 
 function hintOf(header: string): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);
+  const known = wordHint(header);
+  const sum = known.amount || known.credit || known.debit;
   return {
-    contradicts: has(HEADER_WORDS.contradicts),
+    // A header known as something else than money, or as a fee alone, stops a proof.
+    contradicts: has(HEADER_WORDS.contradicts) || known.other || (known.fee && !sum && !known.balance),
+    namedContradicts: has(HEADER_WORDS.contradicts),
     quantity: has(HEADER_WORDS.quantity),
-    amount: has(HEADER_WORDS.amount),
-    balance: has(HEADER_WORDS.balance),
+    amount: has(HEADER_WORDS.amount) || sum,
+    balance: has(HEADER_WORDS.balance) || known.balance,
+    namedBalance: has(HEADER_WORDS.balance),
   };
 }
 
@@ -148,7 +158,7 @@ function excludedAs(
   // What is not read may be money: the cells that are read do not tell what the column is.
   if (unread.includes(true)) return null;
   // A column its header calls an amount or a balance stays a variant.
-  if (!hint.contradicts && (hint.amount || hint.balance)) return null;
+  if (!hint.namedContradicts && (hint.amount || hint.balance)) return null;
   const read = values.filter((value) => value !== null);
   if (read.length < 3) return null;
   const whole = cells.every((cell) => isNoValue(cell) || /^\d+$/.test(cell.trim()));
@@ -183,6 +193,16 @@ const mostly = (cells: readonly string[], test: (cell: string) => boolean): bool
   return filled.length > 0 && filled.filter(test).length * 2 > filled.length;
 };
 
+/**
+ * The column of direction words: the first one of the own words. One that needs the added words is taken only where no
+ * column has the own ones and no second needs them too: it must not stand before the bank's marks, nor hide a column
+ * that says the other side.
+ */
+function marksColumn(candidates: readonly { readonly column: number; readonly own: boolean }[]) {
+  const own = candidates.find((candidate) => candidate.own);
+  return own?.column ?? (candidates.length === 1 ? candidates[0]!.column : null);
+}
+
 const isFigure = (cell: string): boolean => parseNumber(cell, allows) !== null;
 
 /** `excel`: columns of numeric cells of a book. `number`: the person's answer about the decimal mark. */
@@ -203,7 +223,8 @@ export function readTable(
   const texts: number[] = [];
   const unreadColumns: UnreadColumn[] = [];
   const figureCells = new Map<number, string[]>();
-  let marks: number | null = null;
+  const words: { column: number; own: boolean }[] = [];
+  const others: number[] = [];
   for (let column = 0; column < table.columns; column++) {
     headers.push(
       table.headerRecords
@@ -216,19 +237,29 @@ export function readTable(
     if (filled.length === 0) continue;
     if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
     else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
-    else if (marks === null && filled.every((cell) => sideOfWord(cell) !== null)) marks = column;
-    else if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) currencies.push(column);
-    else {
-      texts.push(column);
-      const balance = hintOf(headers[column]!).balance;
-      const figures = balance
-        ? filled.some((cell) => /\d/.test(cell) || ONLY_SIGNS.test(cell.trim()))
-        : mostly(
-            own,
-            (cell) => MONEY_LIKE.test(cell) || rowShape(cell) === "figure" || ONLY_SIGNS.test(cell.trim()),
-          );
-      if (figures) unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
+    else if (filled.every((cell) => sideOfWord(cell) !== null)) {
+      words.push({ column, own: filled.every(isOwnDirectionWord) });
+    } else others.push(column);
+  }
+  const marks = marksColumn(words);
+  // A column of words that is not taken is read like any other: the operation keeps what it says.
+  others.push(...words.map(({ column }) => column).filter((column) => column !== marks));
+  for (const column of others.sort((a, b) => a - b)) {
+    const own = data.map((record) => cells[record]![column] ?? "");
+    const filled = own.filter((cell) => !isNoValue(cell));
+    if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) {
+      currencies.push(column);
+      continue;
     }
+    texts.push(column);
+    const balance = hintOf(headers[column]!).balance;
+    const figures = balance
+      ? filled.some((cell) => /\d/.test(cell) || ONLY_SIGNS.test(cell.trim()))
+      : mostly(
+          own,
+          (cell) => MONEY_LIKE.test(cell) || rowShape(cell) === "figure" || ONLY_SIGNS.test(cell.trim()),
+        );
+    if (figures) unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
   }
   let numbers: ReadonlyMap<number, NumberColumn> = new Map(
     [...figureCells].map(([column, own]) => [
