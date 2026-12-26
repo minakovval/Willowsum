@@ -1,0 +1,22 @@
+Account details for:,TEST Account 000-000000-000
+Available Balance,"5,000.00"
+Ledger Balance,"5,000.00"
+
+Transaction History 
+Transaction date,Value date,Description,Withdrawals (SGD),Deposits (SGD)
+02/04/2026,03/04/2026,DEBIT PURCHASE,310.25,
+,,Harbor Utility ref 8 ,,
+27/03/2026,28/03/2026,DEBIT PURCHASE,4.99,
+,,Lumen Stream ref 7 ,,
+22/03/2026,23/03/2026,FUND TRANSFER,,125.35
+,,Pinewood Refund ref 6 ,,
+18/03/2026,19/03/2026,DEBIT PURCHASE,56.10,
+,,Vireo Fuel ref 5 ,,
+14/03/2026,15/03/2026,DEBIT PURCHASE,1089.40,
+,,Quill Housing ref 4 ,,
+09/03/2026,10/03/2026,DEBIT PURCHASE,7.80,
+,,Cafe Nimbus ref 3 ,,
+05/03/2026,06/03/2026,FUND TRANSFER,,2350.75
+,,Orbit Test Payroll ref 2 ,,
+03/03/2026,04/03/2026,DEBIT PURCHASE,23.45,
+,,Zelta Grocer ref 1 ,,
