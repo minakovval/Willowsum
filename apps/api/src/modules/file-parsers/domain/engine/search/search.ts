@@ -53,7 +53,7 @@ import {
   type Enumeration,
   type RoleSet,
 } from "./enumerate.ts";
-import { feeCell, isNet, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
+import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
 import {
   moneyOf,
   type CurrencyChoice,
@@ -63,12 +63,13 @@ import {
   type RowMoney,
 } from "./money.ts";
 import { mentionOf } from "../currency/mention.ts";
+import { CURRENCY_WORDS } from "../currency/words.ts";
 import { dateRole } from "../words/hints.ts";
 import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
-import { directionCell, readTable, type Table } from "./roles.ts";
+import { directionCell, namesFee, readTable, type Table } from "./roles.ts";
 import {
   knownMeaning,
   MAX_PROVEN_STATES,
@@ -1302,30 +1303,76 @@ export function prepare(input: SearchInput): Prepared {
 export const searchTable = (input: SearchInput): SearchResult => searchPrepared(input, prepare(input));
 
 /**
- * A fee whose currency is printed is taken off only where the account is surely of that currency: what the person chose
- * or answered and what stands above the table must all allow it, and where the file prints no currency of the amounts,
- * one of them must say it.
+ * Whether the file prints a currency of the amounts: a column of currencies, the balance, or the amount itself; while
+ * the amount is not chosen, every column that may be it. A currency of a rate, a limit or a cashback says nothing.
+ */
+function amountCurrencyPrinted(table: Table, roles: RoleSet | undefined): boolean {
+  if (table.currencyListed) return true;
+  const prints = (column: number) => table.printsCurrency.has(column);
+  const figures = [...table.figures.values()].filter((f) => !table.fees.includes(f.column));
+  if (figures.some((f) => (f.hint.balance || f.column === roles?.balance) && prints(f.column))) return true;
+  const amounts = roles
+    ? columnsOfAmount(roles.amount)
+    : figures
+        .filter((f) => !f.excluded && !f.hint.balance && !isRateOrNumber(table.headers[f.column]!))
+        .map((f) => f.column);
+  return amounts.length > 0 && amounts.every(prints);
+}
+
+/** The words that make a line above the table speak of the account itself; «card» is left out: it has its own fees. */
+const ACCOUNT_WORDS: ReadonlySet<string> = new Set([
+  ...CURRENCY_WORDS,
+  ...["account", "acct", "iban", "balance", "konto", "rekening", "compte", "cuenta", "conto", "rachunek"],
+  ...["rachunku", "saldo", "solde", "рахунок", "рахунку", "залишок", "залишку"],
+]);
+
+/** A code in just any line («Overdraft charge: 5 USD», a rate) names no account. */
+const namesAccount = (line: string): boolean =>
+  !namesFee(line) &&
+  line
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .some((word) => ACCOUNT_WORDS.has(word));
+
+/**
+ * Whether the currency of the fee is surely that of the account. What the person chose or answered and every line above
+ * the table must allow it; where the file prints no currency of the amounts, the person or a line about the account must
+ * say it.
  */
 function feeInDoubt(input: SearchInput, table: Table): boolean {
   if (table.feeCurrencies.length === 0) return false;
   const answered = input.answers?.currency;
-  const account = [
+  const person = [
     ...(input.chosenCurrency && isCurrencyCode(input.chosenCurrency) ? [[input.chosenCurrency]] : []),
     ...(answered?.kind === "one" ? [[answered.code]] : []),
-    ...(input.lines ?? []).flatMap((line) => {
-      const { codes, shared } = mentionOf(line, "line");
-      return [...codes.map((code) => [code]), ...shared];
-    }),
   ];
-  if (account.length === 0) return !table.amountCurrencyPrinted;
+  const above = (input.lines ?? []).map((line) => {
+    const { codes, shared } = mentionOf(line, "line");
+    return { line, said: [...codes.map((code) => [code]), ...shared] };
+  });
+  const named = person.length > 0 || above.some(({ line, said }) => said.length > 0 && namesAccount(line));
+  if (!named && !amountCurrencyPrinted(table, input.answers?.roles)) return true;
+  const account = [...person, ...above.flatMap(({ said }) => said)];
   return table.feeCurrencies.some((fee) => account.some((own) => !own.some((code) => fee.includes(code))));
 }
 
+/**
+ * A doubt about the currency of the fee never breaks a balance chain: where the chain holds with the fee taken off, it
+ * is taken off. Where nothing proves it, the doubt keeps the fee out of the sums and marks its rows.
+ */
 export function searchPrepared(input: SearchInput, prepared: Prepared): SearchResult {
-  const { table: found, answers } = input;
-  const { seen } = prepared;
+  const { table } = prepared;
   // What is prepared does not hang on the currency, so the doubt is told here.
-  const table = feeInDoubt(input, prepared.table) ? { ...prepared.table, feeDoubt: true } : prepared.table;
+  if (!table.feeUnsure && !feeInDoubt(input, table)) return searchWith(input, prepared, table);
+  const careful = searchWith(input, prepared, { ...table, feeDoubt: true });
+  // Several fees or fees given back are never used; without a balance there is no chain.
+  if (table.feeDoubt || prepared.seen.balances.length === 0) return careful;
+  const taken = searchWith(input, prepared, table);
+  return taken.chain === "holds" && taken.feeIncluded === false ? taken : careful;
+}
+
+function searchWith(input: SearchInput, { seen }: Prepared, table: Table): SearchResult {
+  const { table: found, answers } = input;
   checkStates(input, table);
   checkFee(input);
   const unanswered = contextOf(input, table);

@@ -1,6 +1,6 @@
 // The bank's fee (ENG-03 FR 8). The account moves by the signed amount, less the fee where the amount does not hold it
 // yet; which of the two it is, only a balance chain or the person says. A fee is taken off once, whatever its sign.
-import type { Decimal } from "@willowsum/domain-kernel";
+import { isCurrencyCode, type Decimal } from "@willowsum/domain-kernel";
 
 import { rolesOfHeader } from "../words/roles.ts";
 import { HEADER_WORDS, moves, named, type Figure, type Table } from "./roles.ts";
@@ -11,12 +11,27 @@ export interface FeeCell {
   readonly unread: boolean;
 }
 
+const RATE_WORDS: readonly string[] = ["rate", "курс"];
+/** What may stand beside a rate or a number without making the figure a sum («Exchange rate», «Card number»). */
+const BESIDE_RATE: readonly string[] = [
+  ...["bank", "exchange", "foreign", "conversion", "transaction", "fx", "reference", "document", "card"],
+  ...["банку", "нбу", "обміну", "валют", "документа", "картки", "операції"],
+];
+/**
+ * Whether the name says a rate or a number and nothing else. Any other word («Total (no VAT)», «Net at bank rate») may
+ * make the column a sum.
+ */
+export function isRateOrNumber(header: string): boolean {
+  const own: readonly string[] = [...RATE_WORDS, ...HEADER_WORDS.counter];
+  const known = (word: string) =>
+    own.includes(word) || BESIDE_RATE.includes(word) || isCurrencyCode(word.toUpperCase());
+  const words = header.toLowerCase().split(/[^\p{L}№]+/u);
+  return named(header, own) && words.every((word) => word === "" || known(word));
+}
+
 /** A column of a rate or of a reference is no money of the row, whatever figures it holds. */
-const RATE_WORDS = ["rate", "курс"];
 const isNoPartner = (header: string): boolean =>
-  named(header, RATE_WORDS) ||
-  named(header, HEADER_WORDS.counter) ||
-  rolesOfHeader(header).some(({ role }) => role === "reference");
+  isRateOrNumber(header) || rolesOfHeader(header).some(({ role }) => role === "reference");
 
 /** Whether a loose column outside these amounts has money in the row. */
 export const looseFee = (table: Table, taken: readonly number[], row: number): boolean =>

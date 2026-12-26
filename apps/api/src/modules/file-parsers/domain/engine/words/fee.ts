@@ -17,13 +17,18 @@ const COMPOUND = new RegExp(
       "avgift(?:er|en)?",
       "gebyr(?:er|et)?",
       "(?:bank|konto|rekening|transactie|transaktions?|service|administratie|bearbeitungs|überweisungs|buchungs|opname|wissel|transfer|karten)kosten",
-      "(?:bank|konto|buchungs)(?:entgelte?|spesen)",
+      // Not «entgelt» after any word: «Arbeitsentgelt» is a salary.
+      "(?:bank|konto|kontoführungs|buchungs|überweisungs|bearbeitungs|transaktions|service|karten|abhebungs|lastschrift|dauerauftrags|fremdwährungs|auslandseinsatz)(?:entgelte?|spesen)",
+      "(?:bank|transaktions|überweisungs|bearbeitungs|karten|abhebungs|wechsel)provision(?:en)?",
+      "(?:kontoführungs|fremdwährungs|auslandseinsatz|überweisungs)kosten",
+      "bankkostnad(?:er|en)?",
+      "pankkipalvelu(?:maksu|maksut)",
       "(?:pankki|palvelu|tili|siirto|käsittely|toimitus|kortti)(?:kulut|maksut)",
       "(?:tilinhoito|käsittely)maksu",
       "(?:bank|tranzakciós|kezelési|számlavezetési|átutalási)(?:díj|költség)",
       "(?:bank|service|transaction|transfer|atm|card)fees?",
     ].join("|") +
-    ")$",
+    ")$|^(?:entgelte?|spesen|provision(?:en)?)$",
   "u",
 );
 

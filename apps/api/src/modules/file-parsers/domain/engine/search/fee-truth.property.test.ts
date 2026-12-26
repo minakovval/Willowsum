@@ -1,7 +1,8 @@
 // Random invented statements with a bank's fee whose truth is wider than the engine can read (ENG-03 FR 8): a third
-// column that agrees with no row, a fee in another or unprinted currency, joined fee names, code and rate columns, rows
-// of a fee alone. Whatever honest answers are given, no movement is wrong without a mark, an open field or `review`.
-// All data invented. PROPERTY_RUNS and PROPERTY_FROM set a heavy run.
+// column that agrees with no row (also named with a word of a rate or a number), a fee in another or unprinted currency,
+// joined fee names, code, rate and other USD columns, lines above the table, balances, rows of a fee alone. Whatever
+// honest answers are given, no movement is wrong without a mark, an open field or `review`, and a sound file with
+// balances is never «Не сходиться». All data invented. PROPERTY_RUNS and PROPERTY_FROM set a heavy run.
 import { DomainError } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
@@ -30,8 +31,18 @@ function random(seed: number) {
 
 /** `triple`: gross, fee, net; `broken`: a tax is taken too, so no row agrees; `pair`: the amount and the fee. */
 const SHAPES = ["triple", "broken", "pair"] as const;
-/** Where the currency of the fee stands, if anywhere; `same-name`: two columns «Currency». */
-const CURRENCY = ["none", "none", "header", "cells", "same-name"] as const;
+/**
+ * Where the currency of the fee stands, if anywhere; `same-name`: two columns «Currency»; `purchase`: two such columns
+ * of the amounts, one row of them in francs, and nothing of the fee.
+ */
+const CURRENCY = ["none", "none", "header", "header", "cells", "same-name", "purchase"] as const;
+/** Names of the net column; a word of a rate or a number in them makes it no less a sum. */
+const NET_NAMES = [
+  ...["Net", "Net", "Total (no VAT)", "Sum at rate", "Net at bank rate", "Net amount No", "Сума (курс НБУ)"],
+];
+/** Columns that print dollars of something else than the amounts. */
+const EXTRA = ["Cashback (USD)", "Rate USD", "Limit USD"] as const;
+const LINES = ["Exchange rate 1 EUR = 1,10 USD", "Overdraft charge: 5 USD"] as const;
 const FEE_NAMES = [
   ...["Fee", "Commission", "Gebühr"],
   ...["Bankgebühr", "Kontoführungsgebühr", "Transaktionsgebühren", "transactiekosten"],
@@ -44,8 +55,10 @@ function file(seed: number) {
   const currency = r.pick(CURRENCY);
   const account = r.pick(["EUR", "USD"] as const);
   const chosen = r.chance(3) ? null : account;
-  // The fee is charged in dollars: a euro account pays another sum than the printed one.
-  const foreign = currency !== "none" && account !== "USD";
+  const named = currency !== "none" && currency !== "purchase";
+  // A fee charged in dollars: a euro account pays another sum than the printed one.
+  const code = r.chance(2) ? account : "USD";
+  const foreign = named && code !== account;
   const count = 3 + r.below(8);
   const rows = Array.from({ length: count }, (_, i) => {
     const gross = -(100 + r.below(20_000));
@@ -60,17 +73,26 @@ function file(seed: number) {
   const name = r.pick(FEE_NAMES);
   columns.push(["Amount", amounts((row) => row.gross)]);
   columns.push([
-    currency === "header" ? `${name} (USD)` : name,
+    currency === "header" ? `${name} (${code})` : name,
     rows.map(({ fee }) => (fee ? money(fee) : "")),
   ]);
-  if (shape !== "pair") columns.push(["Net", amounts((row) => row.net)]);
-  if (currency === "cells") columns.push([`${name} currency`, rows.map(() => "USD")]);
+  const netName = r.pick(NET_NAMES);
+  if (shape !== "pair") columns.push([netName, amounts((row) => row.net)]);
+  if (currency === "cells") columns.push([`${name} currency`, rows.map(() => code)]);
   if (currency === "same-name") {
-    columns.push(["Currency", rows.map(() => account)], ["Currency", rows.map(() => "USD")]);
+    columns.push(["Currency", rows.map(() => account)], ["Currency", rows.map(() => code)]);
+  }
+  if (currency === "purchase") {
+    columns.push(["Currency", rows.map(() => account)], ["Original", amounts((row) => row.gross)]);
+    columns.push(["Currency", rows.map((_, i) => (i === 1 ? "CHF" : account))]);
+  }
+  if (r.chance(3)) {
+    const extra = r.pick(EXTRA);
+    columns.push([extra, rows.map(() => (r.chance(2) ? money(1 + r.below(900)) : ""))]);
   }
   if (r.chance(3)) columns.push(["MCC", rows.map(() => String(5000 + r.below(900)))]);
   if (r.chance(4)) columns.push(["Rate", rows.map(() => `1,0${100 + r.below(800)}`)]);
-  const balances = !foreign && r.chance(3);
+  const balances = !foreign && r.chance(2);
   if (balances) {
     let balance = 10_000_000;
     columns.push(["Balance", rows.map((row) => (row.alone ? "" : money((balance += row.net))))]);
@@ -82,10 +104,13 @@ function file(seed: number) {
     shape,
     foreign,
     chosen,
+    lines: r.chance(4) ? [r.pick(LINES)] : [],
     rows,
-    net: shape === "pair" ? null : header.indexOf("Net"),
+    net: shape === "pair" ? null : header.indexOf(netName),
     balance: balances ? header.indexOf("Balance") : null,
-    label: `${shape} ${currency} ${account}${chosen ? "" : " not chosen"} «${name}»`,
+    // No arithmetic is done with a loose column: a fee on a row of its own, or a name that only holds a word of a fee.
+    sound: balances && shape !== "broken" && name !== "Comisión aplicada" && !rows.some((row) => row.alone),
+    label: `${shape} ${currency} ${account} fee ${code}${chosen ? "" : " not chosen"} «${name}» «${netName}»`,
   };
 }
 type File = ReturnType<typeof file>;
@@ -109,8 +134,11 @@ function wrong(result: SearchResult, made: File, told: { sure: number }): string
 
 function flaw(made: File, told: { sure: number }): string | null {
   const table = input(made.cells).table.firstRecord;
-  const ask = (answers: TableAnswers) => search(made.cells, { chosenCurrency: made.chosen, answers });
-  const found = search(made.cells, { chosenCurrency: made.chosen });
+  const more = { chosenCurrency: made.chosen, lines: made.lines };
+  const ask = (answers: TableAnswers) => search(made.cells, { ...more, answers });
+  const found = search(made.cells, more);
+  const mismatch = (result: SearchResult) => made.sound && result.status?.status === "mismatch";
+  if (mismatch(found)) return "a sound file does not add up";
   const first = wrong(found, made, told);
   if (first) return first;
   // The person names the amount before the fee, or the net column, and says truly whether it holds the fee.
@@ -138,6 +166,7 @@ function flaw(made: File, told: { sure: number }): string | null {
         answers.currency = { kind: "one", code: made.chosen };
         result = ask(answers);
       }
+      if (mismatch(result)) return `column ${amount}: a sound file does not add up`;
       const after = wrong(result, made, told);
       if (after) return `column ${amount}: ${after}`;
     } catch (error) {
@@ -149,21 +178,25 @@ function flaw(made: File, told: { sure: number }): string | null {
 }
 
 describe("property: the fee against a wider truth", () => {
-  it("ENG-03@engine, FR 8: no movement is silently wrong", { timeout: 600_000 }, () => {
-    const failed: string[] = [];
-    let silent = 0;
-    const told = { sure: 0 };
-    for (let seed = FROM; seed < FROM + RUNS; seed++) {
-      const made = file(seed);
-      const why = flaw(made, told);
-      if (!why) continue;
-      silent++;
-      if (failed.length < 12) failed.push(`seed ${seed} (${made.label}): ${why}`);
-    }
-    if (process.env.PROPERTY_RUNS)
-      console.info(`silent in ${silent} of ${RUNS} files, ${told.sure} movements told as sure`);
-    expect(failed).toEqual([]);
-    // The property means nothing if no true movement is ever told as sure.
-    expect(told.sure).toBeGreaterThan(RUNS / 4);
-  });
+  it(
+    "ENG-03@engine, FR 8: no movement is silently wrong and no sound file fails the check",
+    { timeout: 600_000 },
+    () => {
+      const failed: string[] = [];
+      let flawed = 0;
+      const told = { sure: 0 };
+      for (let seed = FROM; seed < FROM + RUNS; seed++) {
+        const made = file(seed);
+        const why = flaw(made, told);
+        if (!why) continue;
+        flawed++;
+        if (failed.length < 12) failed.push(`seed ${seed} (${made.label}): ${why}`);
+      }
+      if (process.env.PROPERTY_RUNS)
+        console.info(`flawed ${flawed} of ${RUNS} files, ${told.sure} movements told as sure`);
+      expect(failed).toEqual([]);
+      // The property means nothing if no true movement is ever told as sure.
+      expect(told.sure).toBeGreaterThan(RUNS / 4);
+    },
+  );
 });

@@ -27,7 +27,7 @@
 - [engine] Спільні правила: —
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/fee.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-leftovers.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-truth.property.test.ts`
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/fee.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-leftovers.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-chain-proof.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-truth.property.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу, щоб суми будь-якої країни прочиталися точно, щоб баланс не розійшовся.
 

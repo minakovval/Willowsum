@@ -2,7 +2,7 @@
 // header words. Header words never prove a role and never remove the only candidate.
 import type { Decimal } from "@willowsum/domain-kernel";
 
-import { mentionOf } from "../currency/mention.ts";
+import { headerKind, mentionOf } from "../currency/mention.ts";
 import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
@@ -120,12 +120,16 @@ export interface Table {
   readonly stateColumns: readonly number[];
   /** The columns of a bank's fee that move money (ENG-03 FR 8). */
   readonly fees: readonly number[];
-  /** Several of them, or one in another money: no arithmetic is done with a fee. */
+  /** Several of them, or ones given back: no arithmetic is done with a fee. */
   readonly feeDoubt: boolean;
+  /** What is printed puts the currency of the fee in doubt: only a balance chain lets it be taken off. */
+  readonly feeUnsure: boolean;
   /** What the file prints of the currency of the fee; each entry is the candidates of one text. */
   readonly feeCurrencies: readonly (readonly string[])[];
-  /** Whether the file prints a currency of anything that is no fee. */
-  readonly amountCurrencyPrinted: boolean;
+  /** The figure columns that are no fee and print a currency in their name or beside their figures. */
+  readonly printsCurrency: ReadonlySet<number>;
+  /** Whether a column of currencies, not named as those of a purchase, may speak of the amounts. */
+  readonly currencyListed: boolean;
   /** Named a fee, with money in rows of their own too: a row with money there beside the amounts is to be looked at. */
   readonly looseFees: readonly number[];
   /** Named a fee and not read as figures: by data row, whether the cell holds something. */
@@ -189,7 +193,7 @@ const FEE_WORDS = [
     "kulut",
   ],
 ];
-const namesFee = (header: string): boolean => named(header, FEE_WORDS) || hasCompoundFee(header);
+export const namesFee = (header: string): boolean => named(header, FEE_WORDS) || hasCompoundFee(header);
 
 function hintOf(header: string, known: WordHint): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);
@@ -435,29 +439,34 @@ export function readTable(
       "header",
     );
   // A column of currencies, by its cells («EUR») or its name («eur», «Euro»), tells those of the amounts or of the fee.
+  const currencyColumns = [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))].map(
+    (column) => ({
+      ofFee: ofFee(column),
+      ofPurchase: ["original", "purchase"].includes(headerKind(headers[column]!) ?? ""),
+      said: mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
+    }),
+  );
   const listed = (own: boolean) =>
-    [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))]
-      .filter((column) => ofFee(column) === own)
-      .flatMap((column) =>
-        mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
-      );
+    currencyColumns.filter((column) => column.ofFee === own).flatMap((column) => column.said);
   const once = (sets: readonly (readonly string[])[]) => [
     ...new Map(sets.map((set) => [set.join(), set])).values(),
   ];
-  const ofAmounts = once([
-    ...[...figures.keys()].filter((column) => !fees.includes(column)).flatMap(beside),
-    ...listed(false),
-  ]);
+  const printed = new Map(
+    [...figures.keys()].filter((column) => !fees.includes(column)).map((column) => [column, beside(column)]),
+  );
+  const ofAmounts = once([...[...printed.values()].flat(), ...listed(false)]);
   const ofFees = once([...fees.flatMap(beside), ...listed(true)]);
   // With several currencies in the table the fee may be in any of them.
   const foreign = ofFees.some((fee) => ofAmounts.some((own) => !own.some((code) => fee.includes(code))));
   const unsure = fees.length > 0 && twinsDiffer(cells, data, headers, [...currencies, ...texts]);
-  const feeDoubt = fees.length > 1 || foreign || unsure || fees.some((column) => givesBack(figures, column));
+  const feeDoubt = fees.length > 1 || fees.some((column) => givesBack(figures, column));
   return {
     fees,
     feeDoubt,
+    feeUnsure: foreign || unsure,
     feeCurrencies: ofFees,
-    amountCurrencyPrinted: ofAmounts.length > 0,
+    printsCurrency: new Set([...printed].flatMap(([column, own]) => (own.length > 0 ? [column] : []))),
+    currencyListed: currencyColumns.some((own) => !own.ofFee && !own.ofPurchase && own.said.length > 0),
     looseFees: loose,
     textFees,
     stateColumns,

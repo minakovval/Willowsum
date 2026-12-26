@@ -24,6 +24,19 @@ describe("a joined name of a fee", () => {
     "Bankfee",
     "Bankgebühr (EUR)",
     "Bankgebühr in EUR",
+    "Entgelt",
+    "Entgelte",
+    "Spesen",
+    "Provision (EUR)",
+    "Kontoführungsentgelt",
+    "Überweisungsentgelt",
+    "Bearbeitungsentgelt",
+    "Fremdwährungsentgelt",
+    "Auslandseinsatzentgelt",
+    "Kontoführungskosten",
+    "Bankprovision",
+    "Bankkostnad",
+    "Pankkipalvelumaksu",
   ])("ENG-06@engine FR 2: «%s» names a fee", (header) => {
     expect(isCompoundFee(header)).toBe(true);
     expect(wordHint(header).fee).toBe(true);
@@ -49,6 +62,14 @@ describe("a joined name of a fee", () => {
     "Toffee",
     "Cost centre",
     "Tax",
+    "Arbeitsentgelt",
+    "Nettoentgelt",
+    "Entgeltart",
+    "Reisespesen",
+    "Verkaufsprovision",
+    "Provisionsgutschrift",
+    "Kostnad",
+    "Palkka",
   ])("ENG-06@engine FR 2: «%s» names no fee", (header) => {
     expect(hasCompoundFee(header)).toBe(false);
     expect(wordHint(header).fee).toBe(false);

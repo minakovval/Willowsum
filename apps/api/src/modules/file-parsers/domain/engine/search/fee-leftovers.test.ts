@@ -35,6 +35,25 @@ describe("fee: a third column that agrees with no row", () => {
     }
   });
 
+  it.each(["Total (no VAT)", "Sum at rate", "Net at bank rate", "Net amount No", "Сума (курс НБУ)"])(
+    "ENG-03@engine, FR 8: «%s» is a sum, whatever word of a rate or a number is in its name",
+    (name) => {
+      for (const feeIncluded of [true, false]) {
+        const result = answer(file(`Amount; Fee; ${name}`, ...rows), { feeIncluded });
+        expect(unchecked(result)).toEqual([true, true, false]);
+        expect(result.money!.review).toBe(true);
+      }
+    },
+  );
+
+  it.each(["Exchange rate", "Rate USD", "Курс НБУ", "Card number"])(
+    "ENG-03@engine, FR 8: «%s» is a rate or a number and no third column",
+    (name) => {
+      const cells = file(`Amount; Fee; ${name}`, "-100,00; 2,90; 7", "-50,00; 1,00; 3", "-20,00;; 9");
+      expect(unchecked(answer(cells, { feeIncluded: false }))).toEqual([false, false, false]);
+    },
+  );
+
   it("ENG-03@engine, FR 8: a pair of columns with such a total is marked too", () => {
     const cells = file(
       "Debit; Credit; Fee; Total",
@@ -82,6 +101,26 @@ describe("fee: the currency of the amounts is not printed", () => {
     const result = answer(cells, { feeIncluded: false }, more);
     expect(signed(result)).toEqual(["-203.50", "-50.00", "-20.00"]);
     expect(unchecked(result)).toEqual([false, false, false]);
+  });
+
+  it.each([
+    ["Rate USD", "1,08", "1,09"],
+    ["Cashback (USD)", "", "0,50"],
+    ["Limit USD", "", "1000,00"],
+    ["Original currency", "USD", "USD"],
+  ])("ENG-03@engine, FR 8: «%s» tells no currency of the amounts", (name, first, second) => {
+    const own = file(`Amount; Fee (USD); ${name}`, `-200,00; 3,50; ${first}`, `-50,00;; ${second}`);
+    const result = answer(own);
+    expect(signed(result)).toEqual(["-200.00", "-50.00"]);
+    expect(unchecked(result)).toEqual([true, false]);
+    expect(result.money!.review).toBe(true);
+  });
+
+  it.each([
+    ["Amount (USD); Fee (USD)", "-200,00; 3,50", "-50,00;"],
+    ["Amount; Fee (USD); Currency", "-200,00; 3,50; USD", "-50,00;; USD"],
+  ])("ENG-03@engine, FR 8: «%s» prints it, and the fee is taken off", (header, ...own) => {
+    expect(signed(answer(file(header, ...own), { feeIncluded: false }))).toEqual(["-203.50", "-50.00"]);
   });
 
   it("ENG-03@engine, FR 8: two columns «Currency» that differ in a row leave the fee out", () => {
@@ -146,6 +185,76 @@ describe("fee: a column that is not read", () => {
     expect(unchecked(result)).toEqual([true, true, true]);
     expect(result.money!.review).toBe(true);
   });
+});
+
+describe("fee: guards that no other test holds", () => {
+  it("ENG-03@engine, FR 8: of a pair the filled side is checked against the third column", () => {
+    const cells = file(
+      "Debit; Credit; Fee; Net",
+      "100,00;; 2,90; 102,90",
+      ";50,00; 1,00; 49,00",
+      ";60,00; 1,00; 55,00",
+    );
+    const result = answer(cells, { roles: { amount: { out: 2, in: 3 }, balance: null }, feeIncluded: true });
+    expect(unchecked(result)).toEqual([false, false, true]);
+  });
+
+  it("ENG-03@engine, FR 8: the answered currency allows a fee in it", () => {
+    const cells = file("Amount; Fee (USD)", "-200,00; 3,50", "-50,00;");
+    const currency = { kind: "one", code: "USD" } as const;
+    const result = answer(cells, { currency, feeIncluded: false });
+    expect(signed(result)).toEqual(["-203.50", "-50.00"]);
+    expect(unchecked(result)).toEqual([false, false]);
+  });
+
+  it("ENG-03@engine, FR 8: other money that is not read marks the rows with a fee", () => {
+    const cells = file(
+      "Amount; Fee; Net",
+      "-100,00; 2,90; 107,10 net",
+      "-50,00; 1,00; 55,00 net",
+      "-20,00;; 20,00 net",
+    );
+    expect(unchecked(answer(cells, { feeIncluded: false }))).toEqual([true, true, false]);
+  });
+
+  it("ENG-03@engine, FR 8: a row of an unread fee alone is marked in the report", () => {
+    const cells = file(
+      "Amount; MCC; Fee",
+      "-200,00; 5411; 3,50",
+      "; 5812; ?",
+      "-20,00; 5999; 1,00",
+      "-30,00; 5999; 1,00",
+    );
+    const result = answer(cells, { feeIncluded: false });
+    expect(reportOf(result, 2)!.marks).toContain("fee-unchecked");
+    expect(result.money!.review).toBe(true);
+  });
+
+  it("ENG-03@engine, FR 8: a row of a loose fee alone is marked in the report", () => {
+    const cells = file("Amount; Fee", "-200,00; ", "; 5,00", "-20,00; 1,00", "-30,00; ");
+    const result = answer(cells);
+    expect(reportOf(result, 2)!.marks).toContain("fee-unchecked");
+  });
+});
+
+describe("fee: a line above the table that is not about the account", () => {
+  const cells = file("Amount; Fee (USD)", "-200,00; 3,50", "-50,00;");
+
+  it.each(["Overdraft charge: 5 USD", "Account fee: 5 USD", "Exchange rate 1 EUR = 1,10 USD", "USD"])(
+    "ENG-03@engine, FR 8: «%s» names no account, and the fee is not taken off",
+    (line) => {
+      const result = answer(cells, {}, { lines: [line] });
+      expect(signed(result)).toEqual(["-200.00", "-50.00"]);
+      expect(unchecked(result)).toEqual([true, false]);
+    },
+  );
+
+  it.each(["Currency: USD", "Opening balance 500,00 USD", "Рахунок у USD"])(
+    "ENG-03@engine, FR 8: «%s» names it",
+    (line) => {
+      expect(signed(answer(cells, { feeIncluded: false }, { lines: [line] }))).toEqual(["-203.50", "-50.00"]);
+    },
+  );
 });
 
 describe("short forms in another letter case", () => {
