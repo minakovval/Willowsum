@@ -13,7 +13,8 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
 
 1. **Estimate first** (owner, 2026-12-26): nothing starts without a recorded estimate. Code and documents: SP;
    the author opens the branch with an empty commit that carries the `SP:` line of the PR body (lead's decision,
-   2026-12-26). Research: a question and a cap in dollars, in the thread's first checklist. At 1.5× the estimate (SP × the current SP price, or the cap) stop and ask the owner
+   2026-12-26). Research: a question and a cap in dollars, in the thread's first checklist. At 2× the estimate (SP × the current SP price, or the cap) stop, ask the owner
+   and say why it grew
    ([sp.md](../../../docs/process/sp.md) §2).
    **Pick** one topic. Check that no open PR changes the same files (`gh api repos/{owner}/{repo}/pulls/N/files`).
 2. **Author**: a `pr-author` agent (Sonnet; Opus for money, encryption, schema) with `implement-requirement`, in its own
