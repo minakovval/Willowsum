@@ -16,7 +16,7 @@ export interface Mention {
 }
 
 /** `cell`: a whole currency cell or the text beside a number; `header`: a column name; `line`: a line above a table. */
-export type Place = "cell" | "header" | "line";
+export type MentionPlace = "cell" | "header" | "line";
 
 const NONE: Mention = Object.freeze({ codes: [], shared: [] });
 
@@ -38,7 +38,7 @@ const MAX_LINE_CHARS = 512;
 const plain = (text: string, bound: number = MAX_LINE_CHARS): string =>
   stripInvisible(text.slice(0, bound)).normalize("NFC").trim();
 
-export function mentionOf(text: string, place: Place): Mention {
+export function mentionOf(text: string, place: MentionPlace): Mention {
   const bound = place === "cell" ? MAX_SHAPED_CHARS : MAX_LINE_CHARS;
   const seen = plain(text, bound);
   if (seen === "") return NONE;
