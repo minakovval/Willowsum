@@ -25,6 +25,9 @@ const BALANCE_WORDS = new Set([...BALANCES, ...DOUBTFUL_BALANCES]);
 const LONGEST_BALANCE = Math.max(...[...BALANCE_WORDS].map((entry) => entry.split(" ").length));
 const NUMBER = /^\p{N}+(?:st|nd|rd|th)?$/u;
 
+/** What joins a balance word to its date. */
+const DATE_LINKS = new Set("на станом р as of on at from au a al am per vom з за від".split(" "));
+
 /** Longer texts are no date beside a balance word: the work stays small. */
 const MAX_WORDS = 24;
 
@@ -41,13 +44,17 @@ function balanceSpan(words: readonly string[]): readonly [number, number] | null
 /** A balance word in the description only orders the variants: it proves nothing. */
 export const mentionsBalance = (description: string): boolean => balanceSpan(wordsOf(description)) !== null;
 
-/** A balance word and nothing but dates, numbers, months or currencies beside it. */
+/** A balance word and nothing but dates with their links, numbers, months or currencies beside it. */
 export function isBalanceWithDate(description: string): boolean {
   const words = wordsOf(description);
   const span = words.length <= MAX_WORDS ? balanceSpan(words) : null;
   if (!span) return false;
   return [...words.slice(0, span[0]), ...words.slice(span[1])].every(
-    (word) => NUMBER.test(word) || monthOfName(word) !== null || isCurrencyText(word.toUpperCase()),
+    (word) =>
+      DATE_LINKS.has(word) ||
+      NUMBER.test(word) ||
+      monthOfName(word) !== null ||
+      isCurrencyText(word.toUpperCase()),
   );
 }
 

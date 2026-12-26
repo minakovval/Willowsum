@@ -25,7 +25,7 @@
 - [engine] Спільні правила: П-8, П-10, П-13, П-14, П-15, П-16, П-21
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/record-class.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/record-class.property.test.ts`
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/record-class.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/sec2602-answers.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/record-class.property.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу побачити один рядок мого файлу вже прочитаним і одним дотиком підтвердити його, щоб не проходити низку запитань.
 

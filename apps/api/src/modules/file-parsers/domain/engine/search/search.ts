@@ -368,21 +368,22 @@ function askedByAll(reads: readonly Read[]): OpenChoice[] {
   return askedByAny(reads).filter((choice) => counts.get(choice.record) === reads.length);
 }
 
+/** One answer may open the next question, and every round reads the whole table again: the work stays bounded. */
+export const MAX_CLASS_ROUNDS = 8;
+
 /**
- * The person's answers about records. Each must answer a question: of the file as it is read without it, one answer
- * opening the next, so they are taken in rounds.
+ * The person's answers about records. Each must answer a question that is shown: of the file as it is read without it,
+ * one answer opening the next, so they are taken in rounds.
  */
 function recordClasses(context: Context, found: Enumeration): ReadonlyMap<number, RecordClassValue> {
   const given = context.input.answers?.recordClasses ?? [];
   const applied = new Map<number, RecordClassValue>();
   const pending = new Map(given.map(({ record, value }) => [record, value]));
   if (pending.size !== given.length) throw invalid();
-  const roles = context.input.answers?.roles;
-  const sets = roles ? [answeredRoles(context.table, roles)] : found.exhausted ? [] : found.survivors;
-  while (pending.size > 0) {
-    const reads = sets.flatMap((set) => readSet({ ...context, classes: applied }, set) ?? []);
+  for (let round = 0; pending.size > 0; round++) {
+    if (round === MAX_CLASS_ROUNDS) throw invalid();
     const before = pending.size;
-    for (const { record, variants } of reads.flatMap((read) => read.ledger.openChoices)) {
+    for (const { record, variants } of choose({ ...context, classes: applied }, found).asked) {
       const value = pending.get(record);
       if (value === undefined || !(variants as readonly RecordClassValue[]).includes(value)) continue;
       applied.set(record, value);

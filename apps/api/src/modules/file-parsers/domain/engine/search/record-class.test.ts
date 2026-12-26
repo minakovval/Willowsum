@@ -125,6 +125,11 @@ describe("a record that may be the opening balance", () => {
       "Opening balance 01.03",
       "Balance brought forward 1 March 2026",
       "Solde initial EUR",
+      "Opening balance as of 01.03.2026",
+      "Вхідний залишок станом на 01.03.2026",
+      "Залишок на початок 01.03.2026 р.",
+      "Solde initial au 01/03/2026",
+      "Saldo anterior a 01/03",
     ]) {
       const result = search(plain(`13.03.2026; ${text}; 100`), { answers: roles });
       expect(asked(result)).toEqual([question(1, "balance", "operation")]);
