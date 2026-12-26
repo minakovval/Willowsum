@@ -2,35 +2,12 @@
 // yet; which of the two it is, only a balance chain or the person says. A fee is taken off once, whatever its sign.
 import type { Decimal } from "@willowsum/domain-kernel";
 
-import type { Figure, Table } from "./roles.ts";
+import { moves, type Figure, type Table } from "./roles.ts";
 
 export interface FeeCell {
   /** Without a sign; null for an empty cell, a zero and an unread one. */
   readonly fee: Decimal | null;
   readonly unread: boolean;
-}
-
-const moves = (figure: Figure, row: number): boolean =>
-  figure.unread[row]! || (!!figure.values[row] && !figure.values[row].isZero());
-
-/**
- * The columns a header names as a fee that move money beside another column. A `loose` one also has money in a row of
- * its own: it may be a side of the amounts, so no arithmetic is done with it.
- */
-export function feeColumns(figures: ReadonlyMap<number, Figure>): {
-  readonly fees: readonly number[];
-  readonly loose: readonly number[];
-} {
-  const others = [...figures.values()].filter((f) => !f.hint.fee && !f.hint.balance && !f.excluded);
-  const fees: number[] = [];
-  const loose: number[] = [];
-  for (const own of figures.values()) {
-    if (!own.hint.fee) continue;
-    const rows = [...own.values.keys()].filter((row) => moves(own, row));
-    const beside = rows.filter((row) => others.some((other) => moves(other, row)));
-    if (beside.length > 0) (beside.length < rows.length ? loose : fees).push(own.column);
-  }
-  return { fees, loose };
 }
 
 /** Whether a loose column outside these amounts has money in the row. */
