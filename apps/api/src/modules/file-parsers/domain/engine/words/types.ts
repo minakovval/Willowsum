@@ -24,7 +24,7 @@ export type OperationState = "pending" | "booked" | "declined" | "cancelled";
 interface Versioned {
   /** The day of the last change of the words (ENG-12 FR 6). */
   readonly version: string;
-  /** Public pages the words were read on. */
+  /** Keys of the public pages the words were read on, listed in SOURCES.md: the server never opens them. */
   readonly sources: readonly string[];
   /** Words kept from knowledge of the language that none of `sources` shows. */
   readonly unverified: readonly string[];

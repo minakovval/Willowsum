@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { BALANCE_PHRASES, DIRECTION_MARKS, DIRECTION_WORDS, TOTAL_PHRASES } from "../table/figure-words.ts";
 import { FIGURE_ADDITIONS } from "./figures-additions.ts";
@@ -6,6 +7,10 @@ import { PINNED } from "../../../../../../test/engine-words.pinned.test-helper.t
 import { flatten, wordChanges } from "./words.diff.test-helper.ts";
 
 const LANGUAGES = "en de fr es pt it nl pl cs sk ro hu el sv da nb fi uk".split(" ");
+const PAGE_LINES = readFileSync(new URL("./SOURCES.md", import.meta.url), "utf8").match(/^- .*$/gm) ?? [];
+const PAGES = new Map(
+  PAGE_LINES.map((line) => /^- `(\w+)`: <(.+)>$/.exec(line)).map((m) => [m?.[1] ?? "", m?.[2] ?? ""]),
+);
 const LOCAL = ["en-GB", "en-US", "en-CA", "fr-CA"];
 const all = DICTIONARIES as Readonly<Record<string, (typeof DICTIONARIES)[keyof typeof DICTIONARIES]>>;
 
@@ -81,7 +86,13 @@ describe("ENG-12@engine FR 6: versions, sources and the difference of an update"
     expect(table.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(table.sources.length).toBeGreaterThanOrEqual(1);
     expect(table.sources.length).toBeLessThanOrEqual(3);
-    for (const source of table.sources) expect(source).toMatch(/^https:\/\/[^\s]+$/);
+    for (const source of table.sources) expect(PAGES.get(source), source).toMatch(/^https:\/\/\S+$/);
+  });
+
+  it("ENG-12@engine FR 6: every page of SOURCES.md is named once and used by a table", () => {
+    const used = new Set(Object.values(tables).flatMap((table) => [...table.sources]));
+    expect([...PAGES.keys()].sort()).toEqual([...used].sort());
+    expect(PAGES.size).toBe(PAGE_LINES.length);
   });
 
   it.each(Object.entries(tables))("ENG-12@engine FR 6: %s is the pinned one", (name, table) => {

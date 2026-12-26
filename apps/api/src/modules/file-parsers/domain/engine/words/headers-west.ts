@@ -1,12 +1,11 @@
 // Header and state words of statement columns (west), as data: what each word can stand for, not what it means here.
 // A change of words needs a new `version` (the pinned list of the tests says which language and which words).
-import * as S from "./sources.ts";
 import type { Dictionary } from "./types.ts";
 
 // prettier-ignore
 export const WEST_DICTIONARIES = {
   en: {
-    version: "2026-12-26", sources: [S.multi_leger, S.bank2ynab, S.en_dol_main],
+    version: "2026-12-26", sources: ["multi_leger", "bank2ynab", "en_dol_main"],
     headers: {
       date: ["date", "transaction date"], booking: ["booking date", "posting date", "posted date",
       "booked date"], value: ["value date"], amount: ["amount", "transaction amount"], credit: ["credit",
@@ -27,7 +26,7 @@ export const WEST_DICTIONARIES = {
     "iban", "payer", "pending", "posted", "posted date", "processing", "rejected", "reversed", "state"],
   },
   de: {
-    version: "2026-12-26", sources: [S.gc_de, S.de1, S.multi_leger],
+    version: "2026-12-26", sources: ["gc_de", "de1", "multi_leger"],
     headers: {
       date: ["datum", "buchungsdatum", "transaktionsdatum"], booking: ["buchungstag", "buchungsdatum",
       "buchung"], value: ["wertstellung", "valuta", "valutadatum", "wertstellungsdatum"], amount: ["betrag",
@@ -48,7 +47,7 @@ export const WEST_DICTIONARIES = {
     "waehrung"],
   },
   fr: {
-    version: "2026-12-26", sources: [S.gc_fr, S.od_fr, S.fr1],
+    version: "2026-12-26", sources: ["gc_fr", "od_fr", "fr1"],
     headers: {
       date: ["date", "date de transaction", "date d opération", "date opération"],
       booking: ["date de comptabilisation", "date comptable"], value: ["date de valeur", "date valeur"],
@@ -66,7 +65,7 @@ export const WEST_DICTIONARIES = {
     "en attente", "en cours", "monnaie", "numéro de carte", "refusé", "rejeté", "tiers", "type d opération"],
   },
   es: {
-    version: "2026-12-26", sources: [S.es1, S.gc_es, S.mm_es],
+    version: "2026-12-26", sources: ["es1", "gc_es", "mm_es"],
     headers: {
       date: ["fecha", "fecha operación", "fecha de operación"], booking: ["fecha contable",
       "fecha de contabilización"], value: ["fecha valor", "fecha de valor"], amount: ["importe", "monto",
@@ -84,7 +83,7 @@ export const WEST_DICTIONARIES = {
     "fecha de contabilización", "fecha operación", "ordenante", "rechazado", "saldo disponible", "tarjeta"],
   },
   pt: {
-    version: "2026-12-26", sources: [S.gc_pt, S.mm_pt, S.pt2],
+    version: "2026-12-26", sources: ["gc_pt", "mm_pt", "pt2"],
     headers: {
       date: ["data", "data movimento", "data da operação", "data do movimento"],
       booking: ["data de lançamento", "data contabilística"], value: ["data valor"], amount: ["montante",
@@ -105,7 +104,7 @@ export const WEST_DICTIONARIES = {
     "status"],
   },
   it: {
-    version: "2026-12-26", sources: [S.it1, S.gc_it, S.od_it],
+    version: "2026-12-26", sources: ["it1", "gc_it", "od_it"],
     headers: {
       date: ["data", "data operazione"], booking: ["data contabile", "data registrazione"],
       value: ["data valuta", "valuta"], amount: ["importo", "ammontare"], credit: ["accredito", "avere",
@@ -124,7 +123,7 @@ export const WEST_DICTIONARIES = {
     "saldo disponibile", "stornato"],
   },
   nl: {
-    version: "2026-12-26", sources: [S.nl1, S.gc_nl, S.me_nl],
+    version: "2026-12-26", sources: ["nl1", "gc_nl", "me_nl"],
     headers: {
       date: ["datum", "transactiedatum"], booking: ["boekdatum", "boekingsdatum"], value: ["rentedatum",
       "valutadatum"], amount: ["bedrag", "transactiebedrag"], credit: ["bij", "credit"], debit: ["af",

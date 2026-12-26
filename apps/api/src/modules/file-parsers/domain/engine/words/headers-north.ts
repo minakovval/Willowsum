@@ -1,12 +1,11 @@
 // Header and state words of statement columns (north), as data: what each word can stand for, not what it means here.
 // A change of words needs a new `version` (the pinned list of the tests says which language and which words).
-import * as S from "./sources.ts";
 import type { Dictionary } from "./types.ts";
 
 // prettier-ignore
 export const NORTH_DICTIONARIES = {
   sv: {
-    version: "2026-12-26", sources: [S.sv3, S.gc_sv, S.mm_sv],
+    version: "2026-12-26", sources: ["sv3", "gc_sv", "mm_sv"],
     headers: {
       date: ["datum", "transaktionsdag", "transaktionsdatum"], booking: ["bokföringsdag", "bokföringsdatum",
       "bokförd"], value: ["valutadag", "valutadatum"], amount: ["belopp"], credit: ["insättning", "kredit"],
@@ -24,7 +23,7 @@ export const NORTH_DICTIONARIES = {
     "reserverat", "väntande"],
   },
   da: {
-    version: "2026-12-26", sources: [S.gc_da, S.od_da, S.da1],
+    version: "2026-12-26", sources: ["gc_da", "od_da", "da1"],
     headers: {
       date: ["dato", "transaktionsdato"], booking: ["bogføringsdato", "bogført"], value: ["valørdato",
       "rentedato"], amount: ["beløb"], credit: ["indsat", "kredit"], debit: ["hævet", "debet"],
@@ -40,7 +39,7 @@ export const NORTH_DICTIONARIES = {
     "modpart", "rentedato", "reserveret"],
   },
   nb: {
-    version: "2026-12-26", sources: [S.gc_nb, S.od_nb, S.nb1],
+    version: "2026-12-26", sources: ["gc_nb", "od_nb", "nb1"],
     headers: {
       date: ["dato", "transaksjonsdato"], booking: ["bokføringsdato", "bokført"], value: ["rentedato",
       "valuteringsdato", "valutadato"], amount: ["beløp", "sum"], credit: ["inn", "inn på konto", "kredit"],
@@ -58,7 +57,7 @@ export const NORTH_DICTIONARIES = {
     "venter"],
   },
   fi: {
-    version: "2026-12-26", sources: [S.fi_rs, S.gc_fi, S.db_fi],
+    version: "2026-12-26", sources: ["fi_rs", "gc_fi", "db_fi"],
     headers: {
       date: ["päivämäärä", "päivä", "tapahtumapäivä"], booking: ["kirjauspäivä"], value: ["arvopäivä"],
       amount: ["määrä", "summa", "määrä euroa"], credit: ["hyvitys", "kredit", "pano"], debit: ["veloitus",

@@ -1,12 +1,11 @@
 // Header and state words of statement columns (east), as data: what each word can stand for, not what it means here.
 // A change of words needs a new `version` (the pinned list of the tests says which language and which words).
-import * as S from "./sources.ts";
 import type { Dictionary } from "./types.ts";
 
 // prettier-ignore
 export const EAST_DICTIONARIES = {
   pl: {
-    version: "2026-12-26", sources: [S.pl1, S.gc_pl, S.pl2],
+    version: "2026-12-26", sources: ["pl1", "gc_pl", "pl2"],
     headers: {
       date: ["data", "data operacji", "data transakcji"], booking: ["data księgowania"],
       value: ["data waluty"], amount: ["kwota", "kwota operacji"], credit: ["uznania", "wpływy", "uznanie"],
@@ -26,7 +25,7 @@ export const EAST_DICTIONARIES = {
     "zaksięgowane", "zrealizowana"],
   },
   cs: {
-    version: "2026-12-26", sources: [S.od_cs, S.me_cs, S.cs2],
+    version: "2026-12-26", sources: ["od_cs", "me_cs", "cs2"],
     headers: {
       date: ["datum", "datum transakce"], booking: ["datum zaúčtování", "datum zúčtování", "zaúčtováno"],
       value: ["datum valuty", "valuta"], amount: ["částka", "objem", "suma"], credit: ["příjem", "kredit",
@@ -45,7 +44,7 @@ export const EAST_DICTIONARIES = {
     "číslo karty"],
   },
   sk: {
-    version: "2026-12-26", sources: [S.gc_sk, S.me_sk, S.od_sk],
+    version: "2026-12-26", sources: ["gc_sk", "me_sk", "od_sk"],
     headers: {
       date: ["dátum", "dátum transakcie"], booking: ["dátum zaúčtovania", "dátum zúčtovania",
       "dátum účtovania"], value: ["dátum valuty"], amount: ["suma", "čiastka"], credit: ["príjem", "kredit"],
@@ -64,7 +63,7 @@ export const EAST_DICTIONARIES = {
     "zamietnuté", "účtovný zostatok", "čakajúce", "čiastka", "číslo karty"],
   },
   ro: {
-    version: "2026-12-26", sources: [S.od_ro, S.mm_ro, S.ro_min],
+    version: "2026-12-26", sources: ["od_ro", "mm_ro", "ro_min"],
     headers: {
       date: ["data", "data tranzacției"], booking: ["data procesării", "data contabilizării",
       "data înregistrării"], value: ["data valutei", "data valorii"], amount: ["suma", "sumă"],
@@ -85,7 +84,7 @@ export const EAST_DICTIONARIES = {
     "suma creditată", "suma debitată", "tip tranzacție", "în așteptare", "în procesare"],
   },
   hu: {
-    version: "2026-12-26", sources: [S.gc_hu, S.hu1, S.od_hu],
+    version: "2026-12-26", sources: ["gc_hu", "hu1", "od_hu"],
     headers: {
       date: ["dátum", "tranzakció dátuma"], booking: ["könyvelés dátuma", "könyvelési dátum"],
       value: ["értéknap"], amount: ["összeg", "tranzakció összege"], credit: ["jóváírás"],
@@ -103,7 +102,7 @@ export const EAST_DICTIONARIES = {
     "kártyaszám", "könyvelt egyenleg", "sztornózott", "teljesített", "törölt", "visszavont"],
   },
   el: {
-    version: "2026-12-26", sources: [S.gc_el, S.el2, S.od_el],
+    version: "2026-12-26", sources: ["gc_el", "el2", "od_el"],
     headers: {
       date: ["ημερομηνία", "ημερομηνία συναλλαγής", "ημ νία"], booking: ["ημερομηνία καταχώρησης",
       "ημερομηνία λογιστικοποίησης"], value: ["ημερομηνία αξίας", "valeur"], amount: ["ποσό",
@@ -122,7 +121,7 @@ export const EAST_DICTIONARIES = {
     "λογιστικό υπόλοιπο", "σε εκκρεμότητα", "σε επεξεργασία"],
   },
   uk: {
-    version: "2026-12-26", sources: [S.gc_uk, S.me_uk, S.uk_mono],
+    version: "2026-12-26", sources: ["gc_uk", "me_uk", "uk_mono"],
     headers: {
       date: ["дата", "дата операції", "дата i час операції",
       "дата і час операції"], booking: ["дата проведення", "дата списання"],
