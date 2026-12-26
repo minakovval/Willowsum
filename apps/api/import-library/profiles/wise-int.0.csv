@@ -1,0 +1,9 @@
+TransferWise ID,Date,Amount,Currency,Description,Payment Reference,Running Balance,Exchange From,Exchange To,Exchange Rate,Payer Name,Payee Name,Payee Account Number,Merchant,Card Last Four Digits,Card Holder Full Name,Attachment,Note,Total fees
+CARD-000000008,02-04-2026,-310.25,EUR,Harbor Utility,,5984.11,,,,,,,Harbor Utility,0000,,,,0.00
+CARD-000000007,27-03-2026,-4.99,EUR,Lumen Stream,,6294.36,,,,,,,Lumen Stream,0000,,,,0.00
+TRANSFER-000000006,22-03-2026,125.35,EUR,Pinewood Refund,,6299.35,,,,Pinewood Refund,,,,,,,,0.00
+CARD-000000005,18-03-2026,-56.10,EUR,Vireo Fuel,,6174.00,,,,,,,Vireo Fuel,0000,,,,0.00
+CARD-000000004,14-03-2026,-1089.40,EUR,Quill Housing,,6230.10,,,,,,,Quill Housing,0000,,,,0.00
+CARD-000000003,09-03-2026,-7.80,EUR,Cafe Nimbus,,7319.50,,,,,,,Cafe Nimbus,0000,,,,0.00
+TRANSFER-000000002,05-03-2026,2350.75,EUR,Orbit Test Payroll,,7327.30,,,,Orbit Test Payroll,,,,,,,,0.00
+CARD-000000001,03-03-2026,-23.45,EUR,Zelta Grocer,,4976.55,,,,,,,Zelta Grocer,0000,,,,0.00

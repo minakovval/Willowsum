@@ -1,0 +1,9 @@
+Datum;Konto;Typ av transaktion;Värdepapper/beskrivning;Antal;Kurs;Belopp;Transaktionsvaluta;Courtage (SEK);Valutakurs;Instrumentvaluta;ISIN;Resultat
+2026-04-02;Testkonto;Uttag;Harbor Utility;;;-310,25;SEK;;;;;
+2026-03-27;Testkonto;Uttag;Lumen Stream;;;-4,99;SEK;;;;;
+2026-03-22;Testkonto;Insättning;Pinewood Refund;;;125,35;SEK;;;;;
+2026-03-18;Testkonto;Uttag;Vireo Fuel;;;-56,10;SEK;;;;;
+2026-03-14;Testkonto;Uttag;Quill Housing;;;-1089,40;SEK;;;;;
+2026-03-09;Testkonto;Uttag;Cafe Nimbus;;;-7,80;SEK;;;;;
+2026-03-05;Testkonto;Insättning;Orbit Test Payroll;;;2350,75;SEK;;;;;
+2026-03-03;Testkonto;Uttag;Zelta Grocer;;;-23,45;SEK;;;;;

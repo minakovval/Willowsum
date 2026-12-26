@@ -93,9 +93,13 @@ export function claimsFor(headers: readonly string[], profiles: readonly Profile
   const [first, ...rest] = (byHeaders.get(keyOf(names)) ?? []).map((entry) => claimsOf(entry, names));
   if (!first) return null;
   // Of several descriptions of one header line only what they all say alike acts.
-  return Object.fromEntries(
+  const agreed = Object.fromEntries(
     Object.entries(first).filter(([field, value]) =>
       rest.every((other) => JSON.stringify(other[field as keyof Claims]) === JSON.stringify(value)),
     ),
   ) as Claims;
+  // Which way a pair goes is said of its two columns: without the pair it says nothing.
+  const pairLost = !agreed.amount && [first, ...rest].some(({ amount }) => typeof amount === "object");
+  if (!pairLost) return agreed;
+  return Object.fromEntries(Object.entries(agreed).filter(([field]) => field !== "direction")) as Claims;
 }

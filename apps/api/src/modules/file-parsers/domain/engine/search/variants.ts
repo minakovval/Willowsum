@@ -40,7 +40,7 @@ export interface Variant {
   /** Given back, the search reads exactly this; the earlier answers are in it. */
   readonly answers: TableAnswers;
   readonly settles: readonly FieldName[];
-  /** Why it stands at this place in the order. */
+  /** Why the search ranked it where it did; descriptions of a format may then move it (`profiles/order.ts`). */
   readonly because: Because;
   /** By `examples`; null: no operation there. */
   readonly reads: readonly (VariantRead | null)[];
