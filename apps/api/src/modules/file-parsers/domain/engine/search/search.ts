@@ -52,6 +52,14 @@ import {
   type Enumeration,
   type RoleSet,
 } from "./enumerate.ts";
+import {
+  moneyOf,
+  type CurrencyChoice,
+  type DebitedAnswer,
+  type Money,
+  type MoneyResult,
+  type RowMoney,
+} from "./money.ts";
 import { dateRole } from "../words/hints.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, readTable, type Table } from "./roles.ts";
@@ -70,6 +78,10 @@ export interface TableAnswers {
    * that is no operation of the present reading is refused; answers are read once the amount is settled.
    */
   readonly direction?: readonly DirectionAnswer[];
+  /** Read once the amount is settled, as the typed amounts are. */
+  readonly currency?: CurrencyChoice;
+  /** Amounts of the account typed for records of `money.typable`, one row each. */
+  readonly debited?: readonly DebitedAnswer[];
 }
 
 export interface SearchInput {
@@ -81,6 +93,12 @@ export interface SearchInput {
   readonly excel?: ReadonlySet<number>;
   /** What the printed balance counts; null: the chain proves no direction. */
   readonly balanceMeans: BalanceMeaning | null;
+  /** The account line and the file header above the table. */
+  readonly lines?: readonly string[];
+  /** Currency of the account the person chose. */
+  readonly chosenCurrency?: string | null;
+  /** Country of the bank, two letters: it only orders variants. */
+  readonly country?: string | null;
   readonly answers?: TableAnswers;
 }
 
@@ -97,7 +115,11 @@ export type OpenField =
    * The records of the operations whose amount is unknown for a reason other than an open direction: both a debit and a
    * credit, or no value stated. No net amount is guessed.
    */
-  | { readonly field: "row-amount"; readonly records: readonly number[] };
+  | { readonly field: "row-amount"; readonly records: readonly number[] }
+  /** What changed the account: one currency of it, or each row's own. */
+  | { readonly field: "currency"; readonly variants: readonly CurrencyChoice[] }
+  /** Operations of `by-row` whose row prints no code: the same answer with `rest` closes it. */
+  | { readonly field: "row-currency"; readonly records: readonly number[] };
 
 export interface SearchOperation {
   readonly record: number;
@@ -105,6 +127,11 @@ export interface SearchOperation {
   /** Signed; null while its direction is open, or while `row-amount` lists its record. */
   readonly amount: Decimal | null;
   readonly balance: Decimal | null;
+  /** Of `amount`; null while open. */
+  readonly currency: string | null;
+  /** The purchase, beside the amount of the account and never in its place. */
+  readonly original: RowMoney["original"];
+  readonly marks: RowMoney["marks"];
 }
 
 export interface SearchReading {
@@ -141,6 +168,8 @@ export interface SearchResult {
   readonly live: readonly RoleSet[];
   /** What the chain of the shown set does; null while the amount is open. */
   readonly chain: ChainState["state"] | null;
+  /** Null while the amount is open. */
+  readonly money: MoneyResult | null;
   /** Every record of the table that is no operation of `reading`, with its reason: nothing vanishes. */
   readonly report: readonly ReportRow[];
   /** The bound of checked sets was spent: what is open stays open. */
@@ -550,6 +579,66 @@ function variantsOf<T extends AmountColumns | number | null>(all: readonly T[], 
   return [...first.values(), ...all.filter((value) => !first.has(key(value)))];
 }
 
+function currencyOf({ input, table }: Context, read: Read, direction: Direction): Money {
+  const { answers } = input;
+  // One balance moves in one currency: a chain that holds proves it, whoever named the columns.
+  const chain =
+    read.set.balance !== null && read.clean && read.chain.state === "holds" && read.chain.evidential;
+  return moneyOf(
+    {
+      cells: input.cells,
+      table,
+      amount: read.set.amount,
+      balance: read.set.balance,
+      chain,
+      unverified: direction.unlinked.map((row) => read.operations[row]!.index),
+      operations: read.operations.map((record) => record.index),
+      lines: input.lines ?? [],
+      chosenCurrency: input.chosenCurrency ?? null,
+      country: input.country ?? null,
+      answer: answers?.currency,
+      debited: answers?.debited ?? [],
+    },
+    invalid,
+  );
+}
+
+/** The operations of the chosen columns, without the rows that print no amount of the account and with the typed. */
+function readingOf(
+  { table, main }: Context & { readonly main: MainDates | null },
+  read: Read,
+  direction: Direction,
+  own: Money,
+  openBalance: boolean,
+): SearchReading {
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const balances = read.set.balance === null ? null : table.figures.get(read.set.balance)!.values;
+  const at = new Map(read.operations.map((record, i) => [record.index, i]));
+  const records = [...new Set([...at.keys(), ...own.typed.keys()])]
+    .filter((record) => !own.excluded.has(record))
+    .sort((a, b) => a - b);
+  const operations = records.map((record): SearchOperation => {
+    const i = at.get(record);
+    const row = rowOf.get(record);
+    const printed = i === undefined ? (balances?.[row!] ?? null) : (read.operations[i]!.balance ?? null);
+    return {
+      record,
+      date: i === undefined ? (main!.dates[row!] ?? null) : read.operations[i]!.date,
+      amount: own.typed.get(record) ?? direction.rows[i!]!.amount,
+      balance: openBalance ? null : printed,
+      ...own.rows.get(record)!,
+    };
+  });
+  let chronological: readonly number[] | null = null;
+  if (!openBalance && read.set.balance === null) {
+    const newest = rowOrder(read.direction.dateColumns) === "newest-first";
+    chronological = newest ? [...records].reverse() : records;
+  } else if (!openBalance && own.typed.size === 0) {
+    chronological = chronologicalOf(read, direction)?.filter((record) => !own.excluded.has(record)) ?? null;
+  }
+  return { ledger: read.ledger, operations, chronological };
+}
+
 /**
  * The variants of the amount with what the headers say, which only orders them: a pair whose headers name the sides is
  * offered that way round (the direction reads the same headers), and one that names both stands before the others, a
@@ -599,6 +688,9 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   const direction = directionOf(context, chosen);
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
+  const own = read && currencyOf(context, read, direction!);
+  // A row typed or set aside asks nothing about its direction.
+  const skipped = new Set(own?.money.typable);
 
   const open: OpenField[] = [];
   const numbers = numberQuestion(new Map([...table.figures].map(([column, f]) => [column, f.number])));
@@ -619,17 +711,20 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     const live = chosen.live.map((set) => set.balance);
     open.push({ field: "balance", variants: variantsOf([...seen.balances, null], live) });
   }
-  if (direction?.rows.some((row) => row.amount === null && row.magnitude)) {
+  const records = direction ? read!.operations.map((record) => record.index) : [];
+  const askedRows = direction?.rows.filter((_, i) => !skipped.has(records[i]!)) ?? [];
+  if (direction && askedRows.some((row) => row.amount === null && row.magnitude)) {
     const variants = direction.rule?.basis === "open" ? direction.rule.alive : null;
     open.push({ field: "direction", variants });
   }
   // By the direction, not the reading: the rows are asked about also while no reading is shown.
-  const directionRecords = direction ? read!.operations.map((record) => record.index) : [];
-  const unstated = directionRecords.filter((_, i) => {
+  const unstated = records.filter((record, i) => {
     const row = direction!.rows[i]!;
-    return row.amount === null && !row.magnitude;
+    return row.amount === null && !row.magnitude && !skipped.has(record);
   });
   if (unstated.length > 0) open.push({ field: "row-amount", records: unstated });
+  if (own?.ask) open.push({ field: "currency", variants: own.ask });
+  if (own && own.withoutCode.length > 0) open.push({ field: "row-currency", records: own.withoutCode });
 
   const person = !!answers?.roles;
   const primary = dates?.primary;
@@ -670,18 +765,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
         )
       : null;
   const reading: SearchReading | null =
-    read && direction && main
-      ? {
-          ledger: read.ledger,
-          operations: read.operations.map((record, i) => ({
-            record: record.index,
-            date: record.date,
-            amount: direction.rows[i]!.amount,
-            balance: balance === undefined ? null : record.balance,
-          })),
-          chronological: balance === undefined ? null : chronologicalOf(read, direction),
-        }
-      : null;
+    read && direction && own && main ? readingOf(context, read, direction, own, balance === undefined) : null;
   return Object.freeze({
     table: found.firstRecord,
     columns,
@@ -689,10 +773,11 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     amount,
     balance: balance ?? null,
     direction,
-    directionRecords,
+    directionRecords: records,
     dates,
     mainDates: main,
     reading,
+    money: own?.money ?? null,
     breaks: broken ?? (person ? unheld : seen.broken),
     live: chosen.live,
     chain: read?.chain.state ?? null,
@@ -703,6 +788,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
       ledger: (read ?? chosen.unused)?.ledger ?? null,
       amountColumns: read ? columnsOfAmount(read.set.amount) : [],
       operations: new Set(reading?.operations.map((operation) => operation.record)),
+      setAside: new Set(own?.money.typable),
     }),
     exhausted: seen.exhausted,
     checkedSets: seen.checked,

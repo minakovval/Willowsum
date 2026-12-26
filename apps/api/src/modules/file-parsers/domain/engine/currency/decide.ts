@@ -7,15 +7,9 @@ import { Decimal, DomainError, isCurrencyCode } from "@willowsum/domain-kernel";
 import { rowOrder, type DateColumn } from "../direction/chain.ts";
 import { decideDirection, type DirectionCell } from "../direction/decide.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
+import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
-import {
-  headerKind,
-  mentionOf,
-  minorDigits,
-  type HeaderKind,
-  type Mention,
-  type MentionPlace,
-} from "./mention.ts";
+import { headerKind, mentionOf, minorDigits, type HeaderKind, type Mention } from "./mention.ts";
 import { COMMON_CODES, COUNTRY_CURRENCY } from "./words.ts";
 
 /** A rate and an amount may differ by this share, in one of the two directions of the rate (marked ✱ there). */
@@ -152,12 +146,16 @@ function soleCode({ codes, shared, unknown }: Evidence): string | null {
   return fits ? code! : null;
 }
 
-/** Each text once, however often it repeats. */
-function reader(place: MentionPlace): (text: string) => Mention {
+/**
+ * Each cell text once, however often it repeats. Of a cell only the start and that it is longer are read, so that is
+ * the key: long texts of one length share a hash, and a look among them would cost their number.
+ */
+function reader(): (text: string) => Mention {
   const known = new Map<string, Mention>();
   return (text) => {
-    let mention = known.get(text);
-    if (!mention) known.set(text, (mention = mentionOf(text, place)));
+    const key = text.slice(0, MAX_SHAPED_CHARS + 1);
+    let mention = known.get(key);
+    if (!mention) known.set(key, (mention = mentionOf(key, "cell")));
     return mention;
   };
 }
@@ -183,7 +181,7 @@ const allows = (mention: Mention, code: string): boolean =>
 
 /** A column of amounts (with the text beside its numbers) or of currencies (with its cells). */
 function sourceOf(header: string, texts: readonly (string | null)[] | undefined): Source {
-  const read = reader("cell");
+  const read = reader();
   const named = noEvidence();
   add(named, mentionOf(header, "header"));
   const printed = noEvidence();
