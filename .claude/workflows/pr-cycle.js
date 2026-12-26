@@ -7,13 +7,15 @@ export const meta = {
 // review: true asks for review-pr on a PR that is not sensitive but needs one (reviewed documents, REVIEWED_DOC_PATHS).
 const A = typeof args === 'string' ? JSON.parse(args) : args
 if (!A || !A.brief || !A.branch || !A.scratchpad) return { error: 'args missing brief/branch/scratchpad' }
+// Estimate first (owner, 2026-12-26): the brief carries the SP line, the author repeats it in the empty first commit.
+if (!/^SP: \d/m.test(A.brief)) return { error: 'brief has no «SP: N (…)» line: estimate before the start' }
 const S = A.scratchpad
 // Author context cap (weekly review 57, proposal 13). The Workflow API has no tool-call or token limit per agent(), so the
 // cap is a handover protocol: the author stops at this many tool calls, pushes, and returns «handover» with a short summary.
 const MAX_AUTHOR_TOOL_CALLS = 120
 const MAX_AUTHOR_HANDOVERS = 2
-// Sonnet authors are a trial of 20 PRs; the lead enables it per run with authorModel: 'sonnet'. Default opus.
-const AUTHOR_MODEL = A.authorModel || 'opus'
+// Sonnet is the default author; the lead passes authorModel: 'opus' for money, encryption and schema (token economy).
+const AUTHOR_MODEL = A.authorModel || 'sonnet'
 const OUT = { type: 'object', properties: { pr: { type: 'integer' }, head: { type: 'string' }, verdict: { type: 'string', description: 'opened | handover | pushed | blocked | merged | ci-red | Ready | Changes requested' }, review_id: { type: 'string' }, patch: { type: 'string' }, notes: { type: 'string', description: 'at most 4 short lines' }, sensitive: { type: 'boolean', description: 'author only: true if the PR got a sensitive label' } }, required: ['pr', 'head', 'verdict', 'review_id', 'patch', 'notes'] }
 // The author must say whether the PR is sensitive: it decides whether there is a review.
 const AUTHOR_OUT = { ...OUT, required: [...OUT.required, 'sensitive'] }
