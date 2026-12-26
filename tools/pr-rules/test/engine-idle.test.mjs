@@ -107,6 +107,15 @@ test('connecting a file brings the full run back, for it and for what it imports
   }
 });
 
+test('an integration test inside the engine is a start: the shards run it', () => {
+  const root = tree({ [`${E}/a.it.test.ts`]: 'import "./idle.ts";\n' });
+  assert.equal(idle(root, `${E}/idle.ts`), false);
+  assert.equal(idle(root, `${E}/used.ts`), false);
+  assert.equal(idle(root, `${E}/helper.ts`), true);
+  const nested = tree({ [`${E}/sub/a.it.test.ts`]: 'import "../helper.ts";\n' });
+  assert.equal(idle(nested, `${E}/helper.ts`), false);
+});
+
 test('a path that cannot be followed file by file makes every engine file used', () => {
   const at = 'apps/api/src/modules/imports/run.ts';
   for (const [file, text] of [
@@ -253,4 +262,12 @@ test('integration-main: only `alert` writes issues; a failed or timed-out shard 
   assert.equal([...code(main).matchAll(/:\s*write\b/g)].length, 1);
   for (const m of main.matchAll(/uses: (\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
   assert.match(wf('daily-main-check.yml'), /fetch-depth: 0/);
+});
+
+test('integration-main: the alert has its own issue, found by its marker among the bot’s issues', () => {
+  const alert = code(job(wf('integration-main.yml'), 'alert'));
+  assert.match(alert, /<!-- main-check:integration-main -->/);
+  assert.match(alert, /\(\.html_url \| contains\("\/issues\/"\)\) and \.user\.login=="github-actions\[bot\]"/);
+  assert.match(alert, /contains\("<!-- main-check:integration-main -->"\)/);
+  assert.doesNotMatch(alert, /per_page=1"/);
 });

@@ -25,11 +25,19 @@ test('e2e-main: 3-hourly schedule at an off-minute and manual dispatch, no push;
   assert.match(main, /^ {2}e2e:\n(?: {4}.*\n)*? {4}needs: decide\n/m);
   assert.match(main, /^ {2}e2e:\n(?: {4}.*\n)*? {4}if: needs\.decide\.outputs\.needed == 'true'\n/m);
   assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}needs: \[decide, e2e\]\n/m);
-  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}if: failure\(\) && \(needs\.decide\.result == 'failure' \|\| needs\.e2e\.result == 'failure'\) && github\.ref == 'refs\/heads\/main'\n/m);
+  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}if: always\(\) && \(needs\.decide\.result == 'failure' \|\| needs\.decide\.result == 'cancelled' \|\| needs\.e2e\.result == 'failure' \|\| needs\.e2e\.result == 'cancelled'\) && github\.ref == 'refs\/heads\/main'\n/m);
   assert.match(main, /labels=main-check/);
   assert.match(main, /BASE: \$\{\{ needs\.decide\.outputs\.base \}\}/);
   assert.match(main, /\$\{BASE\}\.\.\$\{SHA\}/);
   assert.doesNotMatch(main, /pull_request/);
+});
+
+test('e2e-main: the alert has its own issue, found by its marker among the bot’s issues', () => {
+  const alert = /^ {2}alert:\n((?: {4,}.*\n|\s*\n)*)/m.exec(main)[1];
+  assert.match(alert, /marker="<!-- main-check:e2e-main -->"/);
+  assert.match(alert, /\(\.html_url \| contains\("\/issues\/"\)\) and \.user\.login=="github-actions\[bot\]" and \(\(\.body \/\/ ""\) \| contains\("<!-- main-check:e2e-main -->"\)\)/);
+  assert.match(alert, /-f body="\$\{marker\}"\$'\\n'"\$text" -f 'labels\[\]=main-check'/);
+  assert.doesNotMatch(alert, /per_page=1"/);
 });
 
 test('e2e-main: `decide` has a read-only token, the whole history, and runs the tested script', () => {
