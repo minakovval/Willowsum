@@ -31,7 +31,7 @@ export const LOCAL_DICTIONARIES = {
     version: "2026-12-26", sources: [S.ca1, S.bank2ynab],
     headers: {
       date: ["transaction date"], amount: ["cad$", "usd$"], balance: ["balance"],
-      description: ["description 1", "description 2"], type: ["account type"], account: ["account number"],
+      description: ["description 1", "description 2"], account: ["account number"],
       reference: ["cheque number"],
     },
     states: {},

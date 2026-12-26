@@ -21,8 +21,8 @@ export interface HeaderMatch {
   readonly language: WordsLanguage;
 }
 
-/** A longer cell is no header; the bound also keeps the work of a hostile one small. */
-const MAX_HEADER_LENGTH = 32_000;
+/** A longer cell is no header; checked before `normalize`, which is quadratic on a long run of combining marks. */
+const MAX_HEADER_LENGTH = 1_000;
 
 const LOCAL_CURRENCY: ReadonlySet<string> = new Set(["грн", "zł", "kč", "kr", "ft", "lei", "лв"]);
 
@@ -39,7 +39,9 @@ export function normalizeHeader(header: string): string {
   return header
     .normalize("NFKC")
     .toLowerCase()
-    .replace(BRACKETED, (group, inside: string) => (isCurrency(inside.trim()) ? " " : group))
+    .replace(BRACKETED, (group, inside: string) =>
+      isCurrency(inside.trim().replace(/\.$/, "")) ? " " : group,
+    )
     .replace(/[^\p{L}\p{M}\p{N}$]+/gu, " ")
     .trim();
 }
@@ -59,13 +61,17 @@ for (const [language, dictionary] of Object.entries(DICTIONARIES) as [WordsLangu
   for (const [role, words] of Object.entries(dictionary.headers) as [HeaderRole, readonly string[]][]) {
     for (const key of new Set(words.map(fold))) {
       const matches = INDEX.get(key) ?? [];
-      matches.push({ role, language });
+      matches.push(Object.freeze({ role, language }));
       INDEX.set(key, matches);
     }
   }
 }
 
+for (const matches of INDEX.values()) Object.freeze(matches);
+
+const NO_ROLES: readonly HeaderMatch[] = Object.freeze([]);
+
 export function rolesOfHeader(header: string): readonly HeaderMatch[] {
-  if (header.length > MAX_HEADER_LENGTH) return [];
-  return INDEX.get(fold(normalizeHeader(header))) ?? [];
+  if (header.length > MAX_HEADER_LENGTH) return NO_ROLES;
+  return INDEX.get(fold(normalizeHeader(header))) ?? NO_ROLES;
 }

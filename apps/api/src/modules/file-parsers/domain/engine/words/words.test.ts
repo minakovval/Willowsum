@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BALANCE_PHRASES, DIRECTION_MARKS, DIRECTION_WORDS, TOTAL_PHRASES } from "../table/figure-words.ts";
 import { FIGURE_ADDITIONS } from "./figures-additions.ts";
 import { DICTIONARIES, normalizeHeader, rolesOfHeader } from "./roles.ts";
@@ -18,6 +18,11 @@ describe("ENG-06@engine FR 2: the dictionaries of column words", () => {
   it("ENG-06@engine FR 2: covers the 17 languages and Ukrainian, local banks apart", () => {
     expect(Object.keys(all).sort()).toEqual([...LANGUAGES, ...LOCAL].sort());
     expect(LANGUAGES.length).toBeGreaterThanOrEqual(18);
+  });
+
+  it("ENG-12@engine FR 6: no pinned table disappears", () => {
+    const names = [...Object.keys(all), ...Object.keys(FIGURE_ADDITIONS).map((k) => `figures:${k}`)];
+    expect(names.sort()).toEqual(Object.keys(PINNED).sort());
   });
 
   it.each(LANGUAGES)("ENG-06@engine FR 2: %s has a date, an amount, a description and a balance", (name) => {
@@ -131,12 +136,63 @@ describe("ENG-06@engine FR 2: the roles a header can stand for", () => {
     expect(normalizeHeader("й")).not.toBe(normalizeHeader("и"));
   });
 
-  it("ENG-06@engine FR 2: a hostile header of 32 000 signs takes under 50 ms", () => {
+  it("ENG-06@engine FR 2: a Cyrillic letter never loses its mark in the lookup", () => {
+    expect(rolesOfHeader("Дата операції")).not.toEqual([]);
+    expect(rolesOfHeader("Дата операціі")).toEqual([]);
+  });
+
+  it("ENG-06@engine FR 2: gives a word only the role its sources show", () => {
+    expect(roles("Αξία", "el")).toEqual(["amount"]);
+    expect(roles("Ημερομηνία αξίας", "el")).toEqual(["value"]);
+    expect(rolesOfHeader("Maksu")).toEqual([]);
+    expect(roles("Palvelumaksu", "fi")).toEqual(["fee"]);
+    expect(roles("Account type", "en-CA")).toEqual([]);
+  });
+
+  it("ENG-06@engine FR 2: reads the Ukrainian and the Latin «і» of the operation time", () => {
+    expect(roles("Дата \u0456 час операції", "uk")).toEqual(["date"]);
+    expect(roles("Дата i час операції", "uk")).toEqual(["date"]);
+  });
+
+  it("ENG-06@engine FR 2: drops an abbreviated currency in brackets, keeps a sign in brackets", () => {
+    expect(roles("Сума (грн.)", "uk")).toEqual(["amount"]);
+    expect(roles("Saldo (kr.)", "da")).toEqual(["balance"]);
+    expect(normalizeHeader("Amount (-)")).toBe("amount");
+    expect(normalizeHeader("Balance (pts.)")).toBe("balance pts");
+  });
+
+  it("ENG-06@engine FR 2: the caller cannot change what the next one gets", () => {
+    for (const header of ["Valuta", "no such header", "a".repeat(1_001)]) {
+      const matches = rolesOfHeader(header);
+      expect(Object.isFrozen(matches), header.slice(0, 20)).toBe(true);
+      expect(matches.every((match) => Object.isFrozen(match))).toBe(true);
+    }
+  });
+
+  it("ENG-06@engine FR 2: a header longer than 1 000 signs has no role", () => {
+    expect(rolesOfHeader(`date${" ".repeat(996)}`)).not.toEqual([]);
+    expect(rolesOfHeader(`date${" ".repeat(997)}`)).toEqual([]);
+  });
+
+  it("ENG-06@engine FR 2: a long run of combining marks is never normalised", () => {
+    const header = `a${"\u0344".repeat(16_000)}${"\u0323".repeat(15_999)}`;
+    const normalize = vi.spyOn(String.prototype, "normalize");
+    try {
+      expect(rolesOfHeader(header)).toEqual([]);
+      expect(normalize).not.toHaveBeenCalled();
+    } finally {
+      normalize.mockRestore();
+    }
+  });
+
+  it("ENG-06@engine FR 2: a hostile header of 1 000 or 32 000 signs takes under 50 ms", () => {
     for (const unit of ["(", "( ", "a ", "a\u0301", "[eur", " .", "ß"]) {
-      const header = unit.repeat(32_000).slice(0, 32_000);
-      const started = performance.now();
-      rolesOfHeader(header);
-      expect(performance.now() - started, JSON.stringify(unit)).toBeLessThan(50);
+      for (const length of [1_000, 32_000]) {
+        const header = unit.repeat(length).slice(0, length);
+        const started = performance.now();
+        rolesOfHeader(header);
+        expect(performance.now() - started, JSON.stringify(unit)).toBeLessThan(50);
+      }
     }
     expect(rolesOfHeader(`date${" ".repeat(40_000)}`)).toEqual([]);
   });

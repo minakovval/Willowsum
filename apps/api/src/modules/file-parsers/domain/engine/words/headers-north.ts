@@ -64,7 +64,7 @@ export const NORTH_DICTIONARIES = {
       amount: ["määrä", "summa", "määrä euroa"], credit: ["hyvitys", "kredit", "pano"], debit: ["veloitus",
       "debet", "otto"], balance: ["saldo"], description: ["selitys", "viesti", "kuvaus"],
       counterparty: ["saaja", "maksaja", "saaja maksaja", "saajan nimi"], currency: ["valuutta"],
-      fee: ["maksu", "palvelumaksu", "kulut"], state: ["tila"], type: ["laji", "tapahtumalaji", "tyyppi"],
+      fee: ["palvelumaksu", "kulut"], state: ["tila"], type: ["laji", "tapahtumalaji", "tyyppi"],
       account: ["tili", "tilinumero", "iban"], card: ["kortti", "kortin numero"], reference: ["viite",
       "viitenumero", "arkistointitunnus"],
     },
