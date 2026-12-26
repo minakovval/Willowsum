@@ -7,13 +7,15 @@ export const meta = {
 // review: true asks for review-pr on a PR that is not sensitive but needs one (reviewed documents, REVIEWED_DOC_PATHS).
 const A = typeof args === 'string' ? JSON.parse(args) : args
 if (!A || !A.brief || !A.branch || !A.scratchpad) return { error: 'args missing brief/branch/scratchpad' }
+// Estimate first (owner, 2026-12-26): the brief carries the SP line, the author repeats it in the empty first commit.
+if (!/^SP: \d/m.test(A.brief)) return { error: 'brief has no «SP: N (…)» line: estimate before the start' }
 const S = A.scratchpad
 // Author context cap (weekly review 57, proposal 13). The Workflow API has no tool-call or token limit per agent(), so the
 // cap is a handover protocol: the author stops at this many tool calls, pushes, and returns «handover» with a short summary.
 const MAX_AUTHOR_TOOL_CALLS = 120
 const MAX_AUTHOR_HANDOVERS = 2
-// Sonnet authors are a trial of 20 PRs; the lead enables it per run with authorModel: 'sonnet'. Default opus.
-const AUTHOR_MODEL = A.authorModel || 'opus'
+// Sonnet is the default author; the lead passes authorModel: 'opus' for money, encryption and schema (token economy).
+const AUTHOR_MODEL = A.authorModel || 'sonnet'
 const OUT = { type: 'object', properties: { pr: { type: 'integer' }, head: { type: 'string' }, verdict: { type: 'string', description: 'opened | handover | pushed | blocked | merged | ci-red | Ready | Changes requested' }, review_id: { type: 'string' }, patch: { type: 'string' }, notes: { type: 'string', description: 'at most 4 short lines' }, sensitive: { type: 'boolean', description: 'author only: true if the PR got a sensitive label' } }, required: ['pr', 'head', 'verdict', 'review_id', 'patch', 'notes'] }
 // The author must say whether the PR is sensitive: it decides whether there is a review.
 const AUTHOR_OUT = { ...OUT, required: [...OUT.required, 'sensitive'] }
@@ -37,7 +39,7 @@ const rv = (skill, slot) => `${C}\nLoad ${skill} and review PR #${N} at head ${H
 let r, s
 if (REVIEW) {
   phase('Review')
-  const jobs = [() => agent(rv('review-pr', A.slot + 10), { label: `review:#${N}`, phase: 'Review', schema: OUT, agentType: 'pr-reviewer', model: A.reviewModel || 'opus' })]
+  const jobs = [() => agent(rv('review-pr', A.slot + 10), { label: `review:#${N}`, phase: 'Review', schema: OUT, agentType: 'pr-reviewer', model: A.reviewModel || 'sonnet' })]
   if (A.sensitive) jobs.push(() => agent(rv('security-review', A.slot + 20), { label: `security:#${N}`, phase: 'Review', schema: OUT, agentType: 'pr-reviewer', model: A.secModel || 'opus' }))
   ;[r, s] = await parallel(jobs)
   if (!r || (A.sensitive && !s)) return { a, r, s }
@@ -68,7 +70,7 @@ phase('Fix')
 const f = await agent(`${C}\nLoad fix-review-findings for PR #${N} (head ${H}). Reviews: review-pr ${r.review_id} (${r.verdict}, patch ${r.patch || 'none'})${s ? `; security ${s.review_id} (${s.verdict}, patch ${s.patch || 'none'})` : ''}. Apply blocking items from the patches verbatim (security wins on conflict); fix cheap non-blocking items only if the reviewer gave a patch. If you must deviate from a patch, stop: verdict «blocked». Merge origin/main if behind (separate commit, same push). Scratchpad ${S}/pr${N}-fix/. Push; return new head and «pushed».`, { label: `fix:#${N}`, phase: 'Fix', schema: OUT, agentType: 'pr-author', model: 'sonnet' })
 if (!f || f.verdict !== 'pushed') return { a, r, s, f }
 phase('Confirm')
-const c = await agent(`${C}\nConfirmation round on PR #${N}: old head ${H}, findings review-pr ${r.review_id}${s ? `, security ${s.review_id}` : ''}; new head ${f.head}. Load review-pr${s ? ' and security-review (§7 if the diff adds a guard, endpoint, query or sensitive path)' : ''}; check the diff since ${H} fixes the findings and changes nothing else (a merge of main must be mechanical: compare git merge-tree with the merge commit's tree). Scratchpad ${S}/pr${N}-conf/. Post ${s ? 'two reviews («Verdict: …» and «Security verdict: …»)' : 'one review («Verdict: …»)'} on ${f.head}; each review body MUST contain the line «Model: <your model id>». Return head and verdict(s).`, { label: `confirm:#${N}`, phase: 'Confirm', schema: OUT, agentType: 'pr-reviewer', model: 'opus' })
+const c = await agent(`${C}\nConfirmation round on PR #${N}: old head ${H}, findings review-pr ${r.review_id}${s ? `, security ${s.review_id}` : ''}; new head ${f.head}. Load review-pr${s ? ' and security-review (§7 if the diff adds a guard, endpoint, query or sensitive path)' : ''}; check the diff since ${H} fixes the findings and changes nothing else (a merge of main must be mechanical: compare git merge-tree with the merge commit's tree). Scratchpad ${S}/pr${N}-conf/. Post ${s ? 'two reviews («Verdict: …» and «Security verdict: …»)' : 'one review («Verdict: …»)'} on ${f.head}; each review body MUST contain the line «Model: <your model id>». Return head and verdict(s).`, { label: `confirm:#${N}`, phase: 'Confirm', schema: OUT, agentType: 'pr-reviewer', model: s ? 'opus' : 'sonnet' })
 const cok = !!c && /Ready/.test(c.verdict) && !/Changes/.test(c.verdict)
 const g = cok ? await merge(f.head) : null
 return summary({ pr: N, head: (g && g.head) || f.head, done: !!g && g.merged, a, r, s, f, c, g })
