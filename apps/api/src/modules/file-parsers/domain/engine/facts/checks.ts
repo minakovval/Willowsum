@@ -21,12 +21,18 @@ export type CheckState = "passed" | "failed" | "impossible";
 
 /** Where a reference figure comes from. There is no «computed»: such a figure proves nothing (ENG-07 FR 3). */
 export type Reference =
-  | { readonly origin: "printed"; readonly record: number; readonly value: Decimal }
+  | {
+      readonly origin: "printed";
+      readonly record: number;
+      readonly value: Decimal;
+      /** The cell that prints it, for a line whose figure the ledger does not read as its own. */
+      readonly column?: number;
+    }
   | { readonly origin: "previous-statement" | "person"; readonly value: Decimal };
 
 /** A reference as a check keeps it: the figure is an exact decimal string, so a check can leave the parse worker. */
 export type CheckReference =
-  | { readonly origin: "printed"; readonly record: number; readonly value: string }
+  | { readonly origin: "printed"; readonly record: number; readonly value: string; readonly column?: number }
   | { readonly origin: "previous-statement" | "person"; readonly value: string };
 
 export type Unavailable =
@@ -83,6 +89,8 @@ export interface FigureComparison extends Scope {
   readonly records?: readonly number[];
   /** The operations of this account and currency, where the file holds several: an end balance is one of their ends. */
   readonly operations?: readonly number[];
+  /** The number the file prints in a cell, read by the file's rule: what a reference to one cell is checked against. */
+  readonly cellAt?: (record: number, column: number) => Decimal | null;
 }
 
 type Ledger = Pick<RecordLedger, "records">;
@@ -136,10 +144,10 @@ function isEndBalance(ledger: Ledger, record: LedgerRecord, operations?: readonl
 
 /**
  * A printed reference is a figure the ledger itself read in that very record, as its balance or its amount: in a
- * balance, total, intro or footer line, or in a total that did not add up. A record where the ledger read neither is
- * refused; naming a single cell as the reference comes with row 11 of the plan. Until then the `amount` of a line with
- * two amount columns is their sum, not one printed figure. In an operation only its printed balance is one, never its
- * own amount, and only at an end of the file.
+ * balance, total, intro or footer line, or in a total that did not add up; or, naming a cell, the number that cell
+ * prints in any record that is no operation. The `amount` of a line with two amount columns is their sum, not one
+ * printed figure. In an operation only its printed balance is one, never its own amount, and only at an end of the
+ * file.
  */
 function isPrintedAt(
   ledger: Ledger,
@@ -164,7 +172,14 @@ export function compareFigures(ledger: Ledger, input: FigureComparison): Check {
   if ("unavailable" in reference) return check(kind, input, impossible(reference.unavailable));
   const { origin, value } = reference;
   const record = reference.origin === "printed" ? ledger.records[reference.record] : undefined;
-  const printed = origin === "printed" && record !== undefined && isPrintedAt(ledger, record, input, value);
+  let printed = false;
+  if (reference.origin === "printed") {
+    const { column } = reference;
+    printed =
+      column !== undefined && record?.class !== "operation"
+        ? (input.cellAt?.(reference.record, column)?.equals(value) ?? false)
+        : record !== undefined && isPrintedAt(ledger, record, input, value);
+  }
   if (!printed && origin !== "previous-statement" && origin !== "person") {
     throw new FactsError("REFERENCE_NOT_PRINTED", record?.index ?? null);
   }

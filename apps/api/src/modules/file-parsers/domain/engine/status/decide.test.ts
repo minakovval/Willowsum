@@ -304,4 +304,27 @@ describe("status of the figures", () => {
     expect(given).toMatchObject({ status: "verified", question: null });
     expect(state(given, "previous-closing-balance").because).toBe("periods-gap");
   });
+
+  it("ENG-07@engine, FR 2: only a later file with a readable opening of its own makes a gap", () => {
+    const overlap = previous({
+      closing: d("1000"),
+      lastDate: day(0),
+      rows: [{ date: day(-1), balance: d("1000") }],
+    });
+    const inside = statusOf({ rows: bare, previous: overlap, figures: { opening: "1500", closing: "1330" } });
+    expect(inside).toMatchObject({
+      status: "mismatch",
+      difference: { kind: "previous-closing-balance", value: "-500" },
+    });
+    const tooLong = statusOf({
+      rows: [
+        ["-100", "1500"],
+        ["-50", "1400"],
+      ],
+      balancePlace: "before",
+      previous: previous({ closing: d("1000") }),
+      figures: { opening: "1500.0000000000000000001", closing: "1350" },
+    });
+    expect(tooLong.status).toBe("mismatch");
+  });
 });

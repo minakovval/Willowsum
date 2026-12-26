@@ -60,7 +60,11 @@ import {
   type MoneyResult,
   type RowMoney,
 } from "./money.ts";
+import { mentionOf } from "../currency/mention.ts";
 import { dateRole } from "../words/hints.ts";
+import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
+import { brokenStatus, markOf, placeOfBreak, statusOf } from "../status/reading.ts";
+import type { FileStatus, PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, readTable, type Table } from "./roles.ts";
 
@@ -109,6 +113,14 @@ export interface SearchInput {
   /** Country of the bank, two letters: it only orders variants. */
   readonly country?: string | null;
   readonly answers?: TableAnswers;
+  /**
+   * Records of `cells` above or below the table that speak of it: its printed balances and turnovers are read there and
+   * in the table itself (ENG-07 FR 4). Nothing else outside the table is read.
+   */
+  readonly around?: readonly number[];
+  /** The account of the table and the statement before it, where the caller knows them. */
+  readonly account?: string | null;
+  readonly previous?: PreviousStatement | null;
 }
 
 export type OpenField =
@@ -180,6 +192,8 @@ export interface SearchResult {
   readonly reading: SearchReading | null;
   /** «Не сходиться»: where the balance chain breaks. */
   readonly breaks: Broken | null;
+  /** ENG-07 FR 2: by currency of the shown operations; null while nothing is shown and nothing breaks. */
+  readonly status: FileStatus | null;
   /** The role sets the chain does not rule out; none under a person's roles that read operations. */
   readonly live: readonly RoleSet[];
   /** What the chain of the shown set does; null while the amount is open. */
@@ -218,6 +232,8 @@ interface Context {
   /** The person's answers about records, by record. */
   readonly classes: ReadonlyMap<number, RecordClassValue>;
   readonly orderUnknown: boolean;
+  /** The lines that print a figure, in the table and `around` it: read once. */
+  readonly figureLines: readonly FigureLine[];
 }
 
 /**
@@ -303,6 +319,17 @@ function readSet(context: Context, set: RoleSet): Read | null {
   const at = <T>(column: readonly (T | null)[]) =>
     rows.map((row) => (row === undefined ? null : column[row]!));
   const figures = [...table.figures.values()];
+  const ends = printedFigures(context.figureLines, {
+    mark: markOf(table, set),
+    operations: new Set(operations.map((record) => record.index)),
+    currency: undefined,
+    several: false,
+  });
+  const [opening, closing] = [ends.opening, ends.closing].map((end) =>
+    end && "value" in end ? end.value : null,
+  );
+  // Ends in two currencies are not the two ends of one balance.
+  const both = !!opening && !!closing && endsShareCurrency(context.figureLines, null);
   const direction: DirectionInput = {
     rows: operations.map((record) => ({
       cells: amounts.map((column) =>
@@ -314,8 +341,8 @@ function readSet(context: Context, set: RoleSet): Read | null {
     headers: amounts.map((column) => table.headers[column]!),
     headerSides: amounts.map((column) => context.sides[column]!),
     balanceMeans: input.balanceMeans,
-    opening: null,
-    closing: null,
+    opening: both ? opening : null,
+    closing: both ? closing : null,
     headerContradicts: [...amounts, ...(set.balance === null ? [] : [set.balance])].some(
       (column) => table.figures.get(column)!.hint.contradicts,
     ),
@@ -324,8 +351,10 @@ function readSet(context: Context, set: RoleSet): Read | null {
       .filter((f) => !amounts.includes(f.column) && f.column !== set.balance && !f.excluded)
       .map((f) => at(f.values)),
   };
+  // A line that prints a figure of the table is read, as that figure.
+  const printing = figureRecords(context.figureLines, operations);
   const unread =
-    own.some((record) => record.class === "unrecognised") ||
+    own.some((record) => record.class === "unrecognised" && !printing.has(record.index)) ||
     // The columns were searched without such a line, so nothing is proven for it.
     operations.some((record) => headers.has(record.index));
   return { set, ledger, operations, direction, chain: chainOf(direction), clean: !unread };
@@ -448,13 +477,52 @@ function choose(context: Context, found: Enumeration): Chosen {
 const signsOf = (direction: Direction): string =>
   direction.rows.map((row) => row.amount?.toString() ?? "?").join(";");
 
+/** The sum opening to closing moves by, when it is neither that of the amounts nor its opposite. */
+function wrongSum(
+  { opening, closing }: DirectionInput,
+  amounts: readonly (Decimal | null)[],
+): Decimal | null {
+  if (!opening || !closing || amounts.some((amount) => amount === null)) return null;
+  const sum = amounts.reduce<Decimal>((all, amount) => all.plus(amount!), closing.minus(closing));
+  const change = closing.minus(opening);
+  return change.equals(sum) || change.equals(sum.negated()) ? null : change;
+}
+
+/**
+ * Ends that add up under no sign of what the chain proves do not contradict it: they are the figure that fails the
+ * check, so the proof stands. Ends that fit the opposite signs leave the direction open.
+ */
+function decideAny(input: DirectionInput): Direction {
+  const direction = decideDirection(input);
+  if (!input.opening || direction.rows.every((row) => row.amount !== null)) return direction;
+  const alone = decideDirection({ ...input, opening: null, closing: null });
+  const amounts = alone.rows.map((row) => row.amount);
+  return wrongSum(input, amounts) ? alone : direction;
+}
+
+/** With signs still open: the difference of the closing balance when the printed signs and their opposite fail. */
+function endsOff({ direction: input }: Read, direction: Direction): string | null {
+  const open = direction.rule?.basis === "open" && direction.rows.every((row) => row.amount === null);
+  if (!open || input.rows.some((row) => row.type !== null)) return null;
+  const printed = input.rows.map((row) => {
+    const [cell, ...more] = row.cells.filter((c) => c && !c.value.isZero());
+    return cell && more.length === 0 ? cell.value : null;
+  });
+  if (input.headers.length !== 1) return null;
+  const change = wrongSum(input, printed);
+  if (!change) return null;
+  return change.minus(printed.reduce<Decimal>((all, v) => all.plus(v!), change.minus(change))).toFixed();
+}
+
 /** The direction of the shown set: proven by the chain only where every rival reads it the same (ENG-06 FR 3). */
-function directionOf(context: Context, chosen: Chosen): Direction | null {
-  const { read, rivals } = chosen;
-  if (!read) return null;
-  const decided = rivals.map((rival) => signsOf(decideDirection(rival.direction)));
+function directionOf(context: Context, chosen: Chosen, withEnds = true): Direction | null {
+  if (!chosen.read) return null;
+  const strip = (one: Read): Read =>
+    withEnds ? one : { ...one, direction: { ...one.direction, opening: null, closing: null } };
+  const [read, rivals] = [strip(chosen.read), chosen.rivals.map(strip)];
+  const decided = rivals.map((rival) => signsOf(decideAny(rival.direction)));
   const safe = read.clean && new Set(decided).size === 1;
-  let direction = decideDirection(safe ? read.direction : { ...read.direction, balanceMeans: null });
+  let direction = decideAny(safe ? read.direction : { ...read.direction, balanceMeans: null });
   for (const answer of context.input.answers?.direction ?? []) {
     direction =
       answer.field === "row" ? answerRow(direction, read, answer) : answerDirection(direction, answer);
@@ -512,7 +580,7 @@ function addsUp({ direction: input }: Read, direction: Direction, order: readonl
 }
 
 /** The break is told from the rows read: a line taken for a header may be one of them. */
-function breakOfRead({ input, table }: Context, read: Read): Broken | null {
+function breakOfRead({ input, table }: Context, read: Read): ReturnType<typeof breakOf> {
   const data = [...new Set([...table.data, ...read.operations.map((record) => record.index)])].sort(
     (a, b) => a - b,
   );
@@ -605,6 +673,27 @@ function primaryAnswered(decision: DateDecision, position: number): DateDecision
   return decision;
 }
 
+/** The records of the figure lines with one number that stand outside the operations. */
+function figureRecords(lines: readonly FigureLine[], operations: RecordLedger["records"]): Set<number> {
+  const first = operations[0]?.index ?? Infinity;
+  const last = operations.at(-1)?.index ?? -Infinity;
+  return new Set(
+    lines.flatMap((line) =>
+      line.number && (line.record < first || line.record > last) ? [line.record] : [],
+    ),
+  );
+}
+
+/** The records that may print a figure of the table: its own, its header lines excepted, and those `around` it. */
+function speaking({ cells, table, around = [] }: SearchInput): Set<number> {
+  const records = new Set(around.filter((record) => record >= 0 && record < cells.length));
+  for (let record = table.firstRecord; record <= Math.min(table.lastRecord, cells.length - 1); record++) {
+    records.add(record);
+  }
+  for (const header of table.headerRecords) records.delete(header);
+  return records;
+}
+
 function contextOf(input: SearchInput, table: Table): Context & { readonly main: MainDates | null } {
   const dates = datesOf(input, table);
   const main = dates && !yearQuestion(dates) ? mainDates(dates) : null;
@@ -625,6 +714,7 @@ function contextOf(input: SearchInput, table: Table): Context & { readonly main:
     dateColumn: table.dates[position] ?? 0,
     readDate,
     sides: table.headers.map(sideOfHeader),
+    figureLines: figureLines(input.cells, speaking(input)),
     classes: new Map(),
     orderUnknown: !main,
   };
@@ -767,10 +857,26 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   const { dates, main } = context;
   const chosen = choose(context, seen);
   const { read, balance } = chosen;
-  const direction = directionOf(context, chosen);
+  let direction = directionOf(context, chosen);
+  let own = read && currencyOf(context, read, direction!);
+  // Opening and closing balances add up one currency, their own: with several or another one they prove no direction.
+  const currencies = [...new Set([...(own?.rows.values() ?? [])].map((row) => row.currency))];
+  // While that of the rows is not known, whatever they name must be able to be the currency of the ends.
+  const ends =
+    currencies.length <= 1 &&
+    endsShareCurrency(
+      context.figureLines,
+      currencies[0] ?? null,
+      currencies[0] || !read
+        ? []
+        : read.operations.map((r) => mentionOf(input.cells[r.index]!.join(" "), "line")),
+    );
+  if (own && !ends) {
+    direction = directionOf(context, chosen, false);
+    own = currencyOf(context, read!, direction!);
+  }
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
-  const own = read && currencyOf(context, read, direction!);
   // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.
   const skipped = new Set(
     own?.money.typable.filter((record) => own.typed.has(record) || !own.calculable.has(record)),
@@ -851,6 +957,42 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
       : null;
   const reading: SearchReading | null =
     read && direction && own && main ? readingOf(context, read, direction, own, balance === undefined) : null;
+  const broke = broken ?? (person ? unheld : null);
+  const breaks = broke?.broken ?? (person ? null : seen.broken);
+  const difference = broke?.difference ?? (person ? null : seen.difference);
+  const account = input.account ?? null;
+  const status = reading
+    ? statusOf({
+        cells: input.cells,
+        reading,
+        lines: context.figureLines,
+        amountColumns: columnsOfAmount(read!.set.amount),
+        marked: table.marks !== null,
+        mark: markOf(table, read!.set),
+        setAside: own!.money.typable,
+        account,
+        balanceMeans: input.balanceMeans,
+        previous: input.previous ?? null,
+        breaks,
+        difference,
+      })
+    : breaks && brokenStatus(account, null, placeOfBreak(breaks), difference!);
+  // The ends may add up under neither sign of the amounts: then no answer makes the file add up.
+  // Only where every operation is surely a row of money: no figure line among them and none set aside.
+  const figured = new Set(context.figureLines.map((line) => line.record));
+  const sure = own && read!.clean && own.excluded.size === 0;
+  const off =
+    sure && ends && !read!.operations.some((r) => figured.has(r.index)) ? endsOff(read!, direction!) : null;
+  const unheldEnds =
+    off !== null && status !== null && status.status !== "mismatch"
+      ? brokenStatus(
+          account,
+          null,
+          read!.operations.map((r) => r.index),
+          off,
+          "closing-balance",
+        )
+      : null;
   return Object.freeze({
     table: found.firstRecord,
     columns,
@@ -863,7 +1005,8 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     mainDates: main,
     reading,
     money: own?.money ?? null,
-    breaks: broken ?? (person ? unheld : seen.broken),
+    breaks,
+    status: unheldEnds ?? status,
     live: chosen.live,
     chain: read?.chain.state ?? null,
     report: reportOf({
