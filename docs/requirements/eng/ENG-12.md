@@ -25,7 +25,7 @@
 - [engine] Спільні правила: П-9
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers
-- [engine] Перевіряється: —
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/reference/tables.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/words/words.test.ts`
 
 [engine] **Мета.** Як розробник рушія, я хочу бачити точність кожної зміни однією таблицею, щоб покращення одного банку не псувало читання іншого.
 
