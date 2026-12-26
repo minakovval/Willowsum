@@ -16,6 +16,7 @@ import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/pars
 import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
+import { namesCurrency } from "../words/currency.ts";
 import { wordHint, type WordHint } from "../words/hints.ts";
 import { isStateWord, knownMeaning, STATE_JOINT } from "./state.ts";
 
@@ -153,7 +154,22 @@ export function currencyMarked(cell: string): boolean {
   return [parsed?.before, parsed?.after].some((text) => !!text && CURRENCY_TEXT.test(text.trim()));
 }
 
-const FEE_WORDS = ["fee", "fees", "commission", "комісія", "комісії", "комісій"];
+const FEE_WORDS = [
+  "fee",
+  "fees",
+  "commission",
+  "commissions",
+  "charges",
+  "комісія",
+  "комісії",
+  "комісій",
+  "комісійні",
+  "gebühr",
+  "gebühren",
+  "frais",
+  "prowizja",
+  "prowizji",
+];
 const namesFee = (header: string): boolean => named(header, FEE_WORDS);
 
 function hintOf(header: string, known: WordHint): HeaderHint {
@@ -388,30 +404,34 @@ export function readTable(
     column,
     filled: data.map((record) => !isNoValue(cells[record]![column] ?? "")),
   }));
-  const codes = (column: number) =>
-    [headers[column]!, ...(figureCells.get(column)?.map((cell) => besideOf(cell) ?? "") ?? [])].flatMap(
-      (text) => mentionOf(text, "header").codes,
+  // The currencies each text may mean: one for a code, several for «$», none for a sign nobody knows. Each set once.
+  const mentions = (texts: readonly string[], place: "header" | "cell") =>
+    texts.flatMap((text) => {
+      const { codes, shared } = mentionOf(text, place);
+      return [...codes.map((code) => [code]), ...shared];
+    });
+  const beside = (column: number) =>
+    mentions(
+      [headers[column]!, ...(figureCells.get(column)?.map((cell) => besideOf(cell) ?? "") ?? [])],
+      "header",
     );
-  // A column of currencies names those of the amounts, or that of the fee.
-  const codesNamed = (own: boolean) =>
-    currencies
+  // A column of currencies, by its cells («EUR») or its name («eur», «Euro»), tells those of the amounts or of the fee.
+  const listed = (own: boolean) =>
+    [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))]
       .filter((column) => ofFee(column) === own)
-      .flatMap((column) => data.flatMap((record) => mentionOf(cells[record]![column] ?? "", "header").codes));
-  const money = new Set([
-    ...[...figures.keys()].filter((column) => !fees.includes(column)).flatMap(codes),
-    ...codesNamed(false),
+      .flatMap((column) =>
+        mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
+      );
+  const once = (sets: readonly (readonly string[])[]) => [
+    ...new Map(sets.map((set) => [set.join(), set])).values(),
+  ];
+  const ofAmounts = once([
+    ...[...figures.keys()].filter((column) => !fees.includes(column)).flatMap(beside),
+    ...listed(false),
   ]);
-  const feeCodes = new Set([...fees.flatMap(codes), ...codesNamed(true)]);
+  const ofFees = once([...fees.flatMap(beside), ...listed(true)]);
   // With several currencies in the table the fee may be in any of them.
-  // «$» names no code: it only says which currencies it may be.
-  const signs = fees.flatMap((column) =>
-    [headers[column]!, ...figureCells.get(column)!.map((cell) => besideOf(cell) ?? "")].flatMap((text) =>
-      mentionOf(text, "header").shared.filter((candidates) => candidates.length > 0),
-    ),
-  );
-  const foreign =
-    (money.size > 0 && feeCodes.size > 0 && new Set([...money, ...feeCodes]).size > 1) ||
-    (money.size > 0 && signs.some((candidates) => ![...money].some((code) => candidates.includes(code))));
+  const foreign = ofFees.some((fee) => ofAmounts.some((own) => !own.some((code) => fee.includes(code))));
   const feeDoubt = fees.length > 1 || foreign || fees.some((column) => givesBack(figures, column));
   return {
     fees,

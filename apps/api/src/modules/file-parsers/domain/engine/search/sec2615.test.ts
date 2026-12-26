@@ -68,10 +68,26 @@ describe("security: the bank's fee", () => {
       "-50,00; EUR; 1,00; USD",
     ],
     ["a sign", "Amount; Currency; Fee", "-200,00; EUR; $3,50", "-50,00; EUR; $1,00"],
+    ["a sign beside the amount", "Amount; Fee", "-$200,00; 3,50 EUR", "-$50,00; 1,00 EUR"],
+    ["two signs", "Amount; Fee", "-$200,00; £3,50", "-$50,00; £1,00"],
+    ["a sign in a column", "Amount; Currency; Fee (EUR)", "-200,00; $; 3,50", "-50,00; $; 1,00"],
+    ["a name in a column", "Amount; Currency; Fee (USD)", "-200,00; Euro; 3,50", "-50,00; Euro; 1,00"],
+    ["small letters", "Amount; Currency; Fee (USD)", "-200,00; eur; 3,50", "-50,00; eur; 1,00"],
     ["the purchase", "Amount (EUR); Paid (USD); Fee (USD)", "-200,00; -220,00; 3,50", "-50,00; -55,00; 1,00"],
   ])("ENG-03@engine, FR 8: a fee in another currency is not taken off: %s", (_, header, ...rows) => {
     expect(sure(apart(file(header, ...rows)))).toEqual([]);
   });
+
+  it.each([
+    ["the same sign", "Amount; Fee", "-$200,00; $3,50", "-$50,00; $1,00"],
+    ["a sign of the code", "Amount; Currency; Fee", "-200,00; USD; $3,50", "-50,00; USD; $1,00"],
+    ["a name of the code", "Amount; Currency; Fee (EUR)", "-200,00; Euro; 3,50", "-50,00; Euro; 1,00"],
+  ])(
+    "ENG-03@engine, FR 8: a fee in the money of the amounts is still taken off: %s",
+    (_, header, ...rows) => {
+      expect(signed(apart(file(header, ...rows)))).toEqual(["-203.50", "-51.00"]);
+    },
+  );
 
   it("ENG-03@engine, FR 8: rows where no equality holds are marked also where they are the most", () => {
     const cells = file("Gross; Fee; Net", "100,00; 2,90; 95,00", "100,00; 2,90; 94,00", "50,00; 1,00; 49,00");
@@ -82,6 +98,9 @@ describe("security: the bank's fee", () => {
     ["Комісія, грн", "3,50", "1,00"],
     ["Сума комісії", "3,50", "1,00"],
     ["Transaction fee", "3,50", "1,00"],
+    ["Bank charges", "3,50", "1,00"],
+    ["Комісійні", "3,50", "1,00"],
+    ["Frais bancaires", "3,50", "1,00"],
     ["Fee", "3,50 (1,75%)", "1,00 (2%)"],
   ])("ENG-03@engine, FR 8: a fee column that is not read is not passed over: %s %s", (header, one, two) => {
     const result = answer(file(`Amount; ${header}`, `-200,00; ${one}`, `-50,00; ${two}`, "-20,00;"));
