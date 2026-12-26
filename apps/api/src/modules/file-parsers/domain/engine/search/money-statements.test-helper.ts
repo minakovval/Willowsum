@@ -241,13 +241,19 @@ export function statementOf(seed: number): Statement {
   };
 }
 
-/** Numbers of the invariants: (а) silent wrong, (б) purchase as amount, (в) lost record, (г) truth, (д) variant. */
-export type Failure = "a" | "b" | "c" | "d" | "e";
+/**
+ * Numbers of the invariants: (а) silent wrong, (б) purchase as amount, (в) lost record, (г) truth, (д) variant,
+ * (е) wrong without review, (є) a purchase offered for a rate that is not the truth's.
+ */
+export type Failure = "a" | "b" | "c" | "d" | "e" | "f" | "g";
 
 export interface Checked {
   readonly failures: readonly { readonly invariant: Failure; readonly note: string }[];
   /** Operations checked by (г), and variants by (д). */
   readonly reached: number;
+  /** Rows filled by a rate, and files among the checked readings that asked for no review. */
+  readonly converted: number;
+  readonly unreviewed: number;
   readonly variants: number;
 }
 
@@ -283,8 +289,35 @@ export function check(seed: number): Checked {
       fail("c", `${note} ${read.join()} / ${rest.join()}`);
     }
   };
+  let [converted, unreviewed] = [0, 0];
+  const offered = (result: SearchResult, note: string) => {
+    for (const { record, amount, currency } of result.money?.byRate ?? []) {
+      const truth = s.truth.get(record)!;
+      const fits =
+        !!truth.bought &&
+        currency === truth.bought.code &&
+        amount.abs().equals(truth.bought.value) &&
+        amount.isNegative() === truth.debited.isNegative();
+      if (!fits) fail("g", `${note} row ${record} ${amount.toFixed(2)} ${currency}`);
+    }
+  };
+  const reviewed = (result: SearchResult, note: string) => {
+    if (!result.money || result.money.review) return;
+    unreviewed += 1;
+    for (const o of result.reading?.operations ?? []) {
+      const truth = s.truth.get(o.record)!;
+      const wrong =
+        (o.currency !== null && o.currency !== truth.currency) ||
+        (!!o.amount && !o.amount.equals(truth.debited));
+      if (wrong) fail("f", `${note} row ${o.record} ${o.amount?.toFixed(2)} ${o.currency}`);
+    }
+  };
   const look = (result: SearchResult, note: string, silent: boolean) => {
     everyRecord(result, note);
+    if (silent) {
+      offered(result, note);
+      reviewed(result, note);
+    }
     for (const operation of result.reading?.operations ?? []) {
       if (operation.currency === null) continue;
       if (isPurchase(operation) && !(s.alike && !silent)) fail("b", `${note} row ${operation.record}`);
@@ -340,12 +373,17 @@ export function check(seed: number): Checked {
       result = run(answers);
     }
     if (result.money!.typable.length > 0) {
+      offered(result, "truth");
+      const byRate = new Set(result.money!.byRate.map((row) => row.record));
+      converted += byRate.size;
       answers.debited = result.money!.typable.map((record) => ({
         record,
         value: s.truth.get(record)!.debited,
+        ...(byRate.has(record) && { rateDate: "2026-01-12" }),
       }));
       result = run(answers);
     }
+    reviewed(result, "truth");
     everyRecord(result, "truth");
     const operations = result.reading!.operations;
     if (operations.length !== s.truth.size) fail("d", `${operations.length} of ${s.truth.size} rows`);
@@ -391,5 +429,5 @@ export function check(seed: number): Checked {
       }
     }
   }
-  return { failures, reached, variants };
+  return { failures, reached, variants, converted, unreviewed };
 }

@@ -657,3 +657,19 @@ describe("review round 1", () => {
     expect(marks(decide(["03-Mar-26"]), "03-Mar-26")).toEqual([]);
   });
 });
+
+describe("a second column proves by two different dates", () => {
+  const two = (first: string[], second: string[]) =>
+    decideDates({ columns: [{ cells: first }, { cells: second }], uploadedOn: UPLOADED });
+
+  it("ENG-04@engine, edge case 9: two rows of one date are asked about, no order chosen", () => {
+    const decision = two(["06/05/2026", "06/05/2026"], ["2026-05-07", "2026-05-07"]);
+    expect(rule(decision)).toMatchObject({ value: null, basis: "open", because: "no-proof" });
+    expect(dateQuestion(decision)!.variants).toHaveLength(2);
+  });
+
+  it("ENG-04@engine FR 1: two different dates of the column still prove the order", () => {
+    const decision = two(["06/05/2026", "07/05/2026"], ["2026-05-07", "2026-05-08"]);
+    expect(rule(decision)).toMatchObject({ value: "dmy", basis: "proof", because: "second-date-column" });
+  });
+});

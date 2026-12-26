@@ -12,6 +12,8 @@ const INVARIANTS: readonly [Failure, string][] = [
   ["c", "operations and report hold every record"],
   ["d", "the truth is reached by answers"],
   ["e", "a variant reads exactly what it shows"],
+  ["f", "a file that asks for no review has no wrong currency or amount"],
+  ["g", "a purchase offered for a rate is the truth's, with its sign"],
 ];
 
 describe("money of the search, random statements", () => {
