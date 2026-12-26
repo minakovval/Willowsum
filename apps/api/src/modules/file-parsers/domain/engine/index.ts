@@ -142,7 +142,7 @@ export type {
 } from "./dates/column.ts";
 export { DATE_ORDERS, parseDate, type DateOrder, type ParsedDate } from "./dates/parse.ts";
 export { headerKind, mentionOf, minorDigits } from "./currency/mention.ts";
-export type { HeaderKind, Mention, Place } from "./currency/mention.ts";
+export type { HeaderKind, Mention, MentionPlace } from "./currency/mention.ts";
 export {
   amountQuestions,
   AmountsError,

@@ -8,7 +8,14 @@ import { rowOrder, type DateColumn } from "../direction/chain.ts";
 import { decideDirection, type DirectionCell } from "../direction/decide.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import { isNoValue } from "../table/values.ts";
-import { headerKind, mentionOf, minorDigits, type HeaderKind, type Mention, type Place } from "./mention.ts";
+import {
+  headerKind,
+  mentionOf,
+  minorDigits,
+  type HeaderKind,
+  type Mention,
+  type MentionPlace,
+} from "./mention.ts";
 import { COMMON_CODES, COUNTRY_CURRENCY } from "./words.ts";
 
 /** A rate and an amount may differ by this share, in one of the two directions of the rate (marked ✱ there). */
@@ -146,7 +153,7 @@ function soleCode({ codes, shared, unknown }: Evidence): string | null {
 }
 
 /** Each text once, however often it repeats. */
-function reader(place: Place): (text: string) => Mention {
+function reader(place: MentionPlace): (text: string) => Mention {
   const known = new Map<string, Mention>();
   return (text) => {
     let mention = known.get(text);
