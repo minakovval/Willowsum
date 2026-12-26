@@ -9,6 +9,16 @@ export const MAX_CHECKED_SETS = 20_000;
 export const MAX_VERIFIED_SETS = 24;
 /** Sets walked to their end to find where a chain breaks. */
 const MAX_BREAK_SETS = 1_000;
+/** Work of one search, counted and not timed. Past these rows no more sets are walked. */
+const MAX_WALKED_ROWS = 40_000_000;
+/** Past these additions a link of several rows is only compared with the total of its amounts, which drops no true set. */
+const MAX_ALL_ADDITIONS = 4_000_000;
+
+interface Budget {
+  rows: number;
+  additions: number;
+}
+const newBudget = (): Budget => ({ rows: MAX_WALKED_ROWS, additions: MAX_ALL_ADDITIONS });
 
 /** The place of a column in its table, not a figure of it. */
 export type ColumnIndex = number;
@@ -38,6 +48,8 @@ interface Walk {
   readonly links: number;
   /** Links of one row, which that row's amount fits exactly. */
   readonly tight: number;
+  /** No link has more than one amount: a link of several may hold only because their signs are free. */
+  readonly exact: boolean;
   /** An amount or a balance is not read: a chain without a break may still be the true one. */
   readonly untold: boolean;
   readonly broken: Broken | null;
@@ -71,7 +83,7 @@ interface Pending {
 }
 
 /** Whether these amounts, each with any sign, can add up to the change. A row that may be no operation may move nothing. */
-function fits(change: bigint, rows: readonly Pending[]): boolean {
+function fits(change: bigint, rows: readonly Pending[], budget: Budget): boolean {
   if (rows.length === 0) return change === 0n;
   const [first] = rows as [Pending];
   if (rows.length === 1) return size(change) === first.amount || (first.optional && change === 0n);
@@ -82,7 +94,10 @@ function fits(change: bigint, rows: readonly Pending[]): boolean {
     const next = new Set(optional ? sums : []);
     for (const sum of sums) next.add(sum + amount).add(sum - amount);
     work += next.size;
-    if (work > 2 * MAX_SUMS) return size(change) <= rows.reduce((all, row) => all + row.amount, 0n);
+    budget.additions -= next.size;
+    if (work > 2 * MAX_SUMS || budget.additions <= 0) {
+      return size(change) <= rows.reduce((all, row) => all + row.amount, 0n);
+    }
     sums = next;
   }
   return sums.has(change);
@@ -97,6 +112,7 @@ function walk(
   unreadBalance: readonly boolean[],
   reverse: boolean,
   toEnd: boolean,
+  budget: Budget,
 ): Walk {
   const rows = table.data.length;
   let previous: bigint | null = null;
@@ -107,10 +123,12 @@ function walk(
   let held = 0;
   let links = 0;
   let tight = 0;
+  let exact = true;
   let untold = false;
   let broken: Broken | null = null;
   for (let n = 0; n < rows; n++) {
     const row = reverse ? rows - 1 - n : n;
+    budget.rows--;
     if (unread.some((column) => column[row])) unknown = untold = true;
     if (unreadBalance[row]) untold = true;
     // A row that moves both columns of a pair may move them against each other.
@@ -122,8 +140,9 @@ function walk(
     if (printed === null || printed === undefined) continue;
     if (previous !== null && !unknown) {
       const change = printed - previous;
-      const holds = fits(change, pending);
+      const holds = fits(change, pending, budget);
       links++;
+      if (pending.length > 1) exact = false;
       if (holds && pending.length > 0) held++;
       if (holds && pending.length === 1 && change !== 0n) tight++;
       if (!holds) {
@@ -137,7 +156,7 @@ function walk(
     pending = [];
     unknown = false;
   }
-  return { holds: !broken && held > 0, held, links, tight, untold, broken };
+  return { holds: !broken && held > 0, held, links, tight, exact: exact && !untold, untold, broken };
 }
 
 /** Header words only order: a named column first, a contradicting one last, then the place in the file. */
@@ -162,16 +181,17 @@ export function enumerate(table: Table): Enumeration {
   const byRole = (role: "amount" | "balance") => [...usable].sort((a, b) => rank(a, role) - rank(b, role));
   const singles = byRole("amount");
   const balances = byRole("balance");
+  const budget = newBudget();
   let checked = 0;
   let exhausted = false;
   const spend = (): boolean => {
-    if (checked >= MAX_CHECKED_SETS) return !(exhausted = true);
+    if (checked >= MAX_CHECKED_SETS || budget.rows <= 0) return !(exhausted = true);
     checked++;
     return true;
   };
 
   const amounts: AmountColumns[] = [];
-  const found: { set: RoleSet; tight: number; order: number }[] = [];
+  const found: { set: RoleSet; tight: number; exact: boolean; order: number }[] = [];
   const tried: RoleSet[] = [];
   /** False when the bound is spent. */
   const tryBalance = (amount: AmountColumns, balance: ColumnIndex): boolean => {
@@ -180,14 +200,18 @@ export function enumerate(table: Table): Enumeration {
     const unread = columns.map((column) => table.figures.get(column)!.unread);
     const { unread: unreadBalance } = table.figures.get(balance)!;
     let best: number | null = null;
+    let exact = true;
     for (const reverse of [false, true]) {
       if (!spend()) return false;
-      const walked = walk(table, own, unread, scaled.get(balance)!, unreadBalance, reverse, false);
+      const walked = walk(table, own, unread, scaled.get(balance)!, unreadBalance, reverse, false, budget);
       // Unread cells rule nothing out: such a set stays a candidate.
-      if (walked.holds || (walked.untold && !walked.broken)) best = Math.max(best ?? 0, walked.tight);
+      if (walked.holds || (walked.untold && !walked.broken)) {
+        best = Math.max(best ?? 0, walked.tight);
+        exact &&= walked.exact;
+      }
     }
     if (tried.length < MAX_BREAK_SETS) tried.push({ amount, balance });
-    if (best !== null) found.push({ set: { amount, balance }, tight: best, order: found.length });
+    if (best !== null) found.push({ set: { amount, balance }, tight: best, exact, order: found.length });
     return true;
   };
   const tryAmount = (amount: AmountColumns) => {
@@ -204,10 +228,16 @@ export function enumerate(table: Table): Enumeration {
   // An unread cell may be money: a column of zeros and unread cells may be one side of a pair.
   const moving = usable.filter((f) => f.unread.includes(true) || f.values.some((v) => v && !v.isZero()));
   const moves = (figure: Figure, row: number) => !!figure.values[row] && !figure.values[row].isZero();
-  const holding = new Set(found.map(({ set }) => `${columnsOfAmount(set.amount).join()}:${set.balance}`));
+  // Only a chain of single rows tells that the column alone is enough.
+  const holding = new Set(
+    found.flatMap(({ set, exact }) =>
+      exact ? [`${columnsOfAmount(set.amount).join()}:${set.balance}`] : [],
+    ),
+  );
   pairs: for (const [i, first] of moving.entries()) {
     for (const second of moving.slice(i + 1)) {
       if (!spend()) break pairs;
+      budget.rows -= table.data.length;
       const pair = { out: first.column, in: second.column };
       const rows = [...first.values.keys()];
       if (!rows.some((row) => moves(first, row) && moves(second, row))) {
@@ -250,6 +280,7 @@ export function enumerate(table: Table): Enumeration {
       const pair = { out: Math.min(own, other.column), in: Math.max(own, other.column) };
       const key = `${pair.out}:${pair.in}`;
       if (paired.has(`${key}:${set.balance}`)) continue;
+      if (found.some((f) => isPair(f.set.amount, pair) && f.set.balance === set.balance)) continue;
       if (!paired.has(key) && !found.some(({ set }) => isPair(set.amount, pair))) amounts.push(pair);
       paired.add(key).add(`${key}:${set.balance}`);
       if (!tryBalance(pair, set.balance!)) break rivals;
@@ -288,15 +319,17 @@ export function strangeBalances(table: Table, set: RoleSet): readonly ColumnInde
   });
   const unreadTexts = table.unreadColumns.flatMap((c) => (c.balance ? [c.column] : []));
   if (others.length === 0) return unreadTexts;
+  const budget = newBudget();
   const scaled = scaledColumns(table);
   const amounts = own.map((column) => scaled.get(column)!);
   const unread = own.map((column) => table.figures.get(column)!.unread);
   const unexplained = others.filter(({ figure, printed }) => {
     const balance = scaled.get(figure.column)!;
     return ![false, true].some((reverse) => {
-      const walked = walk(table, amounts, unread, balance, figure.unread, reverse, true);
-      // A link with an unread cell is not checked and so counts against.
-      return walked.held * 2 > printed - 1;
+      const walked = walk(table, amounts, unread, balance, figure.unread, reverse, true, budget);
+      // A link with an unread cell is not checked and so counts against; so does one of several rows, which may hold only
+      // because their signs are free.
+      return walked.tight * 2 > printed - 1;
     });
   });
   return [...unreadTexts, ...unexplained.map(({ figure }) => figure.column)];
@@ -311,7 +344,8 @@ export function uncheckedMoney(table: Table, set: RoleSet): readonly ColumnIndex
   if (set.balance === null) return [];
   const own = columnsOfAmount(set.amount).map((column) => table.figures.get(column)!);
   const balance = table.figures.get(set.balance)!;
-  const printed = balance.values.map((value, row) => value !== null || balance.unread[row]!);
+  // Only a balance that is read makes a link.
+  const printed = balance.values.map((value) => value !== null);
   const first = printed.indexOf(true);
   const last = printed.lastIndexOf(true);
   const unchecked = (row: number) => row <= first || row >= last;
@@ -340,8 +374,10 @@ export function breakOf(
   sets: readonly RoleSet[],
 ): Broken | null {
   let best: { held: number; broken: Broken } | null = null;
+  const budget = newBudget();
   for (const { amount, balance } of sets) {
     if (balance === null) continue;
+    if (budget.rows <= 0) break;
     const own = columnsOfAmount(amount);
     // A cell left unread for its open notation breaks no chain.
     if ([...own, balance].some((column) => table.figures.get(column)!.number.rule.basis === "open")) continue;
@@ -354,6 +390,7 @@ export function breakOf(
         table.figures.get(balance)!.unread,
         reverse,
         true,
+        budget,
       );
       const named = table.figures.get(balance)!.hint.balance;
       const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);

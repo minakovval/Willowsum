@@ -111,14 +111,16 @@ function excludedAs(
   if (!hint.contradicts && (hint.amount || hint.balance)) return null;
   const read = values.filter((value) => value !== null);
   if (read.length < 3) return null;
+  const whole = cells.every((cell) => isNoValue(cell) || /^\d+$/.test(cell.trim()));
   const step = read[1]!.minus(read[0]!);
-  if (step.abs().equals("1") && read.every((v, i) => i === 0 || v.minus(read[i - 1]!).equals(step))) {
+  // Row numbers are whole and stand on most rows: a few debits may grow by one too.
+  const numbers = whole && read.length * 2 > cells.length && step.abs().equals("1");
+  if (numbers && read.every((v, i) => i === 0 || v.minus(read[i - 1]!).equals(step))) {
     return "row-number";
   }
   // A constant alone may be a fee or a subscription: only a header makes it a quantity.
   if (!hint.quantity) return null;
   const [first] = read as [Decimal];
-  const whole = cells.every((cell) => isNoValue(cell) || /^\d+$/.test(cell.trim()));
   return whole && first.abs().lte(MAX_QUANTITY) && read.every((v) => v.equals(first)) ? "quantity" : null;
 }
 
@@ -128,8 +130,12 @@ function movesBy({ values }: Figure, { values: amounts }: Figure): boolean {
     const [a, b, amount] = [values[from], values[from + 1], amounts[by]];
     return !!a && !!b && !!amount && b.minus(a).abs().equals(amount.abs());
   };
-  const links = [...values.keys()].slice(1);
-  return links.every((row) => fits(row - 1, row)) || links.every((row) => fits(row - 1, row - 1));
+  // The first link that does not fit ends the look: it runs for many pairs of columns.
+  const all = (shift: 0 | 1) => {
+    for (let row = 1; row < values.length; row++) if (!fits(row - 1, row - shift)) return false;
+    return true;
+  };
+  return all(0) || all(1);
 }
 
 const mostly = (cells: readonly string[], test: (cell: string) => boolean): boolean => {
@@ -177,7 +183,10 @@ export function readTable(
       const balance = hintOf(headers[column]!).balance;
       const figures = balance
         ? filled.some((cell) => /\d/.test(cell) || ONLY_SIGNS.test(cell.trim()))
-        : mostly(own, (cell) => MONEY_LIKE.test(cell) || ONLY_SIGNS.test(cell.trim()));
+        : mostly(
+            own,
+            (cell) => MONEY_LIKE.test(cell) || rowShape(cell) === "figure" || ONLY_SIGNS.test(cell.trim()),
+          );
       if (figures) unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
     }
   }
@@ -207,14 +216,30 @@ export function readTable(
     figures.set(column, { column, number: decided, values, unread, hint, excluded, sameAs: seen.get(key)! });
   }
   // A constant amount beside a balance that moves by it is an amount, not a quantity.
+  // Columns of the same values are looked at once.
+  const moved = new Map<number, boolean>();
   for (const [column, figure] of figures) {
-    if (figure.excluded && [...figures.values()].some((other) => !other.excluded && movesBy(other, figure))) {
-      figures.set(column, { ...figure, excluded: null });
+    if (!figure.excluded) continue;
+    const key = figure.sameAs;
+    if (!moved.has(key)) {
+      const others = [...figures.values()].filter((other) => !other.excluded);
+      moved.set(
+        key,
+        others.some((other) => movesBy(other, figure)),
+      );
     }
+    if (moved.get(key)) figures.set(column, { ...figure, excluded: null });
   }
   // Excluded only while another figure column is left to take the role.
   if ([...figures.values()].every((figure) => figure.excluded)) {
     for (const [column, figure] of figures) figures.set(column, { ...figure, excluded: null });
+  }
+  // An excluded column takes no role, so it stands for no other column.
+  const leads = new Map<number, number>();
+  for (const [column, figure] of figures) {
+    if (figure.excluded) continue;
+    if (!leads.has(figure.sameAs)) leads.set(figure.sameAs, column);
+    figures.set(column, { ...figure, sameAs: leads.get(figure.sameAs)! });
   }
   const optional = data.map((record) => {
     const row = cells[record]!;
