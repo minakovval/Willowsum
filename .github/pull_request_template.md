@@ -1,4 +1,4 @@
-<!-- Створено: 2026-11-01 · Оновлено: 2026-12-23 -->
+<!-- Створено: 2026-11-01 · Оновлено: 2026-12-26 -->
 <!-- Documents-only PR (Markdown, images, docs logs): delete everything below and write one or two sentences; for
      requirements or rules also the line `Рішення власника (YYYY-MM-DD): …`. -->
 
@@ -29,7 +29,8 @@
 
 <!-- One line, estimated before the work: `SP: <N> (P10 <a> · P50 <b> · P90 <c> рядків)` — whole numbers,
      SP ∈ {1, 2, 3, 5, 8, 13, 21, 34}, 0 < a ≤ b ≤ c (docs/process/sp.md). From a plan row: the row's blind estimate.
-     Not a code span, not inside a comment. -->
+     Not a code span, not inside a comment.
+     Before any work (PRs from 2026-12-27): `git commit --allow-empty` with this `SP:` line in the message. -->
 
 <!-- One line `Вид роботи: <value>`: `робота` (a requirement, screen or feature), `дефект` (a bug, broken check or
      flaky test), `накладні` (process, pipeline, tools, plans, reports), `зміна обсягу` (moves or rewrites requirements).
