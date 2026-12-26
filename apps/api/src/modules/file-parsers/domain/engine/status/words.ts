@@ -29,8 +29,12 @@ const known = new Set([...BALANCE_PHRASES, ...addedWords("balance")]);
 export const OPENING_PHRASES = OPENING.filter((phrase) => known.has(phrase));
 export const CLOSING_PHRASES = CLOSING.filter((phrase) => known.has(phrase));
 
+/** Totals of a part of the table: they are never the turnover of the whole file. */
+const SUBTOTALS = new Set(["subtotal", "sub total", "sous total", "zwischensumme", "subtotaal"]);
 /** Heads of a turnover: the total words and «turnover». */
-export const TURNOVER_WORDS = [...TOTAL_PHRASES, ...addedWords("total"), "turnover", "turnovers"];
+export const TURNOVER_WORDS = [...TOTAL_PHRASES, ...addedWords("total"), "turnover", "turnovers"].filter(
+  (words) => !SUBTOTALS.has(words),
+);
 export const COUNT_WORDS = ["кількість", "count", "number", "anzahl", "nombre", "número", "liczba"];
 /** Cases of the direction words that a heading of a turnover uses. */
 export const MORE_IN = ["кредиту", "кредитом"];

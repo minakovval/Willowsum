@@ -50,7 +50,7 @@ describe("status of what the search shows", () => {
     const group = only(result);
     expect(group.difference).toEqual({ kind: "balance-chain", value: "-250" });
     expect(group.review).toEqual([2, 3]);
-    expect(result.reading?.operations.length ?? 7).toBe(7);
+    expect(result.reading).toBeNull();
   });
 
   it("ENG-07@engine, AC 9: a chain and the previous closing balance make the file verified", () => {
@@ -100,6 +100,38 @@ describe("status of what the search shows", () => {
     expect(result.direction!.rule).toMatchObject({ because: "opening-closing-balance" });
     expect(result.status!.status).toBe("verified");
     expect(withLines([], rows, [], at(0)).status!.status).toBe("unverified");
+  });
+
+  it("ENG-07@engine, FR 5: ends in another currency than the operations prove no direction", () => {
+    // Purchases of 10,00 in EUR, unsigned; the balance of the lines grew by 10,00 in its own currency.
+    const rows = unsigned([-300, -500, -200]).map((row) => [...row, "EUR"]);
+    const read = (from: string, to: string, own = rows, more = {}) =>
+      withLines([`Opening balance; ${from}`, `Closing balance; ${to}`], own, [], {
+        answers: { ...columns, table: 2, ...more },
+      });
+    for (const [from, to] of [
+      ["1 000,00 USD", "1 010,00 USD"],
+      ["$1000,00", "$1010,00"],
+      ["$1000,00", "€1010,00"],
+      ["1 000,00", "1 010,00 USD"],
+    ] as const) {
+      const result = read(from, to);
+      expect(result.reading!.operations.map((o) => o.amount)).toEqual([null, null, null]);
+      expect(result.open.map((o) => o.field)).toContain("direction");
+      expect(result.status!.status).toBe("unverified");
+    }
+    // Nor do they say that the file does not add up, and neither do ends beside several currencies.
+    expect(read("1 000,00 USD", "1 077,00 USD").status!.status).toBe("unverified");
+    const two = rows.map((row, i) => [...row.slice(0, 3), i === 0 ? "EUR" : "USD"]);
+    const byRow = { currency: { kind: "by-row", rest: null } };
+    expect(read("1 000,00", "1 077,00", two, byRow).status!.status).toBe("unverified");
+    for (const [from, to] of [
+      ["1 000,00 EUR", "1 010,00 EUR"],
+      ["€1000,00", "€1010,00"],
+      ["1 000,00", "1 010,00"],
+    ] as const) {
+      expect(read(from, to).direction!.rule).toMatchObject({ because: "opening-closing-balance" });
+    }
   });
 
   it("ENG-07@engine, FR 5: a matching total proves no direction, so the status stays open", () => {
@@ -158,6 +190,19 @@ describe("status of what the search shows", () => {
     expect(result.status!.status).toBe("unverified");
     expect(result.status!.groups.map((g) => [g.currency, g.status])).toEqual([
       ["EUR", "unverified"],
+      ["CHF", "unverified"],
+    ]);
+    // With the direction answered the printed sums of EUR hold, and CHF has none.
+    const answered = withLines([], rows, below, {
+      answers: {
+        ...columns,
+        currency: { kind: "by-row", rest: null },
+        direction: [{ field: "table", value: "as-marked" }],
+      },
+    });
+    expect(answered.status!.status).toBe("unverified");
+    expect(answered.status!.groups.map((g) => [g.currency, g.status])).toEqual([
+      ["EUR", "verified"],
       ["CHF", "unverified"],
     ]);
     // A figure without a currency code belongs to neither.
@@ -248,5 +293,24 @@ describe("cost of the status", () => {
       return count;
     };
     expect(reads(800) / reads(200)).toBeLessThan(6);
+  });
+});
+
+describe("ends of one currency beside operations of two", () => {
+  it("ENG-07@engine, FR 2: true ends in EUR give no mismatch of a file with a second currency", () => {
+    const rows = lines(
+      "13.02.2026; Shop A; -10,00; EUR",
+      "14.02.2026; Shop B; -20,00; EUR",
+      "15.02.2026; Shop C; 5,00; CHF",
+      "16.02.2026; Shop D; -7,00; CHF",
+    );
+    const above = ["Opening balance; 1 000,00 EUR", "Closing balance; 970,00 EUR"];
+    const roles = { amount: 2, balance: null } as const;
+    for (const answers of [
+      { table: 2, roles, currency: { kind: "by-row", rest: null } as const },
+      { table: 2, roles },
+    ]) {
+      expect(withLines(above, rows, [], { answers }).status!.status).toBe("unverified");
+    }
   });
 });

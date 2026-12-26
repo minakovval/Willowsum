@@ -60,8 +60,9 @@ import {
   type MoneyResult,
   type RowMoney,
 } from "./money.ts";
+import { mentionOf } from "../currency/mention.ts";
 import { dateRole } from "../words/hints.ts";
-import { figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
+import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf } from "../status/reading.ts";
 import type { FileStatus, PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
@@ -328,10 +329,7 @@ function readSet(context: Context, set: RoleSet): Read | null {
     end && "value" in end ? end.value : null,
   );
   // Ends in two currencies are not the two ends of one balance.
-  const codes = context.figureLines.flatMap((line) =>
-    line.kind === "opening" || line.kind === "closing" ? line.mention.codes : [],
-  );
-  const both = !!opening && !!closing && new Set(codes).size <= 1;
+  const both = !!opening && !!closing && endsShareCurrency(context.figureLines, null);
   const direction: DirectionInput = {
     rows: operations.map((record) => ({
       cells: amounts.map((column) =>
@@ -861,8 +859,10 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   const { read, balance } = chosen;
   let direction = directionOf(context, chosen);
   let own = read && currencyOf(context, read, direction!);
-  // Opening and closing balances add up one currency: with several they prove no direction.
-  if (own && new Set([...own.rows.values()].map((row) => row.currency)).size > 1) {
+  // Opening and closing balances add up one currency, their own: with several or another one they prove no direction.
+  const currencies = [...new Set([...(own?.rows.values() ?? [])].map((row) => row.currency))];
+  const ends = currencies.length <= 1 && endsShareCurrency(context.figureLines, currencies[0] ?? null);
+  if (own && !ends) {
     direction = directionOf(context, chosen, false);
     own = currencyOf(context, read!, direction!);
   }
@@ -972,7 +972,18 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   // Only where every operation is surely a row of money: no figure line among them and none set aside.
   const figured = new Set(context.figureLines.map((line) => line.record));
   const sure = own && read!.clean && own.excluded.size === 0;
-  const off = sure && !read!.operations.some((r) => figured.has(r.index)) ? endsOff(read!, direction!) : null;
+  // While the currency of the rows is not known, whatever they name must be able to be the currency of the ends.
+  const alike = () =>
+    !!currencies[0] ||
+    endsShareCurrency(
+      context.figureLines,
+      null,
+      read!.operations.map((r) => mentionOf(input.cells[r.index]!.join(" "), "line")),
+    );
+  const off =
+    sure && ends && !read!.operations.some((r) => figured.has(r.index)) && alike()
+      ? endsOff(read!, direction!)
+      : null;
   const unheldEnds =
     off !== null && status !== null && status.status !== "mismatch"
       ? brokenStatus(

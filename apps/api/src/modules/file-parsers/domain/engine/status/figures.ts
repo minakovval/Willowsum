@@ -110,7 +110,7 @@ export function figureLines(cells: readonly (readonly string[])[], records: Iter
         numbers.push({ column, number: whole });
         continue;
       }
-      const text = cell.replace(DATE, " ").trim();
+      const text = cell.replace(DATE, " ").replace(/\s+/g, " ").trim();
       const split = LABELLED.exec(text);
       const after = split ? numberOf(split[2]!) : null;
       labels.push(after ? split![1]! : text);
@@ -155,6 +155,24 @@ function belongs({ mention }: FigureLine, { currency, several }: FigureScope): b
   if (currency === null) return !several && codes.length === 0;
   if (several) return codes.length === 1 && codes[0] === currency;
   return codes.every((code) => code === currency) && shared.every((own) => own.includes(currency));
+}
+
+/**
+ * Whether all the lines of an opening or a closing balance, and what `beside` them names a currency, may speak of one:
+ * the one of the operations where it is known. A sign counts by its candidates, so «$» and «€» are two.
+ */
+export function endsShareCurrency(
+  lines: readonly FigureLine[],
+  currency: string | null,
+  beside: readonly FigureLine["mention"][] = [],
+): boolean {
+  const ends = lines.filter(({ kind }) => kind === "opening" || kind === "closing");
+  const said = [...ends.map(({ mention }) => mention), ...beside].flatMap(({ codes, shared }) => [
+    ...codes.map((code) => [code]),
+    ...shared,
+  ]);
+  const candidates = currency === null ? (said[0] ?? []) : [currency];
+  return said.length === 0 || candidates.some((code) => said.every((own) => own.includes(code)));
 }
 
 const UNREADABLE: PrintedFigure = Object.freeze({ unavailable: "figure-unreadable" });
