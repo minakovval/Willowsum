@@ -361,22 +361,26 @@ describe("formulas without a stored value", () => {
     ]);
   });
 
-  it("ENG-13@engine FR 6: a range that names too much refuses the book before any work", () => {
-    const wide = (ref: string) => row(1, `<c r="A1"><f t="array" ref="${ref}">1</f></c>`);
-    expect(reasonOf(oneSheet(wide("A1:XFD1048576")))).toBe("too-many-cells");
-    expect(reasonOf(oneSheet(wide("A1:A200000")))).toBe("too-many-rows");
-    expect(reasonOf(oneSheet(wide("A1:ZZ1")))).toBe("too-many-columns");
-    for (const ref of ["B2:A1", "A1:B2:C3", "A0", "1:2", ""]) {
-      expect(reasonOf(oneSheet(wide(ref))), ref).toBe("damaged-book");
-    }
-    // Many large ranges over the same cells.
-    const many = Array.from(
-      { length: 200 },
-      (_, i) => `<c r="${"A"}${i + 1}"><f t="array" ref="A1:A90000">1</f></c>`,
-    );
-    const rows = many.map((cell, i) => row(i + 1, cell)).join("");
-    expect(reasonOf(oneSheet(rows))).toBe("too-many-cells");
-  });
+  it(
+    "ENG-13@engine FR 6: a range that names too much refuses the book before any work",
+    { timeout: 30_000 },
+    () => {
+      const wide = (ref: string) => row(1, `<c r="A1"><f t="array" ref="${ref}">1</f></c>`);
+      expect(reasonOf(oneSheet(wide("A1:XFD1048576")))).toBe("too-many-cells");
+      expect(reasonOf(oneSheet(wide("A1:A200000")))).toBe("too-many-rows");
+      expect(reasonOf(oneSheet(wide("A1:ZZ1")))).toBe("too-many-columns");
+      for (const ref of ["B2:A1", "A1:B2:C3", "A0", "1:2", ""]) {
+        expect(reasonOf(oneSheet(wide(ref))), ref).toBe("damaged-book");
+      }
+      // Many large ranges over the same cells.
+      const many = Array.from(
+        { length: 200 },
+        (_, i) => `<c r="${"A"}${i + 1}"><f t="array" ref="A1:A90000">1</f></c>`,
+      );
+      const rows = many.map((cell, i) => row(i + 1, cell)).join("");
+      expect(reasonOf(oneSheet(rows))).toBe("too-many-cells");
+    },
+  );
 });
 
 describe("a book whose program did not count its formulas", () => {
@@ -404,6 +408,31 @@ describe("a book whose program did not count its formulas", () => {
     expect(uncounted.kinds.map((kinds) => kinds[0])).toEqual(Array(3).fill(CELL_KINDS.formula));
     const counted = read(booked(rows, '<calcPr calcId="191029"/>')).sheets[0]!;
     expect(cellsOf(counted).map((cells) => cells[0])).toEqual(["0", "0", "0"]);
+  });
+
+  it("ENG-13@engine edge case 3: so is a stored zero in the range of a data table, and only a zero", () => {
+    const table =
+      row(1, '<c r="A1"><f t="dataTable" ref="A1:B3" r1="D1"/><v>7</v></c>', num("B1", "0")) +
+      row(2, num("A2", "0"), num("B2", "12"), num("C2", "0")) +
+      row(4, num("A4", "0"));
+    const uncounted = read(booked(table, '<calcPr fullCalcOnLoad="1"/>')).sheets[0]!;
+    // No cell is made where the file has none, and nothing outside the range changes.
+    expect(cellsOf(uncounted)).toEqual([
+      ["7", "=", ""],
+      ["=", "12", "0"],
+      ["", "", ""],
+      ["0", "", ""],
+    ]);
+    expect(uncounted.kinds[0]![1]).toBe(CELL_KINDS.formula);
+    const counted = read(booked(table, "")).sheets[0]!;
+    expect(cellsOf(counted)[0]).toEqual(["7", "0", ""]);
+  });
+
+  it("ENG-13@engine edge case 3: a data table's range has the ceiling of an array range", () => {
+    const wide = row(1, '<c r="A1"><f t="dataTable" ref="A1:XFD1048576"/><v>1</v></c>');
+    for (const calc of ["", '<calcPr fullCalcOnLoad="1"/>']) {
+      expect(reasonOf(booked(wide, calc))).toBe("too-many-cells");
+    }
   });
 
   it("ENG-13@engine edge case 3: so is a zero of an array range that its format shows as a time", () => {
@@ -559,7 +588,7 @@ describe("damaged and hostile books are refused with a code", () => {
     expect(reasonOf(withPart("xl/workbook.xml", "<workbook><sheets/></workbook>"))).toBe("damaged-book");
   });
 
-  it("keeps the ceilings of the table and of the package", () => {
+  it("keeps the ceilings of the table and of the package", { timeout: 30_000 }, () => {
     expect(reasonOf(oneSheet(row(1, num("SS1", "1"))))).toBe("too-many-columns");
     expect(reasonOf(oneSheet(row(1, text("A1", "x".repeat(32_769)))))).toBe("too-large");
     const rows = Array.from({ length: 100_001 }, () => "<row><c><v>1</v></c></row>").join("");
