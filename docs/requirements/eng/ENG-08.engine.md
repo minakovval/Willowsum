@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-13, П-14, П-15, П-16, П-21
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: —
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/record-class.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/record-class.property.test.ts`
 
 **Мета.** Як учасник простору, я хочу побачити один рядок мого файлу вже прочитаним і одним дотиком підтвердити його, щоб не проходити низку запитань.
 
