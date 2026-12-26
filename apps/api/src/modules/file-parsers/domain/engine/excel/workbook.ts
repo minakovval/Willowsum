@@ -11,7 +11,7 @@ import {
 import { refuse, refused, type Refused } from "./refusal.ts";
 import { readSheet, type BookContext, type SheetCells } from "./sheet.ts";
 import { readStyles, type CellStyle } from "./styles.ts";
-import { unescaped } from "./values.ts";
+import { storable, unescaped } from "./values.ts";
 import { XmlReader } from "./xml.ts";
 
 export type Visibility = "visible" | "hidden" | "veryHidden";
@@ -129,7 +129,7 @@ export function findWorkbook(pkg: Package): Workbook | null {
       // Each listed sheet goes into the result: one relation listed millions of times would fill the memory.
       if (sheets.length >= MAX_SHEETS || name.length > MAX_SHEET_NAME) refuse("too-large");
       sheets.push({
-        name,
+        name: storable(name),
         visibility: state as Visibility,
         id: xml.getPrefixed("id") ?? refuse(),
       });

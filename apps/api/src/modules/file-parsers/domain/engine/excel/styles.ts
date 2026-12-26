@@ -98,28 +98,38 @@ const idOf = (value: string | undefined): number =>
 export function readStyles(bytes: Uint8Array): CellStyle[] {
   const xml = new XmlReader(bytes);
   const custom = new Map<number, string>();
+  /** Ids the file gives two codes: which one the screen shows cannot be told. */
+  const doubled = new Set<number>();
   const ids: number[] = [];
   const parents: string[] = [];
+  /** How many open elements are `numFmts`: looking through all the open ones would cost their depth each time. */
+  let formats = 0;
   for (let event = xml.next(); event !== null; event = xml.next()) {
     if (event === "open") {
       const parent = parents.at(-1);
-      if (xml.name === "numFmt" && parent === "numFmts") {
+      // Newer Excel wraps some formats in `mc:AlternateContent`.
+      if (xml.name === "numFmt" && formats > 0) {
         const code = xml.get("formatCode") ?? "";
-        custom.set(idOf(xml.get("numFmtId")), code);
+        const id = idOf(xml.get("numFmtId"));
+        if (custom.has(id) && custom.get(id) !== code) doubled.add(id);
+        custom.set(id, code);
         if (code.length > MAX_CODE || custom.size > MAX_FORMATS) refuse("too-large");
       } else if (xml.name === "xf" && parent === "cellXfs") {
         // Excel's own bound of cell styles.
         if (ids.push(idOf(xml.get("numFmtId"))) > 65_535) refuse("too-large");
       }
+      if (xml.name === "numFmts") formats++;
       parents.push(xml.name);
-    } else if (event === "close") parents.pop();
+    } else if (event === "close" && parents.pop() === "numFmts") formats--;
   }
   const known = new Map<number, CellStyle>();
   return ids.map((id) => {
     let style = known.get(id);
     if (!style) {
       const code = custom.get(id) ?? BUILTIN[id] ?? null;
-      known.set(id, (style = { code, shows: code === null ? null : showsOf(code) }));
+      // A date stays a date: only the code, which gives the signs, is not known.
+      const shows = code === null ? null : showsOf(code);
+      known.set(id, (style = { code: doubled.has(id) ? null : code, shows }));
     }
     return style;
   });
