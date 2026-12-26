@@ -84,7 +84,6 @@ test('connecting a file brings the full run back, for it and for what it imports
   const rel = '../file-parsers/domain/engine';
   for (const text of [
     `import { x } from "${rel}/idle.ts";`,
-    `import type { X } from '${rel}/idle.ts';`,
     `export * from "${rel}/idle.ts";`,
     `const x = await import("${rel}/idle.ts");`,
     `const w = new Worker(new URL(\`${rel}/idle.ts\`, import.meta.url));`,
@@ -105,6 +104,63 @@ test('connecting a file brings the full run back, for it and for what it imports
     const root = tree({ [top]: `import "../../${top.startsWith('tools') ? '' : '../'}apps/api/src/modules/file-parsers/domain/engine/idle.ts";\n` });
     assert.equal(idle(root, `${E}/idle.ts`), false, top);
   }
+});
+
+// Whole-statement type imports are erased before code runs, so no e2e or integration result can depend on them; `api
+// checks` and `web`, which this rule never skips, check the types.
+test('a whole-statement type import or re-export is not a use', () => {
+  const at = 'apps/api/src/modules/imports/run.ts';
+  const to = '../file-parsers/domain/engine/idle.ts';
+  for (const text of [
+    `import type { X } from "${to}";`,
+    `import type { X, Y as Z } from '${to}';`,
+    `import type X from "${to}";`,
+    `import type from from "${to}";`,
+    `import type * as X from "${to}";`,
+    `export type { X } from "${to}";`,
+    `export type * from "${to}";`,
+    `export type * as X from "${to}";`,
+    `  import type {\n  X,\n  Y,\n} from "${to}";`,
+    `export type {\r\n  X,\r\n} from\r\n  "${to}";`,
+  ]) {
+    const root = tree({ [at]: `${text}\n` });
+    assert.equal(idle(root, `${E}/idle.ts`), true, text);
+    assert.equal(idle(root, `${E}/used.ts`), false, `the product import stays: ${text}`);
+  }
+});
+
+test('anything that is not a whole-statement type import stays a use', () => {
+  const at = 'apps/api/src/modules/imports/run.ts';
+  const to = '../file-parsers/domain/engine/idle.ts';
+  for (const text of [
+    `import { type X, y } from "${to}";`,
+    `import { type X } from "${to}";`,
+    `export { type X } from "${to}";`,
+    `import type from "${to}";`,
+    `import x from "${to}";`,
+    `import "${to}";`,
+    `type X = import("${to}").X;`,
+    `const x: typeof import("${to}") = y;`,
+    `import type { X } from "./x.ts"; import { y } from "${to}";`,
+    // A type import before or around the value import must not swallow it.
+    `import type { X } from "${to}";\nimport { y } from "${to}";`,
+    `export type { X };\nimport { y } from "${to}";`,
+    `/*\nimport type {\n*/\nimport { y } from "${to}";`,
+    `/*\nimport type {\n*/\nimport y from "./x.ts";\nexport * from "${to}"; // } from "z"`,
+  ]) {
+    const root = tree({ [at]: `${text}\n` });
+    assert.equal(idle(root, `${E}/idle.ts`), false, text);
+  }
+});
+
+test('the #2571 shape: a used adapter that only types against the engine index leaves what the index reaches idle', () => {
+  const extra = {
+    [`${E}/index.ts`]: 'export * from "./idle.ts";\n',
+    [`${M}/adapters/excel/unzip.ts`]: 'import type { Unzip } from "../../domain/engine/index.ts";\nexport const unzip: Unzip = () => 1;\n',
+    [`${M}/index.ts`]: 'export { unzip } from "./adapters/excel/unzip.ts";\n',
+    'apps/api/src/main.ts': 'import { unzip } from "./modules/file-parsers/index.ts";\n',
+  };
+  assert.equal(idle(tree(extra), `${E}/idle.ts`), true);
 });
 
 test('an integration test inside the engine is a start: the shards run it', () => {
