@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-13, П-16
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/test/eng07-origin.it.test.ts`, `apps/api/src/modules/file-parsers/eng07-engine-version.test.ts`, `apps/api/src/modules/import-sessions/domain/eng07-mask-cells.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/decide.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/sec2609.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/by-rate.test.ts`
+- Перевіряється: `apps/api/test/eng07-origin.it.test.ts`, `apps/api/src/modules/file-parsers/eng07-engine-version.test.ts`, `apps/api/src/modules/import-sessions/domain/eng07-mask-cells.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/decide.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/sec2609.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/search.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/search.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/by-rate.test.ts`
 
 **Мета.** Як учасник простору, я хочу бачити, чи перевірено файл, щоб знати, коли на нього можна покластися.
 
