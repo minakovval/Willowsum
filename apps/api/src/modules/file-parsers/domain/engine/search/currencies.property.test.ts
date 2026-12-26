@@ -34,7 +34,7 @@ const print = (cents: number, mark: "," | "."): string => {
 
 /**
  * `two`: a debit and credit pair where some rows print both; `once`: exactly one row does, one that a balance link
- * checks. `fee` and `triple`: not supported by the engine.
+ * checks. `fee` and `triple`: a fee column beside the amounts, taken off beside them (ENG-03 FR 8).
  */
 const SHAPES = ["signed", "pair", "two", "once", "fee", "triple"] as const;
 type Shape = (typeof SHAPES)[number];
@@ -113,7 +113,7 @@ function money(r: Random, count: number, currency: string, scale: number, shape:
   if (unreadEdge !== null) printed[unreadEdge] = "?";
   const header = r.pick(["Balance", "Saldo", "Account balance", "Залишок", "Solde"]);
   return {
-    truth: rows.map((row) => Math.abs(row.moved)),
+    truth: rows.map(({ moved, amount, fee }) => ({ moved, amount, fee })),
     amounts,
     balance: { header: currency ? `${header} ${currency}` : header, cells: printed, figure: true },
     after,
@@ -126,13 +126,22 @@ function money(r: Random, count: number, currency: string, scale: number, shape:
   };
 }
 
+/** One row in cents: what the account moved by, the printed amount and the fee beside it. */
+interface Truth {
+  readonly moved: number;
+  readonly amount: number;
+  readonly fee: number;
+}
+
 interface File {
   readonly cells: string[][];
   /**
    * By currency, what each data row moves, in the order of the file. A second money without one printed balance is only
    * a column beside the first, and is not listed.
    */
-  readonly truths: readonly (readonly number[])[];
+  readonly truths: readonly (readonly Truth[])[];
+  /** No cell is spoiled: what a person answers can be held against the truth. */
+  readonly honest: boolean;
   /** One money in a shape the engine reads: varied amounts, all cells readable, every balance printed. */
   readonly simple: boolean;
   readonly label: string;
@@ -220,6 +229,7 @@ function file(seed: number): File {
     truths: moneys
       .filter((own) => moneys.length === 1 || own.balance.cells.some((cell) => cell !== ""))
       .map((own) => inOrder(own.truth)),
+    honest: !spoiled,
     simple:
       !two &&
       !spoiled &&
@@ -234,25 +244,49 @@ function file(seed: number): File {
 
 const proven = (result: SearchResult) => result.open.length === 0 || result.amount !== null;
 
-/** Every row that moves money is read with its true size. */
-function isTruth(result: SearchResult, truth: readonly number[]): boolean {
+const sizeOf = (cents: number): string => print(Math.abs(cents), ".");
+
+/**
+ * Every row that moves money is read with its true size. While the direction of a row is open, its printed amount and
+ * fee stand apart, and the fee is never taken to be in the amount.
+ */
+function isTruth(result: SearchResult, truth: readonly Truth[]): boolean {
   const { reading, direction } = result;
   if (!reading || !direction) return false;
-  const read = new Map(
-    reading.operations.map((o, i) => [
-      o.record,
-      (o.amount ?? direction.rows[i]!.magnitude)?.abs().toFixed(2),
-    ]),
-  );
-  // A row with both a debit and a credit is marked and given no amount: it claims none.
-  const marked = new Set(
-    reading.operations.flatMap((o, i) => (direction.rows[i]!.marks.includes("two-values") ? [o.record] : [])),
-  );
-  return truth.every((cents, row) => {
-    if (marked.has(row + 1)) return true;
-    const size = read.get(row + 1);
-    return size === undefined ? cents === 0 : size === print(cents, ".");
+  const read = new Map(reading.operations.map((o, i) => [o.record, [o, direction.rows[i]!] as const]));
+  return truth.every(({ moved, amount, fee }, row) => {
+    const found = read.get(row + 1);
+    if (!found) return moved === 0;
+    const [operation, { magnitude, marks }] = found;
+    // A row with both a debit and a credit is marked and given no amount: it claims none.
+    if (marks.includes("two-values")) return true;
+    if (operation.amount) return operation.amount.abs().toFixed(2) === sizeOf(moved);
+    if (fee !== 0 && (result.feeIncluded === true || !operation.fee?.equals(sizeOf(fee)))) return false;
+    return magnitude?.abs().toFixed(2) === sizeOf(amount);
   });
+}
+
+/** The answer of an honest person: what is proven already, else the file as printed. */
+const signsAsPrinted = ({ direction }: SearchResult): "as-marked" | "reversed" =>
+  direction!.rule?.basis === "proof" && direction!.rule.value === "reversed" ? "reversed" : "as-marked";
+
+/** With the fee told to be beside the amounts and the signs as printed, every amount is what the account moved by. */
+function answeredFee(cells: readonly (readonly string[])[], truth: readonly Truth[]): boolean {
+  if (truth.every(({ fee }) => fee === 0)) return true;
+  const found = search(cells);
+  const asked = (field: string) => found.open.some((open) => open.field === field);
+  // Without the columns or a question about the fee there is nothing to answer here.
+  if (found.amount === null || !(asked("fee") || found.feeIncluded === false)) return true;
+  const result = search(cells, {
+    answers: {
+      table: found.table,
+      feeIncluded: false,
+      ...(asked("direction") && { direction: [{ field: "table", value: signsAsPrinted(found) }] }),
+    },
+  });
+  return (result.reading?.operations ?? []).every(
+    (o) => !o.amount || o.amount.toFixed(2) === print(truth[o.record - 1]!.moved, "."),
+  );
 }
 
 /** The columns of the first money, where the engine reads its shape. */
@@ -295,7 +329,14 @@ describe("property: statements in one or two currencies", () => {
       const failed: string[] = [];
       for (let seed = FROM; seed < FROM + RUNS; seed++) {
         const made = file(seed);
-        const why = flaw(made.cells, made.truths);
+        const [first, second] = made.truths;
+        let answered = false;
+        try {
+          answered = made.honest && !!first && !second && !answeredFee(made.cells, first);
+        } catch (error) {
+          failed.push(`seed ${seed} (${made.label}): ${String(error)}`);
+        }
+        const why = flaw(made.cells, made.truths) ?? (answered ? "a true answer gives a false amount" : null);
         if (why) failed.push(`seed ${seed} (${made.label}): ${why}`);
         if (failed.length >= 20) break;
         // A few rows seldom pass the thresholds of ENG-06 FR 4: the floor is told of longer files.

@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: —
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/fee.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee.property.test.ts`
 
 **Мета.** Як учасник простору, я хочу, щоб суми будь-якої країни прочиталися точно, щоб баланс не розійшовся.
 

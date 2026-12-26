@@ -101,6 +101,8 @@ export function columnRules(
   const texts = textRules(table);
   const rules = Array.from({ length: columns }, (_, column): Rule<ColumnRole> => {
     const figure = table.figures.get(column);
+    const taken = settled.amount !== null && columnsOfAmount(settled.amount).includes(column);
+    if (table.fees.includes(column) && !taken) return fact("strong", "fee", "header-word");
     if (figure) return figureRule(figure, settled, found);
     if (table.dates.includes(column)) {
       const { date } = settled;

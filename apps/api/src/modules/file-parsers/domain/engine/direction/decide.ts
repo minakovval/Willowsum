@@ -48,6 +48,8 @@ export interface DirectionRow {
   /** The cell of the column of types or marks, if the table has one. */
   readonly type: string | null;
   readonly balance: Decimal | null;
+  /** Without a sign, where it leaves the account beside the amount (ENG-03 FR 8). */
+  readonly fee?: Decimal | null;
 }
 
 export interface DirectionInput {
@@ -295,6 +297,9 @@ function walk(
   signed: readonly (Decimal | null)[],
   drafts: readonly Draft[],
 ): Walk {
+  // The sign of an expense in the printed balance: a fee moves it that way, beside its amount.
+  const shift = new Decimal(input.balanceMeans === "debt" ? "-1" : "1").times(String(placed.turn));
+  const feeOf = (row: number) => input.rows[row]!.fee?.times(shift) ?? ZERO;
   const records: LedgerRecord[] = [];
   let previous: Decimal | null = null;
   let since: number[] = [];
@@ -305,7 +310,7 @@ function walk(
   for (const row of placed.sequence) {
     const { balance } = input.rows[row]!;
     since.push(row);
-    records.push(record(row, signed[row] ?? ZERO, balance));
+    records.push(record(row, (signed[row] ?? ZERO).minus(feeOf(row)), balance));
     if (balance === null) continue;
     if (previous !== null) {
       const free = since.filter((i) => signed[i] === null);
@@ -317,7 +322,7 @@ function walk(
         const change = balance.minus(previous);
         // A resolved row agrees with its link by construction: the link has not checked it.
         resolved.push(row);
-        if (change.abs().equals(drafts[row]!.magnitude!))
+        if (change.plus(feeOf(row)).abs().equals(drafts[row]!.magnitude!))
           records[records.length - 1] = record(row, change, balance);
         else state = "broken";
       } else if (state !== "broken") state = "unknown";
@@ -368,7 +373,9 @@ function movement(input: DirectionInput, drafts: readonly Draft[]): Decimal | nu
   // One amount missing or too long to add exactly, and no sum tells anything.
   if (!drafts.every((draft) => draft.magnitude && isExact(draft.magnitude))) return null;
   const change = closing.minus(opening);
-  return balanceMeans === "debt" ? change.negated() : change;
+  // What the amounts alone add up to: the fees taken beside them are given back.
+  const fees = input.rows.reduce((sum, row) => sum.plus(row.fee ?? ZERO), ZERO);
+  return (balanceMeans === "debt" ? change.negated() : change).plus(fees);
 }
 
 /** The change of the balance each row makes when the table's marks are taken one way; null where they say nothing. */
@@ -510,7 +517,9 @@ function groupsByChain(
       if (balance === null) continue;
       const magnitude = drafts[row]!.magnitude;
       if (previous !== null && since === 1 && magnitude) {
-        const change = balance.minus(previous);
+        const { fee } = input.rows[row]!;
+        const moved = balance.minus(previous);
+        const change = fee ? moved.plus(fee.times(String(debt * placed.turn))) : moved;
         const still = change.isZero() && isUnsided(drafts[row]!);
         refuted ||= !still && !change.abs().equals(magnitude);
         if (!magnitude.isZero()) {
@@ -547,7 +556,9 @@ function groupsByChain(
       if (printed !== null && pending.length > 1) {
         const live = pending.filter((i) => drafts[i]!.magnitude && !drafts[i]!.magnitude!.isZero());
         const total = live.reduce((sum, i) => sum.plus(drafts[i]!.magnitude!), ZERO);
-        if (live.length > 1 && !balance.minus(printed).abs().equals(total)) mixed.push(...live);
+        const fees = pending.reduce((sum, i) => sum.plus(input.rows[i]!.fee ?? ZERO), ZERO);
+        const moved = balance.minus(printed).plus(fees.times(String(debt * placed.turn)));
+        if (live.length > 1 && !moved.abs().equals(total)) mixed.push(...live);
       }
       open ||=
         printed !== null &&

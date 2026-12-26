@@ -2,6 +2,7 @@
 // header words. Header words never prove a role and never remove the only candidate.
 import type { Decimal } from "@willowsum/domain-kernel";
 
+import { mentionOf } from "../currency/mention.ts";
 import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
@@ -15,6 +16,7 @@ import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/pars
 import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
+import { namesCurrency } from "../words/currency.ts";
 import { wordHint, type WordHint } from "../words/hints.ts";
 import { isStateWord, knownMeaning, STATE_JOINT } from "./state.ts";
 
@@ -66,6 +68,10 @@ const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || C
 
 export interface HeaderHint {
   readonly contradicts: boolean;
+  /** Named a fee and no sum, side or balance. */
+  readonly fee: boolean;
+  /** A word of a fee inside a header the dictionaries do not know. */
+  readonly namesFee: boolean;
   /** The same by the words found inside the header alone: a dictionary never helps to leave a column out. */
   readonly namedContradicts: boolean;
   readonly quantity: boolean;
@@ -111,6 +117,14 @@ export interface Table {
   readonly unreadColumns: readonly UnreadColumn[];
   readonly headers: readonly string[];
   readonly stateColumns: readonly number[];
+  /** The columns of a bank's fee that move money (ENG-03 FR 8). */
+  readonly fees: readonly number[];
+  /** Several of them, or one in another money: no arithmetic is done with a fee. */
+  readonly feeDoubt: boolean;
+  /** Named a fee, with money in rows of their own too: a row with money there beside the amounts is to be looked at. */
+  readonly looseFees: readonly number[];
+  /** Named a fee and not read as figures: by data row, whether the cell holds something. */
+  readonly textFees: readonly { readonly column: number; readonly filled: readonly boolean[] }[];
   /** By data row: the state as printed, null where none is. */
   readonly states: readonly (string | null)[];
   /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
@@ -140,12 +154,32 @@ export function currencyMarked(cell: string): boolean {
   return [parsed?.before, parsed?.after].some((text) => !!text && CURRENCY_TEXT.test(text.trim()));
 }
 
+const FEE_WORDS = [
+  "fee",
+  "fees",
+  "commission",
+  "commissions",
+  "charges",
+  "комісія",
+  "комісії",
+  "комісій",
+  "комісійні",
+  "gebühr",
+  "gebühren",
+  "frais",
+  "prowizja",
+  "prowizji",
+];
+const namesFee = (header: string): boolean => named(header, FEE_WORDS);
+
 function hintOf(header: string, known: WordHint): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);
   const sum = known.amount || known.credit || known.debit;
   return {
     // A header known as something else than money, or as a fee alone, stops a proof.
     contradicts: has(HEADER_WORDS.contradicts) || known.other || (known.fee && !sum && !known.balance),
+    fee: known.fee && !sum && !known.balance,
+    namesFee: !known.fee && !known.balance && namesFee(header),
     namedContradicts: has(HEADER_WORDS.contradicts),
     quantity: has(HEADER_WORDS.quantity),
     amount: has(HEADER_WORDS.amount) || sum,
@@ -364,7 +398,46 @@ export function readTable(
   const unsettled = states.map(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
+  const { fees, loose } = feeColumns(figures);
+  const ofFee = (column: number) => namesFee(headers[column]!) || wordsOf(column).fee;
+  const textFees = [...texts, ...dates].filter(ofFee).map((column) => ({
+    column,
+    filled: data.map((record) => !isNoValue(cells[record]![column] ?? "")),
+  }));
+  // The currencies each text may mean: one for a code, several for «$», none for a sign nobody knows. Each set once.
+  const mentions = (texts: readonly string[], place: "header" | "cell") =>
+    texts.flatMap((text) => {
+      const { codes, shared } = mentionOf(text, place);
+      return [...codes.map((code) => [code]), ...shared];
+    });
+  const beside = (column: number) =>
+    mentions(
+      [headers[column]!, ...(figureCells.get(column)?.map((cell) => besideOf(cell) ?? "") ?? [])],
+      "header",
+    );
+  // A column of currencies, by its cells («EUR») or its name («eur», «Euro»), tells those of the amounts or of the fee.
+  const listed = (own: boolean) =>
+    [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))]
+      .filter((column) => ofFee(column) === own)
+      .flatMap((column) =>
+        mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
+      );
+  const once = (sets: readonly (readonly string[])[]) => [
+    ...new Map(sets.map((set) => [set.join(), set])).values(),
+  ];
+  const ofAmounts = once([
+    ...[...figures.keys()].filter((column) => !fees.includes(column)).flatMap(beside),
+    ...listed(false),
+  ]);
+  const ofFees = once([...fees.flatMap(beside), ...listed(true)]);
+  // With several currencies in the table the fee may be in any of them.
+  const foreign = ofFees.some((fee) => ofAmounts.some((own) => !own.some((code) => fee.includes(code))));
+  const feeDoubt = fees.length > 1 || foreign || fees.some((column) => givesBack(figures, column));
   return {
+    fees,
+    feeDoubt,
+    looseFees: loose,
+    textFees,
     stateColumns,
     states,
     unsettled,
@@ -389,4 +462,51 @@ export function directionCell(figure: Figure, cell: string): DirectionCell | nul
   const word = [parsed?.before, parsed?.after].find((text) => !!text && allowsDirectionMark(text, "after"));
   const sign = parsed ? parsed.sign : reading.value.isNegative() ? "minus" : null;
   return { value: reading.value, sign, word: word ?? null };
+}
+
+/** Whether the cell has money or an unread text. */
+export const moves = (figure: Figure, row: number): boolean =>
+  figure.unread[row]! || (!!figure.values[row] && !figure.values[row].isZero());
+
+/**
+ * The columns a header names as a fee that move money beside another column. A `loose` one also has money in a row of
+ * its own: it may be a side of the amounts, so no arithmetic is done with it.
+ */
+function feeColumns(figures: ReadonlyMap<number, Figure>): {
+  readonly fees: readonly number[];
+  readonly loose: readonly number[];
+} {
+  const others = [...figures.values()].filter((f) => !f.hint.fee && !f.hint.balance && !f.excluded);
+  const fees: number[] = [];
+  const loose: number[] = [];
+  for (const own of figures.values()) {
+    if (!own.hint.fee) {
+      if (own.hint.namesFee) loose.push(own.column);
+      continue;
+    }
+    const rows = [...own.values.keys()].filter((row) => moves(own, row));
+    const beside = rows.filter((row) => others.some((other) => moves(other, row)));
+    if (beside.length > 0) (beside.length < rows.length ? loose : fees).push(own.column);
+    // A printed zero beside the fee: the row has an amount, and the fee is not in it.
+    else if (rows.some((row) => others.some((other) => other.values[row]?.isZero()))) loose.push(own.column);
+  }
+  return { fees, loose };
+}
+
+/** Fees of both signs that no gross and net columns explain: some are taken and some given back, no word says which. */
+function givesBack(figures: ReadonlyMap<number, Figure>, column: number): boolean {
+  const { values } = figures.get(column)!;
+  const signs = new Set(values.flatMap((v) => (v && !v.isZero() ? [v.isNegative()] : [])));
+  if (signs.size < 2) return false;
+  const others = [...figures.values()].filter((f) => !f.hint.fee && !f.hint.balance && !f.excluded);
+  return !others.some((gross) =>
+    others.some(
+      (net) =>
+        gross !== net &&
+        values.some((fee, row) => {
+          const [before, after] = [gross.values[row], net.values[row]];
+          return fee && !fee.isZero() && before && after && before.minus(fee.abs()).equals(after);
+        }),
+    ),
+  );
 }
