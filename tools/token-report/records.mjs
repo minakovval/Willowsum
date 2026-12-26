@@ -192,28 +192,94 @@ export function leadDayRecord(date, calls, split = null, coord = null, extra = n
 }
 
 /** The kinds of a journal line: a record, or a correction line that supersedes the record it names (append-only, #1502/#1505). */
-const KINDS = ["pr", "lead-day", "owner-session", "correction"];
+export const KINDS = ["pr", "lead-day", "owner-session", "thread-lead", "research", "correction"];
+const KINDS_TEXT = KINDS.join(" | ");
 export const CORRECTION_REASON = "retro-step-split";
 /** `latest-totals`: an owner-session update (#1495) of a day that already has a correction: appended, never rewritten (sec #1509). */
 export const UPDATE_REASON = "latest-totals";
 const REV_MAX = 1_000_000;
-const CORRECTION_TARGET = /^(?:lead-day \d{4}-\d{2}-\d{2}|owner-session \d{4}-\d{2}-\d{2} [A-Za-z0-9_-]{1,64})$/;
+const CORRECTION_TARGET = /^(?:lead-day \d{4}-\d{2}-\d{2}|owner-session \d{4}-\d{2}-\d{2} [A-Za-z0-9_-]{1,64}|thread-lead \d{4}-\d{2}-\d{2} [A-Za-z0-9_-]{1,64}|research \d{4}-\d{2}-\d{2} .{1,80})$/;
+/** The record kinds a correction line may carry. */
+const CORRECTABLE = ["lead-day", "owner-session", "thread-lead", "research"];
 const isNumber = (v) => Number.isFinite(v) && v >= 0;
+
+const isTime = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(v) && !Number.isNaN(Date.parse(v));
+const isDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const sameKeys = (o, keys) => Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
+/** A plain public topic: letters, digits, spaces and light punctuation; no link, path, id or line break (the journal is public). */
+const topic = (v, max) => typeof v === "string" && v.trim() !== "" && [...v].length <= max && /^[\p{L}\p{M}\p{N} ,.:;?!%()«»„“”'’ʼ–—+&-]+$/u.test(v) && !/:\/\/|session|[0-9a-f]{8}-[0-9a-f]{4}/i.test(v);
+const TOKEN_KEYS = ["model", "input", "cacheWrite", "cacheRead", "output", "cacheWrite1h"];
+export const RESEARCH_ESTIMATED = ["before", "after"];
+export const THREAD_ROLES = ["thread", "coordinator"];
+
+/** Errors of a `thread-lead` or `research` record (empty = valid); other kinds give none. PRC-02 (owner, 2026-12-26). */
+export function kindErrors(r) {
+  const errs = [];
+  if (r.kind === "thread-lead") {
+    if (!sameKeys(r, ["schema", "kind", "date", "session", "role", "tokens", "other", "rewriteShare"])) errs.push("fields: schema, kind, date, session, role, tokens, other, rewriteShare");
+    if (!isDate(r.date)) errs.push("date: YYYY-MM-DD");
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(r.session ?? "")) errs.push("session: a short session id");
+    if (!THREAD_ROLES.includes(r.role)) errs.push(`role: ${THREAD_ROLES.join(" or ")}`);
+    const ok = (t) => t && typeof t === "object" && sameKeys(t, TOKEN_KEYS) && TOKEN_KEYS.slice(1).every((k) => Number.isInteger(t[k]) && t[k] >= 0) && t.cacheWrite1h <= t.cacheWrite;
+    if (![r.tokens, r.other].every((l) => Array.isArray(l) && l.every(ok)) || !(r.tokens.length + r.other.length)) errs.push("tokens, other: model and five counts each, cacheWrite1h within cacheWrite, not both empty");
+    if (r.rewriteShare !== null && !(isNumber(r.rewriteShare) && r.rewriteShare <= 1)) errs.push("rewriteShare: 0…1 or null");
+  }
+  if (r.kind === "research") {
+    if (!sameKeys(r, ["schema", "kind", "date", "from", "to", "title", "question", "capUsd", "usd", "estimated", "inSessions"])) errs.push("fields: schema, kind, date, from, to, title, question, capUsd, usd, estimated, inSessions");
+    if (typeof r.inSessions !== "boolean") errs.push("inSessions: true when the money is already in the recorded sessions, else false");
+    if (![r.date, r.from, r.to].every(isDate) || r.from > r.to || r.to > r.date) errs.push("date, from, to: YYYY-MM-DD, from ≤ to ≤ date");
+    if (!topic(r.title, 80)) errs.push("title: a plain topic of at most 80 characters");
+    if (r.question !== null && !topic(r.question, 200)) errs.push("question: null or plain text of at most 200 characters");
+    if (r.capUsd !== null && !isNumber(r.capUsd)) errs.push("capUsd: number or null");
+    if (!isNumber(r.usd)) errs.push("usd: a non-negative number");
+    if (!RESEARCH_ESTIMATED.includes(r.estimated)) errs.push("estimated: before or after");
+  }
+  return errs;
+}
+
+/**
+ * The records as token sums read them: `research` is in no sum (the dashboard shows it apart), and the `thread-lead`
+ * records of a day, with their `other` agents, become that day's lead (`lead-day` shape). On a day that has a real
+ * `lead-day` record the thread ones are left out: the same leading is never counted twice.
+ */
+export function leadView(records) {
+  const have = new Set(records.filter((r) => r.kind === "lead-day").map((r) => r.date));
+  const days = new Map();
+  const out = [];
+  for (const r of records) {
+    if (r.kind === "research") continue;
+    if (r.kind !== "thread-lead") {
+      out.push(r);
+      continue;
+    }
+    if (have.has(r.date)) continue;
+    let day = days.get(r.date);
+    if (!day) {
+      day = { schema: RECORD_SCHEMA, kind: "lead-day", date: r.date, tokens: [] };
+      days.set(r.date, day);
+      out.push(day);
+    }
+    day.tokens.push(...r.tokens, ...r.other);
+    if (r.other.length) (day.other ??= []).push(...r.other); // agents without a PR: in `tokens`, but not leading
+  }
+  return out;
+}
 
 /** Errors of one correction line (empty = valid): `{ kind: "correction", target, rev, reason, record }`; `record` null withdraws the target. */
 export function correctionErrors(r) {
   const errs = [];
   const keys = ["schema", "kind", "target", "rev", "reason", "record"];
   if (Object.keys(r).some((k) => !keys.includes(k))) errs.push("unknown fields");
-  if (typeof r.target !== "string" || !CORRECTION_TARGET.test(r.target)) errs.push("target: `lead-day <date>` or `owner-session <date> <id>`");
+  if (typeof r.target !== "string" || !CORRECTION_TARGET.test(r.target)) errs.push("target: `lead-day <date>`, `owner-session <date> <id>`, `thread-lead <date> <session>` or `research <date> <title>`");
   if (!Number.isInteger(r.rev) || r.rev < 1 || r.rev > REV_MAX) errs.push(`rev: integer from 1 to ${REV_MAX}`);
   if (r.reason !== CORRECTION_REASON && r.reason !== UPDATE_REASON) errs.push(`reason: ${CORRECTION_REASON} or ${UPDATE_REASON}`);
   const rec = r.record;
   // only an owner-session made on the run date can be withdrawn (retro); a lead day is corrected, never removed
   if (rec === null) return typeof r.target === "string" && r.target.startsWith("owner-session ") ? errs : [...errs, "record: null only withdraws an owner-session"];
   if (!rec || typeof rec !== "object" || Array.isArray(rec)) return [...errs, "record: an object or null"];
-  if (rec.schema !== RECORD_SCHEMA || !["lead-day", "owner-session"].includes(rec.kind)) errs.push("record: a schema-2 lead-day or owner-session");
+  if (rec.schema !== RECORD_SCHEMA || !CORRECTABLE.includes(rec.kind)) errs.push("record: a schema-2 lead-day, owner-session, thread-lead or research");
   else if (recordKey(rec) !== r.target) errs.push("record: its key is not the target");
+  if (rec.kind === "thread-lead" || rec.kind === "research") return [...errs, ...kindErrors(rec).map((e) => `record.${e}`)];
   if (rec.split !== undefined && !validSplit(rec.split)) errs.push("record.split: known categories, whole percents, sum 100");
   if (rec.coord !== undefined && (rec.kind !== "lead-day" || !validCoord(rec.coord))) errs.push("record.coord: lead-day only, { pr, cause } per mille, sum 1000 each");
   for (const e of extraErrors(rec)) errs.push(`record.${e}`);
@@ -261,20 +327,28 @@ export function parseRecords(text, path = "token-report.jsonl", { raw = false } 
     } catch {
       throw new Error(`${path}:${i + 1}: not JSON`);
     }
-    if (r?.schema !== RECORD_SCHEMA || !KINDS.includes(r.kind)) throw new Error(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day | owner-session | correction)`);
+    if (r?.schema !== RECORD_SCHEMA || !KINDS.includes(r.kind)) throw new Error(`${path}:${i + 1}: not a schema-2 record (kind ${KINDS_TEXT})`);
     out.push(r);
   });
   return raw ? out : applyCorrections(out);
 }
 
-/** Key of a record: one PR record per PR, one lead-day record per date. */
-export const recordKey = (r) => (r.kind === "correction" ? `correction ${r.target} r${r.rev}` : r.kind === "pr" ? `pr#${r.pr}` : r.kind === "owner-session" ? `owner-session ${r.date} ${r.session}` : `lead-day ${r.date}`);
+/** Key of a record: one PR record per PR, one thread-lead record per session and day, one lead-day record per date. */
+export const recordKey = (r) => {
+  if (r.kind === "correction") return `correction ${r.target} r${r.rev}`;
+  if (r.kind === "pr") return `pr#${r.pr}`;
+  if (r.kind === "thread-lead") return `thread-lead ${r.date} ${r.session}`;
+  if (r.kind === "owner-session") return `owner-session ${r.date} ${r.session}`;
+  return r.kind === "research" ? `research ${r.date} ${r.title}` : `lead-day ${r.date}`;
+};
 
 /** USD of a token sum by the price table (USD per 1 M tokens, keyed by family); a family not in the table → null. An old row with an exact id is looked up by its family. */
 export function costOf(t, prices) {
   const p = prices.models[modelFamily(t.model)] ?? prices.models[t.model];
   if (!p) return null;
-  return (t.input * p.input + t.cacheWrite * p.cacheWrite + t.cacheRead * p.cacheRead + t.output * p.output) / 1e6;
+  // `cacheWrite1h`: the part of cacheWrite written for one hour, at its own price; a record without it keeps its price
+  const hour = t.cacheWrite1h ?? 0;
+  return (t.input * p.input + (t.cacheWrite - hour) * p.cacheWrite + hour * (p.cacheWrite1h ?? p.cacheWrite) + t.cacheRead * p.cacheRead + t.output * p.output) / 1e6;
 }
 
 /** «Вимоги 60 %, Розробка 40 %»; one category alone is its plain name. */
@@ -305,7 +379,15 @@ export function renderView(records, prices) {
     "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |",
   ];
   for (const r of records) {
-    const cr = mln(r.tokens.reduce((a, t) => a + t.cacheRead, 0));
+    if (r.kind === "research") {
+      lines.push(`| дослідження «${r.title}» ${r.from} – ${r.to} | ${r.estimated === "after" ? "оцінено після роботи" : "оцінено до роботи"} | — | — | — | — | — | — | ${String(r.usd.toFixed(2)).replace(".", ",")} | ${r.date} |`);
+      continue;
+    }
+    const cr = mln([...r.tokens, ...(r.other ?? [])].reduce((a, t) => a + t.cacheRead, 0));
+    if (r.kind === "thread-lead") {
+      lines.push(`| ${r.role === "coordinator" ? "координатор" : "ведення треду"} ${r.date} ${r.session} | накладні | — | — | — | — | — | ${cr} | ${usd([...r.tokens, ...r.other])} | ${r.date} |`);
+      continue;
+    }
     if (r.kind === "lead-day") {
       lines.push(`| сам ведучий ${r.date} | ${r.split ? splitText(r) : "накладні"} | — | — | — | — | — | ${cr} | ${usd(r.tokens)} | ${r.date} |`);
       continue;

@@ -759,3 +759,29 @@ describe('owner.html: the texts around the promotion and the reset (review of #2
     assert.doesNotMatch(text(w, 'limtiles'), /достроковим/u);
   });
 });
+
+describe('the two prices of one SP and research (PRC-02, owner 2026-12-26)', () => {
+  const text = (w, id) => doc(w).getElementById(id).textContent;
+  const R = { from: '2026-12-01', to: '2026-12-05', usd: 1013, afterUsd: 1013, sp: 100, recorded: 2000, days: 5, pricedDays: 5, noLeadDays: 2, without: 20, with: 30.13 };
+  it('shows the price without and with research and the research row marked «оцінено після роботи»', async () => {
+    const w = await open({ state: { ...STATE, research: R } });
+    const t = text(w, 'limtiles').replaceAll('\u00a0', ' ');
+    assert.match(t, /без досліджень\$20/u);
+    assert.match(t, /з дослідженнями\$30/u);
+    assert.match(t, /Дослідження\$1 013оцінено після роботи/u);
+    assert.match(t, /за 2 дн\. ведення окремо не записано/u);
+  });
+  it('a price that cannot be computed, and a state without research, show «немає даних»', async () => {
+    const a = await open({ state: { ...STATE, research: { ...R, without: null, with: null } } });
+    assert.match(text(a, 'limtiles'), /без досліджень ?немає даних/u);
+    const b = await open({ state: { ...STATE, research: null } });
+    assert.match(text(b, 'limtiles'), /Дослідженнянемає даних/u);
+  });
+  it('days without a recorded lead cost are «немає даних», not $0', async () => {
+    const s = structuredClone(STATE);
+    for (const d of s.spend.split) Object.assign(d, { lead: 0, noLead: true });
+    s.spend.cats.lead = 0;
+    const w = await open({ state: s });
+    assert.match(text(w, 'cattiles'), /Ведучийнемає даних/u);
+  });
+});

@@ -259,8 +259,11 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     const days = new Map([['2026-12-03', day(300)], ['2026-12-04', day(300)], ['2026-12-05', day(300)], ['2026-12-06', day(0)], ['2026-12-07', day(0)], ['2026-12-08', day(300)]]);
     const merged = [{ number: 9, merged_at: '2026-12-06T10:00:00Z', cat: 'dev', spFact: 3 }];
     const s = L.explainSpikes(L.splitDays(days, merged, new Map(), 0.37));
-    assert.match(s[3].why, /^\$0 проти звичних ≈ \$300 .*сесій цього дня в #180 немає/);
+    // rule changed (owner, 2026-12-26): a merged PR that day means missing data, not idle agents
+    assert.match(s[3].why, /^Даних про витрати цього дня немає .*≈ \$300/);
+    assert.doesNotMatch(s[3].why, /агенти не працювали \(/);
     assert.match(s[3].why, /Злиті того дня PR \(1\)/);
+    assert.match(s[4].why, /сесій цього дня в #180 немає — агенти не працювали/);
     assert.doesNotMatch(s[3].why, /на 100% менше|частка/);
     assert.doesNotMatch(s[4].why, /Злиті того дня/);
   });
@@ -697,12 +700,12 @@ describe('mergeFcHistory (#1293)', () => {
 // ---------- what state.json publishes (#1290) ----------
 describe('publicState (#1290)', () => {
   const day = { day: '2026-12-05', gap: false, gaps: 0, total: 3, dev: 1, lead: 1, proc: 0.5, fix: 0.5, leadEst: false, prs: [1], sp: 2, spF: { dev: 2 }, priced: true,
-    why: ['spike'], whyNotes: 'короткий уривок', unrec: false, mixByCount: true, req: 0, own: 0, notes: 'нотатка сесії з #180' };
+    why: ['spike'], whyNotes: 'короткий уривок', unrec: false, mixByCount: true, req: 0, own: 0, noLead: false, notes: 'нотатка сесії з #180' };
   const base = Object.fromEntries(L.STATE_KEYS.map((k) => [k, k === 'spend' ? { split: [day], weeks: [] } : null]));
   it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
     assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
     assert.deepEqual([...L.STATE_KEYS].sort(), ['actions', 'answers', 'asOf', 'batch', 'cloud', 'cost', 'current', 'dataq', 'decisions', 'estimates', 'fcHistory', 'focus', 'limit', 'pace', 'pocTag',
-      'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste', 'main', 'chat'].sort());
+      'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste', 'main', 'chat', 'research'].sort());
   });
   it('PRC-02 (owner, 2026-12-06): the session notes of #180 stay out; a day keeps only its allowlisted fields', () => {
     const d = L.publicState(base).spend.split[0];
@@ -843,7 +846,7 @@ describe('journalSessions — days after the #180 ledger come from the journal (
   const cost = (x) => (x.model === 'unknown' ? null : (x.input + x.cacheWrite + x.cacheRead + x.output) / 1e6);
   const recs = [
     { kind: 'lead-day', date: '2026-12-06', tokens: [t(9e6)] },
-    { kind: 'lead-day', date: '2026-12-07', tokens: [t(2e6), t(5e6, 'unknown')] },
+    { kind: 'lead-day', date: '2026-12-07', tokens: [t(2e6)] },
     { kind: 'pr', pr: 1, tokens: [t(4e6)], days: [d('2026-12-06', 1e6), d('2026-12-07', 3e6)] },
     { kind: 'pr', pr: 2, tokens: [t(2e6)], days: [d('2026-12-08', 2e6)] },
     { kind: 'pr', pr: 3, tokens: [t(1e6)], days: [d('2026-12-12', 1e6)] },
@@ -855,12 +858,17 @@ describe('journalSessions — days after the #180 ledger come from the journal (
     assert.equal(+s[0].end, +new Date('2026-12-07T23:59:00Z'));
     assert.equal(+s[1].end, +until);
   });
-  it('a PR counts only its share of the day; the lead day sets leadShare; an unknown price adds nothing', () => {
+  it('a PR counts only its share of the day; the lead day sets leadShare', () => {
     assert.equal(s[0].usd, 2 + 3);
-    assert.equal(s[0].tok, 2 + 5 + 3);
+    assert.equal(s[0].tok, 2 + 3);
     assert.equal(s[0].leadShare, 2 / 5);
     assert.equal(s[1].usd, 2);
     assert.equal(s[1].leadShare, 0);
+  });
+  it('tokens of a model without a price make the day a gap, never $0 (owner, 2026-12-26)', () => {
+    const bad = [...recs, { kind: 'lead-day', date: '2026-12-07', tokens: [t(5e6, 'unknown')] }];
+    const x = L.journalSessions(bad, '2026-12-06', cost, until)[0];
+    assert.deepEqual([x.usd, x.leadShare, x.tok], [null, null, 10]);
   });
   it('spreadDays prices these days like ledger rows', () => {
     const days = L.spreadDays(s, until);
@@ -1351,5 +1359,55 @@ describe('PRC-02 (owner, 2026-12-22): holiday promotion and off-schedule reset i
     const S = read('tools/progress-dashboard/state.mjs');
     for (const re of [/limitPeriods\(JSON\.parse\(R\('tools\/progress-dashboard\/limit-periods\.json'\)\)\)/, /limitCapacity\(sessions, [^;]*periods\)/,
       /usedEstimate\(\{[^}]*promos \}\)/, /exhaustTime\(\{[^}]*promos \}\)/, /limitForecast\([^;]*promos \}\)/]) assert.match(S, re);
+  });
+});
+
+describe('leading of threads and research (owner, 2026-12-26)', () => {
+  const t = (n, model = 'opus') => ({ model, input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+  const cost = (x) => (x.model === 'unknown' ? null : x.input / 1e6);
+  const row = (day, over = {}) => ({ day, total: 100, lead: 0, sp: 10, priced: true, ...over });
+  const research = (usd, from, to, inSessions = true) => ({ kind: 'research', date: '2026-12-26', from, to, usd, estimated: 'after', inSessions });
+  it('after the last lead-day only measured leading counts: no average estimate, «noLead» when none', () => {
+    const v = (over = {}) => ({ usd: 100, tok: 1, gap: false, gaps: 0, lead: 0, unk: 100, own: 0, fixed: {}, notes: new Set(), ...over });
+    const days = new Map([['2026-12-19', v()], ['2026-12-20', v()], ['2026-12-21', v()], ['2026-12-22', v({ lead: 5, unk: 0 })], ['2026-12-23', v({ unk: 10 })]]);
+    const split = L.splitDays(days, [], new Map(), 0.4, { until: '2026-12-19', usd: new Map([['2026-12-21', 30], ['2026-12-23', 30]]) });
+    assert.deepEqual(split.map((d) => [d.lead, Boolean(d.noLead), d.total]), [[40, false, 100], [0, true, 100], [30, false, 100], [5, false, 100], [10, false, 100]]);
+    assert.equal(split[1].dev, 100);
+  });
+  it('a $0 day with no lead record does not say the agents did not work', () => {
+    const days = ['01', '02', '03', '04', '05'].map((n) => ({ day: `2026-12-${n}`, total: n === '04' ? 0 : 300, lead: 0, prs: {}, notes: [], noLead: n === '04' }));
+    assert.doesNotMatch(L.explainSpikes(days)[3].why, /агенти не працювали \(/);
+  });
+  it('tokens of a model without a price make the day a gap, not $0', () => {
+    const s = L.journalSessions([{ kind: 'lead-day', date: '2026-12-21', tokens: [t(5e6, 'unknown')] }, { kind: 'lead-day', date: '2026-12-22', tokens: [t(2e6), t(0, 'unknown')] }], '2026-12-19', cost, new Date('2026-12-26T00:00:00Z'));
+    assert.deepEqual(s.map((x) => x.usd), [null, 2]);
+  });
+  const split = [row('2026-12-19', { total: 999 }), row('2026-12-20', { noLead: true }), row('2026-12-21'), row('2026-12-22', { priced: false, total: 999 })];
+  it('two prices over the research period: research inside the sums is taken out of «without», not added to «with»', () => {
+    const p = L.researchPrices([research(50, '2026-12-20', '2026-12-21'), research(30, '2026-12-21', '2026-12-22')], split);
+    assert.deepEqual([p.from, p.to, p.usd, p.sp, p.recorded, p.without, p.with, p.days, p.pricedDays, p.noLeadDays], ['2026-12-20', '2026-12-22', 80, 20, 200, 6, 10, 3, 2, 1]);
+  });
+  it('research that is not in the sums is added to «with» only', () => {
+    const p = L.researchPrices([research(50, '2026-12-20', '2026-12-21'), research(40, '2026-12-21', '2026-12-22', false)], split);
+    assert.deepEqual([p.without, p.with, p.usd], [7.5, 12, 90]);
+  });
+  it('a price that cannot be computed is null, never $0 and never below zero', () => {
+    assert.equal(L.researchPrices([], []), null);
+    const none = L.researchPrices([research(1, '2026-12-01', '2026-12-02')], []);
+    assert.deepEqual([none.without, none.with], [null, null]);
+    for (const usd of [200, 250]) {
+      const p = L.researchPrices([research(usd, '2026-12-20', '2026-12-22')], split);
+      assert.deepEqual([p.without, p.with], [null, 10], String(usd));
+    }
+  });
+});
+
+describe('agents without a PR are not leading (owner, 2026-12-26)', () => {
+  it('leadView keeps `other` apart and journalSessions leaves it out of the lead share', async () => {
+    const { leadView } = await import('../../token-report/records.mjs');
+    const t = (n) => ({ model: 'opus', input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+    const view = leadView([{ kind: 'thread-lead', date: '2026-12-27', tokens: [t(1e6)], other: [t(3e6)] }]);
+    const [s] = L.journalSessions(view, '2026-12-19', (x) => x.input / 1e6, new Date('2026-12-28T00:00:00Z'));
+    assert.deepEqual([s.usd, s.leadShare, s.fixed.lead], [4, 0.25, 0.25]);
   });
 });

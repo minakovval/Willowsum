@@ -205,11 +205,11 @@ describe("А2: lead-day and view", () => {
     const dir = tmp();
     const pr = prRecord({ pr: "#301", type: "код", rounds: 1, ci: 10, at: Date.parse("2026-12-03T23:30:00Z"), events: [], meta: { body: BODY, files: FILES }, calls: [{ role: "a", model: SONNET, at: Date.parse("2026-12-03T23:30:00Z"), usage: usage(1_000_000, 0) }] }).record;
     pr.plan = "a | b";
-    const lead = leadDayRecord("2026-12-03", [{ model: HAIKU, at: 0, usage: usage(1) }]);
+    const lead = leadDayRecord("2026-12-03", [{ model: "claude-nomodel-1", at: 0, usage: usage(1) }]);
     fs.writeFileSync(`${dir}/t.jsonl`, `${j(pr)}\n${j(lead)}\n`);
     const r = run(["view", "--jsonl", `${dir}/t.jsonl`]);
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /^Ціни: версія 2026-12-04\./);
+    assert.match(r.out, /^Ціни: версія 2026-12-26\./);
     // sonnet: 1 input × 2 + 10 cache write × 2,5 + 1 M cache read × 0,1 → 0,10 USD
     assert.match(r.out, /\| #301 \| робота \| 0 \| a \\\| b \| 5 \(600–1800\) \| 200\/320\/35 \| 3 \| 1,0 \| 0,10 \| 12-03 1,0 \|/);
     assert.match(r.out, /\| сам ведучий 2026-12-03 \| накладні \|.*\| — \| 2026-12-03 \|/);
@@ -359,12 +359,13 @@ describe("PRC-02: the journal stores the model family, never an exact identifier
 
   it("costOf prices by family; an old row with an exact id still finds its family", () => {
     const prices = JSON.parse(fs.readFileSync(new URL("../prices.json", import.meta.url), "utf8"));
-    assert.deepEqual(Object.keys(prices.models), ["opus", "sonnet", "fable"]);
+    assert.deepEqual(Object.keys(prices.models), ["opus", "sonnet", "fable", "haiku"]);
     assert.ok(prices.version > "2026-11-03");
     const t = (model) => ({ model, input: 0, cacheWrite: 0, cacheRead: 1_000_000, output: 0 });
     assert.equal(costOf(t("sonnet"), prices), 0.1);
     assert.equal(costOf(t(SONNET), prices), 0.1);
-    assert.equal(costOf(t("haiku"), prices), null);
+    assert.equal(costOf(t("haiku"), prices), 0.01);
+    assert.equal(costOf(t("unknown"), prices), null);
   });
 
   it("batch --jsonl writes the record of a PR that already has a #180 row, leaves the body, and skips a PR the JSONL has", () => {

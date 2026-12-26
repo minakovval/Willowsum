@@ -418,13 +418,18 @@ export function splitShares(r, fallback) {
   for (const [k, v] of s) out[SPLIT_CAT[k]] = (out[SPLIT_CAT[k]] ?? 0) + v / tot;
   return out;
 }
-export function splitDays(days, merged, prCost, avgLead) {
+// `threads` (owner, 2026-12-26): { until, usd } — `until` is the last day with a `lead-day` record, `usd` the thread-lead
+// dollars by day. After `until` no lead share is estimated from the average: a ledger row without the lead column counts
+// as leading only up to what the day's thread-lead records measured; a day with no recorded lead at all is `noLead`
+// («немає даних», not $0), and its money is split by the work kind.
+export function splitDays(days, merged, prCost, avgLead, threads = null) {
   const split = [];
   const zero = () => Object.fromEntries(PR_CATS.map((c) => [c, 0]));
   for (const [k, v] of days) {
     const prs = merged.filter((p) => p.merged_at.slice(0, 10) === k);
     const fx = v.fixed ?? {}, fixedSum = CATS.reduce((a, c) => a + (fx[c] ?? 0), 0);
-    const lead = v.lead + v.unk * avgLead, agents = v.usd - lead - fixedSum;
+    const since = Boolean(threads?.until) && k > threads.until, measured = since ? threads.usd.get(k) : undefined;
+    const lead = v.lead + (since ? Math.min(measured ?? 0, v.unk) : v.unk * avgLead), agents = v.usd - lead - fixedSum;
     const w = zero(), n = zero(), spF = zero();
     const known = prs.filter((p) => prCost.has(p.number));
     const avg = known.length ? known.reduce((a, p) => a + prCost.get(p.number), 0) / known.length : 1;
@@ -438,12 +443,28 @@ export function splitDays(days, merged, prCost, avgLead) {
     const row = { day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd) };
     for (const c of PR_CATS) row[c] = Math.round(part(c) + (fx[c] ?? 0));
     row.lead = Math.round(lead + (fx.lead ?? 0));
+    if (since && measured === undefined && !(lead + (fx.lead ?? 0))) row.noLead = true;
     split.push({ ...row, own: Math.round(v.own ?? 0),
-      leadEst: v.unk > v.usd / 2, prs: n, sp: PR_CATS.reduce((a, c) => a + spF[c], 0), spF, notes: [...v.notes],
+      leadEst: !since && v.unk > v.usd / 2, prs: n, sp: PR_CATS.reduce((a, c) => a + spF[c], 0), spF, notes: [...v.notes],
       // no merged PR of the day has a cost record: development, processes and defects are split by PR count, not by cost
       mixByCount: agents > 0.5 && !known.length });
   }
   return split;
+}
+// Two prices of one SP over the days the `research` records cover (owner, 2026-12-26). `inSessions` research is already
+// in the recorded sums: «with» is those sums, «without» takes it out; the other research is added to «with» only. null
+// without research records; a price is null when it cannot be computed (no priced day with SP, or research above the sums).
+export function researchPrices(records, split) {
+  const rs = records.filter((r) => r.kind === 'research');
+  if (!rs.length) return null;
+  const from = rs.map((r) => r.from).sort()[0], to = rs.map((r) => r.to).sort().at(-1);
+  const inside = split.filter((d) => d.day >= from && d.day <= to), ok = inside.filter((d) => d.priced);
+  const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
+  const usd = sum(rs, (r) => r.usd), recorded = sum(ok, (d) => d.total), sp = sum(ok, (d) => d.sp);
+  const held = sum(rs.filter((r) => r.inSessions), (r) => r.usd), known = sp > 0 && recorded > 0;
+  return { from, to, usd, afterUsd: sum(rs.filter((r) => r.estimated === 'after'), (r) => r.usd), sp, recorded,
+    days: Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1, pricedDays: ok.length, noLeadDays: ok.filter((d) => d.noLead).length,
+    without: known && recorded > held ? (recorded - held) / sp : null, with: known ? (recorded + usd - held) / sp : null };
 }
 const fmt1 = (v) => v.toFixed(1).replace('.', ',');
 const med = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
@@ -459,8 +480,14 @@ export function explainSpikes(split) {
     if (prev.length < 3 || i === split.length - 1) continue;
     const base = med(prev.map((x) => x.total));
     // a day with no session at all: not «100% less work» with a share shift of an empty day (2026-12-12)
+    // missing data is not idle agents (owner, 2026-12-26): merged PRs that day, or no lead record at all
+    if (!d.total && base >= 150 && (prN(d) || d.noLead)) {
+      d.why = `Даних про витрати цього дня немає (звичні ≈ $${Math.round(base)}, медіана 7 попередніх днів); це не означає, що агенти не працювали.${prN(d) ? ` Злиті того дня PR (${prN(d)}).` : ''}`;
+      d.whyNotes = [];
+      continue;
+    }
     if (!d.total && base >= 150) {
-      d.why = `$0 проти звичних ≈ $${Math.round(base)} (медіана 7 попередніх днів): сесій цього дня в #180 немає — агенти не працювали (наприклад, вичерпано тижневий ліміт).${prN(d) ? ` Злиті того дня PR (${prN(d)}) зроблено в сесіях, записаних на сусідні дні.` : ''}`;
+      d.why = `$0 проти звичних ≈ $${Math.round(base)} (медіана 7 попередніх днів): сесій цього дня в #180 немає — агенти не працювали (наприклад, вичерпано тижневий ліміт).`;
       d.whyNotes = [];
       continue;
     }
@@ -841,7 +868,8 @@ export function reworkCost(prRecs, merged, prCost, costOf, now) {
   // the week is the PR's merge, not the day its record was written: a record can be written days later (owner,
   // 2026-12-11: «Найдорожчий SP» kept the PRs of 4.12 because the lead's batch wrote others on 10.12)
   const byN = new Map(merged.map((p) => [p.number, p]));
-  const wk = prRecs.filter((r) => now - new Date(byN.get(r.pr)?.merged_at ?? r.at) <= 7 * DAY && r.tokens);
+  // a record with tokens of an unpriced model has no sum: left out, so it shows as not recorded, never as $0
+  const wk = prRecs.filter((r) => now - new Date(byN.get(r.pr)?.merged_at ?? r.at) <= 7 * DAY && r.tokens && r.tokens.every((t) => costOf(t) !== null));
   return { usd7: wk.reduce((a, r) => a + usd(r), 0), rework7: wk.reduce((a, r) => a + usd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length,
     dear: wk.map((r) => { const p = byN.get(r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
       .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6),
@@ -877,8 +905,8 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
-  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch', 'main', 'chat'];
-export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount', 'req', 'own'];
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch', 'main', 'chat', 'research'];
+export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount', 'req', 'own', 'noLead'];
 // Д-10 (owner «ок», 2026-12-20, docs/decisions/log/2026-12-20-owner-lead-leftovers.md): decision cards in project threads
 // that wait for the owner. The block is in the body of the state journal, issue #179 (owner, 2026-12-23):
 //   <!-- owner-waits YYYY-MM-DD --> … one line per card «- <thread title> · з YYYY-MM-DD» … <!-- /owner-waits -->
@@ -956,25 +984,35 @@ export function pocSent(answers, scenarios, owner = 'minakovval') {
 // PR's own average price per token, since `days` carry no model). `cost(t)` prices one token sum, null if unknown.
 export function journalSessions(records, afterDay, cost, until) {
   const tokOf = (t) => t.input + t.cacheWrite + t.cacheRead + t.output;
-  const day = new Map(), add = (d, usd, tok, lead) => { const x = day.get(d) ?? { usd: 0, tok: 0, lead: 0, prs: 0, cats: {} }; x.usd += usd; x.tok += tok; x.lead += lead; day.set(d, x); return x; };
+  const day = new Map(), add = (d, usd, tok, lead) => { const x = day.get(d) ?? { usd: 0, tok: 0, lead: 0, prs: 0, cats: {}, unpriced: false }; x.usd += usd; x.tok += tok; x.lead += lead; day.set(d, x); return x; };
+  // tokens of a model without a price make the day a gap, never $0 (owner, 2026-12-26)
+  const price = (ts) => ts.reduce((a, t) => (a === null || !tokOf(t) ? a : cost(t) === null ? null : a + cost(t)), 0);
   for (const r of records) {
     if (r.kind === 'lead-day' && r.date > afterDay) {
-      const u = (r.tokens ?? []).reduce((a, t) => a + (cost(t) ?? 0), 0), k = (r.tokens ?? []).reduce((a, t) => a + tokOf(t), 0);
+      const priced = price(r.tokens ?? []), u = priced ?? 0, k = (r.tokens ?? []).reduce((a, t) => a + tokOf(t), 0);
       // the lead's day by step: coordination is «Ведучий», his own file edits take their file's category; a record
       // without `split` (before 2026-12-11) is all coordination
-      const sh = splitShares(r, 'lead'), x = add(r.date, u, k, u * (sh.lead ?? 0));
-      for (const [c, f] of Object.entries(sh)) x.cats[c] = (x.cats[c] ?? 0) + u * f;
+      // `other` (leadView: agents without a PR) is not leading: it stays unfixed and is split by the day's work kind
+      const own = u - (price(r.other ?? []) ?? 0);
+      const sh = splitShares(r, 'lead'), x = add(r.date, u, k, own * (sh.lead ?? 0));
+      for (const [c, f] of Object.entries(sh)) x.cats[c] = (x.cats[c] ?? 0) + own * f;
+      x.unpriced ||= priced === null;
     } else if (r.kind === 'pr' && (r.days ?? []).some((d) => d.date > afterDay)) {
       const ts = r.tokens ?? [], all = ts.reduce((a, t) => a + tokOf(t), 0);
-      const per = all ? ts.reduce((a, t) => a + (cost(t) ?? 0), 0) / all : 0;
-      for (const d of r.days) if (d.date > afterDay) add(d.date, tokOf(d) * per, tokOf(d), 0).prs++;
+      const priced = price(ts), per = all ? (priced ?? 0) / all : 0;
+      for (const d of r.days) {
+        if (!(d.date > afterDay)) continue;
+        const x = add(d.date, tokOf(d) * per, tokOf(d), 0);
+        x.prs++;
+        x.unpriced ||= priced === null;
+      }
     }
   }
   const last = until.toISOString().slice(0, 10);
   return [...day].filter(([d]) => d <= last).sort(([a], [b]) => a.localeCompare(b)).map(([d, x]) => ({
     name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
-    tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
-    fixed: x.usd > 0 ? Object.fromEntries(Object.entries(x.cats).map(([c, v]) => [c, v / x.usd])) : null,
+    tok: x.tok / 1e6, usd: x.unpriced ? null : x.usd, leadShare: !x.unpriced && x.usd > 0 ? x.lead / x.usd : null,
+    fixed: !x.unpriced && x.usd > 0 ? Object.fromEntries(Object.entries(x.cats).map(([c, v]) => [c, v / x.usd])) : null,
     note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
 }
 

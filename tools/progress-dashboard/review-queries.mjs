@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyCorrections, costOf, parseRecords } from '../token-report/records.mjs';
+import { applyCorrections, costOf, leadView, parseRecords } from '../token-report/records.mjs';
 import { mergedFromLog, rulesVolume, completenessThresholds } from '../token-report/completeness.mjs';
 import { loadThresholds, loadWeekThresholds } from './levels-lib.mjs';
 import { reviewTables, sampleRecords, renderReview, loadSampleSize, weekNow } from './review-queries-lib.mjs';
@@ -24,7 +24,7 @@ try {
   const prices = JSON.parse(text('tools/token-report/prices.json'));
   // АН-12 (A10): the thresholds of the check come from thresholds.json, the rule start PRs and lists from the config.
   const config = { ...JSON.parse(text('tools/token-report/completeness.config.json')), ...completenessThresholds(raw) };
-  const input = { now, th, wth, records: applyCorrections(journal), journal, facts, costOf, prices,
+  const input = { now, th, wth, records: leadView(applyCorrections(journal)), journal, facts, costOf, prices,
     dirsFile: JSON.parse(text('docs/process/directions.json')),
     completeness: { today: now.toISOString().slice(0, 10), config, prices, registerText: text('docs/plans/owner-questions-later.md') ?? '',
       merged: mergedFromLog(execFileSync('git', ['log', '--format=%ct%x09%s'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 28 })),

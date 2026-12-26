@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, mkdtempSync, rmSy
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { applyCorrections, fileKind, costOf as priceOf } from '../token-report/records.mjs';
+import { applyCorrections, fileKind, leadView, costOf as priceOf } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
 import { loadRegister } from '../screenshots/batch-register-lib.mjs';
 
@@ -139,11 +139,11 @@ const pocTag = tags.has('release-poc');
 
 // ---- cost: the session ledger of #180, then the journal for the days after it (owner, 2026-12-11) ----
 const prices = JSON.parse(R('tools/token-report/prices.json'));
-const costOf = (t) => priceOf(t, prices) ?? 0; // an unknown model family adds nothing
+const costOf = (t) => priceOf(t, prices); // null for an unknown model family: its PR has no sum, never $0
 const ledgerSessions = L.parseSessions(ledger);
 const ledgerEnd = ledgerSessions.length ? new Date(Math.max(...ledgerSessions.map((s) => +s.end))).toISOString().slice(0, 10) : '';
 const others = L.otherSessions(journal, now, (t) => priceOf(t, prices));
-const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now), ...others];
+const sessions = [...ledgerSessions, ...L.journalSessions(leadView(journal), ledgerEnd, (t) => priceOf(t, prices), now), ...others];
 const days = L.spreadDays(sessions, now);
 const first = [...days.keys()][0] ?? now.toISOString().slice(0, 10);
 const fileSnaps = R('docs/metrics/limit-snapshots.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -179,12 +179,16 @@ const rowSp = new Map(waveRows.map((w) => [`${w.file} ${w.row}`, Number(w.sp) ||
 const pace = L.paceByMerge(merged, (k) => rowSp.get(rowAlias.get(k) ?? k) ?? 0, now);
 const sp7 = pace.sp;
 Object.assign(runway, { pace7: pace.sp, perDay: pace.perDay, days: pace.sp ? freeSp / pace.perDay : null, paceFrom: pace.from, paceMerged: pace.prs, paceCat: pace.byCat });
-const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + costOf(t), 0)]));
-const known = sessions.filter((x) => x.leadShare != null && x.usd);
+const prCost = new Map(prRecs.filter((r) => (r.tokens ?? []).every((t) => costOf(t) !== null)).map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + costOf(t), 0)]));
+// the leading of threads: after the last lead-day record only measured leading counts, else «немає даних», not $0
+const leadUntil = journal.filter((r) => r.kind === 'lead-day').map((r) => r.date).sort().at(-1) ?? '';
+const threadUsd = new Map();
+for (const r of journal.filter((x) => x.kind === 'thread-lead' && x.tokens.length && x.tokens.every((t) => costOf(t) !== null))) threadUsd.set(r.date, (threadUsd.get(r.date) ?? 0) + r.tokens.reduce((a, t) => a + costOf(t), 0));
+const known = sessions.filter((x) => x.leadShare != null && x.usd && !(leadUntil && !x.leadShare && x.end.toISOString().slice(0, 10) > leadUntil));
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
 const recDay = cost.recordedUntil?.slice(0, 10) ?? '';
 // days after the last #180 record are not «$0, agents idle»: their sessions are not written yet (2026-12-13)
-const daysSplit = L.splitDays(days, merged, prCost, avgLead);
+const daysSplit = L.splitDays(days, merged, prCost, avgLead, { until: leadUntil, usd: threadUsd });
 for (const d of daysSplit) if (recDay && d.day > recDay) Object.assign(d, { gap: true, unrec: true });
 const split = L.explainSpikes(daysSplit);
 for (const d of split) d.priced = !d.gap && d.day < recDay;
@@ -198,6 +202,7 @@ for (let t = +lastReset; t + 7 * DAY > Date.parse(first); t -= 7 * DAY) {
   const spOk = ok.reduce((x, d) => x + d.sp, 0);
   weeks.unshift({ start: a, end: b, current: b > now.toISOString(), prs: ps.length, spF: f, sp: f.dev + f.req + f.proc + f.fix, perSp: spOk ? ok.reduce((x, d) => x + d.total, 0) / spOk : null, partial: ok.length < ds.length });
 }
+const research = L.researchPrices(journal, split);
 const { accuracy, estimates } = L.estimateAccuracy(prRecs, merged, weeks, now);
 // ---- money without result: rework after review (fix + confirmation rounds), PRs closed unmerged, dearest SP ----
 const waste = { ...L.reworkCost(prRecs, merged, prCost, costOf, now), unmerged };
@@ -412,5 +417,5 @@ const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntr
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
   relPrice: { priceEst, factPrice: priceSp?.fact ?? null, weeks: priceSp?.weeks ?? 0, factVsEst: priceSp?.factVsEst ?? null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope, main: mainState, chat }))}\n`);
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope, main: mainState, chat, research }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);
