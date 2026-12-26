@@ -104,7 +104,10 @@ export interface SearchOperation {
 }
 
 export interface SearchReading {
-  /** The header lines and rows of this table: find a record by its `index`, not its place. Amounts are taken from `operations`: here a row of two values holds their sum. */
+  /**
+   * The header lines and rows of this table: find a record by its `index`, not its place. Amounts and balances are taken
+   * from `operations`: here a row of two values holds their sum, and an open balance keeps its value.
+   */
   readonly ledger: RecordLedger;
   readonly operations: readonly SearchOperation[];
   /** The records of the operations oldest first (ENG-06 FR 6); null while the order is not settled. */

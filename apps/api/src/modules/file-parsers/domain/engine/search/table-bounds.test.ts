@@ -37,6 +37,14 @@ describe("a row taken for a header line", () => {
     expect(findTables(rows)[0]).toMatchObject({ headerRecords: [0], firstRecord: 1 });
     expect(search(rows, { period }).amount).toBeNull();
   });
+
+  it("ENG-06@engine FR 3: without a balance of its own it still stops the proof", () => {
+    const rows = [["Jan 5", "Shop", "credit 5", ""], ...statement(AMOUNTS)];
+    expect(findTables(rows)[0]).toMatchObject({ headerRecords: [0], firstRecord: 1 });
+    const result = search(rows, { period });
+    expect(openFields(result)).toContain("amount");
+    expect(result.reading).toBeNull();
+  });
 });
 
 describe("a file of many tables", () => {
@@ -95,5 +103,75 @@ describe("guards of the proof", () => {
     expect(search(table("Price")).direction?.rows.some((row) => row.rule.basis === "proof") ?? false).toBe(
       false,
     );
+  });
+});
+
+describe("the records of a table that does not start the file", () => {
+  it("ENG-06@engine FR 3: every place in the ledger is a record of the file", () => {
+    const rows = statement(AMOUNTS);
+    const cells = [
+      ["Date", "Text", "Amount", "Balance"],
+      ["Jan 5", "Shop", "credit 5", "credit 9"],
+      ...rows.slice(0, 5),
+      ["", "more text", "", ""],
+      ...rows.slice(5),
+      ["", "Total", "1,11", ""],
+      ["", "Closing balance", "", rows.at(-1)![3]!],
+    ];
+    const found = findTables(cells)[0]!;
+    const above = 7;
+    const intro = Array.from({ length: above }, () => ["Bank"]);
+    const moved = {
+      ...found,
+      headerRecords: found.headerRecords.map((record) => record + above),
+      firstRecord: found.firstRecord + above,
+      lastRecord: found.lastRecord + above,
+      doubts: found.doubts.map((doubt) => ({ ...doubt, record: doubt.record + above })),
+    };
+    const roles = { amount: 2, balance: 3 };
+    const at = (table: typeof found, all: string[][]) =>
+      searchTable(input(all, { period, table, answers: { table: table.firstRecord, roles } })).reading!
+        .ledger;
+    const plain = at(found, cells);
+    const later = at(moved, [...intro, ...cells]);
+    expect(plain.records.some((record) => record.continuationOf !== null)).toBe(true);
+    expect(plain.records.some((record) => record.marks.includes("possible-header"))).toBe(true);
+    expect(plain.failedChecks).not.toEqual([]);
+    expect(plain.balances).not.toEqual([]);
+    expect(later.records).toEqual(
+      plain.records.map((record) => ({
+        ...record,
+        index: record.index + above,
+        continuationOf: record.continuationOf === null ? null : record.continuationOf + above,
+      })),
+    );
+    expect(later.failedChecks).toEqual(plain.failedChecks.map((record) => record + above));
+    expect(later.balances).toEqual(
+      plain.balances.map((balance) => ({ ...balance, record: balance.record + above })),
+    );
+  });
+});
+
+describe("the order of one day after an answer to every row", () => {
+  const day = (balanceMeans: "money" | "debt", printed: "after" | "before", cents: readonly number[]) => {
+    let held = 100_000;
+    const rows = cents.map((amount, i) => {
+      const before = held;
+      held += balanceMeans === "debt" ? -amount : amount;
+      return ["13.01.2026", `Shop ${i}`, money(Math.abs(amount)), money(printed === "after" ? held : before)];
+    });
+    const direction = cents.map((amount, row) => ({
+      field: "row" as const,
+      row,
+      value: amount < 0 ? ("out" as const) : ("in" as const),
+    }));
+    return search(rows, { balanceMeans, answers: { table: 0, direction } }).reading!.chronological;
+  };
+
+  it("ENG-06@engine FR 6: a debt and a balance printed before its operation are followed too", () => {
+    const inFile = [...AMOUNTS.keys()];
+    expect(day("debt", "after", AMOUNTS)).toEqual(inFile);
+    expect(day("money", "before", AMOUNTS)).toEqual(inFile);
+    expect(day("debt", "before", AMOUNTS)).toEqual(inFile);
   });
 });
