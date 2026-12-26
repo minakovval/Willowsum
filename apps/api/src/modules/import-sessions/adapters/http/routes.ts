@@ -2112,6 +2112,9 @@ export const applyImportBatchRoute = defineRoute({
           run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
+          ...(apply.pendingOutsideBalance
+            ? { pendingOutsideBalance: () => apply.pendingOutsideBalance!(householdId) }
+            : {}),
           settle: (input) => apply.transactions.settle(householdId, input),
           progressFailed: (error) =>
             logEvent("import_sessions.apply_progress_deferred", "warn", {

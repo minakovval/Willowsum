@@ -976,6 +976,8 @@ export function workerQueues(
         importParse
           ? {
               keys: importParse.keys,
+              // IMP-01@engine FR 3: off until the new engine has its flag, as the apply's (main.ts).
+              pendingOutsideBalance: () => Promise.resolve(false),
               transactions: importedTransactionsFor({
                 databases,
                 audit,

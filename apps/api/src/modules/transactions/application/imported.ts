@@ -127,7 +127,12 @@ export interface ImportedRowInput {
    */
   readonly bankStatus?: "processing";
   /**
-   * IMP-01 FR 16: the row is the bank's «Невдала» row of the operation this «в обробці» one (posted) was written for —
+   * IMP-01@engine FR 3 (new engine): a «в обробці» row written «Очікує» — no journal event, so the account's balance
+   * does not move until the completed row replaces it. Read only with `bankStatus`; absent — posted.
+   */
+  readonly status?: "pending";
+  /**
+   * IMP-01 FR 16: the row is the bank's «Невдала» row of the operation this «в обробці» one was written for —
    * with the amount the plan compared. The row is written only as the hidden record of the reversal (`bankStatus`
    * `failed`, «Очікує»: no journal event), and the reversed one is merged into it: its event is reversed, so its amount
    * leaves the balance; the rollback of the batch gives it back.
@@ -686,9 +691,8 @@ export async function writeImport(
               !found.hidden &&
               found.amount.equals(r.amount)
             : r.reverts !== undefined
-              ? // IMP-01 FR 16: only a «в обробці» one, posted, still with the amount the plan compared.
+              ? // IMP-01 FR 16: only a «в обробці» one (posted or «Очікує»), still with the amount the plan compared.
                 found.source === "imported" &&
-                found.status === "posted" &&
                 found.bankStatus === "processing" &&
                 found.amount.equals(r.reverts.amount)
               : found.source === "imported" &&
@@ -792,7 +796,7 @@ export async function writeImport(
               ? processing.description
               : description,
         // IMP-01 FR 16: the record of a reversal is «Очікує» (no journal event) and hidden.
-        status: reversed ? "pending" : "posted",
+        status: reversed || (r.status === "pending" && r.bankStatus === "processing") ? "pending" : "posted",
         source: "imported",
         hidden: reversed !== null,
         split: table?.split ?? split,
@@ -915,8 +919,10 @@ export async function writeImport(
         continue;
       }
       // IMP-01 FR 16: a posted «в обробці» one has its journal event — it is merged (its event reversed) before the row's
-      // own event, so the operation never counts twice; reversed by a «Невдала» row, its amount leaves the balance.
-      const posted = other !== null && !manual && other.status === "posted" ? other : null;
+      // own event, so the operation never counts twice; reversed by a «Невдала» row, its amount leaves the balance. A
+      // «Очікує» one (IMP-01@engine FR 3) goes the same way when replaced, so the person's category goes on too.
+      const posted =
+        other !== null && !manual && (other.status === "posted" || processing !== null) ? other : null;
       if (posted) {
         const after = await tx.update(householdId, {
           ...posted,

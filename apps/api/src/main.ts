@@ -1084,6 +1084,8 @@ const server = buildServer({
                         audit,
                         now: () => systemClock.now(),
                       }),
+                      // IMP-01@engine FR 3: off until the new engine has its flag (row 14 of the plan).
+                      pendingOutsideBalance: () => Promise.resolve(false),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,
                       // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
