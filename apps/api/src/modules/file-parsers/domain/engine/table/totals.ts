@@ -3,6 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import { stripInvisible } from "../text/clean.ts";
+import { addedWords } from "../words/hints.ts";
 import { BALANCE_PHRASES, DOUBTFUL_BALANCES, TOTAL_PHRASES, TOTAL_QUALIFIERS } from "./figure-words.ts";
 
 const wordsOf = (text: string): string[] =>
@@ -13,9 +14,9 @@ const wordsOf = (text: string): string[] =>
     .filter((word) => word !== "");
 
 const phrase = (text: string): string => wordsOf(text).join(" ");
-const BALANCES = new Set(BALANCE_PHRASES.map(phrase));
-const TOTALS = new Set(TOTAL_PHRASES.map(phrase));
-const QUALIFIERS = new Set(TOTAL_QUALIFIERS.map(phrase));
+const BALANCES = new Set([...BALANCE_PHRASES, ...addedWords("balance")].map(phrase));
+const TOTALS = new Set([...TOTAL_PHRASES, ...addedWords("total")].map(phrase));
+const QUALIFIERS = new Set([...TOTAL_QUALIFIERS, ...addedWords("in"), ...addedWords("out")].map(phrase));
 const LONGEST = Math.max(...[...TOTALS, ...QUALIFIERS].map((entry) => entry.split(" ").length));
 const YEAR = /^(?:19|20)\d\d$/;
 

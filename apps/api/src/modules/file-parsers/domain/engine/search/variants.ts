@@ -99,6 +99,12 @@ function rowsOf({ table }: Prepared, result: SearchResult): ReadonlyMap<number, 
   return new Map(rows.map((row) => [row.record, row]));
 }
 
+/** Equal for the same columns: an open pair may stand the way round its headers name, a live set has its columns' order. */
+const columnsKey = (amount: AmountColumns): string =>
+  typeof amount === "number"
+    ? `${amount}`
+    : `${Math.min(amount.out, amount.in)}:${Math.max(amount.out, amount.in)}`;
+
 /** The answers that pick each variant of an open field; none where there is nothing to pick. */
 function picks(open: OpenField, result: SearchResult, answers: TableAnswers): TableAnswers[] {
   switch (open.field) {
@@ -110,8 +116,10 @@ function picks(open: OpenField, result: SearchResult, answers: TableAnswers): Ta
       return open.variants.map((primaryDate) => ({ ...answers, primaryDate }));
     case "amount":
       return open.variants.flatMap((amount) => {
-        const key = JSON.stringify(amount);
-        const live = result.live.filter((set) => JSON.stringify(set.amount) === key);
+        const key = columnsKey(amount);
+        const live = result.live
+          .filter((set) => columnsKey(set.amount) === key)
+          .map((set) => ({ ...set, amount }));
         // No live set names a balance: none is guessed.
         const sets: readonly RoleSet[] = live.length > 0 ? live : [{ amount, balance: null }];
         return sets.map((roles) => ({ ...answers, roles }));

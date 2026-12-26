@@ -1,5 +1,5 @@
 // Words of balances, totals and directions of the languages `table/figure-words.ts` covers in part or not at all,
-// split as there (ENG-02 FR 6, ENG-03 FR 3). Only words that file lacks; nothing reads them yet.
+// split as there (ENG-02 FR 6, ENG-03 FR 3). Only words that file lacks; `hints.ts` hands them to the readers.
 import type { FigureAdditions } from "./types.ts";
 
 // prettier-ignore
