@@ -25,6 +25,7 @@ export const BECAUSE = [
   "direction-word",
   "state-column",
   "chosen-account",
+  "same-number",
   "single-candidate",
   "several-readings",
   "row-counter",
