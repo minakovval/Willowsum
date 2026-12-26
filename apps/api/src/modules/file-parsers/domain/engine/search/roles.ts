@@ -31,6 +31,10 @@ const HEADER_WORDS = {
 /** A constant whole number up to this is taken for a quantity. */
 const MAX_QUANTITY = 10;
 
+/** Cells of signs only («?», «###») hide what they held. */
+const ONLY_SIGNS = /^[^\p{L}\p{N}]+$/u;
+/** A text that begins as money does: digits with two places. */
+const MONEY_LIKE = /^\s*[-+(]?\s*\d[\d\s.,']*[.,]\d{2}(?!\d)/;
 const CURRENCY_TEXT = /^(?:\p{Sc}|[A-Z]{3}|грн\.?)$/u;
 /** What may stand beside an amount: a direction mark or a currency. */
 const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || CURRENCY_TEXT.test(text);
@@ -56,6 +60,13 @@ export interface Figure {
   readonly sameAs: number;
 }
 
+export interface UnreadColumn {
+  readonly column: number;
+  readonly balance: boolean;
+  /** By data row: the cell holds something. */
+  readonly filled: readonly boolean[];
+}
+
 export interface Table {
   /** The records of the table that are data: every column below is aligned with them. */
   readonly data: readonly number[];
@@ -67,6 +78,8 @@ export interface Table {
   readonly marks: number | null;
   readonly currencies: readonly number[];
   readonly texts: readonly number[];
+  /** Text columns that may be money which is not read: they look like it, or their header names a balance. */
+  readonly unreadColumns: readonly UnreadColumn[];
   readonly headers: readonly string[];
 }
 
@@ -142,6 +155,7 @@ export function readTable(
   const dates: number[] = [];
   const currencies: number[] = [];
   const texts: number[] = [];
+  const unreadColumns: UnreadColumn[] = [];
   const figureCells = new Map<number, string[]>();
   let marks: number | null = null;
   for (let column = 0; column < table.columns; column++) {
@@ -158,7 +172,14 @@ export function readTable(
     else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
     else if (marks === null && filled.every((cell) => sideOfWord(cell) !== null)) marks = column;
     else if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) currencies.push(column);
-    else texts.push(column);
+    else {
+      texts.push(column);
+      const balance = hintOf(headers[column]!).balance;
+      const figures = balance
+        ? filled.some((cell) => /\d/.test(cell) || ONLY_SIGNS.test(cell.trim()))
+        : mostly(own, (cell) => MONEY_LIKE.test(cell) || ONLY_SIGNS.test(cell.trim()));
+      if (figures) unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
+    }
   }
   let numbers: ReadonlyMap<number, NumberColumn> = new Map(
     [...figureCells].map(([column, own]) => [
@@ -201,7 +222,7 @@ export function readTable(
     const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
     return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
   });
-  return { data, optional, dates, figures, marks, currencies, texts, headers };
+  return { data, optional, dates, figures, marks, currencies, texts, unreadColumns, headers };
 }
 
 /** A cell as `decideDirection` takes it. */

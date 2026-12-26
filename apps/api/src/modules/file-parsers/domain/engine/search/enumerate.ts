@@ -22,6 +22,9 @@ export interface RoleSet {
 export const columnsOfAmount = (amount: AmountColumns): readonly number[] =>
   typeof amount === "number" ? [amount] : [amount.out, amount.in];
 
+const isPair = (amount: AmountColumns, pair: Exclude<AmountColumns, number>): boolean =>
+  typeof amount !== "number" && amount.out === pair.out && amount.in === pair.in;
+
 export interface Broken {
   /** The two records with printed balances between which the chain breaks. */
   readonly from: number;
@@ -195,24 +198,36 @@ export function enumerate(table: Table): Enumeration {
     }
   };
   for (const figure of singles) tryAmount(figure.column);
-  // A pair: both columns move money and no row moves it in both.
+  // A pair: both columns move money. A row that moves it in both does not drop the pair where neither column alone keeps
+  // the chain; where one does, only the rows no link checks count (below). Columns that always move together (an amount
+  // and its value in another currency) are no pair.
   // An unread cell may be money: a column of zeros and unread cells may be one side of a pair.
   const moving = usable.filter((f) => f.unread.includes(true) || f.values.some((v) => v && !v.isZero()));
+  const moves = (figure: Figure, row: number) => !!figure.values[row] && !figure.values[row].isZero();
+  const holding = new Set(found.map(({ set }) => `${columnsOfAmount(set.amount).join()}:${set.balance}`));
   pairs: for (const [i, first] of moving.entries()) {
     for (const second of moving.slice(i + 1)) {
       if (!spend()) break pairs;
-      const both = first.values.some((value, row) => {
-        const beside = second.values[row];
-        return !!value && !!beside && !value.isZero() && !beside.isZero();
-      });
-      if (!both) tryAmount({ out: first.column, in: second.column });
+      const pair = { out: first.column, in: second.column };
+      const rows = [...first.values.keys()];
+      if (!rows.some((row) => moves(first, row) && moves(second, row))) {
+        tryAmount(pair);
+        continue;
+      }
+      if (rows.every((row) => moves(first, row) === moves(second, row))) continue;
+      const before = found.length;
+      for (const { column: balance } of balances) {
+        if (balance === first.column || balance === second.column) continue;
+        if (holding.has(`${first.column}:${balance}`) || holding.has(`${second.column}:${balance}`)) continue;
+        if (!tryBalance(pair, balance)) break pairs;
+      }
+      if (found.length > before) amounts.push(pair);
     }
   }
   // Money beside the amount only in rows no link checks (before the first printed balance, after the last one): the chain
   // of the amount alone holds without telling of it, so the pair is its rival.
   // Past the bound of full reads nothing is proven, so a rival has nothing to stop.
   const paired = new Set<string>();
-  const moves = (figure: Figure, row: number) => !!figure.values[row] && !figure.values[row].isZero();
   const alone = exhausted || found.length > MAX_VERIFIED_SETS ? [] : [...found];
   const movers =
     alone.length === 0
@@ -235,7 +250,7 @@ export function enumerate(table: Table): Enumeration {
       const pair = { out: Math.min(own, other.column), in: Math.max(own, other.column) };
       const key = `${pair.out}:${pair.in}`;
       if (paired.has(`${key}:${set.balance}`)) continue;
-      if (!paired.has(key)) amounts.push(pair);
+      if (!paired.has(key) && !found.some(({ set }) => isPair(set.amount, pair))) amounts.push(pair);
       paired.add(key).add(`${key}:${set.balance}`);
       if (!tryBalance(pair, set.balance!)) break rivals;
     }
@@ -251,6 +266,68 @@ export function enumerate(table: Table): Enumeration {
     checked,
     exhausted,
   };
+}
+
+/**
+ * The other columns named as a balance that the amounts of this set do not move (ENG-06 FR 3): most of their links must
+ * be checked and hold, else the file may count another money whose amounts were not found. A balance that is not read,
+ * or printed once, has no checked link. Header words here only stop a proof, never give one. One cheap walk each way per
+ * such column: at most columns × rows.
+ */
+export function strangeBalances(table: Table, set: RoleSet): readonly ColumnIndex[] {
+  if (set.balance === null) return [];
+  const own = columnsOfAmount(set.amount);
+  const taken = new Set([...own, set.balance].map((column) => table.figures.get(column)!.sameAs));
+  const others = [...table.figures.values()].flatMap((figure) => {
+    if (!figure.hint.balance || taken.has(figure.sameAs)) return [];
+    const printed = figure.values.filter((value, row) => value !== null || figure.unread[row]).length;
+    const read = new Set(figure.values.flatMap((value) => (value ? [value.toString()] : [])));
+    // The same figure on every row moved with no money. On some rows only it may be what rows of none left.
+    const constant = printed > 1 && read.size === 1 && figure.values.every((value) => value !== null);
+    return printed === 0 || constant ? [] : [{ figure, printed }];
+  });
+  const unreadTexts = table.unreadColumns.flatMap((c) => (c.balance ? [c.column] : []));
+  if (others.length === 0) return unreadTexts;
+  const scaled = scaledColumns(table);
+  const amounts = own.map((column) => scaled.get(column)!);
+  const unread = own.map((column) => table.figures.get(column)!.unread);
+  const unexplained = others.filter(({ figure, printed }) => {
+    const balance = scaled.get(figure.column)!;
+    return ![false, true].some((reverse) => {
+      const walked = walk(table, amounts, unread, balance, figure.unread, reverse, true);
+      // A link with an unread cell is not checked and so counts against.
+      return walked.held * 2 > printed - 1;
+    });
+  });
+  return [...unreadTexts, ...unexplained.map(({ figure }) => figure.column)];
+}
+
+/**
+ * Columns beside this set that may move money in rows no link of its chain checks (up to the first printed balance,
+ * from the last one): a fee or another side there is not told by the chain. A figure column counts when it moves only
+ * there, in a row the amount moves too, or has a cell there that is not read; so does a text that looks like money.
+ */
+export function uncheckedMoney(table: Table, set: RoleSet): readonly ColumnIndex[] {
+  if (set.balance === null) return [];
+  const own = columnsOfAmount(set.amount).map((column) => table.figures.get(column)!);
+  const balance = table.figures.get(set.balance)!;
+  const printed = balance.values.map((value, row) => value !== null || balance.unread[row]!);
+  const first = printed.indexOf(true);
+  const last = printed.lastIndexOf(true);
+  const unchecked = (row: number) => row <= first || row >= last;
+  const moves = ({ values, unread }: Figure, row: number) =>
+    unread[row]! || (!!values[row] && !values[row].isZero());
+  const taken = new Set([...own, balance].map((figure) => figure.sameAs));
+  const figures = [...table.figures.values()].filter((figure) => {
+    if (figure.excluded || figure.hint.balance || taken.has(figure.sameAs)) return false;
+    if (figure.unread.some((unread, row) => unread && unchecked(row))) return true;
+    const rows = [...printed.keys()].filter((row) => moves(figure, row));
+    return rows.every(unchecked) && rows.some((row) => own.some((amount) => moves(amount, row)));
+  });
+  const texts = table.unreadColumns.filter(
+    (column) => !column.balance && column.filled.some((filled, row) => filled && unchecked(row)),
+  );
+  return [...figures, ...texts].map((figure) => figure.column);
 }
 
 /**
