@@ -77,25 +77,38 @@ interface Leaf {
   readonly rows: ReadonlyMap<number, VariantRead>;
 }
 
-const shownAs = (row: VariantRead | undefined): string =>
-  row ? `${row.date}|${row.amount?.toString() ?? `±${row.magnitude?.toString()}`}` : "";
+const shownAs = (row: VariantRead | undefined): string => {
+  if (!row) return "";
+  const amount = row.amount?.toString() ?? `±${row.magnitude?.toString()}`;
+  const bought = `${row.original?.amount.toString()}|${row.original?.currency}`;
+  return `${row.date}|${amount}|${row.currency}|${bought}`;
+};
 
 /** The operations read; while the amount is open only the dates of the data rows are known. */
 function rowsOf({ table }: Prepared, result: SearchResult): ReadonlyMap<number, VariantRead> {
-  const { direction, reading } = result;
-  const unknown = { amount: null, magnitude: null, balance: null };
-  const rows: VariantRead[] = direction
-    ? result.directionRecords.map((record, i) => ({
-        record,
-        date: reading?.operations[i]!.date ?? null,
-        amount: direction.rows[i]!.amount,
-        magnitude: direction.rows[i]!.magnitude,
-        balance: reading?.operations[i]!.balance ?? null,
-      }))
-    : table.data.flatMap((record, row) => {
+  const { direction, reading, money } = result;
+  const unknown = { amount: null, magnitude: null, balance: null, currency: null, original: null, marks: [] };
+  const signed = new Map(result.directionRecords.map((record, i) => [record, direction!.rows[i]!]));
+  // A row set aside or typed is no row of the direction.
+  const typable = new Set(money?.typable);
+  const rows: VariantRead[] = !direction
+    ? table.data.flatMap((record, row) => {
         const date = result.mainDates?.dates[row];
         return date ? [{ ...unknown, record, date }] : [];
-      });
+      })
+    : reading
+      ? reading.operations.map((operation) => ({
+          ...operation,
+          magnitude: typable.has(operation.record)
+            ? operation.amount!.abs()
+            : signed.get(operation.record)!.magnitude,
+        }))
+      : result.directionRecords
+          .filter((record) => !typable.has(record))
+          .map((record) => {
+            const { amount, magnitude } = signed.get(record)!;
+            return { ...unknown, record, date: null, amount, magnitude };
+          });
   return new Map(rows.map((row) => [row.record, row]));
 }
 
@@ -108,6 +121,8 @@ function picks(open: OpenField, result: SearchResult, answers: TableAnswers): Ta
       return open.variants.map((dateOrder) => ({ ...answers, dateOrder }));
     case "primary-date":
       return open.variants.map((primaryDate) => ({ ...answers, primaryDate }));
+    case "currency":
+      return open.variants.map((currency) => ({ ...answers, currency }));
     case "amount":
       return open.variants.flatMap((amount) => {
         const key = JSON.stringify(amount);
@@ -128,7 +143,14 @@ function picks(open: OpenField, result: SearchResult, answers: TableAnswers): Ta
 }
 
 /** The order the fields are taken in. */
-const PICKED: readonly FieldName[] = ["number", "date-order", "primary-date", "amount", "direction"];
+const PICKED: readonly FieldName[] = [
+  "number",
+  "date-order",
+  "primary-date",
+  "amount",
+  "currency",
+  "direction",
+];
 
 const pickable = (result: SearchResult, answered: readonly FieldName[]): OpenField | undefined =>
   PICKED.filter((name) => !answered.includes(name))
@@ -250,6 +272,7 @@ function differing(a: TableAnswers, b: TableAnswers): FieldName[] {
     ["primary-date", a.primaryDate, b.primaryDate],
     ["amount", a.roles?.amount, b.roles?.amount],
     ["balance", a.roles?.balance, b.roles?.balance],
+    ["currency", a.currency, b.currency],
     ["direction", a.direction, b.direction],
   ];
   return fields.flatMap(([field, x, y]) => (same(x, y) ? [] : [field]));

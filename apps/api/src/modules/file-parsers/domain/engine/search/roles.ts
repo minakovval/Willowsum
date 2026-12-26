@@ -113,6 +113,16 @@ export function named(header: string, list: readonly string[]): boolean {
   return list.some((word) => words.includes(word));
 }
 
+/** The currency sign or code printed beside a number; a direction mark is none. */
+export function besideOf(cell: string): string | null {
+  const parsed = parseNumber(cell, allows);
+  const found = [parsed?.before, parsed?.after].find((text) => {
+    const own = text?.trim();
+    return !!own && CURRENCY_TEXT.test(own) && !allowsDirectionMark(own, "after");
+  });
+  return found?.trim() ?? null;
+}
+
 /** A figure with a currency beside it is money. */
 export function currencyMarked(cell: string): boolean {
   const parsed = parseNumber(cell, allows);
