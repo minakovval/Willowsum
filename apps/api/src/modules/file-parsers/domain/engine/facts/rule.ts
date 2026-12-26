@@ -58,6 +58,7 @@ export const RULE_FIELDS = [
   "description",
   "number",
   "primary-date",
+  "balance-meaning",
 ] as const;
 export type RuleField = (typeof RULE_FIELDS)[number];
 

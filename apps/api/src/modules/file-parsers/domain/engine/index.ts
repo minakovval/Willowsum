@@ -141,3 +141,26 @@ export type {
   YearQuestion,
 } from "./dates/column.ts";
 export { DATE_ORDERS, parseDate, type DateOrder, type ParsedDate } from "./dates/parse.ts";
+export { headerKind, mentionOf, minorDigits } from "./currency/mention.ts";
+export type { HeaderKind, Mention, MentionPlace } from "./currency/mention.ts";
+export {
+  amountQuestions,
+  AmountsError,
+  answerAmounts,
+  decideAmounts,
+  MAX_AMOUNT_COLUMNS,
+} from "./currency/decide.ts";
+export type {
+  AmountColumn,
+  AmountMark,
+  AmountQuestion,
+  AmountRow,
+  AmountsAnswer,
+  AmountsInput,
+  AmountsReading,
+  Contradiction,
+  CurrencyFileMark,
+  TextColumn,
+} from "./currency/decide.ts";
+export { answerOwed, decideOwed, OwedError } from "./owed/decide.ts";
+export type { Owed, OwedExample, OwedField, OwedInput, OwedQuestion, OwedSign } from "./owed/decide.ts";

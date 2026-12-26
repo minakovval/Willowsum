@@ -23,7 +23,8 @@ function capture(only, design = "v2") {
   execFileSync("node", [path.join(root, "tools/screenshots/capture.mjs"), "--out", out, "--only", only, "--design", design], {
     cwd: path.join(root, "apps/web"),
     stdio: "pipe",
-    timeout: 120_000,
+    // Per design version: a slow runner needs up to 70 s for the gallery in one version, so two did not fit in 120 s.
+    timeout: 120_000 * design.split(",").length,
   });
   return out;
 }
