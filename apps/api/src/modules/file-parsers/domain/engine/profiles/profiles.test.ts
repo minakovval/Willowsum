@@ -141,7 +141,7 @@ describe("bank format descriptions", () => {
       // An enabled description of the same header line still acts on such a file; without one, nothing does.
       const namesake = claimsFor(own.headers, ENABLED_PROFILES) !== null;
       expect(readingsToShow(input(cells)), own.id).toEqual(
-        readingsToShow(input(cells), namesake ? ENABLED_PROFILES.filter((other) => other.id !== own.id) : []),
+        readingsToShow(input(cells), namesake ? ENABLED_PROFILES : []),
       );
     }
   }, 60_000);
@@ -239,6 +239,7 @@ describe("bank format descriptions", () => {
     expect(claimsFor(headers, [one, other])).toEqual({ primaryDate: 0 });
     const single = profile(headers, { primaryDate: 0, amount: 1, direction: "as-marked" });
     expect(claimsFor(headers, [one, single])).toEqual({ primaryDate: 0 });
+    expect(claimsFor(headers, [single, one])).toEqual({ primaryDate: 0 });
   });
 
   it("ENG-12@engine FR 8: a table is looked up, and a header of 32000 characters is not even normalized", () => {

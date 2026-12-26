@@ -1,0 +1,22 @@
+Umsatzanzeige;Datei erstellt am: 30.04.2026 10:00
+
+IBAN;XX00TEST0000000001
+Kontoname;Girokonto
+Bank;ING
+Kunde;Erika Testfrau
+Zeitraum;01.03.2026 - 30.04.2026
+Saldo;5.984,11;EUR
+
+Sortierung;Datum absteigend
+
+In der CSV-Datei finden Sie alle bereits gebuchten Umsätze.
+
+"Buchung";"Valuta";"Auftraggeber/Empfänger";"Buchungstext";"Verwendungszweck";"Saldo";"Währung";"Betrag";"Währung"
+"02.04.2026";"03.04.2026";"Harbor Utility";"Lastschrift";"Test 8";"5.984,11";"EUR";"-310,25";"EUR"
+"27.03.2026";"28.03.2026";"Lumen Stream";"Lastschrift";"Test 7";"6.294,36";"EUR";"-4,99";"EUR"
+"22.03.2026";"23.03.2026";"Pinewood Refund";"Gutschrift";"Test 6";"6.299,35";"EUR";"125,35";"EUR"
+"18.03.2026";"19.03.2026";"Vireo Fuel";"Lastschrift";"Test 5";"6.174,00";"EUR";"-56,10";"EUR"
+"14.03.2026";"15.03.2026";"Quill Housing";"Lastschrift";"Test 4";"6.230,10";"EUR";"-1.089,40";"EUR"
+"09.03.2026";"10.03.2026";"Cafe Nimbus";"Lastschrift";"Test 3";"7.319,50";"EUR";"-7,80";"EUR"
+"05.03.2026";"06.03.2026";"Orbit Test Payroll";"Gutschrift";"Test 2";"7.327,30";"EUR";"2.350,75";"EUR"
+"03.03.2026";"04.03.2026";"Zelta Grocer";"Lastschrift";"Test 1";"4.976,55";"EUR";"-23,45";"EUR"
