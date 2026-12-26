@@ -5,22 +5,27 @@ description: Run one Willowsum PR from task to merge — author, reviews for a f
 
 # PR pipeline
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-23
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-26
 
 For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on Opus and leads; Sonnet writes the code.
 
 ## 1. Steps
 
-1. **Pick** one topic. Check that no open PR changes the same files (`gh api repos/{owner}/{repo}/pulls/N/files`).
+1. **Estimate first** (owner, 2026-12-26): nothing starts without a recorded estimate. Code and documents: SP;
+   the author opens the branch with an empty commit that carries the `SP:` line of the PR body (lead's decision,
+   2026-12-26). Research: a question and a cap in dollars, in the thread's first checklist. At 1.5× the estimate (SP × the current SP price, or the cap) stop and ask the owner
+   ([sp.md](../../../docs/process/sp.md) §2).
+   **Pick** one topic. Check that no open PR changes the same files (`gh api repos/{owner}/{repo}/pulls/N/files`).
 2. **Author**: a `pr-author` agent (Sonnet; Opus for money, encryption, schema) with `implement-requirement`, in its own
-   worktree. The brief names the ID and slice, the files to read, the branch, the session URL for the trailers, and
+   worktree. The brief names the `SP:` line, the ID and slice, the files to read, the branch, the session URL for the trailers, and
    `PR: #N` once it exists (token records are found by it). Do not repeat what the skill says. The PR opens as a draft.
 3. **Light or documents-only PR**: go to step 6.
 4. **Full PR**: fresh `pr-reviewer` agents, never the author's session: `review-pr`, and for `sensitive` also
-   `security-review` by a second agent. Security review of anything but `sensitive:pipeline` runs on Opus.
+   `security-review` by a second agent. `review-pr` runs on Sonnet, `security-review` on Opus (pass
+   `model: opus`; Sonnet may do `sensitive:pipeline`).
    Wait for both, then send **one** fix request (`fix-review-findings`) to a fresh `pr-author` agent.
 5. **Confirmation** on the new head: a fresh `pr-reviewer` agent checks only the fixes and its previous findings; for a
-   `sensitive` PR one agent posts both verdicts. No agent is needed when `node tools/pr-rules/patch-equal.mjs <old-head>
+   `sensitive` PR one agent posts both verdicts (Opus when its code changed). No agent is needed when `node tools/pr-rules/patch-equal.mjs <old-head>
    <new-head> <patch-file…>` prints `equal` (for `sensitive` also: the diff adds no guard, endpoint, query or sensitive
    path). At most two rounds, then the reviewer gives a ready fix; a third means the PR is closed and split.
 6. **Merge**: mark the PR ready, wait for the full CI once, then `tools/lead/mq.sh`
