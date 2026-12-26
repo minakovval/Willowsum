@@ -1149,13 +1149,13 @@ interface Fees {
   readonly open: boolean;
 }
 
-function feesOf({ table }: Context, chosen: Chosen): Fees {
+function feesOf({ table }: Context, chosen: Chosen, signed: ReadonlyMap<number, Decimal | null>): Fees {
   const { read } = chosen;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const separate = !!read?.separate;
   const unchecked =
     read && typeof read.set.amount === "number" && table.fees.length > 0
-      ? uncheckedFees(table, read.set.amount, read.set.balance)
+      ? uncheckedFees(table, read.set.amount, read.set.balance, separate ? signed : null)
       : null;
   return {
     separate,
@@ -1298,7 +1298,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     signed = signedOf(context, read!, direction!);
     own = currencyOf(context, read!, direction!, signed, states.voided);
   }
-  const fees = feesOf(context, chosen);
+  const fees = feesOf(context, chosen, signed);
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
   // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.

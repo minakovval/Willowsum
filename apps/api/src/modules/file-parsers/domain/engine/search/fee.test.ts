@@ -106,6 +106,14 @@ describe("fee", () => {
     }
   });
 
+  it("ENG-03@engine, FR 8: rows that fail are marked even where most of them fail", () => {
+    const rows = ["100,00; 2,90; 95,00", "100,00; 2,90; 94,00", "100,00; 2,90; 97,10"];
+    const roles = { amount: 4, balance: null };
+    const result = answer(file("Gross; Fee; Net", ...rows), { roles, ...expense, feeIncluded: true });
+    expect(unchecked(result)).toEqual([true, true, false]);
+    expect(result.money!.review).toBe(true);
+  });
+
   it("ENG-03@engine, FR 8: a fee not below the amount puts «separate» first", () => {
     const cells = file("Amount; Fee", "-2,00; 5,00", "-50,00; 0,00", "-20,00;");
     expect(asked(search(cells))[0]!.variants).toEqual(["separate", "included"]);
@@ -147,6 +155,19 @@ describe("fee", () => {
     const result = answer(cells, { roles: { amount: 2, balance: null }, ...expense });
     expect(unchecked(result)).toEqual([true, false, false]);
     expect(result.money!.review).toBe(true);
+  });
+
+  it("ENG-03@engine, FR 8: a fee in money other than the currency column's is not added to the amount", () => {
+    const cells = file(
+      "Amount; Currency; Комісія (UAH)",
+      "-200,00; USD; 3,50",
+      "-50,00; USD;",
+      "-20,00; USD;",
+    );
+    const result = answer(cells, { roles: { amount: 2, balance: null }, ...expense });
+    expect(openFields(result)).not.toContain("fee");
+    expect(signed(result)).toEqual(["-200.00", "-50.00", "-20.00"]);
+    expect(unchecked(result)).toEqual([true, false, false]);
   });
 
   it("ENG-03@engine, FR 8: a fee column with money of its own in a row marks the rows beside to be looked at", () => {

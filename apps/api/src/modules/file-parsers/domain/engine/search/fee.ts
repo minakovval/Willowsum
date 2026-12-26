@@ -12,7 +12,8 @@ export interface FeeCell {
 
 /** Whether a loose column outside these amounts has money in the row. */
 export const looseFee = (table: Table, taken: readonly number[], row: number): boolean =>
-  table.looseFees.some((column) => !taken.includes(column) && moves(table.figures.get(column)!, row));
+  table.looseFees.some((column) => !taken.includes(column) && moves(table.figures.get(column)!, row)) ||
+  table.textFees.some(({ filled }) => filled[row]);
 
 /** The fees of one data row; `null` where the table has no fee column. */
 export function feeCell(table: Table, row: number): FeeCell | null {
@@ -69,12 +70,14 @@ export function isNet(
 
 /**
  * The data rows whose fee does not check against a third column (FR 8): neither equality holds, whichever of the two
- * columns is the gross one. A column is such a third one when at least half of the rows with a fee, or of all rows, agree with it.
+ * columns is the gross one. A column is such a third one when one row with a fee, or at least half of all rows, agrees with it.
  */
 export function uncheckedFees(
   table: Table,
   amountColumn: number,
   balanceColumn: number | null,
+  /** By record: the signed amounts, where the fee is taken off beside them. */
+  signed: ReadonlyMap<number, Decimal | null> | null,
 ): ReadonlySet<number> {
   const own = table.figures.get(amountColumn)!.values;
   const charged = own.flatMap((_, row) => (feeCell(table, row)?.fee ? [row] : []));
@@ -84,15 +87,20 @@ export function uncheckedFees(
   const printed = own.flatMap((value, row) => (value ? [row] : []));
   const mostly = (other: Figure, rows: readonly number[]) =>
     rows.filter((row) => agrees(other, row)).length * 2 >= rows.length;
-  // By the rows with a fee, or by all rows: a sole such row that fails must not hide the column.
+  // One agreeing row with a fee is enough: the rows that fail must never hide the column.
   const third = partners(table, amountColumn, balanceColumn).find(
-    (other) => charged.length > 0 && (mostly(other, charged) || mostly(other, printed)),
+    (other) => charged.length > 0 && (charged.some((row) => agrees(other, row)) || mostly(other, printed)),
   );
   const failed = own.flatMap((value, row) => {
     const cell = feeCell(table, row);
     if (!cell) return [];
     if (cell.unread) return [table.data[row]!];
-    return third && value && !agrees(third, row) ? [table.data[row]!] : [];
+    if (!third || !value) return [];
+    // What is read must be what the third column prints: a fee given back is not taken off.
+    const other = third.values[row];
+    const amount = signed?.get(table.data[row]!);
+    const told = !amount || !cell.fee || (!!other && amount.minus(cell.fee).abs().equals(other.abs()));
+    return agrees(third, row) && told ? [] : [table.data[row]!];
   });
   return new Set(failed);
 }
