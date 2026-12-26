@@ -48,7 +48,10 @@ interface Walk {
   readonly links: number;
   /** Links of one row, which that row's amount fits exactly. */
   readonly tight: number;
-  /** No link has more than one amount: a link of several may hold only because their signs are free. */
+  /**
+   * Every link is one row with at most one amount: several amounts may hold only because their signs are free, and in a
+   * link of several rows another column may move money there and back.
+   */
   readonly exact: boolean;
   /** An amount or a balance is not read: a chain without a break may still be the true one. */
   readonly untold: boolean;
@@ -142,7 +145,7 @@ function walk(
       const change = printed - previous;
       const holds = fits(change, pending, budget);
       links++;
-      if (pending.length > 1) exact = false;
+      if (pending.length > 1 || Math.abs(row - at) > 1) exact = false;
       if (holds && pending.length > 0) held++;
       if (holds && pending.length === 1 && change !== 0n) tight++;
       if (!holds) {
@@ -377,7 +380,7 @@ export function breakOf(
   const budget = newBudget();
   for (const { amount, balance } of sets) {
     if (balance === null) continue;
-    if (budget.rows <= 0) break;
+    if (budget.rows <= 0 || budget.additions <= 0) return null;
     const own = columnsOfAmount(amount);
     // A cell left unread for its open notation breaks no chain.
     if ([...own, balance].some((column) => table.figures.get(column)!.number.rule.basis === "open")) continue;
@@ -399,5 +402,6 @@ export function breakOf(
       }
     }
   }
-  return best?.broken ?? null;
+  // Past the bound a link is only taken to fit: a place found so may be a wrong one, so none is named.
+  return budget.rows <= 0 || budget.additions <= 0 ? null : (best?.broken ?? null);
 }
