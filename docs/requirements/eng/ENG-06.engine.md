@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: —
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/by-rate.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/money.property.test.ts`
 
 **Мета.** Як учасник простору, я хочу, щоб застосунок сам зрозумів, де дата, сума, опис і залишок, щоб не налаштовувати колонки.
 

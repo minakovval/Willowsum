@@ -29,7 +29,7 @@
 - [engine] Спільні правила: —
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: —
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/by-rate.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/money.property.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу, щоб застосунок сам зрозумів, де дата, сума, опис і залишок, щоб не налаштовувати колонки.
 
