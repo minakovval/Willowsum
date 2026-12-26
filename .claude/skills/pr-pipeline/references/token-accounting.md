@@ -16,12 +16,15 @@ details: [README](../../../../tools/token-report/README.md); tests `node --test 
 2. **After each merge** (every thread, automatic): `tools/lead/mq.sh` runs `pr-tokens.sh`, which runs `gh-facts` and
    `batch --prs "#N" --jsonl` on this thread's agents and posts the records as a comment «Облік токенів PR #N» with a
    ```` ```jsonl ```` block on the merged PR itself. Only the thread that ran the agents has their logs, so a thread
-   that merges by other means runs `pr-tokens.sh N` itself. The same comment carries a `thread-lead` record (the
-   thread's own leading for that PR, numbers only). `research` records (work without SP: `title` a plain topic,
-   `estimated` before or after) are appended in the daily PR and are not added to the sums.
+   that merges by other means runs `pr-tokens.sh N` itself.
+   Project threads keep no logs on disk: their costs come from the session journal (item 3).
 3. **Daily metrics PR** (the daily task, one PR a day, merged with `mq.sh`), for yesterday (UTC):
    - the «Облік токенів PR #N» comments of PRs merged that day → appended to `token-report.jsonl` (`journal-check
      --base origin/main` passes); a merged PR without a comment gets the warning «без запису» in the report;
+   - then, for each session active that day, its `list_events` pages (`kinds`: assistant, result), back to the first
+     agent of the PRs merged that day, and `session-events <files> --since <day> --until <next day> --coordinator <id>
+     --jsonl docs/metrics/token-report.jsonl`; exit 1 → report it, nothing is written. `research` records (`inSessions`:
+     the money is already in the sessions) are appended by hand;
    - one «Сесії» row per thread and per coordinator session from `get_session` snapshots, in the #180 body:
      `append --body <file> --sessions --segment "гілка <назва>" | "координатор" [--start <snap> | --started <ISO>] --end
      <snap> --prs …` (key: segment and UTC day), then `gh api -X PATCH …/issues/180 -F body=@<file>` (`-F`, not `-f`);

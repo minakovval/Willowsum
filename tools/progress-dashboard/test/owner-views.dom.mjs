@@ -766,14 +766,14 @@ describe('the two prices of one SP and research (PRC-02, owner 2026-12-26)', () 
   it('shows the price without and with research and the research row marked «оцінено після роботи»', async () => {
     const w = await open({ state: { ...STATE, research: R } });
     const t = text(w, 'limtiles').replaceAll('\u00a0', ' ');
-    assert.match(t, /без доданих досліджень\$20/u);
-    assert.match(t, /з доданими дослідженнями\$30/u);
+    assert.match(t, /без досліджень\$20/u);
+    assert.match(t, /з дослідженнями\$30/u);
     assert.match(t, /Дослідження\$1 013оцінено після роботи/u);
     assert.match(t, /за 2 дн\. ведення окремо не записано/u);
   });
   it('a price that cannot be computed, and a state without research, show «немає даних»', async () => {
     const a = await open({ state: { ...STATE, research: { ...R, without: null, with: null } } });
-    assert.match(text(a, 'limtiles'), /без доданих досліджень немає даних|без доданих дослідженьнемає даних/u);
+    assert.match(text(a, 'limtiles'), /без досліджень ?немає даних/u);
     const b = await open({ state: { ...STATE, research: null } });
     assert.match(text(b, 'limtiles'), /Дослідженнянемає даних/u);
   });

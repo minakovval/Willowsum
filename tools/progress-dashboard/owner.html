@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mcr8WoqUR+49W0fJ0kGLgEsqeZue/Sfg5zhDyuyH2lo='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4xqejhsc2h6uEX1KtC4ecJu+2LJ9U50AVPvKY2gPZnQ='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -907,12 +907,13 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
   const researchTiles = (R) => {
     const span = R ? `${date(R.from + "T00:00:00Z")} – ${date(R.to + "T00:00:00Z")}` : "";
     const price = (v) => (v == null ? "немає даних" : money(v));
-    const base = R ? `${span}; ${fmt(R.pricedDays)} з ${fmt(R.days)} дн. із записаною сумою, ${fmt(R.sp)} SP за фактом${R.noLeadDays ? `; за ${fmt(R.noLeadDays)} дн. ведення окремо не записано` : ""}` : "записів про дослідження ще немає";
     const mark = !R ? "" : R.afterUsd >= R.usd ? "оцінено після роботи" : R.afterUsd ? `з них ${money(R.afterUsd)} оцінено після роботи` : "оцінено перед роботою";
+    const none = "записів про дослідження ще немає";
+    const noLead = R?.noLeadDays ? `; за ${fmt(R.noLeadDays)} дн. ведення окремо не записано` : "";
     return `
-<div class="tile"><span>Ціна 1 SP за фактом без доданих досліджень</span><b>${price(R?.without)}</b><small>усі записані витрати (код, рецензії, ведення, ваші сесії), можуть уже містити частину досліджень. ${base}</small></div>
-<div class="tile"><span>Ціна 1 SP за фактом з доданими дослідженнями</span><b>${price(R?.with)}</b><small>ті самі витрати плюс дослідження; це верхня межа: частина їх може вже бути в записаних витратах і порахована двічі. ${span}</small></div>
-<div class="tile"><span>Дослідження</span><b>${R ? money(R.usd) : "немає даних"}</b><small>${R ? `${mark}; ${span}` : base}</small></div>`;
+<div class="tile"><span>Ціна 1 SP без досліджень</span><b>${price(R?.without)}</b><small>${R ? `Витрати без досліджень за ${span}` : none}</small></div>
+<div class="tile"><span>Ціна 1 SP з дослідженнями</span><b>${price(R?.with)}</b><small>${R ? `Усі витрати за ${span}${noLead}` : none}</small></div>
+<div class="tile"><span>Дослідження</span><b>${R ? money(R.usd) : "немає даних"}</b><small>${R ? `${mark}; ${span}` : none}</small></div>`;
   };
   // README §5.8: this week's pace — from the latest reading, else the ledger since the reset, else the previous week
   const pc = L.pace ?? {}, paceSrc = pc.from === "reading" ? `${Math.round(pc.pct)}% ліміту за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "record" ? `записані сесії за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "prevWeek" ? "минулий тиждень ліміту" : "", paceTxt = `≈${money(L.perDay)} на день${paceSrc ? ` (${paceSrc})` : ""}`;

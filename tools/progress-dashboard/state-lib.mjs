@@ -451,9 +451,9 @@ export function splitDays(days, merged, prCost, avgLead, threads = null) {
   }
   return split;
 }
-// Two prices of one SP over the days the `research` records cover (owner, 2026-12-26). The page's sums do not hold the
-// research threads' own money, so it is never subtracted from them: «with» adds it (an upper bound, part of it may already
-// be in PR records). null without research records; a price is null without a priced day with SP.
+// Two prices of one SP over the days the `research` records cover (owner, 2026-12-26). `inSessions` research is already
+// in the recorded sums: «with» is those sums, «without» takes it out; the other research is added to «with» only. null
+// without research records; a price is null when it cannot be computed (no priced day with SP, or research above the sums).
 export function researchPrices(records, split) {
   const rs = records.filter((r) => r.kind === 'research');
   if (!rs.length) return null;
@@ -461,9 +461,10 @@ export function researchPrices(records, split) {
   const inside = split.filter((d) => d.day >= from && d.day <= to), ok = inside.filter((d) => d.priced);
   const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
   const usd = sum(rs, (r) => r.usd), recorded = sum(ok, (d) => d.total), sp = sum(ok, (d) => d.sp);
+  const held = sum(rs.filter((r) => r.inSessions), (r) => r.usd), known = sp > 0 && recorded > 0;
   return { from, to, usd, afterUsd: sum(rs.filter((r) => r.estimated === 'after'), (r) => r.usd), sp, recorded,
     days: Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1, pricedDays: ok.length, noLeadDays: ok.filter((d) => d.noLead).length,
-    without: sp ? recorded / sp : null, with: sp ? (recorded + usd) / sp : null };
+    without: known && recorded > held ? (recorded - held) / sp : null, with: known ? (recorded + usd - held) / sp : null };
 }
 const fmt1 = (v) => v.toFixed(1).replace('.', ',');
 const med = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };

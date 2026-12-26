@@ -19,9 +19,10 @@ import { classifySteps, LEAD, parseLines, readSteps, splitOf, stepWeight } from 
 import { prDirections, refineLeadSteps } from "./lead-dirs.mjs";
 import { runLimitSnapshot, writeForecast } from "./forecast.mjs";
 import { leadFacts, prRunFields, round2Reason, rulesVersion, runFacts } from "./extras.mjs";
-import { applyCorrections, extraCells, leadDayRecord, leadView, threadLeadRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
+import { applyCorrections, extraCells, leadDayRecord, leadView, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { coordOf, leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
+import { eventsOf, sessionRecords } from "./session-events.mjs";
 import { cloudGrowth, OWNER_ACCOUNTING_START, dayBefore, ownerGaps, addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
@@ -736,7 +737,7 @@ const USAGE = `usage:
       --run role=<author|fix|review|security|confirm>,log=<agent log>,ms=<duration_ms> [--run …]
       (--ci-runs <runs.json> | --branch <PR branch>) [--note <text>]
   node tools/token-report/index.mjs session <transcript.jsonl> [--since <ISO time>] [--until <ISO time>]
-  node tools/token-report/index.mjs thread-lead <the thread's main transcript.jsonl> --pr <n> [--since <ISO>] [--until <ISO>]
+  node tools/token-report/index.mjs session-events <list_events file|dir>… [--since <ISO>] [--until <ISO>] [--jsonl <file>] [--coordinator <id,…>]
   node tools/token-report/index.mjs owner-gaps --jsonl <file> [--from YYYY-MM-DD] [--to YYYY-MM-DD]
   node tools/token-report/index.mjs append --body <#180 body file> --row "<| … |>"
   node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "ведучий N"
@@ -830,6 +831,64 @@ function prMeta(io, pr) {
     io.stderr(`warning: ${pr}: the PR body or files could not be read from GitHub (${e.message}) — SP, plan row, diff and items stay empty`);
     return undefined;
   }
+}
+
+/** `session-events` (PRC-02, owner 2026-12-26): records from saved `list_events` pages; README, «Облік із журналу сесії». */
+function runSessionEvents(opts, io, { readFile, exists }) {
+  const time = (k) => {
+    if (opts[k] === undefined) return undefined;
+    const at = Date.parse(opts[k]);
+    if (Number.isNaN(at)) throw new UsageError(`--${k}: an ISO time`);
+    return at;
+  };
+  const [since, until] = [time("since"), time("until")];
+  if (!opts.positional.length) throw new UsageError(`session-events needs the saved list_events files or their folders\n${USAGE}`);
+  const paths = opts.positional.flatMap((p) => (fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ? fs.readdirSync(p).sort().map((f) => `${p.replace(/\/$/, "")}/${f}`) : [p]));
+  const events = paths.flatMap((p) => eventsOf(readFile(p), p) ?? []);
+  if (!events.length) throw new UsageError("no list_events pages in the files");
+  const gh = (args) => JSON.parse(io.gh(args));
+  const known = new Map();
+  const facts = (key) => {
+    if (!known.has(key)) {
+      try {
+        const n = key.startsWith("#") ? key.slice(1) : gh(["api", `repos/{owner}/{repo}/pulls?head={owner}:${encodeURIComponent(key)}&state=all`])[0]?.number;
+        const p = n && gh(["api", `repos/{owner}/{repo}/pulls/${n}`]);
+        known.set(key, p ? { number: Number(n), state: p.merged_at ? "merged" : p.state === "closed" ? "closed" : "open", mergedAt: p.merged_at, createdAt: p.created_at, branch: p.head?.ref } : null);
+      } catch (e) {
+        if (!/HTTP 404/.test(`${e.message} ${e.stderr ?? ""}`)) throw new UsageError(`${key}: could not read its pull request from GitHub (${e.message})`);
+        known.set(key, null); // a number that is no pull request
+      }
+    }
+    return known.get(key);
+  };
+  const prices = readPrices(readFile, opts.prices);
+  const coordinators = (opts.coordinator ?? "").split(",").filter(Boolean);
+  const { threads, prs, report, failed } = sessionRecords(events, { since, until, coordinators, prices, facts });
+  for (const line of report) io.stderr(line);
+  const old = opts.jsonl && exists(opts.jsonl) ? readFile(opts.jsonl) : "";
+  let have;
+  try {
+    have = new Set(parseRecords(old, opts.jsonl).map(recordKey));
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+  const fresh = threads.filter((r) => !have.has(recordKey(r)));
+  const eventsLog = prs.size ? readEvents(readFile, opts.events) : [];
+  for (const [n, { facts: f, calls }] of [...prs].sort(([a], [b]) => a - b)) {
+    if (have.has(`pr#${n}`)) {
+      io.stderr(`skipped #${n}: it already has a record`);
+      continue;
+    }
+    const ci = ciMinutes(fetchRuns(io.gh, f.branch, `#${n}: the GitHub Actions runs`), { from: f.createdAt, to: f.mergedAt });
+    const second = calls.some((c) => c.role === "f" || c.role === "c");
+    const { record, warnings } = prRecord({ pr: n, rounds: second ? 2 : 1, ci: ci.minutes, at: Math.min(...calls.map((c) => c.at)), calls, events: eventsLog, meta: prMeta(io, `#${n}`) });
+    for (const w of warnings) io.stderr(`warning: #${n}: ${w}`);
+    fresh.push(record);
+  }
+  const text = fresh.map((r) => `${JSON.stringify(r)}\n`).join("");
+  if (fresh.length) io.stdout(text.trimEnd());
+  if (opts.jsonl && !failed && fresh.length) io.writeFile(opts.jsonl, `${old}${old && !old.endsWith("\n") ? "\n" : ""}${text}`);
+  return failed ? 1 : 0;
 }
 
 /** Appends records to a JSONL file; a record whose PR or lead day is already there is skipped with a message. */
@@ -984,23 +1043,7 @@ export function main(argv, io) {
       for (const line of modelLines(addUpByModel(seen))) io.stdout(line);
       return 0;
     }
-    if (mode === "thread-lead") {
-      const file = opts.positional[0];
-      const at = opts.until ?? new Date().toISOString();
-      if (!file || !/^[1-9]\d{0,5}$/.test(opts.pr ?? "") || Number.isNaN(Date.parse(at))) throw new UsageError(`thread-lead needs <transcript.jsonl> --pr N\n${USAGE}`);
-      const since = opts.since ?? null;
-      if (since !== null && Number.isNaN(Date.parse(since))) throw new UsageError("--since: an ISO time");
-      const seen = new Map();
-      try {
-        collectUsage(readLog(file), { path: "transcript", seen, skipSidechain: true, until: at });
-      } catch (e) {
-        if (!(e instanceof UsageError) || !e.message.includes("refusing to count zero")) throw e;
-      }
-      const record = threadLeadRecord({ pr: Number(opts.pr), since, at, seen });
-      if (record) io.stdout(JSON.stringify(record));
-      else io.stderr("thread-lead: no messages with tokens in the window, no record");
-      return 0;
-    }
+    if (mode === "session-events") return runSessionEvents(opts, io, { readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
     if (mode === "append") {
       if (!opts.body) throw new UsageError(`--body is required\n${USAGE}`);
       const body = readFile(opts.body);

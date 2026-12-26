@@ -183,7 +183,7 @@ const prCost = new Map(prRecs.filter((r) => (r.tokens ?? []).every((t) => costOf
 // the leading of threads: after the last lead-day record only measured leading counts, else «немає даних», not $0
 const leadUntil = journal.filter((r) => r.kind === 'lead-day').map((r) => r.date).sort().at(-1) ?? '';
 const threadUsd = new Map();
-for (const r of journal.filter((x) => x.kind === 'thread-lead' && x.tokens.every((t) => costOf(t) !== null))) threadUsd.set(r.at.slice(0, 10), (threadUsd.get(r.at.slice(0, 10)) ?? 0) + r.tokens.reduce((a, t) => a + costOf(t), 0));
+for (const r of journal.filter((x) => x.kind === 'thread-lead' && x.tokens.length && x.tokens.every((t) => costOf(t) !== null))) threadUsd.set(r.date, (threadUsd.get(r.date) ?? 0) + r.tokens.reduce((a, t) => a + costOf(t), 0));
 const known = sessions.filter((x) => x.leadShare != null && x.usd && !(leadUntil && !x.leadShare && x.end.toISOString().slice(0, 10) > leadUntil));
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
 const recDay = cost.recordedUntil?.slice(0, 10) ?? '';

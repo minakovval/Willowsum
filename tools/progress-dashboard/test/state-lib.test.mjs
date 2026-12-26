@@ -1366,7 +1366,7 @@ describe('leading of threads and research (owner, 2026-12-26)', () => {
   const t = (n, model = 'opus') => ({ model, input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
   const cost = (x) => (x.model === 'unknown' ? null : x.input / 1e6);
   const row = (day, over = {}) => ({ day, total: 100, lead: 0, sp: 10, priced: true, ...over });
-  const research = (usd, from, to) => ({ kind: 'research', date: '2026-12-26', from, to, usd, estimated: 'after' });
+  const research = (usd, from, to, inSessions = true) => ({ kind: 'research', date: '2026-12-26', from, to, usd, estimated: 'after', inSessions });
   it('after the last lead-day only measured leading counts: no average estimate, «noLead» when none', () => {
     const v = (over = {}) => ({ usd: 100, tok: 1, gap: false, gaps: 0, lead: 0, unk: 100, own: 0, fixed: {}, notes: new Set(), ...over });
     const days = new Map([['2026-12-19', v()], ['2026-12-20', v()], ['2026-12-21', v()], ['2026-12-22', v({ lead: 5, unk: 0 })], ['2026-12-23', v({ unk: 10 })]]);
@@ -1382,11 +1382,22 @@ describe('leading of threads and research (owner, 2026-12-26)', () => {
     const s = L.journalSessions([{ kind: 'lead-day', date: '2026-12-21', tokens: [t(5e6, 'unknown')] }, { kind: 'lead-day', date: '2026-12-22', tokens: [t(2e6), t(0, 'unknown')] }], '2026-12-19', cost, new Date('2026-12-26T00:00:00Z'));
     assert.deepEqual(s.map((x) => x.usd), [null, 2]);
   });
-  it('two prices over the research period: research is added, never subtracted', () => {
-    const p = L.researchPrices([research(50, '2026-12-20', '2026-12-21'), research(150, '2026-12-21', '2026-12-22')],
-      [row('2026-12-19', { total: 999 }), row('2026-12-20', { noLead: true }), row('2026-12-21'), row('2026-12-22', { priced: false, total: 999 })]);
-    assert.deepEqual([p.from, p.to, p.usd, p.sp, p.recorded, p.without, p.with, p.days, p.pricedDays, p.noLeadDays], ['2026-12-20', '2026-12-22', 200, 20, 200, 10, 20, 3, 2, 1]);
+  const split = [row('2026-12-19', { total: 999 }), row('2026-12-20', { noLead: true }), row('2026-12-21'), row('2026-12-22', { priced: false, total: 999 })];
+  it('two prices over the research period: research inside the sums is taken out of «without», not added to «with»', () => {
+    const p = L.researchPrices([research(50, '2026-12-20', '2026-12-21'), research(30, '2026-12-21', '2026-12-22')], split);
+    assert.deepEqual([p.from, p.to, p.usd, p.sp, p.recorded, p.without, p.with, p.days, p.pricedDays, p.noLeadDays], ['2026-12-20', '2026-12-22', 80, 20, 200, 6, 10, 3, 2, 1]);
+  });
+  it('research that is not in the sums is added to «with» only', () => {
+    const p = L.researchPrices([research(50, '2026-12-20', '2026-12-21'), research(40, '2026-12-21', '2026-12-22', false)], split);
+    assert.deepEqual([p.without, p.with, p.usd], [7.5, 12, 90]);
+  });
+  it('a price that cannot be computed is null, never $0 and never below zero', () => {
     assert.equal(L.researchPrices([], []), null);
-    assert.equal(L.researchPrices([research(1, '2026-12-01', '2026-12-02')], []).with, null);
+    const none = L.researchPrices([research(1, '2026-12-01', '2026-12-02')], []);
+    assert.deepEqual([none.without, none.with], [null, null]);
+    for (const usd of [200, 250]) {
+      const p = L.researchPrices([research(usd, '2026-12-20', '2026-12-22')], split);
+      assert.deepEqual([p.without, p.with], [null, 10], String(usd));
+    }
   });
 });
