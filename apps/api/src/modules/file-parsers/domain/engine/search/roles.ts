@@ -1,0 +1,200 @@
+// What each column of a table may be (ENG-06 FR 1, FR 4), from its values and, only for the order of the variants, its
+// header words. Header words never prove a role and never remove the only candidate.
+import type { Decimal } from "@willowsum/domain-kernel";
+
+import { allowsDirectionMark, sideOfWord } from "../direction/words.ts";
+import type { DirectionCell } from "../direction/decide.ts";
+import {
+  answerNumberQuestion,
+  decideNumberColumn,
+  readNumberCell,
+  type NumberColumn,
+} from "../numbers/column.ts";
+import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/parse.ts";
+import type { FoundTable } from "../table/find.ts";
+import { isNoValue, rowShape } from "../table/values.ts";
+import { wordingOf } from "../table/totals.ts";
+
+/** The only header words of this part; the dictionary of FR 2 is another part's. */
+const HEADER_WORDS = {
+  /** A quantity, a number, a price or a securities position (ENG-06 FR 4). */
+  contradicts: [
+    ...["quantity", "qty", "number", "no", "№", "price", "position", "units", "shares"],
+    ...["кількість", "номер", "ціна", "позиція"],
+  ],
+  amount: ["amount", "sum", "total", "сума", "разом"],
+  balance: ["balance", "saldo", "solde", "залишок"],
+} as const;
+
+/** A constant whole number up to this is taken for a quantity. */
+const MAX_QUANTITY = 10;
+
+const CURRENCY_TEXT = /^(?:\p{Sc}|[A-Z]{3}|грн\.?)$/u;
+/** What may stand beside an amount: a direction mark or a currency. */
+const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || CURRENCY_TEXT.test(text);
+
+export interface HeaderHint {
+  readonly contradicts: boolean;
+  readonly amount: boolean;
+  readonly balance: boolean;
+}
+
+export interface Figure {
+  readonly column: number;
+  readonly number: NumberColumn;
+  /** By data row; null where the cell is empty or not read. */
+  readonly values: readonly (Decimal | null)[];
+  /** By data row: the cell holds something that is not read. */
+  readonly unread: readonly boolean[];
+  readonly hint: HeaderHint;
+  /** A counter or a quantity gets neither the amount nor the balance role (edge case 3). */
+  readonly excluded: "row-number" | "quantity" | null;
+  /** The first column with the same values: either gives the same operations. */
+  readonly sameAs: number;
+}
+
+export interface Table {
+  /** The records of the table that are data: every column below is aligned with them. */
+  readonly data: readonly number[];
+  /** A record the ledger may not take for an operation: it has no date, or its words are a balance's or a total's. */
+  readonly optional: readonly boolean[];
+  readonly dates: readonly number[];
+  readonly figures: ReadonlyMap<number, Figure>;
+  /** The column of direction marks or words. */
+  readonly marks: number | null;
+  readonly currencies: readonly number[];
+  readonly texts: readonly number[];
+  readonly headers: readonly string[];
+}
+
+function hintOf(header: string): HeaderHint {
+  const words = new Set(
+    header
+      .toLowerCase()
+      .split(/[^\p{L}№]+/u)
+      .filter(Boolean),
+  );
+  const has = (list: readonly string[]) => list.some((word) => words.has(word));
+  return {
+    contradicts: has(HEADER_WORDS.contradicts),
+    amount: has(HEADER_WORDS.amount),
+    balance: has(HEADER_WORDS.balance),
+  };
+}
+
+function excludedAs(values: readonly (Decimal | null)[], cells: readonly string[]): Figure["excluded"] {
+  const read = values.filter((value) => value !== null);
+  if (read.length < 3) return null;
+  const step = read[1]!.minus(read[0]!);
+  if (step.abs().equals("1") && read.every((v, i) => i === 0 || v.minus(read[i - 1]!).equals(step))) {
+    return "row-number";
+  }
+  const [first] = read as [Decimal];
+  const whole = cells.every((cell) => isNoValue(cell) || /^\d+$/.test(cell.trim()));
+  return whole && first.abs().lte(MAX_QUANTITY) && read.every((v) => v.equals(first)) ? "quantity" : null;
+}
+
+/** Whether the printed figures of one column always change by the other column's figure of that row. */
+function movesBy({ values }: Figure, { values: amounts }: Figure): boolean {
+  const fits = (from: number, by: number) => {
+    const [a, b, amount] = [values[from], values[from + 1], amounts[by]];
+    return !!a && !!b && !!amount && b.minus(a).abs().equals(amount.abs());
+  };
+  const links = [...values.keys()].slice(1);
+  return links.every((row) => fits(row - 1, row)) || links.every((row) => fits(row - 1, row - 1));
+}
+
+const mostly = (cells: readonly string[], test: (cell: string) => boolean): boolean => {
+  const filled = cells.filter((cell) => !isNoValue(cell));
+  return filled.length > 0 && filled.filter(test).length * 2 > filled.length;
+};
+
+const isFigure = (cell: string): boolean => parseNumber(cell, allows) !== null;
+
+/** `excel`: columns of numeric cells of a book. `number`: the person's answer about the decimal mark. */
+export function readTable(
+  cells: readonly (readonly string[])[],
+  table: FoundTable,
+  excel: ReadonlySet<number>,
+  number: DecimalMark | undefined,
+): Table {
+  const headerRecords = new Set(table.headerRecords);
+  const data: number[] = [];
+  for (let record = table.firstRecord; record <= table.lastRecord; record++) {
+    if (!headerRecords.has(record) && cells[record]!.some((cell) => cell.trim() !== "")) data.push(record);
+  }
+  const headers: string[] = [];
+  const dates: number[] = [];
+  const currencies: number[] = [];
+  const texts: number[] = [];
+  const figureCells = new Map<number, string[]>();
+  let marks: number | null = null;
+  for (let column = 0; column < table.columns; column++) {
+    headers.push(
+      table.headerRecords
+        .map((record) => cells[record]![column] ?? "")
+        .join(" ")
+        .trim(),
+    );
+    const own = data.map((record) => cells[record]![column] ?? "");
+    const filled = own.filter((cell) => !isNoValue(cell));
+    if (filled.length === 0) continue;
+    if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
+    else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
+    else if (marks === null && filled.every((cell) => sideOfWord(cell) !== null)) marks = column;
+    else if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) currencies.push(column);
+    else texts.push(column);
+  }
+  let numbers: ReadonlyMap<number, NumberColumn> = new Map(
+    [...figureCells].map(([column, own]) => [
+      column,
+      decideNumberColumn({ cells: own, allows, excel: excel.has(column) }),
+    ]),
+  );
+  if (number) numbers = answerNumberQuestion(numbers, number);
+  const figures = new Map<number, Figure>();
+  const seen = new Map<string, number>();
+  for (const [column, own] of figureCells) {
+    const decided = numbers.get(column)!;
+    const values = own.map((cell) => {
+      const { reading } = readNumberCell(decided, cell);
+      return reading.kind === "value" ? reading.value : null;
+    });
+    // A column that is not read in full is the same as no other: its texts may still differ.
+    const unread = own.map((cell, row) => values[row] === null && !isNoValue(cell));
+    const key = !unread.includes(true)
+      ? values.map((value) => value?.toString() ?? "").join(";")
+      : `#${column}`;
+    if (!seen.has(key)) seen.set(key, column);
+    const hint = hintOf(headers[column]!);
+    const excluded = excludedAs(values, own);
+    figures.set(column, { column, number: decided, values, unread, hint, excluded, sameAs: seen.get(key)! });
+  }
+  // A constant amount beside a balance that moves by it is an amount, not a quantity.
+  for (const [column, figure] of figures) {
+    if (figure.excluded && [...figures.values()].some((other) => !other.excluded && movesBy(other, figure))) {
+      figures.set(column, { ...figure, excluded: null });
+    }
+  }
+  // Excluded only while another figure column is left to take the role.
+  if ([...figures.values()].every((figure) => figure.excluded)) {
+    for (const [column, figure] of figures) figures.set(column, { ...figure, excluded: null });
+  }
+  const optional = data.map((record) => {
+    const row = cells[record]!;
+    const words = texts.map((column) => row[column] ?? "").join(" ");
+    const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
+    return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
+  });
+  return { data, optional, dates, figures, marks, currencies, texts, headers };
+}
+
+/** A cell as `decideDirection` takes it. */
+export function directionCell(figure: Figure, cell: string): DirectionCell | null {
+  const { reading } = readNumberCell(figure.number, cell);
+  if (reading.kind !== "value") return null;
+  const parsed = figure.number.excel ? null : parseNumber(cell, allows);
+  const word = [parsed?.before, parsed?.after].find((text) => !!text && allowsDirectionMark(text, "after"));
+  const sign = parsed ? parsed.sign : reading.value.isNegative() ? "minus" : null;
+  return { value: reading.value, sign, word: word ?? null };
+}

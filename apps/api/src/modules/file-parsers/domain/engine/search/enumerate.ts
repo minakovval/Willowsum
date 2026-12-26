@@ -1,0 +1,237 @@
+// The sets of roles to try and the cheap test of their balance chain (ENG-06 FR 3). The test only drops a set that
+// surely breaks: it takes any sign for an amount and leaves the verdict to the ledger and `decideDirection`. The search
+// is bounded by the number of checked sets, never by time, so one file always gives one result.
+import type { Figure, Table } from "./roles.ts";
+
+/** A walk of one set in one order of the rows, or the look at one pair of columns, is one checked set. */
+export const MAX_CHECKED_SETS = 20_000;
+/** Each set that passes the cheap test costs a ledger of the whole table. */
+export const MAX_VERIFIED_SETS = 24;
+/** Sets walked to their end to find where a chain breaks. */
+const MAX_BREAK_SETS = 1_000;
+
+/** The place of a column in its table, not a figure of it. */
+export type ColumnIndex = number;
+/** One amount column, or a pair of them. */
+export type AmountColumns = number | { readonly out: number; readonly in: number };
+export interface RoleSet {
+  readonly amount: AmountColumns;
+  readonly balance: ColumnIndex | null;
+}
+
+export const columnsOfAmount = (amount: AmountColumns): readonly number[] =>
+  typeof amount === "number" ? [amount] : [amount.out, amount.in];
+
+export interface Broken {
+  /** The two records with printed balances between which the chain breaks. */
+  readonly from: number;
+  readonly to: number;
+}
+
+interface Walk {
+  readonly holds: boolean;
+  /** Links with money in them that hold. */
+  readonly held: number;
+  readonly links: number;
+  /** Links of one row, which that row's amount fits exactly. */
+  readonly tight: number;
+  readonly broken: Broken | null;
+}
+
+/** Figures of a column as integers of one scale; `undefined` for a cell that is not read. */
+type Scaled = readonly (bigint | null)[];
+
+export function scaledColumns(table: Table): ReadonlyMap<number, Scaled> {
+  let places = 0;
+  for (const { values } of table.figures.values()) {
+    for (const value of values) if (value) places = Math.max(places, value.decimalPlaces());
+  }
+  return new Map(
+    [...table.figures].map(([column, { values }]) => [
+      column,
+      values.map((value) => (value === null ? null : BigInt(value.toFixed(places).replace(".", "")))),
+    ]),
+  );
+}
+
+const size = (value: bigint): bigint => (value < 0n ? -value : value);
+
+/** Beyond this many signed sums of one link it is taken to fit. */
+const MAX_SUMS = 2_048;
+
+interface Pending {
+  readonly amount: bigint;
+  /** The row may be no operation. */
+  readonly optional: boolean;
+}
+
+/** Whether these amounts, each with any sign, can add up to the change. A row that may be no operation may move nothing. */
+function fits(change: bigint, rows: readonly Pending[]): boolean {
+  if (rows.length === 0) return change === 0n;
+  const [first] = rows as [Pending];
+  if (rows.length === 1) return size(change) === first.amount || (first.optional && change === 0n);
+  let sums = new Set([0n]);
+  for (const { amount, optional } of rows) {
+    const next = new Set(optional ? sums : []);
+    for (const sum of sums) next.add(sum + amount).add(sum - amount);
+    if (next.size > MAX_SUMS) return size(change) <= rows.reduce((all, row) => all + row.amount, 0n);
+    sums = next;
+  }
+  return sums.has(change);
+}
+
+/** One order of the rows: a link holds when the amounts between two printed balances can make their difference. */
+function walk(
+  table: Table,
+  amounts: readonly Scaled[],
+  unread: readonly (readonly boolean[])[],
+  balance: Scaled,
+  reverse: boolean,
+  toEnd: boolean,
+): Walk {
+  const rows = table.data.length;
+  let previous: bigint | null = null;
+  let at = 0;
+  let pending: Pending[] = [];
+  /** An amount of this link is not read: the link cannot be told, so it breaks nothing and holds nothing. */
+  let unknown = false;
+  let held = 0;
+  let links = 0;
+  let tight = 0;
+  let broken: Broken | null = null;
+  for (let n = 0; n < rows; n++) {
+    const row = reverse ? rows - 1 - n : n;
+    let amount = 0n;
+    for (const column of amounts) amount += size(column[row] ?? 0n);
+    if (unread.some((column) => column[row])) unknown = true;
+    if (amount !== 0n) pending.push({ amount, optional: table.optional[row]! });
+    const printed = balance[row];
+    if (printed === null || printed === undefined) continue;
+    if (previous !== null && !unknown) {
+      const change = printed - previous;
+      const holds = fits(change, pending);
+      links++;
+      if (holds && pending.length > 0) held++;
+      if (holds && pending.length === 1 && change !== 0n) tight++;
+      if (!holds) {
+        const [from, to] = [table.data[at]!, table.data[row]!].sort((a, b) => a - b);
+        broken ??= { from: from!, to: to! };
+        if (!toEnd) break;
+      }
+    }
+    previous = printed;
+    at = row;
+    pending = [];
+    unknown = false;
+  }
+  return { holds: !broken && held > 0, held, links, tight, broken };
+}
+
+/** Header words only order: a named column first, a contradicting one last, then the place in the file. */
+const rank = (figure: Figure, role: "amount" | "balance"): number =>
+  (figure.hint.contradicts ? 2 : figure.hint[role] ? 0 : 1) * 10_000 + figure.column;
+
+export interface Enumeration {
+  /** Every amount of one column or of a pair seen within the bound. */
+  readonly amounts: readonly AmountColumns[];
+  readonly balances: readonly ColumnIndex[];
+  /** The sets the cheap test does not rule out, the best placed first. */
+  readonly survivors: readonly RoleSet[];
+  /** Where the longest holding or header-backed chain breaks; only without any survivor. */
+  readonly broken: Broken | null;
+  readonly checked: number;
+  readonly exhausted: boolean;
+}
+
+export function enumerate(table: Table): Enumeration {
+  const usable = [...table.figures.values()].filter((f) => !f.excluded && f.sameAs === f.column);
+  const scaled = scaledColumns(table);
+  const byRole = (role: "amount" | "balance") => [...usable].sort((a, b) => rank(a, role) - rank(b, role));
+  const singles = byRole("amount");
+  const balances = byRole("balance");
+  let checked = 0;
+  let exhausted = false;
+  const spend = (): boolean => {
+    if (checked >= MAX_CHECKED_SETS) return !(exhausted = true);
+    checked++;
+    return true;
+  };
+
+  const amounts: AmountColumns[] = [];
+  const found: { set: RoleSet; tight: number; order: number }[] = [];
+  const tried: RoleSet[] = [];
+  const tryAmount = (amount: AmountColumns) => {
+    amounts.push(amount);
+    const columns = columnsOfAmount(amount);
+    const own = columns.map((column) => scaled.get(column)!);
+    const unread = columns.map((column) => table.figures.get(column)!.unread);
+    for (const { column: balance } of balances) {
+      if (columns.includes(balance)) continue;
+      let best: number | null = null;
+      for (const reverse of [false, true]) {
+        if (!spend()) return;
+        const walked = walk(table, own, unread, scaled.get(balance)!, reverse, false);
+        if (walked.holds) best = Math.max(best ?? 0, walked.tight);
+      }
+      if (tried.length < MAX_BREAK_SETS) tried.push({ amount, balance });
+      if (best !== null) found.push({ set: { amount, balance }, tight: best, order: found.length });
+    }
+  };
+  for (const figure of singles) tryAmount(figure.column);
+  // A pair: both columns move money and no row moves it in both.
+  const moving = [...usable].filter((f) => f.values.some((v) => v && !v.isZero()));
+  pairs: for (const [i, first] of moving.entries()) {
+    for (const second of moving.slice(i + 1)) {
+      if (!spend()) break pairs;
+      const both = first.values.some((value, row) => {
+        const beside = second.values[row];
+        return !!value && !!beside && !value.isZero() && !beside.isZero();
+      });
+      if (!both) tryAmount({ out: first.column, in: second.column });
+    }
+  }
+  found.sort((a, b) => b.tight - a.tight || a.order - b.order);
+  if (found.length > MAX_VERIFIED_SETS) exhausted = true;
+  return {
+    amounts,
+    balances: balances.map((figure) => figure.column),
+    survivors: found.map(({ set }) => set),
+    broken: found.length === 0 ? breakOf(table, scaled, tried) : null,
+    checked,
+    exhausted,
+  };
+}
+
+/**
+ * Where the chain of the likeliest of these sets breaks. A set counts as a chain when its balance column is named so, or
+ * when most of its links hold: two columns of unrelated figures are no statement that does not add up.
+ */
+export function breakOf(
+  table: Table,
+  scaled: ReadonlyMap<number, Scaled>,
+  sets: readonly RoleSet[],
+): Broken | null {
+  let best: { held: number; broken: Broken } | null = null;
+  for (const { amount, balance } of sets) {
+    if (balance === null) continue;
+    const own = columnsOfAmount(amount);
+    // A cell left unread for its open notation breaks no chain.
+    if ([...own, balance].some((column) => table.figures.get(column)!.number.rule.basis === "open")) continue;
+    for (const reverse of [false, true]) {
+      const walked = walk(
+        table,
+        own.map((column) => scaled.get(column)!),
+        own.map((column) => table.figures.get(column)!.unread),
+        scaled.get(balance)!,
+        reverse,
+        true,
+      );
+      const named = table.figures.get(balance)!.hint.balance;
+      const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);
+      if (chain && walked.broken && walked.held > (best?.held ?? -1)) {
+        best = { held: walked.held, broken: walked.broken };
+      }
+    }
+  }
+  return best?.broken ?? null;
+}
