@@ -16,8 +16,10 @@ H=$(gh api "repos/$GH_REPO/pulls/$N" --jq .head.sha)
 gh api -X POST "repos/$GH_REPO/pulls/$N/ccr/ready_for_review" >/dev/null 2>&1
 o=""
 # heavy-tests-deferred green = the heavy tests of this head have not run (owner 2026-12-21): wait for the full run
+# The draft's run of the commit may go on next to the full one (owner 2026-12-25): of two pr-checks.yml runs the newer
+# check suite counts, whatever the start times, and anything still going is waited for.
 for i in $(seq 1 160); do
-  o=$(gh api "repos/$GH_REPO/commits/$H/check-runs?per_page=100" --jq '[.check_runs[]|{n:.name,s:.status,c:.conclusion,t:.started_at}]|group_by(.n)|map(max_by(.t))|.[]|select((.c!="success" and .c!="skipped") or (.n=="heavy-tests-deferred" and .c!="skipped"))|select(env.SC==null or env.SC=="" or .n!="merge-gate")|"\(.n) \(.s) \(.c)"')
+  o=$(gh api "repos/$GH_REPO/commits/$H/check-runs?per_page=100" --jq '[.check_runs[]|{n:.name,s:.status,c:.conclusion,t:.started_at,k:.check_suite.id}]|([.[]|select(.n=="changes" or .n=="heavy-tests-deferred")|.k]) as $p|(group_by(.n)|map(max_by([(if (.k as $k|$p|index($k)) then .k else 0 end),.t]))) as $last|($last+[.[]|select(.s!="completed")]|unique_by([.n,.k]))|.[]|select((.c!="success" and .c!="skipped") or (.n=="heavy-tests-deferred" and .c!="skipped"))|select(env.SC==null or env.SC=="" or .n!="merge-gate")|"\(.n) \(.s) \(.c)"')
   n=$(gh api "repos/$GH_REPO/commits/$H/check-runs?per_page=100" --jq '[.check_runs[]|select(.name=="requirements" or .name=="web")]|length')
   [ -z "$o" ] && [ "${n:-0}" -ge 2 ] && break
   echo "$o" | grep -q -e failure -e timed_out && { echo "RED $H: $o"; exit 1; }
