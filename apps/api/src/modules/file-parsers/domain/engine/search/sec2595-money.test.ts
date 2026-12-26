@@ -135,4 +135,19 @@ describe("the work of the currency pass", () => {
     expect(openFields(result)).toContain("currency");
     expect(longKeys).toBe(0);
   });
+
+  // Quadratic in the spaces this takes minutes, linear under a second: the timeout is the bound.
+  it("ENG-06@engine FR 1: cells of spaces do not grow the work of the roles", { timeout: 60_000 }, () => {
+    const wide = `${" ".repeat(64_000)}x`;
+    let balance = 500_000;
+    const rows = Array.from({ length: 20 }, (_, i) => {
+      const amount = (i % 3 ? -1 : 1) * (1000 + i * 37);
+      balance += amount;
+      return [day(i), money(amount), money(balance), ...Array<string>(10).fill(wide)];
+    });
+    const texts = Array.from({ length: 10 }, (_, i) => `Text ${i}`);
+    const result = read([["Date", "Amount", "Balance", ...texts], ...rows]);
+    expect(result.amount).toBe(1);
+    expect(result.chain).toBe("holds");
+  });
 });
