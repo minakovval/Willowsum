@@ -2,6 +2,7 @@
 // and a figure the engine computed from the same rows cannot be the reference.
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
 
+import type { BalanceMeaning } from "../direction/decide.ts";
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import { FactsError } from "./rule.ts";
 
@@ -30,7 +31,16 @@ export type CheckReference =
   | { readonly origin: "previous-statement" | "person"; readonly value: string };
 
 export type Unavailable =
-  "no-printed-figure" | "figure-unreadable" | "figure-out-of-range" | "rows-unread" | "periods-overlap";
+  | "no-printed-figure"
+  | "figure-unreadable"
+  | "figure-out-of-range"
+  | "rows-unread"
+  | "periods-overlap"
+  /** Whether the balance counts money or a debt, or where it stands in its row, is not known. */
+  | "meaning-unknown";
+
+/** Whether a row's printed balance is the one after its operation or before it. */
+export type BalancePlace = "after" | "before";
 
 declare const computedHere: unique symbol;
 
@@ -67,6 +77,8 @@ export interface FigureComparison extends Scope {
   readonly computed: Decimal | null;
   readonly reference: Reference | { readonly unavailable: Unavailable };
   readonly records?: readonly number[];
+  /** The operations of this account and currency, where the file holds several: an end balance is one of their ends. */
+  readonly operations?: readonly number[];
 }
 
 type Ledger = Pick<RecordLedger, "records">;
@@ -106,11 +118,14 @@ const isExact = (value: Decimal): boolean =>
   value.e < AMOUNT_MAX_INTEGER_DIGITS && value.decimalPlaces() <= AMOUNT_MAX_SCALE;
 
 /**
- * The first and the last operation with a printed balance. The ledger keeps file order, which may run from old to new or
+ * The first and the last operation with a printed balance, of this account and currency if named. The ledger keeps file order, which may run from old to new or
  * from new to old, so either end may hold the opening or the closing balance; a row between them holds neither.
  */
-function isEndBalance(ledger: Ledger, record: LedgerRecord): boolean {
-  const printed = ledger.records.filter((r) => r.class === "operation" && r.balance !== null);
+function isEndBalance(ledger: Ledger, record: LedgerRecord, operations?: readonly number[]): boolean {
+  const own = operations
+    ? [...operations].sort((a, b) => a - b).map((i) => ledger.records[i])
+    : ledger.records;
+  const printed = own.filter((r) => r?.class === "operation" && r.balance !== null);
   return record === printed[0] || record === printed.at(-1);
 }
 
@@ -121,11 +136,16 @@ function isEndBalance(ledger: Ledger, record: LedgerRecord): boolean {
  * two amount columns is their sum, not one printed figure. In an operation only its printed balance is one, never its
  * own amount, and only at an end of the file.
  */
-function isPrintedAt(ledger: Ledger, record: LedgerRecord, kind: CheckKind, value: Decimal): boolean {
+function isPrintedAt(
+  ledger: Ledger,
+  record: LedgerRecord,
+  { kind, operations }: FigureComparison,
+  value: Decimal,
+): boolean {
   const same = (read: Decimal | null) => read !== null && read.equals(value);
   if (record.class === "operation") {
     const balanceKind = kind === "opening-balance" || kind === "closing-balance";
-    return balanceKind && same(record.balance) && isEndBalance(ledger, record);
+    return balanceKind && same(record.balance) && isEndBalance(ledger, record, operations);
   }
   const figureLine =
     record.class === "unrecognised"
@@ -139,7 +159,7 @@ export function compareFigures(ledger: Ledger, input: FigureComparison): Check {
   if ("unavailable" in reference) return check(kind, input, impossible(reference.unavailable));
   const { origin, value } = reference;
   const record = reference.origin === "printed" ? ledger.records[reference.record] : undefined;
-  const printed = origin === "printed" && record !== undefined && isPrintedAt(ledger, record, kind, value);
+  const printed = origin === "printed" && record !== undefined && isPrintedAt(ledger, record, input, value);
   if (!printed && origin !== "previous-statement" && origin !== "person") {
     throw new FactsError("REFERENCE_NOT_PRINTED", record?.index ?? null);
   }
@@ -159,60 +179,87 @@ export function compareFigures(ledger: Ledger, input: FigureComparison): Check {
 
 /**
  * Previous printed balance + the amounts since = the next printed balance, along operation records given oldest first.
+ * A debt moves against the amounts; a balance printed before its operation leaves that amount to the next link.
  * Records without a link are named in `unlinked`. A figure out of range gives no link: the chain is then impossible,
- * unless it breaks elsewhere.
- *
- * Limit: a balance is read as the one after its operation. A file that prints the balance before the operation
- * (ENG-06 FR 3) fails here; the place of the balance is searched in row 10 of the plan.
+ * unless it breaks elsewhere. A break names the row whose link does not hold: the later one, or with balances before the
+ * operation the earlier one.
  */
 export function checkBalanceChain(
   ledger: Ledger,
-  input: Scope & { readonly records: readonly number[] },
+  input: Scope & {
+    readonly records: readonly number[];
+    /** «after» and «money» when not given; null when not known. */
+    readonly balancePlace?: BalancePlace | null;
+    readonly balanceMeans?: BalanceMeaning | null;
+    /** Takes an operation without an amount: its link then tells nothing. Else such a record is refused. */
+    readonly unread?: boolean;
+  },
 ): Check {
+  if (input.balancePlace === null || input.balanceMeans === null) {
+    const printed = input.records.some((index) => (ledger.records[index]?.balance ?? null) !== null);
+    const because = printed ? "meaning-unknown" : "no-printed-figure";
+    return check("balance-chain", input, impossible(because), input.records);
+  }
+  const before = input.balancePlace === "before";
+  const debt = input.balanceMeans === "debt";
   const seen = new Set<number>();
   const breaks: number[] = [];
   const unlinked: number[] = [];
   let difference: Decimal | null = null;
-  let previous: Decimal | null = null;
+  let previous: { readonly value: Decimal; readonly index: number } | null = null;
   let since = new Decimal("0");
   // The records after the previous printed balance, linked only if another one follows.
   let waiting: number[] = [];
+  let hole = false;
   let links = 0;
   let outOfRange = false;
+  let unread = false;
+  const restart = (linked: boolean) => {
+    if (!linked) for (const skipped of waiting) unlinked.push(skipped);
+    waiting = [];
+    since = new Decimal("0");
+    hole = false;
+  };
   for (const index of input.records) {
     const record = ledger.records[index];
-    if (record?.class !== "operation" || record.amount === null || seen.has(index)) {
+    if (record?.class !== "operation" || (record.amount === null && !input.unread) || seen.has(index)) {
       throw new FactsError("CHAIN_RECORD_INVALID", index);
     }
     seen.add(index);
-    waiting.push(index);
-    if (!isExact(record.amount) || (record.balance !== null && !isExact(record.balance))) {
+    const { amount, balance } = record;
+    if ((amount !== null && !isExact(amount)) || (balance !== null && !isExact(balance))) {
       outOfRange = true;
-      for (const skipped of waiting) unlinked.push(skipped);
-      waiting = [];
+      waiting.push(index);
+      restart(false);
       previous = null;
-      since = new Decimal("0");
       continue;
     }
-    since = since.plus(record.amount);
-    if (record.balance === null) continue;
-    if (previous === null) {
-      for (const skipped of waiting) unlinked.push(skipped);
-    } else {
-      links += 1;
-      const off = record.balance.minus(previous.plus(since));
-      if (!off.isZero()) {
-        breaks.push(index);
-        difference ??= off;
+    const carry = () => {
+      waiting.push(index);
+      if (amount === null) hole = true;
+      else since = debt ? since.minus(amount) : since.plus(amount);
+    };
+    if (!before) carry();
+    if (balance !== null) {
+      const linked = previous !== null && !hole;
+      unread ||= hole;
+      if (linked) {
+        links += 1;
+        const off = balance.minus(previous!.value.plus(since));
+        if (!off.isZero()) {
+          breaks.push(before ? previous!.index : index);
+          difference ??= off;
+        }
       }
+      restart(linked);
+      previous = { value: balance, index };
     }
-    waiting = [];
-    previous = record.balance;
-    since = new Decimal("0");
+    if (before) carry();
   }
-  for (const skipped of waiting) unlinked.push(skipped);
+  unread ||= hole;
+  restart(false);
   if (difference === null && (outOfRange || links === 0)) {
-    const because = outOfRange ? "figure-out-of-range" : "no-printed-figure";
+    const because = outOfRange ? "figure-out-of-range" : unread ? "rows-unread" : "no-printed-figure";
     return check("balance-chain", input, impossible(because), unlinked);
   }
   return check(
