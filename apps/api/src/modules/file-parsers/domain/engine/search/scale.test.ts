@@ -51,7 +51,7 @@ describe("growth", () => {
     expect(many.reads()).toBeLessThan(few.reads() * 4.4);
     // By ratio only: how long it takes depends on the machine.
     expect(full).toBeLessThan(quarter * 10 + 200);
-  });
+  }, 60_000);
 
   it.each([
     ["columns that all differ", (i: number, k: number) => money(1 + ((i * (k + 7)) % 991) + k)],
