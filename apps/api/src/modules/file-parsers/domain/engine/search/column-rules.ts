@@ -1,0 +1,90 @@
+// The role of every column with its basis and the rejected roles (ENG-06 FR 7), from what the search has settled.
+import { columnFacts, type ColumnFacts, type ColumnRole } from "../facts/columns.ts";
+import { makeRule, type Because, type Rule } from "../facts/rule.ts";
+import { columnsOfAmount, type AmountColumns, type ColumnIndex, type Enumeration } from "./enumerate.ts";
+import type { Figure, Table } from "./roles.ts";
+
+export interface Settled {
+  /** Null while the amount is open. */
+  readonly amount: AmountColumns | null;
+  /** `undefined` while the balance is open; null when there is none. */
+  readonly balance: ColumnIndex | null | undefined;
+  readonly basis: "proof" | "person";
+  /** The sides of a pair; null while the direction does not tell them. */
+  readonly sides: readonly ("debit" | "credit" | null)[];
+  /** The main date column; null while it is open. */
+  readonly date: { readonly column: number; readonly basis: "proof" | "person" } | null;
+}
+
+const fact = (
+  basis: Rule["basis"],
+  value: ColumnRole | null,
+  because: Because,
+  more: { rejected?: readonly ColumnRole[]; alive?: readonly ColumnRole[] } = {},
+): Rule<ColumnRole> =>
+  makeRule<ColumnRole>({
+    field: "role",
+    value,
+    basis,
+    because,
+    alive: more.alive ?? [],
+    rejected: (more.rejected ?? []).map((role) => ({ value: role, because })),
+  });
+
+const open = (alive: readonly ColumnRole[]) => fact("open", null, "no-proof", { alive });
+
+function figureRule(figure: Figure, settled: Settled, found: Enumeration): Rule<ColumnRole> {
+  const { amount, balance, basis } = settled;
+  const because: Because = basis === "person" ? "person-answer" : "balance-chain";
+  const { column } = figure;
+  if (amount !== null) {
+    const at = columnsOfAmount(amount).indexOf(column);
+    if (at >= 0) {
+      if (typeof amount === "number") return fact(basis, "amount", because);
+      const side = settled.sides[at];
+      return side ? fact(basis, side, because) : open(["debit", "credit"]);
+    }
+  }
+  if (balance === column) return fact(basis, "balance", because);
+  if (figure.excluded === "row-number") return fact("strong", "row-number", "row-counter");
+  if (figure.excluded === "quantity") return fact("strong", "quantity", "same-in-all-rows");
+  if (figure.sameAs !== column) return fact("strong", "unused", "same-in-all-rows");
+  const roles: ColumnRole[] = [];
+  if (amount === null && found.amounts.includes(column)) roles.push("amount");
+  if (
+    amount === null &&
+    found.amounts.some((a) => typeof a !== "number" && columnsOfAmount(a).includes(column))
+  ) {
+    roles.push("debit", "credit");
+  }
+  if (balance === undefined && found.balances.includes(column)) roles.push("balance");
+  if (roles.length > 0) return open([...roles, "unused"]);
+  return fact(basis, "unused", because, { rejected: ["amount", "balance"] });
+}
+
+export function columnRules(
+  table: Table,
+  settled: Settled,
+  found: Enumeration,
+  columns: number,
+): ColumnFacts {
+  const rules = Array.from({ length: columns }, (_, column): Rule<ColumnRole> => {
+    const figure = table.figures.get(column);
+    if (figure) return figureRule(figure, settled, found);
+    if (table.dates.includes(column)) {
+      const { date } = settled;
+      if (!date) return open(["date", "posting-date"]);
+      const role = date.column === column ? "date" : "posting-date";
+      const reason = date.column === column ? "cell-shape" : "second-date-column";
+      return fact(date.basis, role, date.basis === "person" ? "person-answer" : reason);
+    }
+    if (table.marks === column) return fact("strong", "direction", "direction-word");
+    if (table.currencies.includes(column)) return fact("strong", "currency", "cell-shape");
+    if (table.texts.includes(column)) return fact("strong", "description", "cell-shape");
+    return fact("strong", "unused", "cell-shape");
+  });
+  return columnFacts(
+    columns,
+    rules.map((rule, column) => ({ column, rule })),
+  );
+}

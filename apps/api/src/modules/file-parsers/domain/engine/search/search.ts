@@ -1,0 +1,489 @@
+// «The file and the person's answers → the result» (ENG-06 FR 3, FR 4, FR 5, FR 11; IMP-06 FR 2): the joint search over
+// the readings of one statement table. An answer never patches a result: it runs the search again. A field is proven
+// only when every set of roles whose balance chain holds agrees on it; in doubt it stays open.
+import { DomainError, type Decimal } from "@willowsum/domain-kernel";
+
+import {
+  answerDateOrder,
+  answerPrimaryDate,
+  answerYear,
+  dateQuestion,
+  dateReader,
+  dateReadings,
+  decideDates,
+  mainDates,
+  yearQuestion,
+  type DateDecision,
+  type MainDates,
+} from "../dates/column.ts";
+import { parseDate, type DateOrder } from "../dates/parse.ts";
+import { rowOrder, type DateColumn } from "../direction/chain.ts";
+import {
+  answerDirection,
+  chainOf,
+  decideDirection,
+  DirectionError,
+  type BalanceMeaning,
+  type ChainState,
+  type Direction,
+  type DirectionAnswer,
+  type DirectionChoice,
+  type DirectionInput,
+} from "../direction/decide.ts";
+import type { ColumnFacts } from "../facts/columns.ts";
+import type { TableLayout } from "../layout.ts";
+import { buildLedger, NothingToImportError, type RecordLedger } from "../ledger.ts";
+import { numberQuestion, numberReader } from "../numbers/column.ts";
+import type { DecimalMark } from "../numbers/parse.ts";
+import { layoutOf, type FoundTable } from "../table/find.ts";
+import { columnRules } from "./column-rules.ts";
+import {
+  breakOf,
+  columnsOfAmount,
+  enumerate,
+  scaledColumns,
+  strangeBalances,
+  uncheckedMoney,
+  type AmountColumns,
+  type Broken,
+  type ColumnIndex,
+  type Enumeration,
+  type RoleSet,
+} from "./enumerate.ts";
+import { directionCell, readTable, type Table } from "./roles.ts";
+
+/** What a person answered about one table. Columns are the table's. */
+export interface TableAnswers {
+  /** The first record of the table answered about: an answer never passes to another table. */
+  readonly table: number;
+  readonly roles?: RoleSet;
+  readonly dateOrder?: DateOrder;
+  readonly year?: number;
+  readonly primaryDate?: number;
+  readonly number?: DecimalMark;
+  /**
+   * The `row` of a row answer is the record, not a place among the operations, which the other answers change. A record
+   * that is no operation of the present reading is refused; answers are read once the amount is settled.
+   */
+  readonly direction?: readonly DirectionAnswer[];
+}
+
+export interface SearchInput {
+  readonly cells: readonly (readonly string[])[];
+  readonly table: FoundTable;
+  readonly uploadedOn: string;
+  readonly period?: readonly [string, string];
+  /** Columns of numeric cells of a book. */
+  readonly excel?: ReadonlySet<number>;
+  /** What the printed balance counts; null: the chain proves no direction. */
+  readonly balanceMeans: BalanceMeaning | null;
+  readonly answers?: TableAnswers;
+}
+
+export type OpenField =
+  | { readonly field: "number"; readonly variants: readonly DecimalMark[] }
+  | { readonly field: "date-order"; readonly variants: readonly DateOrder[] }
+  | { readonly field: "year"; readonly columns: readonly number[] }
+  | { readonly field: "primary-date"; readonly variants: readonly number[] }
+  | { readonly field: "amount"; readonly variants: readonly AmountColumns[] }
+  | { readonly field: "balance"; readonly variants: readonly (number | null)[] }
+  /** Null where types or single rows are asked: `direction` has their fields. */
+  | { readonly field: "direction"; readonly variants: readonly DirectionChoice[] | null }
+  /**
+   * The records of the operations whose amount is unknown for a reason other than an open direction: both a debit and a
+   * credit, or no value stated. No net amount is guessed.
+   */
+  | { readonly field: "row-amount"; readonly records: readonly number[] };
+
+export interface SearchOperation {
+  readonly record: number;
+  readonly date: string | null;
+  /** Signed; null while its direction is open, or while `row-amount` lists its record. */
+  readonly amount: Decimal | null;
+  readonly balance: Decimal | null;
+}
+
+export interface SearchReading {
+  /** The records and their classes. Amounts are taken from `operations`: here a row of two values holds their sum. */
+  readonly ledger: RecordLedger;
+  readonly operations: readonly SearchOperation[];
+  /** The records of the operations oldest first (ENG-06 FR 6); null while the order is not settled. */
+  readonly chronological: readonly number[] | null;
+}
+
+export interface SearchResult {
+  /** The first record of the table. */
+  readonly table: number;
+  readonly columns: ColumnFacts;
+  readonly open: readonly OpenField[];
+  /** Null while open. */
+  readonly amount: AmountColumns | null;
+  /** Null while open and where there is none: `open` tells which. */
+  readonly balance: ColumnIndex | null;
+  readonly direction: Direction | null;
+  /** The record of each `direction.rows[i]`, told also while there is no reading. */
+  readonly directionRecords: readonly number[];
+  readonly dates: DateDecision | null;
+  /** Null until the main date and its reading are known. */
+  readonly mainDates: MainDates | null;
+  /** Null while nothing may be shown. */
+  readonly reading: SearchReading | null;
+  /** «Не сходиться»: where the balance chain breaks. */
+  readonly breaks: Broken | null;
+  /** The bound of checked sets was spent: what is open stays open. */
+  readonly exhausted: boolean;
+  readonly checkedSets: number;
+}
+
+export class SearchError extends DomainError {
+  constructor(code: "ANSWERS_OF_ANOTHER_TABLE" | "ANSWER_INVALID") {
+    super(code, "The answer does not belong to this table");
+  }
+}
+
+/** Stands for a date the search does not know yet: the ledger then takes the row as dated. */
+const SOME_DATE = "2000-01-01";
+
+/** What every set of roles is tried against. */
+interface Context {
+  readonly input: SearchInput;
+  readonly table: Table;
+  readonly dates: DateDecision | null;
+  /** By date column, its readings by data row. */
+  readonly readings: readonly DateColumn[];
+  readonly dateColumn: number;
+  readonly readDate: TableLayout["readDate"];
+}
+
+/** One set of roles read through the ledger. */
+interface Read {
+  readonly set: RoleSet;
+  readonly ledger: RecordLedger;
+  readonly operations: RecordLedger["records"];
+  readonly direction: DirectionInput;
+  readonly chain: ChainState;
+  /** No record of the table is left unread or undecided. */
+  readonly clean: boolean;
+}
+
+function readSet(context: Context, set: RoleSet): Read | null {
+  const { input, table } = context;
+  const { cells, table: found } = input;
+  const amounts = columnsOfAmount(set.amount);
+  const layout = layoutOf(found, {
+    dateColumn: context.dateColumn,
+    amountColumns: amounts,
+    balanceColumn: set.balance,
+    stateColumn: null,
+    descriptionColumns: table.texts,
+    balanceRecords: new Set(),
+    totalRecords: new Set(),
+    readDate: context.readDate,
+    readFigure: numberReader(new Map([...table.figures].map(([column, f]) => [column, f.number]))),
+    readState: () => ({ pending: false, open: false }),
+  });
+  let ledger: RecordLedger;
+  try {
+    // Only this table: what is before it is its intro, and another table is read by its own search.
+    ledger = buildLedger(cells.slice(0, found.lastRecord + 1), layout);
+  } catch (error) {
+    if (error instanceof NothingToImportError) return null;
+    throw error;
+  }
+  const own = ledger.records.slice(found.firstRecord);
+  const operations = own.filter((record) => record.class === "operation");
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const rows = operations.map((record) => rowOf.get(record.index)!);
+  const at = <T>(column: readonly T[]) => rows.map((row) => column[row]!);
+  const figures = [...table.figures.values()];
+  const direction: DirectionInput = {
+    rows: operations.map((record) => ({
+      cells: amounts.map((column) =>
+        directionCell(table.figures.get(column)!, cells[record.index]![column] ?? ""),
+      ),
+      type: table.marks === null ? null : (cells[record.index]![table.marks] ?? ""),
+      balance: record.balance,
+    })),
+    headers: amounts.map((column) => table.headers[column]!),
+    balanceMeans: input.balanceMeans,
+    opening: null,
+    closing: null,
+    headerContradicts: [...amounts, ...(set.balance === null ? [] : [set.balance])].some(
+      (column) => table.figures.get(column)!.hint.contradicts,
+    ),
+    dateColumns: context.readings.map((column) => column.map(at)),
+    others: figures
+      .filter((f) => !amounts.includes(f.column) && f.column !== set.balance && !f.excluded)
+      .map((f) => at(f.values)),
+  };
+  const unread = own.some((record) => record.class === "unrecognised") || ledger.openChoices.length > 0;
+  return { set, ledger, operations, direction, chain: chainOf(direction), clean: !unread };
+}
+
+/** Equal keys: the same operations of the same money, whichever columns gave them (ENG-06 FR 5). */
+const operationsKey = ({ operations }: Read): string =>
+  operations.map((record) => `${record.index}:${record.amount?.abs().toString()}`).join(";");
+
+interface Chosen {
+  /** The set whose ledger is shown; null while the amount is open. */
+  readonly read: Read | null;
+  readonly amount: AmountColumns | null;
+  readonly balance: ColumnIndex | null | undefined;
+  /** Every set the answer must hold for: the direction is proven only when all give one. */
+  readonly rivals: readonly Read[];
+  readonly live: readonly RoleSet[];
+}
+
+function answeredRoles(table: Table, roles: RoleSet): RoleSet {
+  const columns = [...columnsOfAmount(roles.amount), ...(roles.balance === null ? [] : [roles.balance])];
+  const figures = columns.every((column) => table.figures.has(column));
+  if (!figures || new Set(columns).size !== columns.length) throw new SearchError("ANSWER_INVALID");
+  return roles;
+}
+
+function choose(context: Context, found: Enumeration): Chosen {
+  const roles = context.input.answers?.roles;
+  if (roles) {
+    const read = readSet(context, answeredRoles(context.table, roles));
+    return { read, amount: roles.amount, balance: roles.balance, rivals: read ? [read] : [], live: [] };
+  }
+  const nothing = {
+    read: null,
+    amount: null,
+    balance: found.balances.length > 1 ? undefined : null,
+    rivals: [],
+  };
+  // A spent bound leaves sets unseen, so nothing is proven and no ledger is worth building.
+  if (found.exhausted) return { ...nothing, live: found.survivors };
+  const reads = found.survivors.flatMap((set) => readSet(context, set) ?? []);
+  // A set with no record read at all was not ruled out either: it may be the true one.
+  if (reads.length < found.survivors.length) return { ...nothing, live: found.survivors };
+  // A record left unread may be what breaks the chain of a true set: such a set is not ruled out.
+  const live = reads.filter((read) => read.chain.state !== "broken" || !read.clean);
+  const evidential = live.filter((read) => read.chain.evidential && read.clean);
+  const [best] = evidential;
+  const sets = live.map((read) => read.set);
+  if (
+    !best ||
+    live.some((read) => operationsKey(read) !== operationsKey(best)) ||
+    strangeBalances(context.table, best.set).length > 0 ||
+    uncheckedMoney(context.table, best.set).length > 0
+  ) {
+    return { ...nothing, live: sets };
+  }
+  const balance = live.every((read) => read.set.balance === best.set.balance) ? best.set.balance! : undefined;
+  return { read: best, amount: best.set.amount, balance, rivals: live, live: sets };
+}
+
+const signsOf = (direction: Direction): string =>
+  direction.rows.map((row) => row.amount?.toString() ?? "?").join(";");
+
+/** The direction of the shown set: proven by the chain only where every rival reads it the same (ENG-06 FR 3). */
+function directionOf(context: Context, chosen: Chosen): Direction | null {
+  const { read, rivals } = chosen;
+  if (!read) return null;
+  const decided = rivals.map((rival) => signsOf(decideDirection(rival.direction)));
+  const safe = read.clean && new Set(decided).size === 1;
+  let direction = decideDirection(safe ? read.direction : { ...read.direction, balanceMeans: null });
+  for (const answer of context.input.answers?.direction ?? []) {
+    direction =
+      answer.field === "row" ? answerRow(direction, read, answer) : answerDirection(direction, answer);
+  }
+  return direction;
+}
+
+/** A row answer goes to the operation of its record, wherever the re-read has put it. */
+function answerRow(
+  direction: Direction,
+  read: Read,
+  answer: Extract<DirectionAnswer, { field: "row" }>,
+): Direction {
+  const row = read.operations.findIndex((record) => record.index === answer.row);
+  if (row < 0) throw new SearchError("ANSWER_INVALID");
+  const { rule, amount } = direction.rows[row]!;
+  // The other answers may have let the chain prove this row since it was asked: equal is taken, contrary refused.
+  if (rule.basis === "proof" && amount) {
+    if (!amount.isZero() && amount.isNegative() !== (answer.value === "out")) {
+      throw new DirectionError("DIRECTION_PROVEN", answer.row);
+    }
+    return direction;
+  }
+  return answerDirection(direction, { ...answer, row });
+}
+
+/** FR 6: the chain orders the operations of a day; without a balance the file does. */
+function chronologicalOf(read: Read, direction: Direction): readonly number[] | null {
+  const records = read.operations.map((record) => record.index);
+  if (read.set.balance === null) {
+    return rowOrder(read.direction.dateColumns) === "newest-first" ? [...records].reverse() : records;
+  }
+  const choice = direction.rule?.value;
+  const orders = read.chain.holding.filter((way) => !choice || !way.choice || way.choice === choice);
+  const distinct = new Set(orders.map((way) => way.chronological.join()));
+  return distinct.size === 1 ? orders[0]!.chronological.map((row) => records[row]!) : null;
+}
+
+function datesOf(input: SearchInput, table: Table): DateDecision | null {
+  if (table.dates.length === 0) return null;
+  const { answers, period } = input;
+  let decision = decideDates({
+    columns: table.dates.map((column) => ({
+      cells: table.data.map((record) => input.cells[record]![column] ?? ""),
+    })),
+    uploadedOn: input.uploadedOn,
+    ...(period ? { period } : {}),
+  });
+  if (answers?.dateOrder) decision = answerDateOrder(decision, answers.dateOrder);
+  if (answers?.year !== undefined) decision = answerYear(decision, answers.year);
+  if (answers?.primaryDate !== undefined) {
+    const position = table.dates.indexOf(answers.primaryDate);
+    if (position < 0) throw new SearchError("ANSWER_INVALID");
+    decision = answerPrimaryDate(decision, position);
+  }
+  return decision;
+}
+
+function contextOf(input: SearchInput, table: Table): Context & { readonly main: MainDates | null } {
+  const dates = datesOf(input, table);
+  const main = dates && !yearQuestion(dates) ? mainDates(dates) : null;
+  const primary = dates?.primary?.value;
+  const position = main?.column ?? (primary ? Number(primary) : 0);
+  const reader = dates ? dateReader(dates.columns[position]!) : null;
+  const readDate: TableLayout["readDate"] = (cell) => {
+    const reading = reader?.(cell) ?? { kind: "unreadable" };
+    if (main || reading.kind !== "unreadable" || !parseDate(cell)) return reading;
+    return { kind: "value", value: SOME_DATE };
+  };
+  return {
+    input,
+    table,
+    dates,
+    main,
+    readings: dates?.columns.map(dateReadings) ?? [],
+    dateColumn: table.dates[position] ?? 0,
+    readDate,
+  };
+}
+
+/** The sides of a pair as the direction signs their rows; a column whose rows are not signed has none. */
+function sidesOf(read: Read | null, direction: Direction | null): readonly ("debit" | "credit" | null)[] {
+  if (!read || !direction) return [null, null];
+  return [0, 1].map((column) => {
+    const signs = new Set<string>();
+    read.direction.rows.forEach((row, i) => {
+      if (!row.cells[column] || row.cells[column].value.isZero()) return;
+      const { amount } = direction.rows[i]!;
+      signs.add(amount === null ? "?" : amount.isNegative() ? "debit" : "credit");
+    });
+    const [sign] = signs;
+    return signs.size === 1 && sign !== "?" ? (sign as "debit" | "credit") : null;
+  });
+}
+
+/** A pair is named by its sides once they are known. */
+const sidedAmount = (amount: AmountColumns, sides: ReturnType<typeof sidesOf>): AmountColumns =>
+  typeof amount !== "number" && (sides[0] === "credit" || sides[1] === "debit")
+    ? { out: amount.in, in: amount.out }
+    : amount;
+
+/** The variants of the amount: those of a live set first, in the order they were visited. */
+function variantsOf<T extends AmountColumns | number | null>(all: readonly T[], live: readonly T[]): T[] {
+  const key = (value: T) => JSON.stringify(value);
+  const first = new Map(live.map((value) => [key(value), value]));
+  return [...first.values(), ...all.filter((value) => !first.has(key(value)))];
+}
+
+export function searchTable(input: SearchInput): SearchResult {
+  const { table: found, answers } = input;
+  if (answers && answers.table !== found.firstRecord) throw new SearchError("ANSWERS_OF_ANOTHER_TABLE");
+  const table = readTable(input.cells, found, input.excel ?? new Set(), answers?.number);
+  const context = contextOf(input, table);
+  const { dates, main } = context;
+  // Also with a person's roles: the column rules name what the search has seen.
+  const seen = enumerate(table);
+  const chosen = choose(context, seen);
+  const { read, balance } = chosen;
+  const direction = directionOf(context, chosen);
+  const sides = sidesOf(read, direction);
+  const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
+
+  const open: OpenField[] = [];
+  const numbers = numberQuestion(new Map([...table.figures].map(([column, f]) => [column, f.number])));
+  if (numbers) open.push({ field: "number", variants: numbers.variants });
+  const order = dates && dateQuestion(dates);
+  if (order) open.push({ field: "date-order", variants: order.variants });
+  const year = dates && yearQuestion(dates);
+  if (year) open.push({ field: "year", columns: year.columns.map((i) => table.dates[i]!) });
+  if (dates?.primary?.basis === "open") {
+    const variants = dates.primary.alive.map((i) => table.dates[Number(i)]!);
+    open.push({ field: "primary-date", variants });
+  }
+  if (amount === null) {
+    const live = chosen.live.map((set) => set.amount);
+    open.push({ field: "amount", variants: variantsOf(seen.amounts, live) });
+  }
+  if (balance === undefined) {
+    const live = chosen.live.map((set) => set.balance);
+    open.push({ field: "balance", variants: variantsOf([...seen.balances, null], live) });
+  }
+  if (direction?.rows.some((row) => row.amount === null && row.magnitude)) {
+    const variants = direction.rule?.basis === "open" ? direction.rule.alive : null;
+    open.push({ field: "direction", variants });
+  }
+  // By the direction, not the reading: the rows are asked about also while no reading is shown.
+  const directionRecords = direction ? read!.operations.map((record) => record.index) : [];
+  const unstated = directionRecords.filter((_, i) => {
+    const row = direction!.rows[i]!;
+    return row.amount === null && !row.magnitude;
+  });
+  if (unstated.length > 0) open.push({ field: "row-amount", records: unstated });
+
+  const person = !!answers?.roles;
+  const primary = dates?.primary;
+  const date =
+    primary?.basis === "open"
+      ? null
+      : {
+          column: table.dates[Number(primary?.value ?? 0)] ?? -1,
+          basis: primary?.basis === "person" ? ("person" as const) : ("proof" as const),
+        };
+  const columns = columnRules(
+    table,
+    { amount: chosen.amount, balance, basis: person ? "person" : "proof", sides, date },
+    seen,
+    found.columns,
+  );
+  // A set that a person chose may not hold: its break is told too.
+  const broken =
+    person && read && read.set.balance !== null && read.chain.state === "broken"
+      ? breakOf(table, scaledColumns(table), [read.set])
+      : null;
+  const reading: SearchReading | null =
+    read && direction && main
+      ? {
+          ledger: read.ledger,
+          operations: read.operations.map((record, i) => ({
+            record: record.index,
+            date: record.date,
+            amount: direction.rows[i]!.amount,
+            balance: record.balance,
+          })),
+          chronological: chronologicalOf(read, direction),
+        }
+      : null;
+  return Object.freeze({
+    table: found.firstRecord,
+    columns,
+    open,
+    amount,
+    balance: balance ?? null,
+    direction,
+    directionRecords,
+    dates,
+    mainDates: main,
+    reading,
+    breaks: broken ?? (person ? null : seen.broken),
+    exhausted: seen.exhausted,
+    checkedSets: seen.checked,
+  });
+}

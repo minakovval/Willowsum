@@ -1,4 +1,21 @@
 // Synthetic statements for the tests of the search. No real bank and no real data.
+import { findTables } from "../table/find.ts";
+import { searchTable, type SearchInput, type SearchResult } from "./search.ts";
+
+export function input(cells: readonly (readonly string[])[], more: Partial<SearchInput> = {}): SearchInput {
+  return {
+    cells,
+    table: findTables(cells)[0]!,
+    uploadedOn: "2026-12-26",
+    balanceMeans: "money",
+    ...more,
+  };
+}
+
+export const search = (
+  cells: readonly (readonly string[])[],
+  more: Partial<SearchInput> = {},
+): SearchResult => searchTable(input(cells, more));
 
 /** Cells of lines «a; b; c». */
 export const lines = (...text: string[]): string[][] =>
@@ -28,3 +45,18 @@ export const AMOUNTS = [
   -1250, -300, 50000, -4210, -99, -15000, 2500, -760, -3300, -45, -18000, 7000, -520, -1999, -250, 1200,
   -6100, -80, -2900, -410,
 ];
+
+export const signed = (result: SearchResult): (string | null)[] =>
+  result.reading!.operations.map((operation) => operation.amount?.toFixed(2) ?? null);
+/** Operations without an amount that no open field covers: an open direction or «row-amount» must. */
+export function uncovered({ reading, direction, open }: SearchResult): number[] {
+  const asked = open.some((field) => field.field === "direction");
+  const listed = new Set(open.flatMap((field) => (field.field === "row-amount" ? field.records : [])));
+  return (reading?.operations ?? []).flatMap((operation, i) =>
+    operation.amount !== null || listed.has(operation.record) || (asked && direction!.rows[i]!.magnitude)
+      ? []
+      : [operation.record],
+  );
+}
+
+export const openFields = (result: SearchResult): string[] => result.open.map((field) => field.field);
