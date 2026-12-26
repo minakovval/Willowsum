@@ -55,14 +55,22 @@ describe("status of what the search shows", () => {
 
   it("ENG-07@engine, AC 9: a chain and the previous closing balance make the file verified", () => {
     const previous: PreviousStatement = {
-      account: null,
+      account: "main",
       currency: "EUR",
       closing: new Decimal("1000.00"),
       lastDate: "2026-01-01",
       rows: [],
     };
-    const result = search(statement(CENTS), { previous, chosenCurrency: "EUR", lines: ["EUR"] });
+    const result = search(statement(CENTS), {
+      account: "main",
+      previous,
+      chosenCurrency: "EUR",
+      lines: ["EUR"],
+    });
     expect(result.status!.status).toBe("verified");
+    // Two unknown accounts are not one account.
+    const unknown = { previous: { ...previous, account: null }, chosenCurrency: "EUR", lines: ["EUR"] };
+    expect(search(statement(CENTS), unknown).status!.status).toBe("unverified");
   });
 
   it("ENG-07@engine, FR 2: a chain with a printed opening balance above the table is verified", () => {
@@ -173,13 +181,13 @@ describe("status of what the search shows", () => {
 
   it("ENG-07@engine, edge case 7: an overlap without row balances leaves the previous balance unused", () => {
     const previous: PreviousStatement = {
-      account: null,
+      account: "main",
       currency: "EUR",
       closing: new Decimal("1000.00"),
       lastDate: "2026-01-16",
       rows: [],
     };
-    const result = search(statement(CENTS), { previous, lines: ["EUR"] });
+    const result = search(statement(CENTS), { account: "main", previous, lines: ["EUR"] });
     expect(only(result)).toMatchObject({ status: "unverified", reason: "periods-overlap" });
   });
 

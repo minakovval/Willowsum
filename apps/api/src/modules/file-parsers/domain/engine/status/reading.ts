@@ -5,10 +5,9 @@ import { Decimal } from "@willowsum/domain-kernel";
 
 import type { BalanceMeaning } from "../direction/decide.ts";
 import type { BalancePlace } from "../facts/checks.ts";
-import type { LedgerRecord } from "../ledger.ts";
+import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import type { Broken, RoleSet } from "../search/enumerate.ts";
-import type { SearchReading } from "../search/search.ts";
 import type { Table } from "../search/roles.ts";
 import { columnsOfAmount } from "../search/enumerate.ts";
 import { isNoValue } from "../table/values.ts";
@@ -22,6 +21,16 @@ import {
   type StatusOperation,
 } from "./decide.ts";
 import { figureValue, printedFigures, type FigureLine } from "./figures.ts";
+
+/** What the search shows, as far as the status reads it. */
+interface ShownReading {
+  readonly ledger: RecordLedger;
+  readonly operations: readonly (Omit<StatusOperation, "date"> & {
+    readonly date: string | null;
+    readonly currency: string | null;
+  })[];
+  readonly chronological: readonly number[] | null;
+}
 
 /** The decimal mark the chosen columns are written with; null where they do not show one. */
 export function markOf(table: Table, set: RoleSet): DecimalMark | null {
@@ -127,7 +136,7 @@ function unreadOf({ reading, lines, setAside }: ReadingStatusInput): number[] {
 
 export interface ReadingStatusInput {
   readonly cells: readonly (readonly string[])[];
-  readonly reading: SearchReading;
+  readonly reading: ShownReading;
   readonly lines: readonly FigureLine[];
   readonly amountColumns: readonly number[];
   /** A column of marks or types tells the direction of the amounts. */
@@ -213,7 +222,8 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
       balancePlace: placed ? placeOf(operations, balanceMeans) : null,
       balanceMeans,
       figures: printedFigures(lines, { mark, operations: operationRecords, currency, several }),
-      previous: input.previous,
+      // While the account is not known, no statement is the previous one of it.
+      previous: account === null ? null : input.previous,
       unmatched: several || unread.length > 0 ? [] : wrongTotals(input),
       orderUnknown: !placed,
     };
