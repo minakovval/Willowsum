@@ -12,6 +12,8 @@ export interface Settled {
   readonly basis: "proof" | "person";
   /** The sides of a pair; null while the direction does not tell them. */
   readonly sides: readonly ("debit" | "credit" | null)[];
+  /** What decided the sides, not the columns: a person's columns may have proven sides and the reverse. */
+  readonly sidesBy: "proof" | "person";
   /** The main date column; null while it is open. */
   readonly date: { readonly column: number; readonly basis: "proof" | "person" } | null;
 }
@@ -42,7 +44,8 @@ function figureRule(figure: Figure, settled: Settled, found: Enumeration): Rule<
     if (at >= 0) {
       if (typeof amount === "number") return fact(basis, "amount", because);
       const side = settled.sides[at];
-      return side ? fact(basis, side, because) : open(["debit", "credit"]);
+      if (!side) return open(["debit", "credit"]);
+      return fact(settled.sidesBy, side, settled.sidesBy === "person" ? "person-answer" : "balance-chain");
     }
   }
   if (balance === column) return fact(basis, "balance", because);

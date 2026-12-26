@@ -64,6 +64,19 @@ describe("the candidate sets", () => {
     expect(sets(rows)).toContainEqual({ amount: { out: 2, in: 3 }, balance: 4 });
   });
 
+  it("ENG-06@engine FR 3: a side of zeros only is still a side of a pair: its rows are operations", () => {
+    const rows = lines(
+      "Date; Text; Out; In",
+      "13.01.2026; A; ; 0,00",
+      "14.01.2026; B; 2,01; ",
+      "15.01.2026; C; 8,00; ",
+    );
+    expect(found(rows).amounts).toContainEqual({ out: 2, in: 3 });
+    // A column of zeros beside the amount in the same row is no side.
+    const fee = lines("Date; Text; Sum; Fee", "13.01.2026; A; 1,00; 0,00", "14.01.2026; B; 2,01; 0,00");
+    expect(found(fee).amounts).not.toContainEqual({ out: 2, in: 3 });
+  });
+
   it("ENG-06@engine FR 3: money beside the amount only in the oldest row makes the pair a rival", () => {
     const rows = statement(AMOUNTS).map(([date, text, amount, balance], i) => [
       date!,
