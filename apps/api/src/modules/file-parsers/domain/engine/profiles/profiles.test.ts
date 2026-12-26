@@ -129,15 +129,20 @@ describe("bank format descriptions", () => {
     expect(ENABLED_PROFILES.map((own) => own.id).sort()).toEqual([...ENABLED].sort());
   });
 
-  it("ENG-12@engine AC20: a description that is off leaves the card as without any, for each of the 254", () => {
-    expect(ENABLED).toEqual([]);
-    for (const own of PROFILES) {
+  it("ENG-12@engine AC20: each description that is off leaves the card as without it", () => {
+    const off = PROFILES.filter((own) => !ENABLED.includes(own.id));
+    expect(off.length).toBeGreaterThan(0);
+    for (const own of off) {
       const cells = [
         [...own.headers],
         own.headers.map((_, i) => (i === 0 ? "03.04.2026" : "12,40")),
         own.headers.map((_, i) => (i === 0 ? "05.06.2026" : "8,10")),
       ];
-      expect(readingsToShow(input(cells)), own.id).toEqual(readingsToShow(input(cells), []));
+      // An enabled description of the same header line still acts on such a file; without one, nothing does.
+      const namesake = claimsFor(own.headers, ENABLED_PROFILES) !== null;
+      expect(readingsToShow(input(cells)), own.id).toEqual(
+        readingsToShow(input(cells), namesake ? ENABLED_PROFILES.filter((other) => other.id !== own.id) : []),
+      );
     }
   }, 60_000);
 
@@ -225,6 +230,15 @@ describe("bank format descriptions", () => {
     const one = profile(HEADERS, { amount: 2, dateOrder: "dmy", number: "comma" });
     const two = profile(HEADERS, { amount: 2, dateOrder: "mdy" });
     expect(claimsFor(HEADERS, [one, two])).toEqual({ amount: 2 });
+  });
+
+  it("ENG-12@engine FR 8: descriptions that name a pair differently say neither the pair nor its direction", () => {
+    const headers = ["Date", "Debit", "Credit"];
+    const one = profile(headers, { primaryDate: 0, amount: { out: 1, in: 2 } });
+    const other = profile(headers, { primaryDate: 0, amount: { out: 2, in: 1 } });
+    expect(claimsFor(headers, [one, other])).toEqual({ primaryDate: 0 });
+    const single = profile(headers, { primaryDate: 0, amount: 1, direction: "as-marked" });
+    expect(claimsFor(headers, [one, single])).toEqual({ primaryDate: 0 });
   });
 
   it("ENG-12@engine FR 8: a table is looked up, and a header of 32000 characters is not even normalized", () => {

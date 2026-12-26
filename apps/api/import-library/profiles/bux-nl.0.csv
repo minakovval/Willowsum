@@ -1,0 +1,9 @@
+Transaction Time (CET),Transaction Category,Transaction Type,Transfer Type,Transaction Amount,Transaction Currency,Cash Balance Amount,Asset Id,Asset Name,Asset Quantity,Asset Price,Asset Currency,Currency Pair,Exchange Rate,Profit And Loss Amount,Profit And Loss Currency,Dividend Currency,Dividend Gross Amount,Dividend Net Amount,Dividend Tax Amount,Transaction Description
+2026-03-03 11:07:11.001000,fees,Subscription Fee,,-23.45,EUR,4976.55,,,,,,,,,,,,,,
+2026-03-05 12:07:12.002000,deposits,Sepa Deposit,,2350.75,EUR,7327.30,,,,,,,,,,,,,,
+2026-03-09 13:07:13.003000,fees,Subscription Fee,,-7.80,EUR,7319.50,,,,,,,,,,,,,,
+2026-03-14 14:07:14.004000,fees,Subscription Fee,,-1089.40,EUR,6230.10,,,,,,,,,,,,,,
+2026-03-18 15:07:15.005000,fees,Subscription Fee,,-56.10,EUR,6174.00,,,,,,,,,,,,,,
+2026-03-22 16:07:16.006000,deposits,Sepa Deposit,,125.35,EUR,6299.35,,,,,,,,,,,,,,
+2026-03-27 17:07:17.007000,fees,Subscription Fee,,-4.99,EUR,6294.36,,,,,,,,,,,,,,
+2026-04-02 18:07:18.008000,fees,Subscription Fee,,-310.25,EUR,5984.11,,,,,,,,,,,,,,

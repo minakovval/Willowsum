@@ -23,6 +23,7 @@ import {
 import {
   claimsFor,
   ENABLED,
+  ENABLED_PROFILES,
   PROFILES,
   type Claims,
   type Profile,
@@ -118,11 +119,11 @@ function otherwise(claims: Claims, columns: number): readonly (readonly [string,
   return out;
 }
 
-/** The card ordered by the description, answered with what stands first until nothing is left to pick. */
-function firstOfCard(input: SearchInput, profile: Profile, expected: Expected): string | null {
+/** The card ordered by the descriptions, answered with what stands first until nothing is left to pick. */
+function firstOfCard(input: SearchInput, profiles: readonly Profile[], expected: Expected): string | null {
   let asked = input;
   for (let step = 0; step < MAX_STEPS; step++) {
-    const shown = readingsToShow(asked, [profile]);
+    const shown = readingsToShow(asked, profiles);
     if (shown.kind === "refused") return "рушій відхилив";
     if (shown.kind === "settled") return difference(shown.result, expected);
     if (shown.kind === "rows") {
@@ -136,28 +137,59 @@ function firstOfCard(input: SearchInput, profile: Profile, expected: Expected): 
   return "рядки";
 }
 
-export function checkProfile(bytes: Uint8Array, expected: Expected, profile: Profile): Verdict {
+/** The table of a check file, with its header line; a text where there is none: why. */
+function tableOf(bytes: Uint8Array, uploadedOn: string) {
   const text = readText(bytes);
-  if (text.kind !== "text") return failed("файл не прочитано");
+  if (text.kind !== "text") return "файл не прочитано";
   const split = splitTable(text.text);
-  if (split.kind !== "split") return failed("файл не прочитано");
+  if (split.kind !== "split") return "файл не прочитано";
   const cells = split.candidates[0]!.records.map((record) => record.cells);
   const [table] = findTables(cells);
-  if (!table) return failed("у файлі немає таблиці");
+  if (!table) return "у файлі немає таблиці";
   const headers = Array.from({ length: table.columns }, (_, column) =>
     table.headerRecords
       .map((record) => cells[record]![column] ?? "")
       .join(" ")
       .trim(),
   );
+  const input: SearchInput = { cells, table, uploadedOn, balanceMeans: "money" };
+  return { headers, input };
+}
+
+/** What the card ordered by all these descriptions leads to, against the file; null: exactly what it holds. */
+export function cardDifference(
+  bytes: Uint8Array,
+  expected: Expected,
+  profiles: readonly Profile[] = ENABLED_PROFILES,
+): string | null {
+  const found = tableOf(bytes, expected.uploadedOn);
+  return typeof found === "string" ? found : firstOfCard(found.input, profiles, expected);
+}
+
+/** Roles the description names by a column; a repeated or empty name loses them once the columns have moved. */
+const ROLES = [
+  ["primaryDate", "дата"],
+  ["amount", "сума"],
+  ["balance", "залишок"],
+] as const;
+
+export function checkProfile(bytes: Uint8Array, expected: Expected, profile: Profile): Verdict {
+  const found = tableOf(bytes, expected.uploadedOn);
+  if (typeof found === "string") return failed(found);
+  const { headers, input } = found;
+  const { columns } = input.table;
   const claims = claimsFor(headers, [profile]);
   if (!claims) return failed("заголовки файлу не ті, що в описі");
-  const input: SearchInput = { cells, table, uploadedOn: expected.uploadedOn, balanceMeans: "money" };
+  const lost = ROLES.filter(([role]) => profile[role] !== null && claims[role] === undefined);
+  if (lost.length > 0) {
+    const names = lost.map(([, name]) => name).join(", ");
+    return failed(`колонку опису не визначено в такому порядку колонок: ${names}`);
+  }
   const own = judged(input, claims, expected);
   if (own) return failed(`твердження опису читають не те: ${own}`);
-  const card = firstOfCard(input, profile, expected);
+  const card = firstOfCard(input, [profile], expected);
   if (card) return failed(`перший варіант картки читає не те: ${card}`);
-  const blind = otherwise(claims, table.columns)
+  const blind = otherwise(claims, columns)
     .filter(([, other]) => judged(input, other, expected) === null)
     .map(([name]) => name);
   return blind.length === 0 ? { ok: true } : failed(`файл не перевіряє ${[...new Set(blind)].join(", ")}`);

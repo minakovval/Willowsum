@@ -1,11 +1,15 @@
 // The check of the bank format descriptions (ENG-12@engine AC4, AC20, AC21). Invented banks and files.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { PROFILES, type Profile } from "../../../src/modules/file-parsers/domain/engine/profiles/index.ts";
-import { checkProfiles, profileTable } from "./profiles.ts";
+import {
+  ENABLED,
+  PROFILES,
+  type Profile,
+} from "../../../src/modules/file-parsers/domain/engine/profiles/index.ts";
+import { cardDifference, checkProfiles, PROFILE_FILES, profileTable } from "./profiles.ts";
 
 const folders: string[] = [];
 afterAll(() => folders.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -120,6 +124,32 @@ describe("check of the bank format descriptions", () => {
     expect(profileTable(folder(), [profile()])).toEqual({ "invented-bank#0": { ok: true } });
     expect(checkProfiles().problems).toEqual([]);
     expect(PROFILES).toHaveLength(254);
+  });
+
+  it("ENG-12@engine AC4: a column lost because the columns moved under a repeated name is red", () => {
+    const own = profile({ headers: ["Date", "Description", "Amount", "Amount"] });
+    const moved = [
+      "Description;Date;Amount;Amount",
+      "a;13.01.2026;-12,40;x",
+      "b;14.01.2026;8,15;y",
+      "c;15.01.2026;-3,05;z",
+    ];
+    expect(problems(own, folder(moved))).toEqual([
+      "Опис invented-bank#0: не проходить: колонку опису не визначено в такому порядку колонок: сума",
+    ]);
+  });
+
+  it("ENG-12@engine AC4: the enabled descriptions are exactly those whose files are here and pass", () => {
+    const table = profileTable();
+    expect(Object.keys(table).sort()).toEqual([...ENABLED].sort());
+    expect(Object.values(table).filter((verdict) => !verdict.ok)).toEqual([]);
+  });
+
+  // At run time all enabled ones act together: of one header line only what they say alike.
+  it.each([...ENABLED])("ENG-12@engine FR 8: with all enabled descriptions %s reads right", (id) => {
+    const stem = join(PROFILE_FILES, id.replace("#", "."));
+    const expected = JSON.parse(readFileSync(`${stem}.expected.json`, "utf8"));
+    expect(cardDifference(readFileSync(`${stem}.csv`), expected)).toBeNull();
   });
 
   it("ENG-12@engine AC21: an enabled description without its check file is red and named", () => {
