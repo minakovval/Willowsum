@@ -19,7 +19,14 @@ import {
   type Contradiction,
   type CurrencyFileMark,
 } from "../currency/decide.ts";
-import { headerKind, mentionOf, minorDigits, type HeaderKind, type Mention } from "../currency/mention.ts";
+import {
+  headerKind,
+  isCurrencyText,
+  mentionOf,
+  minorDigits,
+  type HeaderKind,
+  type Mention,
+} from "../currency/mention.ts";
 import { COMMON_CODES, CURRENCY_WORDS } from "../currency/words.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
 import { readNumberCell } from "../numbers/column.ts";
@@ -248,6 +255,13 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
 
   // A column of three letters that are mostly no currency (kinds of operation) is not read as one. One named a currency
   // is, also where its cells are names, small letters or unknown: such a cell must never be silently the account's.
+  // The words for «currency» are a short list, so a column of whole currency names is one under any header.
+  const whole = new Map<string, boolean>();
+  const isWhole = (text: string): boolean => {
+    let found = whole.get(text);
+    if (found === undefined) whole.set(text, (found = text.trim().length <= 3 || isCurrencyText(text)));
+    return found;
+  };
   const textColumns = new Set(table.texts);
   const currencies = [...table.currencies, ...textColumns]
     .sort((a, b) => a - b)
@@ -260,7 +274,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
         filled++;
         const { codes, shared } = own.mention;
         const says = codes.length > 0 || shared.some((candidates) => candidates.length > 0);
-        if (says && (!textColumns.has(column) || own.text.trim().length <= 3)) money++;
+        if (says && (!textColumns.has(column) || isWhole(own.text))) money++;
       }
       return money * 2 > filled;
     })
