@@ -245,6 +245,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   };
 
 export interface ApplyPorts {
+  /** IMP-01@engine FR 3: the space's new engine — a «в обробці» row does not move the balance. Absent — off. */
+  readonly pendingOutsideBalance?: () => Promise<boolean>;
   /** This module's transaction bound to the caller's space. */
   readonly run: <T>(work: (tx: ApplyBatchesTx) => Promise<T>) => Promise<T>;
   /** Opens the parse's sealed rows (household `SpaceKeys.openBytes`). */
@@ -606,8 +608,9 @@ export function fileRows(
       description,
       counterparty,
       balance,
-      // IMP-01 FR 16 (owner, 2026-12-05): a row the bank marks «в обробці» changes the balance at once — posted — and
-      // keeps that origin, so the completed row of a later statement replaces it and a «Невдала» one reverses it.
+      // IMP-01 FR 16: a row the bank marks «в обробці» keeps that origin, so the completed row of a later statement
+      // replaces it and a «Невдала» one reverses it. The duplicate plan reads it as posted either way; whether it is
+      // written outside the balance (IMP-01@engine FR 3) is decided at the write (`importedRowInput`).
       status: "posted",
       ...(e.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
       // IMP-05@main-flows FR 12 (#2485): a typed amount or currency is the person's own, not the column's.
@@ -762,7 +765,13 @@ function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | n
 }
 
 /** A row as module transactions writes it, with no link to another transaction (the apply's, the restore's). */
-export function importedRowInput(fileId: string, accountId: string, r: ApplyRow): ImportedRowInput {
+export function importedRowInput(
+  fileId: string,
+  accountId: string,
+  r: ApplyRow,
+  /** IMP-01@engine FR 3: the new engine writes a «в обробці» row «Очікує», outside the account's balance. */
+  pendingOutsideBalance = false,
+): ImportedRowInput {
   return {
     fileId,
     row: r.row,
@@ -786,8 +795,9 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     ...(r.fromTable ? { fromTable: true } : {}),
     ...(r.tableTransfer ? { tableTransfer: true } : {}),
     ...(r.sheetFingerprint !== undefined ? { sheetFingerprint: r.sheetFingerprint } : {}),
-    // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
+    // IMP-01 FR 16: the origin «в обробці» kept on the transaction.
     ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
+    ...(r.bankStatus === "processing" && pendingOutsideBalance ? { status: "pending" as const } : {}),
   };
 }
 
@@ -1291,6 +1301,9 @@ export async function applyBatch(
       return id;
     }));
 
+  // IMP-01@engine FR 3: read once, so the whole batch is written under one answer.
+  const pendingOutsideBalance = (await ports.pendingOutsideBalance?.()) ?? false;
+
   // B: module transactions writes every file's rows, each file planned after the one before it is written.
   const accountIds = [...new Set(prepared.map((p) => p.file.review.accountId))];
   const progress = progressTracker({
@@ -1464,7 +1477,10 @@ export async function applyBatch(
                         ? { replaces: { transactionId: o.replaces, amount: pendingAmounts.get(o.replaces)! } }
                         : null;
               if (link === null) continue;
-              create.push({ ...importedRowInput(fileId, accountId, r), ...link });
+              create.push({
+                ...importedRowInput(fileId, accountId, r, pendingOutsideBalance && !("mergeInto" in link)),
+                ...link,
+              });
             }
             // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.

@@ -197,6 +197,11 @@ export interface ParseServices {
 export interface ApplyServices {
   readonly transactions: ImportedTransactions;
   /**
+   * IMP-01@engine FR 3: the space's new engine — a row «в обробці» is written outside the account's balance. Omitted —
+   * off (the engine's flag does not exist yet).
+   */
+  readonly pendingOutsideBalance?: (householdId: string) => Promise<boolean>;
+  /**
    * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation` — «Створити рахунок» makes the account when the
    * batch is applied. Omitted: a batch with such a decision answers 500 at the apply.
    */

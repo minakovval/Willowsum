@@ -57,6 +57,8 @@ export interface RestorePorts {
   readonly rolledBackAmong: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
   /** Module duplicate-matching's `planImport` for the job's space (the apply's plan, never a copy of it). */
   readonly plan: ApplyPorts["plan"];
+  /** The apply's: the space's new engine (IMP-01@engine FR 3). Absent — off. */
+  readonly pendingOutsideBalance?: ApplyPorts["pendingOutsideBalance"];
   /** Module accounts' `walletCurrencies` for the job's space: the currencies the account has now; null — not an account of the space. */
   readonly walletCurrencies?: (accountId: string) => Promise<readonly string[] | null>;
   /**
@@ -170,6 +172,7 @@ export async function restoreSkippedRows(
     const fileIds = reviews.map((r) => r.batchFileId);
     // The rows now a duplicate of an imported transaction of another batch: skipped again (below).
     const again: { fileId: string; row: number; ofTransactionId: string; ofBatchId: string }[] = [];
+    const pendingOutsideBalance = (await ports.pendingOutsideBalance?.()) ?? false;
     const out = await ports
       .restore(
         {
@@ -184,11 +187,15 @@ export async function restoreSkippedRows(
           // an earlier restore of this job, or an import since the rollback, brought in are duplicates again — never
           // written twice (#812 review 6105605038).
           const batchOf = new Map<string, string>();
+          // IMP-01@engine FR 3: the «Очікує» ones (outside the balance) a completed row may replace, with their amounts.
+          const outside = new Map<string, ImportedRowInput["amount"]>();
           const candidates: Parameters<ApplyPorts["plan"]>[0]["candidates"] = {
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
-              for (const t of page)
+              for (const t of page) {
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
+                if (t.status === "pending") outside.set(t.transactionId.toLowerCase(), t.amount);
+              }
               return page;
             },
           };
@@ -215,8 +222,19 @@ export async function restoreSkippedRows(
               // A new row, a repeat in the file or a «Можливий дубль» is written; any other outcome (a duplicate, a
               // manual or pending transaction that is the same operation) is not — one operation, once.
               if (o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate")
-                create.push(importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!));
-              else if (o.kind === "duplicate") {
+                create.push(
+                  importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!, pendingOutsideBalance),
+                );
+              else if (o.kind === "replace") {
+                // IMP-01@engine FR 3, AC 4: the rollback gave the «в обробці» one back outside the balance; the completed
+                // row replaces it again, or the operation would never move the balance. A posted one stays the operation.
+                const amount = outside.get(o.replaces.toLowerCase());
+                if (amount !== undefined)
+                  create.push({
+                    ...importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!, pendingOutsideBalance),
+                    replaces: { transactionId: o.replaces, amount },
+                  });
+              } else if (o.kind === "duplicate") {
                 const ofBatchId = batchOf.get(o.of.toLowerCase());
                 // The original kept by the rollback (changed by hand) is a duplicate in the batch just rolled back: the
                 // operation exists, the row is settled — not skipped again against a batch that cannot take it.

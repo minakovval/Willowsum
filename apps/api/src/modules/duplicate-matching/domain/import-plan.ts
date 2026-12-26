@@ -376,13 +376,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   if (input.failed && input.failed.length > 0) {
     const processing = new Map<string, KnownTransaction[]>();
     for (const t of existing)
-      if (
-        t.bankStatus === "processing" &&
-        t.status === "posted" &&
-        t.source === "imported" &&
-        !t.merged &&
-        !t.transfer
-      )
+      if (t.bankStatus === "processing" && t.source === "imported" && !t.merged && !t.transfer)
         push(processing, duplicateKey(input.accountId, { ...t, amount: bankAmount(t) }), t);
     for (const r of [...input.failed].sort((a, b) => a.row - b.row)) {
       const match = (processing.get(keyOf(r)) ?? []).find(

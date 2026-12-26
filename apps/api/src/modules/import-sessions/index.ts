@@ -226,6 +226,8 @@ export function createImportSessionsWorkerQueue(
   restore?: {
     readonly keys: Pick<SpaceKeys, "openBytes">;
     readonly transactions: Pick<ImportedTransactions, "restore" | "rolledBackAmong">;
+    /** IMP-01@engine FR 3: as the apply's (`ApplyServices.pendingOutsideBalance`); omitted — off. */
+    readonly pendingOutsideBalance?: (householdId: string) => Promise<boolean>;
     /** #1802: module accounts' wallets of an account, to make again a wallet the cancelled batch added. */
     readonly accounts?: {
       walletCurrencies(householdId: string, accountId: string): Promise<readonly string[] | null>;
@@ -265,6 +267,9 @@ export function createImportSessionsWorkerQueue(
             rolledBackAmong: (ids: readonly string[]) =>
               restore.transactions.rolledBackAmong(householdId, ids),
             plan: (deps, request) => planImport(deps, householdId, request),
+            ...(restore.pendingOutsideBalance
+              ? { pendingOutsideBalance: () => restore.pendingOutsideBalance!(householdId) }
+              : {}),
             ...(restore.accounts
               ? {
                   walletCurrencies: (accountId: string) =>
