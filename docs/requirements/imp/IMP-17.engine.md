@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-24
 - Сценарії: UC-IMP-15, UC-IMP-16
 - Модуль: import-sessions, ledger, accounts
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/status/decide.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/status/search.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/status/decide.test.ts`
 
 **Мета.** Як користувач, я хочу свідомо застосувати виписку, залишок якої не сходиться, і знати, що сталося з залишком рахунку, щоб цифри в продукті не розходилися з банком непомітно.
 
