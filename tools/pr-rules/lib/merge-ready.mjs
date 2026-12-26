@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-25
+// Створено: 2026-11-27 · Оновлено: 2026-12-26
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -26,8 +26,11 @@ export const GATE_EXCEPTION_LABEL = 'gate-exception';
 export const GATE_EXCEPTION_PRS = Object.freeze([1857]);
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
-/** Weekly review 57, proposal 6 (owner Q1 «б»): these categories need an Opus security review; `pipeline` and the rest do not. */
-export const MODEL_CHECKED_CATEGORIES = ['money', 'import', 'permissions', 'encryption', 'schema', 'unlisted'];
+/**
+ * Weekly review 57, proposal 6 (owner Q1 «б»), and the owner's decision of 2026-12-26 (ordinary reviews Sonnet, security
+ * reviews Opus): these categories need an Opus security review; only `pipeline` does not.
+ */
+export const MODEL_CHECKED_CATEGORIES = ['auth', 'permissions', 'encryption', 'money', 'import', 'schema', 'infrastructure', 'unlisted'];
 /** Only PRs created at or after this moment are checked (the merge day of this change); older ones are exempt. */
 export const MODEL_CHECK_CUTOFF = '2026-12-10T00:00:00Z';
 

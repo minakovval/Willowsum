@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { PATHS_MODULE } from './fetch.mjs';
 import { classifyFiles, isFingerprintFile, ownerApprovalNeeded, ownerDecisionFiles, unionClassification } from './paths.mjs';
+import { firstNonMerge } from './sp-first.mjs';
 
 /**
  * Parse `git diff --name-status -z -M` output into the API's shape: `{ filename, previous_filename?, status }`.
@@ -39,6 +40,24 @@ export function parseNumstat(text) {
 }
 
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+
+/**
+ * The branch's own commits (`base..HEAD`), oldest first, in the shape spFirstProblems reads: `empty` is filled for the
+ * first non-merge one only (its tree equals its parent's).
+ */
+export function branchCommitsLocal(root, base) {
+  const fields = git(root, ['log', '--reverse', '--topo-order', '-z', '--format=%H%n%P%n%B', `${base}..HEAD`]).split('\0').filter(Boolean);
+  const commits = fields.map((text) => {
+    const [sha, parents, ...message] = text.split('\n');
+    return { sha, parents: parents.split(' ').filter(Boolean), message: message.join('\n') };
+  });
+  const first = firstNonMerge(commits);
+  if (first) {
+    const tree = (rev) => git(root, ['rev-parse', `${rev}^{tree}`]).trim();
+    first.empty = first.parents.length === 1 && tree(first.sha) === tree(first.parents[0]);
+  }
+  return commits;
+}
 
 /**
  * The branch's changed files against `base` (the merge base, as GitHub's PR file list), with the patch of
