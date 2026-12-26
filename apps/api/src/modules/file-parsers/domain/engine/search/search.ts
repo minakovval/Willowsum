@@ -628,6 +628,17 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     person && read && read.set.balance !== null && read.chain.state === "broken"
       ? breakOfRead(context, read)
       : null;
+  // Roles without a balance, picked while no chain held, do not make the file add up: the break stays told (FR 3).
+  const unheld =
+    answers?.roles?.balance === null && seen.broken
+      ? breakOf(
+          table,
+          scaledColumns(table),
+          seen.balances
+            .filter((column) => !columnsOfAmount(answers.roles!.amount).includes(column))
+            .map((column) => ({ amount: answers.roles!.amount, balance: column })),
+        )
+      : null;
   const reading: SearchReading | null =
     read && direction && main
       ? {
@@ -652,7 +663,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     dates,
     mainDates: main,
     reading,
-    breaks: broken ?? (person ? null : seen.broken),
+    breaks: broken ?? (person ? unheld : seen.broken),
     live: chosen.live,
     chain: read?.chain.state ?? null,
     report: reportOf({

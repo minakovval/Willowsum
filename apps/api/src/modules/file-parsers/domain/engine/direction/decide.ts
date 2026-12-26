@@ -683,6 +683,8 @@ const finish = (direction: Omit<Direction, "review">): Direction =>
     unlinked: Object.freeze([...direction.unlinked]),
     review:
       direction.marks.length > 0 ||
+      // One answer signs every row, also after some of them were turned on their own (FR 5).
+      (direction.oneSign && direction.rule?.basis === "person") ||
       direction.rows.some((row) => row.marks.some((mark) => mark !== "direction-open")),
   });
 
@@ -888,6 +890,8 @@ function answered(
  */
 function turned(kind: DirectionKind, row: RowDirection, value: Side, at: number): Rule<DirectionChoice> {
   const { rule, amount } = row;
+  // An unknown value would be read as «reversed»: the amount would turn silently.
+  if (value !== "in" && value !== "out") throw new DirectionError("DIRECTION_NO_FIELD", at);
   if (rule.basis === "proof" && amount && !amount.isZero() && amount.isNegative() !== (value === "out"))
     throw new DirectionError("DIRECTION_PROVEN", at);
   if (rule.basis !== "person" || kind === "columns") throw new DirectionError("DIRECTION_NO_FIELD", at);

@@ -1,6 +1,7 @@
 // A statement that holds no money is refused with its reason (ENG-06 FR 10, edge case 5). A refusal is final, so it
 // needs strong signs: in doubt there is none and the amount stays open.
 import { dateReadings, decideDates } from "../dates/column.ts";
+import { rowShape } from "../table/values.ts";
 import { currencyMarked, HEADER_WORDS, named, type Table } from "./roles.ts";
 import type { SearchInput } from "./search.ts";
 
@@ -35,9 +36,17 @@ function isInvestment({ cells }: SearchInput, table: Table): boolean {
     const { holding, price, counter } = HEADER_WORDS;
     return f.excluded === "row-number" || named(own, [...holding, ...price, ...counter]);
   });
+  // A price in a row that counts no papers, or a figure among the texts, may be money that moved.
+  const by = (list: readonly string[]) => figures.filter((f) => named(header(f.column), list));
+  const [prices, holdings] = [by(HEADER_WORDS.price), by(HEADER_WORDS.holding)];
+  const filled = (list: typeof figures, row: number) => list.some((f) => f.values[row] || f.unread[row]);
+  const loose =
+    table.data.some((_, row) => filled(prices, row) && !filled(holdings, row)) ||
+    table.texts.some((at) => column(at).some((cell) => rowShape(cell) === "figure"));
   return (
     securities &&
     noMoney &&
+    !loose &&
     table.headers.every(
       (own, at) => named(own, HEADER_WORDS.price) || !column(at).some((cell) => currencyMarked(cell)),
     )
@@ -59,17 +68,22 @@ function isLoanSchedule(input: SearchInput, table: Table): boolean {
     uploadedOn,
     ...(period ? { period } : {}),
   });
-  return decided.columns.some((column) => {
+  // By filled cell: whether it is to come in every order of its date.
+  const coming = decided.columns.flatMap((column) => {
     const orders = dateReadings(column);
-    return table.data.some(
-      (_, row) =>
-        orders.length > 0 &&
-        orders.every((dates) => {
-          const date = dates[row];
-          return !!date && date > uploadedOn;
-        }),
-    );
+    return table.data.flatMap((_, row) => {
+      const dates = orders.flatMap((order) => order[row] ?? []);
+      return dates.length > 0 ? [dates.length === orders.length && dates.every((d) => d > uploadedOn)] : [];
+    });
   });
+  if (!coming.includes(true)) return false;
+  // With a past date it may be a statement of payments made that also names the next one: a text, a second date or a
+  // minus says so. A schedule under way has none of them.
+  const plain =
+    table.texts.length === 0 &&
+    table.dates.length === 1 &&
+    ![...table.figures.values()].some((f) => f.values.some((value) => value?.isNegative()));
+  return plain || !coming.includes(false);
 }
 
 export function refusalOf(input: SearchInput, table: Table): RefusalReason | null {

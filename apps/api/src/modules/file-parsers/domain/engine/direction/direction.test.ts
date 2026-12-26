@@ -883,6 +883,13 @@ describe("a person's answer about one row (ENG-03)", () => {
     expect(back.marks).toEqual(["one-direction"]);
   });
 
+  it("ENG-03@engine FR 5: the review stays required after one row of the answered table is turned", () => {
+    const all = answerDirection(unsigned(), table("reversed"));
+    expect(all.review).toBe(true);
+    const value = all.rows[0]!.amount!.isNegative() ? "in" : "out";
+    expect(answerDirection(all, at(0, value)).review).toBe(true);
+  });
+
   it("ENG-03@engine FR 5: a later answer about the table leaves the row answered on its own", () => {
     for (const [first, then] of [
       ["as-marked", "reversed"],

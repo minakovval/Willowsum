@@ -246,7 +246,63 @@ describe("refusal", () => {
   });
 });
 
+describe("refusal of a statement that holds operations", () => {
+  it("ENG-06@engine FR 10: a loan statement with payments made is not refused for one date to come", () => {
+    const due = lines(
+      "Date; Next due; Description; Amount; Principal; Interest",
+      "13.11.2026; 13.12.2026; Payment; -112,00; 101,00; 11,00",
+      "13.12.2026; 13.01.2027; Payment; -112,00; 102,00; 10,00",
+    );
+    expect(show(due).kind).not.toBe("refused");
+    const upcoming = lines(
+      "Date; Description; Amount; Principal; Interest",
+      "13.11.2026; Payment; -112,00; 101,00; 11,00",
+      "13.12.2026; Payment; -112,00; 102,00; 10,00",
+      "13.01.2027; Upcoming; -112,00; 103,00; 9,00",
+    );
+    expect(show(upcoming).kind).not.toBe("refused");
+    const underWay = lines(
+      "Date; Principal; Interest; Payment",
+      "13.12.2026; 101,00; 11,00; 112,00",
+      "13.01.2027; 102,00; 10,00; 112,00",
+    );
+    expect(show(underWay)).toEqual({ kind: "refused", reason: "loan-schedule" });
+  });
+
+  it("ENG-06@engine FR 10: money of a broker statement under a price or among the texts is not refused", () => {
+    const price = lines(
+      "Date; Description; Shares; Price; Currency",
+      "13.01.2026; Dividend; ; 12,40; EUR",
+      "14.01.2026; Buy Acme; 2; 10,00; EUR",
+      "15.01.2026; Buy Acme; 3; 10,00; EUR",
+    );
+    expect(show(price).kind).not.toBe("refused");
+    const text = lines(
+      "Date; Description; Shares; Price; Details",
+      "13.01.2026; Dividend; ; ; 12,40",
+      "14.01.2026; Buy; 3; 10,00; Acme",
+      "15.01.2026; Buy; 2; 10,00; Acme",
+    );
+    expect(show(text).kind).not.toBe("refused");
+  });
+});
+
 describe("answers of a person", () => {
+  it("ENG-06@engine edge case 10: a variant picked while no chain holds still tells where the file breaks", () => {
+    const rows20 = statement(AMOUNTS);
+    rows20.splice(9, 1);
+    const cells = [["Date", "Description", "Amount", "Balance"], ...rows20];
+    const shown = rows(show(cells));
+    expect(shown.result.breaks).toEqual({ from: 9, to: 10 });
+    const own = shown.variants.filter((variant) => variant.answers.roles!.amount === 2);
+    expect(own).toHaveLength(2);
+    for (const variant of own) {
+      expect(variant.doubts).toContain("balance");
+      const result = searchTable({ ...input(cells), answers: variant.answers });
+      expect(result.breaks).toEqual({ from: 9, to: 10 });
+    }
+  });
+
   it("ENG-06@engine FR 11: sides the proven direction reverses are proven, not said by the person", () => {
     // Column X is money coming and Y money going: the person names them the other way round.
     const cells = [

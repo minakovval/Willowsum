@@ -273,8 +273,8 @@ function variantOf(
         ...open(leaf).filter((field) => !still.includes(field)),
       ]),
   );
-  // A balance alone is no question.
-  if (still.includes("balance")) doubts.add("balance");
+  // A balance alone is no question, but one that does not add up is told.
+  if (still.includes("balance") || first.result.breaks) doubts.add("balance");
   return {
     answers: first.answers,
     settles: [...new Set([...first.answered, ...asked.filter((field) => !still.includes(field))])],
