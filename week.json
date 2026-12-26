@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-26T01:38:15.104Z",
+  "builtAt": "2026-12-26T01:44:33.153Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -919,7 +919,7 @@
       "value": 0.1,
       "unit": "тижнів до готовності",
       "parts": [
-        "SP залишилось: 70",
+        "SP залишилось: 62",
         "прогноз: 2026-12-31",
         "стан: active"
       ],
@@ -1078,7 +1078,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 50.1,
+      "value": 50.2,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-28",
@@ -1125,16 +1125,16 @@
         "vault: 0 дн.",
         "billing-2: 0 дн.",
         "mobile-apps: -7 дн.",
-        "vault-2: 0 дн.",
-        "ai: 0 дн.",
-        "web-2: 0 дн.",
-        "capital-6: 0 дн.",
-        "reports-2: 0 дн.",
-        "advisors: 0 дн.",
-        "planning: 0 дн.",
-        "doc-ai: 0 дн.",
-        "open-api: 0 дн.",
-        "languages: 0 дн."
+        "vault-2: -7 дн.",
+        "ai: -7 дн.",
+        "web-2: -7 дн.",
+        "capital-6: -7 дн.",
+        "reports-2: -7 дн.",
+        "advisors: -7 дн.",
+        "planning: -7 дн.",
+        "doc-ai: -7 дн.",
+        "open-api: -7 дн.",
+        "languages: -7 дн."
       ],
       "threshold": 7,
       "over": false,
@@ -1172,7 +1172,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 5136,
+      "value": 5143,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
