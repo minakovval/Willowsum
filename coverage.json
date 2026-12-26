@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-26T11:19:27.642Z",
-  "sha": "4d65011d78197d531f3cedb6cc1b6bcf7705b067",
+  "generatedAt": "2026-12-26T11:49:29.779Z",
+  "sha": "a032f15ff171a0524e29b40220e4de6eb94528ac",
   "releases": [
     {
       "release": "PoC",
@@ -93,7 +93,7 @@
       },
       "AC": {
         "covered": 77,
-        "total": 174
+        "total": 176
       },
       "EC": {
         "covered": 0,
@@ -101,7 +101,7 @@
       },
       "items": {
         "covered": 167,
-        "total": 331
+        "total": 333
       }
     },
     {
