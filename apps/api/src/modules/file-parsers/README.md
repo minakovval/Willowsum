@@ -374,7 +374,7 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 однозначна сусідня колонка чи надрукований підсумок, числові клітинки Excel. Ланцюжок залишків не передається й нічого
 не доводить. `numberQuestion` / `answerNumberQuestion` — одне запитання на файл; `numberReader` — читач
 `TableLayout.readFigure`; `compareWithRounding` — «рівно», «у межах округлення» (ніколи не підстава) чи «різні».
-Комісія — наступна частина.
+Комісію бере пошук прочитань (`search/fee.ts`, ENG-03 FR 8).
 
 Напрям операції нового рушія (ENG-03 FR 3, FR 5, FR 6; `domain/engine/direction/`): `decideDirection(input)` дає одне
 правило таблиці (поле `direction`; види: знак, дві колонки, позначка, тип операції, рух залишку), поля типів, для

@@ -52,6 +52,7 @@ import {
   type Enumeration,
   type RoleSet,
 } from "./enumerate.ts";
+import { feeCell, isNet, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
 import {
   moneyOf,
   type CurrencyChoice,
@@ -105,6 +106,8 @@ export interface TableAnswers {
   readonly recordClasses?: readonly RecordClassAnswer[];
   /** «Ці гроші пройшли рахунком?» by state value (ENG-07 FR 10). */
   readonly states?: readonly { readonly value: string; readonly meaning: StateMeaning }[];
+  /** «Комісія вже в сумі?» (ENG-03 FR 8). */
+  readonly feeIncluded?: boolean;
 }
 
 export interface SearchInput {
@@ -160,6 +163,15 @@ export type OpenField =
       readonly variants: readonly StateMeaning[];
       readonly chosen: null;
     }
+  /** Whether the amounts hold the fee already (ENG-03 FR 8): `record` is an example. */
+  | {
+      readonly field: "fee";
+      readonly record: number;
+      readonly amount: Decimal;
+      readonly fee: Decimal;
+      readonly variants: readonly ("included" | "separate")[];
+      readonly chosen: null;
+    }
   /** One per record that may be a balance or a total printed where operations are (ENG-08 FR 8). */
   | {
       readonly field: "record-class";
@@ -170,14 +182,20 @@ export type OpenField =
 export interface SearchOperation {
   readonly record: number;
   readonly date: string | null;
-  /** Signed; null while its direction is open, or while `row-amount` lists its record. */
+  /**
+   * What the account moves by, a fee beside the printed amount taken off; signed. Null while its direction is open, the
+   * `fee` field is open for its row, or while `row-amount` lists its record.
+   */
   readonly amount: Decimal | null;
+  /** Without a sign; counted in `amount`, never beside it. */
+  readonly fee: Decimal | null;
   readonly balance: Decimal | null;
   /** Of `amount`; null while open. */
   readonly currency: string | null;
   /** The purchase, beside the amount of the account and never in its place. */
   readonly original: RowMoney["original"];
-  readonly marks: RowMoney["marks"];
+  /** `fee-unchecked`: «комісію не звірено», the row must be looked at. */
+  readonly marks: readonly (RowMoney["marks"][number] | "fee-unchecked")[];
   readonly rateDate?: string;
   /** «В обробці»: outside the balance, the sums and the counts of the status; `date` may be null. */
   readonly pending?: true;
@@ -221,6 +239,8 @@ export interface SearchResult {
   readonly chain: ChainState["state"] | null;
   /** Null while the amount is open. */
   readonly money: MoneyResult | null;
+  /** Proven or answered; null while open and where there is no fee to take. */
+  readonly feeIncluded: boolean | null;
   /** Every record of the table that is no operation of `reading`, with its reason: nothing vanishes. */
   readonly report: readonly ReportRow[];
   /** The bound of checked sets was spent: what is open stays open. */
@@ -310,9 +330,14 @@ interface Read {
   readonly chain: ChainState;
   /** No record of the table is left unread or undecided. */
   readonly clean: boolean;
+  /** The fee is taken off beside the amount. */
+  readonly separate: boolean;
+  /** Nothing tells whether the amounts hold the fee; `twin` is the other reading where it may be the true one. */
+  readonly feeOpen?: boolean;
+  readonly twin?: Read | undefined;
 }
 
-function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>): Read | null {
+function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separate: boolean): Read | null {
   const { input, table } = context;
   const { cells, table: found } = input;
   const amounts = columnsOfAmount(set.amount);
@@ -374,6 +399,7 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>): Read
       ),
       type: table.marks === null ? null : (cells[record.index]![table.marks] ?? ""),
       balance: record.balance,
+      fee: separate ? (feeCell(table, rowOf.get(record.index) ?? -1)?.fee ?? null) : null,
     })),
     headers: amounts.map((column) => table.headers[column]!),
     headerSides: amounts.map((column) => context.sides[column]!),
@@ -393,11 +419,13 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>): Read
   const unread =
     own.some((record) => record.class === "unrecognised" && !printing.has(record.index)) ||
     // The columns were searched without such a line, so nothing is proven for it.
-    operations.some((record) => headers.has(record.index));
+    operations.some((record) => headers.has(record.index)) ||
+    // A fee that is not read and not in the amounts leaves their sum unknown.
+    (separate && operations.some((record) => feeCell(table, rowOf.get(record.index) ?? -1)?.unread));
   // Beside rows set outside, one balance among those that moved links nothing: there is nothing to hold or to break.
   const none = out.size > 0 && operations.filter((record) => record.balance !== null).length < 2;
   const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
-  return { set, ledger, operations, aside, direction, chain, clean: !unread };
+  return { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
 }
 
 const holds = ({ clean, chain }: Read) => clean && chain.state === "holds" && chain.evidential;
@@ -408,7 +436,7 @@ const fails = ({ clean, chain }: Read) => clean && chain.state === "broken";
  * account and outside it. A value is proven where every way that does not break has it on one side. The ways double with
  * each value, not with the rows: past MAX_PROVEN_STATES only «all inside» and «all outside» are read.
  */
-function judge(context: Context, set: RoleSet): Read | null {
+function judge(context: Context, set: RoleSet, separate: boolean): Read | null {
   const { data, states, unsettled } = context.table;
   const out = new Set<number>();
   const open = new Map<string, number[]>();
@@ -422,7 +450,7 @@ function judge(context: Context, set: RoleSet): Read | null {
       else open.set(value, [data[row]!]);
     }
   });
-  const inside = readSet(context, set, out);
+  const inside = readSet(context, set, out, separate);
   if (!inside || open.size === 0 || set.balance === null) return inside;
   const values = [...open];
   const complete = values.length <= MAX_PROVEN_STATES;
@@ -431,7 +459,7 @@ function judge(context: Context, set: RoleSet): Read | null {
   const ways: { readonly way: number; readonly read: Read }[] = [{ way: 0, read: inside }];
   for (let way = 1; way <= all; way++) {
     const aside = values.flatMap(([, records], i) => (!complete || way & (1 << i) ? records : []));
-    const read = readSet(context, set, new Set([...out, ...aside]));
+    const read = readSet(context, set, new Set([...out, ...aside]), separate);
     if (read) ways.push({ way, read });
   }
   const left = ways.filter(({ read }) => !fails(read));
@@ -453,11 +481,60 @@ function judge(context: Context, set: RoleSet): Read | null {
   return { ...base, proven };
 }
 
-const operationsKey = ({ operations, aside, proven }: Read): string =>
+/** Whether these amounts have a fee beside them that may or may not be in them. */
+function hasFee(table: Table, amount: AmountColumns): boolean {
+  const [column] = table.fees;
+  return (
+    column !== undefined &&
+    !table.feeDoubt &&
+    !columnsOfAmount(amount).includes(column) &&
+    table.data.some((_, row) => feeCell(table, row)!.fee)
+  );
+}
+
+/**
+ * The set read with the fee in the amounts or beside them (ENG-03 FR 8). Only a chain that holds in one reading and
+ * breaks in the other proves it, which takes a checked row with a fee. A third column that is this one before the fee
+ * proves nothing: which of the two moved the account hangs on the direction.
+ */
+function judgeFee(context: Context, set: RoleSet): Read | null {
+  const { table, input } = context;
+  if (!hasFee(table, set.amount)) return judge(context, set, false);
+  const answer = input.answers?.feeIncluded;
+  if (answer !== undefined) return judge(context, set, !answer);
+  const included = judge(context, set, false);
+  const separate = included && judge(context, set, true);
+  if (!separate) return included;
+  if (holds(included!) && fails(separate)) return included;
+  if (holds(separate) && fails(included!)) return separate;
+  // Without a balance both readings count as broken: nothing is told, so the question stays.
+  const [first, second] =
+    fails(included!) && !fails(separate) ? [separate, included!] : [included!, separate];
+  return { ...first, feeOpen: true, twin: fails(second) ? undefined : second };
+}
+
+/** A gross column whose fee gives a live net column in every row reads the same operations as it: the net one stands. */
+function withoutGross(table: Table, reads: readonly Read[]): readonly Read[] {
+  return reads.filter(
+    (gross) =>
+      !gross.separate ||
+      gross.feeOpen ||
+      !reads.some(
+        ({ set, separate }) =>
+          !separate &&
+          set.balance === gross.set.balance &&
+          typeof set.amount === "number" &&
+          typeof gross.set.amount === "number" &&
+          isNet(table, set.amount, set.balance, gross.set.amount),
+      ),
+  );
+}
+
+const operationsKey = ({ operations, aside, proven, separate, feeOpen }: Read): string =>
   [...operations, ...aside]
     .sort((a, b) => a.index - b.index)
     .map((record) => `${record.index}:${record.amount?.abs().toString()}`)
-    .join(";") + JSON.stringify([...(proven ?? [])]);
+    .join(";") + JSON.stringify([...(proven ?? []), separate && !feeOpen]);
 
 interface Chosen {
   /** The set whose ledger is shown; null while the amount is open. */
@@ -531,7 +608,7 @@ function answeredRoles(table: Table, roles: RoleSet): RoleSet {
 function choose(context: Context, found: Enumeration): Chosen {
   const roles = context.input.answers?.roles;
   if (roles) {
-    const read = judge(context, answeredRoles(context.table, roles));
+    const read = judgeFee(context, answeredRoles(context.table, roles));
     if (read && read.operations.length > 0) {
       const asked = askedByAny([read]);
       return { read, amount: roles.amount, balance: roles.balance, rivals: [read], live: [], asked };
@@ -550,12 +627,13 @@ function choose(context: Context, found: Enumeration): Chosen {
   };
   // A spent bound leaves sets unseen, so nothing is proven and no ledger is worth building.
   if (found.exhausted) return { ...nothing, live: found.survivors };
-  const reads = found.survivors.flatMap((set) => judge(context, set) ?? []);
+  const reads = found.survivors.flatMap((set) => judgeFee(context, set) ?? []);
   // A set with no record read at all was not ruled out either: it may be the true one.
   if (reads.length < found.survivors.length) return { ...nothing, live: found.survivors };
   // A record left unread may be what breaks the chain of a true set: such a set is not ruled out.
-  const live = reads.filter(
-    (read) => read.chain.state !== "broken" || !read.clean || read.stuck === "untried",
+  const live = withoutGross(
+    context.table,
+    reads.filter((read) => read.chain.state !== "broken" || !read.clean || read.stuck === "untried"),
   );
   const evidential = live.filter((read) => read.chain.evidential && read.clean);
   const [best] = evidential;
@@ -579,11 +657,12 @@ const signsOf = (direction: Direction): string =>
 
 /** The sum opening to closing moves by, when it is neither that of the amounts nor its opposite. */
 function wrongSum(
-  { opening, closing }: DirectionInput,
+  { opening, closing, rows }: DirectionInput,
   amounts: readonly (Decimal | null)[],
 ): Decimal | null {
   if (!opening || !closing || amounts.some((amount) => amount === null)) return null;
-  const sum = amounts.reduce<Decimal>((all, amount) => all.plus(amount!), closing.minus(closing));
+  const fees = rows.reduce((all, row) => all.plus(row.fee ?? closing.minus(closing)), closing.minus(closing));
+  const sum = amounts.reduce<Decimal>((all, amount) => all.plus(amount!), fees.negated());
   const change = closing.minus(opening);
   return change.equals(sum) || change.equals(sum.negated()) ? null : change;
 }
@@ -603,7 +682,7 @@ function decideAny(input: DirectionInput): Direction {
 /** With signs still open: the difference of the closing balance when the printed signs and their opposite fail. */
 function endsOff({ direction: input }: Read, direction: Direction): string | null {
   const open = direction.rule?.basis === "open" && direction.rows.every((row) => row.amount === null);
-  if (!open || input.rows.some((row) => row.type !== null)) return null;
+  if (!open || input.rows.some((row) => row.type !== null || row.fee)) return null;
   const printed = input.rows.map((row) => {
     const [cell, ...more] = row.cells.filter((c) => c && !c.value.isZero());
     return cell && more.length === 0 ? cell.value : null;
@@ -619,7 +698,8 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   if (!chosen.read) return null;
   const strip = (one: Read): Read =>
     withEnds ? one : { ...one, direction: { ...one.direction, opening: null, closing: null } };
-  const [read, rivals] = [strip(chosen.read), chosen.rivals.map(strip)];
+  const twins = chosen.rivals.flatMap((one) => (one.twin ? [one, one.twin] : [one]));
+  const [read, rivals] = [strip(chosen.read), twins.map(strip)];
   const decided = rivals.map((rival) => signsOf(decideAny(rival.direction)));
   const safe = read.clean && new Set(decided).size === 1;
   let direction = decideAny(safe ? read.direction : { ...read.direction, balanceMeans: null });
@@ -676,7 +756,9 @@ function addsUp({ direction: input }: Read, direction: Direction, order: readonl
       const [before, balance] = [input.rows[order[i]!]!.balance, input.rows[row]!.balance];
       const amount = direction.rows[order[i + 1 - after]!]!.amount;
       if (!before || !balance || !amount) return false;
-      return (balanceMeans === "money" ? before.plus(amount) : before.minus(amount)).equals(balance);
+      const fee = input.rows[order[i + 1 - after]!]!.fee;
+      const moved = fee ? amount.minus(fee) : amount;
+      return (balanceMeans === "money" ? before.plus(moved) : before.minus(moved)).equals(balance);
     }),
   );
 }
@@ -950,6 +1032,35 @@ function checkStates(input: SearchInput, table: Table): void {
   }
 }
 
+/** «Комісія вже в сумі?» on the first of these records with a fee; the usual case, a fee below the amount, first. */
+function feeField(table: Table, columns: AmountColumns, records: readonly number[]): OpenField[] {
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  for (const record of records) {
+    const row = rowOf.get(record) ?? -1;
+    const fee = feeCell(table, row)?.fee;
+    // Of a pair, the side that is filled; a row with both is no example.
+    const [value, both] = columnsOfAmount(columns).flatMap((column) => {
+      const own = table.figures.get(column)!.values[row];
+      return own && !own.isZero() ? [own.abs()] : [];
+    });
+    if (!fee || !value || both) continue;
+    const variants = fee.lessThan(value)
+      ? (["included", "separate"] as const)
+      : (["separate", "included"] as const);
+    return [{ field: "fee", record, amount: value, fee, variants, chosen: null }];
+  }
+  return [];
+}
+
+/** An answer about the fee must answer the question shown, or say what is proven. */
+function checkFee(input: SearchInput): void {
+  const { feeIncluded, ...others } = input.answers ?? { table: 0 };
+  if (feeIncluded === undefined) return;
+  // What is asked and proven of the fee hangs on no direction, which may be answered for the other reading.
+  const bare = searchTable({ ...input, answers: { ...others, direction: [] } });
+  if (!bare.open.some((field) => field.field === "fee") && bare.feeIncluded !== feeIncluded) throw invalid();
+}
+
 /** The sides of a pair as the direction signs their rows; a column whose rows are not signed has none. */
 function sidesOf(read: Read | null, direction: Direction | null): readonly ("debit" | "credit" | null)[] {
   if (!read || !direction) return [null, null];
@@ -1025,6 +1136,48 @@ function movedOf(reading: SearchReading, { pending, voided }: RowStates): Search
   };
 }
 
+/** What one record of the reading does with its fee. */
+interface RowFee {
+  readonly cell: FeeCell | null;
+  readonly unchecked: boolean;
+}
+
+/** The fee of every record; `open`: nothing tells whether the amounts hold it. */
+interface Fees {
+  readonly of: (record: number) => RowFee;
+  readonly separate: boolean;
+  readonly open: boolean;
+}
+
+function feesOf({ table }: Context, chosen: Chosen): Fees {
+  const { read } = chosen;
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const separate = !!read?.separate;
+  const unchecked =
+    read && typeof read.set.amount === "number" && table.fees.length > 0
+      ? uncheckedFees(table, read.set.amount, read.set.balance)
+      : null;
+  return {
+    separate,
+    open: !!read && chosen.rivals.some((rival) => rival.feeOpen),
+    of: (record) => {
+      const amounts = read ? columnsOfAmount(read.set.amount) : [];
+      const own = amounts.some((column) => table.fees.includes(column));
+      const cell = own ? null : feeCell(table, rowOf.get(record) ?? -1);
+      const loose = !!read && looseFee(table, amounts, rowOf.get(record) ?? -1);
+      return { cell, unchecked: loose || (!own && (unchecked ? unchecked.has(record) : !!cell?.unread)) };
+    },
+  };
+}
+
+/** What the account moves by: the signed amount, less a fee that is beside it. Null where that is not known. */
+function moved(signed: Decimal | null, { cell }: RowFee, { separate, open }: Fees): Decimal | null {
+  if (!signed || !cell || !(cell.fee || cell.unread)) return signed;
+  if (open) return null;
+  if (!separate) return signed;
+  return cell.fee ? signed.minus(cell.fee) : null;
+}
+
 /** The operations of the chosen columns, without the rows that print no amount of the account and with the typed. */
 function readingOf(
   { table, main }: Context & { readonly main: MainDates | null },
@@ -1034,6 +1187,7 @@ function readingOf(
   states: RowStates,
   own: Money,
   openBalance: boolean,
+  fees: Fees,
 ): SearchReading {
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const balances = read.set.balance === null ? null : table.figures.get(read.set.balance)!.values;
@@ -1048,12 +1202,16 @@ function readingOf(
     const operation = i === undefined ? aside.get(record) : read.operations[i]!;
     const printed = operation ? (operation.balance ?? null) : (balances?.[row!] ?? null);
     const pending = states.pending.has(record);
+    const fee = fees.of(record);
+    const rowMoney = own.rows.get(record)!;
     return {
       record,
       date: operation ? operation.date : (main!.dates[row!] ?? null),
-      amount: own.typed.get(record) ?? signed.get(record) ?? null,
+      amount: own.typed.get(record) ?? moved(signed.get(record) ?? null, fee, fees),
+      fee: fee.cell?.fee ?? null,
       balance: openBalance || pending ? null : printed,
-      ...own.rows.get(record)!,
+      ...rowMoney,
+      ...(fee.unchecked && { marks: Object.freeze([...rowMoney.marks, "fee-unchecked" as const]) }),
       ...(pending && { pending: true as const }),
     };
   });
@@ -1113,6 +1271,7 @@ export const searchTable = (input: SearchInput): SearchResult => searchPrepared(
 export function searchPrepared(input: SearchInput, { table, seen }: Prepared): SearchResult {
   const { table: found, answers } = input;
   checkStates(input, table);
+  checkFee(input);
   const unanswered = contextOf(input, table);
   const context = { ...unanswered, classes: recordClasses(unanswered, seen) };
   const { dates, main } = context;
@@ -1139,6 +1298,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     signed = signedOf(context, read!, direction!);
     own = currencyOf(context, read!, direction!, signed, states.voided);
   }
+  const fees = feesOf(context, chosen);
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
   // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.
@@ -1180,7 +1340,19 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   for (const { index } of read?.aside ?? []) {
     if (signed.get(index) === null && !states.voided.has(index) && !skipped.has(index)) unstated.push(index);
   }
+  // With the fee beside the amounts, a fee that is not read leaves the movement of its row unknown.
+  if (fees.separate && !fees.open) {
+    for (const record of records) {
+      if (fees.of(record).cell?.unread && !unstated.includes(record)) unstated.push(record);
+    }
+  }
   if (unstated.length > 0) open.push({ field: "row-amount", records: unstated });
+  // Asked beside an open amount too, where one column can be it: the card shows both.
+  const [sole, ...more] = read ? [read.set.amount] : seen.amounts;
+  const asks = read ? fees.open : amount === null && more.length === 0 && !answers?.roles;
+  if (asks && sole !== undefined && answers?.feeIncluded === undefined && hasFee(table, sole)) {
+    open.push(...feeField(table, sole, read ? records : table.data));
+  }
   if (own?.ask) open.push({ field: "currency", variants: own.ask });
   if (own && own.withoutCode.length > 0) open.push({ field: "row-currency", records: own.withoutCode });
   const asked = stateFields(context, read);
@@ -1228,7 +1400,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
       : null;
   const reading: SearchReading | null =
     read && direction && own && main
-      ? readingOf(context, read, signed, direction, states, own, balance === undefined)
+      ? readingOf(context, read, signed, direction, states, own, balance === undefined, fees)
       : null;
   const broke = broken ?? (person ? unheld : null);
   const breaks = broke?.broken ?? (person ? null : seen.broken);
@@ -1283,7 +1455,11 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     dates,
     mainDates: main,
     reading,
-    money: own?.money ?? null,
+    money:
+      own && reading?.operations.some((operation) => operation.marks.includes("fee-unchecked"))
+        ? { ...own.money, review: true }
+        : (own?.money ?? null),
+    feeIncluded: read && hasFee(table, read.set.amount) && !fees.open ? !fees.separate : null,
     breaks,
     status: told && reading && asked.length > 0 ? statusUnderStates(told, unproven) : told,
     live: chosen.live,

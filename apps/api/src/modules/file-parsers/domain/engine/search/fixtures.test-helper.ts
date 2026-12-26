@@ -48,12 +48,16 @@ export const AMOUNTS = [
 
 export const signed = (result: SearchResult): (string | null)[] =>
   result.reading!.operations.map((operation) => operation.amount?.toFixed(2) ?? null);
-/** Operations without an amount that no open field covers: an open direction or «row-amount» must. */
+/** Operations without an amount that no open field covers: an open direction, «row-amount» or the fee must. */
 export function uncovered({ reading, direction, open }: SearchResult): number[] {
   const asked = open.some((field) => field.field === "direction");
   const listed = new Set(open.flatMap((field) => (field.field === "row-amount" ? field.records : [])));
+  const fee = open.some((field) => field.field === "fee");
   return (reading?.operations ?? []).flatMap((operation, i) =>
-    operation.amount !== null || listed.has(operation.record) || (asked && direction!.rows[i]!.magnitude)
+    operation.amount !== null ||
+    listed.has(operation.record) ||
+    (fee && (operation.fee !== null || operation.marks.includes("fee-unchecked"))) ||
+    (asked && direction!.rows[i]!.magnitude)
       ? []
       : [operation.record],
   );

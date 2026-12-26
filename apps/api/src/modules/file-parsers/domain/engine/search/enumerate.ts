@@ -78,6 +78,16 @@ export function scaledColumns(table: Table): ReadonlyMap<number, Scaled> {
   );
 }
 
+/** The fee column the cheap test reads beside these amounts: one, in their money. */
+const feesBeside = (
+  table: Table,
+  scaled: ReadonlyMap<number, Scaled>,
+  own: readonly number[],
+): Scaled | null => {
+  const [column] = table.fees;
+  return column === undefined || table.feeDoubt || own.includes(column) ? null : scaled.get(column)!;
+};
+
 const size = (value: bigint): bigint => (value < 0n ? -value : value);
 
 /** Beyond this many signed sums of one link it is taken to fit. */
@@ -120,11 +130,14 @@ function walk(
   reverse: boolean,
   toEnd: boolean,
   budget: Budget,
+  fees: Scaled | null,
 ): Walk {
   const rows = table.data.length;
   let previous: bigint | null = null;
   let at = 0;
   let pending: Pending[] = [];
+  /** The fees of this link: they may stand apart from the amounts, on either side of the balance. */
+  let fee = 0n;
   /** An amount of this link is not read: the link cannot be told, so it breaks nothing and holds nothing. */
   let unknown = false;
   let held = 0;
@@ -149,12 +162,15 @@ function walk(
         pending.push({ amount, optional: table.optional[row]! || (table.unsettled[row] ?? false) });
       sum += column[row] ?? 0n;
     }
+    fee += size(fees?.[row] ?? 0n);
     // A row that may have moved no money prints a balance that proves nothing.
     const printed = table.unsettled[row] ? null : balance[row];
     if (printed === null || printed === undefined) continue;
     if (previous !== null && !unknown) {
       const change = printed - previous;
-      const holds = fits(change, pending, budget);
+      const holds =
+        fits(change, pending, budget) ||
+        (fee !== 0n && (fits(change + fee, pending, budget) || fits(change - fee, pending, budget)));
       links++;
       if (pending.length > 1 || Math.abs(row - at) > 1) exact = false;
       if (holds && pending.length > 0) held++;
@@ -170,6 +186,7 @@ function walk(
     previous = printed;
     at = row;
     pending = [];
+    fee = 0n;
     sum = 0n;
     unknown = false;
   }
@@ -201,7 +218,10 @@ export interface Enumeration {
 }
 
 export function enumerate(table: Table): Enumeration {
-  const usable = [...table.figures.values()].filter((f) => !f.excluded && f.sameAs === f.column);
+  // A fee is no amount of the operations: it is read beside them.
+  const usable = [...table.figures.values()].filter(
+    (f) => !f.excluded && f.sameAs === f.column && !table.fees.includes(f.column),
+  );
   const scaled = scaledColumns(table);
   const byRole = (role: "amount" | "balance") => [...usable].sort((a, b) => rank(a, role) - rank(b, role));
   const singles = byRole("amount");
@@ -228,7 +248,18 @@ export function enumerate(table: Table): Enumeration {
     let exact = true;
     for (const reverse of [false, true]) {
       if (!spend()) return false;
-      const walked = walk(table, own, unread, scaled.get(balance)!, unreadBalance, reverse, false, budget);
+      const fees = feesBeside(table, scaled, columns);
+      const walked = walk(
+        table,
+        own,
+        unread,
+        scaled.get(balance)!,
+        unreadBalance,
+        reverse,
+        false,
+        budget,
+        fees,
+      );
       // Unread cells rule nothing out: such a set stays a candidate.
       if (walked.holds || (walked.untold && !walked.broken)) {
         best = Math.max(best ?? 0, walked.tight);
@@ -367,7 +398,17 @@ export function strangeBalances(table: Table, set: RoleSet): readonly ColumnInde
   const unexplained = others.filter(({ figure, printed }) => {
     const balance = scaled.get(figure.column)!;
     return ![false, true].some((reverse) => {
-      const walked = walk(table, amounts, unread, balance, figure.unread, reverse, true, budget);
+      const walked = walk(
+        table,
+        amounts,
+        unread,
+        balance,
+        figure.unread,
+        reverse,
+        true,
+        budget,
+        feesBeside(table, scaled, own),
+      );
       // A link with an unread cell is not checked and so counts against; so does one of several rows, which may hold only
       // because their signs are free.
       return walked.tight * 2 > printed - 1;
@@ -436,6 +477,7 @@ export function breakOf(
         reverse,
         true,
         budget,
+        feesBeside(table, scaled, own),
       );
       const named = table.figures.get(balance)!.hint.balance;
       const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);

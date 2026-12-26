@@ -90,7 +90,15 @@ const shownAs = (row: VariantRead | undefined): string => {
 /** The operations read; while the amount is open only the dates of the data rows are known. */
 function rowsOf({ table }: Prepared, result: SearchResult): ReadonlyMap<number, VariantRead> {
   const { direction, reading, money } = result;
-  const unknown = { amount: null, magnitude: null, balance: null, currency: null, original: null, marks: [] };
+  const unknown = {
+    amount: null,
+    fee: null,
+    magnitude: null,
+    balance: null,
+    currency: null,
+    original: null,
+    marks: [],
+  };
   const signed = new Map(result.directionRecords.map((record, i) => [record, direction!.rows[i]!]));
   // A row set aside or typed is no row of the direction.
   const typable = new Set(money?.typable);
@@ -132,6 +140,8 @@ function picks(open: OpenField, result: SearchResult, answers: TableAnswers): Ta
       return open.variants.map((primaryDate) => ({ ...answers, primaryDate }));
     case "currency":
       return open.variants.map((currency) => ({ ...answers, currency }));
+    case "fee":
+      return open.variants.map((variant) => ({ ...answers, feeIncluded: variant === "included" }));
     case "amount":
       return open.variants.flatMap((amount) => {
         const key = columnsKey(amount);
@@ -159,6 +169,7 @@ const PICKED: readonly FieldName[] = [
   "date-order",
   "primary-date",
   "amount",
+  "fee",
   "currency",
   "direction",
 ];
@@ -284,6 +295,7 @@ function differing(a: TableAnswers, b: TableAnswers): FieldName[] {
     ["amount", a.roles?.amount, b.roles?.amount],
     ["balance", a.roles?.balance, b.roles?.balance],
     ["currency", a.currency, b.currency],
+    ["fee", a.feeIncluded, b.feeIncluded],
     ["direction", a.direction, b.direction],
   ];
   return fields.flatMap(([field, x, y]) => (same(x, y) ? [] : [field]));

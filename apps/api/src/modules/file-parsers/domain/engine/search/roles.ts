@@ -2,6 +2,8 @@
 // header words. Header words never prove a role and never remove the only candidate.
 import type { Decimal } from "@willowsum/domain-kernel";
 
+import { mentionOf } from "../currency/mention.ts";
+import { feeColumns } from "./fee.ts";
 import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
@@ -66,6 +68,8 @@ const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || C
 
 export interface HeaderHint {
   readonly contradicts: boolean;
+  /** Named a fee and no sum, side or balance. */
+  readonly fee: boolean;
   /** The same by the words found inside the header alone: a dictionary never helps to leave a column out. */
   readonly namedContradicts: boolean;
   readonly quantity: boolean;
@@ -111,6 +115,12 @@ export interface Table {
   readonly unreadColumns: readonly UnreadColumn[];
   readonly headers: readonly string[];
   readonly stateColumns: readonly number[];
+  /** The columns of a bank's fee that move money (ENG-03 FR 8). */
+  readonly fees: readonly number[];
+  /** Several of them, or one in another money: no arithmetic is done with a fee. */
+  readonly feeDoubt: boolean;
+  /** Named a fee, with money in rows of their own too: a row with money there beside the amounts is to be looked at. */
+  readonly looseFees: readonly number[];
   /** By data row: the state as printed, null where none is. */
   readonly states: readonly (string | null)[];
   /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
@@ -146,6 +156,7 @@ function hintOf(header: string, known: WordHint): HeaderHint {
   return {
     // A header known as something else than money, or as a fee alone, stops a proof.
     contradicts: has(HEADER_WORDS.contradicts) || known.other || (known.fee && !sum && !known.balance),
+    fee: known.fee && !sum && !known.balance,
     namedContradicts: has(HEADER_WORDS.contradicts),
     quantity: has(HEADER_WORDS.quantity),
     amount: has(HEADER_WORDS.amount) || sum,
@@ -364,7 +375,18 @@ export function readTable(
   const unsettled = states.map(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
+  const { fees, loose } = feeColumns(figures);
+  const codes = (column: number) =>
+    [headers[column]!, ...figureCells.get(column)!.map((cell) => besideOf(cell) ?? "")].flatMap(
+      (text) => mentionOf(text, "header").codes,
+    );
+  const money = new Set([...figures.keys()].filter((column) => !fees.includes(column)).flatMap(codes));
+  const feeDoubt =
+    fees.length > 1 || (money.size > 0 && fees.flatMap(codes).some((code) => !money.has(code)));
   return {
+    fees,
+    feeDoubt,
+    looseFees: loose,
     stateColumns,
     states,
     unsettled,
