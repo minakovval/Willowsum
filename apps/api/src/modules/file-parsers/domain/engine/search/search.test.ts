@@ -406,3 +406,31 @@ describe("an operation without an amount is never silent", () => {
     expect(uncovered(result)).toEqual([]);
   });
 });
+
+describe("what an open field leaves in the reading", () => {
+  it("ENG-06@engine FR 3: an open balance is not shown in the operations", () => {
+    let held = 80_000;
+    const rows = statement(AMOUNTS).map((row, i) => [...row, money((held += AMOUNTS[i]!))]);
+    const result = search([["Date", "Text", "Amount", "Balance", "Available balance"], ...rows]);
+    expect(openFields(result)).toEqual(["balance"]);
+    expect(result.reading!.operations.every((operation) => operation.balance === null)).toBe(true);
+    expect(result.reading!.chronological).toBeNull();
+  });
+
+  it("ENG-06@engine FR 6: answers to every row of one day settle its order", () => {
+    const rows = statement(AMOUNTS, () => 0).map((row) => [
+      row[0]!,
+      row[1]!,
+      row[2]!.replace("-", ""),
+      row[3]!,
+    ]);
+    const direction = AMOUNTS.map((cents, row) => ({
+      field: "row" as const,
+      row,
+      value: cents < 0 ? ("out" as const) : ("in" as const),
+    }));
+    const result = search(rows, { answers: { table: 0, direction } });
+    expect(result.open).toEqual([]);
+    expect(result.reading!.chronological).toEqual([...rows.keys()]);
+  });
+});

@@ -104,7 +104,7 @@ export interface SearchOperation {
 }
 
 export interface SearchReading {
-  /** The records and their classes. Amounts are taken from `operations`: here a row of two values holds their sum. */
+  /** The header lines and rows of this table: find a record by its `index`, not its place. Amounts are taken from `operations`: here a row of two values holds their sum. */
   readonly ledger: RecordLedger;
   readonly operations: readonly SearchOperation[];
   /** The records of the operations oldest first (ENG-06 FR 6); null while the order is not settled. */
@@ -155,6 +155,38 @@ interface Context {
   readonly readDate: TableLayout["readDate"];
 }
 
+/**
+ * The ledger of the header lines and the rows of this table alone, by the records of the file: another table is read by
+ * its own search. What stands above is not walked, else a file of many tables costs the square of its records.
+ */
+function ledgerOf(cells: SearchInput["cells"], layout: TableLayout): RecordLedger {
+  let from = layout.firstRecord;
+  for (const header of layout.headerRecords) from = Math.min(from, header);
+  const shifted = (records: ReadonlySet<number>) => new Set([...records].map((record) => record - from));
+  const ledger = buildLedger(cells.slice(from, layout.lastRecord + 1), {
+    ...layout,
+    headerRecords: shifted(layout.headerRecords),
+    doubtfulHeaders: shifted(layout.doubtfulHeaders ?? new Set()),
+    firstRecord: layout.firstRecord - from,
+    lastRecord: layout.lastRecord - from,
+  });
+  return {
+    ...ledger,
+    records: ledger.records.map((record) => ({
+      ...record,
+      index: record.index + from,
+      continuationOf: record.continuationOf === null ? null : record.continuationOf + from,
+    })),
+    openStates: ledger.openStates.map((state) => ({
+      ...state,
+      records: state.records.map((record) => record + from),
+    })),
+    openChoices: ledger.openChoices.map((choice) => ({ ...choice, record: choice.record + from })),
+    failedChecks: ledger.failedChecks.map((record) => record + from),
+    balances: ledger.balances.map((balance) => ({ ...balance, record: balance.record + from })),
+  };
+}
+
 /** One set of roles read through the ledger. */
 interface Read {
   readonly set: RoleSet;
@@ -184,17 +216,20 @@ function readSet(context: Context, set: RoleSet): Read | null {
   });
   let ledger: RecordLedger;
   try {
-    // Only this table: what is before it is its intro, and another table is read by its own search.
-    ledger = buildLedger(cells.slice(0, found.lastRecord + 1), layout);
+    ledger = ledgerOf(cells, layout);
   } catch (error) {
     if (error instanceof NothingToImportError) return null;
     throw error;
   }
-  const own = ledger.records.slice(found.firstRecord);
+  // A line taken for a header may be a row after all: the ledger tells, and its money must not be left out.
+  const headers = new Set(found.headerRecords);
+  const own = ledger.records.filter(({ index }) => index >= found.firstRecord || headers.has(index));
   const operations = own.filter((record) => record.class === "operation");
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
-  const rows = operations.map((record) => rowOf.get(record.index)!);
-  const at = <T>(column: readonly T[]) => rows.map((row) => column[row]!);
+  const rows = operations.map((record) => rowOf.get(record.index));
+  // The columns of the table do not have a header line.
+  const at = <T>(column: readonly (T | null)[]) =>
+    rows.map((row) => (row === undefined ? null : column[row]!));
   const figures = [...table.figures.values()];
   const direction: DirectionInput = {
     rows: operations.map((record) => ({
@@ -216,7 +251,11 @@ function readSet(context: Context, set: RoleSet): Read | null {
       .filter((f) => !amounts.includes(f.column) && f.column !== set.balance && !f.excluded)
       .map((f) => at(f.values)),
   };
-  const unread = own.some((record) => record.class === "unrecognised") || ledger.openChoices.length > 0;
+  const unread =
+    own.some((record) => record.class === "unrecognised") ||
+    // The columns were searched without such a line, so nothing is proven for it.
+    operations.some((record) => headers.has(record.index)) ||
+    ledger.openChoices.length > 0;
   return { set, ledger, operations, direction, chain: chainOf(direction), clean: !unread };
 }
 
@@ -319,8 +358,26 @@ function chronologicalOf(read: Read, direction: Direction): readonly number[] | 
   }
   const choice = direction.rule?.value;
   const orders = read.chain.holding.filter((way) => !choice || !way.choice || way.choice === choice);
-  const distinct = new Set(orders.map((way) => way.chronological.join()));
-  return distinct.size === 1 ? orders[0]!.chronological.map((row) => records[row]!) : null;
+  const distinct = new Map(orders.map((way) => [way.chronological.join(), way.chronological]));
+  // Answers to single rows leave both orders of the chain: the one their signs add up in is taken.
+  const kept = [...distinct.values()].filter(
+    (order) => distinct.size === 1 || addsUp(read, direction, order),
+  );
+  return kept.length === 1 ? kept[0]!.map((row) => records[row]!) : null;
+}
+
+/** The signed amounts move the printed balance in this order, printed after its operation or before it. */
+function addsUp({ direction: input }: Read, direction: Direction, order: readonly number[]): boolean {
+  const { balanceMeans } = input;
+  if (balanceMeans === null) return false;
+  return [0, 1].some((after) =>
+    order.slice(1).every((row, i) => {
+      const [before, balance] = [input.rows[order[i]!]!.balance, input.rows[row]!.balance];
+      const amount = direction.rows[order[i + 1 - after]!]!.amount;
+      if (!before || !balance || !amount) return false;
+      return (balanceMeans === "money" ? before.plus(amount) : before.minus(amount)).equals(balance);
+    }),
+  );
 }
 
 function datesOf(input: SearchInput, table: Table): DateDecision | null {
@@ -466,9 +523,9 @@ export function searchTable(input: SearchInput): SearchResult {
             record: record.index,
             date: record.date,
             amount: direction.rows[i]!.amount,
-            balance: record.balance,
+            balance: balance === undefined ? null : record.balance,
           })),
-          chronological: chronologicalOf(read, direction),
+          chronological: balance === undefined ? null : chronologicalOf(read, direction),
         }
       : null;
   return Object.freeze({
