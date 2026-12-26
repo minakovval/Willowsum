@@ -10,21 +10,23 @@ import { fileURLToPath } from "node:url";
 import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import {
-  claimsFor,
   DATE_ORDERS,
-  ENABLED,
   findTables,
-  PROFILES,
   readingsToShow,
   readText,
   searchTable,
   splitTable,
-  type Claims,
-  type Profile,
   type SearchInput,
   type SearchResult,
   type TableAnswers,
 } from "../../../src/modules/file-parsers/domain/engine/index.ts";
+import {
+  claimsFor,
+  ENABLED,
+  PROFILES,
+  type Claims,
+  type Profile,
+} from "../../../src/modules/file-parsers/domain/engine/profiles/index.ts";
 
 export const PROFILE_FILES = fileURLToPath(new URL("../../../import-library/profiles/", import.meta.url));
 

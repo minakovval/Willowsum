@@ -4,7 +4,7 @@
 // guess. Every pass is linear in the rows.
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal, DomainError } from "@willowsum/domain-kernel";
 
-import { checkBalanceChain } from "../facts/checks.ts";
+import { checkBalanceChain, type BalanceMeaning } from "../facts/checks.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import type { ParsedNumber } from "../numbers/parse.ts";
@@ -16,8 +16,7 @@ export const MAX_TYPE_VALUES = 50;
 /** Opening and closing balances are tried against every choice of the types and of the rows: 4096 each at most. */
 export const MAX_TYPES_BY_ENDS = 12;
 
-/** What the printed balance counts: money held, or a debt, which grows with an expense. */
-export type BalanceMeaning = "money" | "debt";
+export type { BalanceMeaning } from "../facts/checks.ts";
 
 /** A table rule keeps or reverses what the file's marks suggest; a type or a row is `in` or `out`. */
 export type DirectionChoice = "as-marked" | "reversed" | Side;

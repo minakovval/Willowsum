@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { PROFILES, type Profile } from "../../../src/modules/file-parsers/domain/engine/index.ts";
+import { PROFILES, type Profile } from "../../../src/modules/file-parsers/domain/engine/profiles/index.ts";
 import { checkProfiles, profileTable } from "./profiles.ts";
 
 const folders: string[] = [];

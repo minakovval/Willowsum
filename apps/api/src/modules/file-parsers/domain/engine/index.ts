@@ -32,6 +32,7 @@ export type { SplitRecord } from "./table/records.ts";
 export { NO_VALUE_MARKS } from "./table/values.ts";
 export { checkBalanceChain, CHECK_KINDS, compareFigures, isPassed } from "./facts/checks.ts";
 export type {
+  BalancePlace,
   Check,
   CheckKind,
   CheckReference,
@@ -200,6 +201,17 @@ export type { ReportReason, ReportRow } from "./search/report.ts";
 export { MAX_FIELD_VARIANTS, MAX_TRIED_ANSWERS, readingsToShow } from "./search/variants.ts";
 export type { FieldShown, Shown, Variant, VariantRead } from "./search/variants.ts";
 export type { RefusalReason } from "./search/refusal.ts";
-export { ENABLED } from "./profiles/enabled.ts";
-export { claimsFor, type Claims } from "./profiles/match.ts";
-export { PROFILES, type Profile } from "./profiles/table.ts";
+export { decideStatus } from "./status/decide.ts";
+export type {
+  FileStatus,
+  GroupStatus,
+  MismatchQuestion,
+  PreviousStatement,
+  PrintedFigure,
+  PrintedFigures,
+  StatusGroup,
+  StatusInput,
+  StatusOperation,
+  StatusReason,
+  VerificationStatus,
+} from "./status/decide.ts";
