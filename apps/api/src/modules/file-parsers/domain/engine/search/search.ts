@@ -12,6 +12,7 @@ import {
   dateReadings,
   decideDates,
   mainDates,
+  oldLatestDate,
   readDateCell,
   yearQuestion,
   type DateDecision,
@@ -91,6 +92,8 @@ export interface TableAnswers {
   readonly roles?: RoleSet;
   readonly dateOrder?: DateOrder;
   readonly year?: number;
+  /** «Рік правильний»: the year of the `old-year` field as shown; another one closes nothing. */
+  readonly oldYear?: number;
   readonly primaryDate?: number;
   readonly number?: DecimalMark;
   /**
@@ -141,6 +144,14 @@ export type OpenField =
   | { readonly field: "date-order"; readonly variants: readonly DateOrder[] }
   | { readonly field: "year"; readonly columns: readonly number[] }
   | { readonly field: "primary-date"; readonly variants: readonly number[] }
+  /** «Чи правильний рік?»: the latest date of the main column is more than 6 years before the upload. */
+  | {
+      readonly field: "old-year";
+      readonly column: number;
+      readonly record: number;
+      readonly date: string;
+      readonly year: number;
+    }
   | { readonly field: "amount"; readonly variants: readonly AmountColumns[] }
   | { readonly field: "balance"; readonly variants: readonly (number | null)[] }
   /** Null where types or single rows are asked: `direction` has their fields. */
@@ -858,6 +869,28 @@ function primaryAnswered(decision: DateDecision, position: number): DateDecision
   return decision;
 }
 
+/** One question per table (ENG-04): by the operations where columns are read, so no total line vouches for them. */
+function oldYearField(
+  { input, table, dates, main, figureLines }: ReturnType<typeof contextOf>,
+  read: Read | null,
+): OpenField[] {
+  if (!dates || !main) return [];
+  const figured = new Set(figureLines.map((line) => line.record));
+  const operations = new Set(
+    read
+      ? [...read.operations, ...read.aside].map((record) => record.index)
+      : table.data.filter((r) => !figured.has(r)),
+  );
+  const found = oldLatestDate(
+    dates.columns[main.column]!,
+    table.data.flatMap((record, row) => (operations.has(record) ? [row] : [])),
+  );
+  const year = Number(found?.date.slice(0, 4));
+  if (!found || input.answers?.oldYear === year) return [];
+  const column = table.dates[main.column]!;
+  return [{ field: "old-year", column, record: table.data[found.row]!, date: found.date, year }];
+}
+
 /** The records of the figure lines with one number that stand outside the operations. */
 function figureRecords(lines: readonly FigureLine[], operations: RecordLedger["records"]): Set<number> {
   const first = operations[0]?.index ?? Infinity;
@@ -1317,6 +1350,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     const variants = dates.primary.alive.map((i) => table.dates[Number(i)]!);
     open.push({ field: "primary-date", variants });
   }
+  open.push(...oldYearField(context, read));
   if (amount === null) {
     const live = chosen.live.map((set) => set.amount);
     open.push({ field: "amount", variants: amountVariants(context.sides, seen.amounts, live) });

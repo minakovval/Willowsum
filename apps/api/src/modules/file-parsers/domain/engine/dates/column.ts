@@ -20,6 +20,8 @@ const UPLOAD_SLACK_DAYS = 1;
 const PLANNED_DAYS = 366;
 /** A two-digit year without a period: the one in the hundred years that end this far after the upload. */
 const SHORT_YEARS_AHEAD = 10;
+/** A latest date further back than this asks whether the year is right: another calendar runs 7 or 8 behind. */
+const OLD_AFTER_YEARS = 6;
 /** A longer period is not one of a statement, and bounds the search of a missing year. */
 const MAX_PERIOD_YEARS = 10;
 /** Bounds the work of comparing date columns with each other. */
@@ -480,6 +482,37 @@ export function readDateCell(column: DateColumnFacts, text: string): MarkedDate 
   if (column.context.inferredBuddhist) marks.push("calendar-inferred");
   if (column.review) marks.push("conflicting-orders");
   return { reading: { kind: "value", value: reading.date }, marks };
+}
+
+export interface LatestDate {
+  readonly row: number;
+  readonly date: string;
+}
+
+/**
+ * The latest date of these rows where it is more than 6 years before the upload: nothing is converted, the person says
+ * whether the year is right. Dates after the upload are marked already and do not vouch for the others; a year the
+ * person gave is not asked again.
+ */
+export function oldLatestDate(column: DateColumnFacts, rows: readonly number[]): LatestDate | null {
+  const { uploadedOn } = column.context;
+  let latest: (LatestDate & { readonly answered: boolean }) | null = null;
+  for (const row of rows) {
+    const { reading, marks } = readDateCell(column, column.cells[row] ?? "");
+    if (reading.kind !== "value" || marks.includes("after-upload")) continue;
+    const answered = marks.includes("year-answered");
+    // Of equal dates one that the file writes with its year is taken.
+    if (
+      !latest ||
+      reading.value > latest.date ||
+      (reading.value === latest.date && latest.answered && !answered)
+    ) {
+      latest = { row, date: reading.value, answered };
+    }
+  }
+  // ISO texts compare as dates; exactly 6 years back is not asked.
+  const bound = `${yearOf(uploadedOn) - OLD_AFTER_YEARS}${uploadedOn.slice(4)}`;
+  return !latest || latest.answered || latest.date >= bound ? null : { row: latest.row, date: latest.date };
 }
 
 /** The reader of `TableLayout.readDate`. */

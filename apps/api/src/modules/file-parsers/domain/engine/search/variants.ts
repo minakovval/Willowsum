@@ -138,6 +138,8 @@ function picks(open: OpenField, result: SearchResult, answers: TableAnswers): Ta
       return open.variants.map((dateOrder) => ({ ...answers, dateOrder }));
     case "primary-date":
       return open.variants.map((primaryDate) => ({ ...answers, primaryDate }));
+    case "old-year":
+      return [{ ...answers, oldYear: open.year }];
     case "currency":
       return open.variants.map((currency) => ({ ...answers, currency }));
     case "fee":
@@ -367,12 +369,14 @@ export function readingsToShow(input: SearchInput, profiles: readonly Profile[] 
   const result = searchPrepared(input, prepared);
   const answers = input.answers ?? { table: input.table.firstRecord };
   const start: Leaf = { answers, result, answered: [], rows: rowsOf(prepared, result) };
-  // Nothing to choose between: what is open is typed or asked row by row.
-  if (!pickable(result, [])) return { kind: "settled", result };
+  // Nothing to choose between: what is open is typed or asked row by row. An old year is shown on the card, and no
+  // whole reading takes its answer: it is never given unseen.
+  const picking = pickable(result, []);
+  if (!picking && !result.open.some((open) => open.field === "old-year")) return { kind: "settled", result };
   const run = runner(input, prepared);
   const ordered = (shown: Shown): Shown =>
     orderShown(shown, claimsFor(prepared.table.headers, profiles) ?? {});
-  const groups = wholeReadings(run, start);
+  const groups = picking ? wholeReadings(run, start) : null;
   if (!groups) {
     const fields = result.open.map((open) => fieldShown(run, start, open, prepared));
     return ordered({ kind: "fields", result, fields });
