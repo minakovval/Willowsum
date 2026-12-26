@@ -29,7 +29,7 @@ capability), [requirement format](.claude/references/requirements-format.md) (re
 ## Process: one topic = one branch = one PR
 
 1. The task names a requirement ID and has a recorded estimate (code in SP, research with a question and a dollar cap);
-   without either, do not start. At 1.5× the estimate stop and ask the owner. **One PR per topic**: 300–800 lines of code with tests is the
+   without either, do not start. At 2× the estimate stop, ask the owner and say why it grew. **One PR per topic**: 300–800 lines of code with tests is the
    guide. Put small fixes of one topic together; split what is bigger. More than 800 lines in more than one module
    (tests and the generated contract not counted) needs the label `size-exception` and a body line
    `Рішення власника (YYYY-MM-DD): … size-exception …`.
