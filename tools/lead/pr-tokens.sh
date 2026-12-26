@@ -8,7 +8,7 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 for n in "$@"; do need_pr "$n"; done
 dir="${WS_SUBAGENTS_DIR:-$(ls -dt "$HOME"/.claude/projects/*/*/subagents 2>/dev/null | head -1)}"
-[ -n "$dir" ] && [ -d "$dir" ] || { echo "== tokens: no subagents folder, nothing posted"; exit 0; }
+[ -n "$dir" ] && [ -d "$dir" ] || { echo "== tokens: no subagents folder (normal in a project thread: the daily metrics PR takes the costs from the session journal, token-accounting.md)"; exit 0; }
 w="$(mktemp -d)"
 gh api "repos/$GH_REPO/issues/180" --jq .body > "$w/body.md" 2>/dev/null || { echo "== tokens: #180 not read"; exit 0; }
 for n in "$@"; do

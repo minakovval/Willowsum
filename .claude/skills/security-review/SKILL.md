@@ -25,8 +25,8 @@ properties the requirement claims really hold. This review is separate from `rev
 - **Depth** ([merge rules](../../references/merge-rules.md), «Review tiers»): in full, mutation testing for critical
   modules. A PR `sensitive` only because of a development tool: **one** round, no mutation testing, findings that do
   not concern production are non-blocking; round 2 only for a production-relevant blocker.
-- **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; money, import, permissions, encryption and
-  schema need Opus, and with its limit exhausted the PR waits.
+- **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; auth, permissions, encryption, money, import,
+  schema and infrastructure need Opus, and with its limit exhausted the PR waits.
 
 ## 1. Load
 
