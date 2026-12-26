@@ -2,45 +2,20 @@
 // are of one account, and whether the account chosen for the import may take them. A split is proven by the balances or
 // confirmed by the person; a block that is not the chosen account stays an open field. The result has no cell of the
 // file beside the names and numbers of the accounts, and never a card number.
-import { type Decimal, DomainError } from "@willowsum/domain-kernel";
+import { DomainError } from "@willowsum/domain-kernel";
 
-import { chainDoubts, type RowOrder } from "../direction/chain.ts";
+import { chainDoubts } from "../direction/chain.ts";
 import type { Check } from "../facts/checks.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
-import type { RecordLedger } from "../ledger.ts";
 import { chainOf, mergeParts } from "./merge.ts";
 import { compact, isOtherNumber, isPeriodName } from "./identity.ts";
+import type { AccountsInput, FileMark, SkippedSheet } from "./input.ts";
 import { readParts, type FileParts, type Part } from "./parts.ts";
+
+export type { AccountsInput, AccountsTable, FileMark, SkippedSheet } from "./input.ts";
 
 /** The owner of a block the person does not import. */
 export const SKIP = "skip";
-
-/** A table of the file with what the balance check needs: the proven order of its rows and its printed ends. */
-export interface AccountsTable {
-  readonly headerRecords: readonly number[];
-  readonly firstRecord: number;
-  readonly lastRecord: number;
-  /** Null when the dates do not tell which row is the oldest. */
-  readonly order: RowOrder | null;
-  readonly opening?: Decimal | null;
-  readonly closing?: Decimal | null;
-}
-
-export interface AccountsInput {
-  /** The records of all sheets, one sheet after another. */
-  readonly cells: readonly (readonly string[])[];
-  readonly ledger: Pick<RecordLedger, "records">;
-  readonly sheets: readonly { readonly name: string; readonly start: number }[];
-  readonly tables: readonly AccountsTable[];
-  /** The currency of an operation, by its record, where a column or a cell prints one. */
-  readonly currencies?: ReadonlyMap<number, string>;
-  /** The account of the app the person imports into. */
-  readonly chosen?: {
-    readonly id: string;
-    readonly number?: string | null;
-    readonly currency?: string | null;
-  } | null;
-}
 
 export type Split = "one" | "several";
 
@@ -57,15 +32,6 @@ export type BlockMark =
   | "order-unproven"
   | "rows-repeated"
   | "joined-by-balances";
-export type FileMark =
-  | "doubtful-account-column"
-  | "too-many-accounts"
-  | "several-numbers-in-line"
-  | "account-line-after-rows"
-  | "account-line-unread"
-  | "currency-line-between-rows"
-  | "columns-name-accounts";
-
 export interface AccountBlock {
   readonly id: number;
   /** Its operation records, in file order. */
@@ -80,12 +46,6 @@ export interface AccountBlock {
   readonly checks: readonly Check[];
   readonly owner: Rule<string>;
   readonly marks: readonly BlockMark[];
-}
-
-export interface SkippedSheet {
-  readonly sheet: number;
-  readonly name: string;
-  readonly reason: "sheet-empty" | "no-operations" | "rows-unread";
 }
 
 export interface AccountsReading {

@@ -4,7 +4,7 @@
 import type { Decimal } from "@willowsum/domain-kernel";
 
 import { checkBalanceChain, type Check } from "../facts/checks.ts";
-import type { AccountsInput, AccountsTable } from "./decide.ts";
+import type { AccountsInput, AccountsTable } from "./input.ts";
 import { sortedTables, type Part } from "./parts.ts";
 
 /** The balance chain of one part, oldest first; null when the dates do not prove the order of its rows. */

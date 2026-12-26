@@ -4,7 +4,7 @@
 import { mentionOf, type Mention } from "../currency/mention.ts";
 import { rowOrder, type RowOrder } from "../direction/chain.ts";
 import type { LedgerRecord } from "../ledger.ts";
-import type { AccountsInput, AccountsTable, FileMark, SkippedSheet } from "./decide.ts";
+import type { AccountsInput, AccountsTable, FileMark, SkippedSheet } from "./input.ts";
 import {
   accountOf,
   compact,
