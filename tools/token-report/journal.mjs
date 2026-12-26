@@ -3,7 +3,7 @@
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
 import { extraErrors } from "./extras.mjs";
-import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL, validCoord } from "./records.mjs";
+import { correctionErrors, FAMILIES, KINDS, kindErrors, parseRecords, recordKey, UNKNOWN_MODEL, validCoord } from "./records.mjs";
 
 export const JOURNALS = {
   forecast: "docs/metrics/forecast-journal.jsonl",
@@ -124,8 +124,8 @@ function recordLines(text, skip, path, errs) {
       if (i >= skip) errs.push(`${path}:${i + 1}: not JSON`);
       return;
     }
-    if (r?.schema !== 2 || !["pr", "lead-day", "owner-session", "correction"].includes(r.kind)) {
-      if (i >= skip) errs.push(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day | owner-session | correction)`);
+    if (r?.schema !== 2 || !KINDS.includes(r.kind)) {
+      if (i >= skip) errs.push(`${path}:${i + 1}: not a schema-2 record (kind ${KINDS.join(" | ")})`);
       return;
     }
     out.push({ n: i + 1, r });
@@ -165,6 +165,7 @@ export function recordsErrors(text, path = JOURNALS.tokens, { newFrom } = {}) {
     }
     // `coord` (owner, 2026-12-16): the journal is public — only PR numbers, «—» and known causes, per mille
     if (r.kind !== "correction" && r.coord !== undefined && (r.kind !== "lead-day" || !validCoord(r.coord))) errs.push(`${path}: record ${recordKey(r)}: coord is lead-day only, { pr, cause } per mille, sum 1000 each`);
+    if (r.kind !== "correction") for (const e of kindErrors(r)) errs.push(`${path}: record ${recordKey(r)}: ${e}`);
     // АН-6: the new optional fields — a wrong value or a field of another record kind is an error
     if (r.kind !== "correction") for (const e of extraErrors(r)) errs.push(`${path}: record ${recordKey(r)}: ${e}`);
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);

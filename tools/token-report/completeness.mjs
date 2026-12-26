@@ -9,10 +9,10 @@
 // PRs and the lists. README.md, «Щоденна перевірка повноти».
 // Zero dependencies, Node 22.
 import { groupOf } from "../pr-rules/lib/directions.mjs";
-import { costOf, parseRecords } from "./records.mjs";
+import { costOf, modelFamily, parseRecords } from "./records.mjs";
 
 /** The rules of АН-8; each is a key of `config.rules` with the PR whose merge day starts it (Q-080). */
-export const RULE_IDS = ["author-record", "lead-day", "owner-session", "register-header", "price-age", "rules-volume", "process-share", "rule-start"];
+export const RULE_IDS = ["author-record", "lead-day", "owner-session", "register-header", "price-age", "rules-volume", "process-share", "review-model", "rule-start"];
 
 /** The thresholds file the check and the dashboard share (АН-12). */
 export const THRESHOLDS_PATH = "tools/progress-dashboard/thresholds.json";
@@ -111,6 +111,11 @@ export function checkCompleteness({ today, config, records, merged, registerText
     const r = byPr.get(m.number);
     if (!r) add("author-record", `#${m.number}`, `PR #${m.number} (злито ${day}) не має запису pr у журналі`);
     else if (!(r.tokens ?? []).some((t) => t.role === "a" && total(t) > 0)) add("author-record", `#${m.number}`, `запис PR #${m.number} без токенів автора (роль a)`);
+  }
+  // owner, 2026-12-26: `review-pr` runs on Sonnet; only the security review (role s) and confirmations may be Opus
+  for (const m of merged) {
+    if (!on("review-model", dayOf(m.epoch))) continue;
+    if ((byPr.get(m.number)?.tokens ?? []).some((t) => t.role === "r" && modelFamily(t.model) === "opus" && total(t) > 0)) add("review-model", `#${m.number}`, `PR #${m.number}: рецензія review-pr на Opus, а має бути Sonnet`);
   }
   for (const [kind, id] of [["lead-day", "lead-day"], ["owner-session", "owner-session"]]) {
     if (start[id] === null) continue;

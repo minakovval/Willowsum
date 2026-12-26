@@ -1,6 +1,6 @@
 # Token accounting
 
-**Створено:** 2026-12-10 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-10 · **Оновлено:** 2026-12-26
 
 Read when you name an agent, merge with `mq.sh`, or run the daily metrics task. There is no lead session since
 2026-12-19: PR threads and the daily scheduled task (05:23 Madrid) share its accounting duties.
@@ -16,7 +16,9 @@ details: [README](../../../../tools/token-report/README.md); tests `node --test 
 2. **After each merge** (every thread, automatic): `tools/lead/mq.sh` runs `pr-tokens.sh`, which runs `gh-facts` and
    `batch --prs "#N" --jsonl` on this thread's agents and posts the records as a comment «Облік токенів PR #N» with a
    ```` ```jsonl ```` block on the merged PR itself. Only the thread that ran the agents has their logs, so a thread
-   that merges by other means runs `pr-tokens.sh N` itself.
+   that merges by other means runs `pr-tokens.sh N` itself. The same comment carries a `thread-lead` record (the
+   thread's own leading for that PR, numbers only). `research` records (work without SP: `title` a plain topic,
+   `estimated` before or after) are appended in the daily PR and are not added to the sums.
 3. **Daily metrics PR** (the daily task, one PR a day, merged with `mq.sh`), for yesterday (UTC):
    - the «Облік токенів PR #N» comments of PRs merged that day → appended to `token-report.jsonl` (`journal-check
      --base origin/main` passes); a merged PR without a comment gets the warning «без запису» in the report;

@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyCorrections, costOf } from '../token-report/records.mjs';
+import { applyCorrections, costOf, leadView } from '../token-report/records.mjs';
 import { parseLog } from '../pr-rules/lib/process-changes.mjs';
 import { cloudBlock, reviewBlocks } from './levels-d7.mjs';
 import { processTrustBlocks, loadProcessThresholds } from './levels-d5.mjs';
@@ -34,7 +34,7 @@ const r = buildOrFallback(() => {
   const journal = readLines(journalPath);
   const dirsFile = JSON.parse(readFileSync(arg('directions') ?? join(REPO, 'docs', 'process', 'directions.json'), 'utf8'));
   const { resources, week } = weeklyData({ now, th, wth: loadWeekThresholds(readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8')),
-    records: journal ? applyCorrections(journal) : null, journal: lines(arg('journal')), facts: lines(arg('facts')), dirsFile,
+    records: journal ? leadView(applyCorrections(journal)) : null, journal: lines(arg('journal')), facts: lines(arg('facts')), dirsFile,
     prices: JSON.parse(readFileSync(arg('prices') ?? join(REPO, 'tools', 'token-report', 'prices.json'), 'utf8')), costOf });
   // D5: process changes (A8 log), the daily-check lines, the limit snapshots and the volume of the rule files; a missing file is «немає даних».
   const raw = readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8'), at = { github: state.asOf, limit: state.limit?.snapshot?.at };
@@ -48,7 +48,7 @@ const r = buildOrFallback(() => {
     journal: [...(journal ?? []), ...lines(arg('main-check'))], facts: lines(arg('facts')), state, snapshots: existsSync(snapPath) ? lines(snapPath) : null, rulesChars,
     sources: sourceAges(at, now, th), weekBlocks: week });
   // D6: the «Розбір» breakdown from the same records, the A6 facts and the thresholds file; `--history` is an optional list of indicator values.
-  const breakdown = breakdownData({ now, th, bth: loadBreakdownThresholds(raw), records: journal ? applyCorrections(journal) : null, facts: lines(arg('facts')), dirsFile, history: lines(arg('history')) });
+  const breakdown = breakdownData({ now, th, bth: loadBreakdownThresholds(raw), records: journal ? leadView(applyCorrections(journal)) : null, facts: lines(arg('facts')), dirsFile, history: lines(arg('history')) });
   // D2: the five blocks of «Сьогодні» come from state.json and the A7 daily lines of the journal (a missing journal: «немає даних»)
   const today = todayBlocks({ now, state, journal, ages: sourceAges(at, now, th), tth: loadTodayThresholds(raw) });
   // D7 (В3): «Хмара» is one line among the releases: right after the last d28 row, at the end only when there is none.

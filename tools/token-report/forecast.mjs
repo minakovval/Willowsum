@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import { journalErrors, limitErrors } from "./journal.mjs";
 import { parsePlan, remaining } from "./dashboard.mjs";
-import { parseRecords, processVersion } from "./records.mjs";
+import { leadView, parseRecords, processVersion } from "./records.mjs";
 
 const DAY = 86_400_000;
 const HISTORY_DAYS = 20; // working days of history the pace is taken from
@@ -108,7 +108,7 @@ export function runLimitSnapshot(opts, io, { readFile, exists, UsageError }) {
     ...json(["api", "repos/{owner}/{repo}/issues?labels=owner-limit&state=all&sort=created&direction=desc&per_page=100"]),
     ...json(["api", `repos/{owner}/{repo}/issues?creator=${owner}&state=all&since=${since}&per_page=100`]),
   ];
-  const tokens = opts.tokens && exists(opts.tokens) ? parseRecords(readFile(opts.tokens), opts.tokens) : [];
+  const tokens = opts.tokens && exists(opts.tokens) ? leadView(parseRecords(readFile(opts.tokens), opts.tokens)) : [];
   const { record, reason } = limitSnapshot({ readings: limitReadings(issues, owner), date, prev: lines.at(-1), reset: opts.reset, records: tokens });
   if (!record) {
     io.stderr(`no snapshot: ${reason}`);

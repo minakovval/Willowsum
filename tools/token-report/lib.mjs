@@ -19,7 +19,7 @@ import { classifySteps, LEAD, parseLines, readSteps, splitOf, stepWeight } from 
 import { prDirections, refineLeadSteps } from "./lead-dirs.mjs";
 import { runLimitSnapshot, writeForecast } from "./forecast.mjs";
 import { leadFacts, prRunFields, round2Reason, rulesVersion, runFacts } from "./extras.mjs";
-import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
+import { applyCorrections, extraCells, leadDayRecord, leadView, threadLeadRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { coordOf, leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
 import { cloudGrowth, OWNER_ACCOUNTING_START, dayBefore, ownerGaps, addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
@@ -736,6 +736,7 @@ const USAGE = `usage:
       --run role=<author|fix|review|security|confirm>,log=<agent log>,ms=<duration_ms> [--run …]
       (--ci-runs <runs.json> | --branch <PR branch>) [--note <text>]
   node tools/token-report/index.mjs session <transcript.jsonl> [--since <ISO time>] [--until <ISO time>]
+  node tools/token-report/index.mjs thread-lead <the thread's main transcript.jsonl> --pr <n> [--since <ISO>] [--until <ISO>]
   node tools/token-report/index.mjs owner-gaps --jsonl <file> [--from YYYY-MM-DD] [--to YYYY-MM-DD]
   node tools/token-report/index.mjs append --body <#180 body file> --row "<| … |>"
   node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "ведучий N"
@@ -981,6 +982,23 @@ export function main(argv, io) {
           `${u.sidechainSkipped} sidechain records skipped`,
       );
       for (const line of modelLines(addUpByModel(seen))) io.stdout(line);
+      return 0;
+    }
+    if (mode === "thread-lead") {
+      const file = opts.positional[0];
+      const at = opts.until ?? new Date().toISOString();
+      if (!file || !/^[1-9]\d{0,5}$/.test(opts.pr ?? "") || Number.isNaN(Date.parse(at))) throw new UsageError(`thread-lead needs <transcript.jsonl> --pr N\n${USAGE}`);
+      const since = opts.since ?? null;
+      if (since !== null && Number.isNaN(Date.parse(since))) throw new UsageError("--since: an ISO time");
+      const seen = new Map();
+      try {
+        collectUsage(readLog(file), { path: "transcript", seen, skipSidechain: true, until: at });
+      } catch (e) {
+        if (!(e instanceof UsageError) || !e.message.includes("refusing to count zero")) throw e;
+      }
+      const record = threadLeadRecord({ pr: Number(opts.pr), since, at, seen });
+      if (record) io.stdout(JSON.stringify(record));
+      else io.stderr("thread-lead: no messages with tokens in the window, no record");
       return 0;
     }
     if (mode === "append") {
@@ -1477,7 +1495,7 @@ export function main(argv, io) {
       const events = readEvents(readFile, opts.events);
       let records;
       try {
-        records = parseRecords(readFile(opts.jsonl), opts.jsonl);
+        records = leadView(parseRecords(readFile(opts.jsonl), opts.jsonl));
       } catch (e) {
         throw new UsageError(e.message);
       }
