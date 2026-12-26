@@ -90,7 +90,10 @@ function excludedAs(
   values: readonly (Decimal | null)[],
   cells: readonly string[],
   hint: HeaderHint,
+  unread: readonly boolean[],
 ): Figure["excluded"] {
+  // What is not read may be money: the cells that are read do not tell what the column is.
+  if (unread.includes(true)) return null;
   // A column its header calls an amount or a balance stays a variant.
   if (!hint.contradicts && (hint.amount || hint.balance)) return null;
   const read = values.filter((value) => value !== null);
@@ -179,7 +182,7 @@ export function readTable(
       : `#${column}`;
     if (!seen.has(key)) seen.set(key, column);
     const hint = hintOf(headers[column]!);
-    const excluded = excludedAs(values, own, hint);
+    const excluded = excludedAs(values, own, hint, unread);
     figures.set(column, { column, number: decided, values, unread, hint, excluded, sameAs: seen.get(key)! });
   }
   // A constant amount beside a balance that moves by it is an amount, not a quantity.

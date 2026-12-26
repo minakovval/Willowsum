@@ -108,11 +108,13 @@ function walk(
   let broken: Broken | null = null;
   for (let n = 0; n < rows; n++) {
     const row = reverse ? rows - 1 - n : n;
-    let amount = 0n;
-    for (const column of amounts) amount += size(column[row] ?? 0n);
     if (unread.some((column) => column[row])) unknown = untold = true;
     if (unreadBalance[row]) untold = true;
-    if (amount !== 0n) pending.push({ amount, optional: table.optional[row]! });
+    // A row that moves both columns of a pair may move them against each other.
+    for (const column of amounts) {
+      const amount = size(column[row] ?? 0n);
+      if (amount !== 0n) pending.push({ amount, optional: table.optional[row]! });
+    }
     const printed = balance[row];
     if (printed === null || printed === undefined) continue;
     if (previous !== null && !unknown) {
@@ -168,28 +170,34 @@ export function enumerate(table: Table): Enumeration {
   const amounts: AmountColumns[] = [];
   const found: { set: RoleSet; tight: number; order: number }[] = [];
   const tried: RoleSet[] = [];
-  const tryAmount = (amount: AmountColumns) => {
-    amounts.push(amount);
+  /** False when the bound is spent. */
+  const tryBalance = (amount: AmountColumns, balance: ColumnIndex): boolean => {
     const columns = columnsOfAmount(amount);
     const own = columns.map((column) => scaled.get(column)!);
     const unread = columns.map((column) => table.figures.get(column)!.unread);
+    const { unread: unreadBalance } = table.figures.get(balance)!;
+    let best: number | null = null;
+    for (const reverse of [false, true]) {
+      if (!spend()) return false;
+      const walked = walk(table, own, unread, scaled.get(balance)!, unreadBalance, reverse, false);
+      // Unread cells rule nothing out: such a set stays a candidate.
+      if (walked.holds || (walked.untold && !walked.broken)) best = Math.max(best ?? 0, walked.tight);
+    }
+    if (tried.length < MAX_BREAK_SETS) tried.push({ amount, balance });
+    if (best !== null) found.push({ set: { amount, balance }, tight: best, order: found.length });
+    return true;
+  };
+  const tryAmount = (amount: AmountColumns) => {
+    amounts.push(amount);
+    const columns = columnsOfAmount(amount);
     for (const { column: balance } of balances) {
-      if (columns.includes(balance)) continue;
-      let best: number | null = null;
-      for (const reverse of [false, true]) {
-        if (!spend()) return;
-        const { unread: unreadBalance } = table.figures.get(balance)!;
-        const walked = walk(table, own, unread, scaled.get(balance)!, unreadBalance, reverse, false);
-        // Unread cells rule nothing out: such a set stays a candidate.
-        if (walked.holds || (walked.untold && !walked.broken)) best = Math.max(best ?? 0, walked.tight);
-      }
-      if (tried.length < MAX_BREAK_SETS) tried.push({ amount, balance });
-      if (best !== null) found.push({ set: { amount, balance }, tight: best, order: found.length });
+      if (!columns.includes(balance) && !tryBalance(amount, balance)) return;
     }
   };
   for (const figure of singles) tryAmount(figure.column);
   // A pair: both columns move money and no row moves it in both.
-  const moving = [...usable].filter((f) => f.values.some((v) => v && !v.isZero()));
+  // An unread cell may be money: a column of zeros and unread cells may be one side of a pair.
+  const moving = usable.filter((f) => f.unread.includes(true) || f.values.some((v) => v && !v.isZero()));
   pairs: for (const [i, first] of moving.entries()) {
     for (const second of moving.slice(i + 1)) {
       if (!spend()) break pairs;
@@ -198,6 +206,38 @@ export function enumerate(table: Table): Enumeration {
         return !!value && !!beside && !value.isZero() && !beside.isZero();
       });
       if (!both) tryAmount({ out: first.column, in: second.column });
+    }
+  }
+  // Money beside the amount only in rows no link checks (before the first printed balance, after the last one): the chain
+  // of the amount alone holds without telling of it, so the pair is its rival.
+  // Past the bound of full reads nothing is proven, so a rival has nothing to stop.
+  const paired = new Set<string>();
+  const moves = (figure: Figure, row: number) => !!figure.values[row] && !figure.values[row].isZero();
+  const alone = exhausted || found.length > MAX_VERIFIED_SETS ? [] : [...found];
+  const movers =
+    alone.length === 0
+      ? []
+      : moving.map((figure) => ({
+          figure,
+          rows: [...figure.values.keys()].filter((row) => moves(figure, row)),
+        }));
+  rivals: for (const { set } of alone) {
+    if (typeof set.amount !== "number") continue;
+    const own = set.amount;
+    const printed = scaled.get(set.balance!)!;
+    const first = printed.findIndex((value) => value !== null);
+    const last = printed.findLastIndex((value) => value !== null);
+    for (const { figure: other, rows } of movers) {
+      if (other.column === own || other.column === set.balance) continue;
+      if (rows.some((row) => row > first && row < last)) continue;
+      // Without a row of both the pair is tried above.
+      if (!rows.some((row) => moves(table.figures.get(own)!, row))) continue;
+      const pair = { out: Math.min(own, other.column), in: Math.max(own, other.column) };
+      const key = `${pair.out}:${pair.in}`;
+      if (paired.has(`${key}:${set.balance}`)) continue;
+      if (!paired.has(key)) amounts.push(pair);
+      paired.add(key).add(`${key}:${set.balance}`);
+      if (!tryBalance(pair, set.balance!)) break rivals;
     }
   }
   found.sort((a, b) => b.tight - a.tight || a.order - b.order);

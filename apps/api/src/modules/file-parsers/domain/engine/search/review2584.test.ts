@@ -172,3 +172,28 @@ describe("guards of a proof", () => {
     expect(result.reading).toBeNull();
   });
 });
+
+describe("a row with both a debit and a credit that no link checks", () => {
+  // The oldest row moves -5,00 and +900,00; the debit column alone fits every link after it.
+  const debits = [1250, -310, 4210, 99, 1500, -760, 3300];
+  const table = (sign: 1 | -1) => {
+    let balance = 189_500;
+    const rows = [
+      [day(0), "Shop", money(sign * 500), "900,00", money(balance)],
+      ...debits.map((debit, i) => [day(i + 1), "Shop", money(sign * debit), "", money((balance -= debit))]),
+    ];
+    return [["Date", "Text", "Debit", "Credit", "Balance"], ...rows];
+  };
+
+  it.each([
+    ["signed debits with refunds", () => table(-1)],
+    ["unsigned debits with refunds", () => table(1)],
+    ["newest first", () => [table(-1)[0]!, ...table(-1).slice(1).reverse()]],
+  ])("ENG-06@engine FR 3: %s: the debit alone is not proven", (_, cells) => {
+    const result = search(cells());
+    expect(result.amount).toBeNull();
+    expect(result.reading).toBeNull();
+    const variants = result.open.flatMap((open) => (open.field === "amount" ? open.variants : []));
+    expect(variants).toEqual(expect.arrayContaining([2, { out: 2, in: 3 }]));
+  });
+});
