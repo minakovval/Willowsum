@@ -763,7 +763,7 @@ export const IMPORT_HISTORY = {
       appliedAt: "2026-12-01T10:15:00.000Z", author: "you", counts: { import: 6 }, transactions: 6, createdAccounts: [], createdCategories: [],
       files: [
         {
-          fileId: uid("a7", 2), fileName: "vypyska-2026-11.csv", accountId: ACC.main, recipe: null, engineVersion: "1",
+          fileId: uid("a7", 2), fileName: "vypyska-2026-11.csv", accountId: ACC.main, recipe: null, engineVersion: "1", checks: null,
           profileSetVersion: null, reconciliation: "agrees", errorRows: 0,
         },
       ],

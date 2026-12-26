@@ -27,6 +27,31 @@ const cpu = (work: () => unknown): number => {
   work();
   return process.cpuUsage(before).user / 1_000;
 };
+/** How many times maps and sets are asked during the work: the same number on every machine, unlike its time. */
+const lookups = (work: () => unknown): number => {
+  const { get, has } = Map.prototype;
+  const hasInSet = Set.prototype.has;
+  let count = 0;
+  Map.prototype.get = function (key) {
+    count++;
+    return get.call(this, key);
+  };
+  Map.prototype.has = function (key) {
+    count++;
+    return has.call(this, key);
+  };
+  Set.prototype.has = function (value) {
+    count++;
+    return hasInSet.call(this, value);
+  };
+  try {
+    work();
+  } finally {
+    Object.assign(Map.prototype, { get, has });
+    Set.prototype.has = hasInSet;
+  }
+  return count;
+};
 const tablesOf = (file: Uint8Array) => {
   const { sheets } = read(file);
   return { sheets, ...findSheetTables(sheets.map((sheet) => sheet.records.map((record) => record.cells))) };
@@ -94,13 +119,19 @@ describe("sec2576: hostile books", { timeout: 120_000 }, () => {
       identityColumns: [],
       rows: Array.from({ length: rows }, () => headers.map((_, i) => (i === 0 ? name : ""))),
     });
-    const sheets = Array.from({ length: 600 }, (_, i) => ({
+    const sheets = Array.from({ length: 300 }, (_, i) => ({
       name: `S${i}`,
       hidden: i % 3 === 0,
       unrecognised: 0,
       tables: i % 3 === 0 ? Array.from({ length: 60 }, () => table(1, "a")) : [table(60, "b")],
     }));
-    expect(cpu(() => repeatedSheets(sheets))).toBeLessThan(4_000);
+    const cells = sheets
+      .flatMap((sheet) => sheet.tables)
+      .reduce((sum, { rows }) => sum + rows.length * 100, 0);
+    const asked = lookups(() => repeatedSheets(sheets));
+    expect(asked).toBeGreaterThan(cells);
+    // Asking every table of a hidden sheet again for each visible sheet takes more than 60 lookups a cell.
+    expect(asked).toBeLessThan(8 * cells);
   });
 
   it("ENG-13@engine FR 4: long cells are not copied for every set of shared columns", () => {

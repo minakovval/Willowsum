@@ -65162,6 +65162,45 @@
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 9007199254740991
+                                },
+                                "checks": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string"
+                                          },
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "passed",
+                                              "failed",
+                                              "impossible"
+                                            ],
+                                            "x-extensible-enum": true
+                                          },
+                                          "currency": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "state",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -65172,7 +65211,8 @@
                                 "engineVersion",
                                 "profileSetVersion",
                                 "reconciliation",
-                                "errorRows"
+                                "errorRows",
+                                "checks"
                               ],
                               "additionalProperties": false
                             }
