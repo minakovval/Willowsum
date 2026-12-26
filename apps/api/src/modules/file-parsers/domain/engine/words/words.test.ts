@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BALANCE_PHRASES, DIRECTION_MARKS, DIRECTION_WORDS, TOTAL_PHRASES } from "../table/figure-words.ts";
 import { FIGURE_ADDITIONS } from "./figures-additions.ts";
 import { DICTIONARIES, normalizeHeader, rolesOfHeader } from "./roles.ts";
-import { PINNED } from "./words.pinned.test-helper.ts";
+import { PINNED } from "../../../../../../test/engine-words.pinned.test-helper.ts";
 import { flatten, wordChanges } from "./words.diff.test-helper.ts";
 
 const LANGUAGES = "en de fr es pt it nl pl cs sk ro hu el sv da nb fi uk".split(" ");
