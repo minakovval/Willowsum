@@ -369,6 +369,17 @@ function movement(input: DirectionInput, drafts: readonly Draft[]): Decimal | nu
   return balanceMeans === "debt" ? change.negated() : change;
 }
 
+/** The change of the balance each row makes when the table's marks are taken one way; null where they say nothing. */
+const signedBy = (drafts: readonly Draft[], flip: number): (Decimal | null)[] =>
+  drafts.map(({ side, magnitude }) =>
+    // A zero needs no side: its link is checked like any other.
+    magnitude === null || (side === null && !magnitude.isZero())
+      ? null
+      : (side === "in") === flip > 0
+        ? magnitude
+        : magnitude.negated(),
+  );
+
 interface Verdict {
   readonly rule: Rule<DirectionChoice>;
   readonly unlinked: readonly number[];
@@ -413,15 +424,7 @@ function tableRule(
     for (const placed of placements(input)) {
       for (const choice of choices) {
         const flip = debt * placed.turn * (choice === "as-marked" ? 1 : -1);
-        const signed = drafts.map(({ side, magnitude }) =>
-          // A zero needs no side: its link is checked like any other.
-          magnitude === null || (side === null && !magnitude.isZero())
-            ? null
-            : (side === "in") === flip > 0
-              ? magnitude
-              : magnitude.negated(),
-        );
-        const walked = walk(input, placed, signed, drafts);
+        const walked = walk(input, placed, signedBy(drafts, flip), drafts);
         if (walked.state === "unknown") unknown = true;
         if (walked.state !== "holds") continue;
         // A row is checked only when every placement that holds has checked it.
@@ -468,6 +471,9 @@ interface GroupVerdict {
   /** The side the balances suggest, proven or not. */
   readonly likely: ReadonlyMap<string, Side>;
   readonly unlinked: readonly number[];
+  readonly holding: readonly { readonly placed: Placed; readonly strong: boolean }[];
+  /** A placement that may still be the true one, though it does not hold. */
+  readonly possible: boolean;
   /** Whether the printed balances leave this side possible: a broken chain leaves none. */
   readonly allows: (group: string, side: Side) => boolean;
 }
@@ -482,7 +488,7 @@ function groupsByChain(
   groups: readonly string[],
 ): GroupVerdict {
   const debt = input.balanceMeans === "debt" ? -1 : 1;
-  const holding: { sides: Map<string, Side>; strong: boolean }[] = [];
+  const holding: { placed: Placed; sides: Map<string, Side>; strong: boolean }[] = [];
   // Rows some placement that holds has not checked: no link reaches them, or theirs holds only as a sum, and another
   // choice of their sides might add up to the same.
   const unchecked = new Set<number>();
@@ -551,7 +557,7 @@ function groupsByChain(
     const walked = walk(input, placed, signed, drafts);
     if (open || walked.state === "unknown") unknown = true;
     else if (walked.state === "holds") {
-      holding.push({ sides, strong: isEvidential(input, drafts, walked) });
+      holding.push({ placed, sides, strong: isEvidential(input, drafts, walked) });
       for (const row of [...walked.unlinked, ...mixed]) unchecked.add(row);
     } else rival = true;
   }
@@ -564,7 +570,7 @@ function groupsByChain(
   const allows = (group: string, side: Side) =>
     !hasChain(input) || unknown || holding.some(({ sides }) => (sides.get(group) ?? side) === side);
   const unlinked = holding.length > 0 ? [...unchecked].sort((a, b) => a - b) : [...input.rows.keys()];
-  return { proven, likely, unlinked, allows };
+  return { proven, likely, unlinked, holding, possible: unknown || rival, allows };
 }
 
 /** Opening and closing balances over the types: a type is proven when every choice that adds up gives it one side. */
@@ -691,7 +697,8 @@ function assertRows(input: DirectionInput): void {
     throw new DirectionError("DIRECTION_INPUT_INVALID");
 }
 
-export function decideDirection(input: DirectionInput): Direction {
+/** The rows before any rule, and what the direction is read from. */
+function readRows(input: DirectionInput) {
   assertRows(input);
   const pair = input.headers.length === 2;
   const values = new Map<string, number>();
@@ -714,6 +721,60 @@ export function decideDirection(input: DirectionInput): Direction {
     !amounts.some((cell) => cell.value.isNegative());
   const drafts = pair ? columnDrafts(input) : singleDrafts(input, words);
   checkTypeWords(input, drafts);
+  return { pair, values, marked, alike, byType, drafts };
+}
+
+export interface ChainState {
+  /** `unknown`: a link cannot be told, so the chain neither holds nor is ruled out. */
+  readonly state: "holds" | "broken" | "unknown";
+  /** Every way that holds passes the thresholds of ENG-06 FR 4. */
+  readonly evidential: boolean;
+  /** The ways that hold: the choice of the table's rule (null: a side per row or type) and the rows oldest first. */
+  readonly holding: readonly {
+    readonly choice: "as-marked" | "reversed" | null;
+    readonly chronological: readonly number[];
+  }[];
+}
+
+/** Whether the balance chain of these rows holds, by the same readings `decideDirection` tries (ENG-06 FR 3). */
+export function chainOf(input: DirectionInput): ChainState {
+  const { pair, marked, alike, byType, drafts } = readRows(input);
+  if (!hasChain(input)) return { state: "broken", evidential: false, holding: [] };
+  const chronological = ({ sequence, turn }: Placed) => (turn === 1 ? sequence : [...sequence].reverse());
+  const found = (holding: ChainState["holding"], weak: boolean, possible: boolean): ChainState => ({
+    state: holding.length > 0 ? "holds" : possible ? "unknown" : "broken",
+    evidential: holding.length > 0 && !weak && !possible,
+    holding,
+  });
+  if (!byType) {
+    const holding: ChainState["holding"][number][] = [];
+    const debt = input.balanceMeans === "debt" ? -1 : 1;
+    let weak = false;
+    let unknown = false;
+    for (const placed of placements(input)) {
+      for (const choice of ["as-marked", "reversed"] as const) {
+        const flip = debt * placed.turn * (choice === "as-marked" ? 1 : -1);
+        const walked = walk(input, placed, signedBy(drafts, flip), drafts);
+        if (walked.state === "unknown") unknown = true;
+        if (walked.state !== "holds") continue;
+        weak ||= !isEvidential(input, drafts, walked);
+        holding.push({ choice, chronological: chronological(placed) });
+      }
+    }
+    // Amounts of one sign that no whole-table reading fits are read row by row, as `decideDirection` does.
+    if (holding.length > 0 || pair || marked || !alike) return found(holding, weak, unknown);
+  }
+  const groups = drafts.map((_, row) => (byType && input.rows[row]!.type?.trim()) || ` ${row}`);
+  const chain = groupsByChain(input, drafts, groups);
+  return found(
+    chain.holding.map(({ placed }) => ({ choice: null, chronological: chronological(placed) })),
+    chain.holding.some(({ strong }) => !strong),
+    chain.possible,
+  );
+}
+
+export function decideDirection(input: DirectionInput): Direction {
+  const { pair, values, marked, alike, byType, drafts } = readRows(input);
   const balances = input.rows.some((row) => row.balance !== null);
   const base = { marks: [], types: [], oneSign: alike && !byType && !balances && !marked };
 

@@ -1,0 +1,261 @@
+// What each column of a table may be (ENG-06 FR 1, FR 4), from its values and, only for the order of the variants, its
+// header words. Header words never prove a role and never remove the only candidate.
+import type { Decimal } from "@willowsum/domain-kernel";
+
+import { allowsDirectionMark, sideOfWord } from "../direction/words.ts";
+import type { DirectionCell } from "../direction/decide.ts";
+import {
+  answerNumberQuestion,
+  decideNumberColumn,
+  readNumberCell,
+  type NumberColumn,
+} from "../numbers/column.ts";
+import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/parse.ts";
+import type { FoundTable } from "../table/find.ts";
+import { isNoValue, rowShape } from "../table/values.ts";
+import { wordingOf } from "../table/totals.ts";
+
+/** The only header words of this part; the dictionary of FR 2 is another part's. */
+const HEADER_WORDS = {
+  /** A quantity, a number, a price or a securities position (ENG-06 FR 4). */
+  contradicts: [
+    ...["quantity", "qty", "number", "no", "№", "price", "position", "units", "shares"],
+    ...["кількість", "номер", "ціна", "позиція"],
+  ],
+  /** Those of them that name a quantity or a number. */
+  quantity: ["quantity", "qty", "number", "no", "№", "units", "shares", "кількість", "номер"],
+  amount: ["amount", "sum", "total", "сума", "разом"],
+  balance: ["balance", "saldo", "solde", "залишок"],
+} as const;
+
+/** A constant whole number up to this is taken for a quantity. */
+const MAX_QUANTITY = 10;
+
+/** Cells of signs only («?», «###») hide what they held. */
+const ONLY_SIGNS = /^[^\p{L}\p{N}]+$/u;
+/** A text that begins as money does: digits with two places. */
+const MONEY_LIKE = /^\s*[-+(]?\s*\d[\d\s.,']*[.,]\d{2}(?!\d)/;
+const CURRENCY_TEXT = /^(?:\p{Sc}|[A-Z]{3}|грн\.?)$/u;
+/** What may stand beside an amount: a direction mark or a currency. */
+const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || CURRENCY_TEXT.test(text);
+
+export interface HeaderHint {
+  readonly contradicts: boolean;
+  readonly quantity: boolean;
+  readonly amount: boolean;
+  readonly balance: boolean;
+}
+
+export interface Figure {
+  readonly column: number;
+  readonly number: NumberColumn;
+  /** By data row; null where the cell is empty or not read. */
+  readonly values: readonly (Decimal | null)[];
+  /** By data row: the cell holds something that is not read. */
+  readonly unread: readonly boolean[];
+  readonly hint: HeaderHint;
+  /** A counter or a quantity gets neither the amount nor the balance role (edge case 3). */
+  readonly excluded: "row-number" | "quantity" | null;
+  /** The first column with the same values: either gives the same operations. */
+  readonly sameAs: number;
+}
+
+export interface UnreadColumn {
+  readonly column: number;
+  readonly balance: boolean;
+  /** By data row: the cell holds something. */
+  readonly filled: readonly boolean[];
+}
+
+export interface Table {
+  /** The records of the table that are data: every column below is aligned with them. */
+  readonly data: readonly number[];
+  /** A record the ledger may not take for an operation: it has no date, or its words are a balance's or a total's. */
+  readonly optional: readonly boolean[];
+  readonly dates: readonly number[];
+  readonly figures: ReadonlyMap<number, Figure>;
+  /** The column of direction marks or words. */
+  readonly marks: number | null;
+  readonly currencies: readonly number[];
+  readonly texts: readonly number[];
+  /** Text columns that may be money which is not read: they look like it, or their header names a balance. */
+  readonly unreadColumns: readonly UnreadColumn[];
+  readonly headers: readonly string[];
+}
+
+function hintOf(header: string): HeaderHint {
+  const words = new Set(
+    header
+      .toLowerCase()
+      .split(/[^\p{L}№]+/u)
+      .filter(Boolean),
+  );
+  const has = (list: readonly string[]) => list.some((word) => words.has(word));
+  return {
+    contradicts: has(HEADER_WORDS.contradicts),
+    quantity: has(HEADER_WORDS.quantity),
+    amount: has(HEADER_WORDS.amount),
+    balance: has(HEADER_WORDS.balance),
+  };
+}
+
+function excludedAs(
+  values: readonly (Decimal | null)[],
+  cells: readonly string[],
+  hint: HeaderHint,
+  unread: readonly boolean[],
+): Figure["excluded"] {
+  // What is not read may be money: the cells that are read do not tell what the column is.
+  if (unread.includes(true)) return null;
+  // A column its header calls an amount or a balance stays a variant.
+  if (!hint.contradicts && (hint.amount || hint.balance)) return null;
+  const read = values.filter((value) => value !== null);
+  if (read.length < 3) return null;
+  const whole = cells.every((cell) => isNoValue(cell) || /^\d+$/.test(cell.trim()));
+  const step = read[1]!.minus(read[0]!);
+  // Row numbers are whole and stand on most rows: a few debits may grow by one too.
+  const numbers = whole && read.length * 2 > cells.length && step.abs().equals("1");
+  if (numbers && read.every((v, i) => i === 0 || v.minus(read[i - 1]!).equals(step))) {
+    return "row-number";
+  }
+  // A constant alone may be a fee or a subscription: only a header makes it a quantity.
+  if (!hint.quantity) return null;
+  const [first] = read as [Decimal];
+  return whole && first.abs().lte(MAX_QUANTITY) && read.every((v) => v.equals(first)) ? "quantity" : null;
+}
+
+/** Whether the printed figures of one column always change by the other column's figure of that row. */
+function movesBy({ values }: Figure, { values: amounts }: Figure): boolean {
+  const fits = (from: number, by: number) => {
+    const [a, b, amount] = [values[from], values[from + 1], amounts[by]];
+    return !!a && !!b && !!amount && b.minus(a).abs().equals(amount.abs());
+  };
+  // The first link that does not fit ends the look: it runs for many pairs of columns.
+  const all = (shift: 0 | 1) => {
+    for (let row = 1; row < values.length; row++) if (!fits(row - 1, row - shift)) return false;
+    return true;
+  };
+  return all(0) || all(1);
+}
+
+const mostly = (cells: readonly string[], test: (cell: string) => boolean): boolean => {
+  const filled = cells.filter((cell) => !isNoValue(cell));
+  return filled.length > 0 && filled.filter(test).length * 2 > filled.length;
+};
+
+const isFigure = (cell: string): boolean => parseNumber(cell, allows) !== null;
+
+/** `excel`: columns of numeric cells of a book. `number`: the person's answer about the decimal mark. */
+export function readTable(
+  cells: readonly (readonly string[])[],
+  table: FoundTable,
+  excel: ReadonlySet<number>,
+  number: DecimalMark | undefined,
+): Table {
+  const headerRecords = new Set(table.headerRecords);
+  const data: number[] = [];
+  for (let record = table.firstRecord; record <= table.lastRecord; record++) {
+    if (!headerRecords.has(record) && cells[record]!.some((cell) => cell.trim() !== "")) data.push(record);
+  }
+  const headers: string[] = [];
+  const dates: number[] = [];
+  const currencies: number[] = [];
+  const texts: number[] = [];
+  const unreadColumns: UnreadColumn[] = [];
+  const figureCells = new Map<number, string[]>();
+  let marks: number | null = null;
+  for (let column = 0; column < table.columns; column++) {
+    headers.push(
+      table.headerRecords
+        .map((record) => cells[record]![column] ?? "")
+        .join(" ")
+        .trim(),
+    );
+    const own = data.map((record) => cells[record]![column] ?? "");
+    const filled = own.filter((cell) => !isNoValue(cell));
+    if (filled.length === 0) continue;
+    if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
+    else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
+    else if (marks === null && filled.every((cell) => sideOfWord(cell) !== null)) marks = column;
+    else if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) currencies.push(column);
+    else {
+      texts.push(column);
+      const balance = hintOf(headers[column]!).balance;
+      const figures = balance
+        ? filled.some((cell) => /\d/.test(cell) || ONLY_SIGNS.test(cell.trim()))
+        : mostly(
+            own,
+            (cell) => MONEY_LIKE.test(cell) || rowShape(cell) === "figure" || ONLY_SIGNS.test(cell.trim()),
+          );
+      if (figures) unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
+    }
+  }
+  let numbers: ReadonlyMap<number, NumberColumn> = new Map(
+    [...figureCells].map(([column, own]) => [
+      column,
+      decideNumberColumn({ cells: own, allows, excel: excel.has(column) }),
+    ]),
+  );
+  if (number) numbers = answerNumberQuestion(numbers, number);
+  const figures = new Map<number, Figure>();
+  const seen = new Map<string, number>();
+  for (const [column, own] of figureCells) {
+    const decided = numbers.get(column)!;
+    const values = own.map((cell) => {
+      const { reading } = readNumberCell(decided, cell);
+      return reading.kind === "value" ? reading.value : null;
+    });
+    // A column that is not read in full is the same as no other: its texts may still differ.
+    const unread = own.map((cell, row) => values[row] === null && !isNoValue(cell));
+    const key = !unread.includes(true)
+      ? values.map((value) => value?.toString() ?? "").join(";")
+      : `#${column}`;
+    if (!seen.has(key)) seen.set(key, column);
+    const hint = hintOf(headers[column]!);
+    const excluded = excludedAs(values, own, hint, unread);
+    figures.set(column, { column, number: decided, values, unread, hint, excluded, sameAs: seen.get(key)! });
+  }
+  // A constant amount beside a balance that moves by it is an amount, not a quantity.
+  // Columns of the same values are looked at once.
+  const moved = new Map<number, boolean>();
+  for (const [column, figure] of figures) {
+    if (!figure.excluded) continue;
+    const key = figure.sameAs;
+    if (!moved.has(key)) {
+      const others = [...figures.values()].filter((other) => !other.excluded);
+      moved.set(
+        key,
+        others.some((other) => movesBy(other, figure)),
+      );
+    }
+    if (moved.get(key)) figures.set(column, { ...figure, excluded: null });
+  }
+  // Excluded only while another figure column is left to take the role.
+  if ([...figures.values()].every((figure) => figure.excluded)) {
+    for (const [column, figure] of figures) figures.set(column, { ...figure, excluded: null });
+  }
+  // An excluded column takes no role, so it stands for no other column.
+  const leads = new Map<number, number>();
+  for (const [column, figure] of figures) {
+    if (figure.excluded) continue;
+    if (!leads.has(figure.sameAs)) leads.set(figure.sameAs, column);
+    figures.set(column, { ...figure, sameAs: leads.get(figure.sameAs)! });
+  }
+  const optional = data.map((record) => {
+    const row = cells[record]!;
+    const words = texts.map((column) => row[column] ?? "").join(" ");
+    const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
+    return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
+  });
+  return { data, optional, dates, figures, marks, currencies, texts, unreadColumns, headers };
+}
+
+/** A cell as `decideDirection` takes it. */
+export function directionCell(figure: Figure, cell: string): DirectionCell | null {
+  const { reading } = readNumberCell(figure.number, cell);
+  if (reading.kind !== "value") return null;
+  const parsed = figure.number.excel ? null : parseNumber(cell, allows);
+  const word = [parsed?.before, parsed?.after].find((text) => !!text && allowsDirectionMark(text, "after"));
+  const sign = parsed ? parsed.sign : reading.value.isNegative() ? "minus" : null;
+  return { value: reading.value, sign, word: word ?? null };
+}
