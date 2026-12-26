@@ -28464,6 +28464,12 @@ export interface operations {
                             }[];
                             files: {
                                 accountId: string | null;
+                                checks: {
+                                    currency: string | null;
+                                    kind: string;
+                                    /** @enum {string} */
+                                    state: "passed" | "failed" | "impossible";
+                                }[] | null;
                                 engineVersion: string;
                                 errorRows: number;
                                 /** Format: uuid */

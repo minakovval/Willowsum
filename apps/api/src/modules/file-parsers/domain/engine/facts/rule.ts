@@ -25,6 +25,7 @@ export const BECAUSE = [
   "direction-word",
   "state-column",
   "chosen-account",
+  "same-number",
   "single-candidate",
   "several-readings",
   "row-counter",
@@ -38,6 +39,11 @@ export const BECAUSE = [
   "other-column",
   "excel-number",
   "conflicting-notation",
+  "month-name",
+  "year-first",
+  "statement-period",
+  "second-date-column",
+  "same-in-all-rows",
 ] as const;
 export type Because = (typeof BECAUSE)[number];
 
@@ -52,6 +58,8 @@ export const RULE_FIELDS = [
   "state",
   "description",
   "number",
+  "primary-date",
+  "balance-meaning",
 ] as const;
 export type RuleField = (typeof RULE_FIELDS)[number];
 

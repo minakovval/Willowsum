@@ -3,7 +3,13 @@ import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
-import { batchRecords, errorRowCounts, RECONCILIATIONS, type BatchRecord } from "../../application/index.ts";
+import {
+  batchRecords,
+  CHECK_STATES,
+  errorRowCounts,
+  RECONCILIATIONS,
+  type BatchRecord,
+} from "../../application/index.ts";
 import { applicationsTx } from "../db/applications.ts";
 import { createdAccountsTx } from "../db/created-accounts.ts";
 import { createdCategoriesTx } from "../db/created-categories.ts";
@@ -52,6 +58,19 @@ const recordSchema = z.object({
        * the bank's «Невдала» rows, which `counts.failed` holds). 0 — the file has no error file.
        */
       errorRows: z.number().int().min(0),
+      /**
+       * ENG-07 FR 6: the checks of the file's reading, each passed, failed or impossible (no figure to compare — not
+       * passed); null — none were recorded.
+       */
+      checks: z
+        .array(
+          z.object({
+            kind: z.string(),
+            state: z.enum(CHECK_STATES).meta(extensible),
+            currency: z.string().nullable(),
+          }),
+        )
+        .nullable(),
     }),
   ),
 });
@@ -78,6 +97,7 @@ const present = (
     ...f,
     recipe: f.recipe && { ...f.recipe },
     errorRows: errorRows.get(f.fileId) ?? 0,
+    checks: f.checks && f.checks.map((c) => ({ ...c })),
   })),
 });
 

@@ -111,3 +111,70 @@ export type {
 export { chainDoubts, rowOrder } from "./direction/chain.ts";
 export type { ChainDoubt, ChainEvidence, DateColumn, RowOrder } from "./direction/chain.ts";
 export { allowsDirectionMark, sideOfHeader, sideOfWord, type Side } from "./direction/words.ts";
+export {
+  answerDateOrder,
+  answerPrimaryDate,
+  answerYear,
+  dateQuestion,
+  dateReader,
+  dateReadings,
+  DatesError,
+  decideDates,
+  mainDates,
+  operationDates,
+  readDateCell,
+  yearQuestion,
+} from "./dates/column.ts";
+export type {
+  DateCalendar,
+  DateChoice,
+  DateColumnFacts,
+  DateDecision,
+  DateExample,
+  DateMark,
+  DateQuestion,
+  DateRole,
+  DatesInput,
+  MainDates,
+  MarkedDate,
+  OperationDate,
+  YearQuestion,
+} from "./dates/column.ts";
+export { DATE_ORDERS, parseDate, type DateOrder, type ParsedDate } from "./dates/parse.ts";
+export { headerKind, mentionOf, minorDigits } from "./currency/mention.ts";
+export type { HeaderKind, Mention, MentionPlace } from "./currency/mention.ts";
+export {
+  amountQuestions,
+  AmountsError,
+  answerAmounts,
+  decideAmounts,
+  MAX_AMOUNT_COLUMNS,
+} from "./currency/decide.ts";
+export type {
+  AmountColumn,
+  AmountMark,
+  AmountQuestion,
+  AmountRow,
+  AmountsAnswer,
+  AmountsInput,
+  AmountsReading,
+  Contradiction,
+  CurrencyFileMark,
+  TextColumn,
+} from "./currency/decide.ts";
+export { answerOwed, decideOwed, OwedError } from "./owed/decide.ts";
+export type { Owed, OwedExample, OwedField, OwedInput, OwedQuestion, OwedSign } from "./owed/decide.ts";
+export { accountQuestions, AccountsError, answerAccounts, decideAccounts, SKIP } from "./accounts/decide.ts";
+export type {
+  AccountBlock,
+  AccountsAnswers,
+  AccountsErrorCode,
+  AccountsInput,
+  AccountsQuestion,
+  AccountsReading,
+  AccountsTable,
+  BlockMark,
+  FileMark,
+  SkippedSheet,
+  Split,
+} from "./accounts/decide.ts";
