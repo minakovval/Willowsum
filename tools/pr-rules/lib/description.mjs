@@ -58,6 +58,9 @@ const isSeparator = (row) => /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(row);
 const unticked = (line) => /^\s*[-*]\s+\[ \]/.test(line);
 const ticked = (line) => /^\s*[-*]\s+\[[xX]\]/.test(line);
 
+/** Owner, 2026-12-23: a documents-only PR that is not sensitive needs no sections and, without one, no SP line. */
+export const isShortDescription = ({ files, truncated = false, sensitive }) => isDocumentsOnly(files, { truncated }) && !sensitive?.sensitive;
+
 /**
  * Check a PR's title and body.
  * @param {{ title: string, body: string, ids: Set<string>, sensitive?: { sensitive: boolean, categories: string[] }, files?: { filename: string, previous_filename?: string }[] }} pr
@@ -79,7 +82,7 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
     problems.push(`The title starts with ${m[1]}, but docs/requirements/ has no file for it.`);
   }
 
-  const short = isDocumentsOnly(files, { truncated: filesTruncated }) && !sensitive?.sensitive;
+  const short = isShortDescription({ files, truncated: filesTruncated, sensitive });
   const secs = sections(body);
   for (const name of short ? [] : REQUIRED_SECTIONS) {
     if (!secs.has(name)) problems.push(`The description has no «## ${name}» section (see .github/pull_request_template.md).`);

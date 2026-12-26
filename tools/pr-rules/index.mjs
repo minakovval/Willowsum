@@ -29,15 +29,16 @@ import { selectE2e } from './lib/e2e-select.mjs';
 import { engineIdle } from './lib/engine-idle.mjs';
 import { recordEngineIdle } from './lib/engine-idle-at.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
-import { checkDescription, requirementIds } from './lib/description.mjs';
+import { checkDescription, isShortDescription, requirementIds } from './lib/description.mjs';
 import { continuationProblems, readContinuation } from './lib/direction-line.mjs';
 import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { DAILY_CHECK, baseMapFor, closeAlertIssue, closeAlertOnDone, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
-import { changedFilesLocal, localClassification } from './lib/local.mjs';
+import { branchCommitsLocal, changedFilesLocal, localClassification } from './lib/local.mjs';
 import { releaseErrorCount } from '../req-check/index.mjs';
 import { releaseGateProblems } from './lib/release-gate.mjs';
+import { firstNonMerge, spFirstApplies, spFirstProblems } from './lib/sp-first.mjs';
 import { spProblems } from './lib/sp-line.mjs';
 import { preCommit } from './lib/pre-commit.mjs';
 import {
@@ -137,6 +138,29 @@ async function reviewIdsFor(gh, pr) {
   return countedReviewIds(reviews, pr.base?.repo?.owner?.login);
 }
 
+/**
+ * PRC-02 «SP before work»: the PR's commits (oldest first, at most 250, so the first one is always listed) and whether
+ * the first non-merge one is empty: its tree equals its parent's (one small request). An API failure is a problem.
+ */
+async function spFirstFromApi(gh, pr, documentsOnly) {
+  const at = { body: pr.body, createdAt: pr.created_at, documentsOnly };
+  if (!spFirstApplies(at)) return [];
+  try {
+    const listed = await gh.paginate(`/{repo}/pulls/${pr.number}/commits?per_page=100`);
+    const commits = listed.map((c) => ({ sha: c.sha, message: c.commit.message, parents: c.parents, tree: c.commit.tree.sha }));
+    const first = firstNonMerge(commits);
+    if (first) {
+      const parent = first.parents[0]?.sha;
+      if (!/^[0-9a-f]{40}$/.test(parent ?? '')) throw new Error('the first commit has no parent');
+      const tree = (await gh.get(`/{repo}/git/commits/${parent}`)).tree.sha;
+      first.empty = first.tree === tree;
+    }
+    return spFirstProblems({ ...at, commits });
+  } catch (e) {
+    return [`SP before work: the PR's commits could not be read (${errorClass(e)}); re-run the job.`];
+  }
+}
+
 async function description() {
   const pr = pullRequestEvent();
   const gh = client();
@@ -156,6 +180,8 @@ async function description() {
     reviewIds,
     createdAt: pr.created_at,
   });
+  const documentsOnly = isShortDescription({ files, truncated: files.length < (pr.changed_files ?? 0), sensitive });
+  problems.push(...(await spFirstFromApi(gh, pr, documentsOnly)));
   // АН-2: the PRs named by «PR-продовження:» exist.
   problems.push(...(await continuationProblems(pr.body, async (n) => (await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data !== null, { self: pr.number, createdAt: pr.created_at })));
   // plan-release §4a: the release of the PR's wave has passed «Перед стартом» — read at the tip of the base branch, not
@@ -365,6 +391,8 @@ async function local() {
     console.log(`Acts on the cloud or production — the owner's approval is needed on the PR: ${safeName(approval.reasons.join('; '))}`);
   }
   const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt: new Date().toISOString() });
+  const spFirst = { body, createdAt: new Date().toISOString(), documentsOnly: isShortDescription({ files, sensitive }) };
+  if (spFirstApplies(spFirst)) problems.push(...spFirstProblems({ ...spFirst, commits: branchCommitsLocal(root, base) }));
   if (readContinuation(body).numbers.length) console.log('«PR-продовження» is not looked up locally (no network): CI checks that the named PRs exist.');
   // plan-release §4a: the working tree's release card; whether the row 3 PR is merged — through `gh api` when it works.
   const readTree = async (p) => (fs.existsSync(path.join(root, p)) ? fs.readFileSync(path.join(root, p), 'utf8') : null);

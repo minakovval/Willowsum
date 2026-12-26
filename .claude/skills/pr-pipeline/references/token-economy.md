@@ -19,3 +19,5 @@ Read when you choose a model for an agent.
 - A Sonnet reviewer says in its report that no test assertion was removed or weakened.
 - Full suites run on CI; locally only the tests of the changed code. Never resume a reviewer; resume an author only below
   about 100 000 tokens of context.
+- **Waiting thread** (owner, 2026-12-26): while it waits for CI, an agent or an answer, it wakes itself every 50 minutes with
+  `send_later`, at most 4 times per pause, then stops. A wake checks what it waits for and writes to nobody.

@@ -4,7 +4,8 @@
 // only when the owner put the label (issue events). Fake `gh api`; nothing calls GitHub.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MODEL_CHECK_CUTOFF, SIZE_LIMIT, evaluate, modelLine, moduleOf, needsSizeException, sizeLine } from '../lib/merge-ready.mjs';
+import { MODEL_CHECKED_CATEGORIES, MODEL_CHECK_CUTOFF, SIZE_LIMIT, evaluate, modelLine, moduleOf, needsSizeException, sizeLine } from '../lib/merge-ready.mjs';
+import { SENSITIVE_PATHS } from '../lib/paths.mjs';
 
 const A = 'a'.repeat(40);
 const OWNER = { login: 'owner' };
@@ -72,11 +73,21 @@ test('model: a Model: line in code, a quote or a comment, or in a plain verdict-
   assert.equal(modelLine([review(2, 'Model: opus\nVerdict: Ready'), review(3, SEC('sonnet'))], ['money'], NEW).ok, false);
 });
 
-test('model: sensitive:pipeline and other categories are not checked', async () => {
-  for (const cat of ['pipeline', 'auth', 'infrastructure']) {
-    const r = await run({ labels: ['sensitive', `sensitive:${cat}`], reviews: [review(2, SEC('claude-sonnet-5'))] });
-    assert.equal(find(r, /model/), undefined, cat);
+test('model: sensitive:pipeline is not checked', async () => {
+  const r = await run({ labels: ['sensitive', 'sensitive:pipeline'], reviews: [review(2, SEC('claude-sonnet-5'))] });
+  assert.equal(find(r, /model/), undefined);
+});
+
+// Owner decision 2026-12-26: ordinary reviews Sonnet, security reviews Opus.
+test('model: auth and infrastructure need an Opus security review; the list names only paths.mjs categories', async () => {
+  for (const cat of ['auth', 'infrastructure']) {
+    const bad = await run({ labels: ['sensitive', `sensitive:${cat}`], reviews: [review(2, SEC('claude-sonnet-5'))] });
+    assert.equal(bad.ready, false, cat);
+    assert.match(find(bad, /model/), /^FAIL model[^:]*: .*not Opus/, cat);
+    const ok = await run({ labels: ['sensitive', `sensitive:${cat}`], reviews: [review(2, SEC('claude-opus-4-7'))] });
+    assert.match(find(ok, /model/), /^ok\s+model/, cat);
   }
+  assert.deepEqual([...MODEL_CHECKED_CATEGORIES].sort(), [...Object.keys(SENSITIVE_PATHS).filter((c) => c !== 'pipeline'), 'unlisted'].sort());
 });
 
 test('model: PRs created before the cutoff are exempt; at the cutoff checked; no created_at fails closed', async () => {

@@ -38,10 +38,16 @@ const MAX_LINE_CHARS = 512;
 const plain = (text: string, bound: number = MAX_LINE_CHARS): string =>
   stripInvisible(text.slice(0, bound)).normalize("NFC").trim();
 
+/** The candidates of a text that is a short form and nothing else. */
+const shortForm = (seen: string): readonly string[] | undefined =>
+  data.SHORT_FORMS.get(seen.replace(/\.$/u, ""));
+
 export function mentionOf(text: string, place: MentionPlace): Mention {
   const bound = place === "cell" ? MAX_SHAPED_CHARS : MAX_LINE_CHARS;
   const seen = plain(text, bound);
   if (seen === "") return NONE;
+  const short = place === "cell" && text.length <= bound ? shortForm(seen) : undefined;
+  if (short) return { codes: [], shared: [short] };
   const codes = new Set<string>();
   const shared: (readonly string[])[] = text.length > bound ? [UNKNOWN] : [];
   for (const [sign] of seen.matchAll(SIGN)) shared.push(data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
@@ -101,6 +107,7 @@ export function isCurrencyText(text: string): boolean {
   if (text.length > MAX_SHAPED_CHARS) return false;
   const seen = plain(text, MAX_SHAPED_CHARS);
   if (/\p{N}/u.test(seen)) return false;
+  if (shortForm(seen)) return true;
   const words = seen.match(WORD) ?? [];
   const lower = words.map((word) => word.toLowerCase());
   for (let i = 0; i < words.length;) {
