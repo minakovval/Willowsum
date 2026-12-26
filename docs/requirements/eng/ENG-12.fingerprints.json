@@ -6,6 +6,7 @@
   "engine/FR 5": "dfeec7a2a37b2170",
   "engine/FR 6": "44a39cc424b1ddb1",
   "engine/FR 7": "aab5d62eb4b735c7",
+  "engine/FR 8": "4873fda69ace82c7",
   "engine/FR 9": "2e63bfbacf53d00f",
   "engine/FR 10": "53ac27f18c359174",
   "engine/FR 13": "732804666d332114",
@@ -14,6 +15,7 @@
   "engine/AC 1": "bef5dc7aaae32897",
   "engine/AC 2": "cfe0876998454169",
   "engine/AC 3": "85fda2a82d558301",
+  "engine/AC 4": "d42f019a9b421944",
   "engine/AC 5": "d756c49ce589d1f2",
   "engine/AC 6": "2dc3a646823db997",
   "engine/AC 7": "b6ad5a16f3e104d1",
@@ -23,5 +25,7 @@
   "engine/AC 14": "5deff97dd5b78328",
   "engine/AC 16": "dba12bb38dde8f67",
   "engine/AC 17": "070e60146f9a757f",
-  "engine/AC 18": "6d61591d9d2bfd87"
+  "engine/AC 18": "6d61591d9d2bfd87",
+  "engine/AC 20": "eda874f11aad0a66",
+  "engine/AC 21": "0f22b1a7fc5396c7"
 }
