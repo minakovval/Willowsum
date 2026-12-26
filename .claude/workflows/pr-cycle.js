@@ -37,7 +37,7 @@ const rv = (skill, slot) => `${C}\nLoad ${skill} and review PR #${N} at head ${H
 let r, s
 if (REVIEW) {
   phase('Review')
-  const jobs = [() => agent(rv('review-pr', A.slot + 10), { label: `review:#${N}`, phase: 'Review', schema: OUT, agentType: 'pr-reviewer', model: A.reviewModel || 'opus' })]
+  const jobs = [() => agent(rv('review-pr', A.slot + 10), { label: `review:#${N}`, phase: 'Review', schema: OUT, agentType: 'pr-reviewer', model: A.reviewModel || 'sonnet' })]
   if (A.sensitive) jobs.push(() => agent(rv('security-review', A.slot + 20), { label: `security:#${N}`, phase: 'Review', schema: OUT, agentType: 'pr-reviewer', model: A.secModel || 'opus' }))
   ;[r, s] = await parallel(jobs)
   if (!r || (A.sensitive && !s)) return { a, r, s }
@@ -68,7 +68,7 @@ phase('Fix')
 const f = await agent(`${C}\nLoad fix-review-findings for PR #${N} (head ${H}). Reviews: review-pr ${r.review_id} (${r.verdict}, patch ${r.patch || 'none'})${s ? `; security ${s.review_id} (${s.verdict}, patch ${s.patch || 'none'})` : ''}. Apply blocking items from the patches verbatim (security wins on conflict); fix cheap non-blocking items only if the reviewer gave a patch. If you must deviate from a patch, stop: verdict «blocked». Merge origin/main if behind (separate commit, same push). Scratchpad ${S}/pr${N}-fix/. Push; return new head and «pushed».`, { label: `fix:#${N}`, phase: 'Fix', schema: OUT, agentType: 'pr-author', model: 'sonnet' })
 if (!f || f.verdict !== 'pushed') return { a, r, s, f }
 phase('Confirm')
-const c = await agent(`${C}\nConfirmation round on PR #${N}: old head ${H}, findings review-pr ${r.review_id}${s ? `, security ${s.review_id}` : ''}; new head ${f.head}. Load review-pr${s ? ' and security-review (§7 if the diff adds a guard, endpoint, query or sensitive path)' : ''}; check the diff since ${H} fixes the findings and changes nothing else (a merge of main must be mechanical: compare git merge-tree with the merge commit's tree). Scratchpad ${S}/pr${N}-conf/. Post ${s ? 'two reviews («Verdict: …» and «Security verdict: …»)' : 'one review («Verdict: …»)'} on ${f.head}; each review body MUST contain the line «Model: <your model id>». Return head and verdict(s).`, { label: `confirm:#${N}`, phase: 'Confirm', schema: OUT, agentType: 'pr-reviewer', model: 'opus' })
+const c = await agent(`${C}\nConfirmation round on PR #${N}: old head ${H}, findings review-pr ${r.review_id}${s ? `, security ${s.review_id}` : ''}; new head ${f.head}. Load review-pr${s ? ' and security-review (§7 if the diff adds a guard, endpoint, query or sensitive path)' : ''}; check the diff since ${H} fixes the findings and changes nothing else (a merge of main must be mechanical: compare git merge-tree with the merge commit's tree). Scratchpad ${S}/pr${N}-conf/. Post ${s ? 'two reviews («Verdict: …» and «Security verdict: …»)' : 'one review («Verdict: …»)'} on ${f.head}; each review body MUST contain the line «Model: <your model id>». Return head and verdict(s).`, { label: `confirm:#${N}`, phase: 'Confirm', schema: OUT, agentType: 'pr-reviewer', model: s ? 'opus' : 'sonnet' })
 const cok = !!c && /Ready/.test(c.verdict) && !/Changes/.test(c.verdict)
 const g = cok ? await merge(f.head) : null
 return summary({ pr: N, head: (g && g.head) || f.head, done: !!g && g.merged, a, r, s, f, c, g })
