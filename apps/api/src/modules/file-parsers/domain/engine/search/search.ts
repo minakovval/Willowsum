@@ -31,6 +31,7 @@ import {
   type DirectionChoice,
   type DirectionInput,
 } from "../direction/decide.ts";
+import { sideOfHeader, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
 import { buildLedger, NothingToImportError, type RecordLedger } from "../ledger.ts";
@@ -51,6 +52,7 @@ import {
   type Enumeration,
   type RoleSet,
 } from "./enumerate.ts";
+import { dateRole } from "../words/hints.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, readTable, type Table } from "./roles.ts";
 
@@ -166,6 +168,8 @@ interface Context {
   readonly readings: readonly DateColumn[];
   readonly dateColumn: number;
   readonly readDate: TableLayout["readDate"];
+  /** The side each header names, by column: read once, whatever the number of sets. */
+  readonly sides: readonly (Side | null)[];
 }
 
 /**
@@ -253,6 +257,7 @@ function readSet(context: Context, set: RoleSet): Read | null {
       balance: record.balance,
     })),
     headers: amounts.map((column) => table.headers[column]!),
+    headerSides: amounts.map((column) => context.sides[column]!),
     balanceMeans: input.balanceMeans,
     opening: null,
     closing: null,
@@ -437,6 +442,7 @@ function datesOf(input: SearchInput, table: Table): DateDecision | null {
   let decision = decideDates({
     columns: table.dates.map((column) => ({
       cells: table.data.map((record) => input.cells[record]![column] ?? ""),
+      ...dateRole(table.headers[column]!),
     })),
     uploadedOn: input.uploadedOn,
     ...(period ? { period } : {}),
@@ -512,6 +518,7 @@ function contextOf(input: SearchInput, table: Table): Context & { readonly main:
     readings: dates?.columns.map(dateReadings) ?? [],
     dateColumn: table.dates[position] ?? 0,
     readDate,
+    sides: table.headers.map(sideOfHeader),
   };
 }
 
@@ -541,6 +548,29 @@ function variantsOf<T extends AmountColumns | number | null>(all: readonly T[], 
   const key = (value: T) => JSON.stringify(value);
   const first = new Map(live.map((value) => [key(value), value]));
   return [...first.values(), ...all.filter((value) => !first.has(key(value)))];
+}
+
+/**
+ * The variants of the amount with what the headers say, which only orders them: a pair whose headers name the sides is
+ * offered that way round (the direction reads the same headers), and one that names both stands before the others, a
+ * live one still before the rest.
+ */
+function amountVariants(
+  sides: readonly (Side | null)[],
+  all: readonly AmountColumns[],
+  live: readonly AmountColumns[],
+): AmountColumns[] {
+  const alive = new Set(live.map((amount) => JSON.stringify(amount)));
+  const ranked = variantsOf(all, live).map((amount) => {
+    const dead = alive.has(JSON.stringify(amount)) ? 0 : 2;
+    if (typeof amount === "number") return { amount, place: dead + 1 };
+    const out = sides[amount.out]!;
+    const into = sides[amount.in]!;
+    const turned = out === "in" || (out === null && into === "out");
+    const both = out !== null && into !== null && out !== into;
+    return { amount: turned ? { out: amount.in, in: amount.out } : amount, place: dead + (both ? 0 : 1) };
+  });
+  return ranked.sort((a, b) => a.place - b.place).map((variant) => variant.amount);
 }
 
 /** The part of a search that only the decimal mark of the answers changes: reused between answers. */
@@ -583,7 +613,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   }
   if (amount === null) {
     const live = chosen.live.map((set) => set.amount);
-    open.push({ field: "amount", variants: variantsOf(seen.amounts, live) });
+    open.push({ field: "amount", variants: amountVariants(context.sides, seen.amounts, live) });
   }
   if (balance === undefined) {
     const live = chosen.live.map((set) => set.balance);

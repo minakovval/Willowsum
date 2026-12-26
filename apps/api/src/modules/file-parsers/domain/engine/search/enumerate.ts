@@ -369,7 +369,7 @@ export function uncheckedMoney(table: Table, set: RoleSet): readonly ColumnIndex
     unread[row]! || (!!values[row] && !values[row].isZero());
   const taken = new Set([...own, balance].map((figure) => figure.sameAs));
   const figures = [...table.figures.values()].filter((figure) => {
-    if (figure.excluded || figure.hint.balance || taken.has(figure.sameAs)) return false;
+    if (figure.excluded || figure.hint.namedBalance || taken.has(figure.sameAs)) return false;
     if (figure.unread.some((unread, row) => unread && unchecked(row))) return true;
     const rows = [...printed.keys()].filter((row) => moves(figure, row));
     const beside = (row: number) => own.some((amount) => moves(amount, row));

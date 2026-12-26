@@ -10,7 +10,7 @@ import {
   type Direction,
   type DirectionInput,
 } from "../direction/decide.ts";
-import { sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
+import { markedSideOfHeader, sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { ACCENT_MATTERS, LINE_PHRASES, PURCHASE_PHRASES, type LineSign } from "./words.ts";
@@ -168,7 +168,8 @@ interface Shown {
 
 function shownBy(input: OwedInput): Shown {
   const pair = input.headers.length === 2;
-  const outHeader = input.headers.map((header) => pair && sideOfHeader(header) === "out");
+  const sides = input.headerSides ?? input.headers.map(sideOfHeader);
+  const outHeader = sides.map((side) => pair && side === "out");
   const buyHeader = input.headers.map((header) => pair && isPurchase(header));
   const filled = input.rows.map(({ cells }) => cells.findIndex((cell) => cell && !cell.value.isZero()));
   return {
@@ -216,6 +217,7 @@ function pieceOf(input: OwedInput, first: number, order: RowOrder | null): Direc
   return {
     rows,
     headers: input.headers,
+    ...(input.headerSides ? { headerSides: input.headerSides } : {}),
     balanceMeans: "money",
     opening: null,
     closing: null,
@@ -244,6 +246,18 @@ function balanceSigns(input: OwedInput, whole: Direction): OwedSign[] {
     if (piece.unlinked.length < piece.rows.length) tally(pieces, piece, shown, first);
   }
   return incomeSigns(pieces);
+}
+
+/**
+ * The signs of both ways to take the sides of a pair: with the header dictionaries and without them. A header word may
+ * so only add a sign, never hide one.
+ */
+function moneySigns(input: OwedInput, whole: Direction): OwedSign[] {
+  const signs = balanceSigns(input, whole);
+  if (input.headers.length !== 2) return signs;
+  const marked = { ...input, headerSides: input.headers.map(markedSideOfHeader) };
+  const before = balanceSigns(marked, decideDirection({ ...marked, balanceMeans: "money" }));
+  return [...new Set([...signs, ...before])];
 }
 
 /** The figure to show: one above zero if any, so the answer reads as it is; else one below. */
@@ -287,7 +301,7 @@ export function decideOwed(given: OwedInput): Owed {
   let direction: Direction | null = null;
   if (chosen === "money" && balances) {
     const asMoney = decideDirection({ ...input, balanceMeans: "money" });
-    signs = [...texts, ...balanceSigns(input, asMoney)];
+    signs = [...texts, ...moneySigns(input, asMoney)];
     if (signs.length === 0) direction = asMoney;
   }
   const proven = direction !== null;

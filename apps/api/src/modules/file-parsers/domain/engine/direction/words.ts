@@ -1,6 +1,7 @@
 // Looking a printed word up in the direction dictionary (ENG-03 FR 3, FR 5). What is found only suggests a side.
 import type { TextAllowed } from "../numbers/parse.ts";
 import { DIRECTION_MARKS, DIRECTION_WORDS } from "../table/figure-words.ts";
+import { addedWords, wordHint } from "../words/hints.ts";
 
 /** `in`: money comes to the holder; `out`: it leaves. */
 export type Side = "in" | "out";
@@ -11,30 +12,55 @@ const entries = (words: Partial<Record<WordSide, readonly string[]>>): [string, 
     list.map((word): [string, WordSide] => [word, side as WordSide]),
   );
 
-const MARKS: ReadonlyMap<string, WordSide> = new Map(entries(DIRECTION_MARKS));
-const WORDS: ReadonlyMap<string, WordSide> = new Map([...entries(DIRECTION_WORDS), ...MARKS]);
+// Of the added words only a neutral one may stand beside a number: it only makes the row asked.
+const MARKS: ReadonlyMap<string, WordSide> = new Map([
+  ...entries(DIRECTION_MARKS),
+  ...entries({ neutral: addedWords("neutral") }),
+]);
+/** The words a header is searched for; a header that has none of them is looked up in the header dictionaries. */
+const HEADER_SIDES: ReadonlyMap<string, WordSide> = new Map([...entries(DIRECTION_WORDS), ...MARKS]);
+const WORDS: ReadonlyMap<string, WordSide> = new Map([
+  ...entries({ in: addedWords("in"), out: addedWords("out") }),
+  ...HEADER_SIDES,
+]);
 
 const plain = (text: string): string => text.trim().toLowerCase();
 
 /** The side a whole mark or word suggests, or null for any other text: no part of a longer text counts. */
 export const sideOfWord = (text: string): WordSide | null => WORDS.get(plain(text)) ?? null;
 
+/** A word of a number format stands beside a number, so only the words from before the additions, and a neutral one. */
+export const standsInFormat = (text: string): boolean => HEADER_SIDES.has(plain(text));
+
 /** For `parseNumber`: only a whole direction mark may stand beside the number, so «EUR.50» never reads as 50. */
 export const allowsDirectionMark: TextAllowed = (text) => MARKS.has(plain(text));
 
-/** The side a column's header suggests («Paid out (£)»); null when it names none or both. */
-export function sideOfHeader(header: string): Side | null {
+/** The direction words a header holds. */
+function sidesInHeader(header: string): ReadonlySet<WordSide> {
   const words = plain(header)
     .split(/[^\p{L}]+/u)
     .filter(Boolean);
   const whole = words.join(" ");
   const padded = ` ${whole} `;
   const found = new Set<WordSide>();
-  for (const [word, side] of WORDS) {
+  for (const [word, side] of HEADER_SIDES) {
     // A short word («in», «s») says a side only as the whole header.
     const named = word.length > 3 ? padded.includes(` ${word} `) : whole === word;
     if (named) found.add(side);
   }
+  return found;
+}
+
+const onlySide = (found: ReadonlySet<WordSide>): Side | null => {
   const [side] = found;
   return found.size === 1 && side !== "neutral" ? side! : null;
+};
+
+/** `sideOfHeader` by the direction words alone, without the header dictionaries. */
+export const markedSideOfHeader = (header: string): Side | null => onlySide(sidesInHeader(header));
+
+/** The side a column's header suggests («Paid out (£)», «Betrag (+)»); null when it names none or both. */
+export function sideOfHeader(header: string): Side | null {
+  const found = sidesInHeader(header);
+  return found.size > 0 ? onlySide(found) : wordHint(header).side;
 }

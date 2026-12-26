@@ -15,8 +15,9 @@ import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/pars
 import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
+import { wordHint } from "../words/hints.ts";
 
-/** The only header words of this part, English and Ukrainian; the dictionary of FR 2 is another part's. */
+/** Words found inside a header, English and Ukrainian; the dictionaries of FR 2 (`words/`) read the whole header. */
 export const HEADER_WORDS = {
   /** A quantity, a number, a price or a securities position (ENG-06 FR 4). */
   contradicts: [
@@ -67,6 +68,8 @@ export interface HeaderHint {
   readonly quantity: boolean;
   readonly amount: boolean;
   readonly balance: boolean;
+  /** A balance by the words found inside the header: only such a column is no money beside the amount. */
+  readonly namedBalance: boolean;
 }
 
 export interface Figure {
@@ -121,11 +124,15 @@ export function currencyMarked(cell: string): boolean {
 
 function hintOf(header: string): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);
+  const known = wordHint(header);
+  const sum = known.amount || known.credit || known.debit;
   return {
-    contradicts: has(HEADER_WORDS.contradicts),
+    // A header known as something else than money, or as a fee alone, stops a proof.
+    contradicts: has(HEADER_WORDS.contradicts) || known.other || (known.fee && !sum && !known.balance),
     quantity: has(HEADER_WORDS.quantity),
-    amount: has(HEADER_WORDS.amount),
-    balance: has(HEADER_WORDS.balance),
+    amount: has(HEADER_WORDS.amount) || sum,
+    balance: has(HEADER_WORDS.balance) || known.balance,
+    namedBalance: has(HEADER_WORDS.balance),
   };
 }
 

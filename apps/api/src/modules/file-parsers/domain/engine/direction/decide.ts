@@ -60,6 +60,8 @@ export interface DirectionInput {
   readonly opening: Decimal | null;
   readonly closing: Decimal | null;
   readonly headerContradicts: boolean;
+  /** The sides of the headers where the caller reads them itself; else `sideOfHeader` of each. */
+  readonly headerSides?: readonly (Side | null)[];
   /** Only the dates prove the order of the rows; without them the chain proves nothing. */
   readonly dateColumns: readonly DateColumn[];
   /** The other numeric columns, for the running total threshold. */
@@ -127,7 +129,7 @@ const ZERO = new Decimal("0");
 
 /** The two amount columns: the column says the side; one filled with a nonzero value is the amount (FR 5). */
 function columnDrafts(input: DirectionInput): Draft[] {
-  const named = input.headers.map(sideOfHeader);
+  const named = input.headerSides ?? input.headers.map(sideOfHeader);
   const first: Side = named[0] ?? (named[1] ? other(named[1]) : "out");
   const sides = [first, other(first)];
   const allMinus = sides.map((_, column) =>
@@ -224,7 +226,8 @@ function singleDrafts(input: DirectionInput, words: readonly Draft["word"][]): D
  * word is against its sign, its mark or its named column, is asked about.
  */
 function checkTypeWords(input: DirectionInput, drafts: readonly Draft[]): void {
-  const named = input.headers.length === 2 && input.headers.some((header) => sideOfHeader(header) !== null);
+  const sides = input.headerSides ?? input.headers.map(sideOfHeader);
+  const named = input.headers.length === 2 && sides.some((side) => side !== null);
   drafts.forEach((draft, i) => {
     const text = input.rows[i]!.type;
     const word = text === null ? null : sideOfWord(text);
