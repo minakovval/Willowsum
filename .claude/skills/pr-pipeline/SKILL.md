@@ -39,7 +39,7 @@ Two open PRs that depend on each other: the child targets `main`, says which PR 
 merge syncs with `sync-branch`. CI cannot run at all: stop merging and tell the owner at once; local runs do not replace it.
 
 Cost: a new thread per topic, or at about 140 000 tokens of context; one wake for the whole CI result, not one per
-check; from 85 % of the weekly limit only product PRs start. Models: [token economy](references/token-economy.md)
+check; a waiting thread wakes itself (token economy); from 85 % of the weekly limit only product PRs start. Models: [token economy](references/token-economy.md)
 (read when you choose a model).
 
 ## 2. Owner
