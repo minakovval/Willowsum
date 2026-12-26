@@ -225,12 +225,24 @@ export function enumerate(table: Table): Enumeration {
     }
   };
   for (const figure of singles) tryAmount(figure.column);
-  // A pair: both columns move money. A row that moves it in both does not drop the pair where neither column alone keeps
+  // A pair: both columns move money (but see below). A row that moves it in both does not drop the pair where neither column alone keeps
   // the chain; where one does, only the rows no link checks count (below). Columns that always move together (an amount
   // and its value in another currency) are no pair.
   // An unread cell may be money: a column of zeros and unread cells may be one side of a pair.
   const moving = usable.filter((f) => f.unread.includes(true) || f.values.some((v) => v && !v.isZero()));
   const moves = (figure: Figure, row: number) => !!figure.values[row] && !figure.values[row].isZero();
+  // A side of zeros only moves no money, yet its rows are operations of the pair and none of the other column alone:
+  // the pair is offered when the two never fill one row.
+  const filled = (figure: Figure, row: number) => figure.unread[row]! || !!figure.values[row];
+  for (const zeros of usable.filter((f) => !moving.includes(f) && f.values.some(Boolean))) {
+    for (const other of moving) {
+      if (zeros.values.some((_, row) => filled(zeros, row) && filled(other, row))) continue;
+      if (!spend()) break;
+      budget.rows -= table.data.length;
+      const [out, into] = [other.column, zeros.column].sort((a, b) => a - b);
+      tryAmount({ out: out!, in: into! });
+    }
+  }
   // Only a chain of single rows tells that the column alone is enough.
   const holding = new Set(
     found.flatMap(({ set, exact }) =>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { codeTable } from "../text/tables.ts";
 import { readText } from "../text/read-text.ts";
-import { AMOUNTS, input, lines, search, statement } from "./fixtures.test-helper.ts";
+import { AMOUNTS, day, input, lines, search, statement } from "./fixtures.test-helper.ts";
 import type * as Search from "./search.ts";
 import { searchPrepared, SearchError, searchTable, type SearchInput, type TableAnswers } from "./search.ts";
 import { MAX_FIELD_VARIANTS, MAX_TRIED_ANSWERS, readingsToShow, type Shown } from "./variants.ts";
@@ -342,12 +342,54 @@ describe("growth is a count of searches", () => {
     expect(searches(cells)).toBeLessThanOrEqual(bound);
   });
 
+  it("ENG-06@engine FR 3: answers that read alike stop at MAX_TRIED_ANSWERS searches", () => {
+    // Twenty copies of one column: every answer reads the same, so only the count of tries can stop the tree.
+    const copies = 20;
+    const cells = [
+      ["Date", ...Array.from({ length: copies }, (_, c) => `C${c}`)],
+      ...[12, 8, 31].map((size, row) => [day(row), ...Array<string>(copies).fill(`${size},00`)]),
+      // A row without a date is no operation: here alone the columns differ, so they are not one column.
+      ["", ...Array.from({ length: copies }, (_, c) => `${c + 100},00`)],
+    ];
+    const used = searches(cells);
+    expect(readingsToShow(input(cells)).kind).toBe("fields");
+    // The table, the bounded tree, then the amounts and the directions field by field.
+    expect(used).toBeLessThanOrEqual(1 + MAX_TRIED_ANSWERS + MAX_FIELD_VARIANTS);
+  });
+
   it("ENG-06@engine FR 3: 512 columns stay within the bound", { timeout: 60_000 }, () => {
     const cells = [3, 4].map((day) => [
       `0${day}.05.2026`,
       ...Array.from({ length: 511 }, (_, c) => `${c + day},00`),
     ]);
     expect(searches(cells)).toBeLessThanOrEqual(bound);
+  });
+});
+
+describe("one row of an answered table", () => {
+  it("ENG-06@engine edge case 6: the only row that goes the other way is turned on its own", () => {
+    // Four links, too few to prove: the person answers the table, and the oldest row has no link at all.
+    const cells = statement([5000, -1200, -300, -450, -99]).map(([date, text, amount, balance]) => [
+      date!,
+      text!,
+      amount!.replace("-", ""),
+      balance!,
+    ]);
+    const table = lines("Date; Description; Amount; Balance");
+    const roles = { amount: 2, balance: 3 };
+    const out = (value: "as-marked" | "reversed", turn: boolean) =>
+      searchTable(
+        answered([...table, ...cells], {
+          roles,
+          direction: [
+            { field: "table", value },
+            ...(turn ? [{ field: "row" as const, row: 1, value: "in" as const }] : []),
+          ],
+        }),
+      ).reading!.operations.map((operation) => operation.amount?.toFixed(2));
+    const value = out("as-marked", false)[1]!.startsWith("-") ? "as-marked" : "reversed";
+    expect(out(value, false)).toEqual(["-50.00", "-12.00", "-3.00", "-4.50", "-0.99"]);
+    expect(out(value, true)).toEqual(["50.00", "-12.00", "-3.00", "-4.50", "-0.99"]);
   });
 });
 

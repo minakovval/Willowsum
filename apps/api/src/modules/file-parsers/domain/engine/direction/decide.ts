@@ -882,6 +882,18 @@ function answered(
   return ruleOf([first, second], { value, because: "person-answer" });
 }
 
+/**
+ * One row of an answered table or type, said on its own: the person's answer about many rows may be wrong about one. A
+ * pair of columns names the side of each row itself, and a proof is never overridden.
+ */
+function turned(kind: DirectionKind, row: RowDirection, value: Side, at: number): Rule<DirectionChoice> {
+  const { rule, amount } = row;
+  if (rule.basis === "proof" && amount && !amount.isZero() && amount.isNegative() !== (value === "out"))
+    throw new DirectionError("DIRECTION_PROVEN", at);
+  if (rule.basis !== "person" || kind === "columns") throw new DirectionError("DIRECTION_NO_FIELD", at);
+  return ruleOf([value, other(value)], { value, because: "person-answer" });
+}
+
 /** The person's answer to one open field (FR 5). */
 export function answerDirection(direction: Direction, answer: DirectionAnswer): Direction {
   const { kind } = direction;
@@ -902,10 +914,11 @@ export function answerDirection(direction: Direction, answer: DirectionAnswer): 
     change = (row) => (row.rule === field.rule ? after : null);
   } else {
     const row = direction.rows[answer.row];
-    // A row the table's or a type's field answers for is answered there.
-    const shared = row && (row.rule === rule || types.some((type) => type.rule === row.rule));
-    if (!row || shared || !row.magnitude) throw new DirectionError("DIRECTION_NO_FIELD", answer.row);
-    const after = answered(row.rule, answer.value, answer.row);
+    if (!row?.magnitude) throw new DirectionError("DIRECTION_NO_FIELD", answer.row);
+    const shared = row.rule === rule || types.some((type) => type.rule === row.rule);
+    const after = shared
+      ? turned(kind, row, answer.value, answer.row)
+      : answered(row.rule, answer.value, answer.row);
     change = (_, index) => (index === answer.row ? after : null);
   }
   const rows = direction.rows.map((row, index) => {
@@ -914,7 +927,11 @@ export function answerDirection(direction: Direction, answer: DirectionAnswer): 
     if (after && answer.field === "row") return rowOf("balance", row, after);
     return after ? rowOf(kind, row, after) : row;
   });
+  // «усі операції одного напряму» (FR 5): while the table's answer stands and no row goes the other way.
+  const sides = new Set(
+    rows.flatMap(({ amount }) => (amount && !amount.isZero() ? amount.isNegative() : [])),
+  );
   const marks: FileDirectionMark[] =
-    direction.oneSign && answer.field === "table" ? ["one-direction"] : [...direction.marks];
+    direction.oneSign && rule?.basis === "person" && sides.size < 2 ? ["one-direction"] : [];
   return finish({ ...direction, rule, types, rows, marks });
 }

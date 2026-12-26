@@ -41,10 +41,7 @@ function file(seed: number) {
   let balance = 100_000;
   const rows = Array.from({ length: count }, (_, i) => {
     const value = r.chance(6) ? 100 : 1 + r.below(20_000);
-    // No answer turns a single row that nothing tells apart from the others: without signs or marks, money comes in only
-    // where a balance before and after it says so.
-    const told = form !== "unsigned" || (withBalance && !sparse && i > 0);
-    const coming = form === "pair" && i < 2 ? i === 0 : told && r.chance(4);
+    const coming = form === "pair" && i < 2 ? i === 0 : r.chance(4);
     const amount = coming ? value : -value;
     balance += amount;
     const size = money(value);
@@ -79,14 +76,7 @@ function file(seed: number) {
     ...(form === "pair" ? ["Out", "In"] : form === "marks" ? ["Sum", "Kind"] : ["Sum"]),
     ...(withBalance ? ["Balance"] : []),
   ];
-  // The oldest row has no balance before it: when it alone goes the other way in a column without signs, nothing tells
-  // it, and a person's answer about the column turns it with the rest.
-  const inOrder = newest ? [...rows].reverse() : rows;
-  const oddFirst =
-    form === "unsigned" &&
-    new Set(inOrder.slice(1).map((row) => row.amount < 0)).size === 1 &&
-    inOrder[0]!.amount < 0 !== inOrder[1]!.amount < 0;
-  return { rows, cells: [header, ...rows.map((row) => row.cells)], oddFirst };
+  return { rows, cells: [header, ...rows.map((row) => row.cells)] };
 }
 
 type File = ReturnType<typeof file>;
@@ -104,15 +94,16 @@ function isTruth({ rows }: File, result: SearchResult): boolean {
   );
 }
 
-/** The person's answers for rows that have nothing to pick: the direction of each as the file truly has it. */
+/** The person's answers for single rows: each still open or read otherwise than the file truly has it. */
 function byRow(own: File, base: SearchInput, result: SearchResult): TableAnswers | null {
-  const open = result.open.find((field) => field.field === "direction");
-  if (!open || result.amount === null) return null;
+  if (result.amount === null || !result.direction) return null;
   const answers = base.answers ?? { table: base.table.firstRecord };
   const rows = result.directionRecords.flatMap((record, i) => {
     const row = result.direction!.rows[i]!;
     const truth = own.rows[record - 1]!.amount;
-    return row.amount === null && row.magnitude
+    const wrong =
+      row.amount === null || (row.rule.basis === "person" && row.amount.isNegative() !== truth < 0);
+    return wrong && row.magnitude
       ? [{ field: "row" as const, row: record, value: truth < 0 ? ("out" as const) : ("in" as const) }]
       : [];
   });
@@ -178,7 +169,7 @@ describe("property: what a card offers", () => {
           failed.push(`${seed} refused`);
           continue;
         }
-        if (!own.oddFirst && !reaches(own, base, shown, 4)) failed.push(`${seed} truth`);
+        if (!reaches(own, base, shown, 4)) failed.push(`${seed} truth`);
         const groups =
           shown.kind === "rows"
             ? [shown]

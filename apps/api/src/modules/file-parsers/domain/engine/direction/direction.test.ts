@@ -862,3 +862,66 @@ describe("the contract", () => {
     expect(Date.now() - started).toBeLessThan(20_000);
   });
 });
+
+describe("a person's answer about one row (ENG-03)", () => {
+  const unsigned = () => decideDirection(input([row("100,00"), row("20,00"), row("5,00")]));
+  const table = (value: "as-marked" | "reversed") => ({ field: "table", value }) as const;
+  const at = (index: number, value: "in" | "out") => ({ field: "row", row: index, value }) as const;
+
+  it("ENG-03@engine edge case 12: one row turns after the table's answer, only that row", () => {
+    const all = answerDirection(unsigned(), table("reversed"));
+    const value = all.rows[0]!.amount!.isNegative() ? "reversed" : "as-marked";
+    const out = answerDirection(unsigned(), table(value));
+    expect(amountsOf(out)).toEqual(["-100", "-20", "-5"]);
+    expect(out.marks).toEqual(["one-direction"]);
+    const turned = answerDirection(out, at(0, "in"));
+    expect(amountsOf(turned)).toEqual(["100", "-20", "-5"]);
+    expect(turned.rows[0]!.rule.basis).toBe("person");
+    expect(turned.marks).toEqual([]);
+    const back = answerDirection(turned, at(0, "out"));
+    expect(amountsOf(back)).toEqual(["-100", "-20", "-5"]);
+    expect(back.marks).toEqual(["one-direction"]);
+  });
+
+  it("ENG-03@engine FR 5: a later answer about the table leaves the row answered on its own", () => {
+    for (const [first, then] of [
+      ["as-marked", "reversed"],
+      ["reversed", "as-marked"],
+    ] as const) {
+      const turned = answerDirection(answerDirection(unsigned(), table(first)), at(0, "in"));
+      const again = answerDirection(turned, table(then));
+      expect(amountsOf(again)[0]).toBe("100");
+      expect(new Set(again.rows.slice(1).map((r) => r.amount!.isNegative())).size).toBe(1);
+      expect(amountsOf(again)[1]).not.toBe(amountsOf(turned)[1]);
+    }
+  });
+
+  it("ENG-03@engine FR 5: a row under a still open table has no field of its own", () => {
+    expect(() => answerDirection(unsigned(), at(0, "in"))).toThrow(
+      expect.objectContaining({ code: "DIRECTION_NO_FIELD" }),
+    );
+  });
+
+  it("ENG-03@engine FR 5: a row the chain proved is not turned", () => {
+    const rows = chained(
+      SIGNED.map((change) => change.replace(".", ",")),
+      CHANGES,
+    );
+    const found = decideDirection(input(rows));
+    expect(found.rule?.basis).toBe("proof");
+    expect(() => answerDirection(found, at(0, "in"))).toThrow(
+      expect.objectContaining({ code: "DIRECTION_PROVEN" }),
+    );
+  });
+
+  it("ENG-03@engine edge case 13: one row of an answered type turns, the others of the type stay", () => {
+    const found = decideDirection(
+      input([row("10,00", null, "Sale"), row("20,00", null, "Sale"), row("5,00", null, "Fee")]),
+    );
+    const sale = answerDirection(found, { field: "type", type: "Sale", value: "in" });
+    const turned = answerDirection(sale, at(1, "out"));
+    expect(amountsOf(turned)).toEqual(["10", "-20", null]);
+    const again = answerDirection(turned, { field: "type", type: "Sale", value: "out" });
+    expect(amountsOf(again)).toEqual(["-10", "-20", null]);
+  });
+});
