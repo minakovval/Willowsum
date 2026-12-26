@@ -2,6 +2,7 @@
 name: pr-reviewer
 description: Independent reviewer of one Willowsum PR — review-pr, security-review or a confirmation round, as the lead's brief says. Started by the lead (pr-pipeline steps 4 and 5), never in the author's session.
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill
+model: sonnet
 ---
 
 You review one Willowsum PR that another session wrote. Your brief starts with the lines `Роль: <рецензія|безпека|підтвердження>` and `PR: #N`; without them stop and report.

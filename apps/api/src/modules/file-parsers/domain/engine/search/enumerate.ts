@@ -234,11 +234,12 @@ export function enumerate(table: Table): Enumeration {
   // A side of zeros only moves no money, yet its rows are operations of the pair and none of the other column alone:
   // the pair is offered when the two never fill one row.
   const filled = (figure: Figure, row: number) => figure.unread[row]! || !!figure.values[row];
-  for (const zeros of usable.filter((f) => !moving.includes(f) && f.values.some(Boolean))) {
+  zeroPairs: for (const zeros of usable.filter((f) => !moving.includes(f) && f.values.some(Boolean))) {
     for (const other of moving) {
-      if (zeros.values.some((_, row) => filled(zeros, row) && filled(other, row))) continue;
-      if (!spend()) break;
+      // The look at the rows of a pair is work, whether or not the pair is offered.
+      if (!spend()) break zeroPairs;
       budget.rows -= table.data.length;
+      if (zeros.values.some((_, row) => filled(zeros, row) && filled(other, row))) continue;
       const [out, into] = [other.column, zeros.column].sort((a, b) => a - b);
       tryAmount({ out: out!, in: into! });
     }

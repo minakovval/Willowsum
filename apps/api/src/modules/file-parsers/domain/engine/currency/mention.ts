@@ -96,6 +96,24 @@ export function mentionOf(text: string, place: MentionPlace): Mention {
   return { codes: [...codes], shared };
 }
 
+/** Whether a whole cell is currencies and nothing else («Swiss franc», «CHF (Swiss franc)»), not a text that names one. */
+export function isCurrencyText(text: string): boolean {
+  if (text.length > MAX_SHAPED_CHARS) return false;
+  const seen = plain(text, MAX_SHAPED_CHARS);
+  if (/\p{N}/u.test(seen)) return false;
+  const words = seen.match(WORD) ?? [];
+  const lower = words.map((word) => word.toLowerCase());
+  for (let i = 0; i < words.length;) {
+    let size = Math.min(MAX_NAME_WORDS, words.length - i);
+    const named = (name: string) => NAMES.has(name) || SHARED.has(name);
+    while (size > 0 && !named(lower.slice(i, i + size).join(" "))) size--;
+    if (size === 0 && /^[A-Z]{3}$/.test(words[i]!) && isCurrencyCode(words[i]!)) size = 1;
+    if (size === 0) return false;
+    i += size;
+  }
+  return words.length > 0;
+}
+
 export type HeaderKind = "account" | "original" | "purchase" | "converted" | null;
 
 /** What a column name says the column is. A name never proves a role. */

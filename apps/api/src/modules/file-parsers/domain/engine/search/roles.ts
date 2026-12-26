@@ -57,8 +57,8 @@ const MAX_QUANTITY = 10;
 
 /** Cells of signs only («?», «###») hide what they held. */
 const ONLY_SIGNS = /^[^\p{L}\p{N}]+$/u;
-/** A text that begins as money does: digits with two places. */
-const MONEY_LIKE = /^\s*[-+(]?\s*\d[\d\s.,']*[.,]\d{2}(?!\d)/;
+/** A text that begins as money does: digits with two places. The sign owns its spaces: a cell of spaces stays linear. */
+const MONEY_LIKE = /^\s*(?:[-+(]\s*)?\d[\d\s.,']*[.,]\d{2}(?!\d)/;
 const CURRENCY_TEXT = /^(?:\p{Sc}|[A-Z]{3}|грн\.?)$/u;
 /** What may stand beside an amount: a direction mark or a currency. */
 const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || CURRENCY_TEXT.test(text);
@@ -116,6 +116,16 @@ export interface Table {
 export function named(header: string, list: readonly string[]): boolean {
   const words = header.toLowerCase().split(/[^\p{L}№]+/u);
   return list.some((word) => words.includes(word));
+}
+
+/** The currency sign or code printed beside a number; a direction mark is none. */
+export function besideOf(cell: string): string | null {
+  const parsed = parseNumber(cell, allows);
+  const found = [parsed?.before, parsed?.after].find((text) => {
+    const own = text?.trim();
+    return !!own && CURRENCY_TEXT.test(own) && !allowsDirectionMark(own, "after");
+  });
+  return found?.trim() ?? null;
 }
 
 /** A figure with a currency beside it is money. */
