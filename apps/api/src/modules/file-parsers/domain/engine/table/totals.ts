@@ -2,6 +2,8 @@
 // way with running sums, so the time grows with the number of records, not with its square.
 import { Decimal } from "@willowsum/domain-kernel";
 
+import { isCurrencyText } from "../currency/mention.ts";
+import { monthOfName } from "../dates/month-names.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { addedWords } from "../words/hints.ts";
 import { BALANCE_PHRASES, DOUBTFUL_BALANCES, TOTAL_PHRASES, TOTAL_QUALIFIERS } from "./figure-words.ts";
@@ -19,6 +21,35 @@ const TOTALS = new Set([...TOTAL_PHRASES, ...addedWords("total")].map(phrase));
 const QUALIFIERS = new Set([...TOTAL_QUALIFIERS, ...addedWords("in"), ...addedWords("out")].map(phrase));
 const LONGEST = Math.max(...[...TOTALS, ...QUALIFIERS].map((entry) => entry.split(" ").length));
 const YEAR = /^(?:19|20)\d\d$/;
+const BALANCE_WORDS = new Set([...BALANCES, ...DOUBTFUL_BALANCES]);
+const LONGEST_BALANCE = Math.max(...[...BALANCE_WORDS].map((entry) => entry.split(" ").length));
+const NUMBER = /^\p{N}+(?:st|nd|rd|th)?$/u;
+
+/** Longer texts are no date beside a balance word: the work stays small. */
+const MAX_WORDS = 24;
+
+/** Where a balance phrase stands in the words, or null. */
+function balanceSpan(words: readonly string[]): readonly [number, number] | null {
+  for (let at = 0; at < Math.min(words.length, MAX_WORDS); at++) {
+    for (let size = Math.min(LONGEST_BALANCE, words.length - at); size > 0; size--) {
+      if (BALANCE_WORDS.has(words.slice(at, at + size).join(" "))) return [at, at + size];
+    }
+  }
+  return null;
+}
+
+/** A balance word in the description only orders the variants: it proves nothing. */
+export const mentionsBalance = (description: string): boolean => balanceSpan(wordsOf(description)) !== null;
+
+/** A balance word and nothing but dates, numbers, months or currencies beside it. */
+export function isBalanceWithDate(description: string): boolean {
+  const words = wordsOf(description);
+  const span = words.length <= MAX_WORDS ? balanceSpan(words) : null;
+  if (!span) return false;
+  return [...words.slice(0, span[0]), ...words.slice(span[1])].every(
+    (word) => NUMBER.test(word) || monthOfName(word) !== null || isCurrencyText(word.toUpperCase()),
+  );
+}
 
 /**
  * `balance` and `total`: the whole description is the word-mark (a total may add names of a direction, a currency or a
@@ -53,7 +84,7 @@ export interface FigureRecord {
   readonly index: number;
   readonly wording: Wording;
   /** The caller already knows what it is; it wins over any finding. */
-  readonly known: "balance" | "total" | null;
+  readonly known: "balance" | "total" | "operation" | null;
   /** Every cell that matters was read; otherwise the figures are not trusted. */
   readonly sound: boolean;
   readonly amount: Decimal | null;
@@ -116,7 +147,7 @@ const printedBalance = (record: FigureRecord): Decimal | null => {
 };
 
 const countsInSums = (record: FigureRecord): boolean =>
-  record.known === null &&
+  (record.known === null || record.known === "operation") &&
   (record.wording === "other" || record.wording === "mentions-total") &&
   record.amount !== null;
 
@@ -149,7 +180,10 @@ function carryLikeOf(records: readonly FigureRecord[], findings: ReadonlyMap<num
   const none = new Set<number>();
   if (!first?.amount || !last?.amount) return none;
   const worded = (record: FigureRecord) =>
-    record.known !== null || record.wording === "balance" || record.wording === "total";
+    record.known === "balance" ||
+    record.known === "total" ||
+    record.wording === "balance" ||
+    record.wording === "total";
   if (worded(first) || worded(last) || findings.has(last.index)) return none;
   let sum = first.amount;
   let between = 0;
@@ -169,7 +203,10 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
   const below = balancesBelow(records);
   let lastOperation = -1;
   records.forEach((record, at) => {
-    const operation = record.known === null && record.wording !== "balance" && record.wording !== "total";
+    const operation =
+      (record.known === null || record.known === "operation") &&
+      record.wording !== "balance" &&
+      record.wording !== "total";
     if (operation && (record.amount !== null || !record.sound)) lastOperation = at;
   });
 

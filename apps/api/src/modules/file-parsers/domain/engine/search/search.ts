@@ -34,7 +34,7 @@ import {
 import { sideOfHeader, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
-import { buildLedger, NothingToImportError, type RecordLedger } from "../ledger.ts";
+import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger } from "../ledger.ts";
 import { numberQuestion, numberReader, readNumberCell } from "../numbers/column.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import { layoutOf, type FoundTable } from "../table/find.ts";
@@ -64,6 +64,13 @@ import { dateRole } from "../words/hints.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, readTable, type Table } from "./roles.ts";
 
+export type RecordClassValue = OpenChoice["variants"][number];
+
+export interface RecordClassAnswer {
+  readonly record: number;
+  readonly value: RecordClassValue;
+}
+
 /** What a person answered about one table. Columns are the table's. */
 export interface TableAnswers {
   /** The first record of the table answered about: an answer never passes to another table. */
@@ -82,6 +89,8 @@ export interface TableAnswers {
   readonly currency?: CurrencyChoice;
   /** Amounts of the account typed for records of `money.typable`, one row each. */
   readonly debited?: readonly DebitedAnswer[];
+  /** What records of `record-class` are; a record that was not asked about is refused. */
+  readonly recordClasses?: readonly RecordClassAnswer[];
 }
 
 export interface SearchInput {
@@ -119,7 +128,13 @@ export type OpenField =
   /** What changed the account: one currency of it, or each row's own. */
   | { readonly field: "currency"; readonly variants: readonly CurrencyChoice[] }
   /** Operations of `by-row` whose row prints no code: the same answer with `rest` closes it. */
-  | { readonly field: "row-currency"; readonly records: readonly number[] };
+  | { readonly field: "row-currency"; readonly records: readonly number[] }
+  /** One per record that may be a balance or a total printed where operations are (ENG-08 FR 8). */
+  | {
+      readonly field: "record-class";
+      readonly record: number;
+      readonly variants: OpenChoice["variants"];
+    };
 
 export interface SearchOperation {
   readonly record: number;
@@ -199,6 +214,9 @@ interface Context {
   readonly readDate: TableLayout["readDate"];
   /** The side each header names, by column: read once, whatever the number of sets. */
   readonly sides: readonly (Side | null)[];
+  /** The person's answers about records, by record. */
+  readonly classes: ReadonlyMap<number, RecordClassValue>;
+  readonly orderUnknown: boolean;
 }
 
 /**
@@ -211,6 +229,9 @@ function ledgerOf(cells: SearchInput["cells"], layout: TableLayout): RecordLedge
   const shifted = (records: ReadonlySet<number>) => new Set([...records].map((record) => record - from));
   const ledger = buildLedger(cells.slice(from, layout.lastRecord + 1), {
     ...layout,
+    balanceRecords: shifted(layout.balanceRecords),
+    totalRecords: shifted(layout.totalRecords),
+    operationRecords: shifted(layout.operationRecords ?? new Set()),
     headerRecords: shifted(layout.headerRecords),
     doubtfulHeaders: shifted(layout.doubtfulHeaders ?? new Set()),
     firstRecord: layout.firstRecord - from,
@@ -248,14 +269,18 @@ function readSet(context: Context, set: RoleSet): Read | null {
   const { input, table } = context;
   const { cells, table: found } = input;
   const amounts = columnsOfAmount(set.amount);
+  const named = (value: RecordClassValue) =>
+    new Set([...context.classes].flatMap(([record, own]) => (own === value ? [record] : [])));
   const layout = layoutOf(found, {
     dateColumn: context.dateColumn,
     amountColumns: amounts,
     balanceColumn: set.balance,
     stateColumn: null,
     descriptionColumns: table.texts,
-    balanceRecords: new Set(),
-    totalRecords: new Set(),
+    balanceRecords: named("balance"),
+    totalRecords: named("total"),
+    operationRecords: named("operation"),
+    orderUnknown: context.orderUnknown,
     readDate: context.readDate,
     readFigure: numberReader(new Map([...table.figures].map(([column, f]) => [column, f.number]))),
     readState: () => ({ pending: false, open: false }),
@@ -301,8 +326,7 @@ function readSet(context: Context, set: RoleSet): Read | null {
   const unread =
     own.some((record) => record.class === "unrecognised") ||
     // The columns were searched without such a line, so nothing is proven for it.
-    operations.some((record) => headers.has(record.index)) ||
-    ledger.openChoices.length > 0;
+    operations.some((record) => headers.has(record.index));
   return { set, ledger, operations, direction, chain: chainOf(direction), clean: !unread };
 }
 
@@ -320,6 +344,53 @@ interface Chosen {
   readonly live: readonly RoleSet[];
   /** The ledger of a person's columns that read no operation, for the report. */
   readonly unused?: Read | null;
+  /** The records to ask the class of, also while no reading is shown. */
+  readonly asked: readonly OpenChoice[];
+}
+
+/** Every record one of these readings asks about, the first reading's variants standing. */
+function askedByAny(reads: readonly Read[]): OpenChoice[] {
+  const asked = new Map<number, OpenChoice>();
+  for (const { ledger } of reads) {
+    for (const choice of ledger.openChoices) {
+      if (!asked.has(choice.record)) asked.set(choice.record, choice);
+    }
+  }
+  return [...asked.values()].sort((a, b) => a.record - b.record);
+}
+
+/** While no reading is shown, only what every live set asks: another set's question may be no question. */
+function askedByAll(reads: readonly Read[]): OpenChoice[] {
+  const counts = new Map<number, number>();
+  for (const { ledger } of reads) {
+    for (const { record } of ledger.openChoices) counts.set(record, (counts.get(record) ?? 0) + 1);
+  }
+  return askedByAny(reads).filter((choice) => counts.get(choice.record) === reads.length);
+}
+
+/**
+ * The person's answers about records. Each must answer a question: of the file as it is read without it, one answer
+ * opening the next, so they are taken in rounds.
+ */
+function recordClasses(context: Context, found: Enumeration): ReadonlyMap<number, RecordClassValue> {
+  const given = context.input.answers?.recordClasses ?? [];
+  const applied = new Map<number, RecordClassValue>();
+  const pending = new Map(given.map(({ record, value }) => [record, value]));
+  if (pending.size !== given.length) throw invalid();
+  const roles = context.input.answers?.roles;
+  const sets = roles ? [answeredRoles(context.table, roles)] : found.exhausted ? [] : found.survivors;
+  while (pending.size > 0) {
+    const reads = sets.flatMap((set) => readSet({ ...context, classes: applied }, set) ?? []);
+    const before = pending.size;
+    for (const { record, variants } of reads.flatMap((read) => read.ledger.openChoices)) {
+      const value = pending.get(record);
+      if (value === undefined || !(variants as readonly RecordClassValue[]).includes(value)) continue;
+      applied.set(record, value);
+      pending.delete(record);
+    }
+    if (pending.size === before) throw invalid();
+  }
+  return applied;
 }
 
 function answeredRoles(table: Table, roles: RoleSet): RoleSet {
@@ -334,17 +405,20 @@ function choose(context: Context, found: Enumeration): Chosen {
   if (roles) {
     const read = readSet(context, answeredRoles(context.table, roles));
     if (read && read.operations.length > 0) {
-      return { read, amount: roles.amount, balance: roles.balance, rivals: [read], live: [] };
+      const asked = askedByAny([read]);
+      return { read, amount: roles.amount, balance: roles.balance, rivals: [read], live: [], asked };
     }
     // Columns that read no operation answer nothing: the amount is asked again.
     const balance = found.balances.length > 1 ? undefined : null;
-    return { read: null, amount: null, balance, rivals: [], live: found.survivors, unused: read };
+    const asked = read ? askedByAny([read]) : [];
+    return { read: null, amount: null, balance, rivals: [], live: found.survivors, unused: read, asked };
   }
   const nothing = {
     read: null,
     amount: null,
     balance: found.balances.length > 1 ? undefined : null,
     rivals: [],
+    asked: [],
   };
   // A spent bound leaves sets unseen, so nothing is proven and no ledger is worth building.
   if (found.exhausted) return { ...nothing, live: found.survivors };
@@ -362,10 +436,11 @@ function choose(context: Context, found: Enumeration): Chosen {
     strangeBalances(context.table, best.set).length > 0 ||
     uncheckedMoney(context.table, best.set).length > 0
   ) {
-    return { ...nothing, live: sets };
+    return { ...nothing, live: sets, asked: askedByAll(live) };
   }
   const balance = live.every((read) => read.set.balance === best.set.balance) ? best.set.balance! : undefined;
-  return { read: best, amount: best.set.amount, balance, rivals: live, live: sets };
+  const asked = askedByAny([best, ...live]);
+  return { read: best, amount: best.set.amount, balance, rivals: live, live: sets, asked };
 }
 
 const signsOf = (direction: Direction): string =>
@@ -548,6 +623,8 @@ function contextOf(input: SearchInput, table: Table): Context & { readonly main:
     dateColumn: table.dates[position] ?? 0,
     readDate,
     sides: table.headers.map(sideOfHeader),
+    classes: new Map(),
+    orderUnknown: !main,
   };
 }
 
@@ -681,7 +758,8 @@ export const searchTable = (input: SearchInput): SearchResult => searchPrepared(
 
 export function searchPrepared(input: SearchInput, { table, seen }: Prepared): SearchResult {
   const { table: found, answers } = input;
-  const context = contextOf(input, table);
+  const unanswered = contextOf(input, table);
+  const context = { ...unanswered, classes: recordClasses(unanswered, seen) };
   const { dates, main } = context;
   const chosen = choose(context, seen);
   const { read, balance } = chosen;
@@ -725,6 +803,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   if (unstated.length > 0) open.push({ field: "row-amount", records: unstated });
   if (own?.ask) open.push({ field: "currency", variants: own.ask });
   if (own && own.withoutCode.length > 0) open.push({ field: "row-currency", records: own.withoutCode });
+  for (const { record, variants } of chosen.asked) open.push({ field: "record-class", record, variants });
 
   const person = !!answers?.roles;
   const primary = dates?.primary;
