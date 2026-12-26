@@ -34,6 +34,8 @@ function repo(files) {
   git('add', '.');
   git('commit', '-q', '-m', 'base');
   git('checkout', '-q', '-b', 'work');
+  // PRC-02 SP first: from 2026-12-27 `local` wants the estimate, the body's SP line, in an empty first commit.
+  git('commit', '-q', '--allow-empty', '-m', `estimate\n\n${/^SP:.*$/m.exec(BODY)[0]}`);
   for (const [rel, text] of Object.entries(files)) {
     if (text === null) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });

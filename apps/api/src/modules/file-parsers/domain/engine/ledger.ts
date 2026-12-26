@@ -4,7 +4,15 @@ import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import type { TableLayout } from "./layout.ts";
 import type { RecordMarkOfSplit } from "./table/records.ts";
-import { findFigures, wordingOf, type Figures, type Finding, type FigureRecord } from "./table/totals.ts";
+import {
+  findFigures,
+  isBalanceWithDate,
+  mentionsBalance,
+  wordingOf,
+  type Figures,
+  type Finding,
+  type FigureRecord,
+} from "./table/totals.ts";
 import {
   cutColumns,
   extentOf,
@@ -86,10 +94,13 @@ export interface OpenState {
   readonly records: readonly number[];
 }
 
-/** A record whose class is the person's choice (ENG-02 FR 6): it has no class until they answer. */
+/**
+ * A record whose class is the person's choice (ENG-02 FR 6, ENG-08 FR 8). It stays unrecognised until they answer, or
+ * an operation marked `possible-balance` where it may be the opening balance printed as an amount.
+ */
 export interface OpenChoice {
   readonly record: number;
-  readonly variants: readonly ["total" | "balance", "operation"];
+  readonly variants: readonly ["total" | "balance", "operation"] | readonly ["operation", "balance"];
 }
 
 export interface PrintedBalance {
@@ -373,12 +384,15 @@ function figuresOf(
       ? "balance"
       : layout.totalRecords.has(index)
         ? "total"
-        : null;
+        : layout.operationRecords?.has(index)
+          ? "operation"
+          : null;
     const inRange = index >= layout.firstRecord && index <= layout.lastRecord;
-    if (!isData(index) && !(known !== null && inRange)) continue;
+    if (!isData(index) && !((known === "balance" || known === "total") && inRange)) continue;
     records.push({
       index,
-      wording: wordings.get(index)!,
+      // Named an operation: its words no longer make it anything else.
+      wording: known === "operation" ? "other" : wordings.get(index)!,
       known,
       sound: row.fault === null,
       amount: row.amount,
@@ -388,6 +402,68 @@ function figuresOf(
     });
   }
   return findFigures(records, layout.balanceColumn !== null);
+}
+
+/** The ends of a table's operations that may be the first in time: one where the dates tell the order. */
+function oldestEnds(
+  operations: readonly LedgerRecord[],
+  orderUnknown: boolean,
+): readonly ("first" | "last")[] {
+  const dates = operations.flatMap((record) => record.date ?? []);
+  const [first, last] = [dates[0], dates.at(-1)];
+  if (!orderUnknown && first !== undefined && first !== last) {
+    const runs = (up: boolean) =>
+      dates.every((date, i) => i === 0 || date === dates[i - 1] || date > dates[i - 1]! === up);
+    if (runs(true)) return ["first"];
+    if (runs(false)) return ["last"];
+  }
+  return ["first", "last"];
+}
+
+/**
+ * ENG-02 FR 6, ENG-08 FR 8: the first operation in time whose amount is its own printed balance looks the same as the
+ * opening balance of the file, and so does, without a balance, a record of a balance word and a date. Such a record stays
+ * an operation and the person is asked. Records of one table, from `from` in the account.
+ */
+function askOpenings(
+  cells: readonly (readonly string[])[],
+  layout: TableLayout,
+  account: Account,
+  from: number,
+): void {
+  const records = account.records.slice(from);
+  // A pending operation is among the newest.
+  const operations = records.filter(
+    ({ class: kind, marks }) => kind === "operation" && !marks.includes("pending"),
+  );
+  if (operations.length === 0) return;
+  const ends = oldestEnds(operations, layout.orderUnknown ?? false);
+  const asked = new Set<number>();
+  for (const end of ends) {
+    const record = end === "first" ? operations[0]! : operations.at(-1)!;
+    const { index, amount, balance } = record;
+    if (asked.has(index) || layout.operationRecords?.has(index) || amount!.isZero()) continue;
+    const text = layout.descriptionColumns.map((column) => cells[index]![column] ?? "").join(" ");
+    if (balance === null ? !isBalanceWithDate(text) : !amount!.abs().equals(balance.abs())) continue;
+    // Where the order is known, a balance printed before it that the amount moves proves an operation.
+    if (balance !== null && ends.length === 1) {
+      const older = records.filter(
+        (other) => other.class === "balance" && (end === "first" ? other.index < index : other.index > index),
+      );
+      const before = end === "first" ? older.at(-1) : older[0];
+      const value = before?.balance ?? before?.amount;
+      if (value && value.plus(amount!).equals(balance)) continue;
+    }
+    asked.add(index);
+    const marks: RecordMark[] = record.marks.includes("possible-balance")
+      ? [...record.marks]
+      : [...record.marks, "possible-balance"];
+    account.records[account.records.indexOf(record, from)] = { ...record, marks };
+    account.openChoices.push({
+      record: index,
+      variants: mentionsBalance(text) ? ["balance", "operation"] : ["operation", "balance"],
+    });
+  }
 }
 
 /** Whether the cell is a formula without a stored value (ENG-13 FR 6); only a reader of books knows it. */
@@ -455,6 +531,7 @@ function accountFor(
   let lastUnder = -2;
   let firstHeader = Infinity;
   for (const header of layout?.headerRecords ?? []) firstHeader = Math.min(firstHeader, header);
+  const added = account.records.length;
 
   for (let index = span.from; index < span.to; index++) {
     const record = cells[index]!;
@@ -538,6 +615,7 @@ function accountFor(
     if (verdict.reason === "total-does-not-match") account.failedChecks.push(index);
     account.records.push({ index, ...verdict, amount: row?.amount ?? null, balance: row?.balance ?? null });
   }
+  if (layout) askOpenings(cells, layout, account, added);
 }
 
 /**
@@ -582,6 +660,7 @@ export function buildLedger(
     balances,
     noOperations: balances.length > 0 && counts.operation === 0 && counts.unrecognised === 0,
   };
+  openChoices.sort((a, b) => a.record - b.record);
   const nonEmpty = counts.empty < records.length && openChoices.length === 0;
   if (nonEmpty && counts.operation === 0 && counts.balance === 0) throw new NothingToImportError(ledger);
   return ledger;

@@ -36,6 +36,10 @@ export interface TableLayout {
   /** Records the caller knows to print a balance or a total; the ledger finds the rest itself and these win. */
   readonly balanceRecords: ReadonlySet<number>;
   readonly totalRecords: ReadonlySet<number>;
+  /** Records a person named operations: nothing is asked about them. */
+  readonly operationRecords?: ReadonlySet<number>;
+  /** The dates the reader gives are not all true: they tell no order of the rows. */
+  readonly orderUnknown?: boolean;
   /** The date as an ISO calendar date. */
   readonly readDate: (cell: string) => CellReading<string>;
   /** An amount or a balance; the column lets the caller apply its direction. */

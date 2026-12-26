@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/by-rate.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/money.property.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/search.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/enumerate.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/rivals.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/guards.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/headers.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/headers.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/words-in-search.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/variants.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/variants.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/unread.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/money.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/money.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/money-names.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/scale.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/table-bounds.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/by-rate.test.ts`
 
 **Мета.** Як учасник простору, я хочу, щоб застосунок сам зрозумів, де дата, сума, опис і залишок, щоб не налаштовувати колонки.
 

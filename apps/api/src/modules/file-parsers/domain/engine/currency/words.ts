@@ -87,6 +87,17 @@ export const SHARED_NAMES: readonly (readonly [readonly string[], readonly strin
   ],
 ];
 
+/** Short forms, only as a whole cell, with or without a final dot: as weak as a sign. */
+export const SHORT_FORMS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["Fr", FRANCS],
+  ["sFr", FRANCS],
+  ["SFr", FRANCS],
+  ["Ft", ["HUF"]],
+  ["лв", ["BGN"]],
+  ["zl", ["PLN"]],
+  ["Kc", ["CZK"]],
+]);
+
 /** A sign proves nothing, not even one only one currency prints: it orders the variants. */
 export const SIGNS: Readonly<Record<string, readonly string[]>> = {
   $: DOLLARS,
