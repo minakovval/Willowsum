@@ -73,15 +73,16 @@ const NOT_DESCRIPTIONS = ["account", "card", "reference", "state", "type", "coun
  * The role shown for each text column (ENG-06 FR 7): the header's where it names something else than a description, and
  * a description otherwise. Only the role: the search reads the text of every one of them into the operation.
  */
-function textRules({ texts, headers }: Table): ReadonlyMap<number, Rule<ColumnRole>> {
+function textRules({ texts, headers, stateColumns }: Table): ReadonlyMap<number, Rule<ColumnRole>> {
   const description = fact("strong", "description", "cell-shape");
   const rules = new Map(texts.map((column) => [column, description]));
   const counterparties: number[] = [];
   for (const column of texts) {
     const roles = new Set(rolesOfHeader(headers[column]!).map((match) => match.role));
     if (roles.has("counterparty")) counterparties.push(column);
-    if (roles.has("description") || !NOT_DESCRIPTIONS.some((role) => roles.has(role))) continue;
-    const role = roles.has("account") ? "account" : roles.has("state") ? "state" : "unused";
+    const state = stateColumns.includes(column);
+    if (roles.has("description") || !(state || NOT_DESCRIPTIONS.some((role) => roles.has(role)))) continue;
+    const role = roles.has("account") ? "account" : state ? "state" : "unused";
     rules.set(column, fact("strong", role, "header-word"));
   }
   // One column at least tells what the operation was.

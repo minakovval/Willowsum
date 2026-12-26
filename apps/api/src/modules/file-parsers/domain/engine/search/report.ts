@@ -9,7 +9,8 @@ import { HEADER_WORDS, named, type Table } from "./roles.ts";
  * `securities-quantity`: a count of papers and no money. `not-read`: no columns are chosen, so the row is unread.
  * `no-account-amount`: the row prints no amount in the currency of the account.
  */
-export type ReportReason = RecordReason | "securities-quantity" | "not-read" | "no-account-amount";
+export type ReportReason =
+  RecordReason | "securities-quantity" | "not-read" | "no-account-amount" | "state-not-passing";
 
 export interface ReportRow {
   readonly record: number;
@@ -27,6 +28,8 @@ interface ReportInput {
   readonly amountColumns: readonly number[];
   readonly operations: ReadonlySet<number>;
   readonly setAside: ReadonlySet<number>;
+  /** Rows whose state the person says the money will not pass under. */
+  readonly voided: ReadonlySet<number>;
 }
 
 export function reportOf(input: ReportInput): ReportRow[] {
@@ -48,6 +51,10 @@ export function reportOf(input: ReportInput): ReportRow[] {
   for (let record = from; record <= found.lastRecord; record++) {
     if (operations.has(record)) continue;
     const own = byRecord.get(record);
+    if (input.voided.has(record)) {
+      rows.push({ record, class: "unrecognised", reason: "state-not-passing", marks: own?.marks ?? [] });
+      continue;
+    }
     if (input.setAside.has(record)) {
       const marks = own?.marks ?? [];
       rows.push({ record, class: "unrecognised", reason: "no-account-amount", marks });

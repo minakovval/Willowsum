@@ -145,10 +145,12 @@ function walk(
     // A row that moves both columns of a pair may move them against each other.
     for (const column of amounts) {
       const amount = size(column[row] ?? 0n);
-      if (amount !== 0n) pending.push({ amount, optional: table.optional[row]! });
+      if (amount !== 0n)
+        pending.push({ amount, optional: table.optional[row]! || (table.unsettled[row] ?? false) });
       sum += column[row] ?? 0n;
     }
-    const printed = balance[row];
+    // A row that may have moved no money prints a balance that proves nothing.
+    const printed = table.unsettled[row] ? null : balance[row];
     if (printed === null || printed === undefined) continue;
     if (previous !== null && !unknown) {
       const change = printed - previous;

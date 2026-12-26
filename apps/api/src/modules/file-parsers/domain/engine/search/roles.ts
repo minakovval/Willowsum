@@ -15,7 +15,8 @@ import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/pars
 import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
-import { wordHint } from "../words/hints.ts";
+import { wordHint, type WordHint } from "../words/hints.ts";
+import { isStateWord, knownMeaning, STATE_JOINT } from "./state.ts";
 
 /** Words found inside a header, English and Ukrainian; the dictionaries of FR 2 (`words/`) read the whole header. */
 export const HEADER_WORDS = {
@@ -109,6 +110,11 @@ export interface Table {
   /** Text columns that may be money which is not read: they look like it, or their header names a balance. */
   readonly unreadColumns: readonly UnreadColumn[];
   readonly headers: readonly string[];
+  readonly stateColumns: readonly number[];
+  /** By data row: the state as printed, null where none is. */
+  readonly states: readonly (string | null)[];
+  /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
+  readonly unsettled: readonly boolean[];
   /** The person's decimal mark neither answers a question of the table nor equals what it proves. */
   readonly numberRefused: boolean;
 }
@@ -134,9 +140,8 @@ export function currencyMarked(cell: string): boolean {
   return [parsed?.before, parsed?.after].some((text) => !!text && CURRENCY_TEXT.test(text.trim()));
 }
 
-function hintOf(header: string): HeaderHint {
+function hintOf(header: string, known: WordHint): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);
-  const known = wordHint(header);
   const sum = known.amount || known.credit || known.debit;
   return {
     // A header known as something else than money, or as a fee alone, stops a proof.
@@ -211,6 +216,8 @@ export function readTable(
   table: FoundTable,
   excel: ReadonlySet<number>,
   number: DecimalMark | undefined,
+  /** State values the person says the money passed under. */
+  passed: ReadonlySet<string> = new Set(),
 ): Table {
   const headerRecords = new Set(table.headerRecords);
   const data: number[] = [];
@@ -225,6 +232,12 @@ export function readTable(
   const figureCells = new Map<number, string[]>();
   const words: { column: number; own: boolean }[] = [];
   const others: number[] = [];
+  const stateColumns: number[] = [];
+  // One look-up per column, whatever asks.
+  const said = new Map<number, WordHint>();
+  const wordsOf = (column: number): WordHint =>
+    said.get(column) ?? said.set(column, wordHint(headers[column]!)).get(column)!;
+  const hintFor = (column: number) => hintOf(headers[column]!, wordsOf(column));
   for (let column = 0; column < table.columns; column++) {
     headers.push(
       table.headerRecords
@@ -235,7 +248,11 @@ export function readTable(
     const own = data.map((record) => cells[record]![column] ?? "");
     const filled = own.filter((cell) => !isNoValue(cell));
     if (filled.length === 0) continue;
-    if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
+    // A column named so is the state whatever it holds: codes in it are no money.
+    if (wordsOf(column).state) {
+      stateColumns.push(column);
+      others.push(column);
+    } else if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
     else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
     else if (filled.every((cell) => sideOfWord(cell) !== null)) {
       words.push({ column, own: filled.every(isOwnDirectionWord) });
@@ -244,22 +261,28 @@ export function readTable(
   const marks = marksColumn(words);
   // A column of words that is not taken is read like any other: the operation keeps what it says.
   others.push(...words.map(({ column }) => column).filter((column) => column !== marks));
+  const named = stateColumns.length > 0;
   for (const column of others.sort((a, b) => a - b)) {
     const own = data.map((record) => cells[record]![column] ?? "");
     const filled = own.filter((cell) => !isNoValue(cell));
+    // Without a column named so: one that holds state words alone under no header of another meaning.
+    const hint = wordsOf(column);
+    const known = hint.other || hint.amount || hint.balance || hint.credit || hint.debit || hint.fee;
+    if (!named && !known && filled.every(isStateWord)) stateColumns.push(column);
     if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) {
       currencies.push(column);
       continue;
     }
     texts.push(column);
-    const balance = hintOf(headers[column]!).balance;
+    const balance = hintFor(column).balance;
     const figures = balance
       ? filled.some((cell) => /\d/.test(cell) || ONLY_SIGNS.test(cell.trim()))
       : mostly(
           own,
           (cell) => MONEY_LIKE.test(cell) || rowShape(cell) === "figure" || ONLY_SIGNS.test(cell.trim()),
         );
-    if (figures) unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
+    if (figures && !stateColumns.includes(column))
+      unreadColumns.push({ column, balance, filled: own.map((cell) => !isNoValue(cell)) });
   }
   let numbers: ReadonlyMap<number, NumberColumn> = new Map(
     [...figureCells].map(([column, own]) => [
@@ -290,7 +313,7 @@ export function readTable(
       ? values.map((value) => value?.toString() ?? "").join(";")
       : `#${column}`;
     if (!seen.has(key)) seen.set(key, column);
-    const hint = hintOf(headers[column]!);
+    const hint = hintFor(column);
     const excluded = excludedAs(values, own, hint, unread);
     figures.set(column, { column, number: decided, values, unread, hint, excluded, sameAs: seen.get(key)! });
   }
@@ -326,7 +349,28 @@ export function readTable(
     const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
     return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
   });
-  return { data, optional, dates, figures, marks, currencies, texts, unreadColumns, headers, numberRefused };
+  const states = data.map((record) => {
+    const parts = stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []);
+    return parts.join(STATE_JOINT) || null;
+  });
+  const unsettled = states.map(
+    (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
+  );
+  return {
+    stateColumns,
+    states,
+    unsettled,
+    data,
+    optional,
+    dates,
+    figures,
+    marks,
+    currencies,
+    texts,
+    unreadColumns,
+    headers,
+    numberRefused,
+  };
 }
 
 /** A cell as `decideDirection` takes it. */

@@ -87,6 +87,8 @@ export type StatusReason =
   | "covered"
   | "check-failed"
   | "no-operations"
+  /** A state of rows is an open field (FR 10). */
+  | "state-open"
   | "amount-unknown"
   | "meaning-unknown"
   | "periods-overlap"

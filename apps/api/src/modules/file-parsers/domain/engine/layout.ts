@@ -31,7 +31,8 @@ export interface TableLayout {
   readonly dateColumn: number;
   readonly amountColumns: readonly number[];
   readonly balanceColumn: number | null;
-  readonly stateColumn: number | null;
+  /** Several state columns are read as one value. */
+  readonly stateColumn: number | readonly number[] | null;
   readonly descriptionColumns: readonly number[];
   /** Records the caller knows to print a balance or a total; the ledger finds the rest itself and these win. */
   readonly balanceRecords: ReadonlySet<number>;

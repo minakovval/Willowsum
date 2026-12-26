@@ -197,6 +197,7 @@ export type {
   TableAnswers,
 } from "./search/search.ts";
 export type { AmountColumns, Broken, RoleSet } from "./search/enumerate.ts";
+export type { StateMeaning } from "./search/state.ts";
 export type { ReportReason, ReportRow } from "./search/report.ts";
 export { MAX_FIELD_VARIANTS, MAX_TRIED_ANSWERS, readingsToShow } from "./search/variants.ts";
 export type { FieldShown, Shown, Variant, VariantRead } from "./search/variants.ts";
