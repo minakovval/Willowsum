@@ -434,11 +434,9 @@
     },
     "jp-sjis-yen.csv": {
       "group": "working",
-      "silent": {
-        "amount": 10
-      },
+      "silent": {},
       "ending": "several",
-      "unproven": 1,
+      "unproven": 11,
       "other": 14,
       "transforms": ["encoding"]
     },
