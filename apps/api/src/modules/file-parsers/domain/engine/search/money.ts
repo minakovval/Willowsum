@@ -273,7 +273,11 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       }
       return money * 2 > filled;
     })
-    .map((column) => ({ column, kind: headerKind(table.headers[column]!) }));
+    .map((column) => ({
+      column,
+      kind: headerKind(table.headers[column]!),
+      named: namesCurrency(table.headers[column]!),
+    }));
   const textsOf = (record: number, columns: typeof currencies) =>
     distinct(columns.map(({ column }) => said(cells[record]![column] ?? "")));
   // The currency of the account says nothing of a column of purchases, nor of one beside the account's own amount.
@@ -689,9 +693,9 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
           // Most cells are digits only: they are not parsed again.
           return /[\p{L}\p{Sc}]/u.test(cell) && reads(said(besideOf(cell)));
         }) ||
-        currencies.some(({ column }) => {
+        currencies.some(({ column, named: isNamed }) => {
           const one = said(cells[record]![column] ?? "");
-          return namesCurrency(table.headers[column]!) ? reads(one) : one !== null && !admits(codes, one);
+          return isNamed ? reads(one) : one !== null && !admits(codes, one);
         })
       );
     });

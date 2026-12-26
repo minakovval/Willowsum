@@ -2,6 +2,7 @@
 // search more careful, so these words are not those of `CURRENCY_WORDS`, which prove the code after them. Linear in the
 // length of the name.
 import { CURRENCY_WORDS } from "../currency/words.ts";
+import { stripInvisible } from "../text/clean.ts";
 import { rolesOfHeader } from "./roles.ts";
 
 const OTHER_FORMS: ReadonlySet<string> = new Set([
@@ -22,6 +23,9 @@ const isName = (word: string): boolean =>
   OTHER_FORMS.has(word) ||
   rolesOfHeader(word).some(({ role }) => role === "currency");
 
+/** `normalize` is quadratic on a long run of combining marks, so a longer name is read only from its start. */
+const MAX_NAME_CHARS = 1_000;
+
 const COMPOUND = /(?:währung|waehrung|valuta|valuutta)$/u;
 const CODE = /(?:code|kod|kód|kode|koodi)$/u;
 
@@ -34,8 +38,8 @@ const saysCurrency = (word: string): boolean => {
 
 export const namesCurrency = (header: string): boolean =>
   (
-    header
-      .normalize("NFC")
+    stripInvisible(header.slice(0, MAX_NAME_CHARS))
+      .normalize("NFKC")
       .toLowerCase()
       .match(/\p{L}+/gu) ?? []
   ).some(saysCurrency);

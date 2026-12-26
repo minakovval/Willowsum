@@ -41,6 +41,9 @@ describe("a column name that says «currency»", () => {
     "Whg",
     "Wal.",
     "Вал.",
+    "W\u00e4h\u200brung",
+    "Wa\u0308hrung",
+    "\uff23\uff23\uff39",
   ])("ENG-06@engine FR 2: «%s»", (header) => {
     expect(namesCurrency(header)).toBe(true);
   });
