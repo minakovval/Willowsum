@@ -500,4 +500,53 @@ describe("IMP-01@engine FR 3: a row «в обробці» is outside the balance
     expect(await shown(space)).toMatchObject([{ amount: "-20.2", status: "posted" }]);
     expect(await balance(space)).toBe("76.80");
   });
+
+  it("IMP-01@engine, AC 4: a skipped completed row restored after a rollback replaces the «в обробці» one again", async () => {
+    const space = await funded();
+    const first = await applied(space, HOLD);
+    const second = await applied(space, DONE);
+    const third = await applied(space, DONE, OTHER);
+    expect(await balance(space)).toBe("78.80");
+    await rollback(space, second);
+    await work(space);
+    expect(await shown(space)).toMatchObject([{ amount: "-20.2", status: "posted", bank_status: null }]);
+    expect(await balance(space)).toBe("78.80");
+    expect(await spent(space)).toBe("21.20");
+    await work(space);
+    expect(await balance(space)).toBe("78.80");
+    await rollback(space, third);
+    expect(await shown(space)).toMatchObject([{ status: "pending", bank_status: "processing" }]);
+    expect(await balance(space)).toBe("100.00");
+    await rollback(space, first);
+    expect(await balance(space)).toBe("100.00");
+  });
+
+  it("IMP-01@engine, AC 4: a «в обробці» one posted with the switch off is not replaced by the restore (today's numbers)", async () => {
+    const space = await funded(false);
+    await applied(space, HOLD);
+    const second = await applied(space, DONE);
+    await applied(space, DONE, OTHER);
+    await rollback(space, second);
+    await work(space);
+    expect(await shown(space)).toMatchObject([{ amount: "-20", status: "posted" }]);
+    expect(await balance(space)).toBe("79.00");
+  });
+
+  it("IMP-01@engine, AC 3, AC 4: a manual operation merged with the «в обробці» row stays in the balance", async () => {
+    const space = await funded();
+    const res = await call(space, "POST", "/v1/transactions", {
+      accountId: space.eur,
+      amount: { amount: "-20.00", currency: "EUR" },
+      date: "2026-04-15",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const one = await applied(space, HOLD);
+    expect(await balance(space)).toBe("80.00");
+    const two = await applied(space, DONE);
+    expect(await balance(space)).toBe("79.80");
+    await rollback(space, two);
+    expect(await balance(space)).toBe("80.00");
+    await rollback(space, one);
+    expect(await balance(space)).toBe("80.00");
+  });
 });

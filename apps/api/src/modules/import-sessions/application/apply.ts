@@ -1477,7 +1477,10 @@ export async function applyBatch(
                         ? { replaces: { transactionId: o.replaces, amount: pendingAmounts.get(o.replaces)! } }
                         : null;
               if (link === null) continue;
-              create.push({ ...importedRowInput(fileId, accountId, r, pendingOutsideBalance), ...link });
+              create.push({
+                ...importedRowInput(fileId, accountId, r, pendingOutsideBalance && !("mergeInto" in link)),
+                ...link,
+              });
             }
             // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
