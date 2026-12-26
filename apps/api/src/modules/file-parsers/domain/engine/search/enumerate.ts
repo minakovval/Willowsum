@@ -225,7 +225,7 @@ export function enumerate(table: Table): Enumeration {
     }
   };
   for (const figure of singles) tryAmount(figure.column);
-  // A pair: both columns move money (but see below). A row that moves it in both does not drop the pair where neither column alone keeps
+  // A pair: both columns move money. A row that moves it in both does not drop the pair where neither column alone keeps
   // the chain; where one does, only the rows no link checks count (below). Columns that always move together (an amount
   // and its value in another currency) are no pair.
   // An unread cell may be money: a column of zeros and unread cells may be one side of a pair.
