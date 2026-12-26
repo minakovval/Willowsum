@@ -237,7 +237,8 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
   const atEnd = closing && "value" in closing ? { at: n, value: closing.value } : undefined;
   let previous = previousStart(group);
   // Another printed opening after the previous statement ended is a gap in the history (IMP-05), not a mismatch.
-  if ("value" in previous && previous.later && atStart && !atStart.value.equals(previous.value)) {
+  const ownStart = atStart && isExact(atStart.value) ? atStart.value : null;
+  if ("value" in previous && previous.later && ownStart && !ownStart.equals(previous.value)) {
     previous = { unavailable: "periods-gap" };
   }
   const fromPrevious = "value" in previous ? { at: 0, value: previous.value } : undefined;
