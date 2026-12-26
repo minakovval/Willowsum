@@ -111,3 +111,33 @@ export type {
 export { chainDoubts, rowOrder } from "./direction/chain.ts";
 export type { ChainDoubt, ChainEvidence, DateColumn, RowOrder } from "./direction/chain.ts";
 export { allowsDirectionMark, sideOfHeader, sideOfWord, type Side } from "./direction/words.ts";
+export {
+  answerDateOrder,
+  answerPrimaryDate,
+  answerYear,
+  dateQuestion,
+  dateReader,
+  dateReadings,
+  DatesError,
+  decideDates,
+  mainDates,
+  operationDates,
+  readDateCell,
+  yearQuestion,
+} from "./dates/column.ts";
+export type {
+  DateCalendar,
+  DateChoice,
+  DateColumnFacts,
+  DateDecision,
+  DateExample,
+  DateMark,
+  DateQuestion,
+  DateRole,
+  DatesInput,
+  MainDates,
+  MarkedDate,
+  OperationDate,
+  YearQuestion,
+} from "./dates/column.ts";
+export { DATE_ORDERS, parseDate, type DateOrder, type ParsedDate } from "./dates/parse.ts";
