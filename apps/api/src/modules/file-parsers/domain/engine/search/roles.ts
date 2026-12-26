@@ -22,6 +22,8 @@ const HEADER_WORDS = {
     ...["quantity", "qty", "number", "no", "№", "price", "position", "units", "shares"],
     ...["кількість", "номер", "ціна", "позиція"],
   ],
+  /** Those of them that name a quantity or a number. */
+  quantity: ["quantity", "qty", "number", "no", "№", "units", "shares", "кількість", "номер"],
   amount: ["amount", "sum", "total", "сума", "разом"],
   balance: ["balance", "saldo", "solde", "залишок"],
 } as const;
@@ -35,6 +37,7 @@ const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || C
 
 export interface HeaderHint {
   readonly contradicts: boolean;
+  readonly quantity: boolean;
   readonly amount: boolean;
   readonly balance: boolean;
 }
@@ -77,18 +80,27 @@ function hintOf(header: string): HeaderHint {
   const has = (list: readonly string[]) => list.some((word) => words.has(word));
   return {
     contradicts: has(HEADER_WORDS.contradicts),
+    quantity: has(HEADER_WORDS.quantity),
     amount: has(HEADER_WORDS.amount),
     balance: has(HEADER_WORDS.balance),
   };
 }
 
-function excludedAs(values: readonly (Decimal | null)[], cells: readonly string[]): Figure["excluded"] {
+function excludedAs(
+  values: readonly (Decimal | null)[],
+  cells: readonly string[],
+  hint: HeaderHint,
+): Figure["excluded"] {
+  // A column its header calls an amount or a balance stays a variant.
+  if (!hint.contradicts && (hint.amount || hint.balance)) return null;
   const read = values.filter((value) => value !== null);
   if (read.length < 3) return null;
   const step = read[1]!.minus(read[0]!);
   if (step.abs().equals("1") && read.every((v, i) => i === 0 || v.minus(read[i - 1]!).equals(step))) {
     return "row-number";
   }
+  // A constant alone may be a fee or a subscription: only a header makes it a quantity.
+  if (!hint.quantity) return null;
   const [first] = read as [Decimal];
   const whole = cells.every((cell) => isNoValue(cell) || /^\d+$/.test(cell.trim()));
   return whole && first.abs().lte(MAX_QUANTITY) && read.every((v) => v.equals(first)) ? "quantity" : null;
@@ -167,7 +179,7 @@ export function readTable(
       : `#${column}`;
     if (!seen.has(key)) seen.set(key, column);
     const hint = hintOf(headers[column]!);
-    const excluded = excludedAs(values, own);
+    const excluded = excludedAs(values, own, hint);
     figures.set(column, { column, number: decided, values, unread, hint, excluded, sameAs: seen.get(key)! });
   }
   // A constant amount beside a balance that moves by it is an amount, not a quantity.

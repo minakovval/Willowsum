@@ -35,6 +35,8 @@ interface Walk {
   readonly links: number;
   /** Links of one row, which that row's amount fits exactly. */
   readonly tight: number;
+  /** An amount or a balance is not read: a chain without a break may still be the true one. */
+  readonly untold: boolean;
   readonly broken: Broken | null;
 }
 
@@ -71,10 +73,13 @@ function fits(change: bigint, rows: readonly Pending[]): boolean {
   const [first] = rows as [Pending];
   if (rows.length === 1) return size(change) === first.amount || (first.optional && change === 0n);
   let sums = new Set([0n]);
+  // Equal amounts make few sums but many rows: the additions are bounded too.
+  let work = 0;
   for (const { amount, optional } of rows) {
     const next = new Set(optional ? sums : []);
     for (const sum of sums) next.add(sum + amount).add(sum - amount);
-    if (next.size > MAX_SUMS) return size(change) <= rows.reduce((all, row) => all + row.amount, 0n);
+    work += next.size;
+    if (work > 2 * MAX_SUMS) return size(change) <= rows.reduce((all, row) => all + row.amount, 0n);
     sums = next;
   }
   return sums.has(change);
@@ -86,6 +91,7 @@ function walk(
   amounts: readonly Scaled[],
   unread: readonly (readonly boolean[])[],
   balance: Scaled,
+  unreadBalance: readonly boolean[],
   reverse: boolean,
   toEnd: boolean,
 ): Walk {
@@ -98,12 +104,14 @@ function walk(
   let held = 0;
   let links = 0;
   let tight = 0;
+  let untold = false;
   let broken: Broken | null = null;
   for (let n = 0; n < rows; n++) {
     const row = reverse ? rows - 1 - n : n;
     let amount = 0n;
     for (const column of amounts) amount += size(column[row] ?? 0n);
-    if (unread.some((column) => column[row])) unknown = true;
+    if (unread.some((column) => column[row])) unknown = untold = true;
+    if (unreadBalance[row]) untold = true;
     if (amount !== 0n) pending.push({ amount, optional: table.optional[row]! });
     const printed = balance[row];
     if (printed === null || printed === undefined) continue;
@@ -124,7 +132,7 @@ function walk(
     pending = [];
     unknown = false;
   }
-  return { holds: !broken && held > 0, held, links, tight, broken };
+  return { holds: !broken && held > 0, held, links, tight, untold, broken };
 }
 
 /** Header words only order: a named column first, a contradicting one last, then the place in the file. */
@@ -170,8 +178,10 @@ export function enumerate(table: Table): Enumeration {
       let best: number | null = null;
       for (const reverse of [false, true]) {
         if (!spend()) return;
-        const walked = walk(table, own, unread, scaled.get(balance)!, reverse, false);
-        if (walked.holds) best = Math.max(best ?? 0, walked.tight);
+        const { unread: unreadBalance } = table.figures.get(balance)!;
+        const walked = walk(table, own, unread, scaled.get(balance)!, unreadBalance, reverse, false);
+        // Unread cells rule nothing out: such a set stays a candidate.
+        if (walked.holds || (walked.untold && !walked.broken)) best = Math.max(best ?? 0, walked.tight);
       }
       if (tried.length < MAX_BREAK_SETS) tried.push({ amount, balance });
       if (best !== null) found.push({ set: { amount, balance }, tight: best, order: found.length });
@@ -196,7 +206,8 @@ export function enumerate(table: Table): Enumeration {
     amounts,
     balances: balances.map((figure) => figure.column),
     survivors: found.map(({ set }) => set),
-    broken: found.length === 0 ? breakOf(table, scaled, tried) : null,
+    // With sets left unseen nothing says that the file does not add up.
+    broken: found.length === 0 && !exhausted ? breakOf(table, scaled, tried) : null,
     checked,
     exhausted,
   };
@@ -223,6 +234,7 @@ export function breakOf(
         own.map((column) => scaled.get(column)!),
         own.map((column) => table.figures.get(column)!.unread),
         scaled.get(balance)!,
+        table.figures.get(balance)!.unread,
         reverse,
         true,
       );

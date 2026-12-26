@@ -22,6 +22,7 @@ import {
   answerDirection,
   chainOf,
   decideDirection,
+  DirectionError,
   type BalanceMeaning,
   type ChainState,
   type Direction,
@@ -58,6 +59,10 @@ export interface TableAnswers {
   readonly year?: number;
   readonly primaryDate?: number;
   readonly number?: DecimalMark;
+  /**
+   * The `row` of a row answer is the record, not a place among the operations, which the other answers change. A record
+   * that is no operation of the present reading is refused; answers are read once the amount is settled.
+   */
   readonly direction?: readonly DirectionAnswer[];
 }
 
@@ -108,6 +113,8 @@ export interface SearchResult {
   /** Null while open and where there is none: `open` tells which. */
   readonly balance: ColumnIndex | null;
   readonly direction: Direction | null;
+  /** The record of each `direction.rows[i]`, told also while there is no reading. */
+  readonly directionRecords: readonly number[];
   readonly dates: DateDecision | null;
   /** Null until the main date and its reading are known. */
   readonly mainDates: MainDates | null;
@@ -241,6 +248,8 @@ function choose(context: Context, found: Enumeration): Chosen {
   // A spent bound leaves sets unseen, so nothing is proven and no ledger is worth building.
   if (found.exhausted) return { ...nothing, live: found.survivors };
   const reads = found.survivors.flatMap((set) => readSet(context, set) ?? []);
+  // A set with no record read at all was not ruled out either: it may be the true one.
+  if (reads.length < found.survivors.length) return { ...nothing, live: found.survivors };
   // A record left unread may be what breaks the chain of a true set: such a set is not ruled out.
   const live = reads.filter((read) => read.chain.state !== "broken" || !read.clean);
   const evidential = live.filter((read) => read.chain.evidential && read.clean);
@@ -263,8 +272,30 @@ function directionOf(context: Context, chosen: Chosen): Direction | null {
   const decided = rivals.map((rival) => signsOf(decideDirection(rival.direction)));
   const safe = read.clean && new Set(decided).size === 1;
   let direction = decideDirection(safe ? read.direction : { ...read.direction, balanceMeans: null });
-  for (const answer of context.input.answers?.direction ?? []) direction = answerDirection(direction, answer);
+  for (const answer of context.input.answers?.direction ?? []) {
+    direction =
+      answer.field === "row" ? answerRow(direction, read, answer) : answerDirection(direction, answer);
+  }
   return direction;
+}
+
+/** A row answer goes to the operation of its record, wherever the re-read has put it. */
+function answerRow(
+  direction: Direction,
+  read: Read,
+  answer: Extract<DirectionAnswer, { field: "row" }>,
+): Direction {
+  const row = read.operations.findIndex((record) => record.index === answer.row);
+  if (row < 0) throw new SearchError("ANSWER_INVALID");
+  const { rule, amount } = direction.rows[row]!;
+  // The other answers may have let the chain prove this row since it was asked: equal is taken, contrary refused.
+  if (rule.basis === "proof" && amount) {
+    if (!amount.isZero() && amount.isNegative() !== (answer.value === "out")) {
+      throw new DirectionError("DIRECTION_PROVEN", answer.row);
+    }
+    return direction;
+  }
+  return answerDirection(direction, { ...answer, row });
 }
 
 /** FR 6: the chain orders the operations of a day; without a balance the file does. */
@@ -427,6 +458,7 @@ export function searchTable(input: SearchInput): SearchResult {
     amount,
     balance: balance ?? null,
     direction,
+    directionRecords: direction ? read!.operations.map((record) => record.index) : [],
     dates,
     mainDates: main,
     reading,
