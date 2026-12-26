@@ -27,7 +27,7 @@
 - [engine] Спільні правила: —
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/table/records.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/split.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/find.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/totals.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/choose.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/lost-operations.test.ts`
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/table/records.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/split.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/find.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/totals.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/choose.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/lost-operations.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/record-class.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/sec2602-openings.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/record-class.property.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу завантажити таблицю з шапкою, підсумками й кількома частинами, щоб операціями стали лише операції.
 
