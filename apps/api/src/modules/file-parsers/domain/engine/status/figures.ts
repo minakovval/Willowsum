@@ -110,7 +110,10 @@ export function figureLines(cells: readonly (readonly string[])[], records: Iter
         numbers.push({ column, number: whole });
         continue;
       }
-      const text = cell.replace(DATE, " ").replace(/\s+/g, " ").trim();
+      const text = cell
+        .replace(DATE, " ")
+        .replace(/\s{3,}/g, "  ")
+        .trim();
       const split = LABELLED.exec(text);
       const after = split ? numberOf(split[2]!) : null;
       labels.push(after ? split![1]! : text);

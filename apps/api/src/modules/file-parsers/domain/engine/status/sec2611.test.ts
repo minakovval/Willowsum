@@ -101,7 +101,13 @@ describe("guards of the printed figures", () => {
   it("ENG-07@engine, FR 2: a subtotal is not the turnover of the file", () => {
     const kinds = (label: string) => figureLines([[label, "10,00"]], [0]).map((line) => line.kind);
     expect(kinds("Total debits")).toEqual(["turnoverOut"]);
-    for (const label of ["Subtotal debits", "Sub total debits", "Sous-total débits", "Zwischensumme Soll"]) {
+    for (const label of [
+      "Subtotal debits",
+      "Sub total debits",
+      "Sous-total débits",
+      "Zwischensumme Soll",
+      "Mezisoučet debet",
+    ]) {
       expect(kinds(label), label).toEqual([]);
     }
   });
@@ -110,5 +116,7 @@ describe("guards of the printed figures", () => {
     const read = (gap: string) => figureLines([[`Closing balance:${gap}1 000,00`]], [0]);
     expect(read(" ".repeat(30))).toEqual(read(" "));
     expect(read(" ")).toHaveLength(1);
+    // Two numbers apart are not one.
+    expect(figureLines([["Closing balance: 3   250,00"]], [0])).toMatchObject([{ number: null }]);
   });
 });

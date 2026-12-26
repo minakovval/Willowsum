@@ -1,7 +1,7 @@
 // «The file and the person's answers → the result» (ENG-06 FR 3, FR 4, FR 5, FR 11; IMP-06 FR 2): the joint search over
 // the readings of one statement table. An answer never patches a result: it runs the search again. A field is proven
 // only when every set of roles whose balance chain holds agrees on it; in doubt it stays open.
-import { DomainError, type Decimal } from "@willowsum/domain-kernel";
+import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import {
   answerDateOrder,
@@ -63,10 +63,18 @@ import {
 import { mentionOf } from "../currency/mention.ts";
 import { dateRole } from "../words/hints.ts";
 import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
-import { brokenStatus, markOf, placeOfBreak, statusOf } from "../status/reading.ts";
-import type { FileStatus, PreviousStatement } from "../status/decide.ts";
+import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
+import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, readTable, type Table } from "./roles.ts";
+import {
+  knownMeaning,
+  MAX_PROVEN_STATES,
+  signOutside,
+  STATE_MEANINGS,
+  stateVariants,
+  type StateMeaning,
+} from "./state.ts";
 
 export type RecordClassValue = OpenChoice["variants"][number];
 
@@ -95,6 +103,8 @@ export interface TableAnswers {
   readonly debited?: readonly DebitedAnswer[];
   /** What records of `record-class` are; a record that was not asked about is refused. */
   readonly recordClasses?: readonly RecordClassAnswer[];
+  /** «Ці гроші пройшли рахунком?» by state value (ENG-07 FR 10). */
+  readonly states?: readonly { readonly value: string; readonly meaning: StateMeaning }[];
 }
 
 export interface SearchInput {
@@ -141,6 +151,15 @@ export type OpenField =
   | { readonly field: "currency"; readonly variants: readonly CurrencyChoice[] }
   /** Operations of `by-row` whose row prints no code: the same answer with `rest` closes it. */
   | { readonly field: "row-currency"; readonly records: readonly number[] }
+  /** One per state value that is not proven: `record` is an example, `count` the rows that print it. */
+  | {
+      readonly field: "state";
+      readonly value: string;
+      readonly record: number;
+      readonly count: number;
+      readonly variants: readonly StateMeaning[];
+      readonly chosen: null;
+    }
   /** One per record that may be a balance or a total printed where operations are (ENG-08 FR 8). */
   | {
       readonly field: "record-class";
@@ -160,6 +179,8 @@ export interface SearchOperation {
   readonly original: RowMoney["original"];
   readonly marks: RowMoney["marks"];
   readonly rateDate?: string;
+  /** «В обробці»: outside the balance, the sums and the counts of the status; `date` may be null. */
+  readonly pending?: true;
 }
 
 export interface SearchReading {
@@ -231,6 +252,8 @@ interface Context {
   readonly sides: readonly (Side | null)[];
   /** The person's answers about records, by record. */
   readonly classes: ReadonlyMap<number, RecordClassValue>;
+  /** The person's answers about state values. */
+  readonly meanings: ReadonlyMap<string, StateMeaning>;
   readonly orderUnknown: boolean;
   /** The lines that print a figure, in the table and `around` it: read once. */
   readonly figureLines: readonly FigureLine[];
@@ -275,14 +298,21 @@ function ledgerOf(cells: SearchInput["cells"], layout: TableLayout): RecordLedge
 interface Read {
   readonly set: RoleSet;
   readonly ledger: RecordLedger;
+  /** The operations the chain and the direction are read from. */
   readonly operations: RecordLedger["records"];
+  /** Those of rows that did not move the account in this reading. */
+  readonly aside: RecordLedger["records"];
+  /** State values the chain proves: true where the money moved. */
+  readonly proven?: ReadonlyMap<string, boolean>;
+  /** Neither way holds: with one unproven value the file does not add up, with more a mix was not tried. */
+  readonly stuck?: "mismatch" | "untried";
   readonly direction: DirectionInput;
   readonly chain: ChainState;
   /** No record of the table is left unread or undecided. */
   readonly clean: boolean;
 }
 
-function readSet(context: Context, set: RoleSet): Read | null {
+function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>): Read | null {
   const { input, table } = context;
   const { cells, table: found } = input;
   const amounts = columnsOfAmount(set.amount);
@@ -292,7 +322,7 @@ function readSet(context: Context, set: RoleSet): Read | null {
     dateColumn: context.dateColumn,
     amountColumns: amounts,
     balanceColumn: set.balance,
-    stateColumn: null,
+    stateColumn: table.stateColumns,
     descriptionColumns: table.texts,
     balanceRecords: named("balance"),
     totalRecords: named("total"),
@@ -300,7 +330,10 @@ function readSet(context: Context, set: RoleSet): Read | null {
     orderUnknown: context.orderUnknown,
     readDate: context.readDate,
     readFigure: numberReader(new Map([...table.figures].map(([column, f]) => [column, f.number]))),
-    readState: () => ({ pending: false, open: false }),
+    readState: (value) => {
+      const passed = knownMeaning(value) === "passed" || context.meanings.get(value) === "passed";
+      return { pending: !passed, open: !passed && !context.meanings.has(value) };
+    },
   });
   let ledger: RecordLedger;
   try {
@@ -312,7 +345,11 @@ function readSet(context: Context, set: RoleSet): Read | null {
   // A line taken for a header may be a row after all: the ledger tells, and its money must not be left out.
   const headers = new Set(found.headerRecords);
   const own = ledger.records.filter(({ index }) => index >= found.firstRecord || headers.has(index));
-  const operations = own.filter((record) => record.class === "operation");
+  const all = own.filter((record) => record.class === "operation");
+  const moved = all.filter((record) => !out.has(record.index));
+  // With no row that moved, the direction is read from the rows themselves, without a balance.
+  const operations = moved.length > 0 ? moved : all.map((record) => ({ ...record, balance: null }));
+  const aside = moved.length > 0 ? all.filter((record) => out.has(record.index)) : [];
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const rows = operations.map((record) => rowOf.get(record.index));
   // The columns of the table do not have a header line.
@@ -352,17 +389,71 @@ function readSet(context: Context, set: RoleSet): Read | null {
       .map((f) => at(f.values)),
   };
   // A line that prints a figure of the table is read, as that figure.
-  const printing = figureRecords(context.figureLines, operations);
+  const printing = figureRecords(context.figureLines, all);
   const unread =
     own.some((record) => record.class === "unrecognised" && !printing.has(record.index)) ||
     // The columns were searched without such a line, so nothing is proven for it.
     operations.some((record) => headers.has(record.index));
-  return { set, ledger, operations, direction, chain: chainOf(direction), clean: !unread };
+  // Beside rows set outside, one balance among those that moved links nothing: there is nothing to hold or to break.
+  const none = out.size > 0 && operations.filter((record) => record.balance !== null).length < 2;
+  const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
+  return { set, ledger, operations, aside, direction, chain, clean: !unread };
 }
 
-/** Equal keys: the same operations of the same money, whichever columns gave them (ENG-06 FR 5). */
-const operationsKey = ({ operations }: Read): string =>
-  operations.map((record) => `${record.index}:${record.amount?.abs().toString()}`).join(";");
+const holds = ({ clean, chain }: Read) => clean && chain.state === "holds" && chain.evidential;
+const fails = ({ clean, chain }: Read) => clean && chain.state === "broken";
+
+/**
+ * A set of roles read under the states (ENG-07 FR 10): the balance is tried with each unproven value's rows inside the
+ * account and outside it. A value is proven where every way that does not break has it on one side. The ways double with
+ * each value, not with the rows: past MAX_PROVEN_STATES only «all inside» and «all outside» are read.
+ */
+function judge(context: Context, set: RoleSet): Read | null {
+  const { data, states, unsettled } = context.table;
+  const out = new Set<number>();
+  const open = new Map<string, number[]>();
+  states.forEach((value, row) => {
+    if (value === null) return;
+    const meaning = context.meanings.get(value);
+    if (meaning && meaning !== "passed") out.add(data[row]!);
+    else if (!meaning && unsettled[row]) {
+      const records = open.get(value);
+      if (records) records.push(data[row]!);
+      else open.set(value, [data[row]!]);
+    }
+  });
+  const inside = readSet(context, set, out);
+  if (!inside || open.size === 0 || set.balance === null) return inside;
+  const values = [...open];
+  const complete = values.length <= MAX_PROVEN_STATES;
+  const all = complete ? (1 << values.length) - 1 : 1;
+  // Bit i of a way: the rows of value i are outside.
+  const ways: { readonly way: number; readonly read: Read }[] = [{ way: 0, read: inside }];
+  for (let way = 1; way <= all; way++) {
+    const aside = values.flatMap(([, records], i) => (!complete || way & (1 << i) ? records : []));
+    const read = readSet(context, set, new Set([...out, ...aside]));
+    if (read) ways.push({ way, read });
+  }
+  const left = ways.filter(({ read }) => !fails(read));
+  if (left.length === 0) {
+    return { ...inside, stuck: complete || values.length === 1 ? "mismatch" : "untried" };
+  }
+  const base = (ways.find(({ read }) => holds(read)) ?? left[0]!).read;
+  if (!complete || !left.some(({ read }) => holds(read))) return base;
+  const printed = new Map(inside.ledger.records.map((record) => [record.index, record.balance !== null]));
+  const proven = new Map<string, boolean>();
+  values.forEach(([value, records], i) => {
+    const sides = new Set(left.map(({ way }) => (way & (1 << i)) === 0));
+    if (sides.size === 1 && records.every((record) => printed.get(record))) proven.set(value, [...sides][0]!);
+  });
+  return { ...base, proven };
+}
+
+const operationsKey = ({ operations, aside, proven }: Read): string =>
+  [...operations, ...aside]
+    .sort((a, b) => a.index - b.index)
+    .map((record) => `${record.index}:${record.amount?.abs().toString()}`)
+    .join(";") + JSON.stringify([...(proven ?? [])]);
 
 interface Chosen {
   /** The set whose ledger is shown; null while the amount is open. */
@@ -374,6 +465,8 @@ interface Chosen {
   readonly live: readonly RoleSet[];
   /** The ledger of a person's columns that read no operation, for the report. */
   readonly unused?: Read | null;
+  /** No reading: with its one unproven state either way, the file does not add up. */
+  readonly stuck?: Read | undefined;
   /** The records to ask the class of, also while no reading is shown. */
   readonly asked: readonly OpenChoice[];
 }
@@ -434,7 +527,7 @@ function answeredRoles(table: Table, roles: RoleSet): RoleSet {
 function choose(context: Context, found: Enumeration): Chosen {
   const roles = context.input.answers?.roles;
   if (roles) {
-    const read = readSet(context, answeredRoles(context.table, roles));
+    const read = judge(context, answeredRoles(context.table, roles));
     if (read && read.operations.length > 0) {
       const asked = askedByAny([read]);
       return { read, amount: roles.amount, balance: roles.balance, rivals: [read], live: [], asked };
@@ -453,11 +546,13 @@ function choose(context: Context, found: Enumeration): Chosen {
   };
   // A spent bound leaves sets unseen, so nothing is proven and no ledger is worth building.
   if (found.exhausted) return { ...nothing, live: found.survivors };
-  const reads = found.survivors.flatMap((set) => readSet(context, set) ?? []);
+  const reads = found.survivors.flatMap((set) => judge(context, set) ?? []);
   // A set with no record read at all was not ruled out either: it may be the true one.
   if (reads.length < found.survivors.length) return { ...nothing, live: found.survivors };
   // A record left unread may be what breaks the chain of a true set: such a set is not ruled out.
-  const live = reads.filter((read) => read.chain.state !== "broken" || !read.clean);
+  const live = reads.filter(
+    (read) => read.chain.state !== "broken" || !read.clean || read.stuck === "untried",
+  );
   const evidential = live.filter((read) => read.chain.evidential && read.clean);
   const [best] = evidential;
   const sets = live.map((read) => read.set);
@@ -467,7 +562,8 @@ function choose(context: Context, found: Enumeration): Chosen {
     strangeBalances(context.table, best.set).length > 0 ||
     uncheckedMoney(context.table, best.set).length > 0
   ) {
-    return { ...nothing, live: sets, asked: askedByAll(live) };
+    const stuck = live.length === 0 ? reads.find((read) => read.stuck === "mismatch") : undefined;
+    return { ...nothing, live: sets, asked: askedByAll(live), stuck };
   }
   const balance = live.every((read) => read.set.balance === best.set.balance) ? best.set.balance! : undefined;
   const asked = askedByAny([best, ...live]);
@@ -524,6 +620,8 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   const safe = read.clean && new Set(decided).size === 1;
   let direction = decideAny(safe ? read.direction : { ...read.direction, balanceMeans: null });
   for (const answer of context.input.answers?.direction ?? []) {
+    // A row outside the direction takes its answer where its amount is signed.
+    if (answer.field === "row" && read.aside.some((record) => record.index === answer.row)) continue;
     direction =
       answer.field === "row" ? answerRow(direction, read, answer) : answerDirection(direction, answer);
   }
@@ -581,9 +679,10 @@ function addsUp({ direction: input }: Read, direction: Direction, order: readonl
 
 /** The break is told from the rows read: a line taken for a header may be one of them. */
 function breakOfRead({ input, table }: Context, read: Read): ReturnType<typeof breakOf> {
-  const data = [...new Set([...table.data, ...read.operations.map((record) => record.index)])].sort(
-    (a, b) => a - b,
-  );
+  const aside = new Set(read.aside.map((record) => record.index));
+  const data = [...new Set([...table.data, ...read.operations.map((record) => record.index)])]
+    .filter((record) => !aside.has(record))
+    .sort((a, b) => a - b);
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const figures = new Map(
     [...table.figures].map(([column, figure]) => {
@@ -602,7 +701,7 @@ function breakOfRead({ input, table }: Context, read: Read): ReturnType<typeof b
     }),
   );
   const optional = data.map((record) => table.optional[rowOf.get(record) ?? -1] ?? false);
-  const rows: Table = { ...table, data, optional, figures };
+  const rows: Table = { ...table, data, optional, figures, unsettled: [] };
   return breakOf(rows, scaledColumns(rows), [read.set]);
 }
 
@@ -716,8 +815,131 @@ function contextOf(input: SearchInput, table: Table): Context & { readonly main:
     sides: table.headers.map(sideOfHeader),
     figureLines: figureLines(input.cells, speaking(input)),
     classes: new Map(),
+    meanings: new Map((input.answers?.states ?? []).map(({ value, meaning }) => [value, meaning])),
     orderUnknown: !main,
   };
+}
+
+/** The records of the reading that are no money moved: `pending` are its operations still, `voided` none. */
+interface RowStates {
+  readonly pending: ReadonlySet<number>;
+  readonly voided: ReadonlySet<number>;
+}
+
+function rowStates({ table, meanings }: Context, read: Read | null): RowStates {
+  const pending = new Set<number>();
+  const voided = new Set<number>();
+  table.states.forEach((value, row) => {
+    if (value === null) return;
+    const meaning = meanings.get(value);
+    if (meaning === "void") voided.add(table.data[row]!);
+    else if (meaning === "pending") pending.add(table.data[row]!);
+    else if (!meaning && table.unsettled[row] && !read?.proven?.get(value)) pending.add(table.data[row]!);
+  });
+  return { pending, voided };
+}
+
+/** The signed amount of every operation by record, those outside the direction from their own marks. */
+function signedOf(
+  { input, table }: Context,
+  read: Read,
+  direction: Direction,
+): ReadonlyMap<number, Decimal | null> {
+  const signed = new Map(read.operations.map((record, i) => [record.index, direction.rows[i]!.amount]));
+  const amounts = columnsOfAmount(read.set.amount);
+  const rows = read.aside.map((record) => ({
+    cells: amounts.map((column) =>
+      directionCell(table.figures.get(column)!, input.cells[record.index]![column] ?? ""),
+    ),
+    type: table.marks === null ? null : (input.cells[record.index]![table.marks] ?? ""),
+  }));
+  const own = signOutside(read.direction.rows, [...signed.values()], rows);
+  read.aside.forEach((record, i) => signed.set(record.index, own[i]!));
+  for (const answer of input.answers?.direction ?? []) {
+    if (answer.field !== "row") continue;
+    const i = read.aside.findIndex((record) => record.index === answer.row);
+    const cell = rows[i]?.cells.find((value) => value && !value.value.isZero());
+    if (!cell) continue;
+    const size = cell.value.abs();
+    signed.set(answer.row, answer.value === "out" ? size.negated() : size);
+  }
+  return signed;
+}
+
+/** The open state values with an example row each. */
+function stateFields({ table, meanings }: Context, read: Read | null) {
+  const rows = new Map<string, number[]>();
+  table.states.forEach((value, row) => {
+    if (value === null) return;
+    const records = rows.get(value);
+    if (records) records.push(table.data[row]!);
+    else rows.set(value, [table.data[row]!]);
+  });
+  return [...rows].flatMap(([value, records]) => {
+    const proven = read?.proven?.get(value);
+    if (meanings.has(value) || knownMeaning(value) === "passed" || proven) return [];
+    const variants = stateVariants(value, proven === false);
+    const [record] = records as [number];
+    return [{ field: "state" as const, value, record, count: records.length, variants, chosen: null }];
+  });
+}
+
+/**
+ * A printed count or turnover may count the rows set aside too: a difference no bigger than they are makes the check
+ * impossible, not failed.
+ */
+function statusBeside(status: FileStatus, input: ReadingStatusInput, aside: readonly Decimal[]): FileStatus {
+  if (aside.length === 0) return status;
+  const count = new Decimal(aside.length.toString());
+  const size = aside.reduce((all, amount) => all.plus(amount.abs()), new Decimal("0"));
+  const explained = new Set<string>(
+    status.groups
+      .flatMap((group) => group.checks)
+      .flatMap(({ state, kind, difference }) => {
+        if (state !== "failed" || !/^(count|turnover)-/.test(kind)) return [];
+        const bound = kind.startsWith("count") ? count : size;
+        if (new Decimal(difference!).abs().greaterThan(bound)) return [];
+        return kind.replace(/-(.)/, (_, letter: string) => letter.toUpperCase());
+      }),
+  );
+  return explained.size === 0
+    ? status
+    : statusOf({ ...input, lines: input.lines.filter((line) => !explained.has(line.kind)) });
+}
+
+/** A state still open never leaves «verified»; one not proven either way leaves no difference to name too. */
+function statusUnderStates(status: FileStatus, unproven: boolean): FileStatus {
+  return fileStatusOf(
+    status.groups.map((group) =>
+      !unproven && group.status !== "verified"
+        ? group
+        : {
+            ...group,
+            status: "unverified",
+            reason: "state-open",
+            difference: null,
+            review: [],
+            question: null,
+          },
+    ),
+  );
+}
+
+/** An answer must name a value of the file, once, and a variant the file does not rule out. */
+function checkStates(input: SearchInput, table: Table): void {
+  const given = input.answers?.states ?? [];
+  if (given.length === 0) return;
+  const values = new Set(table.states);
+  if (new Set(given.map(({ value }) => value)).size !== given.length) throw invalid();
+  const bare = searchTable({ ...input, answers: { ...input.answers!, states: [] } });
+  const asked = new Map(
+    bare.open.flatMap((field) => (field.field === "state" ? [[field.value, field.variants] as const] : [])),
+  );
+  for (const { value, meaning } of given) {
+    if (!values.has(value) || !STATE_MEANINGS.includes(meaning)) throw invalid();
+    const allowed = asked.get(value) ?? (bare.reading ? ["passed"] : STATE_MEANINGS);
+    if (!allowed.includes(meaning)) throw invalid();
+  }
 }
 
 /** The sides of a pair as the direction signs their rows; a column whose rows are not signed has none. */
@@ -748,7 +970,13 @@ function variantsOf<T extends AmountColumns | number | null>(all: readonly T[], 
   return [...first.values(), ...all.filter((value) => !first.has(key(value)))];
 }
 
-function currencyOf({ input, table }: Context, read: Read, direction: Direction): Money {
+function currencyOf(
+  { input, table }: Context,
+  read: Read,
+  direction: Direction,
+  signed: ReadonlyMap<number, Decimal | null>,
+  voided: ReadonlySet<number>,
+): Money {
   const { answers } = input;
   // One balance moves in one currency: a chain that holds proves it, whoever named the columns.
   const chain =
@@ -761,8 +989,11 @@ function currencyOf({ input, table }: Context, read: Read, direction: Direction)
       balance: read.set.balance,
       chain,
       unverified: direction.unlinked.map((row) => read.operations[row]!.index),
-      operations: read.operations.map((record) => record.index),
-      signed: new Map(read.operations.map((record, i) => [record.index, direction.rows[i]!.amount])),
+      operations: [...read.operations, ...read.aside]
+        .map((record) => record.index)
+        .filter((record) => !voided.has(record))
+        .sort((a, b) => a - b),
+      signed,
       bySign: direction.kind === "sign",
       lines: input.lines ?? [],
       chosenCurrency: input.chosenCurrency ?? null,
@@ -774,30 +1005,48 @@ function currencyOf({ input, table }: Context, read: Read, direction: Direction)
   );
 }
 
+/** The reading without the rows that moved no money: what the status counts. */
+function movedOf(reading: SearchReading, { pending, voided }: RowStates): SearchReading {
+  if (pending.size + voided.size === 0) return reading;
+  const moved = (record: number) => !pending.has(record) && !voided.has(record);
+  const records = reading.ledger.records.filter(({ index }) => moved(index));
+  return {
+    ...reading,
+    ledger: { ...reading.ledger, records },
+    operations: reading.operations.filter(({ record }) => moved(record)),
+  };
+}
+
 /** The operations of the chosen columns, without the rows that print no amount of the account and with the typed. */
 function readingOf(
   { table, main }: Context & { readonly main: MainDates | null },
   read: Read,
+  signed: ReadonlyMap<number, Decimal | null>,
   direction: Direction,
+  states: RowStates,
   own: Money,
   openBalance: boolean,
 ): SearchReading {
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const balances = read.set.balance === null ? null : table.figures.get(read.set.balance)!.values;
   const at = new Map(read.operations.map((record, i) => [record.index, i]));
-  const records = [...new Set([...at.keys(), ...own.typed.keys()])]
-    .filter((record) => !own.excluded.has(record))
+  const aside = new Map(read.aside.map((record) => [record.index, record]));
+  const records = [...new Set([...at.keys(), ...aside.keys(), ...own.typed.keys()])]
+    .filter((record) => !own.excluded.has(record) && !states.voided.has(record))
     .sort((a, b) => a - b);
   const operations = records.map((record): SearchOperation => {
     const i = at.get(record);
     const row = rowOf.get(record);
-    const printed = i === undefined ? (balances?.[row!] ?? null) : (read.operations[i]!.balance ?? null);
+    const operation = i === undefined ? aside.get(record) : read.operations[i]!;
+    const printed = operation ? (operation.balance ?? null) : (balances?.[row!] ?? null);
+    const pending = states.pending.has(record);
     return {
       record,
-      date: i === undefined ? (main!.dates[row!] ?? null) : read.operations[i]!.date,
-      amount: own.typed.get(record) ?? direction.rows[i!]!.amount,
-      balance: openBalance ? null : printed,
+      date: operation ? operation.date : (main!.dates[row!] ?? null),
+      amount: own.typed.get(record) ?? signed.get(record) ?? null,
+      balance: openBalance || pending ? null : printed,
       ...own.rows.get(record)!,
+      ...(pending && { pending: true as const }),
     };
   });
   let chronological: readonly number[] | null = null;
@@ -807,6 +1056,7 @@ function readingOf(
   } else if (!openBalance && own.typed.size === 0) {
     chronological = chronologicalOf(read, direction)?.filter((record) => !own.excluded.has(record)) ?? null;
   }
+  chronological = chronological && chronological.filter((record) => !states.pending.has(record));
   return { ledger: read.ledger, operations, chronological };
 }
 
@@ -842,7 +1092,9 @@ export interface Prepared {
 export function prepare(input: SearchInput): Prepared {
   const { table: found, answers } = input;
   if (answers && answers.table !== found.firstRecord) throw new SearchError("ANSWERS_OF_ANOTHER_TABLE");
-  const table = readTable(input.cells, found, input.excel ?? new Set(), answers?.number);
+  const passed = (answers?.states ?? []).flatMap((own) => (own.meaning === "passed" ? own.value : []));
+  const excel = input.excel ?? new Set<number>();
+  const table = readTable(input.cells, found, excel, answers?.number, new Set(passed));
   if (table.numberRefused) throw invalid();
   // Also with a person's roles: the column rules name what the search has seen.
   return { table, seen: enumerate(table) };
@@ -852,13 +1104,16 @@ export const searchTable = (input: SearchInput): SearchResult => searchPrepared(
 
 export function searchPrepared(input: SearchInput, { table, seen }: Prepared): SearchResult {
   const { table: found, answers } = input;
+  checkStates(input, table);
   const unanswered = contextOf(input, table);
   const context = { ...unanswered, classes: recordClasses(unanswered, seen) };
   const { dates, main } = context;
   const chosen = choose(context, seen);
   const { read, balance } = chosen;
   let direction = directionOf(context, chosen);
-  let own = read && currencyOf(context, read, direction!);
+  const states = rowStates(context, read);
+  let signed = read ? signedOf(context, read, direction!) : new Map<number, Decimal | null>();
+  let own = read && currencyOf(context, read, direction!, signed, states.voided);
   // Opening and closing balances add up one currency, their own: with several or another one they prove no direction.
   const currencies = [...new Set([...(own?.rows.values() ?? [])].map((row) => row.currency))];
   // While that of the rows is not known, whatever they name must be able to be the currency of the ends.
@@ -873,7 +1128,8 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     );
   if (own && !ends) {
     direction = directionOf(context, chosen, false);
-    own = currencyOf(context, read!, direction!);
+    signed = signedOf(context, read!, direction!);
+    own = currencyOf(context, read!, direction!, signed, states.voided);
   }
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
@@ -910,11 +1166,17 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   // By the direction, not the reading: the rows are asked about also while no reading is shown.
   const unstated = records.filter((record, i) => {
     const row = direction!.rows[i]!;
-    return row.amount === null && !row.magnitude && !skipped.has(record);
+    return row.amount === null && !row.magnitude && !skipped.has(record) && !states.voided.has(record);
   });
+  // A row outside the direction that nothing signs is asked about by itself.
+  for (const { index } of read?.aside ?? []) {
+    if (signed.get(index) === null && !states.voided.has(index) && !skipped.has(index)) unstated.push(index);
+  }
   if (unstated.length > 0) open.push({ field: "row-amount", records: unstated });
   if (own?.ask) open.push({ field: "currency", variants: own.ask });
   if (own && own.withoutCode.length > 0) open.push({ field: "row-currency", records: own.withoutCode });
+  const asked = stateFields(context, read);
+  open.push(...asked);
   for (const { record, variants } of chosen.asked) open.push({ field: "record-class", record, variants });
 
   const person = !!answers?.roles;
@@ -940,10 +1202,11 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     found.columns,
   );
   // A set that a person chose may not hold: its break is told too.
-  const broken =
-    person && read && read.set.balance !== null && read.chain.state === "broken"
-      ? breakOfRead(context, read)
-      : null;
+  const failed =
+    person && read && read.set.balance !== null && read.chain.state === "broken" && read.stuck !== "untried"
+      ? read
+      : chosen.stuck;
+  const broken = failed ? breakOfRead(context, failed) : null;
   // Roles without a balance, picked while no chain held, do not make the file add up: the break stays told (FR 3).
   const unheld =
     answers?.roles?.balance === null && seen.broken
@@ -956,31 +1219,36 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
         )
       : null;
   const reading: SearchReading | null =
-    read && direction && own && main ? readingOf(context, read, direction, own, balance === undefined) : null;
+    read && direction && own && main
+      ? readingOf(context, read, signed, direction, states, own, balance === undefined)
+      : null;
   const broke = broken ?? (person ? unheld : null);
   const breaks = broke?.broken ?? (person ? null : seen.broken);
   const difference = broke?.difference ?? (person ? null : seen.difference);
   const account = input.account ?? null;
-  const status = reading
-    ? statusOf({
-        cells: input.cells,
-        reading,
-        lines: context.figureLines,
-        amountColumns: columnsOfAmount(read!.set.amount),
-        marked: table.marks !== null,
-        mark: markOf(table, read!.set),
-        setAside: own!.money.typable,
-        account,
-        balanceMeans: input.balanceMeans,
-        previous: input.previous ?? null,
-        breaks,
-        difference,
-      })
+  const of: ReadingStatusInput | null = reading && {
+    cells: input.cells,
+    reading: movedOf(reading, states),
+    lines: context.figureLines,
+    amountColumns: columnsOfAmount(read!.set.amount),
+    marked: table.marks !== null,
+    mark: markOf(table, read!.set),
+    setAside: own!.money.typable,
+    account,
+    balanceMeans: input.balanceMeans,
+    previous: input.previous ?? null,
+    breaks,
+    difference,
+  };
+  const aside = [...states.pending, ...states.voided].flatMap((record) => signed.get(record) ?? []);
+  const status = of
+    ? statusBeside(statusOf(of), of, aside)
     : breaks && brokenStatus(account, null, placeOfBreak(breaks), difference!);
   // The ends may add up under neither sign of the amounts: then no answer makes the file add up.
   // Only where every operation is surely a row of money: no figure line among them and none set aside.
   const figured = new Set(context.figureLines.map((line) => line.record));
-  const sure = own && read!.clean && own.excluded.size === 0;
+  const still = states.pending.size + states.voided.size === 0;
+  const sure = own && read!.clean && own.excluded.size === 0 && still;
   const off =
     sure && ends && !read!.operations.some((r) => figured.has(r.index)) ? endsOff(read!, direction!) : null;
   const unheldEnds =
@@ -993,6 +1261,9 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
           "closing-balance",
         )
       : null;
+  const told = unheldEnds ?? status;
+  // A break of the rows stands, whatever a state turns out to be.
+  const unproven = !breaks && asked.some((field) => field.variants.includes("passed"));
   return Object.freeze({
     table: found.firstRecord,
     columns,
@@ -1006,7 +1277,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     reading,
     money: own?.money ?? null,
     breaks,
-    status: unheldEnds ?? status,
+    status: told && reading && asked.length > 0 ? statusUnderStates(told, unproven) : told,
     live: chosen.live,
     chain: read?.chain.state ?? null,
     report: reportOf({
@@ -1017,6 +1288,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
       amountColumns: read ? columnsOfAmount(read.set.amount) : [],
       operations: new Set(reading?.operations.map((operation) => operation.record)),
       setAside: new Set(own?.money.typable),
+      voided: states.voided,
     }),
     exhausted: seen.exhausted,
     checkedSets: seen.checked,

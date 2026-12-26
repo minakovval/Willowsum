@@ -101,7 +101,7 @@ function rowsOf({ table }: Prepared, result: SearchResult): ReadonlyMap<number, 
           ...operation,
           magnitude: typable.has(operation.record)
             ? operation.amount!.abs()
-            : signed.get(operation.record)!.magnitude,
+            : (signed.get(operation.record)?.magnitude ?? operation.amount?.abs() ?? null),
         }))
       : result.directionRecords
           .filter((record) => !typable.has(record))

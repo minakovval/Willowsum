@@ -234,7 +234,10 @@ function readRow(cells: readonly string[], layout: TableLayout, facts: TableFact
     if (reading.kind === "value") balance = reading.value;
   }
 
-  const printed = layout.stateColumn === null ? "" : (cells[layout.stateColumn] ?? "").trim();
+  const printed = [layout.stateColumn ?? []]
+    .flat()
+    .flatMap((column) => (cells[column] ?? "").trim() || [])
+    .join(" | ");
   const state = printed === "" ? null : layout.readState(printed);
   return {
     fault,
