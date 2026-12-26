@@ -193,3 +193,6 @@ export type { ReportReason, ReportRow } from "./search/report.ts";
 export { MAX_FIELD_VARIANTS, MAX_TRIED_ANSWERS, readingsToShow } from "./search/variants.ts";
 export type { FieldShown, Shown, Variant, VariantRead } from "./search/variants.ts";
 export type { RefusalReason } from "./search/refusal.ts";
+export { ENABLED } from "./profiles/enabled.ts";
+export { claimsFor, type Claims } from "./profiles/match.ts";
+export { PROFILES, type Profile } from "./profiles/table.ts";

@@ -6,6 +6,9 @@ import { DomainError, type Decimal } from "@willowsum/domain-kernel";
 import type { Because } from "../facts/rule.ts";
 import { sideOfHeader } from "../direction/words.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
+import { claimsFor } from "../profiles/match.ts";
+import { orderShown } from "../profiles/order.ts";
+import { ENABLED_PROFILES, type Profile } from "../profiles/table.ts";
 import { columnsOfAmount, type AmountColumns, type RoleSet } from "./enumerate.ts";
 import { refusalOf, type RefusalReason } from "./refusal.ts";
 import {
@@ -341,7 +344,8 @@ function fieldShown(run: Run, start: Leaf, open: OpenField, prepared: Prepared):
   };
 }
 
-export function readingsToShow(input: SearchInput): Shown {
+/** `profiles` only order the variants; the tests and the check of the descriptions give their own. */
+export function readingsToShow(input: SearchInput, profiles: readonly Profile[] = ENABLED_PROFILES): Shown {
   const prepared = prepare(input);
   // A person who names the columns knows there is money.
   if (!input.answers?.roles) {
@@ -354,13 +358,15 @@ export function readingsToShow(input: SearchInput): Shown {
   // Nothing to choose between: what is open is typed or asked row by row.
   if (!pickable(result, [])) return { kind: "settled", result };
   const run = runner(input, prepared);
+  const ordered = (shown: Shown): Shown =>
+    orderShown(shown, claimsFor(prepared.table.headers, profiles) ?? {});
   const groups = wholeReadings(run, start);
   if (!groups) {
     const fields = result.open.map((open) => fieldShown(run, start, open, prepared));
-    return { kind: "fields", result, fields };
+    return ordered({ kind: "fields", result, fields });
   }
   const examples = examplesOf(groups.map((group) => group[0]!));
   const asked = result.open.map((field) => field.field);
   const variants = groups.map((group) => variantOf(group, asked, examples, prepared));
-  return { kind: "rows", result, variants, examples };
+  return ordered({ kind: "rows", result, variants, examples });
 }
