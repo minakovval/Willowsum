@@ -118,8 +118,9 @@ const isExact = (value: Decimal): boolean =>
   value.e < AMOUNT_MAX_INTEGER_DIGITS && value.decimalPlaces() <= AMOUNT_MAX_SCALE;
 
 /**
- * The first and the last operation with a printed balance, of this account and currency if named. The ledger keeps file order, which may run from old to new or
- * from new to old, so either end may hold the opening or the closing balance; a row between them holds neither.
+ * The first and the last operation with a printed balance, of this account and currency if named. The ledger
+ * keeps file order, which may run from old to new or from new to old, so either end may hold the opening or the
+ * closing balance; a row between them holds neither.
  */
 function isEndBalance(ledger: Ledger, record: LedgerRecord, operations?: readonly number[]): boolean {
   const own = operations
