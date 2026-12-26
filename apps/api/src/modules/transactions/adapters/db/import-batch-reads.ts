@@ -160,3 +160,35 @@ export async function reversalsPending(
   const { rows } = await q.query<{ n: number }>(REVERSALS_PENDING_SQL, [householdId, batchId]);
   return rows[0]?.n ?? 0;
 }
+
+/**
+ * ENG-07@engine FR 6, AC7: where an operation of the space came from, for module import-sessions; null — no such
+ * operation (another space's or a rolled-back one too). The batch, file and row are null where the record keeps none.
+ */
+export interface ImportOrigin {
+  readonly source: "manual" | "imported";
+  readonly batchId: string | null;
+  readonly fileId: string | null;
+  readonly row: number | null;
+}
+
+export async function importOrigin(
+  q: ModuleQueryRunner,
+  householdId: string,
+  transactionId: string,
+): Promise<ImportOrigin | null> {
+  const { rows } = await q.query<{
+    source: ImportOrigin["source"];
+    import_batch_id: string | null;
+    import_file_id: string | null;
+    import_row: number | null;
+  }>(
+    `SELECT source, import_batch_id, import_file_id, import_row
+       FROM transactions WHERE household_id = $1 AND id = $2 AND rolled_back_at IS NULL`,
+    [householdId, transactionId],
+  );
+  const r = rows[0];
+  return r
+    ? { source: r.source, batchId: r.import_batch_id, fileId: r.import_file_id, row: r.import_row }
+    : null;
+}

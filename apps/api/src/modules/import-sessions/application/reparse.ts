@@ -1,3 +1,4 @@
+import type { ReadOptions } from "../../file-parsers/index.ts";
 import { rowFacts } from "./typed-fields.ts";
 import { underFill } from "./fill-amount.ts";
 import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
@@ -63,6 +64,7 @@ import {
   type ParsePorts,
   type ParseRecipe,
   type SealedParse,
+  chosenBy,
 } from "./parse.ts";
 import { reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
 import {
@@ -628,6 +630,7 @@ interface NewReading {
   readonly parsed: StatementParse;
   readonly account: ParseAccount | null;
   readonly recipeFormat: ReparsePreview["recipeFormat"];
+  readonly readOptions: ReadOptions;
 }
 
 /** The stored original read with the recipe for the file's account (the file keeps its account). */
@@ -654,6 +657,7 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
   return {
     parsed,
     account,
+    readOptions: { ...recipe.options, ...chosenBy(parsed.reading) },
     recipeFormat: expected === null || fp === null ? "unknown" : fp === expected ? "match" : "changed",
   };
 }
@@ -940,6 +944,7 @@ async function applyGated(
     reading: next.parsed.reading,
     analysis: next.parsed.analysis,
     events: next.parsed.events,
+    readOptions: next.readOptions,
   };
   const plain = sealedRowsOf(sealedParse);
   if (plain === null) throw new ParseRefused(ROWS_TOO_LARGE);

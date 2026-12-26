@@ -22,6 +22,7 @@ export * from "./pairing.ts";
 export * from "./history.ts";
 export * from "./remove-file.ts";
 export * from "./original.ts";
+export * from "./origin.ts";
 export * from "./restore.ts";
 export * from "./record.ts";
 export * from "./error-file.ts";

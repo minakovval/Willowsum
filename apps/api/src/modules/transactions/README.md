@@ -472,6 +472,9 @@ actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «По
   можливих дублів для `duplicate-matching`: показані,
   на одному рахунку, та сама сума й валюта, у межах `windowDays`, не сторони переказу, не «Не дубль»; `first` — раніша
   (лише читання; правило вирішує той модуль).
+- `createImportOrigins(db)` → `ImportOrigins.originOf(householdId, transactionId)` (ENG-07@engine FR 6): джерело
+  (`manual`/`imported`), партія, файл і рядок операції; `null` — такої операції немає (чужа чи відкочена). Лише читання,
+  для походження в import-sessions.
 - `createImportBatchTransactions(db)` → `ImportBatchTransactions.page(householdId, { batchId, limit, after? })` (IMP-08@poc
   п. 11, AC7; для import-sessions): ідентифікатори транзакцій застосованої партії, про категорію яких питають — показані, не
   розділені, не сторона переказу; сторінка в порядку рядків партії (файл, рядок) після `after` на індексі

@@ -137,6 +137,18 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   процесі» власними короткими транзакціями модуля (`application/apply-progress.ts`: на старті, в кінці файлу й не частіше
   разу на секунду; запис не чекає на збереження й не падає з ним — `import_sessions.apply_progress_deferred`);
   спроба, продовжена після збою, рахує з нуля.
+- `GET /v1/import/transactions/{transactionId}/origin` (`getImportedOperationOrigin`; ENG-07@engine FR 6, AC7;
+  `household.data.read`, `data.import`; `application/origin.ts`, `adapters/http/origin-routes.ts`): рядок файлу, його
+  клітинки й версія правил (`engineVersion`, `profileSetVersion`, `recipe`). Клітинки не зберігаються вдруге: рядок
+  читається з оригіналу (зашифрований у file-storage) в процесі розбору тими параметрами читання, що їх застосував розбір
+  (`SealedParse.readOptions`; старий розбір без них — рядок показується, лише коли в ньому є дата й сума запечатаної
+  події, `rowShowsEvent`), для виправленого файлу помилок — з тієї виписки, яку читав розбір (`error-file-worker.ts`).
+  Кожна клітинка замаскована (`maskCells`: IBAN і картки, номер через кілька клітинок, колонка рахунку чи картки). `row`
+  — рядок файлу (широкий формат: `wideSourceRow`); `null` для таблиці, перебудованої з файлу (книга з кількома аркушами,
+  виправлений файл помилок), колонки з назвою аркуша, доданої читанням, у `cells` немає. Немає джерела —
+  `status: unavailable` і `reason` (`manual`, `not-recorded`, `original-gone`, `row-not-found`, `row-unverified`).
+  Учасник з областю доступу, чужий простір і неіснуюча операція — однаковий 404. Операція — через
+  `ImportOrigins` модуля transactions.
 - `GET /v1/import/history` (`listImportHistory`; IMP-01@poc п. 9, рядок 140; дозвіл `household.data.read`, учасник з
   областю — 404, лише Owner-простір сесії): історія імпортів — запис кожної застосованої партії (завершене застосування,
   також відкоченої), найновіші перші, сторінками з курсором `(appliedAt, id)`: дата, `author` (`you` або `member`),
