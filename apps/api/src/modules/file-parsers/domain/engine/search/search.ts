@@ -1,7 +1,7 @@
 // «The file and the person's answers → the result» (ENG-06 FR 3, FR 4, FR 5, FR 11; IMP-06 FR 2): the joint search over
 // the readings of one statement table. An answer never patches a result: it runs the search again. A field is proven
 // only when every set of roles whose balance chain holds agrees on it; in doubt it stays open.
-import { Decimal, DomainError } from "@willowsum/domain-kernel";
+import { Decimal, DomainError, isCurrencyCode } from "@willowsum/domain-kernel";
 
 import {
   answerDateOrder,
@@ -1187,8 +1187,8 @@ function feesOf({ table }: Context, chosen: Chosen, signed: ReadonlyMap<number, 
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const separate = !!read?.separate;
   const unchecked =
-    read && typeof read.set.amount === "number" && table.fees.length > 0
-      ? uncheckedFees(table, read.set.amount, read.set.balance, separate ? signed : null)
+    read && table.fees.length > 0
+      ? uncheckedFees(table, columnsOfAmount(read.set.amount), read.set.balance, separate ? signed : null)
       : null;
   return {
     separate,
@@ -1301,8 +1301,31 @@ export function prepare(input: SearchInput): Prepared {
 
 export const searchTable = (input: SearchInput): SearchResult => searchPrepared(input, prepare(input));
 
-export function searchPrepared(input: SearchInput, { table, seen }: Prepared): SearchResult {
+/**
+ * A fee whose currency is printed is taken off only where the account is surely of that currency: what the person chose
+ * or answered and what stands above the table must all allow it, and where the file prints no currency of the amounts,
+ * one of them must say it.
+ */
+function feeInDoubt(input: SearchInput, table: Table): boolean {
+  if (table.feeCurrencies.length === 0) return false;
+  const answered = input.answers?.currency;
+  const account = [
+    ...(input.chosenCurrency && isCurrencyCode(input.chosenCurrency) ? [[input.chosenCurrency]] : []),
+    ...(answered?.kind === "one" ? [[answered.code]] : []),
+    ...(input.lines ?? []).flatMap((line) => {
+      const { codes, shared } = mentionOf(line, "line");
+      return [...codes.map((code) => [code]), ...shared];
+    }),
+  ];
+  if (account.length === 0) return !table.amountCurrencyPrinted;
+  return table.feeCurrencies.some((fee) => account.some((own) => !own.some((code) => fee.includes(code))));
+}
+
+export function searchPrepared(input: SearchInput, prepared: Prepared): SearchResult {
   const { table: found, answers } = input;
+  const { seen } = prepared;
+  // What is prepared does not hang on the currency, so the doubt is told here.
+  const table = feeInDoubt(input, prepared.table) ? { ...prepared.table, feeDoubt: true } : prepared.table;
   checkStates(input, table);
   checkFee(input);
   const unanswered = contextOf(input, table);
@@ -1436,6 +1459,19 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     read && direction && own && main
       ? readingOf(context, read, signed, direction, states, own, balance === undefined, fees)
       : null;
+  const report = reportOf({
+    cells: input.cells,
+    found,
+    table,
+    ledger: (read ?? chosen.unused)?.ledger ?? null,
+    amountColumns: read ? columnsOfAmount(read.set.amount) : [],
+    operations: new Set(reading?.operations.map((operation) => operation.record)),
+    setAside: new Set(own?.money.typable),
+    voided: states.voided,
+  });
+  const toLook =
+    reading?.operations.some((operation) => operation.marks.includes("fee-unchecked")) ||
+    report.some((row) => row.marks.includes("fee-unchecked"));
   const broke = broken ?? (person ? unheld : null);
   const breaks = broke?.broken ?? (person ? null : seen.broken);
   const difference = broke?.difference ?? (person ? null : seen.difference);
@@ -1489,25 +1525,13 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     dates,
     mainDates: main,
     reading,
-    money:
-      own && reading?.operations.some((operation) => operation.marks.includes("fee-unchecked"))
-        ? { ...own.money, review: true }
-        : (own?.money ?? null),
+    money: own && toLook ? { ...own.money, review: true } : (own?.money ?? null),
     feeIncluded: read && hasFee(table, read.set.amount) && !fees.open ? !fees.separate : null,
     breaks,
     status: told && reading && asked.length > 0 ? statusUnderStates(told, unproven) : told,
     live: chosen.live,
     chain: read?.chain.state ?? null,
-    report: reportOf({
-      cells: input.cells,
-      found,
-      table,
-      ledger: (read ?? chosen.unused)?.ledger ?? null,
-      amountColumns: read ? columnsOfAmount(read.set.amount) : [],
-      operations: new Set(reading?.operations.map((operation) => operation.record)),
-      setAside: new Set(own?.money.typable),
-      voided: states.voided,
-    }),
+    report,
     exhausted: seen.exhausted,
     checkedSets: seen.checked,
   });

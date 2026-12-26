@@ -14,6 +14,17 @@ const OTHER_FORMS: ReadonlySet<string> = new Set([
   ...["νομίσματος", "valuutan"],
   // fr, es, it: plurals.
   ...["devises", "divisas", "valute"],
+  // de, sv, da, no, nl: joined names that end in no word for «currency».
+  ...[
+    "währungskürzel",
+    "währungskennzeichen",
+    "währungseinheit",
+    "valutaslag",
+    "valutasort",
+    "munteenheid",
+    "whrg",
+  ],
+  ...["waehrungskuerzel", "waehrungskennzeichen", "waehrungseinheit"],
   // Abbreviations of a header.
   ...["ccy", "curr", "cur", "whg", "wal", "вал"],
 ]);

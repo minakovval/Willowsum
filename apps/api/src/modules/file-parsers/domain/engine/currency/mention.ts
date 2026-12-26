@@ -38,9 +38,19 @@ const MAX_LINE_CHARS = 512;
 const plain = (text: string, bound: number = MAX_LINE_CHARS): string =>
   stripInvisible(text.slice(0, bound)).normalize("NFC").trim();
 
-/** The candidates of a text that is a short form and nothing else. */
-const shortForm = (seen: string): readonly string[] | undefined =>
-  data.SHORT_FORMS.get(seen.replace(/\.$/u, ""));
+const SHORT_IN_ANY_CASE: ReadonlyMap<string, readonly string[]> = new Map(
+  [...data.SHORT_FORMS].map(([form, codes]) => [form.toLowerCase(), codes] as const),
+);
+
+/** The candidates of a text that is a short form and nothing else. Another letter case narrows as the listed one does. */
+function shortForm(seen: string): readonly string[] | undefined {
+  const form = seen.replace(/\.$/u, "");
+  const listed = data.SHORT_FORMS.get(form);
+  if (listed) return listed;
+  const lower = form.toLowerCase();
+  const counts = form !== seen || data.ANY_CASE_WITHOUT_DOT.has(lower);
+  return counts ? SHORT_IN_ANY_CASE.get(lower) : undefined;
+}
 
 export function mentionOf(text: string, place: MentionPlace): Mention {
   const bound = place === "cell" ? MAX_SHAPED_CHARS : MAX_LINE_CHARS;

@@ -1,5 +1,6 @@
 // What the words of the dictionaries may do in the search (ENG-06 FR 2): order variants or make it more careful. A word
 // never proves a role, a direction or a date. One header is read once, in time linear in its length.
+import { isCompoundFee } from "./fee.ts";
 import { FIGURE_ADDITIONS } from "./figures-additions.ts";
 import { rolesOfHeader } from "./roles.ts";
 import type { FigureAdditions, HeaderRole } from "./types.ts";
@@ -38,12 +39,13 @@ export function wordHint(header: string): WordHint {
     }
   }
   const [side] = sides;
+  const fee = roles.has("fee") || (roles.size === 0 && isCompoundFee(header));
   return {
     amount,
     balance: roles.has("balance"),
     credit,
     debit,
-    fee: roles.has("fee"),
+    fee,
     other: roles.size > 0 && !MONEY_ROLES.some((role) => roles.has(role)),
     state: roles.has("state"),
     side: sides.size === 1 ? side! : null,
