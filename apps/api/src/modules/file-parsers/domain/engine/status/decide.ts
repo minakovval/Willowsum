@@ -4,10 +4,10 @@
 // file is the caller's.
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
 
-import type { BalanceMeaning } from "../direction/decide.ts";
 import {
   checkBalanceChain,
   compareFigures,
+  type BalanceMeaning,
   type BalancePlace,
   type Check,
   type CheckKind,
@@ -149,7 +149,7 @@ interface Anchor {
  * The balance the previous statement gives before the first operation of this file (FR 2): its closing one, or with an
  * overlap the balance of its last row before the first day here.
  */
-function previousStart(group: StatusGroup): { value: Decimal } | { unavailable: Unavailable } {
+function previousStart(group: StatusGroup): { value: Decimal; later?: true } | { unavailable: Unavailable } {
   const { previous, operations } = group;
   const none = { unavailable: "no-printed-figure" } as const;
   const overlap = { unavailable: "periods-overlap" } as const;
@@ -162,7 +162,7 @@ function previousStart(group: StatusGroup): { value: Decimal } | { unavailable: 
     if (first === null || date < first) first = date;
   }
   if (previous.lastDate === null) return overlap;
-  if (first! > previous.lastDate) return previous.closing ? { value: previous.closing } : none;
+  if (first! > previous.lastDate) return previous.closing ? { value: previous.closing, later: true } : none;
   let balance: Decimal | null = null;
   let last = "";
   for (const row of previous.rows) {
@@ -223,7 +223,11 @@ function groupStatus(ledger: StatusInput["ledger"], group: StatusGroup): GroupSt
   }
   const atStart = opening && "value" in opening ? { at: 0, value: opening.value } : undefined;
   const atEnd = closing && "value" in closing ? { at: n, value: closing.value } : undefined;
-  const previous = previousStart(group);
+  let previous = previousStart(group);
+  // Another printed opening after the previous statement ended is a gap in the history (IMP-05), not a mismatch.
+  if ("value" in previous && previous.later && atStart && !atStart.value.equals(previous.value)) {
+    previous = { unavailable: "periods-gap" };
+  }
   const fromPrevious = "value" in previous ? { at: 0, value: previous.value } : undefined;
 
   const checks: Check[] = [];

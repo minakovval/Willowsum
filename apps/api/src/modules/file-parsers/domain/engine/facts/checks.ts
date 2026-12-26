@@ -2,7 +2,6 @@
 // and a figure the engine computed from the same rows cannot be the reference.
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
 
-import type { BalanceMeaning } from "../direction/decide.ts";
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import { FactsError } from "./rule.ts";
 
@@ -36,8 +35,13 @@ export type Unavailable =
   | "figure-out-of-range"
   | "rows-unread"
   | "periods-overlap"
+  /** A later file whose own opening is not where the previous statement ended: history is missing between. */
+  | "periods-gap"
   /** Whether the balance counts money or a debt, or where it stands in its row, is not known. */
   | "meaning-unknown";
+
+/** What the printed balance counts: money held, or a debt, which grows with an expense. */
+export type BalanceMeaning = "money" | "debt";
 
 /** Whether a row's printed balance is the one after its operation or before it. */
 export type BalancePlace = "after" | "before";

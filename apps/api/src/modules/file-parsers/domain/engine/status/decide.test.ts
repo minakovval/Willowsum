@@ -294,4 +294,14 @@ describe("status of the figures", () => {
     };
     expect(work(4000) / work(400)).toBeLessThan(12);
   });
+
+  it("ENG-07@engine, FR 2: a gap after the previous statement is not a mismatch", () => {
+    const given = statusOf({
+      rows: bare,
+      previous: previous({ closing: d("500") }),
+      figures: { opening: "1000", closing: "830" },
+    });
+    expect(given).toMatchObject({ status: "verified", question: null });
+    expect(state(given, "previous-closing-balance").because).toBe("periods-gap");
+  });
 });
