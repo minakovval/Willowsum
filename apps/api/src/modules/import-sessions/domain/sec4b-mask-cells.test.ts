@@ -41,4 +41,50 @@ describe("ENG-07@engine FR 6: security review — no account or card number leav
     const row = ["15.03.2026 10:11:12", "15.03.2026", "-1 234 567.89", "2026-03-15"];
     expect(maskCells(row)).toEqual(row);
   });
+
+  it.each(["/", "\u2013", "   "])(
+    "ENG-07@engine FR 6: an IBAN parted by «%s» leaves no tail beside its last 4",
+    (sep) => {
+      const iban = `UA00${digits(25)}`;
+      expect(maskCells([`Оплата ${grouped(iban, sep)}`])).toEqual([`Оплата …${iban.slice(-4)}`]);
+    },
+  );
+
+  it.each(["р/р ", "рах. ", "rachunek "])(
+    "ENG-07@engine FR 6: a number the text calls an account by «%s»",
+    (word) => {
+      expect(maskCells([`Оплата ${word}${digits(11)}`])).toEqual([`Оплата ${word}…${digits(11).slice(-4)}`]);
+    },
+  );
+
+  it.each(["Р/р", "№ рах.", "Číslo účtu", "Karta", "Kartennummer", "Tarjeta"])(
+    "ENG-07@engine FR 6: a column headed «%s» shows the last 4",
+    (header) => {
+      const columns = [{ column: 1, role: "ignore", header, named: false }];
+      expect(maskCells([digits(10)], columns)).toEqual([`…${digits(10).slice(-4)}`]);
+    },
+  );
+
+  it("ENG-07@engine AC7: dates, sums and plain words stay as written", () => {
+    const row = ["15/03/2026 10:11", "1 234 567.89", "№ 12/3456/2026", "Рахунок-фактура 1234", "2026-03-15"];
+    expect(maskCells(row)).toEqual(row);
+  });
+
+  it("ENG-07@engine AC7: a number before words of 4 letters is no account, an IBAN with a bank's letters is", () => {
+    const row = [
+      "24 Hour Shop Kyiv",
+      "10 days from your card",
+      "15 Main Road East 12",
+      "No 25 Park Lane City Cafe",
+    ];
+    expect(maskCells(row)).toEqual(row);
+    expect(maskCells(["GB00/ABCD/1234/5678/9012/34", "GB 00/ABCD/1234/5678/9012/34"])).toEqual([
+      "…1234",
+      "GB …1234",
+    ]);
+  });
+
+  it.each([13, 16, 19])("ENG-07@engine FR 6: an unparted card number of %i digits in a text", (n) => {
+    expect(maskCells([`Synth ${digits(n)}`])).toEqual([`Synth …${digits(n).slice(-4)}`]);
+  });
 });

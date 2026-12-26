@@ -21,11 +21,20 @@ const LONG_NUMBER =
   /[A-Zａ-ｚＡ-Ｚ]{2}[\d０-９]{2}(?:[\s.-]{0,2}[A-Z0-9ａ-ｚＡ-Ｚ０-９]){11,30}(?![A-Z0-9])|(?<![\d０-９])[\d０-９](?:[\s-]{0,2}[\d０-９]){23,33}(?![\d０-９])/gi;
 // A card number whose groups of 4 are parted by any other sign («4111.2222…», «4111/2222…», a dash of any kind).
 const PARTED_CARD = /(?<![\p{L}\d])\d{4}(?:[^\p{L}\d]{1,3}\d{4}){3}(?![\p{L}\d])/gu;
+// The same for an IBAN or a long account: a head of 2 digits, then groups of 4 parted by one and the same sign. Without
+// the country's letters only the first group may be a bank's letters: «24 Hour Shop Kyiv» is a name, not a number.
+const PARTED_ACCOUNT =
+  /(?<![\p{L}\d])(?:[A-Z]{2}\d{2}([^\p{L}\d]{1,3})[A-Z\d]{4}(?:\1[A-Z\d]{4}){2,7}(?:\1[A-Z\d]{1,3})?|\d{2}([^\p{L}\d]{1,3})[A-Z\d]{4}(?:\2\d{4}){2,7}(?:\2\d{1,3})?)(?![\p{L}\d])/giu;
 // A number of 5 digits or more in an account's column, its groups parted or not, full-width digits too.
 const ACCOUNT_NUMBER = /[\d０-９](?:[^\p{L}\d０-９]{0,3}[\d０-９]){4,}/gu;
 // A number of 8 digits or more that the text itself calls an account or a card.
-const NAMED_NUMBER = /((?:рахун|сч[её]т|карт|account|acct|konto|card)\p{L}*[\s№#:.]{0,4})([\d０-９]{8,})/giu;
-const ACCOUNT_HEADER = /account|acct|iban|\bcard|konto|rachun|cuenta|compte|conto|рахун|сч[её]т|карт/iu;
+const NAMED_NUMBER =
+  /((?:(?:рахун|сч[её]т|карт|account|acct|konto|rachun|card)\p{L}*|(?<!\p{L})(?:[рp]\/[рp]|a\/c|рах\.))[\s№#:.]{0,4})([\d０-９]{8,})/giu;
+const ACCOUNT_HEADER =
+  /account|acct|iban|\bcard|\bkart[ae]|tarjeta|\bcarte\b|konto|rachun|cuenta|compte|conto|účt|рахун|сч[её]т|карт|(?<!\p{L})(?:рах\.|(?:[рp]\s?\/\s?[рp]|a\/c)(?!\p{L}))/iu;
+// A sum written with its two decimals: «Списано з рахунку», «Amount in account currency» name an account, hold sums.
+const WRITTEN_SUM =
+  /^\s*[-+−]?\s?(?:\d{1,9}|\d{1,3}(?:[\s'’]\d{3}){1,3}|\d{1,3}(?:,\d{3}){1,3}(?=\.)|\d{1,3}(?:\.\d{3}){1,3}(?=,))[.,]\d{2}\s*$/u;
 // Columns whose digits, named by the header or a recipe, are figures, never a number to hide.
 const FIGURES: ReadonlySet<string> = new Set([
   "date",
@@ -98,13 +107,15 @@ export function maskCells(
   const figure = (i: number) => of.get(i)?.named === true && FIGURES.has(of.get(i)!.role);
   const last4 = (run: string) => `…${run.replace(/[^A-Z\dａ-ｚＡ-Ｚ０-９]/gi, "").slice(-4)}`;
   const out = cells.map((cell, i) => {
-    const long = cell.replace(LONG_NUMBER, last4);
+    const long = cell.replace(PARTED_ACCOUNT, last4).replace(LONG_NUMBER, last4);
     const masked = (maskNumbers(long) ?? long)
       .replace(PARTED_CARD, last4)
       .replace(NAMED_NUMBER, (_, word: string, run: string) => word + last4(run));
     const c = of.get(i);
     // «Дата списання з картки»: a column read as dates keeps a written date though its header names a card.
     if (c?.role.endsWith("date") && WRITTEN_DATE.test(cell)) return masked;
+    // Only the header names an account here (the reading took the column for something else): a written sum stays.
+    if (c && c.role !== "account" && WRITTEN_SUM.test(cell)) return masked;
     if (marked.has(i) || (c && isAccountColumn(c.role, c.header, c.named)))
       return masked.replace(ACCOUNT_NUMBER, last4);
     const headless = c && c.header === null && !figure(i) && !c.role.endsWith("date");
