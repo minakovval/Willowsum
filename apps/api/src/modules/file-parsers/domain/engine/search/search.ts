@@ -132,6 +132,7 @@ export interface SearchOperation {
   /** The purchase, beside the amount of the account and never in its place. */
   readonly original: RowMoney["original"];
   readonly marks: RowMoney["marks"];
+  readonly rateDate?: string;
 }
 
 export interface SearchReading {
@@ -593,6 +594,7 @@ function currencyOf({ input, table }: Context, read: Read, direction: Direction)
       chain,
       unverified: direction.unlinked.map((row) => read.operations[row]!.index),
       operations: read.operations.map((record) => record.index),
+      signed: new Map(read.operations.map((record, i) => [record.index, direction.rows[i]!.amount])),
       lines: input.lines ?? [],
       chosenCurrency: input.chosenCurrency ?? null,
       country: input.country ?? null,
@@ -689,8 +691,10 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
   const own = read && currencyOf(context, read, direction!);
-  // A row typed or set aside asks nothing about its direction.
-  const skipped = new Set(own?.money.typable);
+  // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.
+  const skipped = new Set(
+    own?.money.typable.filter((record) => own.typed.has(record) || !own.calculable.has(record)),
+  );
 
   const open: OpenField[] = [];
   const numbers = numberQuestion(new Map([...table.figures].map(([column, f]) => [column, f.number])));

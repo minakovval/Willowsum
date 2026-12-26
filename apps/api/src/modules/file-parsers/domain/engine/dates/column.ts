@@ -211,8 +211,6 @@ function outsideProof(
   cells: readonly (Cell | null)[],
   context: Context,
   fits: (reading: Reading, row: number) => boolean,
-  /** What makes two votes different: the period needs two dates, another column two records. */
-  voteOf: (key: string, row: number) => string,
 ): DateOrder | null {
   let common: readonly DateOrder[] = DATE_ORDERS;
   const votes = new Map<DateOrder, Set<string>>();
@@ -224,7 +222,7 @@ function outsideProof(
     // Only a date that fits in one order alone is a vote; one that fits in two still speaks against the others.
     if (fitting.length === 1) {
       const { order, key } = fitting[0]!;
-      votes.set(order, (votes.get(order) ?? new Set()).add(voteOf(key, row)));
+      votes.set(order, (votes.get(order) ?? new Set()).add(key));
     }
     common = common.filter((order) => fitting.some((r) => r.order === order));
   });
@@ -245,12 +243,7 @@ function proofsOf(
   }
   if (context.period)
     prove(
-      outsideProof(
-        cells,
-        context,
-        (r) => r.inPeriod,
-        (key) => key,
-      ),
+      outsideProof(cells, context, (r) => r.inPeriod),
       "statement-period",
     );
   for (const dates of witnesses) {
@@ -260,10 +253,7 @@ function proofsOf(
         !!other && !!reading.date && Math.abs(epochDay(reading.date) - epochDay(other)) <= MAX_COLUMN_GAP_DAYS
       );
     };
-    prove(
-      outsideProof(cells, context, near, (_, row) => String(row)),
-      "second-date-column",
-    );
+    prove(outsideProof(cells, context, near), "second-date-column");
   }
   return proofs;
 }

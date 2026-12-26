@@ -28,6 +28,7 @@ import {
   type Mention,
 } from "../currency/mention.ts";
 import { COMMON_CODES, CURRENCY_WORDS } from "../currency/words.ts";
+import { exists } from "../dates/calendar.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
 import { readNumberCell } from "../numbers/column.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
@@ -43,6 +44,16 @@ export interface DebitedAnswer {
   readonly record: number;
   /** Signed. */
   readonly value: Decimal;
+  /** The ISO date of the rate the sum was calculated at; absent for a sum a person typed. Only for `byRate` records. */
+  readonly rateDate?: string;
+}
+
+/** A record with no amount of the account whose purchase the caller may convert at a rate. */
+export interface RateRow {
+  readonly record: number;
+  /** The purchase, signed as the amount of the account would be. */
+  readonly amount: Decimal;
+  readonly currency: string;
 }
 
 export interface Purchase {
@@ -55,6 +66,8 @@ export interface RowMoney {
   readonly currency: string | null;
   readonly original: Purchase | null;
   readonly marks: readonly AmountMark[];
+  /** Informational: the typed sum was calculated at the rate of this date. It asks for no review. */
+  readonly rateDate?: string;
 }
 
 export interface ByRowCurrency {
@@ -72,6 +85,8 @@ export interface MoneyResult {
   readonly review: boolean;
   /** Records that print no amount of the account: a typed one makes each an operation. */
   readonly typable: readonly number[];
+  /** Records of `typable` where the purchase, its other currency and its sign are all known. */
+  readonly byRate: readonly RateRow[];
 }
 
 export interface MoneyInput {
@@ -85,6 +100,8 @@ export interface MoneyInput {
   readonly unverified: readonly number[];
   /** The records the chosen columns read as operations. */
   readonly operations: readonly number[];
+  /** The signed amount of each operation as the direction reads it, null while it is open. */
+  readonly signed: ReadonlyMap<number, Decimal | null>;
   readonly lines: readonly string[];
   readonly chosenCurrency: string | null;
   readonly country: string | null;
@@ -99,6 +116,8 @@ export interface Money {
   /** Records of `typable` that nothing is typed for: no operations. */
   readonly excluded: ReadonlySet<number>;
   readonly typed: ReadonlyMap<number, Decimal>;
+  /** Records of `typable` that the caller may fill by a rate, whether or not the sign is known yet. */
+  readonly calculable: ReadonlySet<number>;
   /** The choices of an asked and unanswered currency field. */
   readonly ask: readonly CurrencyChoice[] | null;
   /** Operations of `by-row` with no code and no `rest`. */
@@ -153,6 +172,11 @@ const isStorable = (value: Decimal): boolean =>
 const admits = (codes: ReadonlySet<string>, { mention }: Said): boolean =>
   mention.codes.every((own) => codes.has(own)) &&
   mention.shared.every((candidates) => candidates.some((own) => codes.has(own)));
+
+const isIsoDate = (text: string): boolean => {
+  const parts = typeof text === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text) : null;
+  return !!parts && exists(Number(parts[1]), Number(parts[2]), Number(parts[3]));
+};
 
 function assertCode(code: string | null, refuse: () => Error): void {
   if (code !== null && !isCurrencyCode(code)) throw refuse();
@@ -323,9 +347,9 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     headerCode !== null && accountCode !== null && headerCode !== accountCode
       ? null
       : (headerCode ?? accountCode);
-  const codeOfColumn = (c: Column) => {
+  const codeOfColumn = (c: Column, among: readonly number[] = records) => {
     const inName = mentionOf(c.header, "header").codes;
-    const beside = records.flatMap((record) => said(c.beside(record)) ?? []);
+    const beside = among.flatMap((record) => said(c.beside(record)) ?? []);
     return sole([...new Set([...inName, ...codesOf(beside)])]);
   };
   const otherCodes = new Map(others.map((c) => [c.column, codeOfColumn(c)]));
@@ -347,11 +371,12 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   const fileCodes = [...new Set([...headerSaid.codes, ...(accountCode ? [accountCode] : []), ...lineCodes])];
   // A sign in the name of the amount column proves nothing, but keeps a code it does not fit from being proven.
   const signDiffers = headerSaid.shared.some((candidates) => fileCodes.some((c) => !candidates.includes(c)));
-  const differs =
+  const differsIn = (said: readonly Said[], codes: readonly string[]): boolean =>
     fileCodes.length > 1 ||
     signDiffers ||
-    codesOf(texts).length > 1 ||
-    texts.some((text) => names.some((code) => !allows(text, code)));
+    codesOf(said).length > 1 ||
+    said.some((text) => codes.some((code) => !allows(text, code)));
+  const differs = differsIn(texts, names);
 
   // Beside another figure a currency column not named as the account's may speak of that figure: alone it is no proof
   // of the account's currency (IMP-06 FR 3).
@@ -556,12 +581,87 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   }
   const typable = [...lacking, ...aside.keys()].sort((a, b) => a - b);
 
+  // ENG-06 FR 9: under «the account holds C only», a row that prints no sum of the account and one purchase in one
+  // other currency needs no person: the caller converts it. Anything else printed on the row leaves it to a person.
+  const ownColumns = new Set(own.map((c) => c.column));
+  const calculableAt = (record: number, C: string): Purchase | null => {
+    const inColumn = aside.get(record);
+    if (inColumn && (amountOf(record)?.isZero() ?? true)) return null;
+    if (!inColumn && !(candidate && (isPurchase(candidate.kind) || candidate.hint.amount))) return null;
+    const bought = inColumn ?? purchaseIn(record, C);
+    const row = rowOf.get(record);
+    if (!bought?.currency || bought.currency === C || row === undefined) return null;
+    const filled = (column: number) => !isNoValue(cells[record]![column] ?? "");
+    const printsMore = [...table.figures.values()].some(({ column, excluded }) => {
+      if (excluded || column === input.balance || ownColumns.has(column) || !filled(column)) return false;
+      if (isFeeOrRate(table.headers[column]!) || (!inColumn && column === candidate!.column)) return false;
+      // A figure the bank converted into a third currency is no sum of the account.
+      const third = sole(mentionOf(table.headers[column]!, "header").codes);
+      return headerKind(table.headers[column]!) !== "converted" || third === null || third === C;
+    });
+    if (printsMore || table.unreadColumns.some((u) => !u.balance && u.filled[row])) return null;
+    const codes = new Set([C, bought.currency]);
+    const beside = inColumn ? null : said(candidate!.beside(record));
+    const clear = [...allTexts(record), ...(beside ? [beside] : [])].every(
+      (one) => admits(codes, one) && (one.mention.codes.length > 0 || one.mention.shared.length > 0),
+    );
+    const unread = currencies.some(
+      ({ column }) =>
+        namesCurrency(table.headers[column]!) && filled(column) && !said(cells[record]![column]!),
+    );
+    return clear && !unread ? bought : null;
+  };
+  const calculable = new Map<number, Purchase>();
+  if (mode?.kind === "one") {
+    for (const record of typable) {
+      const bought = calculableAt(record, mode.code);
+      if (bought) calculable.set(record, bought);
+    }
+  }
+
+  // A row with no figure of the account has no direction of its own: the purchase column lends its sign only where
+  // every operation that prints both has them alike, and the direction reads all of those one way.
+  const signOfPurchases = (): boolean | null => {
+    const ways = new Set<boolean | null>();
+    for (const record of input.operations) {
+      const [signed, value, bought] = [
+        input.signed.get(record),
+        amountOf(record),
+        candidate?.values(record) ?? null,
+      ];
+      if (!signed || !value || value.isZero() || !bought || bought.isZero()) continue;
+      ways.add(
+        value.isNegative() === bought.isNegative() ? signed.isNegative() === value.isNegative() : null,
+      );
+    }
+    const [way] = ways;
+    return ways.size === 1 ? way! : null;
+  };
+  const way = signOfPurchases();
+  const byRate: RateRow[] = [];
+  const signs = new Map<number, boolean>();
+  for (const [record, bought] of calculable) {
+    let negative: boolean | null = null;
+    if (aside.has(record)) negative = input.signed.get(record)?.isNegative() ?? null;
+    else if (way !== null) negative = candidate!.values(record)!.isNegative() === way;
+    if (negative === null) continue;
+    signs.set(record, negative);
+    const amount = negative ? bought.amount.negated() : bought.amount;
+    byRate.push(Object.freeze({ record, amount, currency: bought.currency! }));
+  }
+
   const open = new Set(typable);
   const typed = new Map<number, Decimal>();
-  for (const { record, value } of input.debited) {
+  const rateDates = new Map<number, string>();
+  for (const { record, value, rateDate } of input.debited) {
     const valid = value instanceof Decimal && value.isFinite() && !value.isZero() && isStorable(value);
     if (!valid || !open.has(record) || typed.has(record)) throw refuse();
     typed.set(record, value);
+    if (rateDate === undefined) continue;
+    // A calculated sum goes the way of its purchase.
+    const opposite = signs.has(record) && signs.get(record) !== value.isNegative();
+    if (!calculable.has(record) || !isIsoDate(rateDate) || opposite) throw refuse();
+    rateDates.set(record, rateDate);
   }
   const excluded = new Set(typable.filter((record) => !typed.has(record)));
 
@@ -601,7 +701,11 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       });
       if (off) marks.push("rate-mismatch");
     }
-    rows.set(record, Object.freeze({ currency, original, marks: Object.freeze(marks) }));
+    const rateDate = rateDates.get(record);
+    rows.set(
+      record,
+      Object.freeze({ currency, original, marks: Object.freeze(marks), ...(rateDate && { rateDate }) }),
+    );
   }
 
   // The marks about the file as a whole and a contradiction with the chosen account are those of `decideAmounts`.
@@ -621,17 +725,31 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     }),
     beside: records.map((record) => besideA(record)?.text ?? null),
   };
-  let decided: AmountsReading = decideAmounts({
-    amounts: [first, ...others.map(columnData)],
-    currencies: currencies.map(({ column }) => ({
-      header: table.headers[column]!,
-      cells: records.map((record) => cells[record]![column] ?? ""),
-    })),
-    lines: [...input.lines, ...balanceHeader],
-    chosenCurrency: chosen,
-    country: input.country,
-  });
-  if (decided.column.value !== "0") decided = answerAmounts(decided, { field: "column", value: 0 });
+  const decideOver = (among: readonly number[]): AmountsReading | null => {
+    const places = new Set(among);
+    const at = <T>(all: readonly T[]) => all.filter((_, i) => places.has(records[i]!));
+    const only = ({ header, cells: figures, beside }: AmountColumn): AmountColumn => ({
+      header,
+      cells: at(figures),
+      beside: at(beside!),
+    });
+    const read = decideAmounts({
+      amounts: [first, ...others.map(columnData)].map(only),
+      currencies: currencies.map(({ column }) => ({
+        header: table.headers[column]!,
+        cells: among.map((record) => cells[record]![column] ?? ""),
+      })),
+      lines: [...input.lines, ...balanceHeader],
+      chosenCurrency: chosen,
+      country: input.country,
+    });
+    if (read.column.value === "0") return read;
+    // Fewer rows may prove another column: that says nothing of the chosen one, and all rows are read instead.
+    return read.column.basis === "proof" ? null : answerAmounts(read, { field: "column", value: 0 });
+  };
+  // A row filled for its purchase is explained (FR 9): the guards of review read every other row.
+  const unexplained = records.filter((record) => !(typed.has(record) && calculable.has(record)));
+  const decided = decideOver(unexplained) ?? decideOver(records)!;
 
   const code = mode?.kind === "one" ? mode.code : null;
   const contradiction =
@@ -681,7 +799,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     ];
     if (names.some((mention) => !admits(taken, { text: "", mention }))) return true;
     const printed = [...table.figures.values()].filter((figure) => !figure.number.excel);
-    return records.some((record) => {
+    return unexplained.some((record) => {
       const code = rows.get(record)?.currency;
       const codes = code ? new Set([code]) : taken;
       // An empty mention stands for a text nobody reads, beside a number or in a column named a currency.
@@ -702,6 +820,16 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     });
   };
 
+  const differsWithout =
+    unexplained.length === records.length
+      ? differs
+      : differsIn(
+          unexplained.flatMap(allTexts),
+          [named, ...lineCodes, ...others.map((c) => codeOfColumn(c, unexplained)), chosen].filter(
+            (one): one is string => one !== null,
+          ),
+        );
+
   const offered = variants.length === 0 || variants.some((v) => v.kind === "one" && v.code === chosen);
   return {
     money: Object.freeze({
@@ -711,17 +839,19 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       prefill: currency.basis === "open" && offered ? chosen : null,
       review:
         doubted ||
-        (hasRowCodes && differs) ||
-        typable.length > 0 ||
+        (hasRowCodes && differsWithout) ||
+        typable.some((record) => !(typed.has(record) && calculable.has(record))) ||
         contradiction !== null ||
         decided.marks.length > 0 ||
         [...rows.values()].some((row) => row.marks.length > 0) ||
         disagrees(),
       typable: Object.freeze(typable),
+      byRate: Object.freeze(byRate),
     }),
     rows,
     excluded,
     typed,
+    calculable: new Set(calculable.keys()),
     ask: asked && !answer ? variants : null,
     withoutCode,
   };
