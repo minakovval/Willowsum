@@ -228,6 +228,8 @@ describe("IMP-01@main-flows FR 10, AC5: «Прибрати файл» on the ste
 
   it("IMP-01@main-flows AC5: the press sends one removal, takes the row out without reading anything again, announces it and moves the focus on", async () => {
     const { sent, of } = await openThree();
+    // The step asks for the ready file's categories in the background: wait for it, or it is counted with the press (#610).
+    await waitFor(() => expect(of("GET", `/v1/import/batches/{b}/files/${F1}/categories`)).toHaveLength(1));
     const before = sent.length;
     const button = removeButton("b.csv");
     button.focus();

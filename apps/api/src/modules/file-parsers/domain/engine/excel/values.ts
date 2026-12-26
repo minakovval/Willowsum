@@ -65,15 +65,25 @@ export function numberValue(raw: string, shows: Shows, date1904: boolean): Value
 
 const ISO = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?Z?)?$|^(\d{2}:\d{2}:\d{2})(?:\.\d+)?$/;
 
+export function isDay(iso: string): boolean {
+  const day = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(iso);
+}
+
 /** A `t="d"` cell: an ISO date or time. */
 export function isoValue(raw: string): Value {
   const found = ISO.exec(raw.trim());
   if (!found) return { text: raw, kind: CELL_KINDS.text };
   const [, date, clock, alone] = found;
+  // «2026-02-31» is no day of the calendar.
+  if (date && !isDay(date)) return { text: raw, kind: CELL_KINDS.text };
   if (alone) return { text: alone, kind: CELL_KINDS.time };
   const time = clock?.padEnd(8, ":00");
   return { text: time && time !== "00:00:00" ? `${date} ${time}` : date!, kind: CELL_KINDS.date };
 }
+
+/** NUL and a half of a surrogate pair are no characters: a database refuses them. */
+export const storable = (text: string): string => text.replace(/[\0\p{Surrogate}]/gu, "\uFFFD");
 
 /** `_x000D_` and the like: characters XML cannot hold, as Excel writes them in strings. */
 export const unescaped = (text: string): string =>
