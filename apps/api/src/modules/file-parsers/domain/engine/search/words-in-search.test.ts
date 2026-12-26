@@ -213,4 +213,18 @@ describe("header words in the search", () => {
     expect(first.answers.roles).toEqual({ amount: { out: 5, in: 4 }, balance: 6 });
     expect(first.because).toBe("balance-chain");
   });
+
+  it("ENG-06@engine FR 2: a pair whose headers name one side twice is not turned", () => {
+    let balance = 100_000;
+    const file = [9945, 2316, 5000, 8566, -19_658, 100, -250].map((cents, i) => {
+      balance += cents;
+      const pair = cents < 0 ? [money(-cents), ""] : ["", money(cents)];
+      return [day(i), `Shop ${i}`, ...pair, money(balance), i === 0 ? "4,94" : ""];
+    });
+    const head = ["Datum", "Text", "Paid in", "Credit", "Saldo", "Balance"];
+    const shown = readingsToShow(input([head, ...file]));
+    if (shown.kind !== "fields") throw new Error(shown.kind);
+    const first = shown.fields.find((field) => field.field === "amount")!.variants[0]!;
+    expect(first.answers.roles).toEqual({ amount: { out: 2, in: 3 }, balance: 4 });
+  });
 });

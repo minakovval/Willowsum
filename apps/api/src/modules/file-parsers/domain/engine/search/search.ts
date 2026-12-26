@@ -566,7 +566,7 @@ function amountVariants(
     if (typeof amount === "number") return { amount, place: dead + 1 };
     const out = sides[amount.out]!;
     const into = sides[amount.in]!;
-    const turned = out === "in" || (out === null && into === "out");
+    const turned = (out === "in" && into !== "in") || (out === null && into === "out");
     const both = out !== null && into !== null && out !== into;
     return { amount: turned ? { out: amount.in, in: amount.out } : amount, place: dead + (both ? 0 : 1) };
   });

@@ -24,10 +24,18 @@ const WORDS: ReadonlyMap<string, WordSide> = new Map([
   ...HEADER_SIDES,
 ]);
 
+/** The direction words without any addition. */
+const OWN_WORDS: ReadonlySet<string> = new Set(
+  [...entries(DIRECTION_WORDS), ...entries(DIRECTION_MARKS)].map(([word]) => word),
+);
+
 const plain = (text: string): string => text.trim().toLowerCase();
 
 /** The side a whole mark or word suggests, or null for any other text: no part of a longer text counts. */
 export const sideOfWord = (text: string): WordSide | null => WORDS.get(plain(text)) ?? null;
+
+/** Whether `sideOfWord` knows the text without the added words. */
+export const isOwnDirectionWord = (text: string): boolean => OWN_WORDS.has(plain(text));
 
 /** A word of a number format stands beside a number, so only the words from before the additions, and a neutral one. */
 export const standsInFormat = (text: string): boolean => HEADER_SIDES.has(plain(text));
