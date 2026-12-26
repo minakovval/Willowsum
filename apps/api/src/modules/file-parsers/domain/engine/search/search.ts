@@ -861,7 +861,16 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   let own = read && currencyOf(context, read, direction!);
   // Opening and closing balances add up one currency, their own: with several or another one they prove no direction.
   const currencies = [...new Set([...(own?.rows.values() ?? [])].map((row) => row.currency))];
-  const ends = currencies.length <= 1 && endsShareCurrency(context.figureLines, currencies[0] ?? null);
+  // While that of the rows is not known, whatever they name must be able to be the currency of the ends.
+  const ends =
+    currencies.length <= 1 &&
+    endsShareCurrency(
+      context.figureLines,
+      currencies[0] ?? null,
+      currencies[0] || !read
+        ? []
+        : read.operations.map((r) => mentionOf(input.cells[r.index]!.join(" "), "line")),
+    );
   if (own && !ends) {
     direction = directionOf(context, chosen, false);
     own = currencyOf(context, read!, direction!);
@@ -972,18 +981,8 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
   // Only where every operation is surely a row of money: no figure line among them and none set aside.
   const figured = new Set(context.figureLines.map((line) => line.record));
   const sure = own && read!.clean && own.excluded.size === 0;
-  // While the currency of the rows is not known, whatever they name must be able to be the currency of the ends.
-  const alike = () =>
-    !!currencies[0] ||
-    endsShareCurrency(
-      context.figureLines,
-      null,
-      read!.operations.map((r) => mentionOf(input.cells[r.index]!.join(" "), "line")),
-    );
   const off =
-    sure && ends && !read!.operations.some((r) => figured.has(r.index)) && alike()
-      ? endsOff(read!, direction!)
-      : null;
+    sure && ends && !read!.operations.some((r) => figured.has(r.index)) ? endsOff(read!, direction!) : null;
   const unheldEnds =
     off !== null && status !== null && status.status !== "mismatch"
       ? brokenStatus(

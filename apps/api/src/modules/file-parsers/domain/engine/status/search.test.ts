@@ -297,6 +297,29 @@ describe("cost of the status", () => {
 });
 
 describe("ends of one currency beside operations of two", () => {
+  it("ENG-07@engine, FR 5: rows of a currency not known yet that name another one leave the direction open", () => {
+    const rows = (own: string[]) => unsigned([-300, -500, -200]).map((row, i) => [...row, own[i]!]);
+    const read = (code: string, own: string[]) =>
+      withLines([`Opening balance; 1 000,00${code}`, `Closing balance; 1 010,00${code}`], rows(own), [], {
+        answers: { ...columns, table: 2 },
+      });
+    for (const [code, own] of [
+      [" EUR", ["$", "$", "$"]],
+      [" $", ["EUR", "CHF", "EUR"]],
+      ["", ["EUR", "CHF", "EUR"]],
+    ] as const) {
+      const result = read(code, [...own]);
+      expect(result.reading!.operations.map((o) => o.amount)).toEqual([null, null, null]);
+      expect(result.open.map((o) => o.field)).toContain("direction");
+      expect(result.status!.status).toBe("unverified");
+    }
+    for (const code of [" USD", " $", ""]) {
+      expect(read(code, ["$", "$", "$"]).direction!.rule).toMatchObject({
+        because: "opening-closing-balance",
+      });
+    }
+  });
+
   it("ENG-07@engine, FR 2: true ends in EUR give no mismatch of a file with a second currency", () => {
     const rows = lines(
       "13.02.2026; Shop A; -10,00; EUR",
