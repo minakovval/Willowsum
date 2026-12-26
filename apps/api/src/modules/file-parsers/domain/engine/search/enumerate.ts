@@ -341,7 +341,8 @@ export function strangeBalances(table: Table, set: RoleSet): readonly ColumnInde
 /**
  * Columns beside this set that may move money in rows no link of its chain checks (up to the first printed balance,
  * from the last one): a fee or another side there is not told by the chain. A figure column counts when it moves only
- * there, in a row the amount moves too, or has a cell there that is not read; so does a text that looks like money.
+ * there, in a row the amount moves too, when it moves there in a row the amount does not, or has a cell there that is
+ * not read; so does a text that looks like money.
  */
 export function uncheckedMoney(table: Table, set: RoleSet): readonly ColumnIndex[] {
   if (set.balance === null) return [];
@@ -359,7 +360,10 @@ export function uncheckedMoney(table: Table, set: RoleSet): readonly ColumnIndex
     if (figure.excluded || figure.hint.balance || taken.has(figure.sameAs)) return false;
     if (figure.unread.some((unread, row) => unread && unchecked(row))) return true;
     const rows = [...printed.keys()].filter((row) => moves(figure, row));
-    return rows.every(unchecked) && rows.some((row) => own.some((amount) => moves(amount, row)));
+    const beside = (row: number) => own.some((amount) => moves(amount, row));
+    // Money in a row this set reads as none: no link tells which of the two is right.
+    if (rows.some((row) => unchecked(row) && !beside(row))) return true;
+    return rows.every(unchecked) && rows.some(beside);
   });
   const texts = table.unreadColumns.filter(
     (column) => !column.balance && column.filled.some((filled, row) => filled && unchecked(row)),
