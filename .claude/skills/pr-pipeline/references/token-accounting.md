@@ -21,9 +21,10 @@ details: [README](../../../../tools/token-report/README.md); tests `node --test 
 3. **Daily metrics PR** (the daily task, one PR a day, merged with `mq.sh`), for yesterday (UTC):
    - the «Облік токенів PR #N» comments of PRs merged that day → appended to `token-report.jsonl` (`journal-check
      --base origin/main` passes); a merged PR without a comment gets the warning «без запису» in the report;
-   - then, for each session active that day, its `list_events` pages (`kinds`: assistant, result), back to the first
-     agent of the PRs merged that day, and `session-events <files> --since <day> --until <next day> --coordinator <id>
-     --jsonl docs/metrics/token-report.jsonl`; exit 1 → report it, nothing is written. `research` records (`inSessions`:
+   - then, for each session active that day, its `list_events` pages (limit 100, no `kinds`: only then the harness saves
+     each page to a file; older pages by `before_id` = `first_id`), back to the first agent of the
+     PRs merged that day, and `session-events <files> --since <day> --until <next day> --coordinator <id> --jsonl
+     docs/metrics/token-report.jsonl`; exit 1 → report it, nothing is written. `research` records (`inSessions`:
      the money is already in the sessions) are appended by hand;
    - one «Сесії» row per thread and per coordinator session from `get_session` snapshots, in the #180 body:
      `append --body <file> --sessions --segment "гілка <назва>" | "координатор" [--start <snap> | --started <ISO>] --end
