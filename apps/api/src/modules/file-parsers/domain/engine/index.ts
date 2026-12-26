@@ -179,6 +179,7 @@ export type {
   Split,
 } from "./accounts/decide.ts";
 export { searchTable, SearchError } from "./search/search.ts";
+export type { ByRowCurrency, CurrencyChoice, DebitedAnswer, MoneyResult, Purchase } from "./search/money.ts";
 export type {
   OpenField,
   SearchInput,
