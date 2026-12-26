@@ -1,0 +1,9 @@
+Rekeningnummer;Rubrieknaam;Naam;Munt;Afschriftnummer;Datum;Omschrijving;Valuta;Bedrag;Saldo;credit;debet;rekeningnummer tegenpartij;BIC tegenpartij;Naam tegenpartij;Adres tegenpartij;gestructureerde mededeling;Vrije mededeling
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;03/03/2026;Zelta Grocer 1;04/03/2026;-23,45;4976,55;;-23,45;;;Zelta Grocer;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;05/03/2026;Orbit Test Payroll 2;06/03/2026;2350,75;7327,30;2350,75;;;;Orbit Test Payroll;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;09/03/2026;Cafe Nimbus 3;10/03/2026;-7,80;7319,50;;-7,80;;;Cafe Nimbus;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;14/03/2026;Quill Housing 4;15/03/2026;-1089,40;6230,10;;-1089,40;;;Quill Housing;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;18/03/2026;Vireo Fuel 5;19/03/2026;-56,10;6174,00;;-56,10;;;Vireo Fuel;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;22/03/2026;Pinewood Refund 6;23/03/2026;125,35;6299,35;125,35;;;;Pinewood Refund;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;27/03/2026;Lumen Stream 7;28/03/2026;-4,99;6294,36;;-4,99;;;Lumen Stream;;;
+XX00TEST0000000001;;TEST PERSON;EUR; 02026001;02/04/2026;Harbor Utility 8;03/04/2026;-310,25;5984,11;;-310,25;;;Harbor Utility;;;

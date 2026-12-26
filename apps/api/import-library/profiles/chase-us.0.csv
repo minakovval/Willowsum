@@ -1,0 +1,9 @@
+Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #
+DEBIT,04/02/2026,"Harbor Utility",-310.25,ACH_DEBIT,5984.11,,
+DEBIT,03/27/2026,"Lumen Stream",-4.99,ACH_DEBIT,6294.36,,
+CREDIT,03/22/2026,"Pinewood Refund",125.35,ACH_CREDIT,6299.35,,
+DEBIT,03/18/2026,"Vireo Fuel",-56.10,ACH_DEBIT,6174.00,,
+DEBIT,03/14/2026,"Quill Housing",-1089.40,ACH_DEBIT,6230.10,,
+DEBIT,03/09/2026,"Cafe Nimbus",-7.80,ACH_DEBIT,7319.50,,
+CREDIT,03/05/2026,"Orbit Test Payroll",2350.75,ACH_CREDIT,7327.30,,
+DEBIT,03/03/2026,"Zelta Grocer",-23.45,ACH_DEBIT,4976.55,,
