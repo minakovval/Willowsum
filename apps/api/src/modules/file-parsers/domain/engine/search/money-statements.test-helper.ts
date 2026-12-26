@@ -33,8 +33,8 @@ interface Truth {
   readonly currency: string;
   /** Signed. */
   readonly debited: Decimal;
-  /** Without a sign, only where another money than the account's was spent. */
-  readonly bought: { readonly value: Decimal; readonly code: string } | null;
+  /** Without a sign, only where another money than the account's was spent; `printed`: the code as the file has it. */
+  readonly bought: { readonly value: Decimal; readonly code: string; readonly printed: string } | null;
 }
 
 export interface Statement {
@@ -49,27 +49,51 @@ export interface Statement {
   readonly amountColumn: number | { out: number; in: number };
   readonly others: readonly number[];
   readonly balanceColumn: number | null;
+  /**
+   * No code and no name says which of two columns is the debit: a person who picks the other one reads its numbers,
+   * and nothing in the file can tell.
+   */
+  readonly alike: boolean;
+  /** A third column of figures that no name explains stands beside: which one is the purchase may stay unsaid. */
+  readonly crowded: boolean;
+  /** Rows of a `multi` account that print no code are in this one. */
+  readonly rest: string | null;
 }
 
 const RATE: Record<string, string> = { EUR: "1", CHF: "1.06", USD: "0.92", GBP: "1.17", PLN: "0.23" };
+/** How a currency cell may be written: a code, small letters or a name. */
+const NAME: Record<string, string> = {
+  EUR: "euro",
+  CHF: "Swiss franc",
+  USD: "US dollar",
+  GBP: "pound sterling",
+  PLN: "zł",
+};
 const print = (value: Decimal): string => value.toFixed(2).replace(".", ",");
 
 export function statementOf(seed: number): Statement {
   const r = random(seed);
-  const layout = r.pick(["single", "billing", "converted", "card", "pair"]);
+  const layout = r.pick(["single", "billing", "billed", "converted", "card", "pair"]);
   const account = layout === "converted" ? "EUR" : r.pick(["EUR", "CHF", "USD"]);
   const multi = (layout === "single" || layout === "pair") && r.chance(0.4);
   const foreignShare = r.pick([0, 0.2, 0.5, 1]);
-  const emptyShare = layout === "billing" || layout === "card" ? r.pick([0, 0, 0.3, 0.9]) : 0;
+  const emptyShare =
+    layout === "billing" || layout === "card" || layout === "billed" || layout === "converted"
+      ? r.pick([0, 0, 0.3, 0.9])
+      : 0;
   const count = 3 + r.below(8);
   // A file without codes is of one currency; a purchase in another one then stands in a column of its own.
   const codes = multi || r.chance(0.8);
+  const style = r.pick(["code", "code", "code", "lower", "name"]);
+  const written = (code: string) =>
+    style === "lower" ? code.toLowerCase() : style === "name" ? NAME[code]! : code;
+  // Rows of the account's currency may print no code; a purchase abroad always says where it was.
+  const blankShare = r.pick([0, 0, 0, 0.3, 0.8]);
   const newest = r.chance(0.3);
   const lines = r.chance(0.35) ? [`Account ${account}`] : [];
-  // A single column whose rows are all of one foreign code says nothing of the account: the person has named it.
-  const chosen =
-    r.chance(0.6) || (lines.length === 0 && (layout === "single" || layout === "pair")) ? account : null;
-  const billingCodes = codes && r.chance(0.3);
+  const billingCodes = codes && r.chance(layout === "billed" ? 0.6 : 0.3);
+  const debitName = r.pick(["Billing amount", "Booked", "Settled", "Debited"]);
+  const extra = r.chance(0.25) ? r.pick(["Cashback", "Tax", "VAT total"]) : null;
 
   const rows = Array.from({ length: count }, (_, i) => {
     // With one number column and no codes the file cannot tell a purchase from a debit.
@@ -81,9 +105,22 @@ export function statementOf(seed: number): Statement {
     const debited = code === account ? spent : converted;
     // A billing column without one figure is no column of numbers.
     const empty = i > 0 && r.chance(emptyShare);
-    return { day: day(newest ? count - i : i), code, sign, spent, debited, empty };
+    const blank = code === account && r.chance(blankShare);
+    return { day: day(newest ? count - i : i), code, sign, spent, debited, empty, blank };
   });
-  const chained = !multi && rows.every((row) => !row.empty) && r.chance(0.35);
+  // A single column whose rows are all of one foreign code says nothing of the account: the person has named it.
+  const oneForeign = rows.every((row) => row.code !== account && row.code === rows[0]!.code);
+  const silent = lines.length === 0 && (layout === "single" || layout === "pair") && oneForeign;
+  const chosen = r.chance(0.5) || silent ? account : null;
+  // The balance moves by the debit; a single column prints it only where nothing was bought abroad.
+  const chainable =
+    !multi &&
+    rows.every((row) => !row.empty) &&
+    (layout !== "single" || rows.every((row) => row.code === account)) &&
+    layout !== "pair";
+  const chained = chainable && r.chance(0.35);
+  // The currency of the account may stand beside the balance alone.
+  const unit = chained && r.chance(0.3) ? ` ${account}` : "";
   let running = new Decimal("10000");
   const after: Decimal[] = [];
   for (const row of newest ? [...rows].reverse() : rows) {
@@ -94,7 +131,10 @@ export function statementOf(seed: number): Statement {
 
   const truth = new Map<number, Truth>();
   rows.forEach((row, i) => {
-    const bought = !multi && row.code !== account ? { value: row.spent, code: row.code } : null;
+    const bought =
+      !multi && row.code !== account
+        ? { value: row.spent, code: row.code, printed: written(row.code) }
+        : null;
     truth.set(i + 1, {
       currency: multi ? row.code : account,
       debited: (multi ? row.spent : row.debited).times(row.sign),
@@ -107,12 +147,15 @@ export function statementOf(seed: number): Statement {
   let amountColumn: Statement["amountColumn"] = 2;
   let others: number[] = [];
   const signed = (row: (typeof rows)[number], value: Decimal) => print(value.times(row.sign));
-  const code = (row: (typeof rows)[number]) => (codes ? row.code : "");
+  const code = (row: (typeof rows)[number]) => (codes && !row.blank ? written(row.code) : "");
   if (layout === "single") {
     header = ["Date", "Text", "Amount", "Currency"];
     body = rows.map((row) => [row.day, "Shop", signed(row, row.spent), code(row)]);
-  } else if (layout === "billing") {
-    header = ["Date", "Text", "Original amount", "Original currency", "Billing amount"];
+  } else if (layout === "billing" || layout === "billed") {
+    header =
+      layout === "billing"
+        ? ["Date", "Text", "Original amount", "Original currency", "Billing amount"]
+        : ["Date", "Text", "Amount", "Currency", debitName];
     body = rows.map((row) => [
       row.day,
       "Shop",
@@ -122,13 +165,19 @@ export function statementOf(seed: number): Statement {
     ]);
     if (billingCodes) {
       header.push("Billing currency");
-      body.forEach((cells, i) => cells.push(rows[i]!.empty ? "" : account));
+      body.forEach((cells, i) => cells.push(rows[i]!.empty ? "" : written(account)));
     }
     amountColumn = 4;
     others = [2];
   } else if (layout === "converted") {
     header = ["Date", "Text", "Amount", "Currency", "Amount in EUR"];
-    body = rows.map((row) => [row.day, "Shop", signed(row, row.spent), code(row), signed(row, row.debited)]);
+    body = rows.map((row) => [
+      row.day,
+      "Shop",
+      signed(row, row.spent),
+      code(row),
+      row.empty ? "" : signed(row, row.debited),
+    ]);
     amountColumn = 4;
     others = [2];
   } else if (layout === "card") {
@@ -165,10 +214,16 @@ export function statementOf(seed: number): Statement {
   }
   // A single number column of a card prints the purchase: what was debited for a foreign row is not in the file.
   let column: number | null = null;
-  if (chained && (layout === "billing" || layout === "converted" || layout === "card")) {
+  if (chained) {
     column = header.length;
     header.push("Balance");
-    body.forEach((cells, i) => cells.push(print(after[i]!)));
+    body.forEach((cells, i) => cells.push(`${print(after[i]!)}${unit}`));
+  }
+  if (extra) {
+    header.push(extra);
+    body.forEach((cells, i) =>
+      cells.push(print(rows[i]!.spent.times("0.01").toDecimalPlaces(2).plus("0.01"))),
+    );
   }
   return {
     layout,
@@ -180,6 +235,9 @@ export function statementOf(seed: number): Statement {
     amountColumn,
     others,
     balanceColumn: column,
+    rest: rows.some((row) => row.blank) ? account : null,
+    alike: layout === "billed" && !codes && debitName !== "Billing amount",
+    crowded: extra !== null,
   };
 }
 
@@ -229,7 +287,7 @@ export function check(seed: number): Checked {
     everyRecord(result, note);
     for (const operation of result.reading?.operations ?? []) {
       if (operation.currency === null) continue;
-      if (isPurchase(operation)) fail("b", `${note} row ${operation.record}`);
+      if (isPurchase(operation) && !(s.alike && !silent)) fail("b", `${note} row ${operation.record}`);
       if (silent && result.open.length === 0 && !right(operation)) {
         fail("a", `${note} row ${operation.record} ${operation.amount?.toFixed(2)} ${operation.currency}`);
       }
@@ -275,7 +333,10 @@ export function check(seed: number): Checked {
       }
     }
     if (result.money!.currency.basis !== "proof") {
-      answers.currency = s.multi ? { kind: "by-row", rest: null } : { kind: "one", code: s.account };
+      // A multi-currency file that prints no code at all is one of the account's currency.
+      const coded =
+        s.multi && s.cells.slice(1).some((cells) => cells[s.cells[0]!.indexOf("Currency")] !== "");
+      answers.currency = coded ? { kind: "by-row", rest: s.rest } : { kind: "one", code: s.account };
       result = run(answers);
     }
     if (result.money!.typable.length > 0) {
@@ -296,8 +357,10 @@ export function check(seed: number): Checked {
       }
       // The purchase is kept wherever the file prints it in a column of its own.
       const printed = s.others.length > 0 && s.cells[0]!.some((name) => /currency|валюта/i.test(name));
-      const coded = s.cells[operation.record]!.includes(truth.bought?.code ?? "?");
-      if (truth.bought && printed && coded && operation.original?.currency !== truth.bought.code) {
+      const coded = s.cells[operation.record]!.includes(truth.bought?.printed ?? "?");
+      // Beside a third column of figures the purchase may stay unsaid, but then a person looks.
+      const unsaid = s.crowded && !operation.original && result.money!.review;
+      if (truth.bought && printed && coded && !unsaid && operation.original?.currency !== truth.bought.code) {
         fail("d", `row ${operation.record} purchase ${operation.original?.currency}`);
       }
     }

@@ -2,7 +2,12 @@
 // decides which column changed the account; this only says in which currency, and which rows print no amount of the
 // account. In doubt the currency stays open: a number of the purchase is never silently the account's. Every pass is
 // linear in the rows. The cells and amounts here are file content: never logged or put in an error.
-import { Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
+import {
+  AMOUNT_MAX_INTEGER_DIGITS,
+  AMOUNT_MAX_SCALE,
+  Decimal,
+  isCurrencyCode,
+} from "@willowsum/domain-kernel";
 
 import {
   decideAmounts,
@@ -15,9 +20,10 @@ import {
   type CurrencyFileMark,
 } from "../currency/decide.ts";
 import { headerKind, mentionOf, minorDigits, type HeaderKind, type Mention } from "../currency/mention.ts";
-import { COMMON_CODES } from "../currency/words.ts";
+import { COMMON_CODES, CURRENCY_WORDS } from "../currency/words.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
 import { readNumberCell } from "../numbers/column.ts";
+import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex } from "./enumerate.ts";
 import { besideOf, type Figure, type Table } from "./roles.ts";
@@ -120,20 +126,64 @@ interface Column {
   readonly beside: (record: number) => string | null;
 }
 
+/** A column name with a word for a currency: whatever its cells hold is about one. */
+const namesCurrency = (header: string): boolean =>
+  (header.toLowerCase().match(/\p{L}+/gu) ?? []).some(
+    (word) => CURRENCY_WORDS.has(word) || word.endsWith("währung"),
+  );
+
+const isFeeOrRate = (header: string): boolean => {
+  const words = header.toLowerCase().split(/[^\p{L}]+/u);
+  return FEE_OR_RATE.some((word) => words.includes(word));
+};
 const isPurchase = (kind: HeaderKind): boolean => kind === "original" || kind === "purchase";
+
+/** Whether a figure can be stored as an amount: the bound of the kernel. */
+const isStorable = (value: Decimal): boolean =>
+  value.e < AMOUNT_MAX_INTEGER_DIGITS && value.decimalPlaces() <= AMOUNT_MAX_SCALE;
+
+/** Whether nothing a text says is against these currencies. A text that says nothing is against none. */
+const admits = (codes: ReadonlySet<string>, { mention }: Said): boolean =>
+  mention.codes.every((own) => codes.has(own)) &&
+  mention.shared.every((candidates) => candidates.some((own) => codes.has(own)));
 
 function assertCode(code: string | null, refuse: () => Error): void {
   if (code !== null && !isCurrencyCode(code)) throw refuse();
 }
 
 export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
-  const { cells, table, chain, chosenCurrency: chosen } = input;
-  const mentions = new Map<string, Mention>();
+  const { cells, table, chain } = input;
+  // What is no code of the table chooses nothing, as in `decideAmounts`.
+  const chosen =
+    input.chosenCurrency !== null && isCurrencyCode(input.chosenCurrency) ? input.chosenCurrency : null;
+  // Only the start of a text and that it is longer are read, so that is the key: long texts of one length share a hash.
+  const known = new Map<string, Said | null>();
+  const alike = new Map<string, Mention>();
   const said = (text: string | null): Said | null => {
-    if (text === null || isNoValue(text)) return null;
-    let mention = mentions.get(text);
-    if (!mention) mentions.set(text, (mention = mentionOf(text, "cell")));
-    return { text, mention };
+    if (text === null) return null;
+    const key = text.slice(0, MAX_SHAPED_CHARS + 1);
+    let found = known.get(key);
+    if (found === undefined) {
+      const mention = isNoValue(key) ? null : mentionOf(key, "cell");
+      const says = JSON.stringify(mention);
+      if (mention && !alike.has(says)) alike.set(says, mention);
+      known.set(key, (found = mention && { text: key, mention: alike.get(says)! }));
+    }
+    return found;
+  };
+  /** The texts of one row, each thing said once: a table may have hundreds of currency columns. */
+  const distinct = (all: readonly (Said | null)[]): Said[] => {
+    const once = new Map<Mention, Said>();
+    for (const one of all) if (one && !once.has(one.mention)) once.set(one.mention, one);
+    return [...once.values()];
+  };
+  const perRecord = (read: (record: number) => Said[]) => {
+    const kept = new Map<number, Said[]>();
+    return (record: number): Said[] => {
+      let own = kept.get(record);
+      if (!own) kept.set(record, (own = read(record)));
+      return own;
+    };
   };
 
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
@@ -168,10 +218,11 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   const others = [...table.figures.values()]
     .filter((figure) => {
       const { column, hint } = figure;
-      if (figure.excluded || figure.sameAs !== column || taken.has(column)) return false;
+      // Of equal columns one speaks, but a copy of the balance column still does: the person may have named it wrongly.
+      if (figure.excluded || (figure.sameAs !== column && figure.sameAs !== input.balance)) return false;
+      if (taken.has(column)) return false;
       if (column === input.balance || hint.balance || hint.contradicts || hint.quantity) return false;
-      const name = table.headers[column]!.toLowerCase();
-      return !FEE_OR_RATE.some((word) => name.split(/[^\p{L}]+/u).includes(word));
+      return !isFeeOrRate(table.headers[column]!);
     })
     .map((figure) => ({ ...columnOf(figure), hint: figure.hint }))
     .filter(
@@ -182,6 +233,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
         table.data.some((record) => said(c.beside(record)) !== null),
     )
     .slice(0, MAX_AMOUNT_COLUMNS - 1);
+  const othersAt = new Set(others.map((c) => c.column));
 
   // Rows that print another money and nothing in the amount column: no operation until the person types one.
   const operations = new Set(input.operations);
@@ -194,39 +246,60 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   );
   const records = [...input.operations, ...lacking].sort((a, b) => a - b);
 
-  // A column of three letters that are mostly no currency (kinds of operation) is not read as one.
-  const currencies = table.currencies
+  // A column of three letters that are mostly no currency (kinds of operation) is not read as one. One named a currency
+  // is, also where its cells are names, small letters or unknown: such a cell must never be silently the account's.
+  const textColumns = new Set(table.texts);
+  const currencies = [...table.currencies, ...textColumns]
+    .sort((a, b) => a - b)
     .filter((column) => {
-      const filled = records.flatMap((record) => said(cells[record]![column] ?? "") ?? []);
-      const money = filled.filter(({ mention }) => mention.codes.length + mention.shared.flat().length > 0);
-      return money.length * 2 > filled.length;
+      if (namesCurrency(table.headers[column]!)) return true;
+      let [filled, money] = [0, 0];
+      for (const record of records) {
+        const own = said(cells[record]![column] ?? "");
+        if (!own) continue;
+        filled++;
+        const { codes, shared } = own.mention;
+        const says = codes.length > 0 || shared.some((candidates) => candidates.length > 0);
+        if (says && (!textColumns.has(column) || own.text.trim().length <= 3)) money++;
+      }
+      return money * 2 > filled;
     })
     .map((column) => ({ column, kind: headerKind(table.headers[column]!) }));
   const textsOf = (record: number, columns: typeof currencies) =>
-    columns.flatMap(({ column }) => said(cells[record]![column] ?? "") ?? []);
-  // The currency of the account says nothing of a column of purchases.
-  const accountColumns = isPurchase(kind) ? [] : currencies.filter((c) => c.kind === "account");
+    distinct(columns.map(({ column }) => said(cells[record]![column] ?? "")));
+  // The currency of the account says nothing of a column of purchases, nor of one beside the account's own amount.
+  const ofAnother =
+    isPurchase(kind) ||
+    (kind !== "account" && others.some((c) => c.kind === "account" || c.kind === "converted"));
+  const accountColumns = ofAnother ? [] : currencies.filter((c) => c.kind === "account");
   // A purchase's currency column speaks of the amount only where the amount is the purchase or stands alone.
   const speaking = currencies.filter((c) =>
-    isPurchase(kind) ? c.kind !== "account" : !isPurchase(c.kind) || others.length === 0,
+    ofAnother
+      ? c.kind !== "account" && (isPurchase(kind) || !isPurchase(c.kind))
+      : !isPurchase(c.kind) || others.length === 0,
   );
   /** What the row says of the currency of the amount itself. */
-  const ownTexts = (record: number): Said[] => {
-    const beside = besideA(record);
+  const ownTexts = perRecord((record) => {
     const account = textsOf(record, accountColumns);
-    return [...(beside ? [beside] : []), ...(account.length > 0 ? account : textsOf(record, speaking))];
-  };
-  const allTexts = (record: number): Said[] => {
-    const beside = besideA(record);
-    return [...(beside ? [beside] : []), ...textsOf(record, currencies)];
-  };
+    return distinct([besideA(record), ...(account.length > 0 ? account : textsOf(record, speaking))]);
+  });
+  const allTexts = perRecord((record) => distinct([besideA(record), ...textsOf(record, currencies)]));
 
   // What the names say: of the amount column, of the lines above, of the other money columns.
-  const balanceHeader = typeof input.balance === "number" ? [table.headers[input.balance]!] : [];
+  const balanceColumn =
+    typeof input.balance === "number" ? columnOf(table.figures.get(input.balance)!) : null;
+  const balanceHeader = balanceColumn ? [balanceColumn.header] : [];
+  const balanceSaid = balanceColumn
+    ? records.flatMap((record) => said(balanceColumn.beside(record)) ?? [])
+    : [];
   const lineCodes = [
-    ...new Set([...input.lines, ...balanceHeader].flatMap((l) => mentionOf(l, "line").codes)),
+    ...new Set([
+      ...[...input.lines, ...balanceHeader].flatMap((l) => mentionOf(l, "line").codes),
+      ...codesOf(balanceSaid),
+    ]),
   ];
-  const headerCode = sole(mentionOf(header, "header").codes);
+  const headerSaid = mentionOf(header, "header");
+  const headerCode = sole(headerSaid.codes);
   const accountSaid = records.flatMap((record) => textsOf(record, accountColumns));
   const accountCode =
     accountSaid.length > 0 && accountSaid.every((s) => sole(s.mention.codes) !== null)
@@ -245,28 +318,68 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
 
   const texts = records.flatMap(allTexts);
   const rowCodes = codesOf(records.flatMap(ownTexts));
-  const everyRowOwn = records.every((record) => ownTexts(record).some((s) => s.mention.codes.length > 0));
+  // The currency of a purchase is not that of the account (IMP-06 FR 3), also where its column stands alone.
+  const proving = speaking.filter((c) => isPurchase(kind) || !isPurchase(c.kind));
+  const everyRowOwn = records.every((record) =>
+    [besideA(record), ...textsOf(record, accountColumns), ...textsOf(record, proving)].some(
+      (s) => s !== null && s.mention.codes.length > 0,
+    ),
+  );
   const names = [
     ...new Set(
       [named, ...lineCodes, ...otherCodes.values(), chosen].filter((code): code is string => code !== null),
     ),
   ];
-  const fileCodes = [...new Set([...(named ? [named] : []), ...lineCodes])];
+  const fileCodes = [...new Set([...headerSaid.codes, ...(accountCode ? [accountCode] : []), ...lineCodes])];
+  // A sign in the name of the amount column proves nothing, but keeps a code it does not fit from being proven.
+  const signDiffers = headerSaid.shared.some((candidates) => fileCodes.some((c) => !candidates.includes(c)));
   const differs =
     fileCodes.length > 1 ||
+    signDiffers ||
     codesOf(texts).length > 1 ||
     texts.some((text) => names.some((code) => !allows(text, code)));
 
+  // Beside another figure a currency column not named as the account's may speak of that figure: alone it is no proof
+  // of the account's currency (IMP-06 FR 3).
+  const second = [...table.figures.values()].some((figure) => {
+    const { column, hint } = figure;
+    if (figure.excluded || taken.has(figure.sameAs) || column === input.balance) return false;
+    if (hint.balance || hint.contradicts || hint.quantity || isFeeOrRate(table.headers[column]!))
+      return false;
+    if (headerKind(table.headers[column]!) === "converted") return false;
+    // A whole number may be a reference; money of a column nobody names prints its fraction.
+    const money = othersAt.has(column) || figure.values.some((value) => value && !value.isInteger());
+    return (
+      money &&
+      records.some((record) => {
+        const [value, amount] = [figure.values[rowOf.get(record) ?? -1], amountOf(record)];
+        return !!value && !!amount && !value.abs().equals(amount.abs());
+      })
+    );
+  });
+  const doubted =
+    second &&
+    chosen === null &&
+    fileCodes.length === 0 &&
+    !isPurchase(kind) &&
+    rowCodes.length > 0 &&
+    !records.some((record) =>
+      [besideA(record), ...textsOf(record, accountColumns)].some((s) => s && s.mention.codes.length > 0),
+    );
+
   let proven: string | null = null;
-  if (!chain) {
+  if (doubted) {
+    // Stays open.
+  } else if (!chain) {
     const code = sole([...new Set([...fileCodes, ...rowCodes])]);
     if (!differs && (fileCodes.length > 0 || everyRowOwn)) proven = code;
   } else if (fileCodes.length > 0) {
-    proven = sole(fileCodes);
+    proven = signDiffers ? null : sole(fileCodes);
   } else if (chosen !== null) {
     // The person's account proves it only where the file prints that code too.
     if (rowCodes.includes(chosen)) proven = chosen;
-  } else {
+  } else if (everyRowOwn) {
+    // A few filled cells may be the purchases abroad: they only order the choices (IMP-06 FR 3).
     proven = sole(rowCodes);
   }
 
@@ -285,15 +398,18 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       const code = otherCodes.get(c.column)!;
       return c.kind === "account" || (code !== null && (chosen === null || code === chosen));
     });
-  const likely = chosen !== null ? [chosen] : lineCodes.length > 0 ? lineCodes : rowCodes;
+  const likely = [
+    ...(chosen !== null ? [chosen] : lineCodes.length > 0 ? lineCodes : rowCodes),
+    ...(signDiffers ? headerSaid.shared.flat() : []),
+  ];
   const variants: CurrencyChoice[] = named
     ? ones([named])
     : chain
-      ? ones([chosen, ...lineCodes, ...rowCodes])
+      ? ones([chosen, ...lineCodes, ...rowCodes, ...likely])
       : [...(hasRowCodes ? [byRow] : []), ...(otherAccount ? [] : ones(likely))];
   const conflict = chain
     ? rowCodes.length + fileCodes.length > 0
-    : differs || (rowCodes.length > 0 && !everyRowOwn && fileCodes.length === 0);
+    : doubted || differs || (rowCodes.length > 0 && !everyRowOwn && fileCodes.length === 0);
   const asked = proven === null && conflict && variants.length > 0;
 
   const { answer } = input;
@@ -331,18 +447,58 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       : null;
   };
 
+  /** The purchase another column prints for this row in a money other than `currency`, or in an unnamed one. */
+  const spentBeside = (record: number, currency: string): Purchase | null => {
+    const foreign = codesOf(allTexts(record)).filter((code) => code !== currency);
+    const differs = allTexts(record).some((text) => !allows(text, currency));
+    for (const other of others) {
+      const value = other.values(record);
+      if (other.kind === "converted" || !value || value.isZero()) continue;
+      const code =
+        sole(said(other.beside(record))?.mention.codes ?? []) ??
+        otherCodes.get(other.column) ??
+        sole(codesOf(textsOf(record, purchaseColumns))) ??
+        sole(foreign);
+      if (differs || (isPurchase(other.kind) && code !== currency)) {
+        return Object.freeze({ amount: value.abs(), currency: code });
+      }
+    }
+    return null;
+  };
+
   // Rows whose number is the purchase's under «the account holds C only».
   const aside = new Map<number, Purchase>();
   if (mode?.kind === "one") {
     const C = mode.code;
-    const debitedName = (named === C || kind === "account") && others.length > 0;
+    const debitedName = (headerCode === C || kind === "account") && others.length > 0;
     const unverified = new Set(input.unverified);
+    // A column equal to the chain's on every row the balance verifies fits the balance as well as it does.
+    const verified = chain ? input.operations.filter((record) => !unverified.has(record)) : [];
+    const twins = !chain
+      ? []
+      : [...table.figures.values()]
+          .filter(({ column, excluded }) => !excluded && column !== input.balance)
+          .filter(({ column }) => !isFeeOrRate(table.headers[column]!))
+          .filter(({ column }) => headerKind(table.headers[column]!) !== "converted")
+          .map(columnOf)
+          .filter((c) =>
+            verified.every((record) => {
+              const [value, amount] = [c.values(record), amountOf(record)];
+              return !!value && !!amount && value.abs().equals(amount.abs());
+            }),
+          );
     for (const record of input.operations) {
       // The balance proves the rows it verifies, whatever their codes and the other columns say.
       if (chain && !unverified.has(record)) continue;
       const texts = allTexts(record);
       const amount = amountOf(record);
       if (!amount) continue;
+      // A zero beside a purchase in another money is not silently an operation of nothing: the debit is typed.
+      const spent = amount.isZero() && !isPurchase(kind) ? spentBeside(record, C) : null;
+      if (spent) {
+        aside.set(record, spent);
+        continue;
+      }
       // Another column that is of the account, or says it is in C, prints another figure: a row without C is not in C.
       const elsewhere =
         named !== C &&
@@ -353,8 +509,8 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
             c.kind === "account" ? code === null || code === C : c.kind === "converted" && code === C;
           if (!inC) return false;
           const value = c.values(record);
-          // A purchase that the column of the account leaves empty is confirmed by nothing.
-          if (value === null) return c.kind === "account" && isPurchase(kind);
+          // A figure that the column of the account leaves empty is confirmed by nothing.
+          if (value === null) return true;
           return !value.abs().equals(amount.abs());
         });
       const printed = ownTexts(record);
@@ -363,10 +519,24 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
         aside.set(record, Object.freeze({ amount: amount.abs(), currency: code }));
         continue;
       }
-      if (chain || debitedName || texts.every((text) => allows(text, C))) continue;
-      const value = candidate?.values(record) ?? null;
-      if (!isPurchase(kind) && value && !value.isZero() && !value.abs().equals(amount.abs())) continue;
+      if (debitedName || texts.every((text) => allows(text, C))) continue;
+      // On a row the balance cannot verify, the chain's column is doubted only beside one as proven as it is.
+      const another = (c: Column) => {
+        const value = c.values(record);
+        return !!value && !value.isZero() && !value.abs().equals(amount.abs());
+      };
+      if (chain && !twins.some(another)) continue;
       const code = sole(codesOf(texts).filter((other) => other !== C));
+      // Only a column that says it holds the purchase explains the code: a cashback or a tax beside it does not.
+      const value = candidate?.values(record) ?? null;
+      const beside = candidate && said(candidate.beside(record));
+      const purchase =
+        !!candidate &&
+        (isPurchase(candidate.kind) ||
+          (code !== null &&
+            (sole(beside?.mention.codes ?? []) ?? otherCodes.get(candidate.column)) === code));
+      const explained = purchase && value && !value.isZero() && !value.abs().equals(amount.abs());
+      if (!isPurchase(kind) && explained) continue;
       aside.set(record, Object.freeze({ amount: amount.abs(), currency: code }));
     }
   }
@@ -375,7 +545,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   const open = new Set(typable);
   const typed = new Map<number, Decimal>();
   for (const { record, value } of input.debited) {
-    const valid = value instanceof Decimal && value.isFinite() && !value.isZero();
+    const valid = value instanceof Decimal && value.isFinite() && !value.isZero() && isStorable(value);
     if (!valid || !open.has(record) || typed.has(record)) throw refuse();
     typed.set(record, value);
   }
@@ -479,6 +649,45 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
               because: "no-proof",
               alive: openCodes(variants, chosen),
             });
+  /**
+   * The one guard of money: `review` is false only where everything printed that is read here agrees with the currency
+   * taken, whatever rule took it: names of money and currency columns, lines above, the balance, the texts beside
+   * numbers and the currency cells, where a cell nobody reads in a column named a currency agrees with nothing.
+   */
+  const disagrees = (): boolean => {
+    if (!mode) return false;
+    const taken = new Set(
+      mode.kind === "one" ? [mode.code] : [...rows.values()].flatMap((row) => row.currency ?? []),
+    );
+    const names = [
+      ...[...table.figures.keys(), ...currencies.map(({ column }) => column)].map((column) =>
+        mentionOf(table.headers[column]!, "header"),
+      ),
+      ...input.lines.map((line) => mentionOf(line, "line")),
+    ];
+    if (names.some((mention) => !admits(taken, { text: "", mention }))) return true;
+    const printed = [...table.figures.values()].filter((figure) => !figure.number.excel);
+    return records.some((record) => {
+      const code = rows.get(record)?.currency;
+      const codes = code ? new Set([code]) : taken;
+      // An empty mention stands for a text nobody reads, beside a number or in a column named a currency.
+      const reads = (one: Said | null) =>
+        one !== null &&
+        (!admits(codes, one) || (one.mention.codes.length === 0 && one.mention.shared.length === 0));
+      return (
+        printed.some(({ column }) => {
+          const cell = cells[record]![column] ?? "";
+          // Most cells are digits only: they are not parsed again.
+          return /[\p{L}\p{Sc}]/u.test(cell) && reads(said(besideOf(cell)));
+        }) ||
+        currencies.some(({ column }) => {
+          const one = said(cells[record]![column] ?? "");
+          return namesCurrency(table.headers[column]!) ? reads(one) : one !== null && !admits(codes, one);
+        })
+      );
+    });
+  };
+
   const offered = variants.length === 0 || variants.some((v) => v.kind === "one" && v.code === chosen);
   return {
     money: Object.freeze({
@@ -487,11 +696,13 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       contradiction,
       prefill: currency.basis === "open" && offered ? chosen : null,
       review:
+        doubted ||
         (hasRowCodes && differs) ||
         typable.length > 0 ||
         contradiction !== null ||
         decided.marks.length > 0 ||
-        [...rows.values()].some((row) => row.marks.length > 0),
+        [...rows.values()].some((row) => row.marks.length > 0) ||
+        disagrees(),
       typable: Object.freeze(typable),
     }),
     rows,
