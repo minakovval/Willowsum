@@ -47,3 +47,57 @@ describe("fee: a doubt about its currency and a chain that holds", () => {
     expect(result.status?.status).not.toBe("mismatch");
   });
 });
+
+describe("fee: a row that no link of the chain checks", () => {
+  // The fee of the first row is printed in dollars, the others in euros; the account paid 3,20 for 3,50 USD.
+  const file = (
+    header: string,
+    cell: (fee: string, code: string) => string,
+    foreign: number,
+    blank = false,
+  ) => {
+    let left = 100_000;
+    const own = rows.map((r, i) => {
+      const fee = i === 3 || i === foreign ? 350 : 0;
+      const amount = Number(r.amount.replace(",", ""));
+      left += amount - (i === foreign ? 320 : fee);
+      const code = fee ? (i === foreign ? "USD" : "EUR") : "";
+      const printed = blank && i === foreign ? "" : money(left);
+      return `${day(i)}; ${r.amount}; ${cell(fee ? money(fee) : "", code)}; ${printed}`;
+    });
+    return lines(`Date; Payee; Amount; ${header}; Balance`, ...own);
+  };
+  const beside = (fee: string, code: string) => `${fee} ${code}`;
+  const apart = (fee: string, code: string) => `${fee}; ${code}`;
+  const marked = (cells: string[][], more: object) => {
+    const result = search(cells, more);
+    expect(result.chain).toBe("holds");
+    expect(result.feeIncluded).toBe(false);
+    expect(result.money!.review).toBe(true);
+    return result.reading!.operations.flatMap((o, i) => (o.marks.includes("fee-unchecked") ? [i] : []));
+  };
+
+  it.each([
+    ["in the cell, the first row", file("Fee", beside, 0), 0],
+    ["in a column, the first row", file("Fee; Fee currency", apart, 0), 0],
+    ["in the cell, a last row without a balance", file("Fee", beside, 9, true), 9],
+  ])("ENG-03@engine, FR 8: a fee in other money %s is marked", (_, cells, row) => {
+    expect(marked(cells, { chosenCurrency: "EUR" })).toEqual([row]);
+    expect(marked(cells, {})).toEqual([row]);
+  });
+
+  it("ENG-03@engine, FR 8: newest first, the last row is marked", () => {
+    const [header, ...body] = file("Fee", beside, 0);
+    expect(marked([header!, ...body.reverse()], { chosenCurrency: "EUR" })).toEqual([9]);
+  });
+
+  it("ENG-03@engine, FR 8: a fee in the money of the checked ones needs no mark", () => {
+    const cells = lines(
+      "Date; Payee; Amount; Fee; Balance",
+      ...rows.map((r, i) => `${day(i)}; ${r.amount}; ${r.fee ? `${r.fee} EUR` : ""}; ${r.balance}`),
+    );
+    const result = search(cells, { chosenCurrency: "EUR" });
+    expect(result.feeIncluded).toBe(false);
+    expect(result.reading!.operations.some((o) => o.marks.includes("fee-unchecked"))).toBe(false);
+  });
+});

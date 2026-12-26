@@ -1183,9 +1183,40 @@ interface Fees {
   readonly open: boolean;
 }
 
-function feesOf({ table }: Context, chosen: Chosen, signed: ReadonlyMap<number, Decimal | null>): Fees {
+/**
+ * The records whose fee is taken off though no link of the chain checks it, and whose own printed currency is that of
+ * no checked fee: the chain proves the currency of the fees inside its links only (the first row has none).
+ */
+function unprovenFees(table: Table, read: Read, direction: Direction | null): ReadonlySet<number> {
+  if (!read.separate || !direction) return new Set();
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const unlinked = new Set(direction.unlinked);
+  const charged = [
+    ...read.operations.map(({ index }, i) => ({ index, checked: !unlinked.has(i) })),
+    ...read.aside.map(({ index }) => ({ index, checked: false })),
+  ].flatMap(({ index, checked }) => {
+    const row = rowOf.get(index);
+    return row !== undefined && feeCell(table, row)?.fee
+      ? [{ index, checked, codes: table.feeCodes[row]! }]
+      : [];
+  });
+  const proven = new Set(charged.filter(({ checked }) => checked).map(({ codes }) => codes));
+  // Without a checked fee it was the person who said that it is beside the amounts.
+  if (proven.size === 0) return new Set();
+  return new Set(
+    charged.filter(({ checked, codes }) => !checked && !proven.has(codes)).map(({ index }) => index),
+  );
+}
+
+function feesOf(
+  { table }: Context,
+  chosen: Chosen,
+  signed: ReadonlyMap<number, Decimal | null>,
+  direction: Direction | null,
+): Fees {
   const { read } = chosen;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const unproven = read ? unprovenFees(table, read, direction) : new Set<number>();
   const separate = !!read?.separate;
   const unchecked =
     read && table.fees.length > 0
@@ -1199,7 +1230,11 @@ function feesOf({ table }: Context, chosen: Chosen, signed: ReadonlyMap<number, 
       const own = amounts.some((column) => table.fees.includes(column));
       const cell = own ? null : feeCell(table, rowOf.get(record) ?? -1);
       const loose = !!read && looseFee(table, amounts, rowOf.get(record) ?? -1);
-      return { cell, unchecked: loose || (!own && (unchecked ? unchecked.has(record) : !!cell?.unread)) };
+      return {
+        cell,
+        unchecked:
+          loose || unproven.has(record) || (!own && (unchecked ? unchecked.has(record) : !!cell?.unread)),
+      };
     },
   };
 }
@@ -1401,7 +1436,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table): Searc
     signed = signedOf(context, read!, direction!);
     own = currencyOf(context, read!, direction!, signed, states.voided);
   }
-  const fees = feesOf(context, chosen, signed);
+  const fees = feesOf(context, chosen, signed, direction);
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
   // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.

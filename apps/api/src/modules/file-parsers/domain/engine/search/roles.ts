@@ -126,6 +126,8 @@ export interface Table {
   readonly feeUnsure: boolean;
   /** What the file prints of the currency of the fee; each entry is the candidates of one text. */
   readonly feeCurrencies: readonly (readonly string[])[];
+  /** By data row: the currencies printed for the fee of the row itself, as one text; empty where there are none. */
+  readonly feeCodes: readonly string[];
   /** The figure columns that are no fee and print a currency in their name or beside their figures. */
   readonly printsCurrency: ReadonlySet<number>;
   /** Whether a column of currencies, not named as those of a purchase, may speak of the amounts. */
@@ -441,6 +443,7 @@ export function readTable(
   // A column of currencies, by its cells («EUR») or its name («eur», «Euro»), tells those of the amounts or of the fee.
   const currencyColumns = [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))].map(
     (column) => ({
+      column,
       ofFee: ofFee(column),
       ofPurchase: ["original", "purchase"].includes(headerKind(headers[column]!) ?? ""),
       said: mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
@@ -459,12 +462,27 @@ export function readTable(
   // With several currencies in the table the fee may be in any of them.
   const foreign = ofFees.some((fee) => ofAmounts.some((own) => !own.some((code) => fee.includes(code))));
   const unsure = fees.length > 0 && twinsDiffer(cells, data, headers, [...currencies, ...texts]);
+  // Of two columns «Currency» that differ, either may be that of the fee.
+  const ofRow = currencyColumns.filter((own) => own.ofFee || unsure).map((own) => own.column);
+  const feeCodes = data.map((record, row) =>
+    [
+      ...mentions(
+        fees.map((column) => besideOf(figureCells.get(column)?.[row] ?? "") ?? ""),
+        "header",
+      ),
+      ...mentions(
+        ofRow.map((column) => cells[record]![column] ?? ""),
+        "cell",
+      ),
+    ].join(" "),
+  );
   const feeDoubt = fees.length > 1 || fees.some((column) => givesBack(figures, column));
   return {
     fees,
     feeDoubt,
     feeUnsure: foreign || unsure,
     feeCurrencies: ofFees,
+    feeCodes,
     printsCurrency: new Set([...printed].flatMap(([column, own]) => (own.length > 0 ? [column] : []))),
     currencyListed: currencyColumns.some((own) => !own.ofFee && !own.ofPurchase && own.said.length > 0),
     looseFees: loose,
