@@ -1,3 +1,4 @@
+import type { CheckKind, CheckStatus } from "../../file-parsers/index.ts";
 import type { StoredApplication } from "./applications.ts";
 import type { ApplyBatchesTx } from "./apply.ts";
 import type { Batch } from "./batches.ts";
@@ -31,6 +32,24 @@ export interface RecordFile {
   readonly engineVersion: string;
   readonly profileSetVersion: string | null;
   readonly reconciliation: Reconciliation;
+  /** ENG-07@engine FR 6, FR 1: the checks of the file's reading; null — none were recorded. */
+  readonly checks: readonly RecordCheck[] | null;
+}
+
+/** ENG-07@engine FR 1: a check's state; «impossible» (no figure to compare) is never «passed». */
+export const CHECK_STATES = ["passed", "failed", "impossible"] as const;
+export type CheckState = (typeof CHECK_STATES)[number];
+const STATE_OF: Readonly<Record<CheckStatus, CheckState>> = {
+  verified: "passed",
+  mismatch: "failed",
+  "not-checked": "impossible",
+};
+
+export interface RecordCheck {
+  readonly kind: CheckKind;
+  readonly state: CheckState;
+  /** A check of one currency's series in a statement of several. */
+  readonly currency: string | null;
 }
 
 /** An account the batch made from its files (IMP-01@main-flows FR 4): ids only, never a name or a number. */
@@ -129,6 +148,12 @@ export async function batchRecords(
             engineVersion: parse?.engineVersion ?? "",
             profileSetVersion: parse?.profileSetVersion ?? null,
             reconciliation: reconciliationOf(review, choiceOf.get(f.id) ?? null),
+            checks:
+              review?.checks.controls.map((c) => ({
+                kind: c.kind,
+                state: STATE_OF[c.status],
+                currency: c.currency ?? null,
+              })) ?? null,
           };
         }),
     });
