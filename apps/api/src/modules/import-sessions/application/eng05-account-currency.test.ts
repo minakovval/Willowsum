@@ -503,6 +503,8 @@ describe("ENG-05@engine FR 10: the person's decisions about rows after a re-read
         { kind: "rows-reviewed", fileId: FILE },
         { kind: "row-fields", fileId: FILE, row, fields: null },
         { kind: "file-categories", fileId: FILE, mode: "none" },
+        // The first column of the file is a choice too, not a taken-back one.
+        { kind: "fill-amount", fileId: FILE, column: 0, currency: "UAH", header: "Fee" },
       ] as DecisionInput[]
     ).map(decided);
     const other = {
@@ -511,7 +513,7 @@ describe("ENG-05@engine FR 10: the person's decisions about rows after a re-read
     };
     const { carried, lost } = carryReread(review, other, [review], made, w.sealed().events.events, new Set());
     expect(carried.map((d) => d.decision.kind)).toEqual(["file-categories"]);
-    expect(countedByKind(lost)).toBe("balance:1,reading:1,date-order:1");
+    expect(countedByKind(lost)).toBe("fill-amount:1,balance:1,reading:1,date-order:1");
   });
 
   it("ENG-05@engine AC10: the preview with the port off counts no amount a chosen column filled", async () => {

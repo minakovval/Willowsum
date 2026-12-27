@@ -177,7 +177,13 @@ export async function recordChecks(
     previousFileId: previous?.fileId ?? null,
     recordedAt: deps.now(),
   };
-  const reread = await rereadOf(tx, input, review, [...kept, ...chosen]);
+  // ENG-05@engine FR 10: what of the file's other decisions the new review keeps and loses against the one before.
+  const reviews = input.engineEvents ? await tx.reviews(input.batchId) : [];
+  const before = reviews.find((r) => r.batchFileId === file.id);
+  const held = new Set([...kept, ...chosen].map((d) => d.slot));
+  const reread = before
+    ? carryReread(before, review, reviews, await tx.decisions(input.batchId), input.engineEvents!, held)
+    : { carried: [], lost: [] };
   await tx.upsertReview(review);
   await tx.dropDecisions(input.batchId, file.id);
   for (const d of [...kept, ...chosen, ...reread.carried]) await tx.upsertDecision(input.batchId, d);
@@ -196,20 +202,6 @@ export async function recordChecks(
     ],
   });
   return { result: review, handOffs: [h] };
-}
-
-/** ENG-05@engine FR 10: what of the file's decisions the new review keeps and loses against the one before. */
-async function rereadOf(
-  tx: ReviewBatchesTx,
-  input: RecordInput,
-  after: FileReview,
-  held: readonly Decided[],
-): Promise<ReturnType<typeof carryReread>> {
-  const reviews = input.engineEvents ? await tx.reviews(input.batchId) : [];
-  const before = reviews.find((r) => r.batchFileId === after.batchFileId);
-  if (!before) return { carried: [], lost: [] };
-  const [decisions, slots] = [await tx.decisions(input.batchId), new Set(held.map((d) => d.slot))];
-  return carryReread(before, after, reviews, decisions, input.engineEvents!, slots);
 }
 
 /** IMP-08@main-flows FR 7: the re-issue offers as kept — at most {@link REISSUED_MAX} ids; anything else the worker or a stored check holds is dropped. */

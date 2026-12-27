@@ -18,7 +18,7 @@ export function sameMismatch({ checks: before }: FileReview, { checks: after }: 
 /**
  * ENG-05@engine FR 10, AC 10: what the parse job keeps of a file's decisions when the new engine reads it again. The same
  * bytes number the records alike, so a row's decision goes by its number, kept only if the new checks still take it.
- * «Імпортувати все одно» is made again: that repeat depends on the account. `held` — slots `recordChecks` keeps itself.
+ * «Імпортувати все одно» is made again: that repeat depends on the account. `held` — slots the caller keeps itself.
  */
 export function carryReread(
   before: FileReview,
@@ -39,23 +39,26 @@ export function carryReread(
   const ordered = [...decisions].sort(
     (a, b) => Number(b.decision.kind === "fill-amount") - Number(a.decision.kind === "fill-amount"),
   );
+  let under: ReadonlyMap<string, FileReview> | undefined;
   for (const d of ordered) {
     const stored = d.decision;
     if ((d.fileId !== null && d.fileId !== fileId) || held.has(d.slot)) continue;
-    // ENG-07@engine FR 14: the rows looked at were the ones of the reading before. A taken-back choice is nothing.
-    if (stored.kind === "rows-reviewed" || stored.kind === "file-account") continue;
-    if ((stored.kind === "row-fields" && !stored.fields) || (stored.kind === "fill-amount" && !stored.column))
-      continue;
+    // Rows are looked at anew (ENG-07@engine FR 14), `recordChecks` keeps the accounts', a taken-back choice is nothing.
+    if (["rows-reviewed", "file-account", "account-currency"].includes(stored.kind)) continue;
+    if (stored.kind === "row-fields" && stored.fields === null) continue;
+    if (stored.kind === "fill-amount" && stored.column === null) continue;
     try {
       const gone = "row" in stored && !rows.has(stored.row);
       const stale =
         (stored.kind === "row" && stored.action === "import-anyway") ||
         (stored.kind === "balance" && !sameMismatch(before, after));
       if (gone || stale) throw new DecisionRefused("NOT_IN_CHECKS", 0);
-      const under = new Map([...files].map(([id, r]) => [id, underFill(r, carried)]));
       const decision = checkDecision(
         stored,
-        stored.kind === "fill-amount" ? files : under,
+        // Once for the rest: the choices of a column are carried by then.
+        stored.kind === "fill-amount"
+          ? files
+          : (under ??= new Map([...files].map(([id, r]) => [id, underFill(r, carried)]))),
         0,
         undefined,
         new Set(),
