@@ -1,6 +1,6 @@
 # CI minutes and path filters
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-25
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-27
 
 Read when you add or change a workflow, or a job was skipped by its path filter.
 
@@ -35,7 +35,7 @@ a red run: [evaluator nightly](evaluator-nightly.md).
 
 **The limit that bites is jobs, not minutes**: the repository is public, so minutes are free, but GitHub runs at most 20
 jobs of the account at once; the rest wait (2026-12-19..21: never more than 20 at a time, in a busy hour a job waited
-110 s at the median and 379 s at p90; a full PR starts 12–14 jobs). Sharing a runner did not help (#2175, 2026-12-21):
+110 s at the median and 379 s at p90). Sharing a runner did not help (#2175, 2026-12-21):
 three integration shards on one runner slowed each test 1.6–1.8 times, and with two shards BUD-14 AC19 (up to 25 s of its
 30 s limit with the runner to itself) still ran out of time; `e2e` in two parallel lanes took as long as in one.
 
@@ -47,11 +47,10 @@ run. Every later push to a PR that is not a draft runs everything again. So keep
 earlier only when the change itself needs a heavy test on CI. `merge-ready.mjs`, `automerge.mjs`, `tools/lead` and the
 daily check never count a deferred head as green. The test PR of `batch.mjs` is a draft that runs them.
 
-**The job `api` in parts**: the matrix job `api-parts` runs six parallel parts, each with its own PostgreSQL 17
-service — `api checks` (module boundaries, contract, flags, schema, migrations, old code + new schema, the image) and
-`api integration 1/5` … `5/5` (`vitest --shard=i/5`). The required check stays `api`: a small job that fails unless all
-six passed; it and the parts are skipped together. The parts are not required by name (`tools/pr-rules/lib/workflows.mjs`
-leaves out a matrix job another job needs). Reproduce one shard locally:
-`pnpm db:test run -- pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts --shard=1/5`
-(a test that passes alone but fails in its shard depends on another file: fix the dependency,
-[flaky tests](flaky-tests.md)).
+**The jobs `api` and `e2e` in parts**, each on its own runner: `api checks` (module boundaries, contract, flags, schema,
+migrations, the image; old code + new schema only when `tools/ci-gates/same-schema.mjs` finds a difference),
+`api integration 1/7` … `7/7` and, when all specs run, two `e2e` parts, split by recorded time
+([test-balance](../../tools/test-balance/README.md)). The required checks stay `api` and `e2e`: small jobs that fail
+unless every part passed; the parts are not required by name. Reproduce one shard:
+`pnpm db:test run -- pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts --shard=1/7`
+(a test that fails only in its shard depends on another file: fix it, [flaky tests](flaky-tests.md)).

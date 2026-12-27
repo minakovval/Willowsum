@@ -425,7 +425,8 @@ jobs:
     # 2026-11-19 (run 44577617439) while tests still passed; shards took 24-29.5 min under evening load. On 2026-11-21
     # two shards took 25-42 min and one was cancelled at 45 min twice (runs 44857461438, 44864666105): 3 shards, same
     # limit (owner, 2026-11-21, docs/decisions/log/2026-11-21-ci-three-shards.md). On 2026-11-27 the 3 shards took
-    # 23-39 min (run 46048348476; 26-31 min in 46045574351). Now 7 shards, same limit (CICD-02 item 15).
+    # 23-39 min (run 46048348476; 26-31 min in 46045574351). Now 7 shards, same limit (owner, 2026-12-27,
+    # docs/decisions/log/2026-12-27-owner-seven-shards.md).
     timeout-minutes: 45
     services:
       postgres:
