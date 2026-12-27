@@ -66,6 +66,7 @@ import {
 import { mentionOf } from "../currency/mention.ts";
 import { CURRENCY_WORDS } from "../currency/words.ts";
 import { dateRole } from "../words/hints.ts";
+import { balanceSignOf } from "./balance-sign.ts";
 import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
@@ -344,6 +345,8 @@ interface Read {
   readonly chain: ChainState;
   /** No record of the table is left unread or undecided. */
   readonly clean: boolean;
+  /** A column of marks may be the sign of the balance: the balance proves no direction. */
+  readonly unsure?: boolean;
   /** The fee is taken off beside the amount. */
   readonly separate: boolean;
   /** Nothing tells whether the amounts hold the fee; `twin` is the other reading where it may be the true one. */
@@ -444,7 +447,32 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
   // Beside rows set outside, one balance among those that moved links nothing: there is nothing to hold or to break.
   const none = out.size > 0 && operations.filter((record) => record.balance !== null).length < 2;
   const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
-  return { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
+  const read = { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
+  return none ? read : bySignOfBalance(context, read);
+}
+
+/** A column of marks beside the balance may be its sign (`balance-sign.ts`): the balances are then signed by it. */
+function bySignOfBalance({ input, table }: Context, read: Read): Read {
+  const columns = read.set.balance === null ? undefined : table.marksBeside.get(read.set.balance);
+  if (!columns) return read;
+  const beside = new Map(
+    columns.map((column) => [
+      column,
+      read.operations.map((record) => input.cells[record.index]![column] ?? ""),
+    ]),
+  );
+  const { signed, doubt } = balanceSignOf(read.direction, read.chain, beside, table.marks);
+  if (!signed) return doubt ? { ...read, unsure: true } : read;
+  const turned = new Set([...signed.rows].map((row) => read.operations[row]!.index));
+  const record = <T extends RecordLedger["records"][number]>(own: T): T =>
+    turned.has(own.index) ? { ...own, balance: own.balance!.negated() } : own;
+  return {
+    ...read,
+    direction: signed.direction,
+    chain: signed.chain,
+    operations: read.operations.map(record),
+    ledger: { ...read.ledger, records: read.ledger.records.map(record) },
+  };
 }
 
 /**
@@ -742,7 +770,7 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   const twins = chosen.rivals.flatMap((one) => (one.twin ? [one, one.twin] : [one]));
   const [read, rivals] = [strip(chosen.read), twins.map(strip)];
   const decided = rivals.map((rival) => signsOf(decideAny(rival.direction)));
-  const safe = read.clean && new Set(decided).size === 1;
+  const safe = read.clean && !read.unsure && new Set(decided).size === 1;
   let direction = decideAny(safe ? read.direction : { ...read.direction, balanceMeans: null });
   for (const answer of context.input.answers?.direction ?? []) {
     // A row outside the direction takes its answer where its amount is signed.

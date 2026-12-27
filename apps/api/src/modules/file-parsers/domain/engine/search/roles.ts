@@ -148,6 +148,8 @@ export interface Table {
   readonly states: readonly (string | null)[];
   /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
   readonly unsettled: readonly boolean[];
+  /** By figure column: the columns of «in» and «out» marks right beside it, the one after it first. */
+  readonly marksBeside: ReadonlyMap<number, readonly number[]>;
   /** The balance column that prints a running balance of each currency, told apart (`split.ts`). */
   readonly split?: Split | null;
   /** The person's decimal mark neither answers a question of the table nor equals what it proves. */
@@ -467,6 +469,28 @@ export function readTable(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
   marks ??= refundColumn(cells, data, texts);
+  // A column of currencies may stand between a balance and its mark.
+  const sided = new Set(
+    words.flatMap(({ column }) =>
+      data.every((record) => {
+        const cell = cells[record]![column] ?? "";
+        return isNoValue(cell) || sideOfWord(cell) !== "neutral";
+      })
+        ? [column]
+        : [],
+    ),
+  );
+  const money = new Set(currencies);
+  const marksBeside = new Map(
+    [...figures.keys()].flatMap((column) => {
+      const found = [1, -1].flatMap((step) => {
+        let at = column + step;
+        while (money.has(at)) at += step;
+        return sided.has(at) ? [at] : [];
+      });
+      return found.length > 0 ? [[column, found] as const] : [];
+    }),
+  );
   const columns = feeColumns(figures);
   const fees = takeLoose ? [...columns.fees, ...columns.loose] : columns.fees;
   const loose = takeLoose ? [] : columns.loose;
@@ -551,6 +575,7 @@ export function readTable(
     unreadColumns,
     headers,
     numberRefused,
+    marksBeside,
   };
 }
 
