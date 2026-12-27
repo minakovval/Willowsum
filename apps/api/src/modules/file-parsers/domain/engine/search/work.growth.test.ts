@@ -131,6 +131,26 @@ describe("a spent bound of work", () => {
     const result = searchTable(input(cells, { answers }), newWork({ rows: 0, walked: 1 }));
     expect(result.reading!.operations).toHaveLength(AMOUNTS.length);
   });
+
+  it("ENG-06@engine edge case 11: beside a person's columns an answer the chain refutes stays refused", () => {
+    let balance = 100_000;
+    // The balance proves that the rows of the unknown state «Zzz» moved the account.
+    const moved = [
+      ["Date", "Payee", "Amount", "Status", "Balance"],
+      ...AMOUNTS.map((cents, i) => {
+        balance += cents;
+        return [day(i), "Shop", money(cents), i % 4 === 1 ? "Zzz" : "Booked", money(balance)];
+      }),
+    ];
+    const answers: SearchInput["answers"] = {
+      table: input(moved).table.firstRecord,
+      roles: { amount: 2, balance: 4 },
+      states: [{ value: "Zzz", meaning: "void" }],
+    };
+    for (const work of [newWork(), newWork({ walked: 1 })]) {
+      expect(() => searchTable(input(moved, { answers }), work)).toThrow("does not belong");
+    }
+  });
 });
 
 describe("what a bound does not reach", () => {

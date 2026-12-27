@@ -802,7 +802,8 @@ function recordClasses(context: Context, found: Enumeration): ReadonlyMap<number
       pending.delete(record);
     }
     // Past the bound no question is shown, so none can be refused: the search stays open.
-    if (context.work.cut) break;
+    // A person's columns are read in full, so their answers are still checked.
+    if (context.work.cut && !context.input.answers?.roles) break;
     if (pending.size === before) throw invalid();
   }
   return applied;
@@ -1385,7 +1386,7 @@ function checkStates(input: SearchInput, table: Table, work: Work): void {
   for (const { value, meaning } of given) {
     if (!values.has(value) || !STATE_MEANINGS.includes(meaning)) throw invalid();
     const allowed = asked.get(value) ?? (bare.reading ? ["passed"] : STATE_MEANINGS);
-    if (!work.cut && !allowed.includes(meaning)) throw invalid();
+    if ((!work.cut || input.answers?.roles) && !allowed.includes(meaning)) throw invalid();
   }
 }
 
@@ -1415,7 +1416,7 @@ function checkFee(input: SearchInput, work: Work): void {
   if (feeIncluded === undefined) return;
   // What is asked and proven of the fee hangs on no direction, which may be answered for the other reading.
   const bare = searchTable({ ...input, answers: { ...others, direction: [] } }, work);
-  if (work.cut) return;
+  if (work.cut && !input.answers?.roles) return;
   if (!bare.open.some((field) => field.field === "fee") && bare.feeIncluded !== feeIncluded) throw invalid();
 }
 
