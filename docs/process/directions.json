@@ -18,7 +18,7 @@
     { "name": "Планування", "group": "Вимоги й плани", "dirs": ["docs/plans", "tools/plan-status"] },
     { "name": "Дизайн і флоу", "group": "Вимоги й плани", "dirs": ["docs/design", "design", "docs/ux", "tools/design", "tools/tokens-json", "tools/ds-live"] },
     { "name": "Правила й навички агентів", "group": "Процес розробки", "dirs": ["AGENTS.md", ".claude", "docs/process", "tools/lead"] },
-    { "name": "Перевірки процесу й CI", "group": "Процес розробки", "dirs": ["tools/pr-rules", ".github", ".githooks", "tools/lead-hooks", "tools/pr-cycle", "tools/ci-gates", "tools/followups", "tools/housekeeping", "tools/owner-answers", "tools/pipeline-status", "tools/worktree-clean"] },
+    { "name": "Перевірки процесу й CI", "group": "Процес розробки", "dirs": ["tools/pr-rules", ".github", ".githooks", "tools/lead-hooks", "tools/pr-cycle", "tools/ci-gates", "tools/test-balance", "tools/followups", "tools/housekeeping", "tools/owner-answers", "tools/pipeline-status", "tools/worktree-clean"] },
     { "name": "Інструменти обліку", "group": "Процес розробки", "dirs": ["tools/token-report", "tools/daily-summary"] },
     { "name": "Дашборд розробки", "group": "Процес розробки", "dirs": ["tools/progress-dashboard"] },
     { "name": "Дані обліку", "group": "Ведення проєкту", "dirs": ["docs/metrics"] },

@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/pr-checks.yml'), 'utf8');
-const block = /^ {2}e2e:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)?.[1] ?? '';
+const block = /^ {2}e2e-parts:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)?.[1] ?? '';
 const step = /- name: System libraries of the browsers\n((?: {8,}.*\n)*)/.exec(block)?.[1] ?? '';
 const code = (text) => text.replace(/^ *#.*\n/gm, '');
 const run = (/^ {8}run: \|\n((?: {10,}.*\n)*)/m.exec(step)?.[1] ?? '').replace(/^ {10}/gm, '');

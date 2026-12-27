@@ -108,7 +108,7 @@ declare module "vitest" {
 /**
  * A throw-away database for a suite that runs on the real modules: in the integration config a copy of the run's
  * template database (test/real-modules-template.ts), elsewhere an empty one. The caller migrates it with
- * `migrateRealModules` as before: on a copy that grants CONNECT on the new database to the module roles (database
+ * `migrateRealModules`: on a copy that grants CONNECT on the new database to the module roles (database
  * privileges are not copied), checks the isolation guard and the roles, and applies nothing. Suites that test the
  * migrations themselves (schema rules, «old code + new schema», migration order and idempotency) use
  * `createTestDatabase` and migrate from scratch.
@@ -122,23 +122,84 @@ export async function createRealModulesDatabase(): Promise<{
   return createTestDatabase(template === undefined ? {} : { template });
 }
 
+/** Settings whose stored value is already a quoted list, so it goes into `ALTER … SET` as it is (as pg_dump does). */
+const LIST_SETTINGS = new Set([
+  "search_path",
+  "temp_tablespaces",
+  "session_preload_libraries",
+  "local_preload_libraries",
+]);
+
+/**
+ * What `CREATE DATABASE … TEMPLATE` does not copy: the database's own privileges (`pg_database.datacl`) and its
+ * settings (`ALTER DATABASE|ROLE … SET`). Replays the template's onto `database`, in the template's order and with no
+ * list of roles of its own, so a copy has whatever the template's migration granted.
+ */
+export async function copyDatabasePrivileges(
+  client: pg.ClientBase,
+  template: string,
+  database: string,
+): Promise<void> {
+  const id = (name: string): string => client.escapeIdentifier(name);
+  const grants = await client.query<{ role: string | null; privilege: string; grantable: boolean }>(
+    `SELECT r.rolname AS role, a.privilege_type AS privilege, a.is_grantable AS grantable
+       FROM pg_database d
+      CROSS JOIN LATERAL aclexplode(d.datacl) WITH ORDINALITY AS a(grantor, grantee, privilege_type, is_grantable, n)
+       LEFT JOIN pg_roles r ON r.oid = a.grantee
+      WHERE d.datname = $1
+      ORDER BY a.n`,
+    [template],
+  );
+  // No rows: the template still has the defaults, and so does the copy.
+  if (grants.rows.length > 0) await client.query(`REVOKE ALL ON DATABASE ${id(database)} FROM PUBLIC`);
+  for (const { role, privilege, grantable } of grants.rows) {
+    await client.query(
+      `GRANT ${privilege} ON DATABASE ${id(database)} TO ${role === null ? "PUBLIC" : id(role)}` +
+        (grantable ? " WITH GRANT OPTION" : ""),
+    );
+  }
+  const settings = await client.query<{ role: string | null; setting: string }>(
+    `SELECT r.rolname AS role, c.setting
+       FROM pg_db_role_setting s
+       JOIN pg_database d ON d.oid = s.setdatabase
+       LEFT JOIN pg_roles r ON r.oid = s.setrole
+      CROSS JOIN LATERAL unnest(s.setconfig) WITH ORDINALITY AS c(setting, n)
+      WHERE d.datname = $1
+      ORDER BY s.setrole, c.n`,
+    [template],
+  );
+  for (const { role, setting } of settings.rows) {
+    const at = setting.indexOf("=");
+    const name = setting.slice(0, at);
+    const value = setting.slice(at + 1);
+    const target =
+      role === null ? `DATABASE ${id(database)}` : `ROLE ${id(role)} IN DATABASE ${id(database)}`;
+    await client.query(
+      `ALTER ${target} SET ${id(name)} TO ${LIST_SETTINGS.has(name) ? value : client.escapeLiteral(value)}`,
+    );
+  }
+}
+
 /**
  * A throw-away database with every real module migrated, for module integration tests (no driver import there).
  *
  * In the integration config it is a copy of the run's template database, which `test/real-modules-template.ts`
  * migrated once with the same runner (CI run 46156297565: a full migration per suite took 15–18 s locally and up to 30 s on CI,
- * the whole hookTimeout). The copy is migrated again: that grants CONNECT on the new database to the module roles
- * (database privileges are not copied), checks the isolation guard and the roles, and applies nothing. Tests of the
+ * the whole hookTimeout). The copy is not migrated again (about 1.7 s per suite that applied nothing): only what
+ * a copy lacks, the database privileges and settings, is replayed from the template (`copyDatabasePrivileges`); the
+ * isolation guard and the roles were checked when the template was migrated. Tests of the
  * migrations themselves (schema.it, migration order, idempotency, «old code + new schema») migrate on their own.
  */
 export async function setupRealModules(poolSize = 2): Promise<RealModulesDatabase> {
+  const template = inject("realModulesTemplate");
   const db = await createRealModulesDatabase();
   const owner = new pg.Client({ connectionString: db.url });
   const password = randomBytes(12).toString("hex");
   let databases: ModuleDatabases;
   try {
     await owner.connect();
-    await migrateRealModules(owner, db.url);
+    if (template === undefined) await migrateRealModules(owner, db.url);
+    else await copyDatabasePrivileges(owner, template, db.name);
     databases = await openRealModules(owner, db.url, poolSize, password);
   } catch (error) {
     // The caller gets nothing it could close in `afterAll`: without this the database stays in the cluster (#222).

@@ -10,11 +10,12 @@ const ROOT = new URL('../../../', import.meta.url).pathname;
 const read = (f) => fs.readFileSync(`${ROOT}.github/workflows/${f}`, 'utf8');
 const pr = read('pr-checks.yml');
 const main = read('e2e-main.yml');
-const stepsOf = (wf, stop) => {
-  const job = /^ {2}e2e:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)[1];
-  const from = job.indexOf('    steps:\n');
-  const to = stop ? job.indexOf(stop) : job.length;
-  return job.slice(from, to).trimEnd();
+// The job that runs the specs: `e2e` on main; in a PR the matrix `e2e-parts`, whose gate is `e2e` (CICD-02).
+const jobOf = (wf) => new RegExp(`^ {2}${wf === pr ? 'e2e-parts' : 'e2e'}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)[1];
+// The artifact of each part has a name of its own; nothing else in the steps may differ.
+const stepsOf = (wf) => {
+  const job = jobOf(wf);
+  return job.slice(job.indexOf('    steps:\n')).trimEnd().replace('name: e2e-report-${{ matrix.id }}', 'name: e2e-report');
 };
 
 test('e2e-main: 3-hourly schedule at an off-minute and manual dispatch, no push; e2e waits for `decide`; alert names the range', () => {
@@ -49,22 +50,25 @@ test('e2e-main: `decide` has a read-only token, the whole history, and runs the 
   assert.match(job, /outputs:\n {6}needed: \${{ steps\.decide\.outputs\.needed \}\}\n {6}base: \$\{\{ steps\.decide\.outputs\.base \}\}/);
 });
 
-test('e2e-main: the steps are the steps of the e2e job in pr-checks.yml', () => {
+test('e2e-main: the steps are the steps of the e2e-parts job in pr-checks.yml', () => {
   assert.equal(stepsOf(main), stepsOf(pr));
 });
 
-test('e2e-main: services, env and timeout of the e2e job equal those in pr-checks.yml', () => {
+test('e2e-main: services, env and timeout of the e2e job equal those of e2e-parts in pr-checks.yml', () => {
   const head = (wf) => {
-    const job = /^ {2}e2e:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)[1];
+    const job = jobOf(wf);
     const from = job.indexOf('    timeout-minutes:');
     return job.slice(from, job.indexOf('    steps:\n')).trimEnd();
   };
-  // The one allowed difference (owner 2026-12-12): the spec filter. A PR passes the `changes` output; main always runs every spec.
-  const same = (h) => h.split('\n').filter((l) => !/^ {6}(#|E2E_SPECS:)/.test(l)).join('\n');
+  // The allowed differences: the spec filter (owner 2026-12-12: a PR passes the `changes` output; main always runs every
+  // spec) and the part of the matrix (CICD-02: main runs every spec on one stack).
+  const same = (h) => h.split('\n').filter((l) => !/^ {6}(#|E2E_SPECS:|WS_E2E_PART:)/.test(l)).join('\n');
   assert.ok(head(main).includes('services:') && head(main).includes('DATABASE_URL'));
   assert.equal(same(head(main)), same(head(pr)));
   assert.match(head(pr), /^ {6}E2E_SPECS: \$\{\{ needs\.changes\.outputs\.e2e_specs \}\}$/m);
   assert.match(head(main), /^ {6}E2E_SPECS: ""$/m);
+  assert.match(head(pr), /^ {6}WS_E2E_PART: \$\{\{ matrix\.split \}\}$/m);
+  assert.doesNotMatch(main, /WS_E2E_PART/);
 });
 
 test('NFR-07 (owner 2026-12-12): the specs reach pnpm only through the environment, split into words, never inlined into the script', () => {

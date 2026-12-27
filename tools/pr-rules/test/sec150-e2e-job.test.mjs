@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/pr-checks.yml'), 'utf8');
-const block = /^ {2}e2e:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)?.[1] ?? '';
+const block = /^ {2}e2e-parts:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)?.[1] ?? '';
 
 test('sec150: the e2e job exists and inherits the read-only workflow token', () => {
   assert.ok(block.length > 0);
