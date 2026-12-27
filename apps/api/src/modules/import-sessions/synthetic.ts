@@ -118,6 +118,21 @@ export const synthetic = [
         };
     },
   }),
+  // ENG-08@engine FR 6: the answers kept with a file (sealed bytes, never opened here).
+  defineSyntheticTable({
+    table: "import_sessions.file_engine_answers",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", 0),
+          batch_file_id: key(household.id, "file", i),
+          answers_sealed: "\\x00",
+          updated_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // BUD-21 a: a history file's read that was refused (a code only; the read and the answers are sealed, none here). One
   // per batch (the primary key), so one per space.
   defineSyntheticTable({
