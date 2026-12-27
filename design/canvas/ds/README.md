@@ -7,6 +7,6 @@
 [журнал](../../../docs/decisions/log/2026-12-22-owner-live-design-system.md)).
 
 Актуальні токени, компоненти й брендбук — у живій дизайн-системі
-[«Willowsum — дизайн-система v2»](https://claude.ai/artifact/U7SZeHPeecTwt9hzVQUooe). Її щодня збирає з коду
-`tools/ds-live/index.mjs`; знімка в репозиторії немає, бо джерело — код (`packages/ui/src/tokens/*.ts`, `/gallery/`).
+[«Willowsum — дизайн-система v2»](https://claude.ai/artifact/U7SZeHPeecTwt9hzVQUooe). Її збирає з коду
+`tools/ds-live/index.mjs` після кожної зміни вигляду ([кроки](../../../.claude/references/live-design-system.md)); знімка в репозиторії немає, бо джерело — код (`packages/ui/src/tokens/*.ts`, `/gallery/`).
 Стару копію за потреби можна взяти з історії git.

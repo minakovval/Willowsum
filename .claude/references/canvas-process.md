@@ -27,7 +27,8 @@ by hand as the rule says.
    design system «Willowsum — дизайн-система v2» (owner 2026-12-22,
    [log](../../docs/decisions/log/2026-12-22-owner-live-design-system.md)) is generated from the code by
    `tools/ds-live/index.mjs` (tokens, one card per `/gallery/` section, v1 as themes until v1 is removed) and republished
-   every day, and by the lead after a merge that changes the look; nobody edits it by hand, and CI (`ds-live`) builds it in every PR that changes what it reads. Design from
+   right after a merge that changes the look by whoever merged it ([steps](live-design-system.md), owner 2026-12-27), with
+   a weekly scheduled run as the safety net; nobody edits it by hand, and CI (`ds-live`) builds it in every PR that changes what it reads. Design from
    it, `/gallery/` and the screenshot sheets.
 3. The «Тексти» rule of `docs/design/ARTIFACTS.md` applies to a proposal; once its screen is built, that file's rule 1
    is replaced by this section.
