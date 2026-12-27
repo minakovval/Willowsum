@@ -106,11 +106,6 @@ export async function personWithSpace(db: RealModulesDatabase, label: string) {
       [householdId, file, batch],
     );
     await q.query(
-      `INSERT INTO file_engine_answers (household_id, batch_id, batch_file_id, answers_sealed, updated_at)
-       VALUES ($1, $2, $3, '\\x00', now())`,
-      [householdId, batch, file],
-    );
-    await q.query(
       `INSERT INTO batch_applications (household_id, batch_id, result, applied_by, applied_at)
        VALUES ($1, $2, '{"counts":{"duplicate":1}}'::jsonb, $3, now())`,
       [householdId, batch, accountId],

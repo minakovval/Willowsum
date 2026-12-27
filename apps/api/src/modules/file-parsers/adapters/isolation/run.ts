@@ -163,22 +163,6 @@ export interface EngineReader {
     input: EngineInput,
     answers?: EngineAnswers,
   ): Promise<EngineReading>;
-  /**
-   * ENG-08@engine FR 5: the old reading (no recipe: no options, no binding) and then the engine's in one turn of one
-   * worker, under the same limits, so that an answer starts one worker and not two. The engine's country is the old
-   * reading's. Each of the two is bounded as when read alone; a refusal of the old one refuses both.
-   */
-  readBoth(
-    load: () => Promise<Uint8Array>,
-    statement: StatementOptions,
-    input: Omit<EngineInput, "country">,
-    answers?: EngineAnswers,
-  ): Promise<BothReadings>;
-}
-
-export interface BothReadings {
-  readonly old: StatementParse;
-  readonly engine: EngineReading;
 }
 
 export interface StatementParserOptions {
@@ -307,24 +291,6 @@ export function isolatedStatementParser(
             options: {},
             statement: {},
             engine: { input, answers },
-            resultChars: options.resultChars,
-          },
-          [copy.buffer],
-          limits,
-        );
-        if (outcome.ok) return outcome.value;
-        throw refused(outcome);
-      }),
-    readBoth: (load, statement, input, answers = {}) =>
-      slots.run(async () => {
-        const copy = new Uint8Array(await load());
-        const outcome = await runIsolated<BothReadings>(
-          url,
-          {
-            bytes: copy,
-            options: {},
-            statement,
-            both: { input, answers },
             resultChars: options.resultChars,
           },
           [copy.buffer],

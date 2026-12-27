@@ -2,13 +2,11 @@
 // for what the new one does not give; a corrected error file is never read here.
 import {
   statementOfEngine,
-  type BothReadings,
   type EngineAnswers,
   type EngineInput,
   type EnginePrevious,
   type EngineReading,
   type EngineStatement,
-  type StatementOptions,
   type StatementParse,
 } from "../../file-parsers/index.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
@@ -19,17 +17,6 @@ export interface NewEnginePorts {
   newEngine?(householdId: string): Promise<boolean>;
   /** The new engine's reading of the bytes, in the isolated worker; absent — there is none. */
   readEngine?(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers): Promise<EngineReading>;
-  /**
-   * FR 5: the old reading of a file read with no recipe and the engine's, in one turn of the worker; absent — the two
-   * are read one after the other.
-   */
-  readBoth?(
-    householdId: string,
-    bytes: Uint8Array,
-    statement: StatementOptions,
-    input: Omit<EngineInput, "country">,
-    answers: EngineAnswers,
-  ): Promise<BothReadings>;
 }
 
 /** The new engine's reason to refuse a file, as the import names it. */
@@ -65,10 +52,8 @@ export interface EngineFile {
 
 export type EngineAnswer = { readonly refusal: string } | { readonly made: EngineStatement | null };
 
-type Previous = Pick<ReviewBatchesTx, "previousStatement">;
-
 /** The end of the account's last applied statement; its rows are not kept, so an overlap proves nothing. */
-async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<EnginePrevious | null> {
+async function previousOf(tx: ReviewBatchesTx, file: EngineFile): Promise<EnginePrevious | null> {
   if (file.accountId === null || file.debt) return null;
   const bounds = (await tx.previousStatement(file.accountId, file.batchId))?.bounds;
   if (!bounds?.end || bounds.closing === null || bounds.balanceUnclear) return null;
@@ -76,12 +61,18 @@ async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<
   return { account: file.accountId, currency, closing, lastDate: end, rows: [] };
 }
 
-/** What the engine is told of a file, but the country (the old reading's), and what its account holds. */
-async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
-  const { accountId, account } = file;
-  const holds: "debt" | "money" | null = accountId === null ? null : file.debt ? "debt" : "money";
-  const input: Omit<EngineInput, "country"> = {
+/** Null — the space is not on the new engine: nothing else is read or asked. */
+export async function readAnew(
+  tx: ReviewBatchesTx,
+  ports: NewEnginePorts,
+  file: EngineFile,
+): Promise<EngineAnswer | null> {
+  if (!ports.readEngine || !(await ports.newEngine?.(file.householdId))) return null;
+  const { accountId, account, old } = file;
+  const holds = accountId === null ? null : file.debt ? "debt" : "money";
+  const input: EngineInput = {
     uploadedOn: file.uploadedAt.toISOString().slice(0, 10),
+    country: old.events.country?.code ?? null,
     account:
       accountId === null || holds === null
         ? null
@@ -92,43 +83,7 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
           },
     previous: await previousOf(tx, file),
   };
-  return { input, holds };
-}
-
-/** The engine's reading as a refusal of the file, or as the statement it makes beside the old reading. */
-function answerOf(old: StatementParse, reading: EngineReading, holds: "debt" | "money" | null): EngineAnswer {
+  const reading: EngineReading = await ports.readEngine(file.bytes, input, {});
   if (reading.refused !== null) return { refusal: REFUSALS[reading.refused] ?? "CORRUPTED" };
   return { made: statementOfEngine(old, reading, holds) };
-}
-
-/** Null — the space is not on the new engine: nothing else is read or asked. */
-export async function readAnew(
-  tx: Previous,
-  ports: NewEnginePorts,
-  file: EngineFile,
-  /** The person's answers to read with (FR 6); asked only when the space is on the new engine. */
-  answers: () => Promise<EngineAnswers>,
-): Promise<EngineAnswer | null> {
-  if (!ports.readEngine || !(await ports.newEngine?.(file.householdId))) return null;
-  const { input, holds } = await inputOf(tx, file);
-  const country = file.old.events.country?.code ?? null;
-  const reading = await ports.readEngine(file.bytes, { ...input, country }, await answers());
-  return answerOf(file.old, reading, holds);
-}
-
-/**
- * `readAnew` for a file read with no recipe, both readings in one turn of the worker (FR 5). Null — the space is not on
- * the new engine, or there is no such turn: nothing is read.
- */
-export async function readBothAnew(
-  tx: Previous,
-  ports: NewEnginePorts,
-  file: Omit<EngineFile, "old">,
-  statement: StatementOptions,
-  answers: EngineAnswers,
-): Promise<{ readonly old: StatementParse; readonly answer: EngineAnswer } | null> {
-  if (!ports.readBoth || !(await ports.newEngine?.(file.householdId))) return null;
-  const { input, holds } = await inputOf(tx, file);
-  const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, input, answers);
-  return { old, answer: answerOf(old, engine, holds) };
 }

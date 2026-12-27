@@ -14,8 +14,6 @@ import {
   type StatementOptions,
   type StatementParse,
   type StatementEvent,
-  shapedAnswers,
-  type EngineAnswers,
 } from "../../file-parsers/index.ts";
 import {
   accountFor,
@@ -47,7 +45,6 @@ import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.t
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, releaseJoined, splitDisproved, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import { engineAnswersPurpose } from "./engine-answers.ts";
 import { readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
@@ -119,20 +116,6 @@ export interface ParseJob {
   readonly initial?: boolean | undefined;
 }
 
-/** The answers kept with a file (ENG-08@engine FR 6), of their shape; none kept — empty. */
-export async function storedAnswers(
-  tx: Pick<ParseTx, "engineAnswers">,
-  ports: Pick<ParsePorts, "open">,
-  householdId: string,
-  batchFileId: string,
-): Promise<EngineAnswers> {
-  const sealed = await tx.engineAnswers(batchFileId);
-  if (!sealed) return {};
-  if (!ports.open) throw new Error("Stored answers cannot be opened");
-  const plain = await ports.open(householdId, engineAnswersPurpose(batchFileId), sealed);
-  return shapedAnswers(JSON.parse(new TextDecoder().decode(plain)), []);
-}
-
 export interface ParseTx {
   upsertParse(parse: FileParse): Promise<void>;
   /**
@@ -148,12 +131,6 @@ export interface ParseTx {
   parsesInLastHour(): Promise<number>;
   /** A new parse of the whole batch makes its review stale: its checks and decisions go. */
   dropReview(batchId: string): Promise<void>;
-  /** ENG-08@engine FR 6: the sealed answers kept with one file, or null. */
-  engineAnswers(batchFileId: string): Promise<Uint8Array | null>;
-  /** Keeps a file's sealed answers in place of the earlier ones. */
-  saveEngineAnswers(batchId: string, batchFileId: string, sealed: Uint8Array, at: Date): Promise<void>;
-  /** A parse of the whole batch from the start takes every file's answers with it. */
-  dropEngineAnswers(batchId: string): Promise<void>;
   /** IMP-01@main-flows FR 11: one file's checks and own decisions go (its new read was refused). */
   dropFileReview(batchId: string, batchFileId: string): Promise<void>;
   /** BUD-21 FR 2 (row 243): a file leaves the batch, with its parse, checks and decisions. */
@@ -280,10 +257,7 @@ export async function requestParse(
         cleared: t.accountId === null ? (stored.get(t.fileId)?.accountId ?? null) : null,
       })),
     );
-  else {
-    await tx.dropReview(batchId);
-    await tx.dropEngineAnswers(batchId);
-  }
+  else await tx.dropReview(batchId);
   for (const t of todo) {
     const parse: FileParse = {
       batchFileId: t.fileId,
@@ -537,8 +511,6 @@ export interface ParsePorts extends NewEnginePorts {
     binding: ParseRecipe["binding"],
   ): Promise<StatementParse>;
   seal(householdId: string, purpose: string, plaintext: Uint8Array): Promise<Uint8Array>;
-  /** Opens what `seal` sealed; absent — no answers of the new engine are kept. */
-  open?(householdId: string, purpose: string, sealed: Uint8Array): Promise<Uint8Array>;
   /** BUD-21 FR 3, FR 4: a history file's read in the isolated worker; absent — history jobs are not taken. */
   parseHistory?(householdId: string, bytes: Uint8Array, options: HistoryReadOptions): Promise<HistoryParse>;
 }
@@ -737,7 +709,7 @@ export async function runParse(
   let anew: EngineAnswer | null = null;
   if (!corrected) {
     try {
-      const engineFile = {
+      anew = await readAnew(tx, ports, {
         householdId,
         batchId: job.batchId,
         bytes,
@@ -746,11 +718,7 @@ export async function runParse(
         account,
         debt: account !== null && READ_BY_KIND.has(account.kind),
         old: read.parsed,
-      };
-      // The answers kept with the file, so that a queued parse of it keeps them (FR 6).
-      anew = await readAnew(tx, ports, engineFile, () =>
-        storedAnswers(tx, ports, householdId, job.batchFileId),
-      );
+      });
     } catch (error) {
       if (error instanceof ParseRefused) return refuse(error.code);
       throw error;

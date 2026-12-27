@@ -559,28 +559,6 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
       await q.query(`DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
       await q.query(`DELETE FROM file_checks WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
     },
-    async engineAnswers(batchFileId) {
-      const { rows } = await q.query<{ answers_sealed: Buffer }>(
-        `SELECT answers_sealed FROM file_engine_answers WHERE household_id = $1 AND batch_file_id = $2`,
-        [h, batchFileId],
-      );
-      return rows[0]?.answers_sealed ?? null;
-    },
-    // No viewer is checked here: the caller checks access to the batch first.
-    async saveEngineAnswers(batchId, batchFileId, sealed, at) {
-      await q.query(
-        `INSERT INTO file_engine_answers (household_id, batch_id, batch_file_id, answers_sealed, updated_at)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (household_id, batch_file_id) DO UPDATE SET answers_sealed = $4, updated_at = $5`,
-        [h, batchId, batchFileId, Buffer.from(sealed), at],
-      );
-    },
-    async dropEngineAnswers(batchId) {
-      await q.query(`DELETE FROM file_engine_answers WHERE household_id = $1 AND batch_id = $2`, [
-        h,
-        batchId,
-      ]);
-    },
     async dropFileReview(batchId, fileId) {
       await q.query(
         `DELETE FROM decisions WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,

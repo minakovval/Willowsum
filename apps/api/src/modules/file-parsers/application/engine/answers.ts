@@ -2,14 +2,7 @@
 // listed as rejected and read without, never thrown and never dropped in silence.
 import { Decimal, DomainError } from "@willowsum/domain-kernel";
 
-import {
-  DATE_ORDERS,
-  DECIMAL_MARKS,
-  STATE_MEANINGS,
-  TEXT_ENCODINGS,
-  type DirectionAnswer,
-  type TableAnswers,
-} from "../../domain/engine/index.ts";
+import type { TableAnswers } from "../../domain/engine/index.ts";
 import { plain } from "./plain.ts";
 import type { EngineAnswers, EngineRejected, EngineTableAnswers } from "./types.ts";
 
@@ -67,19 +60,6 @@ const TABLE_FIELDS = {
 } satisfies Record<keyof EngineTableAnswers, Check>;
 
 export const TABLE_ANSWER_KEYS = Object.keys(TABLE_FIELDS) as (keyof EngineTableAnswers)[];
-
-/** The words an answer may be, for whoever tells an answer outside the file: any other word may be of the file. */
-export const ANSWER_CODES = {
-  moneyOrDebt: ["money", "debt"],
-  split: ["one", "several"],
-  number: DECIMAL_MARKS,
-  dateOrder: DATE_ORDERS,
-  encoding: TEXT_ENCODINGS,
-  meaning: STATE_MEANINGS,
-  recordClass: ["operation", "balance", "total"],
-  directionField: ["table", "type", "row"] satisfies readonly DirectionAnswer["field"][],
-  directionValue: ["as-marked", "reversed", "in", "out"] satisfies readonly DirectionAnswer["value"][],
-} as const satisfies Record<string, readonly string[]>;
 
 /** The answers that have the shape asked for; every other part is rejected. */
 export function shapedAnswers(given: unknown, rejected: EngineRejected[]): EngineAnswers {

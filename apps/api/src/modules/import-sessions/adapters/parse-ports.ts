@@ -1,15 +1,12 @@
 import type { AccountCandidates, AccountDirectory } from "../../accounts/index.ts";
 import {
   StatementParseError,
-  type BothReadings,
   type EngineAnswers,
   type EngineInput,
   type EngineReading,
   type HistoryParser,
   type HistoryReadOptions,
   type Institution,
-  type StatementOptions,
-  type StatementParse,
   type StatementParser,
 } from "../../file-parsers/index.ts";
 import { FileNotFoundError, rejection, REJECTION_CODES, type FileStorage } from "../../file-storage/index.ts";
@@ -37,7 +34,7 @@ export interface ParseModules {
   readonly files: Pick<FileStorage, "read">;
   readonly recipes: ImportRecipesReader;
   readonly accounts: Pick<AccountDirectory, "postingAccount">;
-  readonly keys: Pick<SpaceKeys, "fieldOpener" | "openBytes" | "sealBytes">;
+  readonly keys: Pick<SpaceKeys, "fieldOpener" | "sealBytes">;
   readonly parser: StatementParser;
   /** BUD-21 FR 3: the history file's read (the same isolated parser); absent — history files are not read. */
   readonly history?: HistoryParser;
@@ -65,13 +62,6 @@ export interface ParseModules {
     input: EngineInput,
     answers: EngineAnswers,
   ) => Promise<EngineReading>;
-  /** The old reading and the new engine's in one turn of that worker. */
-  readonly readBoth?: (
-    bytes: Uint8Array,
-    statement: StatementOptions,
-    input: Omit<EngineInput, "country">,
-    answers: EngineAnswers,
-  ) => Promise<BothReadings>;
 }
 
 const BOUND: ReadonlySet<string> = new Set(["iban", "account-number", "mask"]);
@@ -119,26 +109,6 @@ export function refusalCode(error: StatementParseError): string {
   }
 }
 
-/**
- * IMP-15@main-flows FR 4: every read of a statement passes this (the first parse and a re-parse): a file with over 200
- * accounts is refused whole, never cut to the first ones.
- */
-function withinAccounts(parsed: StatementParse): StatementParse {
-  if ((parsed.checks.accounts?.accounts.length ?? 0) > MAX_FILE_ACCOUNTS)
-    throw new ParseRefused("TOO_MANY_ACCOUNTS");
-  return parsed;
-}
-
-/** A turn of the worker, its refusal as the file's rejection code. */
-async function inWorker<T>(turn: () => Promise<T>): Promise<T> {
-  try {
-    return await turn();
-  } catch (error) {
-    if (error instanceof StatementParseError) throw new ParseRefused(refusalCode(error));
-    throw error;
-  }
-}
-
 export function parsePorts(modules: ParseModules): ParsePorts {
   return {
     async original(householdId, fileId) {
@@ -161,22 +131,29 @@ export function parsePorts(modules: ParseModules): ParsePorts {
       if (!account || account.status !== "active") return null;
       return { currencies: account.subaccounts.map((s) => s.currency), kind: account.kind };
     },
-    parse: (householdId, bytes, options, statement, binding) =>
-      inWorker(async () =>
-        withinAccounts(
-          await modules.parser.parse(
-            bytes,
-            options,
-            statement,
-            binding
-              ? async () => ({
-                  ...binding,
-                  opener: await modules.keys.fieldOpener(householdId, ACCOUNT_VALUE_FIELD),
-                })
-              : undefined,
-          ),
-        ),
-      ),
+    async parse(householdId, bytes, options, statement, binding) {
+      try {
+        const parsed = await modules.parser.parse(
+          bytes,
+          options,
+          statement,
+          binding
+            ? async () => ({
+                ...binding,
+                opener: await modules.keys.fieldOpener(householdId, ACCOUNT_VALUE_FIELD),
+              })
+            : undefined,
+        );
+        // IMP-15@main-flows FR 4: the one place every read of a statement passes (the first parse and a re-parse): a file
+        // with over 200 accounts is refused whole, never cut to the first ones.
+        if ((parsed.checks.accounts?.accounts.length ?? 0) > MAX_FILE_ACCOUNTS)
+          throw new ParseRefused("TOO_MANY_ACCOUNTS");
+        return parsed;
+      } catch (error) {
+        if (error instanceof StatementParseError) throw new ParseRefused(refusalCode(error));
+        throw error;
+      }
+    },
     ...(modules.history
       ? {
           async parseHistory(_householdId: string, bytes: Uint8Array, options: HistoryReadOptions) {
@@ -194,23 +171,14 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     ...(modules.newEngine ? { newEngine: modules.newEngine } : {}),
     ...(modules.readEngine
       ? {
-          readEngine: (bytes: Uint8Array, input: EngineInput, answers: EngineAnswers) =>
-            inWorker(() => modules.readEngine!(bytes, input, answers)),
-        }
-      : {}),
-    ...(modules.readBoth
-      ? {
-          readBoth: (
-            _householdId: string,
-            bytes: Uint8Array,
-            statement: StatementOptions,
-            input: Omit<EngineInput, "country">,
-            answers: EngineAnswers,
-          ) =>
-            inWorker(async () => {
-              const both = await modules.readBoth!(bytes, statement, input, answers);
-              return { old: withinAccounts(both.old), engine: both.engine };
-            }),
+          async readEngine(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers) {
+            try {
+              return await modules.readEngine!(bytes, input, answers);
+            } catch (error) {
+              if (error instanceof StatementParseError) throw new ParseRefused(refusalCode(error));
+              throw error;
+            }
+          },
         }
       : {}),
     ...(modules.candidates
@@ -236,7 +204,6 @@ export function parsePorts(modules: ParseModules): ParsePorts {
       });
     },
     seal: (householdId, purpose, plaintext) => modules.keys.sealBytes(householdId, purpose, plaintext),
-    open: (householdId, purpose, sealed) => modules.keys.openBytes(householdId, purpose, sealed),
   };
 }
 
