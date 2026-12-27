@@ -8,6 +8,7 @@ export {
   StatementParseError,
 } from "./isolation/run.ts";
 export type {
+  EngineReader,
   HistoryParser,
   OriginalReader,
   SealedAccountBinding,

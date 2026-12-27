@@ -1,0 +1,176 @@
+// What the composed reading of the new engine takes and returns (ENG-08). Plain JSON on both sides: it crosses the
+// isolated worker's boundary and a later step stores the answers. Money is a decimal string, never a number.
+import type {
+  DateOrder,
+  DecimalMark,
+  DirectionAnswer,
+  RoleSet,
+  StateMeaning,
+} from "../../domain/engine/index.ts";
+
+export interface EngineAccount {
+  readonly id: string;
+  readonly number?: string | null;
+  readonly currency?: string | null;
+  /** What the account holds: a card or a loan counts a debt. */
+  readonly holds: "money" | "debt";
+}
+
+export interface EnginePrevious {
+  readonly account: string | null;
+  readonly currency: string | null;
+  readonly closing: string | null;
+  readonly lastDate: string | null;
+  readonly rows: readonly { readonly date: string; readonly balance: string | null }[];
+}
+
+export interface EngineInput {
+  /** ISO date. */
+  readonly uploadedOn: string;
+  readonly declaredEncoding?: string;
+  readonly period?: readonly [string, string];
+  readonly country?: string | null;
+  /** The account of the app the person imports into. */
+  readonly account: EngineAccount | null;
+  readonly previous?: EnginePrevious | null;
+}
+
+export interface EngineTableAnswers {
+  readonly moneyOrDebt?: "money" | "debt";
+  readonly roles?: RoleSet;
+  readonly number?: DecimalMark;
+  readonly states?: readonly { readonly value: string; readonly meaning: StateMeaning }[];
+  readonly recordClasses?: readonly { readonly record: number; readonly value: string }[];
+  readonly dateOrder?: DateOrder;
+  readonly year?: number;
+  readonly primaryDate?: number;
+  readonly currency?:
+    | { readonly kind: "one"; readonly code: string }
+    | { readonly kind: "by-row"; readonly rest: string | null };
+  readonly debited?: readonly {
+    readonly record: number;
+    readonly value: string;
+    readonly rateDate?: string;
+  }[];
+  readonly direction?: readonly DirectionAnswer[];
+  readonly feeIncluded?: boolean;
+}
+
+export interface EngineAnswers {
+  readonly encoding?: string;
+  readonly delimiter?: string;
+  readonly accounts?: {
+    readonly split?: "one" | "several";
+    /** By block id: an account of the app or "skip". */
+    readonly owners?: Readonly<Record<string, string>>;
+  };
+  /** «Рік правильний»: the years the file's `old-year` fields show; a list once there are several. */
+  readonly oldYear?: number | readonly number[];
+  /** By the first record of the table. */
+  readonly tables?: Readonly<Record<string, EngineTableAnswers>>;
+}
+
+export interface EngineRejected {
+  readonly code: string;
+  readonly table: number | null;
+  readonly field: string;
+}
+
+export interface EngineVariant {
+  /** Merged into the answers given before, settles the field this way. */
+  readonly answers: EngineAnswers;
+  readonly reads?: readonly unknown[];
+}
+
+export interface EngineOpenField {
+  readonly field: string;
+  /** Null for a field of the file or of an account. */
+  readonly table: number | null;
+  /** The tables one field stands for. */
+  readonly tables?: readonly number[];
+  readonly block: number | null;
+  /** Changes an amount, date, sign, currency, account or the number of operations (ENG-08 FR 8). */
+  readonly blocks: boolean;
+  readonly variants: readonly EngineVariant[];
+  /** A record to show. */
+  readonly example: number | null;
+  readonly unshown: number;
+}
+
+export interface EngineOperation {
+  readonly record: number;
+  readonly date: string | null;
+  readonly amount: string | null;
+  readonly fee: string | null;
+  readonly balance: string | null;
+  readonly currency: string | null;
+  readonly original: unknown;
+  readonly marks: readonly string[];
+  readonly rateDate?: string;
+  readonly pending?: true;
+  readonly block: number | null;
+}
+
+export interface EngineTable {
+  readonly firstRecord: number;
+  readonly columns: readonly {
+    readonly column: number;
+    readonly header: string | null;
+    readonly role: string | null;
+  }[];
+  readonly roles: {
+    readonly amount: RoleSet["amount"] | null;
+    readonly balance: RoleSet["balance"];
+    readonly date: number | null;
+  };
+  readonly operations: readonly EngineOperation[];
+}
+
+export interface EngineBlock {
+  readonly id: number;
+  readonly last4: string | null;
+  readonly sheets: readonly string[];
+  readonly currency: string | null;
+  readonly owner: { readonly value: string | null; readonly basis: string };
+  readonly records: number;
+  readonly marks: readonly string[];
+}
+
+export interface EngineGroup {
+  readonly account: string | null;
+  readonly currency: string | null;
+  readonly status: string;
+  readonly reason: string;
+  readonly difference: { readonly kind: string; readonly value: string } | null;
+  readonly review: readonly number[];
+}
+
+export interface EngineStatus {
+  readonly status: string;
+  readonly groups: readonly EngineGroup[];
+  /** Records of operations no group counts: pending ones. */
+  readonly outOfMovement: readonly number[];
+}
+
+export interface EngineReading {
+  readonly engineVersion: string;
+  /** Why the file is not read; every list below is then empty. */
+  readonly refused: string | null;
+  readonly tables: readonly EngineTable[];
+  readonly open: readonly EngineOpenField[];
+  readonly blocks: readonly EngineBlock[];
+  readonly skippedSheets: readonly { readonly name: string; readonly reason: string }[];
+  readonly report: readonly {
+    readonly record: number;
+    readonly class: string;
+    readonly reason: string;
+    readonly marks: readonly string[];
+  }[];
+  /** Records that print money, or are operations, and are in no reading. */
+  readonly unplaced: readonly number[];
+  /** Records with U+FFFD: the text of the file lost a character there (ENG-01 FR 3). */
+  readonly replaced: readonly number[];
+  readonly rejected: readonly EngineRejected[];
+  readonly status: EngineStatus;
+  readonly review: boolean;
+}
