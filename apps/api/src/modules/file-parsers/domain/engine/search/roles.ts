@@ -3,7 +3,12 @@
 import type { Decimal } from "@willowsum/domain-kernel";
 
 import { headerKind, mentionOf } from "../currency/mention.ts";
-import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
+import {
+  allowsDirectionMark,
+  isOwnDirectionWord,
+  sideOfBalanceMark,
+  sideOfWord,
+} from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
   answerNumberQuestion,
@@ -136,6 +141,8 @@ export interface Table {
   readonly feeCurrencies: readonly (readonly string[])[];
   /** By data row: the currencies printed for the fee of the row itself, as one text; empty where there are none. */
   readonly feeCodes: readonly string[];
+  /** By data row: the texts in the place of a currency, beside the fee or in a currency column, that name none. */
+  readonly feeUnknown: readonly string[];
   /** The figure columns that are no fee and print a currency in their name or beside their figures. */
   readonly printsCurrency: ReadonlySet<number>;
   /** Whether a column of currencies, not named as those of a purchase, may speak of the amounts. */
@@ -148,6 +155,8 @@ export interface Table {
   readonly states: readonly (string | null)[];
   /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
   readonly unsettled: readonly boolean[];
+  /** By figure column: the columns of «in» and «out» marks right beside it, the one after it first. */
+  readonly marksBeside: ReadonlyMap<number, readonly number[]>;
   /** The balance column that prints a running balance of each currency, told apart (`split.ts`). */
   readonly split?: Split | null;
   /** The person's decimal mark neither answers a question of the table nor equals what it proves. */
@@ -467,6 +476,33 @@ export function readTable(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
   marks ??= refundColumn(cells, data, texts);
+  // A column of currencies may stand between a balance and its mark.
+  const sided = new Set(
+    words.flatMap(({ column }) =>
+      data.every((record) => {
+        const cell = cells[record]![column] ?? "";
+        return isNoValue(cell) || sideOfWord(cell) !== "neutral";
+      })
+        ? [column]
+        : [],
+    ),
+  );
+  for (const column of texts) {
+    const marked = data.map((record) => cells[record]![column] ?? "").filter((cell) => !isNoValue(cell));
+    const sides = marked.map(sideOfBalanceMark);
+    if (sides.length > 0 && sides.every((side) => side === "in" || side === "out")) sided.add(column);
+  }
+  const money = new Set(currencies);
+  const marksBeside = new Map(
+    [...figures.keys()].flatMap((column) => {
+      const found = [1, -1].flatMap((step) => {
+        let at = column + step;
+        while (money.has(at)) at += step;
+        return sided.has(at) ? [at] : [];
+      });
+      return found.length > 0 ? [[column, found] as const] : [];
+    }),
+  );
   const columns = feeColumns(figures);
   const fees = takeLoose ? [...columns.fees, ...columns.loose] : columns.fees;
   const loose = takeLoose ? [] : columns.loose;
@@ -527,6 +563,15 @@ export function readTable(
       ),
     ].join(" "),
   );
+  const feeUnknown = data.map((record, row) =>
+    [
+      ...fees.map((column) => besideOf(figureCells.get(column)?.[row] ?? "") ?? ""),
+      ...currencyColumns.map(({ column }) => cells[record]![column] ?? ""),
+    ]
+      .map((text) => text.trim())
+      .filter(namesNone)
+      .join(" "),
+  );
   const feeDoubt = fees.length > 1 || fees.some((column) => givesBack(figures, column));
   return {
     fees,
@@ -534,6 +579,7 @@ export function readTable(
     feeUnsure: foreign || unsure,
     feeCurrencies: ofFees,
     feeCodes,
+    feeUnknown,
     printsCurrency: new Set([...printed].flatMap(([column, own]) => (own.length > 0 ? [column] : []))),
     currencyListed: currencyColumns.some((own) => !own.ofFee && !own.ofPurchase && own.said.length > 0),
     looseFees: loose,
@@ -551,7 +597,15 @@ export function readTable(
     unreadColumns,
     headers,
     numberRefused,
+    marksBeside,
   };
+}
+
+/** A text that stands for a currency and says which of none: «RMB», «₿». */
+function namesNone(text: string): boolean {
+  if (text === "" || isNoValue(text)) return false;
+  const { codes, shared } = mentionOf(text, "cell");
+  return codes.length === 0 && shared.every((candidates) => candidates.length === 0);
 }
 
 /**

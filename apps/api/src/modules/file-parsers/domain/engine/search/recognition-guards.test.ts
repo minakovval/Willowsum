@@ -42,6 +42,20 @@ describe("ENG-03@engine, FR 3, FR 5: a balance marked as a debit", () => {
       }
     },
   );
+
+  it("ENG-03@engine, FR 5: «CR» beside every balance of a debt never turns the signs round", () => {
+    let left = 9_000_000;
+    const rows = [
+      ["Date", "Text", "Amount", "Balance"],
+      ...AMOUNTS.map((cents, i) => [day(i), `Shop ${i}`, money(cents), `${size((left += cents))} CR`]),
+    ];
+    const result = search(rows, { balanceMeans: "debt" });
+    const wrong = (result.reading?.operations ?? []).filter(
+      ({ amount }, i) => amount !== null && !amount.times("100").equals(String(AMOUNTS[i])),
+    );
+    expect(wrong).toEqual([]);
+    expect(openFields(result)).not.toEqual([]);
+  });
 });
 
 describe("ENG-07@engine, FR 2: whose currency splits the chain", () => {

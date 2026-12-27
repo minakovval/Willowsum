@@ -35,7 +35,7 @@ import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex } from "./enumerate.ts";
-import { besideOf, directionCell, type Figure, type Table } from "./roles.ts";
+import { besideOf, directionCell, namesFee, type Figure, type Table } from "./roles.ts";
 
 /** `one`: the account holds one currency. `by-row`: several, each operation in its row's code, `rest` without one. */
 export type CurrencyChoice =
@@ -324,16 +324,19 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       column,
       kind: headerKind(table.headers[column]!),
       named: namesCurrency(table.headers[column]!),
+      ofFee: namesFee(table.headers[column]!),
     }));
+  // The currency of a fee is not that of the amounts: it may speak against one, never for it.
+  const ofAmounts = currencies.filter((c) => !c.ofFee);
   const textsOf = (record: number, columns: typeof currencies) =>
     distinct(columns.map(({ column }) => said(cells[record]![column] ?? "")));
   // The currency of the account says nothing of a column of purchases, nor of one beside the account's own amount.
   const ofAnother =
     isPurchase(kind) ||
     (kind !== "account" && others.some((c) => c.kind === "account" || c.kind === "converted"));
-  const accountColumns = ofAnother ? [] : currencies.filter((c) => c.kind === "account");
+  const accountColumns = ofAnother ? [] : ofAmounts.filter((c) => c.kind === "account");
   // A purchase's currency column speaks of the amount only where the amount is the purchase or stands alone.
-  const speaking = currencies.filter((c) =>
+  const speaking = ofAmounts.filter((c) =>
     ofAnother
       ? c.kind !== "account" && (isPurchase(kind) || !isPurchase(c.kind))
       : !isPurchase(c.kind) || others.length === 0,
@@ -446,6 +449,40 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
         return !!own && !!code && !allows(own, code);
       }));
   const parts = elsewhere ? null : (input.parts ?? null);
+  // Nor does the split cover the currency beside another money nobody names, that differs on the same rows: the column
+  // of currencies may be that one's. A number printed without a fraction or a currency is a reference, not money.
+  const uncovered =
+    !!parts &&
+    chosen === null &&
+    fileCodes.length === 0 &&
+    accountSaid.length === 0 &&
+    !isPurchase(kind) &&
+    [...table.figures.values()].some((figure) => {
+      const { column, hint, excluded } = figure;
+      if (excluded || taken.has(figure.sameAs) || column === input.balance) return false;
+      const name = table.headers[column]!;
+      if (hint.balance || hint.contradicts || hint.quantity || isFeeOrRate(name)) return false;
+      if (headerKind(name) !== null || mentionOf(name, "header").codes.length > 0) return false;
+      const money = records.some((record) => {
+        const cell = cells[record]![column] ?? "";
+        const beside = said(besideOf(cell))?.mention;
+        const value = figure.values[rowOf.get(record) ?? -1];
+        return (
+          (value && !value.isInteger()) ||
+          /[.,]\d{2}(?!\d)/.test(cell) ||
+          !!beside?.codes.length ||
+          !!beside?.shared.flat().length
+        );
+      });
+      return (
+        money &&
+        records.some((record) => {
+          const [value, amount] = [figure.values[rowOf.get(record) ?? -1], amountOf(record)];
+          // A nothing is no money of another currency: a column of «0,00» stays beside the proof.
+          return !!value && !value.isZero() && !!amount && !value.abs().equals(amount.abs());
+        })
+      );
+    });
   let proven: string | null = null;
   if (doubted || parts) {
     // Stays open.
@@ -819,11 +856,13 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       ? Object.freeze({ chosen, file: Object.freeze([code]), example: null })
       : decided.contradiction;
 
+  // The rows keep their codes: the status counts each currency by itself. The field says that nobody proved them.
+  const splitOpen = uncovered && !answer;
   const currency: Rule<string> | ByRowCurrency =
-    mode?.kind === "by-row"
+    mode?.kind === "by-row" && !splitOpen
       ? Object.freeze({
           value: null,
-          basis: parts ? ("proof" as const) : ("person" as const),
+          basis: parts && !uncovered ? ("proof" as const) : ("person" as const),
           rest: mode.rest,
         })
       : proven !== null
@@ -845,7 +884,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
               value: null,
               basis: "open",
               because: "no-proof",
-              alive: openCodes(variants, chosen),
+              alive: splitOpen ? partCodes : openCodes(variants, chosen),
             });
   /**
    * The one guard of money: `review` is false only where everything printed that is read here agrees with the currency
@@ -904,6 +943,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       contradiction,
       prefill: currency.basis === "open" && offered ? chosen : null,
       review:
+        splitOpen ||
         doubted ||
         (hasRowCodes && differsWithout) ||
         typable.some((record) => !(typed.has(record) && calculable.has(record))) ||
@@ -918,7 +958,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     excluded,
     typed,
     calculable: new Set(calculable.keys()),
-    ask: asked && !answer ? variants : null,
+    ask: splitOpen ? [byRow] : asked && !answer ? variants : null,
     withoutCode,
   };
 }
