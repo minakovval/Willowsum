@@ -223,7 +223,7 @@ describe("FIN-03@PoC FR 13: the category of a row of the list", () => {
       const res = await call(space, "GET", "/v1/transactions", undefined, { role, scoped: true });
       expect(res.statusCode).toBe(404);
       expect(leakText(res.body)).not.toContain(id);
-      expect(res.body).not.toContain(groceries.id);
+      expect(leakText(res.body)).not.toContain(groceries.id);
       expect(reads).toBe(0);
     },
   );
