@@ -11,16 +11,19 @@ import {
   originalPage,
   parseHistory,
   parseStatement,
+  readEngineFile,
   tableWindow,
+  type EngineInput,
   type ReadOptions,
   type TableWindowRequest,
 } from "../../application/index.ts";
 import { TableLimitError, type HistoryReadOptions, type StatementOptions } from "../../domain/index.ts";
 import { ANALYSIS_CHARS, HISTORY_RESULT_CHARS, statementResultBound } from "./result-bounds.ts";
 import { AccountBindingError, openAccountBinding } from "./open-binding.ts";
+import { zlibUnzip } from "../excel/unzip.ts";
 import type { SealedAccountBinding } from "./run.ts";
 
-const { bytes, options, statement, binding, history, original, table, resultChars } = workerData as {
+const { bytes, options, statement, binding, history, original, table, engine, resultChars } = workerData as {
   bytes: Uint8Array;
   options: ReadOptions;
   statement: StatementOptions;
@@ -33,11 +36,19 @@ const { bytes, options, statement, binding, history, original, table, resultChar
   original?: { page: number };
   /** IMP-09 FR 2: a window of the raw table of a workbook. */
   table?: TableWindowRequest;
+  /** ENG-08: the new engine's reading of the whole file, with the answers given so far. */
+  engine?: { input: EngineInput; answers: unknown };
 };
 
 await answerFromWorker(
   (message) => parentPort!.postMessage(message),
   () => {
+    if (engine) {
+      const reading = readEngineFile(bytes, engine.input, engine.answers, zlibUnzip);
+      if (JSON.stringify(reading).length > statementResultBound(resultChars))
+        throw new Error("result too large");
+      return reading;
+    }
     if (table) return tableWindow(bytes, table);
     if (original) return originalPage(bytes, options, original.page);
     if (history) {

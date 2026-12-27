@@ -28,7 +28,13 @@ function sources(dir: string): string[] {
 
 describe("IMP-06@poc FR 3: the matcher and the reader run only in the parse worker (#607 item 3)", () => {
   it("IMP-06@poc FR 3: the public interface exports neither the reader, the matcher nor the in-process parse", () => {
-    for (const name of ["readDelimitedFile", "compilePattern", "parseStatement", "analyzeTable"])
+    for (const name of [
+      "readDelimitedFile",
+      "compilePattern",
+      "parseStatement",
+      "analyzeTable",
+      "readEngineFile",
+    ])
       expect(Object.keys(publicInterface), name).not.toContain(name);
     expect(typeof publicInterface.checkPattern("a(b)").ok).toBe("boolean");
     expect(publicInterface.checkPattern("a(b)")).toEqual({ ok: true, groups: 1 });
@@ -40,7 +46,9 @@ describe("IMP-06@poc FR 3: the matcher and the reader run only in the parse work
       .map((file) => relative(SRC, file).split("\\").join("/"))
       .filter((file) => !file.startsWith(`${MODULE}domain/`) && !file.startsWith(`${MODULE}application/`))
       .filter((file) =>
-        /\b(?:readDelimitedFile|compilePattern|parseStatement|analyzeTable)\b/.test(code(join(SRC, file))),
+        /\b(?:readDelimitedFile|compilePattern|parseStatement|analyzeTable|readEngineFile)\b/.test(
+          code(join(SRC, file)),
+        ),
       );
     expect(callers).toEqual([`${MODULE}adapters/isolation/worker.ts`]);
   });

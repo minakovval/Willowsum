@@ -19,6 +19,7 @@ export {
   StatementParseError,
 } from "./adapters/index.ts";
 export type {
+  EngineReader,
   HistoryParser,
   OriginalReader,
   SealedAccountBinding,
@@ -34,6 +35,20 @@ export {
   TABLE_WINDOW_LIMITS,
 } from "./application/index.ts";
 export type {
+  EngineAccount,
+  EngineAnswers,
+  EngineBlock,
+  EngineGroup,
+  EngineInput,
+  EngineOpenField,
+  EngineOperation,
+  EnginePrevious,
+  EngineReading,
+  EngineRejected,
+  EngineStatus,
+  EngineTable,
+  EngineTableAnswers,
+  EngineVariant,
   FileReading,
   HistoryParse,
   HistorySourceChoice,

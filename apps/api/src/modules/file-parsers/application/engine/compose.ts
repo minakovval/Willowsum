@@ -1,0 +1,472 @@
+// The steps of the engine after the file is cut into cells: each table searched, then the accounts over all of them,
+// then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
+import {
+  AccountsError,
+  decideAccounts,
+  ENGINE_VERSION,
+  fileStatusOf,
+  newWork,
+  parseDate,
+  type AccountsAnswers,
+  type AccountsInput,
+  type AccountsReading,
+  type FoundTable,
+  type LedgerRecord,
+  type OpenField,
+  type PreviousStatement,
+  type SearchResult,
+  type Variant,
+} from "../../domain/engine/index.ts";
+import { codeOf } from "./answers.ts";
+import { masked } from "./plain.ts";
+import { capped, tableGroups } from "./status.ts";
+import { readTable, type TableRead } from "./table.ts";
+import type {
+  EngineAnswers,
+  EngineInput,
+  EngineOpenField,
+  EngineReading,
+  EngineRejected,
+  EngineTableAnswers,
+  EngineVariant,
+} from "./types.ts";
+
+/** The cells of a file, its sheets one after another. */
+export interface Source {
+  readonly cells: readonly (readonly string[])[];
+  readonly sheets: readonly { readonly name: string; readonly start: number }[];
+  readonly tables: readonly FoundTable[];
+  /** Per table, the columns of numeric cells of a book. */
+  readonly excel: (table: FoundTable) => ReadonlySet<number>;
+  /** A cell that holds a number whatever its text looks like. */
+  readonly numeric: (record: number, column: number) => boolean;
+  /** A cell of a book whose value the file does not keep. */
+  readonly unvalued?: (record: number, column: number) => boolean;
+}
+
+const range = (from: number, to: number): number[] =>
+  Array.from({ length: Math.max(0, to - from) }, (_, at) => from + at);
+const headOf = (table: FoundTable): number => table.headerRecords[0] ?? table.firstRecord;
+const joined = (cells: Source["cells"], records: readonly number[]): string[] =>
+  records.map((record) => cells[record]!.join(" ").trim()).filter((line) => line !== "");
+
+const MONEY = /\d[.,]\d{2}(?!\d)|\p{Sc}\s*\d|\d\s*\p{Sc}/u;
+
+const previousOf = (previous: EngineInput["previous"], money: Money): PreviousStatement | null =>
+  previous
+    ? {
+        ...previous,
+        closing: money(previous.closing),
+        rows: previous.rows.map(({ date, balance }) => ({ date, balance: money(balance) })),
+      }
+    : null;
+
+export type Money = (value: string | null) => PreviousStatement["closing"];
+
+export function compose(
+  source: Source,
+  input: EngineInput,
+  answers: EngineAnswers,
+  money: Money,
+): Omit<EngineReading, "refused" | "status" | "tables"> & {
+  readonly refused: string | null;
+  readonly status: unknown;
+  readonly tables: readonly unknown[];
+} {
+  const { cells, sheets, tables } = source;
+  const rejected: EngineRejected[] = [];
+  const work = newWork();
+  const account = input.account;
+  const sheetEnd = (record: number) => sheets.find(({ start }) => start > record)?.start ?? cells.length;
+  const sheetStart = (record: number) => sheets.findLast(({ start }) => start <= record)!.start;
+  const inTable = new Set(
+    tables.flatMap((table) => [...table.headerRecords, ...range(table.firstRecord, table.lastRecord + 1)]),
+  );
+  const outside = range(0, cells.length).filter((record) => !inTable.has(record));
+  const texts = joined(cells, [...outside, ...tables.flatMap((table) => table.headerRecords)]);
+
+  const beside = tables.map((table, at) => {
+    const before = tables[at - 1];
+    const after = tables[at + 1];
+    const start = sheetStart(headOf(table));
+    const end = sheetEnd(table.firstRecord);
+    const above = range(Math.max(start, before ? before.lastRecord + 1 : 0), headOf(table));
+    const below = range(table.lastRecord + 1, after && headOf(after) < end ? headOf(after) : end);
+    return { above, around: [...above, ...below] };
+  });
+
+  const readAt = (at: number, previous: PreviousStatement | null, oldYear?: number) => {
+    const table = tables[at]!;
+    const own = answers.tables?.[String(table.firstRecord)] ?? {};
+    const refused: EngineRejected[] = [];
+    const read = readTable(
+      {
+        input: {
+          cells,
+          table,
+          uploadedOn: input.uploadedOn,
+          ...(input.period && { period: input.period }),
+          excel: source.excel(table),
+          lines: joined(cells, beside[at]!.above),
+          around: beside[at]!.around,
+          chosenCurrency: account?.currency ?? null,
+          country: input.country ?? null,
+          account: account?.id ?? null,
+          previous,
+        },
+        table,
+        holds: account?.holds ?? null,
+        texts,
+        oldYear,
+      },
+      own,
+      work,
+      refused,
+    );
+    return { ...read, refused, header: table.headerRecords[0] ?? null };
+  };
+
+  let previous = previousOf(input.previous, money);
+  let reads = tables.map((_, at) => readAt(at, previous));
+  // One question for the file: «is the year right», answered once for every table that asks it (ENG-08 FR 6).
+  const asked = reads.map(
+    (read) => read.result?.open.find((field) => field.field === "old-year") as OldYear | undefined,
+  );
+  const years = asked.flatMap((field) => field?.year ?? []);
+  const fileYear = years.length > 0 ? Math.max(...years) : null;
+  const confirmed = fileYear !== null && answers.oldYear === fileYear;
+  if (confirmed) reads = reads.map((read, at) => (asked[at] ? readAt(at, previous, asked[at].year) : read));
+  if (answers.oldYear !== undefined && !confirmed) {
+    rejected.push({ code: "ANSWER_NOT_APPLIED", table: null, field: "oldYear" });
+  }
+  for (const key of Object.keys(answers.tables ?? {})) {
+    if (!tables.some((table) => String(table.firstRecord) === key)) {
+      rejected.push({ code: "UNKNOWN_TABLE", table: Number(key), field: "tables" });
+    }
+  }
+
+  const accounts = accountsOf(source, input, answers, reads, rejected);
+  const blocks = accounts?.reading.blocks ?? [];
+  // The statement before belongs to one account: with another owner or several accounts it proves nothing.
+  if (previous && !(blocks.length === 1 && blocks[0]!.owner.value === account?.id)) {
+    previous = null;
+    reads = reads.map((_, at) => readAt(at, null, confirmed ? asked[at]?.year : undefined));
+  }
+  rejected.push(...reads.flatMap((read) => read.refused));
+
+  const statements = reads.filter((read) => read.result !== null);
+  const refusals = reads.flatMap((read) => (read.shown.kind === "refused" ? [read.shown.reason] : []));
+  const refused = statements.length === 0 && refusals.length > 0 ? refusals[0]! : null;
+  const readTables = new Set(statements.map((read) => read.first));
+  const unplaced = range(0, cells.length).filter(
+    (record) =>
+      (!inTable.has(record) ||
+        tables.some((table) => !readTables.has(table.firstRecord) && within(table, record))) &&
+      cells[record]!.some(
+        (cell, column) =>
+          source.numeric(record, column) || (parseDate(cell.trim()) === null && MONEY.test(cell)),
+      ),
+  );
+  // A dated line of money outside every table may be an operation nobody counted.
+  const lost = unplaced.some((record) => cells[record]!.some((cell) => parseDate(cell.trim()) !== null));
+  const skipped = accounts?.reading.skipped ?? [];
+  const doubt = lost
+    ? "amount-unknown"
+    : skipped.some(({ reason }) => reason === "rows-unread")
+      ? "amount-unknown"
+      : refusals.length > 0 ||
+          accounts?.reading.split.basis === "open" ||
+          blocks.some((block) => block.marks.includes("rows-repeated")) ||
+          reads.some((read) => read.owed?.question)
+        ? "meaning-unknown"
+        : null;
+  const groups = statements
+    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around))
+    .map((group) => capped(group, doubt));
+
+  const blockOf = new Map(blocks.flatMap((block) => block.records.map((record) => [record, block.id])));
+  const open: EngineOpenField[] = [
+    ...statements.flatMap((read) => openOf(read)),
+    ...(fileYear !== null && !confirmed ? [oldYearOf(reads, asked, fileYear)] : []),
+    ...(accounts ? accountFields(accounts.reading) : []),
+  ];
+  const operations = statements.flatMap((read) => read.result!.reading?.operations ?? []);
+  return {
+    engineVersion: ENGINE_VERSION,
+    refused,
+    tables: statements.map((read) => tableOf(cells, read, blockOf)),
+    open,
+    blocks: blocks.map((block) => ({
+      id: block.id,
+      last4: block.last4,
+      sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
+      currency: block.currency,
+      owner: { value: block.owner.value, basis: block.owner.basis },
+      records: block.records.length,
+      marks: block.marks,
+    })),
+    skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
+    report: statements.flatMap((read) =>
+      read.result!.report.map((row) => ({
+        record: row.record,
+        class: row.class,
+        reason: row.reason,
+        marks: row.marks,
+      })),
+    ),
+    unplaced,
+    rejected,
+    status: {
+      ...fileStatusOf(groups),
+      outOfMovement: operations.flatMap(({ record, pending }) => (pending ? [record] : [])),
+    },
+    review:
+      rejected.length > 0 ||
+      unplaced.length > 0 ||
+      (accounts?.reading.review ?? false) ||
+      statements.some((read) => read.result!.money?.review === true),
+  };
+}
+
+const within = (table: FoundTable, record: number): boolean =>
+  table.headerRecords.includes(record) || (record >= table.firstRecord && record <= table.lastRecord);
+
+type OldYear = Extract<OpenField, { field: "old-year" }>;
+
+/** The accounts over all tables, their records put together as the records of the whole file. */
+function accountsOf(
+  source: Source,
+  input: EngineInput,
+  answers: EngineAnswers,
+  reads: readonly TableRead[],
+  rejected: EngineRejected[],
+): { readonly reading: AccountsReading } | null {
+  const { cells, sheets, tables } = source;
+  if (tables.length === 0) return null;
+  const records: LedgerRecord[] = cells.map((_, index) => ({
+    index,
+    class: "intro",
+    reason: "before-table",
+    marks: [],
+    date: null,
+    continuationOf: null,
+    amount: null,
+    balance: null,
+  }));
+  const currencies = new Map<number, string>();
+  const listed = tables.map((table, at) => {
+    const reading = reads[at]!.result?.reading;
+    for (const header of table.headerRecords) {
+      records[header] = { ...records[header]!, class: "header", reason: "header-line" };
+    }
+    // A table nobody could read holds rows, not nothing.
+    for (const record of range(table.firstRecord, table.lastRecord + 1)) {
+      records[record] = { ...records[record]!, class: "unrecognised", reason: "no-amount" };
+    }
+    for (const record of reading?.ledger.records ?? []) records[record.index] = record;
+    for (const { record, currency } of reading?.operations ?? []) {
+      if (currency !== null) currencies.set(record, currency);
+    }
+    const chrono = reading?.chronological ?? null;
+    const rising = !!chrono && chrono.every((record, i) => i === 0 || record > chrono[i - 1]!);
+    const falling = !!chrono && chrono.every((record, i) => i === 0 || record < chrono[i - 1]!);
+    return {
+      headerRecords: table.headerRecords,
+      firstRecord: table.firstRecord,
+      lastRecord: table.lastRecord,
+      order:
+        chrono && rising !== falling
+          ? rising
+            ? ("oldest-first" as const)
+            : ("newest-first" as const)
+          : null,
+    };
+  });
+  const own = input.account;
+  const given: AccountsInput = {
+    cells,
+    ledger: { records },
+    sheets,
+    tables: listed,
+    currencies,
+    chosen: own && { id: own.id, number: own.number ?? null, currency: own.currency ?? null },
+  };
+  let kept: AccountsAnswers = {};
+  let reading = decideAccounts(given, kept);
+  const attempt = (next: AccountsAnswers, field: string) => {
+    try {
+      reading = decideAccounts(given, next);
+      kept = next;
+    } catch (error) {
+      if (!(error instanceof AccountsError)) throw error;
+      rejected.push({ code: codeOf(error), table: null, field });
+    }
+  };
+  if (answers.accounts?.split) attempt({ split: answers.accounts.split }, "split");
+  for (const [key, value] of Object.entries(answers.accounts?.owners ?? {})) {
+    if (!reading.blocks.some((block) => String(block.id) === key)) {
+      rejected.push({ code: "UNKNOWN_BLOCK", table: null, field: "owners" });
+      continue;
+    }
+    attempt({ ...kept, owners: new Map(kept.owners).set(Number(key), value) }, "owners");
+  }
+  return { reading };
+}
+
+function tableOf(
+  cells: Source["cells"],
+  read: TableRead & { readonly header: number | null },
+  blockOf: ReadonlyMap<number, number>,
+): unknown {
+  const result = read.result!;
+  const table = result.table;
+  const header = read.header;
+  return {
+    firstRecord: table,
+    columns: result.columns.map((rule, column) => ({
+      column,
+      header: header === null ? null : masked(cells[header]![column] ?? ""),
+      role: rule.value,
+    })),
+    roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
+    operations: (result.reading?.operations ?? []).map((operation) => ({
+      ...operation,
+      block: blockOf.get(operation.record) ?? null,
+    })),
+  };
+}
+
+/** The fields that change an amount, a date, a sign, a currency, an account or the number of operations. */
+const HARMLESS = new Set(["balance", "encoding"]);
+
+export const openField = (
+  field: string,
+  more: Partial<Omit<EngineOpenField, "field" | "blocks">>,
+): EngineOpenField => ({
+  field,
+  table: null,
+  block: null,
+  blocks: !HARMLESS.has(field),
+  variants: [],
+  example: null,
+  unshown: 0,
+  ...more,
+});
+
+/** A variant of the search as answers that can be given back as they are. */
+function variantOf(table: number, kept: EngineTableAnswers, variant: Variant): EngineVariant {
+  const { oldYear, debited, ...answers } = variant.answers;
+  delete (answers as { table?: number }).table;
+  return {
+    answers: {
+      ...(oldYear !== undefined && { oldYear }),
+      tables: {
+        [table]: {
+          ...(kept.moneyOrDebt && { moneyOrDebt: kept.moneyOrDebt }),
+          ...(answers as EngineTableAnswers),
+          ...(debited && { debited: debited.map((row) => ({ ...row, value: row.value.toFixed() })) }),
+        },
+      },
+    },
+    reads: variant.reads,
+  };
+}
+
+/** The variants of a field the search shows no ready answers for. */
+function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField): EngineVariant[] {
+  const give = (more: EngineTableAnswers): EngineVariant => ({
+    answers: { tables: { [table]: { ...kept, ...more } } },
+  });
+  if (field.field === "state") {
+    return field.variants.map((meaning) =>
+      give({ states: [...(kept.states ?? []), { value: field.value, meaning }] }),
+    );
+  }
+  if (field.field === "record-class") {
+    return field.variants.map((value) =>
+      give({ recordClasses: [...(kept.recordClasses ?? []), { record: field.record, value }] }),
+    );
+  }
+  return [];
+}
+
+const exampleOf = (field: OpenField): number | null => {
+  if ("record" in field) return field.record;
+  return "records" in field ? (field.records[0] ?? null) : null;
+};
+
+function openOf(read: TableRead): EngineOpenField[] {
+  const { first: table, kept, owed, shown } = read;
+  const result = read.result as SearchResult;
+  const asked = owed?.question;
+  const money: EngineOpenField[] = asked
+    ? [
+        openField(asked.field, {
+          table,
+          variants: asked.variants.map((moneyOrDebt) => ({
+            answers: { tables: { [table]: { ...kept, moneyOrDebt } } },
+          })),
+          example: asked.example.row === null ? null : (result.directionRecords[asked.example.row] ?? null),
+        }),
+      ]
+    : [];
+  const rest = result.open
+    .filter((field) => field.field !== "old-year" && !(asked && field.field === "direction"))
+    .map((field) => {
+      const own = shown.kind === "fields" ? shown.fields.find((one) => one.field === field.field) : undefined;
+      const rows =
+        shown.kind === "rows" ? shown.variants.filter((one) => one.settles.includes(field.field)) : [];
+      const ready = own?.variants.length ? own.variants : rows;
+      return openField(field.field, {
+        table,
+        variants: ready.length
+          ? ready.map((variant) => variantOf(table, kept, variant))
+          : plainVariants(table, kept, field),
+        example:
+          exampleOf(field) ??
+          own?.examples[0] ??
+          (shown.kind === "rows" ? (shown.examples[0] ?? null) : null),
+        unshown: own?.unshown ?? 0,
+      });
+    });
+  return [...money, ...rest];
+}
+
+function oldYearOf(
+  reads: readonly TableRead[],
+  asked: readonly (OldYear | undefined)[],
+  year: number,
+): EngineOpenField {
+  const at = asked.findIndex((field) => field?.year === year);
+  return openField("old-year", {
+    tables: reads.flatMap((read, i) => (asked[i] ? [read.first] : [])),
+    variants: [{ answers: { oldYear: year } }],
+    example: asked[at]!.record,
+  });
+}
+
+function accountFields(reading: AccountsReading): EngineOpenField[] {
+  const split: EngineOpenField[] =
+    reading.split.basis === "open"
+      ? [
+          openField("accounts-split", {
+            variants: reading.split.alive.map((value) => ({ answers: { accounts: { split: value } } })),
+            example: reading.blocks[0]?.records[0] ?? null,
+          }),
+        ]
+      : [];
+  return [
+    ...split,
+    ...reading.blocks
+      .filter((block) => block.owner.basis === "open")
+      .map((block) =>
+        openField("owner", {
+          block: block.id,
+          variants: block.owner.alive.map((value) => ({
+            answers: { accounts: { owners: { [block.id]: value } } },
+          })),
+          example: block.records[0] ?? null,
+        }),
+      ),
+  ];
+}

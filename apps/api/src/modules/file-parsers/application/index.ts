@@ -18,3 +18,21 @@ export {
 export type { OriginalPage, OriginalRow } from "./original-rows.ts";
 export { workbookAccounts } from "./workbook-accounts.ts";
 export type { WorkbookAccounts } from "./workbook-accounts.ts";
+// ENG-08: the new engine's reading of a whole file; run only in the isolated parse worker.
+export { readEngineFile } from "./engine/read-engine-file.ts";
+export type {
+  EngineAccount,
+  EngineAnswers,
+  EngineBlock,
+  EngineGroup,
+  EngineInput,
+  EngineOpenField,
+  EngineOperation,
+  EnginePrevious,
+  EngineReading,
+  EngineRejected,
+  EngineStatus,
+  EngineTable,
+  EngineTableAnswers,
+  EngineVariant,
+} from "./engine/types.ts";

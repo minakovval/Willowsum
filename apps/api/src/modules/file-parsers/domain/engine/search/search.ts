@@ -244,6 +244,8 @@ export interface SearchResult {
   readonly direction: Direction | null;
   /** The record of each `direction.rows[i]`, told also while there is no reading. */
   readonly directionRecords: readonly number[];
+  /** What the direction was read from, and the description of each of its rows: for money or debt (ENG-05 FR 7). */
+  readonly rowsRead: { readonly input: DirectionInput; readonly descriptions: readonly string[] } | null;
   readonly dates: DateDecision | null;
   /** Null until the main date and its reading are known. */
   readonly mainDates: MainDates | null;
@@ -1982,6 +1984,12 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     balance: balance ?? null,
     direction,
     directionRecords: records,
+    rowsRead: read && {
+      input: read.direction,
+      descriptions: records.map((record) =>
+        table.texts.map((column) => input.cells[record]![column] ?? "").join(" "),
+      ),
+    },
     dates,
     mainDates: main,
     reading,

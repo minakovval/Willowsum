@@ -2,6 +2,9 @@ import { runIsolated } from "../../../../platform/process/isolated.ts";
 import { turnsOf } from "../../../../platform/process/turns.ts";
 import { wipeFieldOpener, type FieldOpener } from "../../../household/index.ts";
 import type {
+  EngineAnswers,
+  EngineInput,
+  EngineReading,
   HistoryParse,
   OriginalPage,
   ReadOptions,
@@ -149,6 +152,19 @@ export interface OriginalReader {
   readTable(load: () => Promise<Uint8Array>, request: TableWindowRequest): Promise<TableWindow>;
 }
 
+/**
+ * ENG-08: the new engine's reading of a whole file, in the same worker, limits and turns; the bytes are loaded only once
+ * the turn is there. The answers are the ones given so far: one that no longer fits comes back in `rejected`. Nothing
+ * in the product calls it yet. The result holds the file's operations: never log or audit it.
+ */
+export interface EngineReader {
+  readEngine(
+    load: () => Promise<Uint8Array>,
+    input: EngineInput,
+    answers?: EngineAnswers,
+  ): Promise<EngineReading>;
+}
+
 export interface StatementParserOptions {
   readonly memoryMb?: number;
   readonly timeoutMs?: number;
@@ -192,7 +208,7 @@ function refused(outcome: { readonly failure: string; readonly code?: string }):
 
 export function isolatedStatementParser(
   options: StatementParserOptions = {},
-): StatementParser & HistoryParser & OriginalReader {
+): StatementParser & HistoryParser & OriginalReader & EngineReader {
   const limits = {
     memoryMb: options.memoryMb ?? PARSE_LIMITS.memoryMb,
     timeoutMs: options.timeoutMs ?? PARSE_LIMITS.timeoutMs,
@@ -259,6 +275,24 @@ export function isolatedStatementParser(
         const outcome = await runIsolated<OriginalPage>(
           url,
           { bytes: copy, options: readOptions, statement: {}, original: { page } },
+          [copy.buffer],
+          limits,
+        );
+        if (outcome.ok) return outcome.value;
+        throw refused(outcome);
+      }),
+    readEngine: (load, input, answers = {}) =>
+      slots.run(async () => {
+        const copy = new Uint8Array(await load());
+        const outcome = await runIsolated<EngineReading>(
+          url,
+          {
+            bytes: copy,
+            options: {},
+            statement: {},
+            engine: { input, answers },
+            resultChars: options.resultChars,
+          },
           [copy.buffer],
           limits,
         );
