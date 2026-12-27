@@ -303,6 +303,78 @@ function comma(value: string): string {
   return `${value},00`;
 }
 
+describe("a table longer than the rows tried first", () => {
+  const LONG = 120;
+  const changes = Array.from({ length: LONG }, (_, i) => `${i % 3 === 0 ? "" : "-"}${((i * 37) % 97) + 1}`);
+  const dates = changes.map((_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+  const opposite = (text: string) => dec(text).negated().toFixed();
+
+  /** The amounts as printed, with the balance after or before each operation and a fee taken beside each. */
+  function table(printed = changes, place: "after" | "before" = "after", fee: string | null = null) {
+    let balance = dec("10000");
+    return printed.map((amount, i): DirectionRow => {
+      const before = balance;
+      balance = balance.plus(changes[i]!).minus(fee ?? "0");
+      const made = row(amount, (place === "after" ? balance : before).toFixed());
+      return fee === null ? made : { ...made, fee: dec(fee) };
+    });
+  }
+
+  const decide = (rows: readonly DirectionRow[], days = dates) =>
+    decideDirection(input(rows, { dateColumns: [[days]] }));
+  const proven = (
+    found: Direction,
+    value: "as-marked" | "reversed",
+    amounts: readonly string[] = changes,
+  ) => {
+    expect(found.rule).toMatchObject({ value, basis: "proof", because: "balance-chain" });
+    expect(amountsOf(found)).toEqual(amounts);
+  };
+
+  it("ENG-03@engine FR 5: the signs are proven as printed, or all reversed", () => {
+    proven(decide(table()), "as-marked");
+    proven(decide(table(changes.map(opposite))), "reversed");
+  });
+
+  it("ENG-03@engine FR 5: newest first, a balance before the operation and fees prove the same", () => {
+    proven(decide([...table()].reverse(), [...dates].reverse()), "as-marked", [...changes].reverse());
+    proven(decide(table(changes, "before")), "as-marked");
+    proven(decide(table(changes, "after", "1")), "as-marked");
+    proven(decide(table(changes.map(opposite), "before", "1")), "reversed");
+  });
+
+  it("ENG-03@engine FR 5: a short part before a long one is chained by itself", () => {
+    const balances = new Map([
+      ["EUR", dec("500")],
+      ["USD", dec("90000")],
+    ]);
+    const rows = changes.map((change, i): DirectionRow => {
+      const part = i % 12 === 0 ? "EUR" : "USD";
+      balances.set(part, balances.get(part)!.plus(change));
+      return { ...row(change, balances.get(part)!.toFixed()), part };
+    });
+    proven(decide(rows), "as-marked");
+  });
+
+  it("ENG-03@engine FR 5: a row without a side among the first ones leaves the rest to prove", () => {
+    const rows = table().map((made, i) => (i === 2 ? { ...made, type: "Neutral" } : made));
+    const asked = changes.map((change, i) => (i === 2 ? null : change));
+    const found = decide(rows);
+    expect(found.rule).toMatchObject({ value: "as-marked", basis: "proof", because: "balance-chain" });
+    expect(amountsOf(found)).toEqual(asked);
+  });
+
+  it.each([
+    ["only after the rows tried first", 80],
+    ["only among the rows tried first", 3],
+  ])("ENG-03@engine FR 5: a chain that breaks %s proves nothing", (_, at) => {
+    const rows = table().map((made, i) => (i < at ? made : { ...made, balance: made.balance!.plus(1) }));
+    const found = decide(rows);
+    expect(found.rule).toMatchObject({ value: null, basis: "open" });
+    expect(amountsOf(found)).toEqual(changes.map(() => null));
+  });
+});
+
 describe("opening and closing balances", () => {
   const rows = [row("-10,00"), row("30,00"), row("-5,00")];
 

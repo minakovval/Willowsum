@@ -416,6 +416,41 @@ describe("checks", () => {
     expect(broken.difference).toBe("-4");
   });
 
+  it.each([
+    ["money", ["90", "102", "102"]],
+    ["debt", ["110", "98", "98"]],
+  ] as const)(
+    "ENG-07@engine FR 1: a chain of %s adds every operation between two printed balances, a zero too",
+    (balanceMeans, [first, second, third]) => {
+      // Laid out by hand: a ledger reads no operation in a row of zeros alone.
+      const check = (next: string) => {
+        const printed = [
+          ["-10", first],
+          ["-5", null],
+          ["0", null],
+          ["20", null],
+          ["-3", next],
+          ["0", third],
+          ["0", null],
+        ].map(([amount, balance], index): LedgerRecord => ({
+          index,
+          class: "operation",
+          reason: "date-and-amount",
+          marks: [],
+          date: null,
+          continuationOf: null,
+          amount: d(amount!),
+          balance: balance ? d(balance) : null,
+        }));
+        const records = [...printed.keys()];
+        return checkBalanceChain({ records: printed }, { ...scope, records, balanceMeans });
+      };
+      expect(check(second)).toMatchObject({ state: "passed", records: [], unlinked: [0, 6] });
+      const off = check(d(second).plus(1).toFixed());
+      expect(off).toMatchObject({ state: "failed", records: [4, 5], difference: "1" });
+    },
+  );
+
   it("ENG-07@engine FR 1: a chain without a link is impossible, and takes each operation once", () => {
     const one = chain(rows(["-1", "99"], ["-2", ""]), [1, 2]);
     expect(one).toMatchObject({ state: "impossible", because: "no-printed-figure", unlinked: [1, 2] });

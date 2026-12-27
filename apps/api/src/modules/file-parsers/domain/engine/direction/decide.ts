@@ -274,7 +274,9 @@ const partOf = (input: DirectionInput, row: number): string => input.rows[row]!.
 
 /** The rows of one part together, in the order given: a link never joins two parts. */
 const grouped = (input: DirectionInput, sequence: readonly number[]): readonly number[] =>
-  [...sequence].sort((a, b) => partOf(input, a).localeCompare(partOf(input, b)));
+  input.rows.every((row) => row.part === undefined)
+    ? sequence
+    : [...sequence].sort((a, b) => partOf(input, a).localeCompare(partOf(input, b)));
 
 interface Links {
   links: number;
@@ -291,6 +293,23 @@ const record = (index: number, amount: Decimal, balance: Decimal | null): Ledger
   amount,
   balance,
 });
+
+/** A wrong reading of the signs breaks at one of the first links: this many rows are tried before the whole table. */
+const TRIED_FIRST = 64;
+
+/**
+ * Whether the first rows already break the chain. A link between two of them is the same link in the whole table, so a
+ * break here is a break there. Only where every row has its change: a row without one may leave the chain unknown.
+ */
+function breaksEarly(input: DirectionInput, placed: Placed, changeOf: (row: number) => Decimal): boolean {
+  const { sequence } = placed;
+  if (sequence.length <= TRIED_FIRST) return false;
+  const part = partOf(input, sequence[0]!);
+  const rows = sequence.slice(0, TRIED_FIRST).filter((row) => partOf(input, row) === part);
+  const records: LedgerRecord[] = [];
+  for (const row of rows) records[row] = record(row, changeOf(row), input.rows[row]!.balance);
+  return checkBalanceChain({ records }, { account: null, currency: null, records: rows }).state === "failed";
+}
 
 interface Walk {
   /** `holds`: every link is equal; `broken`: one is not; `unknown`: a link cannot be told. */
@@ -313,6 +332,13 @@ function walk(
   // The sign of an expense in the printed balance: a fee moves it that way, beside its amount.
   const shift = new Decimal(input.balanceMeans === "debt" ? "-1" : "1").times(String(placed.turn));
   const feeOf = (row: number) => input.rows[row]!.fee?.times(shift) ?? ZERO;
+  const changeOf = (row: number) => {
+    const change = signed[row] ?? ZERO;
+    return input.rows[row]!.fee ? change.minus(feeOf(row)) : change;
+  };
+  if (signed.every((change) => change !== null) && breaksEarly(input, placed, changeOf)) {
+    return { state: "broken", parts: new Map(), unlinked: [] };
+  }
   const records: LedgerRecord[] = [];
   let previous: Decimal | null = null;
   let since: number[] = [];
@@ -330,7 +356,7 @@ function walk(
       since = [];
     }
     since.push(row);
-    records.push(record(row, (signed[row] ?? ZERO).minus(feeOf(row)), balance));
+    records.push(record(row, changeOf(row), balance));
     if (balance === null) continue;
     if (previous !== null) {
       const free = since.filter((i) => signed[i] === null);
@@ -423,6 +449,17 @@ const signedBy = (drafts: readonly Draft[], flip: number): (Decimal | null)[] =>
         : magnitude.negated(),
   );
 
+/** `signedBy` of one table, each of its two ways made once however many placements ask for it. */
+function changesOf(drafts: readonly Draft[]): (flip: number) => readonly (Decimal | null)[] {
+  const made = new Map<boolean, readonly (Decimal | null)[]>();
+  return (flip) => {
+    const way = flip > 0;
+    let changes = made.get(way);
+    if (!changes) made.set(way, (changes = signedBy(drafts, flip)));
+    return changes;
+  };
+}
+
 interface Verdict {
   readonly rule: Rule<DirectionChoice>;
   readonly unlinked: readonly number[];
@@ -460,6 +497,7 @@ function tableRule(
   const choices = ["as-marked", "reversed"] as const;
   const debt = input.balanceMeans === "debt" ? -1 : 1;
   const alive = new Set<DirectionChoice>();
+  const changes = changesOf(drafts);
   let weak = false;
   let unknown = false;
   const unlinked = new Set<number>();
@@ -467,7 +505,7 @@ function tableRule(
     for (const placed of placements(input)) {
       for (const choice of choices) {
         const flip = debt * placed.turn * (choice === "as-marked" ? 1 : -1);
-        const walked = walk(input, placed, signedBy(drafts, flip), drafts);
+        const walked = walk(input, placed, changes(flip), drafts);
         if (walked.state === "unknown") unknown = true;
         if (walked.state !== "holds") continue;
         // A row is checked only when every placement that holds has checked it.
@@ -820,12 +858,13 @@ export function chainOf(input: DirectionInput): ChainState {
   if (!byType) {
     const holding: ChainState["holding"][number][] = [];
     const debt = input.balanceMeans === "debt" ? -1 : 1;
+    const changes = changesOf(drafts);
     let weak = false;
     let unknown = false;
     for (const placed of placements(input)) {
       for (const choice of ["as-marked", "reversed"] as const) {
         const flip = debt * placed.turn * (choice === "as-marked" ? 1 : -1);
-        const walked = walk(input, placed, signedBy(drafts, flip), drafts);
+        const walked = walk(input, placed, changes(flip), drafts);
         if (walked.state === "unknown") unknown = true;
         if (walked.state !== "holds") continue;
         weak ||= !isEvidential(input, drafts, walked);
