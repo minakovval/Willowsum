@@ -1,5 +1,7 @@
 // One table of the file: what the search reads of it, and whether its account holds money or a debt (ENG-05 FR 7),
 // which is asked before any direction question.
+import { DomainError } from "@willowsum/domain-kernel";
+
 import {
   answerOwed,
   decideOwed,
@@ -34,6 +36,8 @@ export interface TableRead {
   readonly kept: EngineTableAnswers;
 }
 
+const BY_RECORD = /^#\d+$/;
+
 /** The bound of the whole file's work, shared by every reading of every table; the rest of `Work` is per reading. */
 function within<T>(shared: Work, run: (work: Work) => T): T {
   const work = { ...newWork(), rows: shared.rows, walked: shared.walked, cut: shared.cut };
@@ -51,16 +55,29 @@ export function readTable(
   const first = file.table.firstRecord;
   const run = (own: EngineTableAnswers) => {
     let refusedMoney: string | null = null;
-    const search = (balanceMeans: "money" | "debt" | null) =>
+    const search = (balanceMeans: "money" | "debt" | null, answered = own) =>
       within(work, (bounded) =>
         readingsToShow(
-          { ...file.input, balanceMeans, answers: searchAnswers(first, own, file.oldYear) },
+          { ...file.input, balanceMeans, answers: searchAnswers(first, answered, file.oldYear) },
           undefined,
           bounded,
         ),
       );
     const used = own.moneyOrDebt ?? (file.holds === "money" ? "money" : null);
-    let shown = search(used);
+    // A state value that was not offered whole is named by the record that shows it.
+    let answered = own;
+    if (own.states?.some(({ value }) => BY_RECORD.test(value))) {
+      const bare = search(used, { ...own, states: [] });
+      const open = bare.kind === "refused" ? [] : bare.result.open;
+      const values = new Map<string, string>(
+        open.flatMap((field) =>
+          field.field === "state" ? [[`#${field.record}`, field.value] as const] : [],
+        ),
+      );
+      const states = own.states.map((one) => ({ ...one, value: values.get(one.value) ?? one.value }));
+      answered = { ...own, states };
+    }
+    let shown = search(used, answered);
     let owed: Owed | null = null;
     const rows = shown.kind === "refused" ? null : shown.result.rowsRead;
     if (rows) {
@@ -74,11 +91,12 @@ export function readTable(
         try {
           owed = answerOwed(owed, own.moneyOrDebt);
         } catch (error) {
+          if (!(error instanceof DomainError)) throw error;
           refusedMoney = codeOf(error);
         }
       }
       const means = owed.balanceMeans?.value ?? null;
-      if (means !== used) shown = search(means);
+      if (means !== used) shown = search(means, answered);
     }
     return { shown, owed, refusedMoney };
   };

@@ -64,8 +64,8 @@ export interface EngineAnswers {
     /** By block id: an account of the app or "skip". */
     readonly owners?: Readonly<Record<string, string>>;
   };
-  /** «Рік правильний»: the year the file's `old-year` field shows. */
-  readonly oldYear?: number;
+  /** «Рік правильний»: the years the file's `old-year` fields show; a list once there are several. */
+  readonly oldYear?: number | readonly number[];
   /** By the first record of the table. */
   readonly tables?: Readonly<Record<string, EngineTableAnswers>>;
 }
@@ -166,8 +166,10 @@ export interface EngineReading {
     readonly reason: string;
     readonly marks: readonly string[];
   }[];
-  /** Records that print money and belong to no table. */
+  /** Records that print money, or are operations, and are in no reading. */
   readonly unplaced: readonly number[];
+  /** Records with U+FFFD: the text of the file lost a character there (ENG-01 FR 3). */
+  readonly replaced: readonly number[];
   readonly rejected: readonly EngineRejected[];
   readonly status: EngineStatus;
   readonly review: boolean;

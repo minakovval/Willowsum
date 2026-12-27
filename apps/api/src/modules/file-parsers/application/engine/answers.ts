@@ -21,10 +21,19 @@ const shaped =
   (fields: Readonly<Record<string, Check>>): Check =>
   (value) =>
     record(value) && Object.entries(fields).every(([key, check]) => check(value[key]));
+/** A longer list is no answer of a person, and every item costs work. */
+const MAX_LIST = 1000;
 const listOf =
   (check: Check): Check =>
   (value) =>
-    Array.isArray(value) && value.every(check);
+    Array.isArray(value) && value.length <= MAX_LIST && value.every(check);
+const isoDate: Check = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(value)) &&
+  new Date(value).toISOString().startsWith(value);
+/** An account of the app or «skip»: an id, never free text. */
+const id: Check = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const decimal: Check = (value) => typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value);
 
 /** In the order they are tried: an answer about amounts is read once the columns are settled. */
@@ -43,7 +52,9 @@ const TABLE_FIELDS = {
   currency: (value) =>
     shaped({ kind: oneOf("one"), code: text })(value) ||
     shaped({ kind: oneOf("by-row"), rest: textOrNull })(value),
-  debited: listOf(shaped({ record: index, value: decimal })),
+  debited: listOf(
+    shaped({ record: index, value: decimal, rateDate: (value) => value === undefined || isoDate(value) }),
+  ),
   direction: listOf(shaped({ field: oneOf("table", "type", "row"), value: text })),
   feeIncluded: oneOf(true, false),
 } satisfies Record<keyof EngineTableAnswers, Check>;
@@ -77,7 +88,10 @@ export function shapedAnswers(given: unknown, rejected: EngineRejected[]): Engin
         const check = (TABLE_FIELDS as Record<string, Check>)[field];
         const fits =
           value !== undefined && check !== undefined && Object.hasOwn(TABLE_FIELDS, field) && check(value);
-        if (!fits && value !== undefined) refuse(field, table);
+        // A key of the caller's own is not told back.
+        if (!fits && value !== undefined) {
+          refuse(Object.hasOwn(TABLE_FIELDS, field) ? field : "unknown", table);
+        }
         return fits;
       }),
     );
@@ -86,10 +100,11 @@ export function shapedAnswers(given: unknown, rejected: EngineRejected[]): Engin
   return plain<EngineAnswers>({
     encoding: taken(given["encoding"], "encoding", text) as string | undefined,
     delimiter: taken(given["delimiter"], "delimiter", text) as string | undefined,
-    oldYear: taken(given["oldYear"], "oldYear", index) as number | undefined,
+    oldYear: taken(given["oldYear"], "oldYear", (value) => index(value) || listOf(index)(value)) as
+      number | number[] | undefined,
     accounts: {
       split: taken(split, "split", oneOf("one", "several")) as "one" | "several" | undefined,
-      owners: taken(owners, "owners", (value) => record(value) && Object.values(value).every(text)) as
+      owners: taken(owners, "owners", (value) => record(value) && Object.values(value).every(id)) as
         Record<string, string> | undefined,
     },
     tables,
@@ -115,9 +130,13 @@ export function searchAnswers(table: number, own: EngineTableAnswers, oldYear?: 
   };
 }
 
+/** After so many refused items the rest is not tried: each try is a whole search. */
+const MAX_REFUSED = 5;
+
 /**
- * The answers that read together: all of them when they do, else one added at a time in `TABLE_ANSWER_KEYS` order, a
- * list item by item, each refused one listed. `read` throws for an answer that does not fit what the file holds.
+ * The answers that read together: all of them when they do, else one field added at a time in `TABLE_ANSWER_KEYS`
+ * order, a list halved until its refused items are found, each one listed. `read` throws a `DomainError` for an answer
+ * that does not fit what the file holds; anything else it throws is a fault and passes on.
  */
 export function fitting<T>(
   table: number,
@@ -128,29 +147,46 @@ export function fitting<T>(
   if (Object.keys(own).length === 0) return { value: read(own), kept: own };
   try {
     return { value: read(own), kept: own };
-  } catch {
-    let kept: EngineTableAnswers = {};
-    let value = read(kept);
-    for (const field of TABLE_ANSWER_KEYS) {
-      const given = own[field];
-      if (given === undefined) continue;
-      const items = Array.isArray(given) ? given.map((item) => [item]) : [given];
-      for (const item of items) {
-        const before = kept[field] as unknown;
-        const next = {
-          ...kept,
-          [field]: Array.isArray(item) ? [...((before as unknown[]) ?? []), ...item] : item,
-        };
-        try {
-          value = read(next);
-          kept = next;
-        } catch (error) {
-          rejected.push({ code: codeOf(error), table, field });
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+  }
+  let kept: EngineTableAnswers = {};
+  let value = read(kept);
+  let refused = 0;
+  let last = "ANSWER_INVALID";
+  for (const field of TABLE_ANSWER_KEYS) {
+    const given = own[field] as unknown;
+    if (given === undefined) continue;
+    const parts: unknown[] = [given];
+    while (parts.length > 0) {
+      const part = parts.shift();
+      const list = Array.isArray(part) ? (part as unknown[]) : null;
+      const reject = (code: string) => {
+        for (let i = 0; i < (list?.length ?? 1); i++) rejected.push({ code, table, field });
+      };
+      if (refused >= MAX_REFUSED) {
+        reject(last);
+        continue;
+      }
+      const before = (kept as Record<string, unknown>)[field] as unknown[] | undefined;
+      const next = { ...kept, [field]: list ? [...(before ?? []), ...list] : part };
+      try {
+        value = read(next);
+        kept = next;
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+        if (list && list.length > 1) {
+          const half = Math.ceil(list.length / 2);
+          parts.unshift(list.slice(0, half), list.slice(half));
+        } else {
+          refused++;
+          last = codeOf(error);
+          reject(last);
         }
       }
     }
-    return { value, kept };
   }
+  return { value, kept };
 }
 
 export const codeOf = (error: unknown): string =>

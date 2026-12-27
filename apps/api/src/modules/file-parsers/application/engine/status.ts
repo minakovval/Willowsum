@@ -46,6 +46,8 @@ export function tableGroups(
   const reading = result.reading;
   const records = new Set(reading?.operations.map(({ record }) => record));
   const here = blocks.filter((block) => block.records.some((record) => records.has(record)));
+  // A block the person skips is not the file's status.
+  if (here.length === 1 && here[0]!.owner.value === "skip") return [];
   if (!reading || !result.status || result.status.groups.length === 0) {
     const reason = reading && reading.operations.length === 0 ? "no-operations" : "amount-unknown";
     return [unproven(ownerOf(here[0]), reason)];
@@ -57,6 +59,7 @@ export function tableGroups(
   const unsure = figured || reading.ledger.failedChecks.length > 0;
   const cap = stated ? "state-open" : unsure ? "figure-unreadable" : null;
   return here.flatMap((block) => {
+    if (block.owner.value === "skip") return [];
     const own = new Set(block.records);
     const operations = reading.operations.filter(({ record, pending }) => own.has(record) && !pending);
     const moved = new Set(operations.map(({ record }) => record));

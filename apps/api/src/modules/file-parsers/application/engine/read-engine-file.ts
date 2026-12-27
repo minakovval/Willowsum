@@ -4,7 +4,9 @@ import { Decimal } from "@willowsum/domain-kernel";
 
 import {
   chooseReading,
+  collectEvidence,
   decodeSingleByte,
+  figuresDepend,
   ENGINE_VERSION,
   fileKind,
   findSheetTables,
@@ -12,6 +14,8 @@ import {
   notStatement,
   placesOf,
   readText,
+  SINGLE_BYTE_ENCODINGS,
+  type FileText,
   readWorkbook,
   splitTable,
   CELL_KINDS,
@@ -36,6 +40,7 @@ const nothing = (refused: string | null, more: Partial<EngineReading> = {}): Eng
   skippedSheets: [],
   report: [],
   unplaced: [],
+  replaced: [],
   rejected: [],
   status: { status: "unverified", groups: [], outOfMovement: [] },
   review: refused === null,
@@ -89,6 +94,14 @@ const textSource = (candidate: SplitCandidate): Source => {
   };
 };
 
+/** Whether an open encoding changes a number, a date or the delimiter, and not only the descriptions (ENG-08 FR 8). */
+function encodingDecides(bytes: Uint8Array, { encoding, alternatives, text }: FileText): boolean {
+  const single = SINGLE_BYTE_ENCODINGS.find((one) => one === encoding);
+  // Elsewhere the reader opens it only for figures or for a text that is none.
+  if (!single || /[^\P{Cc}\t\n\r]/u.test(text)) return true;
+  return figuresDepend(bytes, collectEvidence(bytes), single, alternatives);
+}
+
 function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers): EngineReading {
   const rejected: EngineRejected[] = [];
   const refuse = (field: string) => rejected.push({ code: "UNKNOWN_VARIANT", table: null, field });
@@ -108,12 +121,18 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
   if (split.kind === "refused") return nothing(split.reason);
   const { candidates } = split;
   const open: EngineOpenField[] = [];
-  if (base.basis === "open" && encoding === undefined) {
-    open.push(
-      openField("encoding", { variants: encodings.map((value) => ({ answers: { encoding: value } })) }),
-    );
+  const asked = base.basis === "open" && encoding === undefined;
+  const blocks = asked && encodingDecides(bytes, base);
+  if (asked) {
+    const variants = encodings.map((value) => ({ answers: { encoding: value } }));
+    open.push(openField("encoding", { variants, blocks }));
   }
-  const finish = (reading: EngineReading) => withExtra(reading, { open, rejected, skipped: [] });
+  const finish = (reading: EngineReading) =>
+    withExtra(blocks && !reading.refused ? { ...notProven(reading), review: true } : reading, {
+      open,
+      rejected,
+      skipped: [],
+    });
   const given = candidates.find((candidate) => (candidate.delimiter ?? "") === answers.delimiter);
   if (answers.delimiter !== undefined && !given) refuse("delimiter");
   if (given) return finish(composed(textSource(given), input, answers));

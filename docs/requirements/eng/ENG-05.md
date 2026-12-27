@@ -25,7 +25,7 @@
 - [engine] Спільні правила: П-5, П-6, П-8
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: `apps/api/src/modules/file-parsers/application/engine/read-engine-file.test.ts`
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/application/engine/read-engine-file.test.ts`, `apps/api/src/modules/file-parsers/application/engine/review2641-engine-file.test.ts`, `apps/api/src/modules/file-parsers/application/engine/sec2641-engine-file.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу завантажити один файл із кількома рахунками й валютами, щоб кожна операція потрапила куди слід.
 

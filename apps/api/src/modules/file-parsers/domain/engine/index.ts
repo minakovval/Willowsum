@@ -222,3 +222,6 @@ export type { SingleByteEncoding } from "./text/tables.ts";
 export { statusOf } from "./status/reading.ts";
 export { fileStatusOf } from "./status/decide.ts";
 export { figureLines, type FigureLine } from "./status/figures.ts";
+export { shownText } from "./accounts/identity.ts";
+export { collectEvidence, figuresDepend } from "./text/evidence.ts";
+export { SINGLE_BYTE_ENCODINGS } from "./text/tables.ts";

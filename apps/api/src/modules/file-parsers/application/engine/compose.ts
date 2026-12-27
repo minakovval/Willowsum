@@ -3,10 +3,10 @@
 import {
   AccountsError,
   decideAccounts,
+  figureLines,
   ENGINE_VERSION,
   fileStatusOf,
   newWork,
-  parseDate,
   type AccountsAnswers,
   type AccountsInput,
   type AccountsReading,
@@ -50,7 +50,40 @@ const headOf = (table: FoundTable): number => table.headerRecords[0] ?? table.fi
 const joined = (cells: Source["cells"], records: readonly number[]): string[] =>
   records.map((record) => cells[record]!.join(" ").trim()).filter((line) => line !== "");
 
-const MONEY = /\d[.,]\d{2}(?!\d)|\p{Sc}\s*\d|\d\s*\p{Sc}/u;
+const MONEY = /\d[.,]\d{2}(?!\d)|\p{Sc}\s*\d|\d\s*(?:\p{Sc}|[A-Z]{3}(?![\p{L}\d]))/u;
+/** A date with its year anywhere in a cell: «25.05» alone may be a sum, so it is none here. */
+const DATED =
+  /(?<!\d)(?:\d{1,2}([./-])\d{1,2}\1(?:\d{4}|\d{2})|\d{4}([./-])\d{1,2}\2\d{1,2}|\d{1,2}[ .-]\p{L}{3,14}\.?[ .-]\d{4})(?!\d)/gu;
+/** A cell that is one number and nothing else. */
+const NUMBER = /^[-\u2212+(]?\s*\d[\d\s.,'\u2019]*\)?$/u;
+/** «Refund 250»: words, then a whole number that ends them. */
+const ENDS_WHOLE = /\p{L}.*\s(?:[-+\u2212]\d{1,6}|\d{2,6})$/u;
+/** A short signed number, or a whole one grouped by thousands: a sum even without a date. */
+const SUM_ALONE = /^(?:[-+\u2212]\s?\d{1,6}|\d{1,3}(?:[ \u00a0]\d{3})+)$/u;
+const withoutDates = (cell: string): string => cell.replace(DATED, " ").trim();
+const datedLine = (line: readonly string[]): boolean =>
+  line.some((cell) => withoutDates(cell) !== cell.trim());
+
+/** «Refund;250»: two cells, words and a short whole number that is no year. */
+function labelledWhole(line: readonly string[]): boolean {
+  const filled = line.map((cell) => cell.trim()).filter((cell) => cell !== "");
+  return (
+    filled.length === 2 &&
+    filled.some((cell) => /^\D*\p{L}\D*$/u.test(cell)) &&
+    filled.some((cell) => /^(?!(?:19|20)\d\d$)\d{2,5}$/.test(cell))
+  );
+}
+
+function printsMoney(source: Source, record: number): boolean {
+  const line = source.cells[record]!;
+  const dated = datedLine(line);
+  return line.some((cell, column) => {
+    if (source.numeric(record, column)) return true;
+    const rest = withoutDates(cell);
+    if (MONEY.test(rest) || SUM_ALONE.test(rest)) return true;
+    return dated && (NUMBER.test(rest) || (rest !== cell.trim() && ENDS_WHOLE.test(rest)));
+  });
+}
 
 const previousOf = (previous: EngineInput["previous"], money: Money): PreviousStatement | null =>
   previous
@@ -128,15 +161,16 @@ export function compose(
 
   let previous = previousOf(input.previous, money);
   let reads = tables.map((_, at) => readAt(at, previous));
-  // One question for the file: «is the year right», answered once for every table that asks it (ENG-08 FR 6).
+  // «Is the year right», asked once for every year, for the tables it stands in (ENG-08 FR 6).
   const asked = reads.map(
     (read) => read.result?.open.find((field) => field.field === "old-year") as OldYear | undefined,
   );
-  const years = asked.flatMap((field) => field?.year ?? []);
-  const fileYear = years.length > 0 ? Math.max(...years) : null;
-  const confirmed = fileYear !== null && answers.oldYear === fileYear;
-  if (confirmed) reads = reads.map((read, at) => (asked[at] ? readAt(at, previous, asked[at].year) : read));
-  if (answers.oldYear !== undefined && !confirmed) {
+  const years = [...new Set(asked.flatMap((field) => field?.year ?? []))].sort((a, b) => b - a);
+  const given = answers.oldYear === undefined ? [] : [answers.oldYear].flat();
+  const confirmed = years.filter((year) => given.includes(year));
+  const yearOf = (at: number) => confirmed.find((year) => year === asked[at]?.year);
+  reads = reads.map((read, at) => (yearOf(at) === undefined ? read : readAt(at, previous, yearOf(at))));
+  if (given.some((year) => !years.includes(year))) {
     rejected.push({ code: "ANSWER_NOT_APPLIED", table: null, field: "oldYear" });
   }
   for (const key of Object.keys(answers.tables ?? {})) {
@@ -150,7 +184,16 @@ export function compose(
   // The statement before belongs to one account: with another owner or several accounts it proves nothing.
   if (previous && !(blocks.length === 1 && blocks[0]!.owner.value === account?.id)) {
     previous = null;
-    reads = reads.map((_, at) => readAt(at, null, confirmed ? asked[at]?.year : undefined));
+    reads = reads.map((_, at) => readAt(at, null, yearOf(at)));
+  }
+  // It is the start of the file, not of every table: only the one table that begins first may stand on it.
+  if (previous) {
+    const days = reads.map(
+      (read) => (read.result?.reading?.operations ?? []).flatMap(({ date }) => date ?? []).sort()[0],
+    );
+    const first = days.flatMap((day) => day ?? []).sort()[0];
+    const alone = days.filter((day) => day === first).length === 1;
+    reads = reads.map((read, at) => (alone && days[at] === first ? read : readAt(at, null, yearOf(at))));
   }
   rejected.push(...reads.flatMap((read) => read.refused));
 
@@ -158,25 +201,53 @@ export function compose(
   const refusals = reads.flatMap((read) => (read.shown.kind === "refused" ? [read.shown.reason] : []));
   const refused = statements.length === 0 && refusals.length > 0 ? refusals[0]! : null;
   const readTables = new Set(statements.map((read) => read.first));
-  const unplaced = range(0, cells.length).filter(
+  const unread = range(0, cells.length).filter(
     (record) =>
-      (!inTable.has(record) ||
-        tables.some((table) => !readTables.has(table.firstRecord) && within(table, record))) &&
-      cells[record]!.some(
-        (cell, column) =>
-          source.numeric(record, column) || (parseDate(cell.trim()) === null && MONEY.test(cell)),
-      ),
+      !inTable.has(record) ||
+      tables.some((table) => !readTables.has(table.firstRecord) && within(table, record)),
+  );
+  const figures = new Set(figureLines(cells, unread).map(({ record }) => record));
+  // A short whole number with words is told unless the words name a balance or a total.
+  const outsideMoney = unread.filter(
+    (record) => printsMoney(source, record) || (!figures.has(record) && labelledWhole(cells[record]!)),
   );
   // A dated line of money outside every table may be an operation nobody counted.
-  const lost = unplaced.some((record) => cells[record]!.some((cell) => parseDate(cell.trim()) !== null));
+  const lost = outsideMoney.some((record) => !figures.has(record) && datedLine(cells[record]!));
+  // Rows the search calls operations and the reading leaves out (no year, say) do not vanish.
+  const left = statements.flatMap((read) => {
+    const counted = new Set(read.result!.reading?.operations.map(({ record }) => record));
+    return read.result!.report.flatMap((row) =>
+      row.class === "operation" && !counted.has(row.record) ? [row.record] : [],
+    );
+  });
+  const unplaced = [...new Set([...outsideMoney, ...left])].sort((a, b) => a - b);
+  const replaced = range(0, cells.length).filter((record) =>
+    cells[record]!.some((cell) => cell.includes("\ufffd")),
+  );
   const skipped = accounts?.reading.skipped ?? [];
+  const blockOf = new Map(blocks.flatMap((block) => block.records.map((record) => [record, block.id])));
+  const taken = blocks.filter((block) => block.owner.value !== "skip");
+  // The same row in two blocks of one account would be applied twice.
+  const seen = new Map<string, number>();
+  const twice = statements
+    .flatMap((read) => read.result!.reading?.operations ?? [])
+    .some(({ record, date, amount, balance, currency }) => {
+      const block = blockOf.get(record);
+      const own = taken.find(({ id }) => id === block);
+      if (!own) return false;
+      const key = [own.owner.value, currency, date, amount?.toFixed(), balance?.toFixed()].join("|");
+      const before = seen.get(key);
+      if (before === undefined) seen.set(key, own.id);
+      return before !== undefined && before !== own.id;
+    });
   const doubt = lost
     ? "amount-unknown"
     : skipped.some(({ reason }) => reason === "rows-unread")
       ? "amount-unknown"
       : refusals.length > 0 ||
           accounts?.reading.split.basis === "open" ||
-          blocks.some((block) => block.marks.includes("rows-repeated")) ||
+          taken.some((block) => block.owner.basis === "open" || block.marks.includes("rows-repeated")) ||
+          twice ||
           reads.some((read) => read.owed?.question)
         ? "meaning-unknown"
         : null;
@@ -184,10 +255,11 @@ export function compose(
     .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around))
     .map((group) => capped(group, doubt));
 
-  const blockOf = new Map(blocks.flatMap((block) => block.records.map((record) => [record, block.id])));
   const open: EngineOpenField[] = [
     ...statements.flatMap((read) => openOf(read)),
-    ...(fileYear !== null && !confirmed ? [oldYearOf(reads, asked, fileYear)] : []),
+    ...years
+      .filter((year) => !confirmed.includes(year))
+      .map((year) => oldYearOf(reads, asked, year, confirmed)),
     ...(accounts ? accountFields(accounts.reading) : []),
   ];
   const operations = statements.flatMap((read) => read.result!.reading?.operations ?? []);
@@ -215,6 +287,7 @@ export function compose(
       })),
     ),
     unplaced,
+    replaced,
     rejected,
     status: {
       ...fileStatusOf(groups),
@@ -223,6 +296,7 @@ export function compose(
     review:
       rejected.length > 0 ||
       unplaced.length > 0 ||
+      replaced.length > 0 ||
       (accounts?.reading.review ?? false) ||
       statements.some((read) => read.result!.money?.review === true),
   };
@@ -337,12 +411,9 @@ function tableOf(
 }
 
 /** The fields that change an amount, a date, a sign, a currency, an account or the number of operations. */
-const HARMLESS = new Set(["balance", "encoding"]);
+const HARMLESS = new Set(["balance"]);
 
-export const openField = (
-  field: string,
-  more: Partial<Omit<EngineOpenField, "field" | "blocks">>,
-): EngineOpenField => ({
+export const openField = (field: string, more: Partial<Omit<EngineOpenField, "field">>): EngineOpenField => ({
   field,
   table: null,
   block: null,
@@ -355,15 +426,17 @@ export const openField = (
 
 /** A variant of the search as answers that can be given back as they are. */
 function variantOf(table: number, kept: EngineTableAnswers, variant: Variant): EngineVariant {
-  const { oldYear, debited, ...answers } = variant.answers;
+  const { debited, ...answers } = variant.answers;
+  // A year the person confirmed is in the answers already; the states go back as they were given.
   delete (answers as { table?: number }).table;
+  delete (answers as { oldYear?: number }).oldYear;
   return {
     answers: {
-      ...(oldYear !== undefined && { oldYear }),
       tables: {
         [table]: {
           ...(kept.moneyOrDebt && { moneyOrDebt: kept.moneyOrDebt }),
           ...(answers as EngineTableAnswers),
+          ...(kept.states && { states: kept.states }),
           ...(debited && { debited: debited.map((row) => ({ ...row, value: row.value.toFixed() })) }),
         },
       },
@@ -378,9 +451,9 @@ function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField
     answers: { tables: { [table]: { ...kept, ...more } } },
   });
   if (field.field === "state") {
-    return field.variants.map((meaning) =>
-      give({ states: [...(kept.states ?? []), { value: field.value, meaning }] }),
-    );
+    // A value that may hold a number never leaves: it is answered by the record that shows it.
+    const value = masked(field.value) === field.value ? field.value : `#${field.record}`;
+    return field.variants.map((meaning) => give({ states: [...(kept.states ?? []), { value, meaning }] }));
   }
   if (field.field === "record-class") {
     return field.variants.map((value) =>
@@ -436,11 +509,12 @@ function oldYearOf(
   reads: readonly TableRead[],
   asked: readonly (OldYear | undefined)[],
   year: number,
+  confirmed: readonly number[],
 ): EngineOpenField {
   const at = asked.findIndex((field) => field?.year === year);
   return openField("old-year", {
-    tables: reads.flatMap((read, i) => (asked[i] ? [read.first] : [])),
-    variants: [{ answers: { oldYear: year } }],
+    tables: reads.flatMap((read, i) => (asked[i]?.year === year ? [read.first] : [])),
+    variants: [{ answers: { oldYear: confirmed.length > 0 ? [...confirmed, year] : year } }],
     example: asked[at]!.record,
   });
 }
