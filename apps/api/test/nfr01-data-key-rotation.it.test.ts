@@ -9,6 +9,7 @@ import { NUMBER_FIELD } from "../src/modules/accounts/index.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createHouseholdSpaces, createSpaceKeys, type SpaceKeys } from "../src/modules/household/index.ts";
 import { ACCOUNT_VALUE_FIELD } from "../src/modules/import-recipes/index.ts";
+import { engineAnswersPurpose } from "../src/modules/import-sessions/application/engine-answers.ts";
 import { parsePurpose } from "../src/modules/import-sessions/application/parse.ts";
 import {
   fileKeyManagement,
@@ -152,6 +153,24 @@ async function seed(householdId: string, kms: KeyManagement): Promise<void> {
     column: "rows_sealed",
     plain: rows,
     open: async (k, s) => (await k.openBytes(householdId, purpose, s as Buffer)).toString("utf8"),
+  });
+  const [answeredFile, answers] = [randomUUID(), synthetic("answers")];
+  const answersPurpose = engineAnswersPurpose(answeredFile);
+  const answersSealed = await keys.sealBytes(householdId, answersPurpose, Buffer.from(answers, "utf8"));
+  await owner.query("BEGIN");
+  await owner.query("SET LOCAL session_replication_role = replica");
+  await owner.query(
+    `INSERT INTO import_sessions.file_engine_answers (household_id, batch_id, batch_file_id, answers_sealed, updated_at)
+     VALUES ($1, $2, $3, $4, now())`,
+    [householdId, randomUUID(), answeredFile, answersSealed],
+  );
+  await owner.query("COMMIT");
+  values.push({
+    table: "import_sessions.file_engine_answers",
+    where: `household_id = '${householdId}' AND batch_file_id = '${answeredFile}'`,
+    column: "answers_sealed",
+    plain: answers,
+    open: async (k, s) => (await k.openBytes(householdId, answersPurpose, s as Buffer)).toString("utf8"),
   });
   const fileId = randomUUID();
   const objectKey = `spaces/${householdId}/files/${fileId}`;

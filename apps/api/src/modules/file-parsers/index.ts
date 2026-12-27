@@ -19,6 +19,7 @@ export {
   StatementParseError,
 } from "./adapters/index.ts";
 export type {
+  BothReadings,
   EngineReader,
   HistoryParser,
   OriginalReader,
@@ -34,6 +35,8 @@ export {
   READ_LIMITS,
   TABLE_WINDOW_LIMITS,
   statementOfEngine,
+  shapedAnswers,
+  TABLE_ANSWER_KEYS,
 } from "./application/index.ts";
 export type {
   EngineAccount,
