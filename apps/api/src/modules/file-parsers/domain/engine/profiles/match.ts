@@ -1,5 +1,6 @@
 // Which descriptions fit a table, and what they say about its columns. A description fits only a table with exactly its
-// headers, in any order: a near match could be another format of the same bank.
+// headers, in any order: a near match could be another format of the same bank. Only empty headers at the end over
+// empty columns do not count (a trailing delimiter).
 import type { DateOrder } from "../dates/parse.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import type { AmountColumns, ColumnIndex } from "../search/enumerate.ts";
@@ -28,10 +29,25 @@ interface Entry {
 
 interface Index {
   readonly byHeaders: ReadonlyMap<string, readonly Entry[]>;
+  /** The same without the empty names at the end. */
+  readonly byTrimmed: ReadonlyMap<string, readonly Entry[]>;
   readonly widest: number;
 }
 
 const keyOf = (names: readonly string[]): string => JSON.stringify([...names].sort());
+
+const trimmed = (names: readonly string[]): readonly string[] => {
+  let end = names.length;
+  while (end > 0 && names[end - 1] === "") end--;
+  return names.slice(0, end);
+};
+
+function add(map: Map<string, Entry[]>, entry: Entry): void {
+  const key = keyOf(entry.names);
+  const same = map.get(key);
+  if (same) same.push(entry);
+  else map.set(key, [entry]);
+}
 
 const INDEXES = new WeakMap<readonly Profile[], Index>();
 
@@ -40,16 +56,15 @@ function indexOf(profiles: readonly Profile[]): Index {
   let index = INDEXES.get(profiles);
   if (index) return index;
   const byHeaders = new Map<string, Entry[]>();
+  const byTrimmed = new Map<string, Entry[]>();
   let widest = 0;
   for (const profile of profiles) {
     const names = profile.headers.map(normalizeHeader);
     widest = Math.max(widest, names.length);
-    const key = keyOf(names);
-    const same = byHeaders.get(key);
-    if (same) same.push({ profile, names });
-    else byHeaders.set(key, [{ profile, names }]);
+    add(byHeaders, { profile, names });
+    add(byTrimmed, { profile, names: trimmed(names) });
   }
-  INDEXES.set(profiles, (index = { byHeaders, widest }));
+  INDEXES.set(profiles, (index = { byHeaders, byTrimmed, widest }));
   return index;
 }
 
@@ -83,14 +98,29 @@ function claimsOf({ profile, names }: Entry, table: readonly string[]): Claims {
 const said = (claims: { [K in keyof Claims]: Claims[K] | undefined }): Claims =>
   Object.fromEntries(Object.entries(claims).filter(([, value]) => value !== undefined)) as Claims;
 
-/** What is said about a table with these headers; null: no description fits it. */
-export function claimsFor(headers: readonly string[], profiles: readonly Profile[]): Claims | null {
+/**
+ * What is said about a table with these headers; null: no description fits it. `holds` tells whether a column of the
+ * table has data below its header; an empty header over such a column counts.
+ */
+export function claimsFor(
+  headers: readonly string[],
+  profiles: readonly Profile[],
+  holds: (column: number) => boolean = () => true,
+): Claims | null {
   if (profiles.length === 0) return null;
-  const { byHeaders, widest } = indexOf(profiles);
-  if (headers.length > widest || headers.some((header) => header.length > MAX_HEADER_LENGTH)) return null;
-  const names = headers.map(normalizeHeader);
-  if (names.filter((name) => name !== "").length < MIN_HEADERS) return null;
-  const [first, ...rest] = (byHeaders.get(keyOf(names)) ?? []).map((entry) => claimsOf(entry, names));
+  const { byHeaders, byTrimmed, widest } = indexOf(profiles);
+  let end = headers.length;
+  while (end > 0 && headers[end - 1]!.trim() === "" && !holds(end - 1)) end--;
+  if (end > widest || headers.slice(0, end).some((header) => header.length > MAX_HEADER_LENGTH)) return null;
+  const all = headers.slice(0, headers.length > widest ? end : headers.length).map(normalizeHeader);
+  if (all.filter((name) => name !== "").length < MIN_HEADERS) return null;
+  let names: readonly string[] = all;
+  let entries = byHeaders.get(keyOf(names));
+  if (!entries) {
+    names = all.slice(0, end);
+    entries = byTrimmed.get(keyOf(names));
+  }
+  const [first, ...rest] = (entries ?? []).map((entry) => claimsOf(entry, names));
   if (!first) return null;
   // Of several descriptions of one header line only what they all say alike acts.
   const agreed = Object.fromEntries(

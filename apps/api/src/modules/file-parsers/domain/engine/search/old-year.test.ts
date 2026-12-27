@@ -193,4 +193,65 @@ describe("a year more than 6 years back", () => {
     const result = search(cells, { ...uploaded, period: ["01.01.2018", "31.03.2018"] });
     expect(openFields(result)).toEqual(["old-year"]);
   });
+
+  const still = (text: string, amount: string) => [...file(OLD), ["26.12.2026", text, amount, "1 007,00"]];
+  const balanceOf = (cells: string[][]) => cells.at(-1)![3]!;
+
+  it.each(["Fee", "Balance"])(
+    "ENG-04@engine edge case 10: a recent «%s» line of 0,00 moves no money and hides no old year",
+    (text) => {
+      const cells = [...file(OLD), ["26.12.2026", text, "0,00", balanceOf(file(OLD))]];
+      expect(asked(search(cells, uploaded))).toEqual([expected]);
+    },
+  );
+
+  it("ENG-04@engine edge case 10: a recent line of 0,00 is no witness while the amount is open", () => {
+    const cells = lines("Date; Text; Xa; Yb", "13.01.2018; a; 12,00; 5,00", "14.02.2018; b; 14,00; 6,00");
+    const recent = [...cells, ["26.12.2026", "Fee", "0,00", "0,00"]];
+    const result = search(recent, uploaded);
+    expect(result.amount).toBeNull();
+    expect(asked(result)).toMatchObject([{ date: "2018-02-14" }]);
+  });
+
+  it("ENG-04@engine edge case 11: a recent row of a fee alone moves money", () => {
+    const rows = file(OLD)
+      .slice(1)
+      .map((row) => [...row.slice(0, 3), "0,00", row[3]!]);
+    const header = ["Date", "Text", "Amount", "Fee", "Balance"];
+    const cells = [header, ...rows, ["26.12.2026", "Charge", "0,00", "1,50", "1307,31"]];
+    expect(balanceOf(file(OLD))).toBe("1308,81");
+    expect(asked(search(cells, uploaded))).toEqual([]);
+  });
+
+  it("ENG-04@engine edge case 10: a recent date on a row without an amount hides no old year", () => {
+    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    const result = search(still("Note", ""), { ...uploaded, answers });
+    expect(asked(result)).toMatchObject([{ date: "2018-03-28" }]);
+  });
+
+  it.each(["Declined", "Pending"])("ENG-04@engine edge case 11: a recent row set aside as «%s»", (state) => {
+    const rows = file(OLD)
+      .slice(1)
+      .map((row) => [...row, "Completed"]);
+    const last = balanceOf(file(OLD));
+    const header = ["Date", "Text", "Amount", "Balance", "Status"];
+    const cells = [header, ...rows, ["26.12.2026", "Shop Z", "-5,00", last, state]];
+    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    const result = search(cells, { ...uploaded, answers });
+    expect(asked(result)).toMatchObject([{ date: "2018-03-28" }]);
+  });
+
+  it("ENG-04@engine edge case 10: a named year does not hide the old year that is printed", () => {
+    const yearless = ["13 Jan", "25 Jan", "28 Jan", "29 Jan", "14 Feb", "27 Feb", "15 Mar"];
+    const cells = file([...yearless, "28 Mar 2018"]);
+    const answers = { table: 1, year: 2026 };
+    const result = search(cells, { ...uploaded, answers });
+    expect(asked(result)).toEqual([expected]);
+    expect(asked(search(cells, { ...uploaded, answers: { ...answers, oldYear: 2018 } }))).toEqual([]);
+  });
+
+  it("ENG-04@engine edge case 11: a recent printed year beside a named one is not asked", () => {
+    const cells = file(["13 Jan", "25 Jan", "28 Jan", "29 Jan", "14 Feb", "27 Feb", "15 Mar", "28 Mar 2025"]);
+    expect(asked(search(cells, { ...uploaded, answers: { table: 1, year: 2018 } }))).toEqual([]);
+  });
 });

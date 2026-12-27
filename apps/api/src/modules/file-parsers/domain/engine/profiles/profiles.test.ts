@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { digestOf, PINNED_PROFILES } from "../../../../../../test/engine-profiles.pinned.test-helper.ts";
+import { sideOfHeader } from "../direction/words.ts";
 import { day, input, lines, money } from "../search/fixtures.test-helper.ts";
 import { readingsToShow, type Shown, type Variant } from "../search/variants.ts";
 import { normalizeHeader } from "../words/roles.ts";
@@ -9,6 +10,7 @@ import type * as Words from "../words/roles.ts";
 import { PROFILE_LINES, PROFILES_VERSION } from "./data.ts";
 import { ENABLED } from "./enabled.ts";
 import { claimsFor } from "./match.ts";
+import { orderShown } from "./order.ts";
 import { ENABLED_PROFILES, parseProfiles, PROFILES, type Profile } from "./table.ts";
 
 vi.mock("../words/roles.ts", async (original) => {
@@ -258,4 +260,110 @@ describe("bank format descriptions", () => {
     ).toBeNull();
     expect(normalizeHeader).not.toHaveBeenCalled();
   });
+
+  it("ENG-12@engine AC4: no enabled pair stands the other way round than its headers name", () => {
+    const turned = ENABLED_PROFILES.filter(
+      ({ headers, amount }) =>
+        amount !== null &&
+        typeof amount === "object" &&
+        (sideOfHeader(headers[amount.out]!) === "in" || sideOfHeader(headers[amount.in]!) === "out"),
+    );
+    expect(turned.map(({ id }) => id)).toEqual([]);
+  });
+
+  it("ENG-12@engine FR 8: trailing empty headers over empty columns do not matter", () => {
+    const own = profile(HEADERS, { primaryDate: 0, amount: 2 });
+    const headers = [...HEADERS, "", " "];
+    expect(claimsFor(headers, [own], () => false)).toEqual({ primaryDate: 0, amount: 2 });
+    // A column that holds data may be another format of the same bank: the description is not used.
+    expect(claimsFor(headers, [own], (column) => column === 3)).toBeNull();
+    expect(claimsFor(headers, [own])).toBeNull();
+    const ends = profile([...HEADERS, ""], { amount: 2 });
+    expect(claimsFor(HEADERS, [ends], () => false)).toEqual({ amount: 2 });
+    expect(claimsFor([...HEADERS, ""], [ends], () => true)).toEqual({ amount: 2 });
+  });
+
+  it("ENG-12@engine FR 8: a card of a file with a trailing delimiter is ordered by its description", () => {
+    const own = profile(HEADERS, { primaryDate: 0, amount: 2, dateOrder: "mdy" });
+    const file = (last: string) =>
+      lines("Date; Description; Amount;", "03.04.2026; Shop A; 12,40;", `05.06.2026; Shop B; 8,10; ${last}`);
+    const first = (cells: string[][]) => rows(readingsToShow(input(cells), [own]))[0]!.answers.dateOrder;
+    expect(first(file(""))).toBe("mdy");
+    expect(first(file("x"))).toBe("dmy");
+  });
+
+  it("ENG-12@engine FR 8: a description does not pass a variant that the balance supports better", () => {
+    const own = profile(["Date", "Type", "Description", "Amount", "Balance"], {
+      amount: 3,
+      balance: 4,
+      direction: "as-marked",
+    });
+    // The file prints its signs the other way round, and only that reading adds up.
+    const cells = lines(
+      "Date; Type; Description; Amount; Balance",
+      "13.01.2026; Card; Shop A; 12,50; 987,50",
+      "14.01.2026; Card; Shop B; 3,00; 984,50",
+      "15.01.2026; Card; Shop C; -500,00; 1484,50",
+    );
+    const [plain] = rows(readingsToShow(input(cells), []));
+    const [first] = rows(readingsToShow(input(cells), [own]));
+    expect(plain!.reads[0]!.amount!.isNegative()).toBe(true);
+    expect(first).toEqual(plain);
+  });
+
+  it("ENG-12@engine FR 8: a description does not pass a variant that the dates support better", () => {
+    const own = profile(HEADERS, { primaryDate: 0, amount: 2, dateOrder: "mdy" });
+    const cells = lines(
+      "Date; Description; Amount",
+      "05.01.2026; Shop A; 12,40",
+      "03.02.2026; Shop B; 8,10",
+      "04.03.2026; Shop C; 9,10",
+    );
+    expect(rows(readingsToShow(input(cells), [own]))[0]!.answers.dateOrder).toBe("dmy");
+  });
+
+  it("ENG-12@engine FR 8: an agreeing variant moves only past those that are not better supported", () => {
+    const variants = ["a", "b", "c", "d"].map((number) => ({
+      answers: { table: 0, number: number === "d" || number === "b" ? "dot" : "comma" },
+      settles: ["number" as const],
+      doubts: [],
+      name: number,
+    }));
+    const strong = new Set(["a"]);
+    const shown = orderShown(
+      { kind: "rows", variants: variants as never[] },
+      { number: "dot" },
+      (x, y) =>
+        strong.has((x as unknown as { name: string }).name) &&
+        !strong.has((y as unknown as { name: string }).name),
+    );
+    expect(shown.variants!.map((v) => (v as unknown as { name: string }).name)).toEqual(["a", "b", "d", "c"]);
+  });
+
+  it("ENG-12@engine FR 8: with a balance that adds up the set of variants is the same with a description", () => {
+    const next = random(11);
+    let moved = 0;
+    for (let file = 0; file < 150; file++) {
+      let balance = 100_000;
+      const flip = next(2) ? 1 : -1;
+      const table = Array.from({ length: 2 + next(4) }, () => {
+        const amount = (1 + next(9_000)) * (next(3) ? -1 : 1);
+        balance += amount;
+        const date = `0${1 + next(9)}.0${1 + next(9)}.2026`;
+        return [date, `Shop ${next(9)}`, money(flip * amount), money(balance)];
+      });
+      const headers = ["Date", "Description", "Amount", "Balance"];
+      const own = guessed(next, headers);
+      const cells = [headers, ...table];
+      const plain = shownBy(cells, []);
+      const ordered = shownBy(cells, [own]);
+      if (typeof plain === "string" || typeof ordered === "string") {
+        expect(ordered).toEqual(plain);
+        continue;
+      }
+      expect(unordered(ordered), JSON.stringify([cells, own])).toEqual(unordered(plain));
+      if (JSON.stringify(ordered) !== JSON.stringify(plain)) moved++;
+    }
+    expect(moved).toBeGreaterThan(5);
+  }, 60_000);
 });

@@ -4,6 +4,7 @@
 import { DomainError, type Decimal } from "@willowsum/domain-kernel";
 
 import type { Because } from "../facts/rule.ts";
+import { readDateCell, type DateColumnFacts } from "../dates/column.ts";
 import { sideOfHeader } from "../direction/words.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import { claimsFor } from "../profiles/match.ts";
@@ -303,12 +304,50 @@ function differing(a: TableAnswers, b: TableAnswers): FieldName[] {
   return fields.flatMap(([field, x, y]) => (same(x, y) ? [] : [field]));
 }
 
+/** How well the file itself bears a reading out: only holds a description back from putting a weaker one first. */
+interface Evidence {
+  /** The printed balance adds up under the signs of this reading. */
+  readonly adds: boolean;
+  /** Dates after the upload or outside the period. */
+  readonly outside: number;
+  /** Steps of the dates against the way most of them run. */
+  readonly turns: number;
+}
+
+function datesBear(column: DateColumnFacts): Pick<Evidence, "outside" | "turns"> {
+  let [outside, up, down] = [0, 0, 0];
+  let before: string | null = null;
+  for (const cell of column.cells) {
+    const { reading, marks } = readDateCell(column, cell);
+    if (reading.kind !== "value") continue;
+    if (marks.includes("after-upload") || marks.includes("outside-period")) outside++;
+    if (before !== null && reading.value > before) up++;
+    if (before !== null && reading.value < before) down++;
+    before = reading.value;
+  }
+  return { outside, turns: Math.min(up, down) };
+}
+
+/** Over every date column: which of them is the main one is no matter of evidence here. */
+function evidenceOf({ balance, reading, dates }: SearchResult): Evidence {
+  const columns = (dates?.columns ?? []).map(datesBear);
+  return {
+    adds: balance !== null && !!reading?.chronological,
+    outside: columns.reduce((all, own) => all + own.outside, 0),
+    turns: columns.reduce((all, own) => all + own.turns, 0),
+  };
+}
+
+const supportsBetter = (a: Evidence, b: Evidence): boolean =>
+  (a.adds && !b.adds) || a.outside < b.outside || a.turns < b.turns;
+
 /** One variant of the answers that read the same: the first of them stands. */
 function variantOf(
   group: readonly Leaf[],
   asked: readonly FieldName[],
   examples: readonly number[],
   prepared: Prepared,
+  evidence: WeakMap<object, Evidence>,
 ): Variant {
   const [first] = group as [Leaf];
   const open = (leaf: Leaf) => leaf.result.open.map((field) => field.field);
@@ -323,7 +362,7 @@ function variantOf(
   );
   // A balance alone is no question, but one that does not add up is told.
   if (still.includes("balance") || first.result.breaks) doubts.add("balance");
-  return {
+  const variant: Variant = {
     answers: first.answers,
     settles: [...new Set([...first.answered, ...asked.filter((field) => !still.includes(field))])],
     because: becauseOf(first, prepared),
@@ -331,10 +370,18 @@ function variantOf(
     doubts: [...doubts],
     left: first.result.open.filter((field) => field.field !== "balance"),
   };
+  evidence.set(variant, evidenceOf(first.result));
+  return variant;
 }
 
 /** One field on its own, the other fields left as they are. */
-function fieldShown(run: Run, start: Leaf, open: OpenField, prepared: Prepared): FieldShown {
+function fieldShown(
+  run: Run,
+  start: Leaf,
+  open: OpenField,
+  prepared: Prepared,
+  evidence: WeakMap<object, Evidence>,
+): FieldShown {
   const all = picks(open, start.result, start.answers);
   const groups = new Map<string, Leaf[]>();
   all.slice(0, MAX_FIELD_VARIANTS).forEach((answers, i) => {
@@ -352,7 +399,7 @@ function fieldShown(run: Run, start: Leaf, open: OpenField, prepared: Prepared):
   const asked = start.result.open.map((field) => field.field);
   return {
     field: open.field,
-    variants: found.map((group) => variantOf(group, asked, examples, prepared)),
+    variants: found.map((group) => variantOf(group, asked, examples, prepared, evidence)),
     examples,
     unshown: Math.max(0, all.length - MAX_FIELD_VARIANTS),
   };
@@ -374,15 +421,19 @@ export function readingsToShow(input: SearchInput, profiles: readonly Profile[] 
   const picking = pickable(result, []);
   if (!picking && !result.open.some((open) => open.field === "old-year")) return { kind: "settled", result };
   const run = runner(input, prepared);
+  const evidence = new WeakMap<object, Evidence>();
+  const holdsData = (column: number) =>
+    prepared.table.data.some((record) => (input.cells[record]![column] ?? "").trim() !== "");
+  const claims = claimsFor(prepared.table.headers, profiles, holdsData) ?? {};
   const ordered = (shown: Shown): Shown =>
-    orderShown(shown, claimsFor(prepared.table.headers, profiles) ?? {});
+    orderShown(shown, claims, (a, b) => supportsBetter(evidence.get(a)!, evidence.get(b)!));
   const groups = picking ? wholeReadings(run, start) : null;
   if (!groups) {
-    const fields = result.open.map((open) => fieldShown(run, start, open, prepared));
+    const fields = result.open.map((open) => fieldShown(run, start, open, prepared, evidence));
     return ordered({ kind: "fields", result, fields });
   }
   const examples = examplesOf(groups.map((group) => group[0]!));
   const asked = result.open.map((field) => field.field);
-  const variants = groups.map((group) => variantOf(group, asked, examples, prepared));
+  const variants = groups.map((group) => variantOf(group, asked, examples, prepared, evidence));
   return ordered({ kind: "rows", result, variants, examples });
 }

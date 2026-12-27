@@ -977,10 +977,16 @@ function primaryAnswered(decision: DateDecision, position: number): DateDecision
   return decision;
 }
 
-/** One question per table (ENG-04): by the operations where columns are read, so no total line vouches for them. */
+/**
+ * One question per table (ENG-04): by the operations that move money, so neither a total line nor a row of 0,00, nor one
+ * whose state did not or has not passed vouches for the year. Where no row moves money, every operation speaks.
+ */
 function oldYearField(
   { input, table, dates, main, figureLines }: ReturnType<typeof contextOf>,
   read: Read | null,
+  amounts: readonly AmountColumns[],
+  typable: readonly number[],
+  states: ReturnType<typeof rowStates>,
 ): OpenField[] {
   if (!dates || !main) return [];
   const figured = new Set(figureLines.map((line) => line.record));
@@ -989,9 +995,27 @@ function oldYearField(
       ? [...read.operations, ...read.aside].map((record) => record.index)
       : table.data.filter((r) => !figured.has(r)),
   );
+  const sets = (read ? [read.set.amount] : amounts).map(columnsOfAmount);
+  const purchases = new Set(typable);
+  // While the amount is open, a printed zero in any column that may be it says the row moves nothing.
+  const shows = (row: number) => {
+    const printed = sets.map((columns) =>
+      columns.flatMap((column) => table.figures.get(column)!.values[row] ?? []),
+    );
+    return (
+      printed.some((own) => own.some((value) => !value.isZero())) &&
+      !printed.some((own) => own.length > 0 && own.every((value) => value.isZero()))
+    );
+  };
+  const moves = (record: number, row: number) =>
+    !states.voided.has(record) &&
+    !states.pending.has(record) &&
+    (purchases.has(record) || shows(row) || feeCell(table, row)?.fee?.isZero() === false);
+  const rows = table.data.flatMap((record, row) => (operations.has(record) ? [{ record, row }] : []));
+  const moving = rows.filter(({ record, row }) => moves(record, row));
   const found = oldLatestDate(
     dates.columns[main.column]!,
-    table.data.flatMap((record, row) => (operations.has(record) ? [row] : [])),
+    (moving.length > 0 ? moving : rows).map(({ row }) => row),
   );
   const year = Number(found?.date.slice(0, 4));
   if (!found || input.answers?.oldYear === year) return [];
@@ -1634,7 +1658,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table): Searc
     const variants = dates.primary.alive.map((i) => table.dates[Number(i)]!);
     open.push({ field: "primary-date", variants });
   }
-  open.push(...oldYearField(context, read));
+  open.push(...oldYearField(context, read, seen.amounts, own?.money.typable ?? [], states));
   if (amount === null) {
     const live = chosen.live.map((set) => set.amount);
     open.push({ field: "amount", variants: amountVariants(context.sides, seen.amounts, live) });

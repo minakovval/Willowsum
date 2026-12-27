@@ -19,6 +19,7 @@ import {
 } from "../numbers/column.ts";
 import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/parse.ts";
 import type { FoundTable } from "../table/find.ts";
+import { isTimeAlone } from "../table/shape.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
 import { namesCurrency } from "../words/currency.ts";
@@ -453,8 +454,10 @@ export function readTable(
     if (wordsOf(column).state) {
       stateColumns.push(column);
       others.push(column);
-    } else if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
-    else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
+    } else if (mostly(own, (cell) => rowShape(cell) === "date")) {
+      // A column of times only tells no day: as a date column it would accept any order of the dates.
+      if (!filled.every(isTimeAlone)) dates.push(column);
+    } else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
     else if (filled.every((cell) => sideOfWord(cell) !== null)) {
       words.push({ column, own: filled.every(isOwnDirectionWord) });
     } else others.push(column);
