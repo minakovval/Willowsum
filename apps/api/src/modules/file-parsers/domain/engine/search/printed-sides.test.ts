@@ -175,4 +175,26 @@ describe("ENG-07@engine, FR 5: what must keep its proof", () => {
     expect(openFields(result)).not.toContain("direction");
     expect(signed(result)).toEqual(SPENT.map(exact));
   });
+
+  it("ENG-07@engine, FR 5: a plus printed in both columns of a pair keeps the proof", () => {
+    const rows = file(9_000_000, AMOUNTS, ["Debit", "Credit", "Balance"], (cents, left) => [
+      cents < 0 ? `+${size(cents)}` : "",
+      cents < 0 ? "" : `+${size(cents)}`,
+      size(left),
+    ]);
+    const result = search(rows);
+    expect(openFields(result)).toEqual([]);
+    expect(signed(result)).toEqual(AMOUNTS.map(exact));
+  });
+
+  it("ENG-06@engine, FR 3: marks of income beside balances without a minus sign the first amount too", () => {
+    const rows = file(9_000_000, INCOME, ["Amount", "Balance", "Dr/Cr"], (cents, left) => [
+      size(cents),
+      size(left),
+      "CR",
+    ]);
+    const result = search(rows);
+    expect(openFields(result)).toEqual([]);
+    expect(signed(result)).toEqual(INCOME.map(exact));
+  });
 });
