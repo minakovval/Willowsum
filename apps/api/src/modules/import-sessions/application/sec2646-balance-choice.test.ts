@@ -70,6 +70,20 @@ describe("SEC-2646 IMP-17@engine FR 1: a balance choice and another mismatch", (
     expect(lost).toEqual([{ kind: "balance", count: 1, accounts: [] }]);
   });
 
+  it("the same difference from another closing balance asks again", () => {
+    const { carried, lost } = reread(mismatch("799.99", "-0.01"), mismatch("649.99", "-0.01"), "update");
+    expect(carried).toEqual([]);
+    expect(lost).toEqual([{ kind: "balance", count: 1, accounts: [] }]);
+  });
+
+  it("a file the old engine read keeps its choice, as before", () => {
+    const old = (difference: string) => {
+      const file = mismatch("799.99", difference);
+      return { ...file, checks: { ...file.checks, engine: undefined } } as unknown as FileReview;
+    };
+    expect(reread(old("-0.01"), old("170"), "keep").carried).toHaveLength(1);
+  });
+
   it("the same mismatch read again keeps its choice", () => {
     const same = mismatch("799.99", "-0.01");
     expect(reread(same, mismatch("799.99", "-0.01"), "update").carried.map((d) => d.decision)).toEqual([

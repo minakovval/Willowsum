@@ -226,13 +226,28 @@ export function without(
 
 const tableKeys = (answers: EngineAnswers) => Object.keys(answers.tables ?? {}).map(Number);
 
-/** ENG-05@engine FR 10: another chosen currency reopens every table's currency and what was typed in it. */
-export const reopenedByCurrency = (answers: EngineAnswers) =>
+/** What the engine is told of a file's account: the currency chosen for it, and whether it holds money or a debt. */
+export interface AccountTold {
+  readonly currency: string | null;
+  readonly holds: "debt" | "money" | null;
+}
+
+/**
+ * ENG-05@engine FR 10: another chosen currency reopens every table's currency and what was typed in it. ENG-08@engine
+ * FR 7: an account of another kind reopens the answer of the kind and the sign that depends on it; an account of the
+ * kind already answered is no other one. A sum typed for the account goes with either.
+ */
+export const reopenedByAccount = (answers: EngineAnswers, was: AccountTold, now: AccountTold) =>
   without(
     answers,
-    tableKeys(answers).flatMap((table) =>
-      ["currency", ...DEPENDENTS["currency"]!].map((field) => ({ table, field })),
-    ),
+    tableKeys(answers).flatMap((table) => {
+      const answered = answers.tables![table]!.moneyOrDebt ?? null;
+      const kind = was.holds !== now.holds && (was.holds ?? answered) !== now.holds;
+      return [
+        ...(was.currency === now.currency ? [] : ["currency", ...DEPENDENTS["currency"]!]),
+        ...(kind ? ["moneyOrDebt", ...DEPENDENTS["moneyOrDebt"]!, "debited"] : []),
+      ].map((field) => ({ table, field }));
+    }),
   );
 
 /** The column each table's amounts were read from: numbers of columns only. */

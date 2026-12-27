@@ -14,8 +14,9 @@ import {
   ANSWERS_MAX_BYTES,
   auditedAnswers,
   engineAnswersPurpose,
+  reopenedByAccount,
   reopenedByColumns,
-  reopenedByCurrency,
+  type AccountTold,
   withAnswer,
   without,
   type AnswerField,
@@ -948,21 +949,29 @@ export async function previewCurrencyChoice(
     }
     return { plain, decisions, next: chosen.next, files };
   });
-  const changed: typeof before.files = [];
+  const changed: ((typeof before.files)[number] & {
+    readonly was: AccountTold;
+    readonly now: AccountTold;
+  })[] = [];
   for (const file of before.files) {
     const { accountId, batchFileId } = file.cur.parse;
     const account = accountId ? await ctx.ports.account(ctx.householdId, accountId) : null;
-    const told = (decisions: readonly Decided[]) => chosenCurrencyOf(batchFileId, account, decisions);
-    if (told(before.decisions) !== told(before.next)) changed.push(file);
+    // The account stays, so only the currency chosen for it may be another.
+    const told = (decisions: readonly Decided[]): AccountTold => ({
+      currency: chosenCurrencyOf(batchFileId, account, decisions),
+      holds: null,
+    });
+    const [was, now] = [told(before.decisions), told(before.next)];
+    if (was.currency !== now.currency) changed.push({ ...file, was, now });
   }
   if (changed.length === 0) return before.plain;
   return gated(ctx, async () => {
     const rereads = new Map<string, RereadRows>();
     const reopened: AnswerField[] = [];
-    for (const { cur, stored } of changed) {
+    for (const { cur, stored, was, now } of changed) {
       const read = (answers: EngineAnswers) =>
         readAgain(ctx, cur, { kind: "answers", answers, decisions: before.next });
-      const asked = reopenedByCurrency(stored);
+      const asked = reopenedByAccount(stored, was, now);
       let next = await read(asked.answers);
       // The re-read may take another amount column: what was answered about the old one is asked again.
       const columns = reopenedByColumns(

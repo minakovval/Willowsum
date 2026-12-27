@@ -53,8 +53,9 @@ import {
   auditedAnswers,
   dependsOnAmountColumn,
   engineAnswersPurpose,
+  reopenedByAccount,
   reopenedByColumns,
-  reopenedByCurrency,
+  type AccountTold,
   type TableColumn,
 } from "./engine-answers.ts";
 import { chosenCurrencyOf, readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
@@ -242,6 +243,7 @@ export async function requestParse(
   actorId: string,
   batchId: string,
   requests: readonly ParseRequest[],
+  engine?: EngineReread,
 ): Promise<Handed<Batch>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -282,6 +284,8 @@ export async function requestParse(
   // Every named file is being read already: nothing changes, so nothing is written or audited.
   if (todo.length === 0) return { result: batch, handOffs: [] };
   if ((await tx.parsesInLastHour()) + todo.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+  const moved = named && engine && (await engine.ports.newEngine?.(engine.householdId)) ? engine : null;
+  const reviews = moved ? await tx.reviews(batchId) : [];
   let dropped = 0;
   if (named)
     await dropStaleDecisions(
@@ -296,7 +300,18 @@ export async function requestParse(
     await tx.dropReview(batchId);
     dropped = await tx.dropEngineAnswers(batchId);
   }
+  const reopened: AuditChange[][] = [];
+  const decisions = moved ? await tx.decisions(batchId) : [];
   for (const t of todo) {
+    // ENG-08@engine FR 7: another account named for the file reopens the answers that depend on it. Read before the
+    // parse row loses its sealed rows.
+    let columns: TableColumn[] | undefined;
+    if (moved && chosen.get(t.fileId)?.accountId !== undefined && stored.get(t.fileId)?.state === "parsed") {
+      const from = reviews.find((r) => r.batchFileId === t.fileId)?.accountId ?? null;
+      const was = await toldOf(moved, t.fileId, from, moved.before);
+      const now = await toldOf(moved, t.fileId, t.accountId, decisions);
+      columns = await beforeReread(tx, moved, batchId, t.fileId, was, now, reopened, at);
+    }
     const parse: FileParse = {
       batchFileId: t.fileId,
       batchId,
@@ -321,6 +336,7 @@ export async function requestParse(
       batchFileId: t.fileId,
       parseId: parse.parseId,
       ...(t.initial ? { initial: true } : {}),
+      ...(columns && { columns }),
     });
   }
   const state = batch.state === "processing" ? batch.state : move(batch.state, "processing");
@@ -340,7 +356,8 @@ export async function requestParse(
       ...(dropped > 0 ? [{ field: "files.answers.dropped", before: null, after: String(dropped) }] : []),
     ],
   });
-  return { result: processing, handOffs: [h] };
+  const answers = await reopenedHandOffs(tx, deps, batchId, actorId, reopened);
+  return { result: processing, handOffs: [h, ...answers] };
 }
 
 /**
@@ -432,7 +449,7 @@ export async function rereadForKind(
   if (!takesParse(batch.state)) throw new BatchStateErrorFor(batch.state);
   const at = deps.now();
   let queued = 0;
-  const reopened: AuditChange[] = [];
+  const reopened: AuditChange[][] = [];
   for (const [fileId, accountId] of todo) {
     const parse = await tx.lockParse(fileId);
     if (parse?.state !== "parsed") continue;
@@ -440,7 +457,7 @@ export async function rereadForKind(
     const again = engineRead.get(fileId);
     // Read before the parse row loses its sealed rows.
     const columns = again
-      ? await beforeReread(tx, on!, batchId, fileId, again.currency, reopened, at)
+      ? await beforeReread(tx, on!, batchId, fileId, again.was, again.now, reopened, at)
       : undefined;
     const next: FileParse = {
       ...parse,
@@ -474,15 +491,31 @@ export async function rereadForKind(
       changes: [
         { field: "state", before: batch.state, after: processing.state },
         { field: "files.parse", before: null, after: String(queued) },
-        ...reopened,
       ],
     }),
+    ...(await reopenedHandOffs(tx, deps, batchId, actorId, reopened)),
   ];
 }
 
 type AuditChange = BatchHandOff["changes"][number];
 
-/** What `rereadForKind` needs to tell whether the new engine would be told something else. */
+/** One entry per file, so each stays within the audit's ceiling of changes. */
+async function reopenedHandOffs(
+  tx: ParseBatchesTx,
+  deps: BatchesDeps,
+  batchId: string,
+  actorId: string,
+  files: readonly AuditChange[][],
+): Promise<BatchHandOff[]> {
+  const out: BatchHandOff[] = [];
+  for (const changes of files)
+    out.push(
+      await handOff(tx, deps, { entityId: batchId, actorAccountId: actorId, action: "update", changes }),
+    );
+  return out;
+}
+
+/** What a re-read needs to tell whether the new engine would be told something else. */
 export interface EngineReread {
   readonly ports: Pick<ParsePorts, "newEngine" | "account" | "open" | "seal">;
   readonly householdId: string;
@@ -490,45 +523,57 @@ export interface EngineReread {
   readonly before: readonly Decided[];
 }
 
+/** What the engine is told of the file's account under these decisions. */
+async function toldOf(
+  { ports, householdId }: EngineReread,
+  fileId: string,
+  accountId: string | null,
+  decisions: readonly Decided[],
+): Promise<AccountTold> {
+  const account = accountId === null ? null : await ports.account(householdId, accountId);
+  return {
+    currency: chosenCurrencyOf(fileId, account, decisions),
+    holds: accountId === null ? null : account && READ_BY_KIND.has(account.kind) ? "debt" : "money",
+  };
+}
+
 /**
  * ENG-05@engine FR 10: the files the new engine read whose account (their own decision in this request) or chosen
- * currency is now another, by file: the account to read for, and whether the currency changed.
+ * currency is now another, by file: the account to read for, and what the engine was and is now told of it.
  */
 async function engineRereads(
   tx: ParseBatchesTx,
-  { ports, householdId, before }: EngineReread,
+  engine: EngineReread,
   batchId: string,
   inputs: readonly DecisionInput[],
   reviews: readonly FileReview[],
 ) {
   const after = await tx.decisions(batchId);
-  const out = new Map<string, { readonly accountId: string | null; readonly currency: boolean }>();
+  const out = new Map<
+    string,
+    { readonly accountId: string | null; readonly was: AccountTold; readonly now: AccountTold }
+  >();
   for (const review of reviews.filter((r) => r.checks.engine)) {
     const fileId = review.batchFileId;
     const own = inputs.findLast(
       (d) => d.kind === "file-account" && d.account === OWN_ACCOUNT && d.fileId === fileId,
     );
-    const was = review.accountId?.toLowerCase() ?? null;
+    const from = review.accountId?.toLowerCase() ?? null;
     const accountId =
       own?.kind !== "file-account"
-        ? was
+        ? from
         : own.action === "existing"
           ? (own.accountId?.toLowerCase() ?? null)
           : null;
-    const told = async (account: string | null, decisions: readonly Decided[]) =>
-      chosenCurrencyOf(
-        fileId,
-        account === null ? null : await ports.account(householdId, account),
-        decisions,
-      );
-    const currency = (await told(was, before)) !== (await told(accountId, after));
-    if (currency || accountId !== was) out.set(fileId, { accountId, currency });
+    const was = await toldOf(engine, fileId, from, engine.before);
+    const now = await toldOf(engine, fileId, accountId, after);
+    if (was.currency !== now.currency || accountId !== from) out.set(fileId, { accountId, was, now });
   }
   return out;
 }
 
 /**
- * The kept answers as a re-read finds them (FR 10): another currency reopens what depends on it, told in `reopened`.
+ * The kept answers as a re-read finds them (FR 10): another currency or kind reopens what depends on it, told in `reopened`.
  * Returns the amount columns read so far, where a kept answer depends on them.
  */
 async function beforeReread(
@@ -536,19 +581,18 @@ async function beforeReread(
   { ports, householdId }: EngineReread,
   batchId: string,
   fileId: string,
-  currency: boolean,
-  reopened: AuditChange[],
+  was: AccountTold,
+  now: AccountTold,
+  reopened: AuditChange[][],
   at: Date,
 ): Promise<TableColumn[] | undefined> {
   let answers = await storedAnswers(tx, ports, householdId, fileId);
-  if (currency) {
-    const left = reopenedByCurrency(answers);
-    if (left.dropped.length > 0) {
-      reopened.push(...auditedAnswers(answers, left.answers, left.dropped));
-      answers = left.answers;
-      const sealed = await ports.seal(householdId, engineAnswersPurpose(fileId), answersPlain(answers));
-      await tx.saveEngineAnswers(batchId, fileId, sealed, at);
-    }
+  const left = reopenedByAccount(answers, was, now);
+  if (left.dropped.length > 0) {
+    reopened.push([...auditedAnswers(answers, left.answers, left.dropped)]);
+    answers = left.answers;
+    const sealed = await ports.seal(householdId, engineAnswersPurpose(fileId), answersPlain(answers));
+    await tx.saveEngineAnswers(batchId, fileId, sealed, at);
   }
   if (!dependsOnAmountColumn(answers) || !ports.open) return undefined;
   const parse = (await tx.parses(batchId, fileId)).find((p) => p.batchFileId === fileId);

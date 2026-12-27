@@ -1618,7 +1618,14 @@ export const parseImportBatchRoute = defineRoute({
     }
     const run = routeTx(ctx);
     const { result, handOffs } = await guarded(() =>
-      inSpace(ctx, (q) => requestParse(deps, batchesTx(q), userId, params.batchId, requests)),
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const engine =
+          requests.length > 0 && (await parse.reparse?.newEngine?.(householdId))
+            ? { ports: parse.reparse!, householdId, before: await tx.decisions(params.batchId) }
+            : undefined;
+        return requestParse(deps, tx, userId, params.batchId, requests, engine);
+      }),
     );
     await handOffNow(audit, householdId, handOffs);
     return presentBatch(result, await run((tx) => tx.files(result.id)), ctx.principal);

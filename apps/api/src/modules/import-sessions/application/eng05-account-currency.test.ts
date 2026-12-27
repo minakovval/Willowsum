@@ -36,6 +36,14 @@ const ACCOUNTS: Record<string, readonly string[]> = {
 const AT = new Date("2026-07-01T10:00:00Z");
 const encode = (text: string) => new TextEncoder().encode(text);
 const parser = isolatedStatementParser();
+// Each reading starts a fresh worker that loads the code again (~0.5–1 s, more under CI's coverage), and a reading is a
+// pure function of what it is given: the same one is made once in this file and copied to each test that asks again.
+const readings = new Map<string, Promise<unknown>>();
+const once = async <T>(given: readonly unknown[], read: () => Promise<T>): Promise<T> => {
+  const key = JSON.stringify(given);
+  if (!readings.has(key)) readings.set(key, read());
+  return structuredClone(await readings.get(key)) as T;
+};
 
 const CENTS = [-1000, -500, 10000, -2000, -700, 1500, -300, -800];
 /** The balance chain proves the amounts, so the reading has rows: it starts on record 2, under the opening balance. */
@@ -162,18 +170,23 @@ async function world(bytes: Uint8Array, setup: Setup = {}) {
     recipeForFormat: async () => null,
     account: async (_household, account) =>
       ACCOUNTS[account] ? { currencies: ACCOUNTS[account], kind: "current" } : null,
-    parse: (_household, from, options, statement) => parser.parse(from, options, statement),
+    parse: (_household, from, options, statement) =>
+      once(["parse", [...from], options, statement], () => parser.parse(from, options, statement)),
     seal: async (_household, _purpose, plain) => plain,
     open: async (_household, _purpose, sealed) => sealed,
     recordUse: async () => {},
     newEngine: async () => own.on,
     readEngine: vi.fn((from, input, given) => {
       inputs.push(input);
-      return parser.readEngine(() => Promise.resolve(from), input, given);
+      return once(["engine", [...from], input, given], () =>
+        parser.readEngine(() => Promise.resolve(from), input, given),
+      );
     }),
     readBoth: vi.fn((_household, from, statement, input, given) => {
       inputs.push(input);
-      return parser.readBoth(() => Promise.resolve(from), statement, input, given);
+      return once(["both", [...from], statement, input, given], () =>
+        parser.readBoth(() => Promise.resolve(from), statement, input, given),
+      );
     }),
   };
   const ctx: ReparseContext = {
