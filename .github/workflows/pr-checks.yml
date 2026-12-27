@@ -16,7 +16,7 @@ name: PR checks
 #   merged PR did not need it. `requirements`, `secrets`, `security` and `changes` (and `traceability`) always run.
 #
 # Heavy tests once per PR, before the merge (owner 2026-12-21, docs/decisions/log/2026-12-21-owner-heavy-tests-once.md):
-# on a draft PR `changes` says `deferred=true`, and `api-integration` and `e2e` are skipped; the job
+# on a draft PR `changes` says `deferred=true`, and `api-integration` and `e2e-parts` (with its gate `e2e`) are skipped; the job
 # `heavy-tests-deferred` then succeeds as a mark that they have not run, and no merge tool takes such a head as green.
 # «Ready for review» starts the whole run at once (owner 2026-12-25: it does not wait for the draft's run of the same
 # commit), and so does every later push to a PR that is not a draft.
@@ -94,6 +94,9 @@ jobs:
           node-version: 22
       - name: Requirements checker unit tests
         run: node --test tools/req-check
+      # The split of the e2e specs and integration files into parts (no spec lost). Offline, instant.
+      - name: Test balance unit tests
+        run: node --test 'tools/test-balance/**/*.test.mjs'
       # Owner decisions of this PR's decision-log files must reach docs/requirements/ (or link a follow-up, or say
       # «без змін вимоги»); only files added or changed in the PR are read, never history.
       - name: Owner decisions are carried into requirements
@@ -652,12 +655,20 @@ jobs:
           if [ "$INTEGRATION" = "skipped" ] && [ "$DEFERRED" = "true" ]; then exit 0; fi
           test "$INTEGRATION" = "success"
 
-  e2e:
+  e2e-parts:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.e2e != 'false' && needs.changes.outputs.deferred != 'true' }}
     # NFR-07@PoC: end-to-end tests at 1280 px in Chromium (WebKit dropped from CI, owner 2026-11-20; Firefox from PoC v2), and the contrast check of
     # every route (DS-06@PoC AC2). The static build behind `vite preview`, the real API process and a fresh database
     # (apps/web/e2e). Only Chromium is installed, and it is cached by the Playwright version.
+    # CICD-02: all the specs run as two parts of about equal time, each on a stack of its own (`WS_E2E_PART`,
+    # playwright.config.ts; tools/test-balance); a PR with selected specs runs one part. When `changes` fails its outputs
+    # are empty and both parts run. The required check is the job `e2e` below.
+    name: e2e ${{ matrix.part }}
+    strategy:
+      fail-fast: false # a failure in one part still reports every failing spec of the other
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.e2e_specs != '' && '[{"part":"part 1/1","split":"1/1","id":"1"}]' || '[{"part":"part 1/2","split":"1/2","id":"1"},{"part":"part 2/2","split":"2/2","id":"2"}]') }}
     runs-on: ubuntu-latest
     # 40 = temporary, slow runners: on 2026-12-23 all 540 tests passed in 29.2 min and the limit of 30 cancelled the run (normal: 15–21 min).
     # A browser cache miss (only after a Playwright version change) adds up to 6 min of browser download; this limit still caps it.
@@ -683,6 +694,7 @@ jobs:
       # environment and never inlined into the script (security-review): the value is file names from the PR, validated as plain
       # `e2e/<name>.spec.ts` words by the script; the step below only splits it into arguments.
       E2E_SPECS: ${{ needs.changes.outputs.e2e_specs }}
+      WS_E2E_PART: ${{ matrix.split }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -760,11 +772,26 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.id }}
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
           retention-days: 7
+
+  e2e:
+    needs: [changes, e2e-parts]
+    if: ${{ !cancelled() && needs.changes.outputs.e2e != 'false' && needs.changes.outputs.deferred != 'true' }}
+    # The required check `e2e`: passes only when every part passed. It is skipped, and counts as passed or deferred, in
+    # the same cases as the parts. Any other result of the parts (failure, cancelled, skipped) fails it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every e2e part passed
+        env:
+          PARTS: ${{ needs.e2e-parts.result }}
+        run: |
+          echo "e2e-parts: $PARTS"
+          test "$PARTS" = "success"
 
   infra:
     needs: changes

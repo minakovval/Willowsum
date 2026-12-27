@@ -44,8 +44,9 @@ const NARROW = {
  * acceptable».
  */
 // specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
-// web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
-export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
+// web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327); tools/test-balance
+// decides which specs each e2e part runs (CICD-02).
+export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$|tools\/test-balance\/)/;
 
 /**
  * Light process until the first server launch (owner, 2026-12-23): a PR also runs the e2e for server or money code of a
@@ -67,7 +68,7 @@ export const e2eWebScreen = (name) => E2E_WEB.test(name) && !NOT_CODE.test(name)
  * (tools/pr-rules is in EVERYTHING and still runs it) and the root lint, format and ignore files. Anything else
  * (apps/, packages/, manifests, the lockfile, build config, the specs and their harness, an unknown path) runs it.
  */
-const E2E_NOT_READ = /^(infra\/|tools\/(?!synthetic\/|test-guards\/)|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
+const E2E_NOT_READ = /^(infra\/|tools\/(?!synthetic\/|test-guards\/|test-balance\/)|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
 
 /** @param {string[]} names paths changed since the last green run (renames: both names) */
 export function e2eMainNeeded(names) {
@@ -105,8 +106,8 @@ export function jobsToRun(files, { truncated = false, engineIdle = false } = {})
  *   reads vite.config.ts and what it imports (the apps/web root files and src/auth/captcha/config.ts, kept);
  * - packages/ui and packages/i18n: not dependencies of apps/api (only unit tests of `api checks` read them);
  * - the repository tools that apps/api and its workspace dependencies (packages/api-contract, packages/domain-kernel,
- *   tools/synthetic) never import; tools/test-guards, tools/local-env and tools/ci-gates (the vitest configs) are
- *   imported, so they are not listed.
+ *   tools/synthetic) never import; tools/test-guards, tools/local-env, tools/ci-gates and tools/test-balance (the
+ *   vitest configs) are imported, so they are not listed.
  * A package.json anywhere (the install of every shard) and every other path (apps/api, the dependencies above, root
  * config, infra, evaluator, the ARC-01 catalogue, an unknown or new folder) run them. Fail closed as everywhere.
  */
@@ -161,8 +162,8 @@ export function olderPrRun(runs) {
   return (o, r) => suites.has(o.check_suite?.id) && suites.has(r.check_suite?.id) && o.check_suite.id < r.check_suite.id;
 }
 
-const HEAVY_RUN = /^(e2e|api integration \d+\/\d+)$/;
-const HEAVY_SKIP = /^(e2e|api (integration \d+\/\d+|\$\{\{ matrix\.part \}\}))$/;
+const HEAVY_RUN = /^(e2e( part \d+\/\d+)?|api integration \d+\/\d+)$/;
+const HEAVY_SKIP = /^(e2e( (part \d+\/\d+|\$\{\{ matrix\.part \}\}))?|api (integration \d+\/\d+|\$\{\{ matrix\.part \}\}))$/;
 
 /**
  * The check runs by check suite (one suite = one workflow run; a re-run, full or partial, stays in it), the latest of

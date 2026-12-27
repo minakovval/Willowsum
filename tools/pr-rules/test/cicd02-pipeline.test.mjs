@@ -48,7 +48,7 @@ test('CICD-02@poc FR 2: no test is disabled to get a green status: no unconditio
 });
 
 test('CICD-02@poc FR 2: the pipeline does not mask a failing test step with «|| true»', () => {
-  for (const name of ['web', 'api-parts', 'api-integration', 'e2e', 'requirements', 'security', 'local-env', 'infra']) {
+  for (const name of ['web', 'api-parts', 'api-integration', 'e2e-parts', 'e2e', 'requirements', 'security', 'local-env', 'infra']) {
     const runs = [...job(name).matchAll(/^\s+(?:- )?run: (.+)$/gm)].map((m) => m[1]);
     for (const r of runs) assert.doesNotMatch(r, /(?:test|typecheck|lint|audit|check)[^|]*\|\| true/, `${name}: ${r}`);
   }
@@ -88,7 +88,7 @@ test('CICD-02@poc FR 9: migrations are checked in the api job', () => {
 });
 
 test('CICD-02@poc FR 10: e2e tests of the web app run in the e2e job, in Chromium at 1280 px; there is no admin panel job in PoC', () => {
-  const e2e = job('e2e');
+  const e2e = job('e2e-parts');
   assert.match(e2e, /pnpm test:e2e/);
   assert.match(e2e, /1280 px/);
   assert.match(e2e, /playwright install --only-shell chromium/);

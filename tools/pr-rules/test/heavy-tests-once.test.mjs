@@ -21,7 +21,7 @@ test('pr-checks.yml: «ready for review» starts a run, and only the heavy jobs,
   assert.match(wf, /^on:\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]/m);
   assert.match(job('changes'), /^ {6}deferred: \$\{\{ steps\.paths\.outputs\.deferred \}\}$/m);
   const readers = [...wf.matchAll(/^ {2}([\w-]+):\n((?: {4,}.*\n|\s*\n)*)/gm)].filter((m) => /outputs\.deferred/.test(m[2])).map((m) => m[1]);
-  assert.deepEqual(readers, ['changes', HEAVY_DEFERRED_JOB, 'api-integration', 'api', 'e2e']);
+  assert.deepEqual(readers, ['changes', HEAVY_DEFERRED_JOB, 'api-integration', 'api', 'e2e-parts', 'e2e']);
   const marker = job(HEAVY_DEFERRED_JOB);
   assert.match(marker, /^ {4}if: \$\{\{ needs\.changes\.outputs\.deferred == 'true' \}\}$/m);
   assert.doesNotMatch(marker, /^ {4}name:/m); // the check run is named by the key, which the merge tools look for
