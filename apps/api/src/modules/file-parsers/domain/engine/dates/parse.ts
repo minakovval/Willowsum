@@ -2,7 +2,7 @@
 // written and the century or the missing year is the column's to tell. A cell is bounded and no expression here
 // backtracks more than over that bound, so the work is linear.
 import { eraYear } from "../../calendars.ts";
-import { MAX_SHAPED_CHARS } from "../table/shape.ts";
+import { MAX_SHAPED_CHARS, unmarkedText } from "../table/shape.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { exists } from "./calendar.ts";
 import { isDoubtfulMonth, monthOfName } from "./month-names.ts";
@@ -163,6 +163,6 @@ export function parseDate(cell: string): ParsedDate | null {
   while (end > start && stripInvisible(trimmed[end - 1]!).trim() === "") end--;
   const inner = trimmed.slice(start, end);
   if (stripInvisible(inner) !== inner) return null;
-  const core = inner.normalize("NFC").replace(TIME, "").replace(YEAR_WORD, "");
+  const core = unmarkedText(inner).normalize("NFC").replace(TIME, "").replace(YEAR_WORD, "");
   return yearFirst(core) ?? numeric(core) ?? named(core);
 }

@@ -21,11 +21,17 @@ const FIGURE = new RegExp(
 );
 const CURRENCY = /^(?:\p{Sc}|[A-Z]{3})$/u;
 
+// Not with hyphens: «'00-00-00» is how a sort code is written.
+const MARKED_DATE = /^'\d{1,2}([/.])\d{1,2}(?:\1(?:\d{2}){1,2})?$/;
+
+/** A spreadsheet writes `'` before a value to keep it as text («'28/10»): the mark is no part of a date. */
+export const unmarkedText = (text: string): string => (MARKED_DATE.test(text) ? text.slice(1) : text);
+
 export function cellShape(cell: string): CellShape {
   if (cell.length > MAX_SHAPED_CHARS) return "text";
   const seen = stripInvisible(cell).trim();
   if (seen === "") return "empty";
-  if (DATE.test(seen)) return "date";
+  if (DATE.test(unmarkedText(seen))) return "date";
   if (FIGURE.test(seen)) return "figure";
   return CURRENCY.test(seen) ? "currency" : "text";
 }
