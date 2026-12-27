@@ -30,7 +30,8 @@ capability), [requirement format](.claude/references/requirements-format.md) (re
 
 1. The task names a requirement ID and has a recorded estimate (code in SP, research with a question and a dollar cap);
    without either, do not start. At 2× the estimate stop, ask the owner and say why it grew. **One PR per topic**: 300–800 lines of code with tests is the
-   guide. Put small fixes of one topic together; split what is bigger. More than 800 lines in more than one module
+   guide. Small fixes go together in one PR, also from different topics; money, security and the database always go
+   alone (`pr-pipeline` §1). Split what is bigger. More than 800 lines in more than one module
    (tests and the generated contract not counted) needs the label `size-exception` and a body line
    `Рішення власника (YYYY-MM-DD): … size-exception …`.
    No code for a later release until the owner approved its design and started development.

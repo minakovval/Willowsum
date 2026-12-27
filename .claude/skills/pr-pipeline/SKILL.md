@@ -16,7 +16,13 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
    2026-12-26). Research: a question and a cap in dollars, in the thread's first checklist. At 2× the estimate (SP × the current SP price, or the cap) stop, ask the owner
    and say why it grew
    ([sp.md](../../../docs/process/sp.md) §2).
-   **Pick** one topic. Check that no open PR changes the same files (`gh api repos/{owner}/{repo}/pulls/N/files`).
+   **Pick** one topic, or one batch of small fixes (owner, 2026-12-27). Small: about 150 changed lines or fewer (P50),
+   no requirement change, no question to the owner. Fixes wait for each other until the batch has about 300 lines or
+   the working day ends. One SP estimate for the whole batch; one commit per fix; the title takes the ID of the largest
+   fix; the body lists every fix with its ID or issue. A fix that holds the others back leaves the batch.
+   Always alone, never waiting for a batch: anything `sensitive` (money, import, sign-in, security, people's data,
+   database schema, infrastructure, pipeline) and every S1.
+   Check that no open PR changes the same files (`gh api repos/{owner}/{repo}/pulls/N/files`).
 2. **Author**: a `pr-author` agent (Sonnet; Opus for money, encryption, schema) with `implement-requirement`, in its own
    worktree. The brief names the `SP:` line, the ID and slice, the files to read, the branch, the session URL for the trailers, and
    `PR: #N` once it exists (token records are found by it). Do not repeat what the skill says. The PR opens as a draft.
