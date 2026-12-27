@@ -364,6 +364,11 @@ describe("a table longer than the rows tried first", () => {
     expect(amountsOf(found)).toEqual(asked);
   });
 
+  it("ENG-03@engine FR 5: first rows that print no balance leave the rest to prove", () => {
+    const rows = table().map((made, i) => (i < 64 ? { ...made, balance: null } : made));
+    proven(decide(rows), "as-marked");
+  });
+
   it.each([
     ["only after the rows tried first", 80],
     ["only among the rows tried first", 3],
