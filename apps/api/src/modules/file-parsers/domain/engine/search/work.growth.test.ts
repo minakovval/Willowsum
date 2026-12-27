@@ -151,6 +151,34 @@ describe("a spent bound of work", () => {
       expect(() => searchTable(input(moved, { answers }), work)).toThrow("does not belong");
     }
   });
+
+  it("ENG-06@engine edge case 11: beside a person's columns a refuted fee and a record not asked about stay refused", () => {
+    let balance = 100_000;
+    // The balance proves that the fee is beside the amount, and no row is asked about.
+    const charged = [
+      ["Date", "Payee", "Amount", "Fee", "Balance"],
+      ...AMOUNTS.map((cents, i) => {
+        const fee = i % 3 === 0 ? 50 + i : 0;
+        balance += cents - fee;
+        return [day(i), "Shop", money(cents), fee ? money(fee) : "", money(balance)];
+      }),
+    ];
+    const roles = { amount: 2, balance: 4 };
+    const run = (
+      more: Partial<NonNullable<SearchInput["answers"]>>,
+      bound: Parameters<typeof newWork>[0],
+    ) => {
+      const answers = { table: input(charged).table.firstRecord, roles, ...more };
+      return searchTable(input(charged, { answers }), newWork(bound));
+    };
+    for (const bound of [{}, { walked: 1 }]) {
+      expect(() => run({ feeIncluded: true }, bound)).toThrow("does not belong");
+      expect(() => run({ recordClasses: [{ record: 1, value: "balance" }] }, bound)).toThrow(
+        "does not belong",
+      );
+      expect(run({ feeIncluded: false }, bound).reading!.operations).toHaveLength(AMOUNTS.length);
+    }
+  });
 });
 
 describe("what a bound does not reach", () => {

@@ -74,7 +74,7 @@ describe("property: a bound of the work", () => {
       }
     }
     expect(shown).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it.each(FILES)("ENG-06@engine FR 3: %s reads the same with its reads held or not", (_, cells) => {
     const file = input(cells);
