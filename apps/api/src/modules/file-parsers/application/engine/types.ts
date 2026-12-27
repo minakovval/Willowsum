@@ -72,8 +72,8 @@ export interface EngineAnswers {
   };
   /** «Рік правильний»: the years the file's `old-year` fields show; a list once there are several. */
   readonly oldYear?: number | readonly number[];
-  /** By the first record of the table. */
   readonly balance?: EngineBalance;
+  /** By the first record of the table. */
   readonly tables?: Readonly<Record<string, EngineTableAnswers>>;
 }
 
