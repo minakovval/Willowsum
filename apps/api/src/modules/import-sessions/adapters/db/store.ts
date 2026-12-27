@@ -566,6 +566,7 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
       );
       return rows[0]?.answers_sealed ?? null;
     },
+    // No viewer is checked here: the caller checks access to the batch first.
     async saveEngineAnswers(batchId, batchFileId, sealed, at) {
       await q.query(
         `INSERT INTO file_engine_answers (household_id, batch_id, batch_file_id, answers_sealed, updated_at)

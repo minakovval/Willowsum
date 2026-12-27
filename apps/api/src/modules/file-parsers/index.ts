@@ -35,6 +35,7 @@ export {
   READ_LIMITS,
   TABLE_WINDOW_LIMITS,
   statementOfEngine,
+  ANSWER_CODES,
   shapedAnswers,
   TABLE_ANSWER_KEYS,
 } from "./application/index.ts";

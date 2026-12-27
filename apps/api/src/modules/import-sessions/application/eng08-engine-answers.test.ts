@@ -2,7 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import { TABLE_ANSWER_KEYS, type EngineAnswers, type EngineTableAnswers } from "../../file-parsers/index.ts";
-import { engineAnswersPurpose, auditedAnswers, withAnswer, without } from "./engine-answers.ts";
+import {
+  ANSWERS_MAX_BYTES,
+  AnswersRefused,
+  answersPlain,
+  auditedAnswers,
+  engineAnswersPurpose,
+  withAnswer,
+  without,
+} from "./engine-answers.ts";
 
 const OWNER = "00000000-0000-4000-8000-000000000009";
 const FULL: EngineTableAnswers = {
@@ -11,7 +19,7 @@ const FULL: EngineTableAnswers = {
   number: "comma",
   states: [{ value: "done", meaning: "executed" as never }],
   recordClasses: [{ record: 7, value: "operation" }],
-  dateOrder: "DMY" as never,
+  dateOrder: "dmy" as never,
   year: 2026,
   primaryDate: 0,
   currency: { kind: "one", code: "EUR" },
@@ -37,7 +45,7 @@ describe("ENG-08@engine FR 7: a new answer and the ones that depend on it", () =
     ["roles", { roles: { amount: 4, balance: 3 } }, ["number", "debited", "direction", "feeIncluded"]],
     ["moneyOrDebt", { moneyOrDebt: "debt" }, ["direction"]],
     ["primaryDate", { primaryDate: 1 }, ["dateOrder", "year"]],
-    ["dateOrder", { dateOrder: "MDY" }, ["year"]],
+    ["dateOrder", { dateOrder: "mdy" }, ["year"]],
     ["currency", { currency: { kind: "one", code: "UAH" } }, ["debited"]],
     ["number", { number: "dot" }, []],
     ["year", { year: 2025 }, []],
@@ -140,6 +148,13 @@ describe("ENG-08@engine FR 7: a new answer and the ones that depend on it", () =
     expect(made.dropped).toHaveLength(TABLE_ANSWER_KEYS.length + 2);
   });
 
+  it("ENG-08@engine FR 6: answers longer than their bound are refused, never cut", () => {
+    const sized = (length: number) => ({ encoding: "x".repeat(length) });
+    const bare = answersPlain(sized(0)).length;
+    expect(answersPlain(sized(ANSWERS_MAX_BYTES - bare))).toHaveLength(ANSWERS_MAX_BYTES);
+    expect(() => answersPlain(sized(ANSWERS_MAX_BYTES - bare + 1))).toThrow(AnswersRefused);
+  });
+
   it("the answers are sealed for the file of the batch, not for a parse", () => {
     expect(engineAnswersPurpose(OWNER)).toBe("engine-answers:00000000000040008000000000000009");
   });
@@ -179,10 +194,40 @@ describe("ENG-08@engine FR 13: what the audit is told of a change", () => {
     for (const word of [SECRET, CARD, "233566001", "7777", "411111"]) expect(told).not.toContain(word);
   });
 
+  it.each([
+    ["states", "meaning", "value"],
+    ["recordClasses", "value", "record"],
+  ])("ENG-08@engine FR 13: two %s that swap their codes are told as changed", (field, code, id) => {
+    const [one, two] = field === "states" ? ["passed", "void"] : ["total", "operation"];
+    const own = (a: string, b: string) => ({
+      tables: {
+        "1": {
+          [field]: [
+            { [id]: 1, [code]: a },
+            { [id]: 2, [code]: b },
+          ],
+        },
+      },
+    });
+    const [told] = auditedAnswers(own(one!, two!), own(two!, one!), []);
+    expect(told!.after).toBe(`${told!.before};changed=2`);
+  });
+
+  it("ENG-08@engine FR 13: owners past the eighth are counted, a change of one of them too", () => {
+    const owners = (last: string) => ({
+      accounts: {
+        owners: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i, i < 8 ? OWNER : last])),
+      },
+    });
+    const [told] = auditedAnswers(owners(OWNER), owners("skip"), []);
+    expect(told!.before).toMatch(/,more=1$/);
+    expect(told!.after).toBe(`${told!.before};changed=1`);
+  });
+
   it("ENG-08@engine AC16: «порядок дати» before and after, and nothing else of the reading", () => {
-    const after = change({ dateOrder: "MDY" as never });
+    const after = change({ dateOrder: "mdy" as never });
     expect(auditedAnswers(STORED, after.answers, after.reopened)).toEqual([
-      { field: "files.answers.t1.dateOrder", before: "DMY", after: "MDY" },
+      { field: "files.answers.t1.dateOrder", before: "dmy", after: "mdy" },
       { field: "files.answers.t1.year", before: "2026", after: "reopened" },
     ]);
   });
