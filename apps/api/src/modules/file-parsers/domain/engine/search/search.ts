@@ -1,7 +1,7 @@
 // «The file and the person's answers → the result» (ENG-06 FR 3, FR 4, FR 5, FR 11; IMP-06 FR 2): the joint search over
 // the readings of one statement table. An answer never patches a result: it runs the search again. A field is proven
 // only when every set of roles whose balance chain holds agrees on it; in doubt it stays open.
-import { Decimal, DomainError } from "@willowsum/domain-kernel";
+import { Decimal, DomainError, isCurrencyCode } from "@willowsum/domain-kernel";
 
 import {
   answerDateOrder,
@@ -53,7 +53,7 @@ import {
   type Enumeration,
   type RoleSet,
 } from "./enumerate.ts";
-import { feeCell, isNet, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
+import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
 import {
   moneyOf,
   type CurrencyChoice,
@@ -63,12 +63,13 @@ import {
   type RowMoney,
 } from "./money.ts";
 import { mentionOf } from "../currency/mention.ts";
+import { CURRENCY_WORDS } from "../currency/words.ts";
 import { dateRole } from "../words/hints.ts";
 import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
-import { directionCell, readTable, type Table } from "./roles.ts";
+import { directionCell, namesFee, readTable, type Table } from "./roles.ts";
 import {
   knownMeaning,
   MAX_PROVEN_STATES,
@@ -1182,13 +1183,44 @@ interface Fees {
   readonly open: boolean;
 }
 
-function feesOf({ table }: Context, chosen: Chosen, signed: ReadonlyMap<number, Decimal | null>): Fees {
+/**
+ * The records whose fee is taken off though no link of the chain checks it, and whose own printed currency is that of
+ * no checked fee: the chain proves the currency of the fees inside its links only (the first row has none).
+ */
+function unprovenFees(table: Table, read: Read, direction: Direction | null): ReadonlySet<number> {
+  if (!read.separate || !direction) return new Set();
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const unlinked = new Set(direction.unlinked);
+  const charged = [
+    ...read.operations.map(({ index }, i) => ({ index, checked: !unlinked.has(i) })),
+    ...read.aside.map(({ index }) => ({ index, checked: false })),
+  ].flatMap(({ index, checked }) => {
+    const row = rowOf.get(index);
+    return row !== undefined && feeCell(table, row)?.fee
+      ? [{ index, checked, codes: table.feeCodes[row]! }]
+      : [];
+  });
+  const proven = new Set(charged.filter(({ checked }) => checked).map(({ codes }) => codes));
+  // Without a checked fee it was the person who said that it is beside the amounts.
+  if (proven.size === 0) return new Set();
+  return new Set(
+    charged.filter(({ checked, codes }) => !checked && !proven.has(codes)).map(({ index }) => index),
+  );
+}
+
+function feesOf(
+  { table }: Context,
+  chosen: Chosen,
+  signed: ReadonlyMap<number, Decimal | null>,
+  direction: Direction | null,
+): Fees {
   const { read } = chosen;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const unproven = read ? unprovenFees(table, read, direction) : new Set<number>();
   const separate = !!read?.separate;
   const unchecked =
-    read && typeof read.set.amount === "number" && table.fees.length > 0
-      ? uncheckedFees(table, read.set.amount, read.set.balance, separate ? signed : null)
+    read && table.fees.length > 0
+      ? uncheckedFees(table, columnsOfAmount(read.set.amount), read.set.balance, separate ? signed : null)
       : null;
   return {
     separate,
@@ -1198,7 +1230,11 @@ function feesOf({ table }: Context, chosen: Chosen, signed: ReadonlyMap<number, 
       const own = amounts.some((column) => table.fees.includes(column));
       const cell = own ? null : feeCell(table, rowOf.get(record) ?? -1);
       const loose = !!read && looseFee(table, amounts, rowOf.get(record) ?? -1);
-      return { cell, unchecked: loose || (!own && (unchecked ? unchecked.has(record) : !!cell?.unread)) };
+      return {
+        cell,
+        unchecked:
+          loose || unproven.has(record) || (!own && (unchecked ? unchecked.has(record) : !!cell?.unread)),
+      };
     },
   };
 }
@@ -1301,7 +1337,76 @@ export function prepare(input: SearchInput): Prepared {
 
 export const searchTable = (input: SearchInput): SearchResult => searchPrepared(input, prepare(input));
 
-export function searchPrepared(input: SearchInput, { table, seen }: Prepared): SearchResult {
+/**
+ * Whether the file prints a currency of the amounts: a column of currencies, the balance, or the amount itself; while
+ * the amount is not chosen, every column that may be it. A currency of a rate, a limit or a cashback says nothing.
+ */
+function amountCurrencyPrinted(table: Table, roles: RoleSet | undefined): boolean {
+  if (table.currencyListed) return true;
+  const prints = (column: number) => table.printsCurrency.has(column);
+  const figures = [...table.figures.values()].filter((f) => !table.fees.includes(f.column));
+  if (figures.some((f) => (f.hint.balance || f.column === roles?.balance) && prints(f.column))) return true;
+  const amounts = roles
+    ? columnsOfAmount(roles.amount)
+    : figures
+        .filter((f) => !f.excluded && !f.hint.balance && !isRateOrNumber(table.headers[f.column]!))
+        .map((f) => f.column);
+  return amounts.length > 0 && amounts.every(prints);
+}
+
+/** The words that make a line above the table speak of the account itself; «card» is left out: it has its own fees. */
+const ACCOUNT_WORDS: ReadonlySet<string> = new Set([
+  ...CURRENCY_WORDS,
+  ...["account", "acct", "iban", "balance", "konto", "rekening", "compte", "cuenta", "conto", "rachunek"],
+  ...["rachunku", "saldo", "solde", "рахунок", "рахунку", "залишок", "залишку"],
+]);
+
+/** A code in just any line («Overdraft charge: 5 USD», a rate) names no account. */
+const namesAccount = (line: string): boolean =>
+  !namesFee(line) &&
+  line
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .some((word) => ACCOUNT_WORDS.has(word));
+
+/**
+ * Whether the currency of the fee is surely that of the account. What the person chose or answered and every line above
+ * the table must allow it; where the file prints no currency of the amounts, the person or a line about the account must
+ * say it.
+ */
+function feeInDoubt(input: SearchInput, table: Table): boolean {
+  if (table.feeCurrencies.length === 0) return false;
+  const answered = input.answers?.currency;
+  const person = [
+    ...(input.chosenCurrency && isCurrencyCode(input.chosenCurrency) ? [[input.chosenCurrency]] : []),
+    ...(answered?.kind === "one" ? [[answered.code]] : []),
+  ];
+  const above = (input.lines ?? []).map((line) => {
+    const { codes, shared } = mentionOf(line, "line");
+    return { line, said: [...codes.map((code) => [code]), ...shared] };
+  });
+  const named = person.length > 0 || above.some(({ line, said }) => said.length > 0 && namesAccount(line));
+  if (!named && !amountCurrencyPrinted(table, input.answers?.roles)) return true;
+  const account = [...person, ...above.flatMap(({ said }) => said)];
+  return table.feeCurrencies.some((fee) => account.some((own) => !own.some((code) => fee.includes(code))));
+}
+
+/**
+ * A doubt about the currency of the fee never breaks a balance chain: where the chain holds with the fee taken off, it
+ * is taken off. Where nothing proves it, the doubt keeps the fee out of the sums and marks its rows.
+ */
+export function searchPrepared(input: SearchInput, prepared: Prepared): SearchResult {
+  const { table } = prepared;
+  // What is prepared does not hang on the currency, so the doubt is told here.
+  if (!table.feeUnsure && !feeInDoubt(input, table)) return searchWith(input, prepared, table);
+  const careful = searchWith(input, prepared, { ...table, feeDoubt: true });
+  // Several fees or fees given back are never used; without a balance there is no chain.
+  if (table.feeDoubt || prepared.seen.balances.length === 0) return careful;
+  const taken = searchWith(input, prepared, table);
+  return taken.chain === "holds" && taken.feeIncluded === false ? taken : careful;
+}
+
+function searchWith(input: SearchInput, { seen }: Prepared, table: Table): SearchResult {
   const { table: found, answers } = input;
   checkStates(input, table);
   checkFee(input);
@@ -1331,7 +1436,7 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     signed = signedOf(context, read!, direction!);
     own = currencyOf(context, read!, direction!, signed, states.voided);
   }
-  const fees = feesOf(context, chosen, signed);
+  const fees = feesOf(context, chosen, signed, direction);
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
   // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.
@@ -1436,6 +1541,19 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     read && direction && own && main
       ? readingOf(context, read, signed, direction, states, own, balance === undefined, fees)
       : null;
+  const report = reportOf({
+    cells: input.cells,
+    found,
+    table,
+    ledger: (read ?? chosen.unused)?.ledger ?? null,
+    amountColumns: read ? columnsOfAmount(read.set.amount) : [],
+    operations: new Set(reading?.operations.map((operation) => operation.record)),
+    setAside: new Set(own?.money.typable),
+    voided: states.voided,
+  });
+  const toLook =
+    reading?.operations.some((operation) => operation.marks.includes("fee-unchecked")) ||
+    report.some((row) => row.marks.includes("fee-unchecked"));
   const broke = broken ?? (person ? unheld : null);
   const breaks = broke?.broken ?? (person ? null : seen.broken);
   const difference = broke?.difference ?? (person ? null : seen.difference);
@@ -1489,25 +1607,13 @@ export function searchPrepared(input: SearchInput, { table, seen }: Prepared): S
     dates,
     mainDates: main,
     reading,
-    money:
-      own && reading?.operations.some((operation) => operation.marks.includes("fee-unchecked"))
-        ? { ...own.money, review: true }
-        : (own?.money ?? null),
+    money: own && toLook ? { ...own.money, review: true } : (own?.money ?? null),
     feeIncluded: read && hasFee(table, read.set.amount) && !fees.open ? !fees.separate : null,
     breaks,
     status: told && reading && asked.length > 0 ? statusUnderStates(told, unproven) : told,
     live: chosen.live,
     chain: read?.chain.state ?? null,
-    report: reportOf({
-      cells: input.cells,
-      found,
-      table,
-      ledger: (read ?? chosen.unused)?.ledger ?? null,
-      amountColumns: read ? columnsOfAmount(read.set.amount) : [],
-      operations: new Set(reading?.operations.map((operation) => operation.record)),
-      setAside: new Set(own?.money.typable),
-      voided: states.voided,
-    }),
+    report,
     exhausted: seen.exhausted,
     checkedSets: seen.checked,
   });

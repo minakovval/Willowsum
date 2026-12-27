@@ -98,6 +98,12 @@ export const SHORT_FORMS: ReadonlyMap<string, readonly string[]> = new Map([
   ["Kc", ["CZK"]],
 ]);
 
+/**
+ * Short forms that count in any letter case: with a final dot, or these that are no word or country code without one. A
+ * bare «FR» or «ft» is a country, a day or a length.
+ */
+export const ANY_CASE_WITHOUT_DOT: ReadonlySet<string> = new Set(["sfr", "kc", "zl"]);
+
 /** A sign proves nothing, not even one only one currency prints: it orders the variants. */
 export const SIGNS: Readonly<Record<string, readonly string[]>> = {
   $: DOLLARS,

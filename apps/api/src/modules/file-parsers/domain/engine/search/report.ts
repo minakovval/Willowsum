@@ -3,20 +3,28 @@
 import type { LedgerRecord, RecordClass, RecordMark, RecordReason } from "../ledger.ts";
 import type { FoundTable } from "../table/find.ts";
 import { isNoValue } from "../table/values.ts";
+import { feeCell, looseFee } from "./fee.ts";
 import { HEADER_WORDS, named, type Table } from "./roles.ts";
 
 /**
- * `securities-quantity`: a count of papers and no money. `not-read`: no columns are chosen, so the row is unread.
+ * `securities-quantity`: a count of papers and no money. `securities-fee`: a count of papers, no amount and a fee.
+ * `not-read`: no columns are chosen, so the row is unread.
  * `no-account-amount`: the row prints no amount in the currency of the account.
  */
 export type ReportReason =
-  RecordReason | "securities-quantity" | "not-read" | "no-account-amount" | "state-not-passing";
+  | RecordReason
+  | "securities-quantity"
+  | "securities-fee"
+  | "not-read"
+  | "no-account-amount"
+  | "state-not-passing";
 
 export interface ReportRow {
   readonly record: number;
   readonly class: RecordClass;
   readonly reason: ReportReason;
-  readonly marks: readonly RecordMark[];
+  /** `fee-unchecked`: the row has a fee and no amount, so its money is in no operation. */
+  readonly marks: readonly (RecordMark | "fee-unchecked")[];
 }
 
 interface ReportInput {
@@ -31,6 +39,11 @@ interface ReportInput {
   /** Rows whose state the person says the money will not pass under. */
   readonly voided: ReadonlySet<number>;
 }
+
+const hasFeeMoney = (table: Table, taken: readonly number[], row: number): boolean => {
+  const cell = feeCell(table, row);
+  return !!cell?.fee || !!cell?.unread || looseFee(table, taken, row);
+};
 
 export function reportOf(input: ReportInput): ReportRow[] {
   const { cells, found, table, ledger, amountColumns, operations } = input;
@@ -47,6 +60,7 @@ export function reportOf(input: ReportInput): ReportRow[] {
     if (blank) return { record, class: "empty", reason: "blank", marks: [] };
     return { record, class: "unrecognised", reason: "not-read", marks: [] };
   };
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const rows: ReportRow[] = [];
   for (let record = from; record <= found.lastRecord; record++) {
     if (operations.has(record)) continue;
@@ -65,16 +79,18 @@ export function reportOf(input: ReportInput): ReportRow[] {
       continue;
     }
     const filled = (column: number) => !isNoValue(cells[record]![column] ?? "");
-    const papers =
+    const moneyless =
       (own.class === "unrecognised" || own.class === "continuation") &&
       amountColumns.length > 0 &&
-      !amountColumns.some(filled) &&
-      holdings.some(filled);
+      !amountColumns.some(filled);
+    const papers = moneyless && holdings.some(filled);
+    const row = rowOf.get(record);
+    const fee = moneyless && row !== undefined && hasFeeMoney(table, amountColumns, row);
     rows.push({
       record,
       class: papers ? "unrecognised" : own.class,
-      reason: papers ? "securities-quantity" : own.reason,
-      marks: own.marks,
+      reason: papers ? (fee ? "securities-fee" : "securities-quantity") : own.reason,
+      marks: fee ? [...own.marks, "fee-unchecked"] : own.marks,
     });
   }
   return rows;

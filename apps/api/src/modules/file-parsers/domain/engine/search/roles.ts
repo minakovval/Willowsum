@@ -2,7 +2,7 @@
 // header words. Header words never prove a role and never remove the only candidate.
 import type { Decimal } from "@willowsum/domain-kernel";
 
-import { mentionOf } from "../currency/mention.ts";
+import { headerKind, mentionOf } from "../currency/mention.ts";
 import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
@@ -17,6 +17,7 @@ import type { FoundTable } from "../table/find.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
 import { namesCurrency } from "../words/currency.ts";
+import { hasCompoundFee } from "../words/fee.ts";
 import { wordHint, type WordHint } from "../words/hints.ts";
 import { isStateWord, knownMeaning, STATE_JOINT } from "./state.ts";
 
@@ -119,8 +120,18 @@ export interface Table {
   readonly stateColumns: readonly number[];
   /** The columns of a bank's fee that move money (ENG-03 FR 8). */
   readonly fees: readonly number[];
-  /** Several of them, or one in another money: no arithmetic is done with a fee. */
+  /** Several of them, or ones given back: no arithmetic is done with a fee. */
   readonly feeDoubt: boolean;
+  /** What is printed puts the currency of the fee in doubt: only a balance chain lets it be taken off. */
+  readonly feeUnsure: boolean;
+  /** What the file prints of the currency of the fee; each entry is the candidates of one text. */
+  readonly feeCurrencies: readonly (readonly string[])[];
+  /** By data row: the currencies printed for the fee of the row itself, as one text; empty where there are none. */
+  readonly feeCodes: readonly string[];
+  /** The figure columns that are no fee and print a currency in their name or beside their figures. */
+  readonly printsCurrency: ReadonlySet<number>;
+  /** Whether a column of currencies, not named as those of a purchase, may speak of the amounts. */
+  readonly currencyListed: boolean;
   /** Named a fee, with money in rows of their own too: a row with money there beside the amounts is to be looked at. */
   readonly looseFees: readonly number[];
   /** Named a fee and not read as figures: by data row, whether the cell holds something. */
@@ -169,8 +180,22 @@ const FEE_WORDS = [
   "frais",
   "prowizja",
   "prowizji",
+  // The single words of the dictionaries, for a header that says more than the word. Not «taxa»: it is a rate too.
+  ...["comisión", "comissão", "commissione", "commissioni", "kosten", "opłata", "poplatek", "poplatok"],
+  ...[
+    "comision",
+    "díj",
+    "jutalék",
+    "költség",
+    "προμήθεια",
+    "έξοδα",
+    "avgift",
+    "gebyr",
+    "palvelumaksu",
+    "kulut",
+  ],
 ];
-const namesFee = (header: string): boolean => named(header, FEE_WORDS);
+export const namesFee = (header: string): boolean => named(header, FEE_WORDS) || hasCompoundFee(header);
 
 function hintOf(header: string, known: WordHint): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);
@@ -416,26 +441,50 @@ export function readTable(
       "header",
     );
   // A column of currencies, by its cells («EUR») or its name («eur», «Euro»), tells those of the amounts or of the fee.
+  const currencyColumns = [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))].map(
+    (column) => ({
+      column,
+      ofFee: ofFee(column),
+      ofPurchase: ["original", "purchase"].includes(headerKind(headers[column]!) ?? ""),
+      said: mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
+    }),
+  );
   const listed = (own: boolean) =>
-    [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))]
-      .filter((column) => ofFee(column) === own)
-      .flatMap((column) =>
-        mentions([...new Set(data.map((record) => cells[record]![column] ?? ""))], "cell"),
-      );
+    currencyColumns.filter((column) => column.ofFee === own).flatMap((column) => column.said);
   const once = (sets: readonly (readonly string[])[]) => [
     ...new Map(sets.map((set) => [set.join(), set])).values(),
   ];
-  const ofAmounts = once([
-    ...[...figures.keys()].filter((column) => !fees.includes(column)).flatMap(beside),
-    ...listed(false),
-  ]);
+  const printed = new Map(
+    [...figures.keys()].filter((column) => !fees.includes(column)).map((column) => [column, beside(column)]),
+  );
+  const ofAmounts = once([...[...printed.values()].flat(), ...listed(false)]);
   const ofFees = once([...fees.flatMap(beside), ...listed(true)]);
   // With several currencies in the table the fee may be in any of them.
   const foreign = ofFees.some((fee) => ofAmounts.some((own) => !own.some((code) => fee.includes(code))));
-  const feeDoubt = fees.length > 1 || foreign || fees.some((column) => givesBack(figures, column));
+  const unsure = fees.length > 0 && twinsDiffer(cells, data, headers, [...currencies, ...texts]);
+  // Of two columns «Currency» that differ, either may be that of the fee.
+  const ofRow = currencyColumns.filter((own) => own.ofFee || unsure).map((own) => own.column);
+  const feeCodes = data.map((record, row) =>
+    [
+      ...mentions(
+        fees.map((column) => besideOf(figureCells.get(column)?.[row] ?? "") ?? ""),
+        "header",
+      ),
+      ...mentions(
+        ofRow.map((column) => cells[record]![column] ?? ""),
+        "cell",
+      ),
+    ].join(" "),
+  );
+  const feeDoubt = fees.length > 1 || fees.some((column) => givesBack(figures, column));
   return {
     fees,
     feeDoubt,
+    feeUnsure: foreign || unsure,
+    feeCurrencies: ofFees,
+    feeCodes,
+    printsCurrency: new Set([...printed].flatMap(([column, own]) => (own.length > 0 ? [column] : []))),
+    currencyListed: currencyColumns.some((own) => !own.ofFee && !own.ofPurchase && own.said.length > 0),
     looseFees: loose,
     textFees,
     stateColumns,
@@ -452,6 +501,39 @@ export function readTable(
     headers,
     numberRefused,
   };
+}
+
+/**
+ * Whether two currency columns of one name print different currencies in a row: nothing tells which of them is the
+ * fee's.
+ */
+function twinsDiffer(
+  cells: readonly (readonly string[])[],
+  data: readonly number[],
+  headers: readonly string[],
+  columns: readonly number[],
+): boolean {
+  const byName = new Map<string, number[]>();
+  for (const column of columns) {
+    if (!namesCurrency(headers[column]!)) continue;
+    const name = headers[column]!.toLowerCase().replace(/\s+/g, " ");
+    const own = byName.get(name);
+    if (own) own.push(column);
+    else byName.set(name, [column]);
+  }
+  return [...byName.values()].some(
+    (twins) =>
+      twins.length > 1 &&
+      data.some((record) => {
+        const said = twins.flatMap((column) => {
+          const cell = cells[record]![column] ?? "";
+          if (isNoValue(cell)) return [];
+          const { codes, shared } = mentionOf(cell, "cell");
+          return [JSON.stringify([codes, shared, codes.length + shared.length > 0 ? "" : cell.trim()])];
+        });
+        return new Set(said).size > 1;
+      }),
+  );
 }
 
 /** A cell as `decideDirection` takes it. */
