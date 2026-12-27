@@ -121,6 +121,7 @@ function eventOf(
     ...(fee !== null && { fee: { amount: fee, currency }, feeIncluded: true }),
     balance,
     original,
+    ...(operation.rateDate !== undefined && { rateDate: operation.rateDate }),
     ...(operation.pending && { bankStatus: "processing" as const }),
     flags: [
       ...(date === null ? (["date-unreadable"] as const) : []),

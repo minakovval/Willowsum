@@ -453,7 +453,18 @@ function tableOf(
   const result = read.result!;
   const table = result.table;
   const header = read.header;
+  // ENG-06@engine FR 9: the rows the caller may convert at its rate, each with the day of the operation.
+  const into = result.money?.currency.value;
+  const byRate =
+    result.reading && into
+      ? result.money!.byRate.map((row) => ({
+          ...row,
+          date: result.mainDates?.dates[result.dataRecords.indexOf(row.record)] ?? null,
+          into,
+        }))
+      : [];
   return {
+    ...(byRate.length > 0 && { byRate }),
     firstRecord: table,
     columns: result.columns.map((rule, column) => ({
       column,

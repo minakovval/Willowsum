@@ -247,6 +247,8 @@ export interface SearchResult {
   /** What the direction was read from, and the description of each of its rows: for money or debt (ENG-05 FR 7). */
   readonly rowsRead: { readonly input: DirectionInput; readonly descriptions: readonly string[] } | null;
   readonly dates: DateDecision | null;
+  /** The records `mainDates.dates` is aligned with. */
+  readonly dataRecords: readonly number[];
   /** Null until the main date and its reading are known. */
   readonly mainDates: MainDates | null;
   /** Null while nothing may be shown. */
@@ -2024,6 +2026,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
       ),
     },
     dates,
+    dataRecords: table.data,
     mainDates: main,
     reading,
     money: own && toLook ? { ...own.money, review: true } : (own?.money ?? null),

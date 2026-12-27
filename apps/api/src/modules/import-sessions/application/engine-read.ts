@@ -16,6 +16,7 @@ import {
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
 import type { Decided } from "./review.ts";
 
@@ -23,6 +24,8 @@ import type { Decided } from "./review.ts";
 export interface NewEnginePorts {
   /** ENG-08@engine FR 16: whether the space's files are read by the new engine; absent — they are not. */
   newEngine?(householdId: string): Promise<boolean>;
+  /** ENG-06@engine FR 9: the app's daily rates, asked by currency codes and dates only; absent — there are none. */
+  rates?: DailyRates;
   /**
    * ENG-07@engine FR 12: the account's balance in the currency at the end of the day before `day`, an exact decimal;
    * null or an absent port — the app has none to start from.
@@ -204,7 +207,9 @@ export async function readAnew(
   const country = file.old.events.country?.code ?? null;
   const given = await answers();
   const input = { ...told.input, country };
-  const read = await balanced(ports, file, told, await ports.readEngine(file.bytes, input, given), given);
+  const run = (held: EngineAnswers) => ports.readEngine!(file.bytes, input, held);
+  const summed = await readAtRates(ports.rates, await run(given), given, run);
+  const read = await balanced(ports, file, told, summed, given);
   const asked = await askedOf(ports, file.bytes, input, read, given);
   return answerOf(file.old, read, told, asked);
 }
@@ -223,8 +228,11 @@ export async function readBothAnew(
   if (!ports.readBoth || !(await ports.newEngine?.(file.householdId))) return null;
   const told = await inputOf(tx, file);
   const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, told.input, answers);
-  const read = await balanced(ports, file, told, engine, answers);
   const input = { ...told.input, country: old.events.country?.code ?? null };
+  const summed = ports.readEngine
+    ? await readAtRates(ports.rates, engine, answers, (held) => ports.readEngine!(file.bytes, input, held))
+    : engine;
+  const read = await balanced(ports, file, told, summed, answers);
   const asked = await askedOf(ports, file.bytes, input, read, answers);
   return { old, answer: answerOf(old, read, told, asked) };
 }

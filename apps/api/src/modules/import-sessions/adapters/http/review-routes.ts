@@ -111,6 +111,13 @@ const reviewRowSchema = z.object({
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@import FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
   flags: z.array(z.string().meta(extensible)),
+  /** ENG-06@engine FR 9: «≈ за курсом на <дата>» — the sum was calculated at this rate date from `original`. */
+  byRate: z
+    .object({
+      rateDate: z.iso.date(),
+      original: z.object({ amount: z.string(), currency: z.string().nullable() }),
+    })
+    .optional(),
   /** IMP-15 FR 7, AC8: «!» — the row's column is an account the person has not confirmed yet; its file cannot go on to «Перевірка». */
   accountPending: z.boolean(),
   /** IMP-15: the key of the row's account in a file with several accounts; null — the file's one account. */

@@ -128,7 +128,21 @@ export interface EngineOperation {
   readonly block: number | null;
 }
 
+/** ENG-06@engine FR 9: a row without a sum of the account whose purchase the caller may convert. */
+export interface EngineByRateRow {
+  readonly record: number;
+  /** The operation's day; null where the row prints none. */
+  readonly date: string | null;
+  /** The purchase, signed as the sum of the account would be. */
+  readonly amount: string;
+  readonly currency: string;
+  /** The account's currency. */
+  readonly into: string;
+}
+
 export interface EngineTable {
+  /** Absent where there is nothing to convert. */
+  readonly byRate?: readonly EngineByRateRow[];
   readonly firstRecord: number;
   readonly columns: readonly {
     readonly column: number;

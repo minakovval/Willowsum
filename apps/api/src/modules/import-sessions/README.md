@@ -233,6 +233,9 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `{parseId, set?, clear?}` — файл одразу читається з ними (`applyAnswers`), права й обмеження повторного розбору, інший `parseId`
   — 409, порушена форма — 422. Відповідь, якою файл не читається, йде в `reopened`. Розбір названого файлу відповіді зберігає,
   «Розібрати» всієї партії — видаляє. Аудит (`auditedAnswers`) — без слів файлу, сум і номерів.
+- ENG-06@engine FR 9, IMP-06@engine FR 3: списану суму, якої файл не друкує, рахує порт `rates?` (fx-rates: лише коди валют
+  й дати) і друге читання (`application/debited-by-rate.ts`); вона не є відповіддю людини, не зберігається й не доводить
+  статус. Рядок перегляду несе `byRate: {rateDate, original}`.
 - ENG-07@engine FR 12 (той самий порт `newEngine`): у `set` і `answers` є `balance: {closing, opening?}` — залишок банку,
   набраний людиною; `GET …/reading` каже лише `balanceEntry` (`closing` / `closing-and-opening` / `null`), обчислений
   залишок до набору не віддається. Порт `ParsePorts.startBalance?` (`startBalances` у складанні, модуль accounts).

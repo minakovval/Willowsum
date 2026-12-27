@@ -26604,6 +26604,14 @@ export interface operations {
                             account: string | null;
                             accountPending: boolean;
                             bankStatus: ("processing" | "failed") | null;
+                            byRate?: {
+                                original: {
+                                    amount: string;
+                                    currency: string | null;
+                                };
+                                /** Format: date */
+                                rateDate: string;
+                            };
                             changed: boolean;
                             decision: {
                                 /** @enum {string} */
