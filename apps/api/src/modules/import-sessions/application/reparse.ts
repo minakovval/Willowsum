@@ -617,13 +617,10 @@ async function current(
   if (!DECIDING.has(batch.state) || parse?.state !== "parsed" || !parse.rowsSealed)
     throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
-  return {
-    state: batch.state,
-    parse,
-    storedFileId: file.fileId,
-    format: file.format,
-    sealed: JSON.parse(new TextDecoder().decode(plain)) as SealedParse,
-  };
+  const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  // ENG-08@engine FR 16: reading it again here would be the old engine's, with other sums shown as the file's own.
+  if (sealed.engine) throw new BatchStateErrorFor(batch.state);
+  return { state: batch.state, parse, storedFileId: file.fileId, format: file.format, sealed };
 }
 
 interface NewReading {

@@ -221,6 +221,11 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   маршрутів розбору (без них — 500). `createImportSessionsWorkerQueue(db, audit, parse?)` — з `parse` (`modules`: file-storage
   `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `sheetAccounts?` — transactions `createSheetFingerprintAccounts` для рахунків таблиці з минулого імпорту; `now`, `newId`) воркер виконує `import-sessions.parse-file`
   (`PARSE_FILE_JOB`); мертві задачі розбору щодня повертає та сама задача відновлення.
+- ENG-08@engine FR 16: порти `ParsePorts.newEngine?(householdId)` і `readEngine?` (ізольований процес). Поки прапорець
+  вимкнений (wiring.ts і main.ts завжди дають `false`) чи порту немає, розбір не змінюється. Увімкнений: після старого
+  читання файл читає новий рушій (`application/engine-read.ts`), його відмова — відмова файлу, читання запечатане в
+  `SealedParse.engine`, `engine_version` — версія нового рушія; виправлений файл помилок і файл з кількома рахунками
+  читаються по-старому. Повторне читання з іншим шаблоном для такого розбору відмовляє (409 стану партії).
 - Сира таблиця XLSX для редактора правил (IMP-09@poc FR 2 (server window), EC1, EC2; лише читання, `OriginalService.table`,
   `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/table?sheet=&from=&rows=` — вікно одного аркуша: `rows` рядків від
   `from` (за замовчуванням 200, до 500), до 64 колонок, клітинка до 200 символів; `sheets`, `sheet`, `totalRows` («показано N з M»),

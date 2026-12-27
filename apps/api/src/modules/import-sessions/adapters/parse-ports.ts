@@ -1,6 +1,9 @@
 import type { AccountCandidates, AccountDirectory } from "../../accounts/index.ts";
 import {
   StatementParseError,
+  type EngineAnswers,
+  type EngineInput,
+  type EngineReading,
   type HistoryParser,
   type HistoryReadOptions,
   type Institution,
@@ -51,6 +54,14 @@ export interface ParseModules {
   readonly operations?: AccountOperations;
   /** IMP-02@import FR 9, FR 10: the space's flag `import.legacy-currencies`; absent — off. */
   readonly legacyCurrencies?: (householdId: string) => Promise<boolean>;
+  /** ENG-08@engine FR 16: the space's flag of the new engine; absent — off. */
+  readonly newEngine?: (householdId: string) => Promise<boolean>;
+  /** The new engine's reading, in the isolated parse worker. */
+  readonly readEngine?: (
+    bytes: Uint8Array,
+    input: EngineInput,
+    answers: EngineAnswers,
+  ) => Promise<EngineReading>;
 }
 
 const BOUND: ReadonlySet<string> = new Set(["iban", "account-number", "mask"]);
@@ -157,6 +168,19 @@ export function parsePorts(modules: ParseModules): ParsePorts {
       : {}),
     ...(modules.banks ? { institutions: modules.banks } : {}),
     ...(modules.legacyCurrencies ? { legacyCurrencies: modules.legacyCurrencies } : {}),
+    ...(modules.newEngine ? { newEngine: modules.newEngine } : {}),
+    ...(modules.readEngine
+      ? {
+          async readEngine(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers) {
+            try {
+              return await modules.readEngine!(bytes, input, answers);
+            } catch (error) {
+              if (error instanceof StatementParseError) throw new ParseRefused(refusalCode(error));
+              throw error;
+            }
+          },
+        }
+      : {}),
     ...(modules.candidates
       ? { candidates: (householdId: string) => modules.candidates!.candidates(householdId) }
       : {}),

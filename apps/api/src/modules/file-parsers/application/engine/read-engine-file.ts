@@ -91,6 +91,8 @@ const textSource = (candidate: SplitCandidate): Source => {
     tables: findTables(cells),
     excel: () => new Set(),
     numeric: () => false,
+    // The old reading counts records from 1, empty lines and all.
+    rowOf: (record) => record + 1,
   };
 };
 
@@ -198,6 +200,8 @@ function readBook(
     excel,
     numeric: (record, column) => kinds[record]?.[column] === CELL_KINDS.number,
     unvalued: places.unvalued,
+    // A book of one sheet is numbered by the sheet's own rows.
+    rowOf: (record) => (book.sheets.length === 1 ? book.sheets[0]!.records[record]!.line : record + 1),
   };
   return withExtra(composed(source, input, answers), {
     open: [],

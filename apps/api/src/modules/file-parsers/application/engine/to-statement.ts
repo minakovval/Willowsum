@@ -1,0 +1,248 @@
+// ENG-08@engine FR 16: the new engine's reading in the shape the import takes. Every fact about money — sum, date,
+// currency, fee, balance, original sum, «pending» — comes from the new reading alone. The words about a row come from
+// the old reading of the same row, told by its number and by its own cells: a wrong text beside a sum is an error.
+import type { StatementEvent } from "../../domain/events.ts";
+import type { BatchFlag } from "../../domain/review.ts";
+import { FLAG_SEVERITY } from "../../domain/review.ts";
+import type { StatementParse } from "../parse-statement.ts";
+import { textDigest } from "./text.ts";
+import type { EngineAccount, EngineOperation, EngineReading } from "./types.ts";
+
+export interface EngineStatement {
+  readonly parsed: StatementParse;
+  /** The reading to keep sealed: no digest of a cell in it. */
+  readonly engine: EngineReading;
+  readonly review: boolean;
+}
+
+type Words = Pick<
+  StatementEvent,
+  | "description"
+  | "legacyDescription"
+  | "counterparty"
+  | "reference"
+  | "bankCategory"
+  | "mcc"
+  | "category"
+  | "subcategory"
+  | "transferMark"
+  | "tags"
+  | "note"
+  | "operationId"
+>;
+
+const NO_WORDS: Words = { description: null, counterparty: null, reference: null };
+
+/** The texts of the old row, or null unless each one printed in a cell stands in the new row's record. */
+function wordsOf(old: StatementEvent | undefined, cells: readonly string[] | undefined): Words | null {
+  if (!old || !cells) return null;
+  const printed = [
+    old.description,
+    old.counterparty,
+    old.reference,
+    old.note,
+    old.bankCategory,
+    old.mcc,
+    old.category,
+    old.subcategory,
+  ].filter((text): text is string => !!text);
+  const here = new Set(cells);
+  const stands = (text: string): boolean =>
+    here.has(textDigest(text)) || text.split(" · ").every((part) => here.has(textDigest(part)));
+  if (printed.length === 0 || !printed.every(stands)) return null;
+  const {
+    description,
+    legacyDescription,
+    counterparty,
+    reference,
+    bankCategory,
+    mcc,
+    category,
+    subcategory,
+    transferMark,
+    tags,
+    note,
+    operationId,
+  } = old;
+  return Object.fromEntries(
+    Object.entries({
+      description,
+      legacyDescription,
+      counterparty,
+      reference,
+      bankCategory,
+      mcc,
+      category,
+      subcategory,
+      transferMark,
+      tags,
+      note,
+      operationId,
+    }).filter(([, value]) => value !== undefined),
+  ) as unknown as Words;
+}
+
+const NO_FACTS = {
+  valueDate: null,
+  rate: null,
+  currencyMark: null,
+  balance: null,
+  original: null,
+  fee: null,
+} as const;
+
+/** `unsettled` — the currency of a row without one is still asked: no account lends it one. */
+function eventOf(
+  operation: EngineOperation,
+  old: StatementEvent | undefined,
+  unsettled: boolean,
+): StatementEvent {
+  const { row, date, amount, currency, fee, balance } = operation;
+  const words = wordsOf(old, operation.cells);
+  const absent = currency === null && unsettled;
+  const original = operation.original as StatementEvent["original"];
+  return {
+    ...NO_FACTS,
+    ...NO_WORDS,
+    ...words,
+    description: words?.description ?? operation.text,
+    row,
+    date,
+    currency,
+    ...(absent && { currencyAbsent: true as const }),
+    legs: amount === null ? [] : [{ amount, currency }],
+    // The engine's amount is what moved on the account: the fee is within it.
+    ...(fee !== null && { fee: { amount: fee, currency }, feeIncluded: true }),
+    balance,
+    original,
+    ...(operation.pending && { bankStatus: "processing" as const }),
+    flags: [
+      ...(date === null ? (["date-unreadable"] as const) : []),
+      ...(amount === null ? (["amount-unreadable"] as const) : []),
+      ...(absent ? (["currency-missing"] as const) : []),
+      ...(words && old!.flags.includes("text-cut") ? (["text-cut"] as const) : []),
+    ],
+  };
+}
+
+type Line = EngineReading["report"][number];
+
+/** A row that may be an operation and is in no reading: it stays in view as a row nobody read. */
+function unread(line: Line, old: StatementEvent | undefined): StatementEvent {
+  const words = wordsOf(old, line.cells);
+  return {
+    ...NO_FACTS,
+    ...NO_WORDS,
+    ...words,
+    description: words?.description ?? line.text ?? null,
+    row: line.row,
+    date: null,
+    currency: null,
+    currencyAbsent: true,
+    legs: [],
+    flags: ["date-unreadable", "amount-unreadable"],
+  };
+}
+
+/** The last printed balance of the one table, and only where the engine proved it. */
+function closingOf({ tables, status }: EngineReading, holds: EngineAccount["holds"] | null): string | null {
+  // How a printed debt is signed is not proven here.
+  if (holds === "debt" || tables.length !== 1 || status.groups.length !== 1) return null;
+  if (!status.groups[0]!.status.startsWith("verified")) return null;
+  const [{ operations, chronological }] = tables as [EngineReading["tables"][number]];
+  const last = chronological?.at(-1);
+  const operation = operations.find(({ record }) => record === last);
+  return operation?.balance ?? null;
+}
+
+const KEPT_FLAGS = new Set<BatchFlag["code"]>(["formula-cells", "hidden-sheets", "foreign-account"]);
+
+/** The entry without the digests: they serve the check of the old texts alone. */
+function withoutCells<T extends { readonly cells?: readonly string[] }>(entry: T): Omit<T, "cells"> {
+  const kept: { cells?: readonly string[] } = { ...entry };
+  delete kept.cells;
+  return kept as Omit<T, "cells">;
+}
+
+/**
+ * The statement the import goes on with, from a reading that was not refused. Null — the file holds several accounts,
+ * which the new reading cannot yet hand on: the old reading stands.
+ */
+export function statementOfEngine(
+  old: StatementParse,
+  reading: EngineReading,
+  holds: EngineAccount["holds"] | null,
+): EngineStatement | null {
+  const owned = reading.blocks.filter((block) => block.owner.value !== "skip");
+  if ((old.checks.accounts?.accounts.length ?? 0) > 1 || owned.length > 1) return null;
+  const before = new Map(old.events.events.map((event) => [event.row, event]));
+  const operations = reading.tables.flatMap((table) => table.operations);
+  const counted = new Set(operations.map(({ record }) => record));
+  // No account, or a currency the file leaves open: nothing is lent.
+  const unsettled = holds === null || reading.open.some(({ field }) => field === "currency");
+  const events = [
+    ...operations.map((operation) => eventOf(operation, before.get(operation.row), unsettled)),
+    ...reading.report.flatMap((line) =>
+      line.cells && !counted.has(line.record) ? [unread(line, before.get(line.row))] : [],
+    ),
+  ].sort((a, b) => a.row - b.row);
+  const currencies = [...new Set(events.flatMap(({ currency }) => currency ?? []))].sort();
+  const currency = currencies.length === 1 ? currencies[0]! : null;
+  const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
+  const closing = closingOf(reading, holds);
+  const review = reading.review || reading.open.length > 0 || !reading.status.status.startsWith("verified");
+  const flags: BatchFlag[] = [
+    ...old.checks.flags.filter(({ code }) => KEPT_FLAGS.has(code)),
+    ...(closing === null
+      ? [{ code: "balance-not-checked" as const, severity: FLAG_SEVERITY["balance-not-checked"] }]
+      : []),
+  ];
+  const { card, detected, account, userColumns, sheets } = old.checks;
+  return {
+    parsed: {
+      ...old,
+      events: { events, currencies, country: old.events.country },
+      checks: {
+        currency,
+        ...(currencies.length > 1 && { currencies }),
+        figures: {
+          opening: null,
+          closing: null,
+          debitTotal: null,
+          creditTotal: null,
+          operations: null,
+          period: null,
+          currency: null,
+          rows: [],
+        },
+        controls: [],
+        bounds: {
+          start: days[0] ?? null,
+          end: days.at(-1) ?? null,
+          opening: null,
+          closing,
+          currency,
+        },
+        account,
+        signs: { rows: [], unconfirmed: [], card: null },
+        clarifications: [],
+        flags,
+        cardDebt: null,
+        ...(card && { card }),
+        ...(detected && { detected }),
+        ...(userColumns && { userColumns }),
+        ...(sheets && { sheets }),
+        ...(review && { engineReview: true as const }),
+      },
+    },
+    engine: {
+      ...reading,
+      report: reading.report.map(withoutCells),
+      tables: reading.tables.map((table) => ({
+        ...table,
+        operations: table.operations.map(withoutCells),
+      })),
+    },
+    review,
+  };
+}

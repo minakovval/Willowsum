@@ -1042,6 +1042,10 @@ const server = buildServer({
                         // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
                         legacyCurrencies: (householdId) =>
                           flags.isEnabled(householdId, "import.legacy-currencies"),
+                        // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
+                        newEngine: () => Promise.resolve(false),
+                        readEngine: (bytes, input, answers) =>
+                          apiParser!.readEngine(() => Promise.resolve(bytes), input, answers),
                         parser: apiParser!,
                       }),
                     },
