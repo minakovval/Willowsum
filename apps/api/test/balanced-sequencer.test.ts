@@ -6,15 +6,15 @@ import { BalancedSequencer } from "./balanced-sequencer.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-it("CICD-02: the five integration shards are disjoint and together hold every integration file", async () => {
+it("CICD-02: the seven integration shards are disjoint and together hold every integration file", async () => {
   const files = ["src", "test"]
     .flatMap((dir) => listFiles(`${root}${dir}`, ".it.test.ts").map((f) => `${dir}/${f}`))
     .filter((f) => !f.startsWith("test/fixtures/"));
   const specs = files.map((f) => ({ moduleId: `${root}${f}` }) as TestSpecification);
 
   const shards = await Promise.all(
-    [1, 2, 3, 4, 5].map((index) =>
-      new BalancedSequencer({ config: { shard: { index, count: 5 } } } as unknown as Vitest).shard(specs),
+    [1, 2, 3, 4, 5, 6, 7].map((index) =>
+      new BalancedSequencer({ config: { shard: { index, count: 7 } } } as unknown as Vitest).shard(specs),
     ),
   );
 

@@ -410,8 +410,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     # Backend (ARC-01): module boundaries, the API contract (ARC-07) and the unit tests, in the part `checks`; the
-    # integration tests on a real PostgreSQL 17 (ARC-03) are the job `api-integration` below, in 5 shards (owner,
-    # 2026-11-27; 3 on 2026-11-21, 2 on 2026-11-14). Both run on a PostgreSQL service of their own, so the cluster-wide
+    # integration tests on a real PostgreSQL 17 (ARC-03) are the job `api-integration` below, in 7 shards
+    # (CICD-02 item 15). Both run on a PostgreSQL service of their own, so the cluster-wide
     # roles of the integration tests never meet another part's. The required check is the job `api` below; the parts
     # are not required checks by name (tools/pr-rules/lib/workflows.mjs).
     name: api ${{ matrix.part }}
@@ -425,8 +425,8 @@ jobs:
     # 2026-11-19 (run 44577617439) while tests still passed; shards took 24-29.5 min under evening load. On 2026-11-21
     # two shards took 25-42 min and one was cancelled at 45 min twice (runs 44857461438, 44864666105): 3 shards, same
     # limit (owner, 2026-11-21, docs/decisions/log/2026-11-21-ci-three-shards.md). On 2026-11-27 the 3 shards took
-    # 23-39 min (run 46048348476; 26-31 min in 46045574351): 5 shards, same limit (owner, 2026-11-27,
-    # docs/decisions/log/2026-11-27-ci-five-shards.md).
+    # 23-39 min (run 46048348476; 26-31 min in 46045574351). Now 7 shards, same limit (owner, 2026-12-27,
+    # docs/decisions/log/2026-12-27-owner-seven-shards.md).
     timeout-minutes: 45
     services:
       postgres:
@@ -540,6 +540,11 @@ jobs:
             echo "The base version has no compatibility harness yet (it arrives with ARC-03); nothing to run."
             exit 0
           fi
+          # Identical schema inputs give the schema main already tested; any error of the tool runs the tests.
+          if node tools/ci-gates/same-schema.mjs .base .; then
+            echo "Nothing that builds the schema differs from the base version; nothing to run."
+            exit 0
+          fi
           cd .base
           pnpm install --frozen-lockfile
           pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts src/modules --passWithNoTests
@@ -566,7 +571,7 @@ jobs:
   api-integration:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' && needs.changes.outputs.api_integration != 'false' && needs.changes.outputs.deferred != 'true' }}
-    # The integration tests of the API on a real PostgreSQL 17 (ARC-03) in 5 parallel shards (vitest --shard). Owner
+    # The integration tests of the API on a real PostgreSQL 17 (ARC-03) in 7 parallel shards (vitest --shard). Owner
     # decision 2026-12-17 (option 2), narrowed by the lead the same day: a PR whose changed paths the shards provably do
     # not read (web sources, the UI and translation packages, most repository tools; tools/pr-rules/lib/ci-paths.mjs
     # `apiIntegrationNeeded`) skips them; `api checks` still runs. When `changes` fails, its outputs are empty and the
@@ -576,18 +581,22 @@ jobs:
       fail-fast: false # a failure in one shard still reports every failing test of the others
       matrix:
         include:
-          - part: integration 1/5
-            shard: 1/5
-          - part: integration 2/5
-            shard: 2/5
-          - part: integration 3/5
-            shard: 3/5
-          - part: integration 4/5
-            shard: 4/5
-          - part: integration 5/5
-            shard: 5/5
+          - part: integration 1/7
+            shard: 1/7
+          - part: integration 2/7
+            shard: 2/7
+          - part: integration 3/7
+            shard: 3/7
+          - part: integration 4/7
+            shard: 4/7
+          - part: integration 5/7
+            shard: 5/7
+          - part: integration 6/7
+            shard: 6/7
+          - part: integration 7/7
+            shard: 7/7
     runs-on: ubuntu-latest
-    # 45: see `api-parts` (shards took 23-39 min under load, docs/decisions/log/2026-11-27-ci-five-shards.md).
+    # 45: see `api-parts`.
     timeout-minutes: 45
     services:
       postgres:
@@ -633,7 +642,7 @@ jobs:
     needs: [changes, api-parts, api-integration]
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     # The required check `api` (AGENTS.md, branch rules, the daily check of main): passes only when `api-parts`
-    # (checks) passed and the five integration shards passed, or were skipped because `changes` said exactly `false`
+    # (checks) passed and the seven integration shards passed, or were skipped because `changes` said exactly `false`
     # for them (owner and lead, 2026-12-17) or put them off on a draft PR (owner, 2026-12-21; the job
     # `heavy-tests-deferred` then keeps the head from being merged). Any other result of the shards (failure, cancelled, skipped while needed
     # or while `changes` gave no answer) fails it. It is skipped, and counts as passed, only when the path filter says
@@ -642,7 +651,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed — checks, and integration 1/5 … 5/5 unless `changes` skipped or deferred them
+      - name: Every part passed — checks, and integration 1/7 … 7/7 unless `changes` skipped or deferred them
         env:
           PARTS: ${{ needs.api-parts.result }}
           INTEGRATION: ${{ needs.api-integration.result }}

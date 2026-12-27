@@ -10,6 +10,6 @@ A file without a recorded time gets the median, so a new test needs no update he
 when the parts drift apart:
 
     node tools/test-balance/times.mjs e2e-part1.log e2e-part2.log > apps/web/e2e/spec-seconds.json
-    node tools/test-balance/times.mjs int1.log int2.log int3.log int4.log int5.log > apps/api/test/file-seconds.json
+    node tools/test-balance/times.mjs int*.log > apps/api/test/file-seconds.json
 
 Tried and rejected: turning `fsync`, `synchronous_commit` and `full_page_writes` off gives nothing (319 s vs 335 s).

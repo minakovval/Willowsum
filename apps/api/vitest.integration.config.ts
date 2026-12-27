@@ -19,7 +19,7 @@ export default defineConfig({
     include: ["src/**/*.it.test.ts", "test/**/*.it.test.ts"],
     exclude: ["**/node_modules/**", "test/fixtures/**"],
     fileParallelism: false,
-    // `--shard=n/5` of CI: shards of equal recorded time (test/balanced-sequencer.ts).
+    // `--shard=n/7` of CI: shards of equal recorded time (test/balanced-sequencer.ts).
     sequence: { sequencer: BalancedSequencer },
     testTimeout: 30_000,
     hookTimeout: 30_000,

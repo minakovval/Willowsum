@@ -2,7 +2,7 @@ name: Integration tests on main
 
 # Owner decision 2026-12-25 (docs/decisions/log/2026-12-25-owner-engine-checks.md): a PR that changes only recognition
 # engine files the product does not use yet skips e2e and the integration shards (tools/pr-rules/lib/engine-idle.mjs),
-# so once a day, at night, all 5 shards run on `main` (e2e already does: e2e-main.yml). The shards have the matrix,
+# so once a day, at night, all 7 shards run on `main` (e2e already does: e2e-main.yml). The shards have the matrix,
 # services, env, timeout and steps of job `api-integration` of pr-checks.yml (a test in tools/pr-rules/test keeps them
 # equal); their check names start with «main», so no merge tool takes them for the shards of a PR.
 # Least privilege as e2e-main.yml: the shards run repository code with a read-only token; only `alert`, which runs no
@@ -28,16 +28,20 @@ jobs:
       fail-fast: false # a failure in one shard still reports every failing test of the others
       matrix:
         include:
-          - part: integration 1/5
-            shard: 1/5
-          - part: integration 2/5
-            shard: 2/5
-          - part: integration 3/5
-            shard: 3/5
-          - part: integration 4/5
-            shard: 4/5
-          - part: integration 5/5
-            shard: 5/5
+          - part: integration 1/7
+            shard: 1/7
+          - part: integration 2/7
+            shard: 2/7
+          - part: integration 3/7
+            shard: 3/7
+          - part: integration 4/7
+            shard: 4/7
+          - part: integration 5/7
+            shard: 5/7
+          - part: integration 6/7
+            shard: 6/7
+          - part: integration 7/7
+            shard: 7/7
     runs-on: ubuntu-latest
     # 45: see job `api-integration` of pr-checks.yml.
     timeout-minutes: 45

@@ -1,7 +1,7 @@
 // Turns downloaded CI logs into the recorded seconds per file: the Playwright list reporter (summed per spec) or
 // vitest (the line of each file). Several logs add up (the integration shards). Usage:
 //   node tools/test-balance/times.mjs e2e.log > apps/web/e2e/spec-seconds.json
-//   node tools/test-balance/times.mjs int1.log … int5.log > apps/api/test/file-seconds.json
+//   node tools/test-balance/times.mjs int*.log > apps/api/test/file-seconds.json
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 

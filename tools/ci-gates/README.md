@@ -1,6 +1,6 @@
 # CI gates: unit-test coverage and property tests
 
-**Створено:** 2026-12-03 · **Оновлено:** 2026-12-03
+**Створено:** 2026-12-03 · **Оновлено:** 2026-12-27
 
 Two gates of CICD-02@PoC that the PR pipeline did not enforce before (NFR-11@PoC FR 3 too). No new CI step: both run
 inside jobs that already exist.
@@ -34,3 +34,9 @@ inside jobs that already exist.
 (`apps/api/src/modules/ledger`) and the owners' shares (`apps/api/src/modules/accounts`, or a file of `apps/api/test`
 named `*owner-shares*`: that test needs several modules) each need a test file that a suite runs (`*.test.ts` or `*.it.test.ts`) with a `describe`/`it` title saying «property tests» and nothing skipped.
 The suites keep them green. Test: `tools/pr-rules/test/cicd02-gates.test.mjs` (job `traceability`).
+
+## Same schema (item 15)
+
+[`same-schema.mjs`](same-schema.mjs) `<base-dir> <new-dir>` exits 0 only when everything that builds the database schema
+is byte-identical in both; the job `api checks` then skips «old code + new schema» (ARC-03 FR 4). Test:
+`tools/pr-rules/test/same-schema.test.mjs` (also holds the runner's imports inside the compared set).
