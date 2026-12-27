@@ -89,7 +89,8 @@ function candidateOf(f: FileReview): Candidate {
     start: dated ? bounds.start : null,
     end: dated ? bounds.end : null,
     opening: known ? bounds.opening : null,
-    closing: known ? bounds.closing : null,
+    // ENG-07@engine FR 12: a typed figure orders no files.
+    closing: known && !bounds.closingEntered ? bounds.closing : null,
     beforeLastDay: known ? (bounds.beforeLastDay ?? null) : null,
     firstDayAmounts: bounds.firstDayAmounts ?? null,
     lastDayAmounts: bounds.lastDayAmounts ?? null,

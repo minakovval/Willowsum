@@ -15,6 +15,7 @@ import {
   bankDirectory,
   createAccountCandidates,
   createAccountDirectory,
+  createStartBalances,
   createWalletProvisioner,
   createAccountsHandOffRecovery,
   createAccountsSourceEvents,
@@ -967,6 +968,7 @@ export function workerQueues(
                 // a history file's read (BUD-21 a) takes the same turns.
                 // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
                 newEngine: () => Promise.resolve(false),
+                startBalances: createStartBalances(databases.for("accounts"), ledger),
                 readEngine: (bytes, input, answers) =>
                   importParser.readEngine(() => Promise.resolve(bytes), input, answers),
                 parser: importParser,

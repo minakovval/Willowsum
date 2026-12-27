@@ -50934,6 +50934,26 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
+                                    "const": "rows-reviewed",
+                                    "x-extensible-enum": true
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
                                     "const": "file-accounts-confirm",
                                     "x-extensible-enum": true
                                   },
@@ -51675,6 +51695,25 @@
                           "properties": {
                             "kind": {
                               "type": "string",
+                              "const": "rows-reviewed"
+                            },
+                            "fileId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "fileId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
                               "const": "file-accounts-confirm"
                             },
                             "fileId": {
@@ -52289,6 +52328,26 @@
                                   "fileId",
                                   "column",
                                   "currency"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "rows-reviewed",
+                                    "x-extensible-enum": true
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -55657,6 +55716,21 @@
                                                 }
                                               ]
                                             },
+                                            "balance": {
+                                              "type": "object",
+                                              "properties": {
+                                                "closing": {
+                                                  "type": "string"
+                                                },
+                                                "opening": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "closing"
+                                              ],
+                                              "additionalProperties": false
+                                            },
                                             "tables": {
                                               "type": "object",
                                               "propertyNames": {
@@ -56079,6 +56153,21 @@
                                     }
                                   ]
                                 },
+                                "balance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "closing": {
+                                      "type": "string"
+                                    },
+                                    "opening": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "closing"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "tables": {
                                   "type": "object",
                                   "propertyNames": {
@@ -56264,6 +56353,20 @@
                                 }
                               },
                               "additionalProperties": false
+                            },
+                            "balanceEntry": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "closing",
+                                    "closing-and-opening"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -56274,7 +56377,8 @@
                             "skippedSheets",
                             "tables",
                             "review",
-                            "answers"
+                            "answers",
+                            "balanceEntry"
                           ],
                           "additionalProperties": false
                         },
@@ -56439,6 +56543,7 @@
                       "encoding": {},
                       "delimiter": {},
                       "oldYear": {},
+                      "balance": {},
                       "accounts": {
                         "type": "object",
                         "properties": {
@@ -63151,7 +63256,7 @@
     "/v1/import/batches/{batchId}/readiness": {
       "get": {
         "operationId": "getImportBatchReadiness",
-        "summary": "Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — only «Підтвердіть рахунок» and «Розбіжність підсумків» block (IMP-05@main-flows FR 5); every other question has the system's chosen variant; ready with no decision when everything agrees",
+        "summary": "Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — «Підтвердіть рахунок», «Розбіжність підсумків» and, for a file the new engine read, «Підтвердьте, як читати файл» and «Я переглянув рядки» block (IMP-05@engine FR 2); every other question has the system's chosen variant; ready with no decision when everything agrees",
         "tags": [
           "import-sessions"
         ],
@@ -63398,6 +63503,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "reason": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -63721,6 +63829,183 @@
                               "files"
                             ],
                             "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "const": "engine-fields",
+                                "x-extensible-enum": true
+                              },
+                              "message": {
+                                "type": "object",
+                                "properties": {
+                                  "uk": {
+                                    "type": "string"
+                                  },
+                                  "en": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "uk",
+                                  "en"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "files": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "fileId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "fields": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string"
+                                          },
+                                          "table": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "table"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "flags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string",
+                                            "enum": [
+                                              "checksum-mismatch",
+                                              "foreign-account",
+                                              "card-sign",
+                                              "formula-cells",
+                                              "hidden-sheets",
+                                              "balance-not-checked",
+                                              "no-transactions"
+                                            ]
+                                          },
+                                          "severity": {
+                                            "type": "string",
+                                            "enum": [
+                                              "block",
+                                              "review"
+                                            ]
+                                          },
+                                          "difference": {
+                                            "type": "string"
+                                          },
+                                          "check": {
+                                            "type": "string"
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "positive": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "negative": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "choices": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "update",
+                                                "keep"
+                                              ]
+                                            }
+                                          },
+                                          "accounts": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "key": {
+                                                  "type": "string"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                },
+                                                "difference": {
+                                                  "type": "string"
+                                                },
+                                                "row": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "breaks": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "key",
+                                                "name",
+                                                "difference",
+                                                "row",
+                                                "breaks"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "code",
+                                          "severity"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "fileId",
+                                    "fields",
+                                    "flags"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message",
+                              "files"
+                            ],
+                            "additionalProperties": false
                           }
                         ]
                       }
@@ -63734,7 +64019,8 @@
                           "file-accounts",
                           "clarifications",
                           "review-rows",
-                          "flags"
+                          "flags",
+                          "engine-fields"
                         ],
                         "x-extensible-enum": true
                       }

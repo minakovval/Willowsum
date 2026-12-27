@@ -2152,7 +2152,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — only «Підтвердіть рахунок» and «Розбіжність підсумків» block (IMP-05@main-flows FR 5); every other question has the system's chosen variant; ready with no decision when everything agrees */
+        /** Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — «Підтвердіть рахунок», «Розбіжність підсумків» and, for a file the new engine read, «Підтвердьте, як читати файл» and «Я переглянув рядки» block (IMP-05@engine FR 2); every other question has the system's chosen variant; ready with no decision when everything agrees */
         get: operations["getImportBatchReadiness"];
         put?: never;
         post?: never;
@@ -23173,6 +23173,11 @@ export interface operations {
                                 /** Format: uuid */
                                 fileId: string;
                                 /** @constant */
+                                kind: "rows-reviewed";
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
                                 kind: "file-accounts-confirm";
                             } | {
                                 /** @enum {string} */
@@ -23398,6 +23403,11 @@ export interface operations {
                         /** Format: uuid */
                         fileId: string;
                         /** @constant */
+                        kind: "rows-reviewed";
+                    } | {
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
                         kind: "file-accounts-confirm";
                     } | {
                         /** @enum {string} */
@@ -23538,6 +23548,11 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "fill-amount";
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "rows-reviewed";
                             } | {
                                 /** Format: uuid */
                                 fileId: string;
@@ -25006,6 +25021,10 @@ export interface operations {
                                     };
                                     split?: string;
                                 };
+                                balance?: {
+                                    closing: string;
+                                    opening?: string;
+                                };
                                 delimiter?: string;
                                 encoding?: string;
                                 oldYear?: number | number[];
@@ -25049,6 +25068,7 @@ export interface operations {
                                     };
                                 };
                             };
+                            balanceEntry: ("closing" | "closing-and-opening") | null;
                             blocks: {
                                 currency: string | null;
                                 id: number;
@@ -25076,6 +25096,10 @@ export interface operations {
                                                 [key: string]: string;
                                             };
                                             split?: string;
+                                        };
+                                        balance?: {
+                                            closing: string;
+                                            opening?: string;
                                         };
                                         delimiter?: string;
                                         encoding?: string;
@@ -25258,6 +25282,7 @@ export interface operations {
                             owners?: unknown;
                             split?: unknown;
                         };
+                        balance?: unknown;
                         delimiter?: unknown;
                         encoding?: unknown;
                         oldYear?: unknown;
@@ -27603,7 +27628,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        codes: ("confirm-account" | "file-accounts" | "clarifications" | "review-rows" | "flags")[];
+                        codes: ("confirm-account" | "file-accounts" | "clarifications" | "review-rows" | "flags" | "engine-fields")[];
                         files: {
                             balance: ("update" | "keep") | null;
                             balanceWarnings: {
@@ -27676,6 +27701,7 @@ export interface operations {
                                 count: number;
                                 /** Format: uuid */
                                 fileId: string;
+                                reason?: string;
                                 rows: number[];
                             }[];
                             message: {
@@ -27739,6 +27765,40 @@ export interface operations {
                                     severity: "block" | "review";
                                 }[];
                                 wide: boolean;
+                            }[];
+                            message: {
+                                en: string;
+                                uk: string;
+                            };
+                        } | {
+                            /** @constant */
+                            code: "engine-fields";
+                            files: {
+                                fields: {
+                                    field: string;
+                                    table: number | null;
+                                }[];
+                                /** Format: uuid */
+                                fileId: string;
+                                flags: {
+                                    accounts?: {
+                                        breaks: number;
+                                        difference: string;
+                                        key: string;
+                                        name: string;
+                                        row: number;
+                                    }[];
+                                    check?: string;
+                                    choices?: ("update" | "keep")[];
+                                    /** @enum {string} */
+                                    code: "checksum-mismatch" | "foreign-account" | "card-sign" | "formula-cells" | "hidden-sheets" | "balance-not-checked" | "no-transactions";
+                                    count?: number;
+                                    difference?: string;
+                                    negative?: number;
+                                    positive?: number;
+                                    /** @enum {string} */
+                                    severity: "block" | "review";
+                                }[];
                             }[];
                             message: {
                                 en: string;

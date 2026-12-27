@@ -140,7 +140,9 @@ export function balanceCurrency(review: FileReview, decisions: readonly Decided[
  * unknown meaning is not offered (IMP-17@poc FR 3, #2492): the person types it.
  */
 export function suggestedBalanceOf(review: FileReview, decisions: readonly Decided[]) {
-  const { bounds, currency } = review.checks;
+  const { bounds, currency, engine, flags } = review.checks;
+  // IMP-17@engine FR 2: of a file the new engine read, a closing balance that does not agree is set only by «оновити».
+  if (engine && flags.some(({ code }) => code === "checksum-mismatch")) return null;
   return bounds.end &&
     bounds.closing !== null &&
     !bounds.balanceUnclear &&

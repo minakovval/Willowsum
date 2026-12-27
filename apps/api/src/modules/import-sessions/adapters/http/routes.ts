@@ -791,6 +791,11 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .regex(/^[A-Z]{3,10}$/)
       .nullable(),
   }),
+  /**
+   * ENG-07@engine FR 14: «Я переглянув рядки». Only for a file whose readiness asks for it (`review-rows`) and with no
+   * field left open (`engine-fields`); any new reading of the file drops it.
+   */
+  z.strictObject({ kind: z.literal("rows-reviewed"), fileId }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
   /**
@@ -1186,7 +1191,13 @@ const refusalSchema = z.discriminatedUnion("code", [
   z.object({
     code: z.literal("review-rows").meta({ "x-extensible-enum": true }),
     message,
-    files: z.array(z.object(rowsLeft)),
+    files: z.array(
+      z.object({
+        ...rowsLeft,
+        /** Why the look is asked: a code of the reading (`check-failed`, `unrecognised`, `marks`, …). */
+        reason: z.string().optional(),
+      }),
+    ),
   }),
   z.object({
     code: z.literal("flags").meta({ "x-extensible-enum": true }),
@@ -1208,6 +1219,19 @@ const refusalSchema = z.discriminatedUnion("code", [
       }),
     ),
   }),
+  /** ENG-08@engine FR 8: open fields that change an amount, date, sign, currency, account or the number of rows. */
+  z.object({
+    code: z.literal("engine-fields").meta({ "x-extensible-enum": true }),
+    message,
+    files: z.array(
+      z.object({
+        fileId: z.uuid(),
+        fields: z.array(z.object({ field: z.string(), table: z.number().int().nullable() })),
+        /** The file's open flags, as in the «flags» refusal: a new variant keeps the fields of `files[]` (ARC-07). */
+        flags: z.array(flagSchema),
+      }),
+    ),
+  }),
 ]);
 
 const presentRefusal = (r: Refusal) =>
@@ -1219,7 +1243,7 @@ export const importBatchReadinessRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/readiness",
   operationId: "getImportBatchReadiness",
   summary:
-    "Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — only «Підтвердіть рахунок» and «Розбіжність підсумків» block (IMP-05@main-flows FR 5); every other question has the system's chosen variant; ready with no decision when everything agrees",
+    "Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — «Підтвердіть рахунок», «Розбіжність підсумків» and, for a file the new engine read, «Підтвердьте, як читати файл» and «Я переглянув рядки» block (IMP-05@engine FR 2); every other question has the system's chosen variant; ready with no decision when everything agrees",
   access: READ,
   request: { params: batchParams },
   problems: ["BATCH_STATE_CONFLICT"],
@@ -1783,6 +1807,7 @@ export function checksWithout(checks: FileReview["checks"]): unknown {
             "firstDayAmounts",
             "lastDayAmounts",
             "balanceUnclear",
+            "closingEntered",
           ]),
         }
       : {}),

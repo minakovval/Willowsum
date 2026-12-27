@@ -148,7 +148,8 @@ export interface ReparseRowSide {
 
 /** The decisions of one kind the new reading loses, to be made again. */
 export interface LostDecisions {
-  readonly kind: DecisionInput["kind"];
+  /** A look at the rows is never «lost»: every reading asks for its own. */
+  readonly kind: Exclude<DecisionInput["kind"], "rows-reviewed">;
   readonly count: number;
   /** For `file-account`: the accounts, as the old reading named them; empty — the file's one account. */
   readonly accounts: readonly { readonly name: string; readonly currency: string | null }[];
@@ -309,8 +310,11 @@ function inputOf(d: Decided, row: number | undefined, accounts: AccountMatch): D
 /** The lost decisions by kind, in the order of their first one; `file-account` with the accounts' names. */
 function lostByKind(lost: readonly Decided[], before: FileReview): readonly LostDecisions[] {
   const found = new Map(before.checks.accounts?.accounts.map((a) => [a.key, a]));
-  const kinds = new Map<DecisionInput["kind"], Decided[]>();
-  for (const d of lost) kinds.set(d.decision.kind, [...(kinds.get(d.decision.kind) ?? []), d]);
+  const kinds = new Map<LostDecisions["kind"], Decided[]>();
+  for (const d of lost) {
+    const { kind } = d.decision;
+    if (kind !== "rows-reviewed") kinds.set(kind, [...(kinds.get(kind) ?? []), d]);
+  }
   return [...kinds].map(([kind, of]) => ({
     kind,
     count: of.length,
@@ -319,6 +323,17 @@ function lostByKind(lost: readonly Decided[], before: FileReview): readonly Lost
       return a ? [{ name: a.name, currency: a.currency }] : [];
     }),
   }));
+}
+
+/** Of a file the new engine read: the same closing balance, off by the same difference. The old engine's stay as they are. */
+function sameMismatch({ checks: before }: FileReview, { checks: after }: FileReview): boolean {
+  if (!before.engine && !after.engine) return true;
+  const of = ({ bounds, flags }: FileReview["checks"]) => [
+    bounds.closing,
+    bounds.currency,
+    flags.find(({ code }) => code === "checksum-mismatch")?.difference ?? null,
+  ];
+  return JSON.stringify(of(before)) === JSON.stringify(of(after));
 }
 
 /**
@@ -363,6 +378,13 @@ export function carryDecisions(
     // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
+    // ENG-07@engine FR 14: the rows looked at were the ones of the reading before.
+    if (stored.kind === "rows-reviewed") continue;
+    // IMP-17@engine FR 1, FR 2: the choice about the balance answers the mismatch it was made on, not another one.
+    if (stored.kind === "balance" && after && !sameMismatch(before, after)) {
+      lost.push(d);
+      continue;
+    }
     // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
     const numbered = sameNumbers && stored.kind === "row" && stored.action !== "import-anyway";
     const at = (one: number) => (!numbered ? pairs.get(one) : rowsOfEvents.has(one) ? one : undefined);
@@ -1147,10 +1169,11 @@ async function writeReading(
       { events: cur.sealed.events.events, analysis: cur.sealed.analysis, review, decisions },
       { events: next.parsed.events.events, analysis: next.parsed.analysis, review: recorded.result },
       filesWith(reviews, recorded.result),
-      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold.
+      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold. The
+      // delimiter is the one each reading used: any answer may settle it where the file leaves it open.
       answered !== undefined &&
         answered.stored.encoding === answered.answers.encoding &&
-        answered.stored.delimiter === answered.answers.delimiter,
+        cur.sealed.engine?.delimiter === next.engine?.delimiter,
     );
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);
@@ -1298,6 +1321,9 @@ async function answerGated(
     // An encoding or a delimiter the file does not read in is a refusal, never dropped: the tables went with it.
     if (rejected.some((r) => (r.field === "encoding" || r.field === "delimiter") && change.set?.[r.field]))
       throw new ParseRefused("CORRUPTED");
+    // ENG-07@engine FR 12: a balance sent now that cannot be used is refused with its reason, and nothing is written.
+    const refused = change.set?.balance && rejected.find((r) => r.field === "balance");
+    if (refused) throw new AnswersRefused([{ path: "set.balance", issue: refused.code }]);
     const unused = without(answers, rejected);
     const left =
       unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);

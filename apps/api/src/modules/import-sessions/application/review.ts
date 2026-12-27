@@ -38,6 +38,8 @@ export const DATE_ORDER_CHOICES = ["dmy", "mdy"] as const;
 
 /** A decision as the person sends it. `fileId` is the batch file's id; null in a group or flag decision — the batch. */
 export type DecisionInput =
+  /** ENG-07@engine FR 14: «Я переглянув рядки» of a file whose new reading asks for it; any new reading drops it. */
+  | { readonly kind: "rows-reviewed"; readonly fileId: string }
   /** IMP-05@main-flows FR 7: the fields of a row the person typed by hand; `fields: null` takes them back. */
   | {
       readonly kind: "row-fields";
@@ -266,6 +268,8 @@ export function slotOf(d: DecisionInput): string {
       return `file-category:${scope}:${categoryKey(cutLabel(d.value))}`;
     case "file-categories":
       return `file-categories:${scope}`;
+    case "rows-reviewed":
+      return `rows-reviewed:${scope}`;
   }
 }
 
@@ -370,6 +374,10 @@ const offeredBy = (rows: ReadonlyMap<number, RowFacts>, column: number) =>
     return filler ? [[row, { ...filler, date: facts.date }] as const] : [];
   });
 
+/** IMP-17@engine FR 2: whether «apply and set the balance» has a balance to set. A file read the old way: as before. */
+const canUpdateBalance = ({ checks }: FileReview): boolean =>
+  checks.engine === undefined || checks.bounds.closing !== null;
+
 /** Flags with a decision of their own: the account (FR 4) and the balance choice (FR 2). */
 const OWN_DECISION: ReadonlySet<BatchFlagCode> = new Set(["foreign-account", "checksum-mismatch"]);
 
@@ -457,6 +465,8 @@ export function checkDecision(
       // nothing to set (IMP-17 per account: a later part); only «keep» is taken, never silently acted as one.
       if (d.choice === "update" && (file!.checks as FileChecks).accountBalances !== undefined)
         return refuse();
+      // IMP-17@engine FR 2: a new reading with no closing balance to set takes «keep» only.
+      if (d.choice === "update" && !canUpdateBalance(file!)) return refuse();
       // An account of a file with several can have the mismatch of its own.
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ||
         (file!.checks as FileChecks).accountBalances?.some((b) => b.status === "mismatch")
@@ -568,6 +578,11 @@ export function checkDecision(
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();
+    case "rows-reviewed": {
+      // ENG-07@engine FR 14: of a file that asks for it, once nothing that changes what is read is still open.
+      const engine = file!.checks.engine;
+      return engine?.review && engine.open.length === 0 ? { kind: d.kind, fileId: d.fileId } : refuse();
+    }
     case "file-categories":
       return { kind: d.kind, fileId: d.fileId, mode: d.mode };
     case "file-category": {
@@ -629,6 +644,7 @@ export const READINESS_CODES = [
   "clarifications",
   "review-rows",
   "flags",
+  "engine-fields",
 ] as const;
 export type ReadinessCode = (typeof READINESS_CODES)[number];
 
@@ -639,6 +655,7 @@ export const READINESS_MESSAGES: Readonly<Record<ReadinessCode, { uk: string; en
   clarifications: { uk: "Потрібні уточнення", en: "Clarifications needed" },
   "review-rows": { uk: "Потрібен перегляд рядків", en: "Rows need review" },
   flags: { uk: "Розбіжність підсумків", en: "Totals do not match" },
+  "engine-fields": { uk: "Підтвердьте, як читати файл", en: "Confirm how to read the file" },
 };
 
 /** How many row numbers a refusal lists per file; `count` has them all. */
@@ -676,7 +693,17 @@ export type Refusal =
       readonly code: "clarifications";
       readonly files: readonly (RowsLeft & { readonly dateOrder: boolean })[];
     }
-  | { readonly code: "review-rows"; readonly files: readonly RowsLeft[] }
+  /** ENG-07@engine FR 14: files whose rows the person has to confirm having looked at, each with why. */
+  | { readonly code: "review-rows"; readonly files: readonly (RowsLeft & { readonly reason?: string })[] }
+  /** ENG-08@engine FR 8: files with an open field that changes what is read. */
+  | {
+      readonly code: "engine-fields";
+      readonly files: readonly {
+        readonly fileId: string;
+        readonly fields: NonNullable<FileReview["checks"]["engine"]>["open"];
+        readonly flags: readonly (BatchFlag & { readonly choices?: readonly BalanceChoice[] })[];
+      }[];
+    }
   | {
       readonly code: "flags";
       readonly files: readonly {
@@ -974,6 +1001,8 @@ export function readiness(
   const flagsLeft: Extract<Refusal, { code: "flags" }>["files"][number][] = [];
   const undecided: Extract<Refusal, { code: "file-accounts" }>["files"][number][] = [];
   const plans: FilePlan[] = [];
+  const unconfirmed: Extract<Refusal, { code: "engine-fields" }>["files"][number][] = [];
+  const unlooked: Extract<Refusal, { code: "review-rows" }>["files"][number][] = [];
 
   for (const file of files) {
     const f = withFilledSigns(file, decisions);
@@ -1062,9 +1091,17 @@ export function readiness(
       // FR 6: «знак картки» is confirmed, or the sign is flipped for the file.
       return !(confirmed || (flag.code === "card-sign" && group("review") === "flip-sign"));
     });
-    const openFlags = open.map((flag) =>
-      flag.code === "checksum-mismatch" ? { ...flag, choices: [...BALANCE_CHOICES] } : flag,
-    );
+    const choices = BALANCE_CHOICES.filter((choice) => choice !== "update" || canUpdateBalance(f));
+    const openFlags = open.map((flag) => (flag.code === "checksum-mismatch" ? { ...flag, choices } : flag));
+
+    // ENG-07@engine FR 14, ENG-08@engine FR 8: the fields first; the look at the rows is asked of a settled reading.
+    const { engine } = checks;
+    if (engine && engine.open.length > 0)
+      unconfirmed.push({ fileId: id, fields: engine.open, flags: openFlags });
+    else if (engine?.review && at.get(`rows-reviewed:${id}`)?.kind !== "rows-reviewed") {
+      const { rows, reason } = engine.review;
+      unlooked.push({ fileId: id, rows: rows.slice(0, LISTED_ROWS), count: rows.length, reason });
+    }
     // FR 5: of the flags only the control-sum mismatch blocks (the foreign account is the «confirm-account» refusal).
     const blocking: (typeof openFlags)[number][] = openFlags.filter(
       (flag) => flag.code === "checksum-mismatch",
@@ -1096,7 +1133,7 @@ export function readiness(
       readings,
       dateOrder,
       system: {
-        reading: unread.length,
+        reading: unread.length + (engine?.systemAnswered ?? 0),
         "date-order": dateOpen ? 1 : 0,
         sign: unreviewed.length,
         flag: open.filter((flag) => flag.code !== "checksum-mismatch").length,
@@ -1112,5 +1149,7 @@ export function readiness(
   if (accounts.length > 0) refusals.push({ code: "confirm-account", files: accounts });
   if (undecided.length > 0) refusals.push({ code: "file-accounts", files: undecided });
   if (flagsLeft.length > 0) refusals.push({ code: "flags", files: flagsLeft });
+  if (unconfirmed.length > 0) refusals.push({ code: "engine-fields", files: unconfirmed });
+  if (unlooked.length > 0) refusals.push({ code: "review-rows", files: unlooked });
   return { ready: refusals.length === 0, refusals, files: plans };
 }
