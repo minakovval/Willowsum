@@ -1906,6 +1906,40 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/files/{fileId}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the new engine read in a parsed file (ENG-08 FR 6): the status with its groups, the open fields with their variants, the account blocks, skipped sheets, columns, and the answers in force. `reading` is null when the file's parse has no such reading. An IBAN or a card or account number keeps its last 4 characters */
+        get: operations["getImportEngineReading"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import/batches/{batchId}/files/{fileId}/reading/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keeps the person's answers to the new engine's open fields with the file and reads it again with them at once (ENG-08 FR 5–7, FR 13), against the reading `parseId`: another one now is 409 BATCH_STATE_CONFLICT. An answer that depends on a changed one, or that the file cannot be read with, is dropped and told in `reopened`; decisions on rows present in both readings are carried */
+        post: operations["answerImportEngineReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/files/{fileId}/reparse": {
         parameters: {
             query?: never;
@@ -24907,6 +24941,459 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImportEngineReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reading, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reading: {
+                            answers: {
+                                accounts?: {
+                                    owners?: {
+                                        [key: string]: string;
+                                    };
+                                    split?: string;
+                                };
+                                delimiter?: string;
+                                encoding?: string;
+                                oldYear?: number | number[];
+                                tables?: {
+                                    [key: string]: {
+                                        currency?: {
+                                            code?: string;
+                                            kind: string;
+                                            rest?: string | null;
+                                        };
+                                        dateOrder?: string;
+                                        debited?: {
+                                            rateDate?: string;
+                                            record: number;
+                                            value: string;
+                                        }[];
+                                        direction?: {
+                                            field: string;
+                                            row?: number;
+                                            type?: string;
+                                            value: string;
+                                        }[];
+                                        feeIncluded?: boolean;
+                                        moneyOrDebt?: string;
+                                        number?: string;
+                                        primaryDate?: number;
+                                        recordClasses?: {
+                                            record: number;
+                                            value: string;
+                                        }[];
+                                        roles?: {
+                                            [key: string]: number | {
+                                                [key: string]: number;
+                                            } | null;
+                                        };
+                                        states?: {
+                                            meaning: string;
+                                            value: string;
+                                        }[];
+                                        year?: number;
+                                    };
+                                };
+                            };
+                            blocks: {
+                                currency: string | null;
+                                id: number;
+                                last4: string | null;
+                                marks: string[];
+                                owner: {
+                                    basis: string;
+                                    value: string | null;
+                                };
+                                records: number;
+                                sheets: string[];
+                            }[];
+                            open: {
+                                block: number | null;
+                                blocks: boolean;
+                                example: number | null;
+                                field: string;
+                                table: number | null;
+                                tables?: number[];
+                                unshown: number;
+                                variants: {
+                                    answers: {
+                                        accounts?: {
+                                            owners?: {
+                                                [key: string]: string;
+                                            };
+                                            split?: string;
+                                        };
+                                        delimiter?: string;
+                                        encoding?: string;
+                                        oldYear?: number | number[];
+                                        tables?: {
+                                            [key: string]: {
+                                                currency?: {
+                                                    code?: string;
+                                                    kind: string;
+                                                    rest?: string | null;
+                                                };
+                                                dateOrder?: string;
+                                                debited?: {
+                                                    rateDate?: string;
+                                                    record: number;
+                                                    value: string;
+                                                }[];
+                                                direction?: {
+                                                    field: string;
+                                                    row?: number;
+                                                    type?: string;
+                                                    value: string;
+                                                }[];
+                                                feeIncluded?: boolean;
+                                                moneyOrDebt?: string;
+                                                number?: string;
+                                                primaryDate?: number;
+                                                recordClasses?: {
+                                                    record: number;
+                                                    value: string;
+                                                }[];
+                                                roles?: {
+                                                    [key: string]: number | {
+                                                        [key: string]: number;
+                                                    } | null;
+                                                };
+                                                states?: {
+                                                    meaning: string;
+                                                    value: string;
+                                                }[];
+                                                year?: number;
+                                            };
+                                        };
+                                    };
+                                    reads?: unknown[];
+                                }[];
+                            }[];
+                            /** Format: uuid */
+                            parseId: string;
+                            review: boolean;
+                            skippedSheets: {
+                                name: string;
+                                reason: string;
+                            }[];
+                            status: {
+                                groups: {
+                                    account: string | null;
+                                    currency: string | null;
+                                    difference: {
+                                        kind: string;
+                                        value: string;
+                                    } | null;
+                                    reason: string;
+                                    review: number[];
+                                    status: string;
+                                }[];
+                                outOfMovement: number[];
+                                status: string;
+                            };
+                            tables: {
+                                columns: {
+                                    column: number;
+                                    header: string | null;
+                                    role: string | null;
+                                }[];
+                                firstRecord: number;
+                            }[];
+                        } | null;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answerImportEngineReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    clear?: {
+                        field: string;
+                        table: number | null;
+                    }[];
+                    /** Format: uuid */
+                    parseId: string;
+                    /** @description The new answers, in the shape of `reading.answers` (a variant's `answers` may be sent as it is); lists are merged by what names an item */
+                    set?: {
+                        accounts?: {
+                            owners?: unknown;
+                            split?: unknown;
+                        };
+                        delimiter?: unknown;
+                        encoding?: unknown;
+                        oldYear?: unknown;
+                        tables?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description What the new reading changed, the batch's state, its parse and the answers reopened */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        added: number;
+                        changed: number;
+                        changes: {
+                            after: {
+                                account: string | null;
+                                amount: string | null;
+                                counterparty: string | null;
+                                currency: string | null;
+                                date: string | null;
+                                description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: ("fee-basis" | "no-date" | "no-amount" | "no-date-amount") | null;
+                                row: number;
+                                /** @enum {string} */
+                                state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
+                            } | null;
+                            before: {
+                                account: string | null;
+                                amount: string | null;
+                                counterparty: string | null;
+                                currency: string | null;
+                                date: string | null;
+                                description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: ("fee-basis" | "no-date" | "no-amount" | "no-date-amount") | null;
+                                row: number;
+                                /** @enum {string} */
+                                state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
+                            } | null;
+                            /** @enum {string} */
+                            change: "changed" | "added" | "removed";
+                        }[];
+                        decisionsAtRisk: number;
+                        decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "fill-amount" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
+                        formatChanged: boolean;
+                        more: boolean;
+                        /** Format: uuid */
+                        parseId: string;
+                        /** @enum {string} */
+                        recipeFormat: "match" | "changed" | "unknown";
+                        removed: number;
+                        reopened: {
+                            field: string;
+                            table: number | null;
+                        }[];
+                        rowsAfter: number;
+                        rowsBefore: number;
+                        state: string;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT); The batch is already applied (IMPORT_BATCH_APPLIED) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The parse request does not fit the batch (IMPORT_PARSE_INVALID); The file could not be read with this recipe (IMPORT_REPARSE_REFUSED) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

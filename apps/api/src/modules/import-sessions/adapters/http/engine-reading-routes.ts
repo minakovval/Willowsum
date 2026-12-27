@@ -1,0 +1,248 @@
+import { z } from "zod";
+
+import { ApiProblem } from "../../../../platform/http/problem.ts";
+import { defineRoute } from "../../../../platform/http/route.ts";
+import { TABLE_ANSWER_KEYS } from "../../../file-parsers/index.ts";
+import { AnswersRefused, applyAnswers, engineReadingOf, FILE_ANSWER_KEYS } from "../../application/index.ts";
+import {
+  extensible,
+  fileParams,
+  present,
+  previewSchema,
+  reparseContext,
+  reparseGuarded,
+  WRITE,
+} from "./reparse-routes.ts";
+import { owner } from "./routes.ts";
+import { handOffNow, importSessionsServices } from "./services.ts";
+
+/**
+ * What the new engine read in a file and the person's answers to its open fields (ENG-08@engine FR 5–7, FR 13), under
+ * the re-parse's access and gate. A batch or a file of another space is «not found», a scoped member sees no batch.
+ * Nothing of a row, an answer or a number goes to a log or an error.
+ */
+const MODULE = "import-sessions";
+const code = z.string().meta(extensible);
+const ids = z.record(z.string(), z.string());
+
+/** A table's answers, as given and as returned. */
+const tableAnswers = z.object({
+  moneyOrDebt: code.optional(),
+  /**
+   * Which column is what, by the role's name: the amount's is a number or `{out, in}`, the balance's a number or null.
+   * A record, so a column's number is never typed as a money field (NFR-06).
+   */
+  roles: z
+    .record(z.string(), z.union([z.number().int(), z.record(z.string(), z.number().int()), z.null()]))
+    .optional(),
+  number: code.optional(),
+  states: z.array(z.object({ value: z.string(), meaning: code })).optional(),
+  recordClasses: z.array(z.object({ record: z.number().int(), value: code })).optional(),
+  dateOrder: code.optional(),
+  year: z.number().int().optional(),
+  primaryDate: z.number().int().optional(),
+  currency: z
+    .object({ kind: code, code: z.string().optional(), rest: z.string().nullable().optional() })
+    .optional(),
+  /** A typed sum, exact decimal text. */
+  debited: z
+    .array(z.object({ record: z.number().int(), value: z.string(), rateDate: z.string().optional() }))
+    .optional(),
+  direction: z
+    .array(
+      z.object({
+        field: code,
+        type: z.string().optional(),
+        row: z.number().int().optional(),
+        value: code,
+      }),
+    )
+    .optional(),
+  feeIncluded: z.boolean().optional(),
+});
+
+const answersSchema = z.object({
+  encoding: z.string().optional(),
+  delimiter: z.string().optional(),
+  accounts: z.object({ split: code.optional(), owners: ids.optional() }).optional(),
+  oldYear: z.union([z.number().int(), z.array(z.number().int())]).optional(),
+  /** By the first record of the table. */
+  tables: z.record(z.string(), tableAnswers).optional(),
+});
+
+const readingSchema = z.object({
+  parseId: z.uuid(),
+  status: z.object({
+    status: code,
+    groups: z.array(
+      z.object({
+        account: z.string().nullable(),
+        currency: z.string().nullable(),
+        status: code,
+        reason: code,
+        difference: z.object({ kind: code, value: z.string() }).nullable(),
+        review: z.array(z.number().int()),
+      }),
+    ),
+    outOfMovement: z.array(z.number().int()),
+  }),
+  open: z.array(
+    z.object({
+      field: code,
+      table: z.number().int().nullable(),
+      tables: z.array(z.number().int()).optional(),
+      block: z.number().int().nullable(),
+      /** Changes an amount, date, sign, currency, account or the number of operations. */
+      blocks: z.boolean(),
+      variants: z.array(z.object({ answers: answersSchema, reads: z.array(z.unknown()).optional() })),
+      example: z.number().int().nullable(),
+      unshown: z.number().int(),
+    }),
+  ),
+  blocks: z.array(
+    z.object({
+      id: z.number().int(),
+      last4: z.string().nullable(),
+      sheets: z.array(z.string()),
+      currency: z.string().nullable(),
+      owner: z.object({ value: z.string().nullable(), basis: code }),
+      records: z.number().int(),
+      marks: z.array(code),
+    }),
+  ),
+  skippedSheets: z.array(z.object({ name: z.string(), reason: code })),
+  tables: z.array(
+    z.object({
+      firstRecord: z.number().int(),
+      columns: z.array(
+        z.object({
+          column: z.number().int(),
+          header: z.string().nullable(),
+          role: code.nullable(),
+        }),
+      ),
+    }),
+  ),
+  review: z.boolean(),
+  answers: answersSchema,
+});
+
+export const getImportEngineReadingRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/reading",
+  operationId: "getImportEngineReading",
+  summary:
+    "What the new engine read in a parsed file (ENG-08 FR 6): the status with its groups, the open fields with their variants, the account blocks, skipped sheets, columns, and the answers in force. `reading` is null when the file's parse has no such reading. An IBAN or a card or account number keeps its last 4 characters",
+  access: WRITE,
+  request: { params: fileParams },
+  problems: [],
+  response: {
+    status: 200,
+    description: "The reading, or null",
+    schema: z.object({ reading: readingSchema.nullable() }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const view = await reparseGuarded(() =>
+      engineReadingOf(reparseContext(ctx), params.batchId, params.fileId),
+    );
+    if (!view) return { reading: null };
+    return {
+      reading: {
+        ...(view.reading as unknown as z.input<typeof readingSchema>),
+        parseId: view.parseId,
+        answers: view.answers as unknown as z.input<typeof answersSchema>,
+      },
+    };
+  },
+});
+
+const clearable = [...TABLE_ANSWER_KEYS, ...FILE_ANSWER_KEYS];
+
+export const answerImportEngineReadingRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/reading/answers",
+  operationId: "answerImportEngineReading",
+  summary:
+    "Keeps the person's answers to the new engine's open fields with the file and reads it again with them at once (ENG-08 FR 5–7, FR 13), against the reading `parseId`: another one now is 409 BATCH_STATE_CONFLICT. An answer that depends on a changed one, or that the file cannot be read with, is dropped and told in `reopened`; decisions on rows present in both readings are carried",
+  access: WRITE,
+  bodyLimitBytes: 256 * 1024,
+  request: {
+    params: fileParams,
+    body: z.strictObject({
+      parseId: z.uuid(),
+      set: z
+        .strictObject({
+          encoding: z.unknown().optional(),
+          delimiter: z.unknown().optional(),
+          oldYear: z.unknown().optional(),
+          accounts: z
+            .strictObject({ split: z.unknown().optional(), owners: z.unknown().optional() })
+            .optional(),
+          tables: z.record(z.string().regex(/^(0|[1-9]\d{0,8})$/), z.unknown()).optional(),
+        })
+        .optional()
+        .meta({
+          description:
+            "The new answers, in the shape of `reading.answers` (a variant's `answers` may be sent as it is); lists are merged by what names an item",
+        }),
+      clear: z
+        .array(
+          z.strictObject({
+            /** The table's first record; null — an answer of the whole file. */
+            table: z.number().int().min(0).nullable(),
+            // Not an enum: one of its names would put a word of FIN-04 FR 8 into the contract.
+            field: z.string().refine((name) => (clearable as readonly string[]).includes(name)),
+          }),
+        )
+        .max(100)
+        .optional(),
+    }),
+  },
+  problems: [
+    "BATCH_STATE_CONFLICT",
+    "IMPORT_BATCH_APPLIED",
+    "IMPORT_PARSE_INVALID",
+    "IMPORT_REPARSE_REFUSED",
+  ],
+  response: {
+    status: 200,
+    description: "What the new reading changed, the batch's state, its parse and the answers reopened",
+    schema: previewSchema.extend({
+      state: code,
+      parseId: z.uuid(),
+      reopened: z.array(z.object({ table: z.number().int().nullable(), field: code })),
+    }),
+  },
+  handler: async ({ params, body }, ctx) => {
+    owner(ctx);
+    const context = reparseContext(ctx);
+    const { audit } = importSessionsServices(ctx);
+    const { result, handOffs } = await reparseGuarded(async () => {
+      try {
+        return await applyAnswers(context, ctx.principal.userId, params.batchId, params.fileId, {
+          parseId: body.parseId,
+          ...(body.set && { set: body.set as object }),
+          ...(body.clear && { clear: body.clear }),
+        });
+      } catch (error) {
+        if (error instanceof AnswersRefused)
+          throw new ApiProblem("IMPORT_PARSE_INVALID", {
+            errors: error.errors.map((e) => ({ in: "body" as const, ...e })),
+          });
+        throw error;
+      }
+    });
+    await handOffNow(audit, context.householdId, handOffs);
+    return {
+      ...present(result),
+      state: result.state,
+      parseId: result.parseId,
+      reopened: result.reopened.map((r) => ({ ...r })),
+    };
+  },
+});
+
+export const importEngineReadingRoutes = [getImportEngineReadingRoute, answerImportEngineReadingRoute];

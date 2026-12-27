@@ -152,8 +152,8 @@ export interface ParseTx {
   engineAnswers(batchFileId: string): Promise<Uint8Array | null>;
   /** Keeps a file's sealed answers in place of the earlier ones. */
   saveEngineAnswers(batchId: string, batchFileId: string, sealed: Uint8Array, at: Date): Promise<void>;
-  /** A parse of the whole batch from the start takes every file's answers with it. */
-  dropEngineAnswers(batchId: string): Promise<void>;
+  /** A parse of the whole batch from the start takes every file's answers with it; returns how many had them. */
+  dropEngineAnswers(batchId: string): Promise<number>;
   /** IMP-01@main-flows FR 11: one file's checks and own decisions go (its new read was refused). */
   dropFileReview(batchId: string, batchFileId: string): Promise<void>;
   /** BUD-21 FR 2 (row 243): a file leaves the batch, with its parse, checks and decisions. */
@@ -271,6 +271,7 @@ export async function requestParse(
   // Every named file is being read already: nothing changes, so nothing is written or audited.
   if (todo.length === 0) return { result: batch, handOffs: [] };
   if ((await tx.parsesInLastHour()) + todo.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+  let dropped = 0;
   if (named)
     await dropStaleDecisions(
       tx,
@@ -282,7 +283,7 @@ export async function requestParse(
     );
   else {
     await tx.dropReview(batchId);
-    await tx.dropEngineAnswers(batchId);
+    dropped = await tx.dropEngineAnswers(batchId);
   }
   for (const t of todo) {
     const parse: FileParse = {
@@ -325,6 +326,7 @@ export async function requestParse(
         before: null,
         after: String([...chosen.values()].filter((r) => r.recipeId).length),
       },
+      ...(dropped > 0 ? [{ field: "files.answers.dropped", before: null, after: String(dropped) }] : []),
     ],
   });
   return { result: processing, handOffs: [h] };

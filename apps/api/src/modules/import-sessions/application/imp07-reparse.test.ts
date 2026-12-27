@@ -257,6 +257,20 @@ describe("IMP-07@poc FR 10: the person's decisions carried to the new reading", 
     );
     expect([carried.length, lost.map((x) => x.count)]).toEqual([0, [1]]);
   });
+
+  it("IMP-07@poc FR 10: a row left out stays out when the new reading has it, though its checks do not list it", () => {
+    const { carried, lost } = carryDecisions(
+      [excluded(2)],
+      review([]),
+      new Map([[2, 3]]),
+      new Map([[FILE, review([])]]),
+      [event(3)],
+    );
+    expect([carried.map((d) => d.decision), lost]).toEqual([
+      [expect.objectContaining({ kind: "row", row: 3, action: "exclude" })],
+      [],
+    ]);
+  });
 });
 
 /** A reading of a file with several accounts: its accounts in file order, one row for each. */

@@ -1,4 +1,24 @@
-import type { ReadOptions } from "../../file-parsers/index.ts";
+import {
+  shapedAnswers,
+  type EngineAnswers,
+  type EngineReading,
+  type EngineRejected,
+  type ReadOptions,
+} from "../../file-parsers/index.ts";
+import { readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
+import {
+  answersPlain,
+  AnswersRefused,
+  ANSWERS_MAX_BYTES,
+  amountColumns,
+  auditedAnswers,
+  engineAnswersPurpose,
+  reopenedByColumns,
+  withAnswer,
+  without,
+  type AnswerField,
+  type AnswersChange,
+} from "./engine-answers.ts";
 import { rowFacts } from "./typed-fields.ts";
 import { underFill } from "./fill-amount.ts";
 import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
@@ -47,6 +67,8 @@ import { maskedChecks, recordChecks, splitDisproved } from "./decisions.ts";
 import {
   checkedDetected,
   finishBatch,
+  READ_BY_KIND,
+  storedAnswers,
   parsePurpose,
   ParseRateLimited,
   ParseRefused,
@@ -97,6 +119,15 @@ export type ReparseRecipe =
       readonly kind: "editor";
       readonly recipe: Omit<ParseRecipe, "id" | "version" | "fingerprint" | "binding">;
     };
+
+/** ENG-08@engine FR 6: a reading of the new engine with other answers of the person. */
+interface AnswersChoice {
+  readonly kind: "answers";
+  readonly answers: EngineAnswers;
+}
+
+/** What a file is read again with: a recipe, or the answers. */
+type Reread = ReparseRecipe | AnswersChoice;
 
 /** One side of a row change (FR 8): what the person compares. Texts keep an IBAN or a card's last 4 characters only. */
 export interface ReparseRowSide {
@@ -300,8 +331,10 @@ export function carryDecisions(
   before: FileReview,
   pairs: ReadonlyMap<number, number>,
   files: ReadonlyMap<string, FileReview>,
-  /** The rows of the new reading, for the choice of a column (`fill-amount`). */
+  /** The rows of the new reading, for the choice of a column (`fill-amount`) and a row left out. */
   events: readonly StatementEvent[] = [],
+  /** Both readings number the records alike: a row left out or kept is told by its number, not its facts. */
+  sameNumbers = false,
 ): { readonly carried: readonly Decided[]; readonly lost: readonly LostDecisions[] } {
   const fileId = before.batchFileId;
   const after = files.get(fileId);
@@ -322,15 +355,20 @@ export function carryDecisions(
     (a, b) => Number(b.decision.kind === "fill-amount") - Number(a.decision.kind === "fill-amount"),
   );
   let checked: ReadonlyMap<string, FileReview> | undefined;
+  // IMP-01 FR 11: any row may be left out, also one the checks do not list.
+  const rowsOfEvents = new Set(events.map((e) => e.row));
   for (const d of ordered) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
     // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
+    // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
+    const numbered = sameNumbers && stored.kind === "row" && stored.action !== "import-anyway";
+    const at = (one: number) => (!numbered ? pairs.get(one) : rowsOfEvents.has(one) ? one : undefined);
     const row =
       stored.kind === "row" || stored.kind === "reading" || stored.kind === "row-fields"
-        ? pairs.get(stored.row)
+        ? at(stored.row)
         : undefined;
     const input = inputOf(d, row, accounts);
     // The file's account came from this very decision: it is taken again as the one the file is bound to.
@@ -346,7 +384,9 @@ export function carryDecisions(
           ? new Map([[fileId, new Set([input.row])]])
           : input.kind === "fill-amount"
             ? new Map([[fileId, new Map(events.map((e) => [e.row, rowFacts(e)]))]])
-            : undefined;
+            : input.kind === "row"
+              ? new Map([[fileId, rowsOfEvents]])
+              : undefined;
       const decision = checkDecision(
         input,
         // Once for the rest: the choices of a column are carried by then.
@@ -493,10 +533,12 @@ export function reparseDiff(
   before: Reading,
   after: Omit<Reading, "decisions">,
   files: ReadonlyMap<string, FileReview>,
+  sameNumbers = false,
 ): ReparseDiff & { readonly carried: readonly Decided[] } {
   const match = matchRows(before.events.map(identityOf), after.events.map(identityOf));
   const pairs = new Map(match.pairs.map((p) => [p.before, p.after]));
-  const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files, after.events);
+  const { decisions, review } = before;
+  const { carried, lost } = carryDecisions(decisions, review, pairs, files, after.events, sameNumbers);
   const { sides: old, goesTo: went } = appliedSides(
     before,
     accountCurrencies([...files.values(), before.review], before.decisions),
@@ -596,6 +638,7 @@ async function gated<T>(ctx: ReparseContext, work: () => Promise<T>): Promise<T>
 
 interface Current {
   readonly parse: FileParse;
+  readonly uploadedAt: Date;
   readonly storedFileId: string;
   readonly format: string | null;
   readonly sealed: SealedParse;
@@ -607,6 +650,8 @@ async function current(
   open: ReparseContext["open"],
   batchId: string,
   batchFileId: string,
+  /** The reading asked for is the new engine's: the file must have one, and otherwise must not. */
+  engine: boolean = false,
 ): Promise<Current & { readonly state: BatchState }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -619,8 +664,15 @@ async function current(
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   // ENG-08@engine FR 16: reading it again here would be the old engine's, with other sums shown as the file's own.
-  if (sealed.engine) throw new BatchStateErrorFor(batch.state);
-  return { state: batch.state, parse, storedFileId: file.fileId, format: file.format, sealed };
+  if (Boolean(sealed.engine) !== engine) throw new BatchStateErrorFor(batch.state);
+  return {
+    state: batch.state,
+    parse,
+    storedFileId: file.fileId,
+    format: file.format,
+    uploadedAt: file.createdAt,
+    sealed,
+  };
 }
 
 interface NewReading {
@@ -628,10 +680,12 @@ interface NewReading {
   readonly account: ParseAccount | null;
   readonly recipeFormat: ReparsePreview["recipeFormat"];
   readonly readOptions: ReadOptions;
+  /** The new engine's reading the rows are made from. */
+  readonly engine?: EngineReading;
 }
 
 /** The stored original read with the recipe for the file's account (the file keeps its account). */
-async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecipe): Promise<NewReading> {
+async function readAgain(ctx: ReparseContext, cur: Current, choice: Reread): Promise<NewReading> {
   if (!readsAsStatement(cur.format)) throw new ParseRefused("FORMAT_NOT_PARSED");
   const bytes = await ctx.ports.original(ctx.householdId, cur.storedFileId);
   if (!bytes) throw new ParseRefused("FILE_MISSING");
@@ -643,6 +697,7 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
     cur.parse.asStatement ?? false,
     (await ctx.ports.legacyCurrencies?.(ctx.householdId)) ?? false,
   );
+  if (choice.kind === "answers") return readAnswered(ctx, cur, bytes, account, statement, choice.answers);
   const recipe: ParseRecipe =
     choice.kind === "template"
       ? choice.recipe
@@ -656,6 +711,56 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
     account,
     readOptions: { ...recipe.options, ...chosenBy(parsed.reading) },
     recipeFormat: expected === null || fp === null ? "unknown" : fp === expected ? "match" : "changed",
+  };
+}
+
+/** The new engine's reading with these answers, beside the old one with the recipe the file was read with. */
+async function readAnswered(
+  ctx: ReparseContext,
+  cur: Current,
+  bytes: Uint8Array,
+  account: ParseAccount | null,
+  statement: Parameters<typeof withRecipe>[3],
+  answers: EngineAnswers,
+): Promise<NewReading> {
+  const { ports, householdId } = ctx;
+  const used = cur.parse.usedRecipeId ? await ports.recipe(householdId, cur.parse.usedRecipeId) : null;
+  const previous = {
+    previousStatement: (id: string, batchId: string) => ctx.run((tx) => tx.previousStatement(id, batchId)),
+  };
+  const file = {
+    householdId,
+    batchId: cur.parse.batchId,
+    bytes,
+    uploadedAt: cur.uploadedAt,
+    accountId: account ? cur.parse.accountId : null,
+    account,
+    debt: account !== null && READ_BY_KIND.has(account.kind),
+  };
+  // FR 5: with no recipe one turn of the worker reads both; a recipe may hold an account binding, opened for its own.
+  let read: { readonly old: StatementParse; readonly answer: EngineAnswer | null } | null = used
+    ? null
+    : await readBothAnew(previous, ports, file, statement, answers);
+  if (!read) {
+    const old = used
+      ? await withRecipe(ports, householdId, bytes, statement, used)
+      : await ports.parse(householdId, bytes, {}, statement, null);
+    read = { old, answer: await readAnew(previous, ports, { ...file, old }, async () => answers) };
+  }
+  const { answer } = read;
+  // The port went off since it was asked.
+  if (!answer) throw new BatchStateErrorFor("processing");
+  if ("refusal" in answer) throw new ParseRefused(answer.refusal);
+  // Several accounts keep the old reading, which would take the answers out of reach: not taken.
+  if (!answer.made) throw new AnswersRefused([{ path: "set.accounts", issue: "SEVERAL_ACCOUNTS" }]);
+  const { parsed, engine } = answer.made;
+  if (parsed.events.events.length === 0) throw new ParseRefused("NO_TRANSACTIONS");
+  return {
+    parsed,
+    engine,
+    account,
+    readOptions: { ...used?.options, ...chosenBy(parsed.reading) },
+    recipeFormat: "unknown",
   };
 }
 
@@ -708,7 +813,7 @@ function keepsOwn(
 async function readFor(
   ctx: ReparseContext,
   cur: Current,
-  choice: ReparseRecipe,
+  choice: Reread,
   review: FileReview,
   reviews: readonly FileReview[],
   decisions: readonly Decided[],
@@ -934,6 +1039,38 @@ async function applyGated(
   const next = await readFor(ctx, cur, choice, read, all, made, batchId);
   if (next.recipeFormat === "changed" && !confirmation.formatChangeReviewed)
     throw new ReparseNotConfirmed("formatChangeReviewed");
+  const template = choice.kind === "template" ? choice.recipe : null;
+  const written = await writeReading(ctx, actorId, batchId, batchFileId, cur, next, template);
+  // FR 12: the template's use, in import-recipes' own transaction; once for this parse id.
+  if (template) await ctx.ports.recordUse(ctx.householdId, template.id, written.parseId, ctx.deps.now());
+  return {
+    result: {
+      ...written.result,
+      formatChanged: next.recipeFormat === "changed",
+      recipeFormat: next.recipeFormat,
+    },
+    handOffs: written.handOffs,
+  };
+}
+
+/** The answers of a re-reading, written with it, and the audit's entry about them instead of the recipe's. */
+interface AnsweredWrite {
+  readonly stored: EngineAnswers;
+  readonly answers: EngineAnswers;
+  readonly reopened: readonly AnswerField[];
+}
+
+/** The new reading in the file's place, in one transaction under the batch's lock. */
+async function writeReading(
+  ctx: ReparseContext,
+  actorId: string,
+  batchId: string,
+  batchFileId: string,
+  cur: Current,
+  next: Awaited<ReturnType<typeof readFor>>,
+  template: ParseRecipe | null,
+  answered?: AnsweredWrite,
+) {
   const checks = next.checks;
   const parseId = ctx.deps.newId();
   const sealedParse: SealedParse = {
@@ -942,11 +1079,18 @@ async function applyGated(
     analysis: next.parsed.analysis,
     events: next.parsed.events,
     readOptions: next.readOptions,
+    ...(next.engine ? { engine: next.engine } : {}),
   };
   const plain = sealedRowsOf(sealedParse);
   if (plain === null) throw new ParseRefused(ROWS_TOO_LARGE);
   const rowsSealed = await ctx.ports.seal(ctx.householdId, parsePurpose(batchFileId, parseId), plain);
-  const template = choice.kind === "template" ? choice.recipe : null;
+  const answersSealed =
+    answered &&
+    (await ctx.ports.seal(
+      ctx.householdId,
+      engineAnswersPurpose(batchFileId),
+      answersPlain(answered.answers),
+    ));
 
   const written = await ctx.run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -965,21 +1109,25 @@ async function applyGated(
       ...locked,
       accountId: next.accountId,
       parseId,
-      recipeId: template?.id ?? null,
-      usedRecipeId: template?.id ?? null,
-      usedRecipeVersion: template?.version ?? null,
+      // Another reading with new answers is of the same recipe: what the file was read with stays told.
+      ...(!answered && {
+        recipeId: template?.id ?? null,
+        usedRecipeId: template?.id ?? null,
+        usedRecipeVersion: template?.version ?? null,
+        recipeFormat: template ? next.recipeFormat : null,
+        similar: null,
+      }),
       profileSetVersion: PARSE_PROFILE_SET_VERSION,
-      recipeFormat: template ? next.recipeFormat : null,
-      similar: null,
       state: "parsed",
       refusalCode: null,
-      engineVersion: ctx.deps.engineVersion,
+      engineVersion: next.engine?.engineVersion ?? ctx.deps.engineVersion,
       rowsSealed,
       rowCount: next.parsed.events.events.length,
       requestedBy: actorId,
       requestedAt: at,
       parsedAt: at,
     });
+    if (answersSealed) await tx.saveEngineAnswers(batchId, batchFileId, answersSealed, at);
     await tx.updateBatch(batchId, move(batch.state, "processing"), at);
     const account = next.account;
     // A choice that is not kept: `recordChecks` must not keep it, nor take the file's currency from it.
@@ -999,6 +1147,10 @@ async function applyGated(
       { events: cur.sealed.events.events, analysis: cur.sealed.analysis, review, decisions },
       { events: next.parsed.events.events, analysis: next.parsed.analysis, review: recorded.result },
       filesWith(reviews, recorded.result),
+      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold.
+      answered !== undefined &&
+        answered.stored.encoding === answered.answers.encoding &&
+        answered.stored.delimiter === answered.answers.delimiter,
     );
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);
@@ -1013,27 +1165,29 @@ async function applyGated(
       entityId: batchId,
       actorAccountId: actorId,
       action: "update",
-      changes: [
-        // The recipe as «<id>@<version>» (none before: null; a recipe from the editor: «editor»).
-        {
-          field: "files.reparse",
-          before: cur.parse.usedRecipeId
-            ? `${cur.parse.usedRecipeId}@${cur.parse.usedRecipeVersion ?? "?"}`
-            : null,
-          after: template ? `${template.id}@${template.version}` : "editor",
-        },
-        { field: "files.reparse.rows", before: String(diff.rowsBefore), after: String(diff.rowsAfter) },
-        {
-          field: "files.reparse.changes",
-          before: null,
-          after: `changed=${diff.changed},added=${diff.added},removed=${diff.removed}`,
-        },
-        {
-          field: "files.reparse.decisions",
-          before: null,
-          after: `carried=${diff.decisionsCarried},dropped=${diff.decisionsAtRisk}`,
-        },
-      ],
+      changes: answered
+        ? [...auditedAnswers(answered.stored, answered.answers, answered.reopened)]
+        : [
+            // The recipe as «<id>@<version>» (none before: null; a recipe from the editor: «editor»).
+            {
+              field: "files.reparse",
+              before: cur.parse.usedRecipeId
+                ? `${cur.parse.usedRecipeId}@${cur.parse.usedRecipeVersion ?? "?"}`
+                : null,
+              after: template ? `${template.id}@${template.version}` : "editor",
+            },
+            { field: "files.reparse.rows", before: String(diff.rowsBefore), after: String(diff.rowsAfter) },
+            {
+              field: "files.reparse.changes",
+              before: null,
+              after: `changed=${diff.changed},added=${diff.added},removed=${diff.removed}`,
+            },
+            {
+              field: "files.reparse.decisions",
+              before: null,
+              after: `carried=${diff.decisionsCarried},dropped=${diff.decisionsAtRisk}`,
+            },
+          ],
     };
     await tx.enqueueHandOff(entry);
     return {
@@ -1041,13 +1195,129 @@ async function applyGated(
       handOffs: [...recorded.handOffs, ...finished, entry],
     };
   });
-  // FR 12: the template's use, in import-recipes' own transaction; once for this parse id.
-  if (template) await ctx.ports.recordUse(ctx.householdId, template.id, parseId, ctx.deps.now());
+  return { ...written, parseId };
+}
+
+/** A change of the person's answers, made against one parse of the file. */
+export interface AnswersRequest extends AnswersChange {
+  readonly parseId: string;
+}
+
+export interface AnswersResult extends ReparsePreview {
+  readonly state: BatchState;
+  readonly parseId: string;
+  readonly reopened: readonly AnswerField[];
+}
+
+/** After so many readings an answer still refused is given up. */
+const ANSWER_READS = 4;
+
+/**
+ * ENG-08@engine FR 5–7, FR 13: the person's answers kept with the file, and the file read again with them at once — the
+ * re-parse's own carrying of decisions, checks and batch state, under its gate. An answer the reading cannot use is taken
+ * out and the file read without it: what is kept is what the reading used. A refusal writes nothing.
+ */
+export async function applyAnswers(
+  ctx: ReparseContext,
+  actorId: string,
+  batchId: string,
+  batchFileId: string,
+  request: AnswersRequest,
+): Promise<Handed<AnswersResult>> {
+  const misshaped: EngineRejected[] = [];
+  const set = shapedAnswers(request.set ?? {}, misshaped);
+  if (misshaped.length > 0)
+    throw new AnswersRefused(misshaped.map((r) => ({ path: `set.${r.field}`, issue: r.code })));
+  const change: AnswersChange = { set, ...(request.clear && { clear: request.clear }) };
+  return gated(ctx, () => answerGated(ctx, actorId, batchId, batchFileId, request.parseId, change));
+}
+
+async function answerGated(
+  ctx: ReparseContext,
+  actorId: string,
+  batchId: string,
+  batchFileId: string,
+  parseId: string,
+  change: AnswersChange,
+): Promise<Handed<AnswersResult>> {
+  const before = await ctx.run(async (tx) => {
+    const cur = await current(tx, ctx.open, batchId, batchFileId, true);
+    if (!ctx.ports.readEngine || !(await ctx.ports.newEngine?.(ctx.householdId)))
+      throw new BatchStateErrorFor(cur.state);
+    if (cur.parse.parseId !== parseId) throw new BatchStateErrorFor(cur.state);
+    return {
+      cur,
+      reviews: await tx.reviews(batchId),
+      decisions: await tx.decisions(batchId),
+      stored: await storedAnswers(tx, ctx.ports, ctx.householdId, batchFileId),
+    };
+  });
+  const { cur, reviews, decisions, stored } = before;
+  const review = reviews.find((r) => r.batchFileId === batchFileId);
+  if (!review) throw new BatchStateErrorFor("processing");
+  // FR 6: an account that owns a block is one of the space's own.
+  for (const owner of new Set(Object.values(change.set?.accounts?.owners ?? {})))
+    if (owner !== "skip" && !(await ctx.ports.account(ctx.householdId, owner)))
+      throw new AnswersRefused([{ path: "set.accounts.owners", issue: "UNKNOWN_ACCOUNT" }]);
+
+  const asked = withAnswer(stored, change);
+  let answers = asked.answers;
+  const reopened = [...asked.reopened];
+  if (auditedAnswers(stored, answers, reopened).length === 0) {
+    const same = {
+      events: cur.sealed.events.events,
+      analysis: cur.sealed.analysis,
+      review,
+      decisions,
+    };
+    return {
+      result: {
+        ...withoutCarried(reparseDiff(same, same, filesWith(reviews, review))),
+        formatChanged: false,
+        recipeFormat: "unknown",
+        state: cur.state,
+        parseId,
+        reopened,
+      },
+      handOffs: [],
+    };
+  }
+  const tooLarge = () => new AnswersRefused([{ path: "set", issue: "TOO_LARGE" }]);
+  const lost: EngineRejected[] = [];
+  shapedAnswers(answers, lost);
+  if (lost.length > 0 || answersPlain(answers).length > ANSWERS_MAX_BYTES) throw tooLarge();
+
+  // FR 7: a table whose columns the request itself names keeps what it says about them.
+  const columns = amountColumns(cur.sealed.engine!.tables).filter(
+    ({ table }) => !change.set?.tables?.[table]?.roles,
+  );
+  let next: Awaited<ReturnType<typeof readFor>>;
+  for (let reads = 1; ; reads++) {
+    next = await readFor(ctx, cur, { kind: "answers", answers }, review, reviews, decisions, batchId);
+    const rejected = next.engine!.rejected;
+    // An encoding or a delimiter the file does not read in is a refusal, never dropped: the tables went with it.
+    if (rejected.some((r) => (r.field === "encoding" || r.field === "delimiter") && change.set?.[r.field]))
+      throw new ParseRefused("CORRUPTED");
+    const unused = without(answers, rejected);
+    const left =
+      unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);
+    if (left.dropped.length === 0) break;
+    if (reads === ANSWER_READS) throw new ParseRefused("CORRUPTED");
+    answers = left.answers;
+    reopened.push(...left.dropped);
+  }
+  const written = await writeReading(ctx, actorId, batchId, batchFileId, cur, next, null, {
+    stored,
+    answers,
+    reopened,
+  });
   return {
     result: {
       ...written.result,
-      formatChanged: next.recipeFormat === "changed",
-      recipeFormat: next.recipeFormat,
+      formatChanged: false,
+      recipeFormat: "unknown",
+      parseId: written.parseId,
+      reopened,
     },
     handOffs: written.handOffs,
   };
