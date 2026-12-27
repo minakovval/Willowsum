@@ -98,7 +98,7 @@ async function newSpace(): Promise<Space> {
   };
 }
 
-function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body?: unknown) {
+function call(space: Space, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) {
   return app.inject({
     method,
     url,
@@ -297,6 +297,7 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          pendingOutsideBalance: async (householdId) => engineOn.has(householdId),
         }),
         importSessions: createImportSessionsServices({
           files,
@@ -406,9 +407,41 @@ describe("IMP-01@engine FR 3: «Невдала» reverses a «в обробці�
     expect(await balance(space)).toBe("99.00");
     expect(await spent(space)).toBe("1.00");
 
+    // The bank's row is back alone: «в обробці», so in the spending and not in the balance (AC 3).
     await undone(space, failed);
-    expect(await balance(space)).toBe("80.00");
+    expect(await shown(space)).toMatchObject([{ status: "pending", bank_status: "processing" }]);
+    expect(await balance(space)).toBe("100.00");
     expect(await spent(space)).toBe("20.00");
+  });
+
+  it("IMP-01@engine, AC 3: the person changed the amount of their own one after «Невдала» — the rollback brings the bank's row back outside the balance", async () => {
+    const space = await funded();
+    const own = await manual(space);
+    await applied(space, HOLD);
+    const failed = await applied(space, FAILED, OTHER);
+    const res = await call(space, "PATCH", `/v1/transactions/${own}`, {
+      amount: { amount: "-25.00", currency: "EUR" },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await balance(space)).toBe("74.00");
+
+    await undone(space, failed);
+    expect(await ownRow(own)).toMatchObject({ hidden: false, merged_into: null });
+    expect(await shown(space)).toMatchObject([{ status: "pending", bank_status: "processing" }]);
+    expect(await balance(space)).toBe("75.00");
+  });
+
+  it("IMP-01@engine, AC 3, AC 4: their own one is merged into the completed row meanwhile — the rollback of «Невдала» never counts the operation twice in the balance", async () => {
+    const space = await funded();
+    const own = await manual(space);
+    await applied(space, HOLD);
+    const failed = await applied(space, FAILED, OTHER);
+    await applied(space, "15.04.2026;-20.00;HOLD SHOP;Виконано", OTHER_2);
+    expect((await ownRow(own)).hidden).toBe(true);
+    expect(await balance(space)).toBe("77.00");
+
+    await undone(space, failed);
+    expect(await balance(space)).toBe("78.00");
   });
 
   it("IMP-01@engine FR 3: switch off — the merged row stays as today", async () => {
@@ -502,5 +535,85 @@ describe("IMP-01@engine FR 3: a skipped «в обробці» row returned after
     expect(await shown(space)).toMatchObject([{ amount: "-20.2", status: "posted" }]);
     expect(await balance(space)).toBe("78.80");
     expect(await spent(space)).toBe("21.20");
+  });
+});
+
+describe("IMP-01@engine FR 3: what the release of a manual one never touches", () => {
+  const mergeInto = (space: Space, id: string, duplicateId: string) =>
+    call(space, "POST", `/v1/transactions/${id}/merge`, { duplicateId });
+
+  /** A «в обробці» row with two manual ones merged into it. */
+  async function heldWithTwo() {
+    const space = await funded();
+    const own = await manual(space);
+    await applied(space, HOLD);
+    const [held] = await shown(space);
+    const second = await manual(space);
+    const merged = await mergeInto(space, held!.id, second);
+    expect(merged.statusCode, merged.body).toBe(200);
+    return { space, own, second, held: held!.id };
+  }
+
+  it("IMP-01@engine FR 3: two manual ones merged into the row — «Невдала» releases neither", async () => {
+    const { space, own, second, held } = await heldWithTwo();
+    await applied(space, FAILED, OTHER);
+    expect(await shown(space)).toMatchObject([{ id: held, status: "posted" }]);
+    for (const id of [own, second])
+      expect(await ownRow(id)).toMatchObject({ hidden: true, merged_into: held });
+    expect(await balance(space)).toBe("79.00");
+  });
+
+  it("IMP-01@engine FR 3: one of two manual ones is unmerged — the row stays in the balance for the other", async () => {
+    const { space, second, held } = await heldWithTwo();
+    const res = await call(space, "DELETE", `/v1/transactions/${second}/merge`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await shown(space)).toMatchObject([{ id: held, status: "posted" }]);
+    expect(await balance(space)).toBe("60.00");
+  });
+
+  it("IMP-01@engine FR 3: a bank's row merged into the «в обробці» one is not released as the person's own", async () => {
+    const space = await funded();
+    await applied(space, HOLD);
+    const [held] = await shown(space);
+    await applied(space, "15.04.2026;-7.00;TWIN SHOP;Виконано");
+    expect(await shown(space)).toMatchObject([{ id: held!.id, bank_status: "processing" }]);
+    const { rows } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM transactions.transactions WHERE household_id = $1 AND bank_description = 'TWIN SHOP'`,
+      [space.householdId],
+    );
+    await db.owner.query(
+      `UPDATE transactions.transactions SET hidden = true, merged_into = $2 WHERE id = $1`,
+      [rows[0]!.id, held!.id],
+    );
+    await applied(space, FAILED, OTHER);
+    expect(await ownRow(rows[0]!.id)).toMatchObject({ hidden: true, merged_into: held!.id });
+  });
+
+  it("IMP-01@engine FR 3: the released one can be merged by hand into another bank row", async () => {
+    const space = await funded();
+    const own = await manual(space);
+    await applied(space, HOLD);
+    await applied(space, FAILED, OTHER);
+    await applied(space, "16.04.2026;-20.00;TWIN SHOP;Виконано", OTHER_2);
+    const { rows } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM transactions.transactions WHERE household_id = $1 AND bank_description = 'TWIN SHOP'`,
+      [space.householdId],
+    );
+    if ((await ownRow(own)).hidden) await call(space, "DELETE", `/v1/transactions/${own}/merge`);
+    const res = await mergeInto(space, rows[0]!.id, own);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await ownRow(own)).toMatchObject({ hidden: true, merged_into: rows[0]!.id });
+  });
+
+  it("IMP-01@engine FR 3: switch off — a «Невдала» row of the same file applied again is not kept as skipped", async () => {
+    const space = await funded(false);
+    await applied(space, HOLD);
+    await applied(space, FAILED, OTHER);
+    await applied(space, FAILED, OTHER);
+    const { rows } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM import_sessions.skipped_rows WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(rows[0]!.n).toBe(1);
   });
 });

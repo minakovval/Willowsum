@@ -329,37 +329,43 @@ export async function rollbackImport(
         await handOff("merge", m, moved);
         continue;
       }
+      // IMP-01@engine FR 3: the «в обробці» one comes back — the manual one it gave up is merged into it again, unless the
+      // person has changed it in a way a merge would hide. Without it the bank's row is outside the balance: it was
+      // «Проведена» only as the manual operation merged into it.
+      const gaveBack = releasedBy(current);
+      const own = gaveBack && current.mergedInto ? byId.get(current.mergedInto.toLowerCase()) : undefined;
+      const again =
+        own !== undefined &&
+        own.source === "manual" &&
+        !own.hidden &&
+        own.mergedInto === null &&
+        own.transfer === null &&
+        own.split === null &&
+        own.accountId === m.accountId &&
+        own.subaccountId === m.subaccountId &&
+        own.amount.equals(m.amount)
+          ? own
+          : null;
       const shown = await tx.update(householdId, {
         ...m,
         hidden: false,
         mergedInto: null,
         version: m.version + 1,
         ...(m.superseded ? { superseded: false } : {}),
+        ...(gaveBack && again === null && m.bankStatus === "processing"
+          ? { status: "pending" as const }
+          : {}),
       });
       await handOff("unmerge", m, shown);
       restored += 1;
-      // IMP-01@engine FR 3: the «в обробці» one is back — the manual one it gave up is merged into it again, unless
-      // the person has changed it in a way a merge would hide.
-      const own =
-        releasedBy(current) && current.mergedInto ? byId.get(current.mergedInto.toLowerCase()) : null;
-      if (
-        own &&
-        own.source === "manual" &&
-        !own.hidden &&
-        own.mergedInto === null &&
-        own.transfer === null &&
-        own.split === null &&
-        own.accountId === shown.accountId &&
-        own.subaccountId === shown.subaccountId &&
-        own.amount.equals(shown.amount)
-      ) {
-        const again = await tx.update(householdId, {
-          ...own,
+      if (again) {
+        const merged = await tx.update(householdId, {
+          ...again,
           hidden: true,
           mergedInto: shown.id,
-          version: own.version + 1,
+          version: again.version + 1,
         });
-        await handOff("merge", own, again);
+        await handOff("merge", again, merged);
       }
     }
   };

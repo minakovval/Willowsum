@@ -12,6 +12,8 @@ export interface ApplicationResult {
   readonly counts: Readonly<Record<string, number>>;
   /** Only while «in progress» (IMP-08@main-flows FR 13); the finished result has none. */
   readonly progress?: ApplyProgress;
+  /** Only while «in progress» (IMP-17@engine): `fileId:row` of the rows the account's balance holds. */
+  readonly inBalance?: readonly string[];
 }
 
 export interface StoredApplication {

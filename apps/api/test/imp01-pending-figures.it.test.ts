@@ -261,6 +261,23 @@ async function unmerge(space: Space) {
   return row.id;
 }
 
+/** «Застосувати» whose last step fails once, after the rows were written, and is pressed again. */
+async function applyRetried(space: Space, batchId: string) {
+  await db.owner.query(
+    `CREATE FUNCTION public.refuse_step() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic'; END $$`,
+  );
+  await db.owner.query(
+    `CREATE TRIGGER refuse_step BEFORE UPDATE ON import_sessions.batch_applications FOR EACH ROW WHEN (NOT NEW.in_progress) EXECUTE FUNCTION public.refuse_step()`,
+  );
+  const first = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  await db.owner.query(`DROP TRIGGER refuse_step ON import_sessions.batch_applications`);
+  await db.owner.query(`DROP FUNCTION public.refuse_step()`);
+  expect(first.statusCode).toBe(500);
+  const second = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  expect(second.statusCode, second.body).toBe(200);
+  await work(space);
+}
+
 beforeAll(async () => {
   db = await setupRealModules(8);
   spaces = householdSpaces(db);
@@ -396,6 +413,29 @@ describe("IMP-17@engine, IMP-01@engine FR 3: a printed closing balance that hold
     await manual(space);
     await imported(space, HELD());
     expect(await balance(space)).toBe("79.00");
+  });
+
+  it("IMP-17@engine, IMP-01@engine AC 3: an apply retried after the rows were written keeps the merged row in the closing", async () => {
+    const space = await adjusted();
+    await manual(space);
+    const { batchId } = await parsedBatch(space, HELD());
+    await applyRetried(space, batchId);
+    expect(await balance(space)).toBe("79.00");
+  });
+
+  it("IMP-17@engine, IMP-01@engine AC 3: the same file uploaded again does not move the balance", async () => {
+    const space = await adjusted();
+    await manual(space);
+    const bytes = HELD();
+    await imported(space, bytes);
+    const set = await call(space, "POST", `/v1/accounts/${space.eur}/balance`, {
+      balance: { amount: "84.00", currency: "EUR" },
+    });
+    expect(set.statusCode, set.body).toBe(200);
+    const { batchId } = await parsedBatch(space, bytes);
+    await applyRetried(space, batchId);
+    // Without the fix: 99.00 — the merged row taken out of a closing that holds it.
+    expect(await balance(space)).toBe("84.00");
   });
 
   it("IMP-17@engine: a closing balance the file does not prove is kept as printed", async () => {

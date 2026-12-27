@@ -216,6 +216,8 @@ export interface ApplicationTx extends SkippedTx {
   ): Promise<void>;
   /** How far the write is: only the attempt's own row «in progress», so a late save changes nothing. */
   saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<void>;
+  /** IMP-17@engine: the rows of the running apply that the account's balance holds, kept for a retry. */
+  saveInBalance(batchId: string, attemptId: string, rows: readonly string[]): Promise<void>;
   /** Only the attempt's own row «in progress». */
   finishApplication(batchId: string, attemptId: string, result: ApplicationResult): Promise<void>;
   dropApplication(batchId: string, attemptId: string): Promise<void>;
@@ -841,16 +843,20 @@ export function revertedAlready(
   records: Iterable<KnownTransaction>,
 ): { readonly row: number; readonly of: string; readonly ofBatchId: string }[] {
   const reverting = new Set(planned.flatMap((o) => (o.kind === "revert" ? [o.row] : [])));
-  const free = [...records].filter((t) => t.importBatchId !== null && t.importBatchId !== batchId);
+  // By the key, so the work is linear in rows + records (a file has up to `APPLY_ROWS_MAX` rows).
+  const free = new Map<string, KnownTransaction[]>();
+  for (const t of records) {
+    if (t.importBatchId === null || t.importBatchId === batchId) continue;
+    const key = duplicateKey(accountId, { ...t, amount: t.bankAmount ?? t.amount });
+    const list = free.get(key);
+    if (list) list.push(t);
+    else free.set(key, [t]);
+  }
+  for (const list of free.values()) list.reverse();
   return failed.flatMap((f) => {
     if (reverting.has(f.row)) return [];
-    const key = duplicateKey(accountId, f);
-    const i = free.findIndex(
-      (t) => duplicateKey(accountId, { ...t, amount: t.bankAmount ?? t.amount }) === key,
-    );
-    if (i < 0) return [];
-    const [record] = free.splice(i, 1);
-    return [{ row: f.row, of: record!.transactionId, ofBatchId: record!.importBatchId! }];
+    const record = free.get(duplicateKey(accountId, f))?.pop();
+    return record ? [{ row: f.row, of: record.transactionId, ofBatchId: record.importBatchId! }] : [];
   });
 }
 
@@ -1460,13 +1466,6 @@ export async function applyBatch(
               }),
             );
             if (fresh.length > 0) throw new ApplyPairsReturned(fresh.map((o) => ({ fileId, row: o.row })));
-            // IMP-17@engine: a row whose operation the balance holds stays in the statement's closing figure.
-            for (const o of planned)
-              if (
-                o.kind === "merge" ||
-                (o.kind === "duplicate" && (o.merge || posted.has(o.of.toLowerCase())))
-              )
-                inBalance.add(`${fileId}:${o.row}`);
             const byRow = new Map(p.rows.map((r) => [r.row, r]));
             const failedByRow = new Map(p.failedRows.map((r) => [r.row, r]));
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
@@ -1530,6 +1529,20 @@ export async function applyBatch(
               plannedIn = null;
               await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned), only));
             }
+            // IMP-17@engine: a row whose operation the balance holds stays in the statement's closing figure. Read from
+            // the plan that is written.
+            for (const o of planned) {
+              if (
+                o.kind === "merge" ||
+                (o.kind === "duplicate" && (o.merge || posted.has(o.of.toLowerCase())))
+              )
+                inBalance.add(`${fileId}:${o.row}`);
+              // The same file applied before: which rows the balance holds is not planned now.
+              if (o.kind === "already-imported" && p.pending.has(o.row)) inBalance.add(`${fileId}:*`);
+            }
+            // Kept before the write commits: a retry after a crash does not plan again.
+            if (pendingOutsideBalance && p.pending.size > 0)
+              await ports.run((tx) => tx.saveInBalance(batchId, attemptId, [...inBalance]));
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
               // IMP-01 FR 16: a «Невдала» row reverses the «в обробці» one of its operation — kept as a hidden record of
@@ -1694,7 +1707,13 @@ export async function applyBatch(
     prepared.map((p) => p.file),
     checked.decisions,
   );
-  const statements = pendingOutsideBalance ? withoutPending(printed, prepared, inBalance) : printed;
+  let statements = printed;
+  if (pendingOutsideBalance) {
+    // What an earlier try of this apply planned and wrote, when this one did not plan.
+    const kept = await ports.run((tx) => tx.application(batchId));
+    for (const key of kept?.result.inBalance ?? []) inBalance.add(key);
+    statements = withoutPending(printed, prepared, inBalance);
+  }
   const finished = await finish(
     deps,
     ports.run,
@@ -1991,12 +2010,14 @@ function withoutPending(
   prepared: readonly { file: ReadyFile; pending: ReadonlyMap<number, string> }[],
   inBalance: ReadonlySet<string>,
 ): StatementBalance[] {
-  return statements.map((statement) => {
+  return statements.flatMap((statement) => {
     const found = prepared.find((p) => p.file.review.batchFileId === statement.batchFileId);
     const equation = found?.file.review.checks.controls.find((c) => c.kind === "balance-equation");
     const closing = Money.of(statement.closing, statement.currency);
     if (equation?.status !== "verified" || !closing.equals(Money.of(equation.declared!, statement.currency)))
-      return statement;
+      return [statement];
+    // The file's figure was handed over by the apply that brought its rows in; it is not taken twice.
+    if (inBalance.has(`${statement.batchFileId}:*`)) return [];
     const held = [...found!.pending].reduce(
       (sum, [row, amount]) =>
         inBalance.has(`${statement.batchFileId}:${row}`)
@@ -2004,7 +2025,7 @@ function withoutPending(
           : sum.plus(Money.of(amount, statement.currency)),
       Money.zero(statement.currency),
     );
-    return { ...statement, closing: closing.minus(held).toDecimalString() };
+    return [{ ...statement, closing: closing.minus(held).toDecimalString() }];
   });
 }
 
