@@ -157,6 +157,8 @@ export function createTransactionsServices(options: {
    * without it «Приховати транзакцію» answers 500.
    */
   readonly duplicates?: DuplicateCheck;
+  /** IMP-01@engine FR 3: the import's port of the same name, for «Роз'єднати»; without it — off. */
+  readonly pendingOutsideBalance?: (householdId: string) => Promise<boolean>;
   /** BUD-12 FR 7: the category each transaction has (module categorization), for the card's version check. */
   readonly categoryOf?: ReviewCategories;
   /** FIN-03 FR 22: the transactions of a category (module categorization); without it the filter answers 500. */
@@ -187,6 +189,7 @@ export function createTransactionsServices(options: {
     statesEnabled: (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, STATES_FLAG) : Promise.resolve(false),
     duplicates: options.duplicates ?? null,
+    ...(options.pendingOutsideBalance ? { pendingOutsideBalance: options.pendingOutsideBalance } : {}),
   };
   return {
     [BRAND]: true,

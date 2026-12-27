@@ -187,14 +187,16 @@ export async function restoreSkippedRows(
           // an earlier restore of this job, or an import since the rollback, brought in are duplicates again — never
           // written twice (#812 review 6105605038).
           const batchOf = new Map<string, string>();
-          // IMP-01@engine FR 3: the «Очікує» ones (outside the balance) a completed row may replace, with their amounts.
+          // IMP-01@engine FR 3: the «в обробці» ones a completed row may replace, with their amounts — «Очікує», and,
+          // with the new engine, a posted one too (merged with a manual operation).
           const outside = new Map<string, ImportedRowInput["amount"]>();
           const candidates: Parameters<ApplyPorts["plan"]>[0]["candidates"] = {
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
               for (const t of page) {
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
-                if (t.status === "pending") outside.set(t.transactionId.toLowerCase(), t.amount);
+                if (t.status === "pending" || (pendingOutsideBalance && t.bankStatus === "processing"))
+                  outside.set(t.transactionId.toLowerCase(), t.amount);
               }
               return page;
             },
@@ -227,7 +229,7 @@ export async function restoreSkippedRows(
                 );
               else if (o.kind === "replace") {
                 // IMP-01@engine FR 3, AC 4: the rollback gave the «в обробці» one back outside the balance; the completed
-                // row replaces it again, or the operation would never move the balance. A posted one stays the operation.
+                // row replaces it again, or the operation would never move the balance. Switch off: a posted one stays.
                 const amount = outside.get(o.replaces.toLowerCase());
                 if (amount !== undefined)
                   create.push({

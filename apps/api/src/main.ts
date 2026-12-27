@@ -813,6 +813,8 @@ const server = buildServer({
                 ),
               // FIN-03 FR 18: only a «Можливий дубль» is hidden, by duplicate-matching's rule.
               duplicates: createDuplicateCheck(),
+              // IMP-01@engine FR 3: off, as the import's (below) — «Роз'єднати» reads the same switch.
+              pendingOutsideBalance: () => Promise.resolve(false),
               // BUD-12 FR 7: «Підтвердити» on a card whose category was changed elsewhere is refused.
               categoryOf: createTransactionCategories(databases.for("categorization")),
               // FIN-03 FR 22 «Категорії»: the list «Транзакції» by category («Показати транзакції», BUD-01 AC 20).

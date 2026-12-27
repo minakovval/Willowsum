@@ -1204,6 +1204,8 @@ export async function applyBatch(
     zero: number;
     failed: number;
     failedRows: readonly IncomingRow[];
+    /** The amount of each «в обробці» row the file prints, by its row. */
+    pending: ReadonlyMap<number, string>;
   }[] = [];
   const issues: ApplyRowsRefused["rows"][number][] = [];
   let total = 0;
@@ -1258,6 +1260,11 @@ export async function applyBatch(
       zero: out.zero,
       failed: out.failed,
       failedRows: out.failedRows,
+      pending: new Map(
+        sealed.events.events.flatMap((e) =>
+          e.bankStatus === "processing" && e.legs.length > 0 ? [[e.row, e.legs[0]!.amount] as const] : [],
+        ),
+      ),
     });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
@@ -1312,6 +1319,7 @@ export async function applyBatch(
     now: deps.now,
     ...(ports.progressFailed ? { failed: ports.progressFailed } : {}),
   });
+  const inBalance = new Set<string>();
   let counts: ImportCounts;
   try {
     counts = (
@@ -1329,6 +1337,8 @@ export async function applyBatch(
           // FR 6: the amount of each pending transaction as the plan read it — a replacement is made only while the
           // pending one still has it (module transactions checks it under the row's lock).
           const pendingAmounts = new Map<string, Money>();
+          // IMP-17@engine: the transactions the plan read that are in the account's balance («Проведена»).
+          const posted = new Set<string>();
           // IMP-16 FR 7: the import batch each transaction the plan read belongs to (a duplicate of a batch's row).
           const batchOf = new Map<string, string>();
           // IMP-18@main-flows FR 3: when each transaction the plan read was recorded.
@@ -1340,6 +1350,7 @@ export async function applyBatch(
                 // IMP-01 FR 16: a «в обробці» one too (posted): replaced or reversed only while it still has it.
                 if (t.status === "pending" || t.bankStatus === "processing")
                   pendingAmounts.set(t.transactionId, t.amount);
+                if (t.status === "posted") posted.add(t.transactionId.toLowerCase());
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
                 if (t.createdAt !== undefined) createdOf.set(t.transactionId.toLowerCase(), t.createdAt);
               }
@@ -1393,6 +1404,13 @@ export async function applyBatch(
               }),
             );
             if (fresh.length > 0) throw new ApplyPairsReturned(fresh.map((o) => ({ fileId, row: o.row })));
+            // IMP-17@engine: a row whose operation the balance holds stays in the statement's closing figure.
+            for (const o of planned)
+              if (
+                o.kind === "merge" ||
+                (o.kind === "duplicate" && (o.merge || posted.has(o.of.toLowerCase())))
+              )
+                inBalance.add(`${fileId}:${o.row}`);
             const byRow = new Map(p.rows.map((r) => [r.row, r]));
             const failedByRow = new Map(p.failedRows.map((r) => [r.row, r]));
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
@@ -1604,10 +1622,11 @@ export async function applyBatch(
   // C: the counts, once; the audit entry (IMP-04 FR 10).
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
-  const statements = statementBalances(
+  const printed = statementBalances(
     prepared.map((p) => p.file),
     checked.decisions,
   );
+  const statements = pendingOutsideBalance ? withoutPending(printed, prepared, inBalance) : printed;
   const finished = await finish(
     deps,
     ports.run,
@@ -1892,6 +1911,33 @@ export function statementBalances(
     });
   }
   return out;
+}
+
+/**
+ * IMP-17@engine, IMP-01@engine FR 3: where the file's own figures show that its closing balance holds the «в обробці»
+ * rows (opening + every row, the pending ones too, = closing), the account takes it without those the balance does not
+ * hold; a closing the file does not prove is kept as printed.
+ */
+function withoutPending(
+  statements: readonly StatementBalance[],
+  prepared: readonly { file: ReadyFile; pending: ReadonlyMap<number, string> }[],
+  inBalance: ReadonlySet<string>,
+): StatementBalance[] {
+  return statements.map((statement) => {
+    const found = prepared.find((p) => p.file.review.batchFileId === statement.batchFileId);
+    const equation = found?.file.review.checks.controls.find((c) => c.kind === "balance-equation");
+    const closing = Money.of(statement.closing, statement.currency);
+    if (equation?.status !== "verified" || !closing.equals(Money.of(equation.declared!, statement.currency)))
+      return statement;
+    const held = [...found!.pending].reduce(
+      (sum, [row, amount]) =>
+        inBalance.has(`${statement.batchFileId}:${row}`)
+          ? sum
+          : sum.plus(Money.of(amount, statement.currency)),
+      Money.zero(statement.currency),
+    );
+    return { ...statement, closing: closing.minus(held).toDecimalString() };
+  });
 }
 
 /** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */
