@@ -118,6 +118,11 @@ export interface GroupStatus {
   readonly review: readonly number[];
   /** FR 13: end rows of a chain that no other passed check covers; a note that asks for no review. */
   readonly unreconciled: readonly number[];
+  /**
+   * A gap in the history (IMP-05): the printed opening balance minus the closing one of the previous statement. A
+   * notice, never a failed check; absent without a gap.
+   */
+  readonly gap?: string;
   readonly checks: readonly Check[];
   readonly question: MismatchQuestion | null;
 }
@@ -242,7 +247,9 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
   let previous = previousStart(group);
   // Another printed opening after the previous statement ended is a gap in the history (IMP-05), not a mismatch.
   const ownStart = atStart && isExact(atStart.value) ? atStart.value : null;
+  let gap: string | null = null;
   if ("value" in previous && previous.later && ownStart && !ownStart.equals(previous.value)) {
+    if (isExact(previous.value)) gap = ownStart.minus(previous.value).toFixed();
     previous = { unavailable: "periods-gap" };
   }
   const fromPrevious = "value" in previous ? { at: 0, value: previous.value } : undefined;
@@ -408,6 +415,7 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
     // The turnovers point at a whole direction: only when no balance says where to look.
     review: Object.freeze([...(review.size > 0 ? review : turnoverRecords)].sort((a, b) => a - b)),
     unreconciled: Object.freeze([...ends]),
+    ...(gap !== null && { gap }),
     checks: Object.freeze(checks),
     question: failed.some((c) => BALANCE_KINDS.includes(c.kind)) ? QUESTION : null,
   });
