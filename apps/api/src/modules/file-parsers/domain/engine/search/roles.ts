@@ -422,8 +422,15 @@ export function readTable(
         ) === "other")
     );
   });
+  // Looked at once per record: every column asks, and the look reads the whole row.
+  const bare = new Map<number, boolean>();
+  const isBare = (record: number): boolean => {
+    let own = bare.get(record);
+    if (own === undefined) bare.set(record, (own = bareRow(cells[record]!)));
+    return own;
+  };
   const maySpeak = (record: number, column: number): boolean => {
-    if (!bareRow(cells[record]!)) return true;
+    if (!isBare(record)) return true;
     let [low, high] = [0, solid.length];
     while (low < high) {
       const middle = (low + high) >> 1;

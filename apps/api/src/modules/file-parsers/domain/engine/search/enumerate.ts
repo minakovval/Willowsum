@@ -12,9 +12,15 @@ export const MAX_VERIFIED_SETS = 24;
 /** Sets walked to their end to find where a chain breaks. */
 const MAX_BREAK_SETS = 1_000;
 /** Work of one search, counted and not timed. Past these rows no more sets are walked. */
-const MAX_WALKED_ROWS = 40_000_000;
+export const MAX_WALKED_ROWS = 40_000_000;
 /** Past these additions a link of several rows is only compared with the total of its amounts, which drops no true set. */
 const MAX_ALL_ADDITIONS = 4_000_000;
+
+/** Walked rows left to all searches of one call; `cut`: something was left undone for want of work. */
+export interface SharedWalk {
+  walked: number;
+  cut: boolean;
+}
 
 interface Budget {
   rows: number;
@@ -271,7 +277,7 @@ export interface Enumeration {
   readonly exhausted: boolean;
 }
 
-export function enumerate(table: Table): Enumeration {
+export function enumerate(table: Table, shared?: SharedWalk): Enumeration {
   // A fee is no amount of the operations: it is read beside them.
   const usable = [...table.figures.values()].filter(
     (f) => !f.excluded && f.sameAs === f.column && !table.fees.includes(f.column),
@@ -281,6 +287,9 @@ export function enumerate(table: Table): Enumeration {
   const singles = byRole("amount");
   const balances = byRole("balance");
   const budget = newBudget();
+  const allowed = Math.min(budget.rows, Math.max(0, shared?.walked ?? budget.rows));
+  const own = budget.rows;
+  budget.rows = allowed;
   let checked = 0;
   let exhausted = false;
   const spend = (): boolean => {
@@ -410,6 +419,10 @@ export function enumerate(table: Table): Enumeration {
   }
   found.sort((a, b) => b.tight - a.tight || a.order - b.order);
   if (found.length > MAX_VERIFIED_SETS) exhausted = true;
+  if (shared) {
+    shared.walked -= allowed - budget.rows;
+    if (allowed < own && budget.rows <= 0) shared.cut = exhausted = true;
+  }
   return {
     amounts,
     balances: balances.map((figure) => figure.column),
