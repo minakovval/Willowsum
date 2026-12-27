@@ -67,26 +67,15 @@ async function loadTransactions(api: ApiClient, accountId: string): Promise<Bloc
   if (!list.ok) return failed(list);
   const items = list.data.items.slice(0, CARD_ROWS);
   if (items.length === 0) return { kind: "ready", data: { rows: [], count: list.data.count } };
-  // The list carries no category: each shown row asks for its own (at most CARD_ROWS reads), the names come from
-  // the category tree. A row whose category cannot be read would wrongly say «Без категорії», so any failure is
-  // the block's error instead.
-  const [tree, ...categories] = await Promise.all([
-    outcome(api.GET("/v1/categories")),
-    ...items.map((t) =>
-      outcome(
-        api.GET("/v1/transactions/{transactionId}/category", { params: { path: { transactionId: t.id } } }),
-      ),
-    ),
-  ]);
+  // Each row carries its category id; the names come from the category tree. Without it a row would wrongly say
+  // «Без категорії», so its failure is the block's error.
+  const tree = await outcome(api.GET("/v1/categories"));
   if (!tree.ok) return failed(tree);
   const names = categoryNames(tree.data.groups);
-  const rows: AccountTransaction[] = [];
-  for (const [i, item] of items.entries()) {
-    const c = categories[i]!;
-    if (!c.ok) return failed(c);
-    const id = rowCategoryId(item, c.data.categoryId);
-    rows.push({ item, category: id ? (names.get(id) ?? null) : null });
-  }
+  const rows: AccountTransaction[] = items.map((item) => {
+    const id = rowCategoryId(item);
+    return { item, category: id ? (names.get(id) ?? null) : null };
+  });
   return { kind: "ready", data: { rows, count: list.data.count } };
 }
 

@@ -276,9 +276,15 @@ export const transactionSchema = z.object({
 
 /**
  * FIN-03@PoC FR 13 (E-2, part 2): what a row of the list shows besides the transaction — the merchant's name, the other
- * account of a transfer and the amount in the space's base currency. Only the list has them (one batched read each).
+ * account of a transfer, the amount in the space's base currency and the category. Only the list has them (one batched
+ * read each).
  */
 export const listedTransactionSchema = transactionSchema.extend({
+  /**
+   * The transaction's own category (module categorization); null — «Без категорії». A split one keeps its parts'
+   * categories in `split`.
+   */
+  categoryId: z.uuid().nullable(),
   /** BUD-12 FR 14: the name of the merchant the transaction is linked to (a merged one under the merchant it joined); null — none. */
   merchantName: z.string().nullable(),
   /**
@@ -306,7 +312,7 @@ export const listedTransactionSchema = transactionSchema.extend({
 
 type ListExtras = Pick<
   z.input<typeof listedTransactionSchema>,
-  "merchantName" | "pairAccount" | "baseAmount"
+  "categoryId" | "merchantName" | "pairAccount" | "baseAmount"
 >;
 
 type BankOut = Pick<
@@ -929,7 +935,7 @@ async function listExtras(
   rows: readonly Record<string, unknown>[],
   transfers: ReadonlyMap<string, TransferView>,
 ): Promise<ReadonlyMap<string, ListExtras>> {
-  const { merchantNames, accountNames } = transactionsServices(ctx);
+  const { merchantNames, accountNames, categoryOf } = transactionsServices(ctx);
   const householdId = ctx.principal.householdId;
   const keys = rows.flatMap((r) =>
     (r["merchantSource"] === "counterparty" || r["merchantSource"] === "bank_description") &&
@@ -947,6 +953,13 @@ async function listExtras(
   const pairIds = [...new Set(rows.flatMap((r) => pairOf(r) ?? []))];
   const accounts =
     accountNames && pairIds.length > 0 ? await accountNames.names(householdId, pairIds) : new Map();
+  const categories =
+    categoryOf && rows.length > 0
+      ? await categoryOf.categoriesOf(
+          householdId,
+          rows.map((r) => String(r["id"])),
+        )
+      : new Map<string, string>();
   const converted = await conversion.totals.each(
     rows.map((r) => ({
       amount: Money.of(String(r["amount"]), String(r["currency"])),
@@ -965,6 +978,7 @@ async function listExtras(
       return [
         String(row["id"]),
         {
+          categoryId: categories.get(String(row["id"])) ?? null,
           merchantName: merchant?.name ?? null,
           pairAccount: pair !== null && pairName !== undefined ? { id: pair, name: pairName } : null,
           baseAmount: {

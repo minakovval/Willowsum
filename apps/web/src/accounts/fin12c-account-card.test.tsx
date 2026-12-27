@@ -61,6 +61,7 @@ function tx(i: number, over: Record<string, unknown> = {}) {
     source: "manual",
     hidden: false,
     split: null,
+    categoryId: CAT_FOOD,
     transfer: null,
     mergedInto: null,
     mergedDuplicates: [],
@@ -220,12 +221,7 @@ function api(over: Record<string, Handler> = {}) {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
     urls.push(url);
-    let handler = request.method === "GET" ? handlers[url.pathname] : undefined;
-    if (!handler && /^\/v1\/transactions\/[^/]+\/category$/.test(url.pathname))
-      handler = handlers["category"] ?? {
-        status: 200,
-        body: { transactionId: url.pathname.split("/")[3], categoryId: CAT_FOOD, source: "manual" },
-      };
+    const handler = request.method === "GET" ? handlers[url.pathname] : undefined;
     const reply = typeof handler === "function" ? await handler(url) : handler;
     if (reply === undefined || reply === "network") return new Response(null, { status: 599 });
     return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
@@ -418,8 +414,8 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     ).toBe(`#/money/transactions?account=${ACCOUNT_ID}`);
     const list = fake.urls.find((u) => u.pathname === "/v1/transactions")!;
     expect(list.searchParams.get("filter")).toBe(`accountId.eq:${ACCOUNT_ID}`);
-    // At most one category read per shown row.
-    expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(6);
+    // The category of each row comes with the list: no request per row.
+    expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(0);
   });
 
   it("FIN-03@poc FR 13: a row of the card shows the name the list shows (pair account, merchant, counterparty, bank description) and the amount in the space's currency, «немає курсу» with no rate", async () => {
@@ -654,7 +650,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
   });
 
   it("S-053 a category that cannot be read is the block's error, never a wrong «Без категорії»", async () => {
-    renderAt(at, api({ category: problem(500, "INTERNAL") }).client);
+    renderAt(at, api({ "/v1/categories": problem(500, "INTERNAL") }).client);
     const block = await screen.findByRole("region", { name: "Транзакції" });
     expect(await within(block).findByRole("alert")).toBeTruthy();
     expect(within(block).queryByText("Без категорії")).toBeNull();
