@@ -35,7 +35,7 @@ import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex } from "./enumerate.ts";
-import { besideOf, directionCell, type Figure, type Table } from "./roles.ts";
+import { besideOf, directionCell, namesFee, type Figure, type Table } from "./roles.ts";
 
 /** `one`: the account holds one currency. `by-row`: several, each operation in its row's code, `rest` without one. */
 export type CurrencyChoice =
@@ -324,16 +324,19 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       column,
       kind: headerKind(table.headers[column]!),
       named: namesCurrency(table.headers[column]!),
+      ofFee: namesFee(table.headers[column]!),
     }));
+  // The currency of a fee is not that of the amounts: it may speak against one, never for it.
+  const ofAmounts = currencies.filter((c) => !c.ofFee);
   const textsOf = (record: number, columns: typeof currencies) =>
     distinct(columns.map(({ column }) => said(cells[record]![column] ?? "")));
   // The currency of the account says nothing of a column of purchases, nor of one beside the account's own amount.
   const ofAnother =
     isPurchase(kind) ||
     (kind !== "account" && others.some((c) => c.kind === "account" || c.kind === "converted"));
-  const accountColumns = ofAnother ? [] : currencies.filter((c) => c.kind === "account");
+  const accountColumns = ofAnother ? [] : ofAmounts.filter((c) => c.kind === "account");
   // A purchase's currency column speaks of the amount only where the amount is the purchase or stands alone.
-  const speaking = currencies.filter((c) =>
+  const speaking = ofAmounts.filter((c) =>
     ofAnother
       ? c.kind !== "account" && (isPurchase(kind) || !isPurchase(c.kind))
       : !isPurchase(c.kind) || others.length === 0,

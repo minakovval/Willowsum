@@ -71,3 +71,17 @@ describe("ENG-07@engine, FR 2: wallets beside another money column", () => {
     expect(result.money!.currency).toMatchObject({ value: null, basis: "proof" });
   });
 });
+
+describe("ENG-07@engine, FR 5: the currency of a fee is not that of the amounts", () => {
+  it.each(["EUR", "USD"])("ENG-07@engine, FR 5: a column «Fee currency» in %s alone proves none", (code) => {
+    const result = search(charged(() => code));
+    // As in a file that prints no currency at all.
+    expect(result.money!.currency).toMatchObject({ value: null, basis: "open" });
+    expect(result.reading!.operations.every(({ currency }) => currency === null)).toBe(true);
+  });
+
+  it("ENG-07@engine, FR 5: a column «Currency» beside it still proves the amounts'", () => {
+    const rows = charged(() => "EUR").map((row, i) => [...row, i ? "EUR" : "Currency"]);
+    expect(search(rows).money!.currency).toMatchObject({ value: "EUR", basis: "proof" });
+  });
+});
