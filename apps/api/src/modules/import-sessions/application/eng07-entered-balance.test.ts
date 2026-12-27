@@ -1,4 +1,4 @@
-// ENG-07@engine FR 12, AC8, AC20 (the typed balance), IMP-17@engine FR 2, AC2: the bank's closing balance the person
+// ENG-07@engine FR 12, AC8, AC20 (the typed balance), IMP-17@engine FR 2: the bank's closing balance the person
 // types for a file the new engine read as «Не перевірено». Every file and figure here is invented.
 import { describe, expect, it, vi } from "vitest";
 
@@ -156,7 +156,7 @@ describe("ENG-07@engine FR 12: the typed closing balance", { timeout: 30_000 }, 
     expect(JSON.stringify(ready.refusals)).toContain('"choices":["update","keep"]');
   });
 
-  it("ENG-07@engine AC20: an exact equality only — 0.1 + 0.2, negative and long decimals", async () => {
+  it("ENG-07@engine FR 12: an exact equality only — 0.1 + 0.2, negative and long decimals", async () => {
     const cents = csv("Date;Description;Amount", "13.05.2026;A;0.10", "14.05.2026;B;0.20");
     const sum = await read({ text: cents, start: "0", answers: answers("0.3") });
     expect(sum.group!.status).toBe("verified-by-person");
@@ -329,7 +329,7 @@ describe("ENG-08@engine FR 13: the typed balance as an answer", () => {
     });
   });
 
-  it("ENG-08@engine FR 13: the audit tells that it was typed, never a figure; other answers leave it", () => {
+  it("ENG-07@engine AC20, ENG-08@engine FR 13: the audit tells that it was typed, never a figure; other answers leave it", () => {
     const kept = answers("800.00", "1000.00");
     const changed = withAnswer(kept, { set: answers("799.99") });
     const entry = auditedAnswers(kept, changed.answers, changed.reopened);

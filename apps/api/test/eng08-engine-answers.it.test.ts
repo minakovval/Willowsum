@@ -431,7 +431,7 @@ const auditOf = async (space: Space) =>
   ).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "");
 
 describe("ENG-07@engine FR 12: the typed closing balance through the API", () => {
-  it("ENG-07@engine AC8: the computed figure is not told before it is typed; typed, it proves the file, is kept sealed and stays out of the audit; IMP-17@engine AC2: another figure is a mismatch", async () => {
+  it("ENG-07@engine AC8, AC20: the computed figure is not told before it is typed; typed, it proves the file, is kept sealed and stays out of the audit; IMP-17@engine FR 2: another figure is a mismatch", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await ON_TOP(space, b, ANSWER)).statusCode).toBe(200);
@@ -439,7 +439,7 @@ describe("ENG-07@engine FR 12: the typed closing balance through the API", () =>
     expect(before.status.status).toBe("unverified");
     expect(before.balanceEntry).toBe("closing");
     for (const url of [reading(b), `/v1/import/batches/${b.batchId}`])
-      expect((await call(space, "GET", url)).body).not.toContain("73604");
+      expect(leakText((await call(space, "GET", url)).body)).not.toContain("73604");
 
     const kept = await rowsOf("file_engine_answers", b.batchId);
     for (const balance of [{ ...TYPED, opening: "1.00" }, { closing: 73604 }, { closing: "73,604" }]) {
