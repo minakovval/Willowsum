@@ -1,7 +1,7 @@
 // ENG-08@engine FR 16: the new engine's reading in the shape the import takes. Every fact about money — sum, date,
 // currency, fee, balance, original sum, «pending» — comes from the new reading alone. The words about a row come from
 // the old reading of the same row, told by its number and by its own cells: a wrong text beside a sum is an error.
-import type { StatementEvent } from "../../domain/events.ts";
+import { isReadRow, type StatementEvent } from "../../domain/events.ts";
 import type { BatchFlag } from "../../domain/review.ts";
 import { FLAG_SEVERITY } from "../../domain/review.ts";
 import type { StatementParse } from "../parse-statement.ts";
@@ -50,8 +50,9 @@ function wordsOf(old: StatementEvent | undefined, cells: readonly string[] | und
     old.operationId,
   ].filter((text): text is string => !!text);
   const here = new Set(cells);
+  // Each part once: a hostile cell repeats one short part hundreds of times, and this runs outside the worker.
   const stands = (text: string): boolean =>
-    here.has(textDigest(text)) || text.split(" · ").every((part) => here.has(textDigest(part)));
+    here.has(textDigest(text)) || [...new Set(text.split(" · "))].every((part) => here.has(textDigest(part)));
   if (printed.length === 0 || !printed.every(stands)) return null;
   const {
     description,
@@ -160,6 +161,16 @@ function closingOf({ tables, status }: EngineReading, holds: EngineAccount["hold
 
 const KEPT_FLAGS = new Set<BatchFlag["code"]>(["formula-cells", "hidden-sheets", "foreign-account"]);
 
+/** The file's account as detected, with the new reading's one currency or none. */
+function withCurrency(
+  detected: NonNullable<StatementParse["checks"]["detected"]>,
+  currency: string | null,
+): NonNullable<StatementParse["checks"]["detected"]> {
+  const rest: { currency?: string } = { ...detected };
+  delete rest.currency;
+  return { ...(rest as typeof detected), ...(currency !== null && { currency }) };
+}
+
 /** The entry without the digests: they serve the check of the old texts alone. */
 function withoutCells<T extends { readonly cells?: readonly string[] }>(entry: T): Omit<T, "cells"> {
   const kept: { cells?: readonly string[] } = { ...entry };
@@ -231,8 +242,14 @@ export function statementOfEngine(
         clarifications: [],
         flags,
         cardDebt: null,
-        ...(card && { card }),
-        ...(detected && { detected }),
+        ...(card && {
+          card: {
+            ...card,
+            period: days.length > 0 ? { from: days[0]!, to: days.at(-1)! } : null,
+            rows: { parsed: events.filter(isReadRow).length, inTable: events.length },
+          },
+        }),
+        ...(detected && { detected: withCurrency(detected, currency) }),
         ...(userColumns && { userColumns }),
         ...(sheets && { sheets }),
         ...(review && { engineReview: true as const }),

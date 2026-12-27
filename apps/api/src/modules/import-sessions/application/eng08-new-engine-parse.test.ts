@@ -105,7 +105,7 @@ async function run(given: Given = {}) {
     seal: async (_household, _purpose, plain) => plain,
     recordUse: async () => {},
     ...(given.flag !== "absent" && {
-      newEngine: async () => given.flag === true,
+      newEngine: async (household) => given.flag === true && household === HOUSEHOLD,
       readEngine: (from: Uint8Array, input: EngineInput) => {
         calls.push({ input });
         return read(from, input);
@@ -259,5 +259,18 @@ describe("ENG-08@engine FR 16: the flag of the new engine", () => {
       await previewReparse(ctx, BATCH, FILE, { kind: "none" } as never);
     };
     await expect(again()).rejects.toMatchObject({ name: "BatchStateErrorFor" });
+  });
+
+  it("ENG-08@engine FR 16: on — the file card's period and row counts are the new reading's", async () => {
+    let balance = 100000;
+    const open = [
+      "Date;Description;Amount;Balance",
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map(
+        (d) => `0${d}/0${d + 1}/2026;Shop ${d};-1.00;${((balance -= 100) / 100).toFixed(2)}`,
+      ),
+    ].join("\n");
+    const on = await run({ flag: true, bytes: encode(open) });
+    expect(on.sealed!.events.events.every((event) => event.date === null)).toBe(true);
+    expect(on.review!.checks.card).toMatchObject({ period: null, rows: { parsed: 0, inTable: 8 } });
   });
 });
