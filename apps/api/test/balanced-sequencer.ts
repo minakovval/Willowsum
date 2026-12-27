@@ -1,4 +1,4 @@
-// CICD-02: the integration shards (`--shard=n/5`) get equal recorded time, not an equal number of files. The times
+// CICD-02: the integration shards (`--shard=n/7`) get equal recorded time, not an equal number of files. The times
 // (test/file-seconds.json) come from a CI run (tools/test-balance); a new file counts as the median one.
 import { readFileSync } from "node:fs";
 import path from "node:path";
