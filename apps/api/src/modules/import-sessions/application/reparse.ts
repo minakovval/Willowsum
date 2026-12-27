@@ -334,7 +334,7 @@ export function carryDecisions(
   /** The rows of the new reading, for the choice of a column (`fill-amount`) and a row left out. */
   events: readonly StatementEvent[] = [],
   /** Both readings number the records alike: a row left out or kept is told by its number, not its facts. */
-  byNumber = false,
+  sameNumbers = false,
 ): { readonly carried: readonly Decided[]; readonly lost: readonly LostDecisions[] } {
   const fileId = before.batchFileId;
   const after = files.get(fileId);
@@ -364,14 +364,11 @@ export function carryDecisions(
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
     // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
-    const numbered = byNumber && stored.kind === "row" && stored.action !== "import-anyway";
+    const numbered = sameNumbers && stored.kind === "row" && stored.action !== "import-anyway";
+    const at = (one: number) => (!numbered ? pairs.get(one) : rowsOfEvents.has(one) ? one : undefined);
     const row =
       stored.kind === "row" || stored.kind === "reading" || stored.kind === "row-fields"
-        ? numbered
-          ? rowsOfEvents.has(stored.row)
-            ? stored.row
-            : undefined
-          : pairs.get(stored.row)
+        ? at(stored.row)
         : undefined;
     const input = inputOf(d, row, accounts);
     // The file's account came from this very decision: it is taken again as the one the file is bound to.
@@ -536,18 +533,12 @@ export function reparseDiff(
   before: Reading,
   after: Omit<Reading, "decisions">,
   files: ReadonlyMap<string, FileReview>,
-  byNumber = false,
+  sameNumbers = false,
 ): ReparseDiff & { readonly carried: readonly Decided[] } {
   const match = matchRows(before.events.map(identityOf), after.events.map(identityOf));
   const pairs = new Map(match.pairs.map((p) => [p.before, p.after]));
-  const { carried, lost } = carryDecisions(
-    before.decisions,
-    before.review,
-    pairs,
-    files,
-    after.events,
-    byNumber,
-  );
+  const { decisions, review } = before;
+  const { carried, lost } = carryDecisions(decisions, review, pairs, files, after.events, sameNumbers);
   const { sides: old, goesTo: went } = appliedSides(
     before,
     accountCurrencies([...files.values(), before.review], before.decisions),

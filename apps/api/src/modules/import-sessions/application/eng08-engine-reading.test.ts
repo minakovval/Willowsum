@@ -646,7 +646,7 @@ describe("ENG-08@engine FR 6, FR 13: the guards of an answer (security review of
     const long = "12".repeat(13);
     const word = { tables: { "1": { states: [{ value: long, meaning: "void" as const }] } } };
     await w.tx.saveEngineAnswers(BATCH, FILE, encode(JSON.stringify(word)), AT);
-    expect((await w.view())!.answers.tables["1"]!.states[0]!.value).toBe("…1212");
+    expect((await w.view())!.answers.tables!["1"]!.states![0]!.value).toBe("…1212");
   });
 });
 
@@ -666,7 +666,7 @@ describe("ENG-08@engine FR 6: defects of the security review of #2645", () => {
       meaning: "void" as const,
     }));
     await w.tx.saveEngineAnswers(BATCH, FILE, encode(JSON.stringify({ tables: { "1": { states } } })), AT);
-    const shown = (await w.view())!.answers.tables["1"]!.states!;
+    const shown = (await w.view())!.answers.tables!["1"]!.states!;
     expect(shown.map((s) => s.value)).toEqual(["…4444", "…1212"]);
   });
 });
