@@ -72,7 +72,7 @@ const CASES: Record<Refusal["code"], readonly Case[]> = {
           {
             code: "engine-fields",
             message: message["engine-fields"],
-            files: [{ fileId: F1, fields: [{ field: "number", table: 1 }] }],
+            files: [{ fileId: F1, fields: [{ field: "number", table: 1 }], flags: [] }],
           },
         ],
       },

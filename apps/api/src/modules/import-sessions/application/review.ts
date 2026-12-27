@@ -701,6 +701,7 @@ export type Refusal =
       readonly files: readonly {
         readonly fileId: string;
         readonly fields: NonNullable<FileReview["checks"]["engine"]>["open"];
+        readonly flags: readonly (BatchFlag & { readonly choices?: readonly BalanceChoice[] })[];
       }[];
     }
   | {
@@ -1095,7 +1096,8 @@ export function readiness(
 
     // ENG-07@engine FR 14, ENG-08@engine FR 8: the fields first; the look at the rows is asked of a settled reading.
     const { engine } = checks;
-    if (engine && engine.open.length > 0) unconfirmed.push({ fileId: id, fields: engine.open });
+    if (engine && engine.open.length > 0)
+      unconfirmed.push({ fileId: id, fields: engine.open, flags: openFlags });
     else if (engine?.review && at.get(`rows-reviewed:${id}`)?.kind !== "rows-reviewed") {
       const { rows, reason } = engine.review;
       unlooked.push({ fileId: id, rows: rows.slice(0, LISTED_ROWS), count: rows.length, reason });

@@ -1199,17 +1199,6 @@ const refusalSchema = z.discriminatedUnion("code", [
       }),
     ),
   }),
-  /** ENG-08@engine FR 8: open fields that change an amount, date, sign, currency, account or the number of rows. */
-  z.object({
-    code: z.literal("engine-fields").meta({ "x-extensible-enum": true }),
-    message,
-    files: z.array(
-      z.object({
-        fileId: z.uuid(),
-        fields: z.array(z.object({ field: z.string(), table: z.number().int().nullable() })),
-      }),
-    ),
-  }),
   z.object({
     code: z.literal("flags").meta({ "x-extensible-enum": true }),
     message,
@@ -1226,6 +1215,19 @@ const refusalSchema = z.discriminatedUnion("code", [
         /** The columns of the wide format: confirmed by the step of their own, not by a decision. */
         wide: z.boolean(),
         /** The file's open flags, as in the «flags» refusal (kept so the readiness response's `files[]` stays compatible). */
+        flags: z.array(flagSchema),
+      }),
+    ),
+  }),
+  /** ENG-08@engine FR 8: open fields that change an amount, date, sign, currency, account or the number of rows. */
+  z.object({
+    code: z.literal("engine-fields").meta({ "x-extensible-enum": true }),
+    message,
+    files: z.array(
+      z.object({
+        fileId: z.uuid(),
+        fields: z.array(z.object({ field: z.string(), table: z.number().int().nullable() })),
+        /** The file's open flags, as in the «flags» refusal: a new variant keeps the fields of `files[]` (ARC-07). */
         flags: z.array(flagSchema),
       }),
     ),

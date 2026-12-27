@@ -27710,21 +27710,6 @@ export interface operations {
                             };
                         } | {
                             /** @constant */
-                            code: "engine-fields";
-                            files: {
-                                fields: {
-                                    field: string;
-                                    table: number | null;
-                                }[];
-                                /** Format: uuid */
-                                fileId: string;
-                            }[];
-                            message: {
-                                en: string;
-                                uk: string;
-                            };
-                        } | {
-                            /** @constant */
                             code: "flags";
                             files: {
                                 /** Format: uuid */
@@ -27780,6 +27765,40 @@ export interface operations {
                                     severity: "block" | "review";
                                 }[];
                                 wide: boolean;
+                            }[];
+                            message: {
+                                en: string;
+                                uk: string;
+                            };
+                        } | {
+                            /** @constant */
+                            code: "engine-fields";
+                            files: {
+                                fields: {
+                                    field: string;
+                                    table: number | null;
+                                }[];
+                                /** Format: uuid */
+                                fileId: string;
+                                flags: {
+                                    accounts?: {
+                                        breaks: number;
+                                        difference: string;
+                                        key: string;
+                                        name: string;
+                                        row: number;
+                                    }[];
+                                    check?: string;
+                                    choices?: ("update" | "keep")[];
+                                    /** @enum {string} */
+                                    code: "checksum-mismatch" | "foreign-account" | "card-sign" | "formula-cells" | "hidden-sheets" | "balance-not-checked" | "no-transactions";
+                                    count?: number;
+                                    difference?: string;
+                                    negative?: number;
+                                    positive?: number;
+                                    /** @enum {string} */
+                                    severity: "block" | "review";
+                                }[];
                             }[];
                             message: {
                                 en: string;

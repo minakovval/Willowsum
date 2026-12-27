@@ -1,12 +1,13 @@
 // ENG-08@engine FR 8, ENG-07@engine FR 9, FR 14, IMP-05@engine, IMP-17@engine: when «Застосувати» is available for a
 // file the new engine read. Every file here is invented.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   isolatedStatementParser,
   type EngineAnswers,
   type StatementBounds,
 } from "../../file-parsers/index.ts";
+import { suggestedBalanceOf } from "./account-currency.ts";
 import { statementBalances } from "./apply.ts";
 import type { BatchFile } from "./batches.ts";
 import { maskedEngine } from "./engine-checks.ts";
@@ -122,6 +123,9 @@ async function read(given: Given) {
       async (...args: never[]) =>
         own[name]?.(...args),
   }) as unknown as ParseBatchesTx;
+  const readEngine = vi.fn<NonNullable<ParsePorts["readEngine"]>>((from, input, answers) =>
+    parser.readEngine(() => Promise.resolve(from), input, answers),
+  );
   const ports: ParsePorts = {
     original: async () => bytes,
     recipe: async () => null,
@@ -132,7 +136,7 @@ async function read(given: Given) {
     open: async (_household, _purpose, sealed) => sealed,
     recordUse: async () => {},
     newEngine: async () => given.flag !== false,
-    readEngine: (from, input, answers) => parser.readEngine(() => Promise.resolve(from), input, answers),
+    readEngine,
   };
   let id = 0;
   await runParse({ newId: () => `id-${id++}`, now: () => AT }, tx, ports, HOUSEHOLD, {
@@ -141,7 +145,7 @@ async function read(given: Given) {
     parseId: PARSE,
   });
   const review = reviews.at(-1)!;
-  return { review, state, decisions, engine: review.checks.engine };
+  return { review, state, decisions, engine: review.checks.engine, reads: readEngine.mock.calls.length };
 }
 
 const decided = (decision: DecisionInput): Decided => ({
@@ -168,7 +172,7 @@ describe("IMP-05@engine FR 2: a field nothing proves", () => {
     expect(ready.refusals).toContainEqual(
       expect.objectContaining({
         code: "engine-fields",
-        files: [{ fileId: FILE, fields: got.engine!.open }],
+        files: [{ fileId: FILE, fields: got.engine!.open, flags: expect.any(Array) }],
       }),
     );
     expect(READINESS_MESSAGES["engine-fields"]).toEqual({
@@ -314,5 +318,50 @@ describe("ENG-08@engine FR 8: the port off, and a block that cannot be taken as 
     expect(made.open[0]).toEqual({ field: "number", table: 1 });
     expect(made.review).toEqual({ reason: "marks", rows: [3] });
     expect(made).not.toHaveProperty("iban");
+  });
+});
+
+describe("ENG-07@engine FR 9: an answer to nothing asked", () => {
+  it.each([
+    { delimiter: ";" },
+    { accounts: { split: "one" } },
+    { tables: { "1": { dateOrder: "dmy" } } },
+    { tables: { "1": { direction: [{ field: "table", value: "as-marked" }] } } },
+  ] as EngineAnswers[])(
+    "ENG-07@engine FR 9: %j on a file nothing was asked about — still looked at",
+    async (answers) => {
+      const got = await read({ text: UNPROVEN, answers });
+      expect(got.engine?.review).not.toBeNull();
+      expect(codes(got.review)).toEqual(["review-rows"]);
+    },
+  );
+
+  it("ENG-07@engine FR 9: the answer to what was asked still waives the look", async () => {
+    const text = "Date;Description;Amount\n13.05.2026;Shop;-150.00\n14.05.2026;Cafe;-50.00";
+    const columns = {
+      roles: { amount: 2, balance: null },
+      direction: [{ field: "table" as const, value: "as-marked" as const }],
+    };
+    const got = await read({ text, answers: { tables: { "1": columns } } });
+    expect(got.engine).toMatchObject({ open: [], review: null });
+    expect(got.reads).toBe(2);
+  });
+
+  it.each([
+    ["a proven file", { text: PROVABLE, previous: BEFORE, answers: { delimiter: ";" } }],
+    ["a file with a field still open", { text: DOTTED, answers: { delimiter: ";" } }],
+    ["no answer about the rows", { text: UNPROVEN, answers: { encoding: "utf-8" } }],
+  ])("ENG-07@engine FR 9: %s is read once", async (_name, given) => {
+    expect((await read(given)).reads).toBe(1);
+  });
+});
+
+describe("IMP-17@engine FR 2: a closing balance that does not agree", () => {
+  it("IMP-17@engine FR 2: it is not suggested as the balance of a new account", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const checks = { ...got.review.checks, currency: "EUR" };
+    expect(suggestedBalanceOf({ ...got.review, checks }, [])).toBeNull();
+    const agreeing = { ...checks, flags: [] };
+    expect(suggestedBalanceOf({ ...got.review, checks: agreeing }, [])).toMatchObject({ amount: "649.99" });
   });
 });

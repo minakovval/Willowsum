@@ -138,14 +138,31 @@ function answerOf(
   old: StatementParse,
   reading: EngineReading,
   holds: "debt" | "money" | null,
-  answers: EngineAnswers,
+  asked: boolean,
 ): EngineAnswer {
   if (reading.refused !== null) return { refusal: REFUSALS[reading.refused] ?? "CORRUPTED" };
-  // ENG-07@engine FR 9: an answer the reading could not use answers nothing, an encoding may change only the names,
-  // and a typed balance is a proof or a mismatch (FR 12), never an answer to what was asked about the rows.
+  return { made: statementOfEngine(old, reading, holds, asked) };
+}
+
+/**
+ * ENG-07@engine FR 9: whether the person's answers confirm what the file asked — it asks only where, read without
+ * them, a field that blocks is open. Read once more only where that can waive the look.
+ */
+async function askedOf(
+  ports: NewEnginePorts,
+  bytes: Uint8Array,
+  input: EngineInput,
+  reading: EngineReading,
+  answers: EngineAnswers,
+): Promise<boolean> {
+  if (reading.refused !== null || reading.status.status.startsWith("verified")) return false;
+  if (reading.open.some(({ blocks }) => blocks)) return false;
+  // An answer the reading could not use answers nothing, an encoding may change only the names, and a typed balance
+  // is a proof or a mismatch (FR 12), never an answer to what was asked about the rows.
   const used = without(answers, reading.rejected).answers;
-  const inForce = Object.keys(used).some((key) => key !== "encoding" && key !== "balance");
-  return { made: statementOfEngine(old, reading, holds, inForce) };
+  if (!Object.keys(used).some((key) => key !== "encoding" && key !== "balance")) return false;
+  const bare = await ports.readEngine?.(bytes, input, used.encoding ? { encoding: used.encoding } : {});
+  return bare?.open.some(({ blocks }) => blocks) ?? false;
 }
 
 /** Null — the space is not on the new engine: nothing else is read or asked. */
@@ -160,8 +177,10 @@ export async function readAnew(
   const told = await inputOf(tx, file);
   const country = file.old.events.country?.code ?? null;
   const given = await answers();
-  const read = await ports.readEngine(file.bytes, { ...told.input, country }, given);
-  return answerOf(file.old, await balanced(ports, file, told, read, given), told.holds, given);
+  const input = { ...told.input, country };
+  const read = await balanced(ports, file, told, await ports.readEngine(file.bytes, input, given), given);
+  const asked = await askedOf(ports, file.bytes, input, read, given);
+  return answerOf(file.old, read, told.holds, asked);
 }
 
 /**
@@ -178,8 +197,8 @@ export async function readBothAnew(
   if (!ports.readBoth || !(await ports.newEngine?.(file.householdId))) return null;
   const told = await inputOf(tx, file);
   const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, told.input, answers);
-  return {
-    old,
-    answer: answerOf(old, await balanced(ports, file, told, engine, answers), told.holds, answers),
-  };
+  const read = await balanced(ports, file, told, engine, answers);
+  const input = { ...told.input, country: old.events.country?.code ?? null };
+  const asked = await askedOf(ports, file.bytes, input, read, answers);
+  return { old, answer: answerOf(old, read, told.holds, asked) };
 }

@@ -325,6 +325,17 @@ function lostByKind(lost: readonly Decided[], before: FileReview): readonly Lost
   }));
 }
 
+/** Of a file the new engine read: the same closing balance, off by the same difference. The old engine's stay as they are. */
+function sameMismatch({ checks: before }: FileReview, { checks: after }: FileReview): boolean {
+  if (!before.engine && !after.engine) return true;
+  const of = ({ bounds, flags }: FileReview["checks"]) => [
+    bounds.closing,
+    bounds.currency,
+    flags.find(({ code }) => code === "checksum-mismatch")?.difference ?? null,
+  ];
+  return JSON.stringify(of(before)) === JSON.stringify(of(after));
+}
+
 /**
  * FR 10: the decisions of the file and the batch's own, carried to the new reading — a row's to its row there (by
  * identity), an account's to the same account (by its name and currency), each kept only if the new reading's checks
@@ -369,6 +380,11 @@ export function carryDecisions(
     if (stored.kind === "fill-amount" && stored.column === null) continue;
     // ENG-07@engine FR 14: the rows looked at were the ones of the reading before.
     if (stored.kind === "rows-reviewed") continue;
+    // IMP-17@engine FR 1, FR 2: the choice about the balance answers the mismatch it was made on, not another one.
+    if (stored.kind === "balance" && after && !sameMismatch(before, after)) {
+      lost.push(d);
+      continue;
+    }
     // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
     const numbered = sameNumbers && stored.kind === "row" && stored.action !== "import-anyway";
     const at = (one: number) => (!numbered ? pairs.get(one) : rowsOfEvents.has(one) ? one : undefined);

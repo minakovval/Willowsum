@@ -341,3 +341,14 @@ describe("ENG-08@engine FR 13: the typed balance as an answer", () => {
     expect(cleared.answers.balance).toBeUndefined();
   });
 });
+
+describe("ENG-07@engine FR 12: the decimals of a typed balance", { timeout: 30_000 }, () => {
+  it.each([
+    ["the closing", answers("800.005")],
+    ["the opening", answers("800.00", "1000.005")],
+  ])("ENG-07@engine FR 12: %s with more than its currency has is refused", async (_name, given) => {
+    const got = await read({ answers: given, start: given.balance!.opening ? null : "1000.00" });
+    expect(refusal(got)).toEqual([{ code: "BALANCE_DECIMALS", table: null, field: "balance" }]);
+    expect(got.group!.status).toBe("unverified");
+  });
+});

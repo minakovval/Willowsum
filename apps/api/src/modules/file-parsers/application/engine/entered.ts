@@ -1,6 +1,6 @@
 // ENG-07@engine FR 12, IMP-17@engine FR 2: the typed balance laid over a reading, after the worker — the start may be
 // the app's own balance, which is known only once the date of the first operation is read. Pure.
-import { Decimal } from "@willowsum/domain-kernel";
+import { currencyInfo, Decimal } from "@willowsum/domain-kernel";
 
 import { QUESTION } from "../../domain/engine/status/decide.ts";
 import { enteredDifference } from "../../domain/engine/status/entered.ts";
@@ -69,6 +69,10 @@ export function withBalance(
     rejected: [...reading.rejected, { code, table: null, field: "balance" }],
   });
   if (!target) return refused("BALANCE_NOT_OFFERED");
+  // As «Оновити залишок»: a figure with more decimals than its currency has is no balance.
+  const places = currencyInfo(target.currency).minorUnits;
+  if ([typed.closing, typed.opening ?? "0"].some((figure) => new Decimal(figure).decimalPlaces() > places))
+    return refused("BALANCE_DECIMALS");
   if (sure !== null && typed.opening !== undefined) return refused("OPENING_KNOWN");
   const from = sure ?? typed.opening;
   if (from === undefined) return refused("OPENING_REQUIRED");

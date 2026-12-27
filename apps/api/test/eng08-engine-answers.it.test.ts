@@ -496,3 +496,25 @@ describe("ENG-07@engine FR 12: the typed closing balance through the API", () =>
     }
   });
 });
+
+describe("SEC-2646 through the API", () => {
+  const mark = async (space: Space, b: Batch, d: object) =>
+    call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+      decisions: [{ fileId: b.fileId, ...d }],
+    });
+  const stored = async (space: Space, b: Batch) =>
+    (await call(space, "GET", `/v1/import/batches/${b.batchId}/decisions`))
+      .json()
+      .decisions.map((d: { kind?: string; decision?: { kind: string } }) => d.kind ?? d.decision?.kind);
+  it("IMP-17@engine AC1: a balance choice made on one typed figure does not answer another", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    await ON_TOP(space, b, { ...ANSWER, balance: { closing: "73603.99" } });
+    const res = await mark(space, b, { kind: "balance", choice: "update" });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await ON_TOP(space, b, { balance: { closing: "7360.39" } })).statusCode).toBe(200);
+    const look = await mark(space, b, { kind: "rows-reviewed" });
+    expect(look.statusCode, look.body).toBe(200);
+    expect(await stored(space, b)).toEqual(["rows-reviewed"]);
+  });
+});
