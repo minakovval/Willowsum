@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Створено: 2026-12-22 · Оновлено: 2026-12-24
+// Створено: 2026-12-22 · Оновлено: 2026-12-27
 // The live design system (owner 2026-12-22: «канва з актуальною дизайн системою, і щоб вона завжди була в актуальному
 // стані»). Builds the files of the artifact «Willowsum — дизайн-система v2» from the code: one bundle that draws the
 // real /gallery/ sections (tools/ds-live/entry.tsx), one card per section (several for a tall one, PARTS), tokens from packages/ui/src/tokens/*.ts
@@ -8,7 +8,8 @@
 //   node tools/ds-live/index.mjs --out <dir>     write the artifact files under <dir>/project/
 //   node tools/ds-live/index.mjs --check         build into a temporary folder and check the limits (CI)
 //
-// Nothing it writes is committed: the daily task publishes <dir>/project/ to the artifact. Needs `pnpm install`
+// Nothing it writes is committed: whoever merges a look change publishes <dir>/project/ to the
+// artifact (.claude/references/live-design-system.md), a weekly task is the safety net. Needs `pnpm install`
 // (Vite and React from apps/web) and, for card widths and heights, Playwright's Chromium.
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
@@ -477,9 +478,9 @@ export function brandBook(sections, sha, date, tj, fit) {
 
 ## Не синхронізується вручну
 
-Цю канву не редагують руками. Щодня о 08:00 (Мадрид) її перезбирає \`tools/ds-live/index.mjs\` з \`main\`, і правка
-на канві зникне. Змінюйте код (\`packages/ui\`, \`apps/web/src/pages/GalleryTokensPage.tsx\`) або вимоги.
-Це єдине джерело правди дизайн-системи: воно показує те, що вже побудовано, і оновлюється щодня та після злиття, яке
+Цю канву не редагують руками. Її перезбирає \`tools/ds-live/index.mjs\` з \`main\` одразу після злиття зміни вигляду (і раз на
+тиждень для страховки), тож правка на канві зникне. Змінюйте код (\`packages/ui\`, \`apps/web/src/pages/GalleryTokensPage.tsx\`) або вимоги.
+Це єдине джерело правди дизайн-системи: воно показує те, що вже побудовано, і оновлюється після кожного злиття, яке
 змінює вигляд.
 
 ## Що перемагає

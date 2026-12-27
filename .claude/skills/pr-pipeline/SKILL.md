@@ -5,7 +5,7 @@ description: Run one Willowsum PR from task to merge — author, reviews for a f
 
 # PR pipeline
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-26
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-27
 
 For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on Opus and leads; Sonnet writes the code.
 
@@ -41,7 +41,9 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
    or before a sync). A red CI: `investigate-ci-failure`.
 7. **After the merge**: remove the worktree; post the token record (`tools/lead/pr-tokens.sh N`, `mq.sh` does it
    itself; [token accounting](references/token-accounting.md), read when it fails or for the daily accounting). A
-   leftover about money, data or security becomes an issue; anything smaller is fixed in the PR or dropped.
+   leftover about money, data or security becomes an issue; anything smaller is fixed in the PR or dropped. A PR that
+   changes a look: refresh the live design system now ([steps](../../references/live-design-system.md); owner
+   2026-12-27); the PR is not done before that.
 
 Two open PRs that depend on each other: the child targets `main`, says which PR it waits for, and after the parent's
 merge syncs with `sync-branch`. CI cannot run at all: stop merging and tell the owner at once; local runs do not replace it.
