@@ -201,9 +201,22 @@ export async function rollbackImport(
     [...new Set([...batchIds, ...merged, ...sides, ...targets])].sort(),
   );
   const byId = new Map(locked.map((r) => [r.id.toLowerCase(), r]));
+  // IMP-01@engine FR 3: what a «Невдала» record gave back to the person (`releaseManual`). It is theirs since: deleted
+  // or moved meanwhile, it never refuses the rollback.
+  const releasedBy = (r: StoredTransaction) => r.superseded === true && r.bankStatus === "failed";
+  const releasedIds = new Set(
+    locked.flatMap((r) =>
+      batchIds.has(r.id.toLowerCase()) && releasedBy(r) && r.mergedInto ? [r.mergedInto.toLowerCase()] : [],
+    ),
+  );
   // A batch row merged into another one after the unlocked read: the target is not locked in order — try again.
   for (const r of locked)
-    if (batchIds.has(r.id.toLowerCase()) && r.mergedInto !== null && !byId.has(r.mergedInto.toLowerCase()))
+    if (
+      batchIds.has(r.id.toLowerCase()) &&
+      r.mergedInto !== null &&
+      !releasedBy(r) &&
+      !byId.has(r.mergedInto.toLowerCase())
+    )
       throw new ImportRollbackBusy();
   // A row merged into one of the batch's, or paired with one, after the unlocked read: not in the order of ids — try again.
   for (const id of [
@@ -212,7 +225,11 @@ export async function rollbackImport(
   ])
     if (!byId.has(id.toLowerCase())) throw new ImportRollbackBusy();
   for (const r of locked)
-    if (!sideIds.has(r.id.toLowerCase()) && !accountIds.includes(r.accountId.toLowerCase()))
+    if (
+      !sideIds.has(r.id.toLowerCase()) &&
+      !releasedIds.has(r.id.toLowerCase()) &&
+      !accountIds.includes(r.accountId.toLowerCase())
+    )
       throw new ImportWriteRefused("account-changed", { accountId: r.accountId });
 
   // Step 4: the money lock, then the accounts as they are under it.
@@ -321,6 +338,29 @@ export async function rollbackImport(
       });
       await handOff("unmerge", m, shown);
       restored += 1;
+      // IMP-01@engine FR 3: the «в обробці» one is back — the manual one it gave up is merged into it again, unless
+      // the person has changed it in a way a merge would hide.
+      const own =
+        releasedBy(current) && current.mergedInto ? byId.get(current.mergedInto.toLowerCase()) : null;
+      if (
+        own &&
+        own.source === "manual" &&
+        !own.hidden &&
+        own.mergedInto === null &&
+        own.transfer === null &&
+        own.split === null &&
+        own.accountId === shown.accountId &&
+        own.subaccountId === shown.subaccountId &&
+        own.amount.equals(shown.amount)
+      ) {
+        const again = await tx.update(householdId, {
+          ...own,
+          hidden: true,
+          mergedInto: shown.id,
+          version: own.version + 1,
+        });
+        await handOff("merge", own, again);
+      }
     }
   };
   // A pair is unlinked, the outflow first (as «Скасувати переказ»).

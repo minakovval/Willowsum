@@ -1,3 +1,4 @@
+import { completes, type IncomingRow, type KnownTransaction } from "../../duplicate-matching/index.ts";
 import type { ImportedRowInput, ImportPlanContext, ImportWriteInput } from "../../transactions/index.ts";
 import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { ADDED_WALLETS_MAX, walletsAdded, type AddedWallet, type AddedWalletsTx } from "./added-wallets.ts";
@@ -7,6 +8,8 @@ import {
   accountParts,
   fileRows,
   importedRowInput,
+  revertedAlready,
+  revertInput,
   withFileCategories,
   type ApplyBatchesTx,
   type ApplyPorts,
@@ -122,7 +125,8 @@ export async function restoreSkippedRows(
     const toCreate = categoriesToCreate(reviews, decisions);
     const choices = fileCategoryChoices(reviews, decisions);
     const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
-    const files: { fileId: string; accountId: string; rows: ApplyRow[] }[] = [];
+    const pendingOutsideBalance = (await ports.pendingOutsideBalance?.()) ?? false;
+    const files: { fileId: string; accountId: string; rows: ApplyRow[]; failed: IncomingRow[] }[] = [];
     for (const fileId of [...new Set(rows.map((r) => r.batchFileId))].sort()) {
       const review = reviews.find((r) => r.batchFileId === fileId);
       const plan = plans.find((p) => p.fileId === fileId);
@@ -143,17 +147,12 @@ export async function restoreSkippedRows(
             .map((r) => r.row),
         );
         if (want.size === 0) continue;
+        const read = fileRows(events, part.plan, reviewUnderChoice(part.review, decisions));
         // #1724: the category the file names for each row, as the apply gave it before the rollback.
-        const written = await withFileCategories(
-          ports,
-          fileId,
-          fileRows(events, part.plan, reviewUnderChoice(part.review, decisions)),
-          events,
-          toCreate,
-          choices,
-          true,
-        );
-        files.push({ fileId, accountId, rows: written.rows.filter((r) => want.has(r.row)) });
+        const written = await withFileCategories(ports, fileId, read, events, toCreate, choices, true);
+        // IMP-01@engine FR 3: the «Невдала» rows of another batch's reversal that is rolled back now.
+        const failed = pendingOutsideBalance ? read.failedRows.filter((r) => want.has(r.row)) : [];
+        files.push({ fileId, accountId, rows: written.rows.filter((r) => want.has(r.row)), failed });
       }
     }
     // The wallets the rolled-back batch added and that are not there now, for the rows about to be written (#1802).
@@ -172,7 +171,6 @@ export async function restoreSkippedRows(
     const fileIds = reviews.map((r) => r.batchFileId);
     // The rows now a duplicate of an imported transaction of another batch: skipped again (below).
     const again: { fileId: string; row: number; ofTransactionId: string; ofBatchId: string }[] = [];
-    const pendingOutsideBalance = (await ports.pendingOutsideBalance?.()) ?? false;
     const out = await ports
       .restore(
         {
@@ -190,6 +188,9 @@ export async function restoreSkippedRows(
           // IMP-01@engine FR 3: the «в обробці» ones a completed row may replace, with their amounts — «Очікує», and,
           // with the new engine, a posted one too (merged with a manual operation).
           const outside = new Map<string, ImportedRowInput["amount"]>();
+          // IMP-01@engine FR 3: the records of a reversal and the completed rows that have replaced nothing yet.
+          const reversals = new Map<string, KnownTransaction>();
+          const completed = new Map<string, KnownTransaction>();
           const candidates: Parameters<ApplyPorts["plan"]>[0]["candidates"] = {
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
@@ -197,6 +198,17 @@ export async function restoreSkippedRows(
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
                 if (t.status === "pending" || (pendingOutsideBalance && t.bankStatus === "processing"))
                   outside.set(t.transactionId.toLowerCase(), t.amount);
+                if (!pendingOutsideBalance || t.source !== "imported") continue;
+                if (t.bankStatus === "failed") reversals.set(t.transactionId, t);
+                else if (
+                  t.status === "posted" &&
+                  t.bankStatus !== "processing" &&
+                  (t as KnownTransaction).statementSource !== false &&
+                  !t.merged &&
+                  !t.matched &&
+                  !t.transfer
+                )
+                  completed.set(t.transactionId, t);
               }
               return page;
             },
@@ -206,12 +218,14 @@ export async function restoreSkippedRows(
             ? await tx.filledBefore(batchId)
             : [];
           for (const f of files) {
+            completed.clear();
             const planned = await ports.plan(
               { candidates },
               {
                 batchId,
                 accountId: f.accountId,
                 rows: f.rows,
+                ...(f.failed.length > 0 ? { failed: f.failed } : {}),
                 sameFileAppliedIn: null,
                 creditCard: context.creditCard(f.accountId),
                 filledBefore,
@@ -220,7 +234,31 @@ export async function restoreSkippedRows(
             );
             const byRow = new Map(f.rows.map((r) => [r.row, r]));
             const create: ImportedRowInput[] = [];
+            const covered = pendingOutsideBalance
+              ? coveredPending(f.rows, planned, [...completed.values()])
+              : new Map<number, string | null>();
             for (const o of planned) {
+              if (covered.has(o.row)) {
+                const of = covered.get(o.row)!;
+                const ofBatchId = of === null ? undefined : batchOf.get(of.toLowerCase());
+                if (
+                  of !== null &&
+                  ofBatchId !== undefined &&
+                  ofBatchId !== batchId &&
+                  ofBatchId !== job.batchId
+                )
+                  again.push({ fileId: f.fileId, row: o.row, ofTransactionId: of, ofBatchId });
+                continue;
+              }
+              if (o.kind === "revert") {
+                const amount = outside.get(o.reverts.toLowerCase());
+                const row = f.failed.find((r) => r.row === o.row)!;
+                if (amount !== undefined)
+                  create.push(
+                    revertInput(f.fileId, f.accountId, row, { transactionId: o.reverts, amount }, true),
+                  );
+                continue;
+              }
               // A new row, a repeat in the file or a «Можливий дубль» is written; any other outcome (a duplicate, a
               // manual or pending transaction that is the same operation) is not — one operation, once.
               if (o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate")
@@ -244,6 +282,9 @@ export async function restoreSkippedRows(
                   again.push({ fileId: f.fileId, row: o.row, ofTransactionId: o.of, ofBatchId });
               }
             }
+            for (const s of revertedAlready(f.accountId, batchId, f.failed, planned, reversals.values()))
+              if (s.ofBatchId !== job.batchId)
+                again.push({ fileId: f.fileId, row: s.row, ofTransactionId: s.of, ofBatchId: s.ofBatchId });
             // IMP-04@main-flows FR 4 (#1798): a table row another row of the space stands for by its fingerprint now is
             // not written: skipped again against that row's batch, as a duplicate of the plan is (a row of no batch, or of
             // this one, is the operation already — settled).
@@ -267,7 +308,7 @@ export async function restoreSkippedRows(
     for (const a of again) await tx.repointSkipped(batchId, a.fileId, a.row, a);
     const skippedAgain = new Set(again.map((a) => `${a.fileId}:${a.row}`));
     // A row the parse does not give (any more) was not written: it stays recorded, never marked as restored.
-    const read = new Set(files.flatMap((f) => f.rows.map((r) => `${f.fileId}:${r.row}`)));
+    const read = new Set(files.flatMap((f) => [...f.rows, ...f.failed].map((r) => `${f.fileId}:${r.row}`)));
     await tx.markRestored(
       batchId,
       rows
@@ -290,6 +331,34 @@ export async function restoreSkippedRows(
     restored += out.created;
   }
   return { restored };
+}
+
+/**
+ * IMP-01@engine FR 3, AC 4: the skipped «в обробці» rows whose completed copy is there already — a row of the same
+ * restore, or a transaction that replaced nothing (FR 6's window and tolerance, one to one). Writing such a row would
+ * count the operation twice. Each with the transaction that covers it; null — a row of the same restore.
+ */
+function coveredPending(
+  rows: readonly ApplyRow[],
+  planned: Awaited<ReturnType<ApplyPorts["plan"]>>,
+  completed: readonly KnownTransaction[],
+): ReadonlyMap<number, string | null> {
+  const byRow = new Map(rows.map((r) => [r.row, r]));
+  const written = planned.flatMap((o) =>
+    o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate" ? [byRow.get(o.row)!] : [],
+  );
+  const free: { readonly of: string | null; readonly amount: ApplyRow["amount"]; readonly date: string }[] = [
+    ...written.filter((r) => r.bankStatus !== "processing").map((r) => ({ ...r, of: null })),
+    ...completed.map((t) => ({ of: t.transactionId, amount: t.bankAmount ?? t.amount, date: t.date })),
+  ];
+  const covered = new Map<number, string | null>();
+  for (const r of written) {
+    if (r.bankStatus !== "processing") continue;
+    const i = free.findIndex((c) => completes(c, r));
+    if (i < 0) continue;
+    covered.set(r.row, free.splice(i, 1)[0]!.of);
+  }
+  return covered;
 }
 
 /**
