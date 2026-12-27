@@ -1,6 +1,15 @@
 // ENG-08@engine FR 6, FR 7, FR 13: the person's answers to the new engine's open fields, as kept with a file. Pure: how
 // a new answer is laid over the kept ones, which of them it reopens, and how a change is told without a word of the file.
-import { TABLE_ANSWER_KEYS, type EngineAnswers, type EngineTableAnswers } from "../../file-parsers/index.ts";
+import { isCurrencyCode } from "@willowsum/domain-kernel";
+
+import {
+  ANSWER_CODES,
+  shapedAnswers,
+  TABLE_ANSWER_KEYS,
+  type EngineAnswers,
+  type EngineRejected,
+  type EngineTableAnswers,
+} from "../../file-parsers/index.ts";
 
 /** One answer by its place: a table's (by its first record), or one of the whole file (`table` null). */
 export interface AnswerField {
@@ -30,9 +39,13 @@ export class AnswersRefused extends Error {
 /** The kept answers of one file, serialised, are never longer. */
 export const ANSWERS_MAX_BYTES = 512 * 1024;
 
-/** The answers as sealed. */
-export const answersPlain = (answers: EngineAnswers): Uint8Array =>
-  new TextEncoder().encode(JSON.stringify(answers));
+/** The answers as sealed: the only way to the stored bytes, so the bound holds for every one of them. */
+export function answersPlain(answers: EngineAnswers): Uint8Array {
+  const plain = new TextEncoder().encode(JSON.stringify(answers));
+  if (plain.length > ANSWERS_MAX_BYTES)
+    throw new AnswersRefused([{ path: "answers", issue: "ANSWERS_TOO_LARGE" }]);
+  return plain;
+}
 
 /** The purpose the answers are sealed under: the file of the batch, so they outlive a parse. */
 export const engineAnswersPurpose = (batchFileId: string) =>
@@ -178,7 +191,15 @@ export function withAnswer(
       } else next.set(key, { table, field, value: anew });
     }
   }
-  return { answers: nested(next), reopened: [...reopened.values()] };
+  const answers = nested(next);
+  // Merged lists may outgrow the reader's bound, which would drop them in silence at the next parse.
+  const rejected: EngineRejected[] = [];
+  shapedAnswers(answers, rejected);
+  if (rejected.length > 0)
+    throw new AnswersRefused(
+      rejected.map(({ table, field, code: issue }) => ({ path: `${table ?? "file"}.${field}`, issue })),
+    );
+  return { answers, reopened: [...reopened.values()] };
 }
 
 /** The kept answers without the ones the reading could not use; `dropped` — those that were there. */
@@ -204,11 +225,9 @@ export function without(
   return { answers: nested(values), dropped: [...dropped.values()] };
 }
 
-/** A code of the engine: letters, no long run of digits, never a word with spaces. */
-const code = (value: unknown): string =>
-  typeof value === "string" && /^[A-Za-z][A-Za-z0-9-]{0,19}$/.test(value) && !/\d{5}/.test(value)
-    ? value
-    : "other";
+/** A word only where it is one the field knows; any other may be a word or a number of the file. */
+const known = (words: keyof typeof ANSWER_CODES, value: unknown): string =>
+  (ANSWER_CODES[words] as readonly unknown[]).includes(value) ? (value as string) : "other";
 const small = (value: unknown, from = 0, to = 100_000): string =>
   Number.isInteger(value) && (value as number) >= from && (value as number) <= to ? String(value) : "other";
 const year = (value: unknown) => small(value, 1900, 2200);
@@ -253,12 +272,12 @@ function described(field: string, value: unknown): string {
     case "states":
       return counted(
         items,
-        items.map((item) => code(item["meaning"])),
+        items.map((item) => known("meaning", item["meaning"])),
       );
     case "recordClasses":
       return counted(
         items,
-        items.map((item) => code(item["value"])),
+        items.map((item) => known("recordClass", item["value"])),
       );
     // A typed sum: only that it was typed (FR 13).
     case "debited":
@@ -266,22 +285,47 @@ function described(field: string, value: unknown): string {
     case "direction":
       return counted(
         items,
-        items.map((item) => `${code(item["field"])}:${code(item["value"])}`),
+        items.map(
+          (item) => `${known("directionField", item["field"])}:${known("directionValue", item["value"])}`,
+        ),
       );
     case "currency": {
       const currency = value as { kind: string; code?: unknown; rest?: unknown };
       const named = currency.kind === "one" ? currency.code : currency.rest;
-      const shown = typeof named === "string" && /^[A-Z]{3}$/.test(named) ? named : null;
+      const shown = typeof named === "string" && isCurrencyCode(named) ? named : null;
       return currency.kind === "one" ? `one:${shown ?? "other"}` : `by-row${shown ? `:${shown}` : ""}`;
     }
-    case "owners":
-      return Object.entries(value as Record<string, unknown>)
+    case "owners": {
+      const all = Object.entries(value as Record<string, unknown>);
+      const shown = all
         .slice(0, 8)
-        .map(([block, owner]) => `${/^\d{1,4}$/.test(block) ? block : "other"}=${account(owner)}`)
-        .join(",");
+        .map(([block, owner]) => `${/^\d{1,4}$/.test(block) ? block : "other"}=${account(owner)}`);
+      return [...shown, ...(all.length > 8 ? [`more=${all.length - 8}`] : [])].join(",");
+    }
+    case "moneyOrDebt":
+    case "split":
+    case "number":
+    case "dateOrder":
+    case "encoding":
+      return known(field, value);
     default:
-      return code(value);
+      return "other";
   }
+}
+
+/** How many items of a list or of the owners differ: their codes alone may read the same before and after. */
+function changedItems(field: string, old: unknown, now: unknown): string {
+  const identity = IDENTITY[field];
+  if ((!identity && field !== "owners") || old === undefined || now === undefined) return "";
+  const keyed = (value: unknown) =>
+    new Map<string, string>(
+      identity
+        ? (value as Item[]).map((item) => [identity(item), canonical(item)])
+        : Object.entries(value as Record<string, string>),
+    );
+  const [a, b] = [keyed(old), keyed(now)];
+  const changed = [...new Set([...a.keys(), ...b.keys()])].filter((key) => a.get(key) !== b.get(key));
+  return `;changed=${changed.length}`;
 }
 
 /** The audit's ceiling of changes of one entry, less one for the rest. */
@@ -308,9 +352,13 @@ export function auditedAnswers(
     if (!again.has(key) && canonical(old) === canonical(now)) return [];
     return [
       {
-        field: `files.answers.${table === null ? "file" : `t${table}`}.${field}`,
+        field: `files.answers.${table === null ? "file" : `t${small(table, 0, 9_999_999)}`}.${field}`,
         before: old === undefined ? null : described(field, old),
-        after: again.has(key) ? "reopened" : now === undefined ? null : described(field, now),
+        after: again.has(key)
+          ? "reopened"
+          : now === undefined
+            ? null
+            : described(field, now) + changedItems(field, old, now),
       },
     ];
   });
