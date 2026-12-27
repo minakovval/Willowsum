@@ -16,10 +16,16 @@ export const MAX_PROVEN_STATES = 4;
 /** The values of several state columns of one row stand as one value. */
 export const STATE_JOINT = " | ";
 
+/** Case, outer and repeated spaces and one final full stop: all that a printed word may differ by and stay itself. */
+const asWritten = (value: string): string =>
+  value.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ").replace(/\.$/, "");
+
 const WORDS = new Map<string, Set<OperationState>>();
+const PRINTED = new Set<string>();
 for (const dictionary of Object.values(DICTIONARIES) as Dictionary[]) {
   for (const [state, words] of Object.entries(dictionary.states) as [OperationState, readonly string[]][]) {
     for (const word of words.map(normalizeHeader)) WORDS.set(word, (WORDS.get(word) ?? new Set()).add(state));
+    if (state === "booked") for (const word of words) PRINTED.add(asWritten(word));
   }
 }
 
@@ -29,11 +35,14 @@ const statesOfWord = (value: string): readonly OperationState[] => [
 
 export const isStateWord = (value: string): boolean => statesOfWord(value).length > 0;
 
-/** What the words of a value suggest; «passed» only where every part is surely a word of «booked». */
+/** What the words of a value suggest; «passed» only where every part is a word of «booked» as written. */
 export function knownMeaning(value: string): StateMeaning | null {
-  const parts = value.split(STATE_JOINT).map(statesOfWord);
-  const all = parts.flat();
-  if (parts.every((own) => own.length > 0) && all.every((state) => state === "booked")) return "passed";
+  const texts = value.split(STATE_JOINT);
+  const all = texts.flatMap(statesOfWord);
+  // «Booked?», «-Booked» and «Booked*» only look like the word: the dictionaries drop what tells them apart.
+  const sure = (text: string) =>
+    PRINTED.has(asWritten(text)) && statesOfWord(text).every((state) => state === "booked");
+  if (texts.every(sure)) return "passed";
   if (all.includes("declined") || all.includes("cancelled")) return "void";
   return all.includes("pending") ? "pending" : null;
 }

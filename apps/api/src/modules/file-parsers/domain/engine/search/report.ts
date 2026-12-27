@@ -23,8 +23,11 @@ export interface ReportRow {
   readonly record: number;
   readonly class: RecordClass;
   readonly reason: ReportReason;
-  /** `fee-unchecked`: the row has a fee and no amount, so its money is in no operation. */
-  readonly marks: readonly (RecordMark | "fee-unchecked")[];
+  /**
+   * `fee-unchecked`: the row has a fee and no amount, so its money is in no operation. `state-unplaced`: a state printed
+   * beside may be of this row.
+   */
+  readonly marks: readonly (RecordMark | "fee-unchecked" | "state-unplaced")[];
 }
 
 interface ReportInput {
@@ -38,6 +41,8 @@ interface ReportInput {
   readonly setAside: ReadonlySet<number>;
   /** Rows whose state the person says the money will not pass under. */
   readonly voided: ReadonlySet<number>;
+  /** Rows a state printed beside them may be of. */
+  readonly unplaced: ReadonlySet<number>;
 }
 
 const hasFeeMoney = (table: Table, taken: readonly number[], row: number): boolean => {
@@ -93,5 +98,7 @@ export function reportOf(input: ReportInput): ReportRow[] {
       marks: fee ? [...own.marks, "fee-unchecked"] : own.marks,
     });
   }
-  return rows;
+  return rows.map((row) =>
+    input.unplaced.has(row.record) ? { ...row, marks: [...row.marks, "state-unplaced" as const] } : row,
+  );
 }

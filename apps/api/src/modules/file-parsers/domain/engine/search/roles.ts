@@ -24,6 +24,7 @@ import { wordingOf } from "../table/totals.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { hasCompoundFee } from "../words/fee.ts";
 import { wordHint, type WordHint } from "../words/hints.ts";
+import { placeStates, type StateRow } from "./state-rows.ts";
 import { isStateWord, knownMeaning, STATE_JOINT } from "./state.ts";
 
 /** Words found inside a header, English and Ukrainian; the dictionaries of FR 2 (`words/`) read the whole header. */
@@ -153,6 +154,8 @@ export interface Table {
   readonly textFees: readonly { readonly column: number; readonly filled: readonly boolean[] }[];
   /** By data row: the state as printed, null where none is. */
   readonly states: readonly (string | null)[];
+  /** Records beside a row of a state that may speak of either of them: each is to be looked at. */
+  readonly unplaced: ReadonlySet<number>;
   /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
   readonly unsettled: readonly boolean[];
   /** By figure column: the columns of «in» and «out» marks right beside it, the one after it first. */
@@ -319,6 +322,49 @@ function refundColumn(
 
 const isFigure = (cell: string): boolean => parseNumber(cell, allows) !== null;
 
+/** A list of states has a few short values, without digits, that repeat in most rows; a column of texts has not. */
+const MAX_STATE_VALUES = 6;
+const MAX_STATE_LENGTH = 30;
+
+/** A word of a state the money did not pass under, or not yet. */
+const notPassed = (cell: string): boolean => {
+  const meaning = knownMeaning(cell.trim());
+  return meaning === "pending" || meaning === "void";
+};
+
+function isStateList(cells: readonly string[]): boolean {
+  const counts = new Map<string, number>();
+  let filled = 0;
+  for (const cell of cells) {
+    if (isNoValue(cell)) continue;
+    const value = cell.trim();
+    if (value.length > MAX_STATE_LENGTH || /\p{N}/u.test(value)) return false;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+    if (counts.size > MAX_STATE_VALUES) return false;
+    filled++;
+  }
+  const repeated = [...counts.values()].reduce((all, count) => all + (count > 1 ? count : 0), 0);
+  return repeated * 2 > filled && [...counts.keys()].some(notPassed);
+}
+
+/** A row of a state alone holds at most this many cells: the state and a note. */
+const MAX_STRAY_CELLS = 2;
+
+/** A state word that is not surely «the money passed», «Booked?» among them. */
+const unsureWord = (cell: string): boolean =>
+  isStateWord(cell.trim()) && knownMeaning(cell.trim()) !== "passed";
+
+/** A row with nothing of an operation: a few cells, no date and no figure. */
+function bareRow(cells: readonly string[]): boolean {
+  const filled = cells.filter((cell) => !isNoValue(cell));
+  return (
+    filled.length <= MAX_STRAY_CELLS && filled.every((cell) => rowShape(cell) !== "date" && !isFigure(cell))
+  );
+}
+
+/** A bare row of a state word is no header and no footer, whatever it was taken for. */
+const strayState = (cells: readonly string[]): boolean => bareRow(cells) && cells.some(unsureWord);
+
 /** `excel`: columns of numeric cells of a book. `number`: the person's answer about the decimal mark. */
 export function readTable(
   cells: readonly (readonly string[])[],
@@ -331,10 +377,54 @@ export function readTable(
   takeLoose = false,
 ): Table {
   const headerRecords = new Set(table.headerRecords);
+  // A state printed above the first operation or below the last may be taken for a header or a line after the table.
   const data: number[] = [];
   for (let record = table.firstRecord; record <= table.lastRecord; record++) {
     if (!headerRecords.has(record) && cells[record]!.some((cell) => cell.trim() !== "")) data.push(record);
   }
+  // By column, what the rows print there: looked up once, else many repeated headers cost the square of the rows.
+  const valuesBy = new Map<number, ReadonlySet<string>>();
+  const valuesIn = (column: number): ReadonlySet<string> =>
+    valuesBy.get(column) ??
+    valuesBy.set(column, new Set(data.map((record) => (cells[record]![column] ?? "").trim()))).get(column)!;
+  // Nor does a later line of the header name a column when it says what the rows under it print.
+  const echoes = (row: readonly string[]): boolean =>
+    bareRow(row) &&
+    row.some((cell, column) => {
+      const value = cell.trim();
+      return value !== "" && valuesIn(column).has(value);
+    });
+  const named = table.headerRecords.filter(
+    (record, i) => !strayState(cells[record]!) && (i === 0 || !echoes(cells[record]!)),
+  );
+  const trailing: number[] = [];
+  for (let record = table.lastRecord + 1; record < cells.length; record++) {
+    if (cells[record]!.every((cell) => cell.trim() === "")) continue;
+    if (!bareRow(cells[record]!)) break;
+    trailing.push(record);
+  }
+  // Rows of a state outside the data speak for their column too.
+  const strays = [...table.headerRecords, ...trailing].filter((record) => strayState(cells[record]!));
+  const strayCells = (column: number): string[] => strays.map((record) => cells[record]![column] ?? "");
+  // A bare line tells what a list holds only where an operation beside it prints nothing there: a note under the
+  // table is no state of a column of payees.
+  const solid = data.filter((record) => !bareRow(cells[record]!));
+  const maySpeak = (record: number, column: number): boolean => {
+    if (!bareRow(cells[record]!)) return true;
+    let [low, high] = [0, solid.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (solid[middle]! < record) low = middle + 1;
+      else high = middle;
+    }
+    return [solid[low - 1], solid[low]].some(
+      (beside) => beside !== undefined && isNoValue(cells[beside]![column] ?? ""),
+    );
+  };
+  const heldBy = (column: number): string[] =>
+    [...data, ...strays]
+      .filter((record) => maySpeak(record, column))
+      .map((record) => cells[record]![column] ?? "");
   const headers: string[] = [];
   const dates: number[] = [];
   const currencies: number[] = [];
@@ -351,14 +441,14 @@ export function readTable(
   const hintFor = (column: number) => hintOf(headers[column]!, wordsOf(column));
   for (let column = 0; column < table.columns; column++) {
     headers.push(
-      table.headerRecords
+      named
         .map((record) => cells[record]![column] ?? "")
         .join(" ")
         .trim(),
     );
     const own = data.map((record) => cells[record]![column] ?? "");
     const filled = own.filter((cell) => !isNoValue(cell));
-    if (filled.length === 0) continue;
+    if (filled.length === 0 && !(wordsOf(column).state && !strayCells(column).every(isNoValue))) continue;
     // A column named so is the state whatever it holds: codes in it are no money.
     if (wordsOf(column).state) {
       stateColumns.push(column);
@@ -378,7 +468,7 @@ export function readTable(
     // Beside the columns named so: one that mostly holds state words under no header of another meaning.
     const hint = wordsOf(column);
     const known = hint.other || hint.amount || hint.balance || hint.credit || hint.debit || hint.fee;
-    if (!known && mostly(own, isStateWord)) stateColumns.push(column);
+    if (!known && (mostly(own, isStateWord) || isStateList(heldBy(column)))) stateColumns.push(column);
     if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) {
       currencies.push(column);
       continue;
@@ -453,25 +543,63 @@ export function readTable(
     if (!leads.has(figure.sameAs)) leads.set(figure.sameAs, column);
     figures.set(column, { ...figure, sameAs: leads.get(figure.sameAs)! });
   }
-  const optional = data.map((record) => {
-    const row = cells[record]!;
-    const words = texts.map((column) => row[column] ?? "").join(" ");
-    const neutral = marks !== null && sideOfWord(row[marks] ?? "") === "neutral";
-    return neutral || wordingOf(words) !== "other" || dates.every((column) => isNoValue(row[column] ?? ""));
-  });
-  const stateParts = data.map((record) =>
-    stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []),
+  const wordings = data.map((record) =>
+    wordingOf(texts.map((column) => cells[record]![column] ?? "").join(" ")),
   );
-  // A row with no date and no figure goes on with the operation above, and so does the state it prints.
-  let above: string[] | null = null;
-  data.forEach((record, row) => {
-    const blank = [...dates, ...figureCells.keys()].every((column) =>
-      isNoValue(cells[record]![column] ?? ""),
-    );
-    if (!blank) above = stateParts[row]!;
-    else if (above) above.push(...stateParts[row]!.splice(0));
+  const optional = data.map((record, row) => {
+    const own = cells[record]!;
+    const neutral = marks !== null && sideOfWord(own[marks] ?? "") === "neutral";
+    return neutral || wordings[row] !== "other" || dates.every((column) => isNoValue(own[column] ?? ""));
   });
-  const states = stateParts.map((parts) => parts.join(STATE_JOINT) || null);
+  const printedState = (record: number) =>
+    stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []);
+  // A state outside the data, or taken for a header: in a state column, a state word or a value the rows print too.
+  const repeatedBy = stateColumns.map(valuesIn);
+  const strayParts = (record: number): string[] =>
+    bareRow(cells[record]!)
+      ? stateColumns.flatMap((column, i) => {
+          const value = (cells[record]![column] ?? "").trim();
+          return value !== "" && (repeatedBy[i]!.has(value) || unsureWord(value)) ? [value] : [];
+        })
+      : [];
+  const before = table.headerRecords.filter((record) => record < table.firstRecord);
+  const between = table.headerRecords.filter(
+    (record) => record > table.firstRecord && record <= table.lastRecord && strayParts(record).length > 0,
+  );
+  const after: string[] = [];
+  for (const record of trailing) {
+    const parts = strayParts(record);
+    if (parts.length === 0) break;
+    after.push(...parts);
+  }
+  const stray = new Set(between);
+  const dataRows: StateRow[] = data.map((record, row) => {
+    const empty = (column: number) => isNoValue(cells[record]![column] ?? "");
+    const dated = !dates.every(empty);
+    const figured = ![...figureCells.keys()].every(empty);
+    // A printed balance or total is neither an operation nor a row of a state; a dated «Total» may be a shop.
+    const other = wordings[row] === "balance" || (wordings[row] === "total" && !(dated && figured));
+    return {
+      record,
+      parts: printedState(record),
+      kind: other ? "other" : figured ? "operation" : "bare",
+      dated,
+      described: dated && texts.some((column) => !stateColumns.includes(column) && !empty(column)),
+    };
+  });
+  // A row of a state taken for a header among the operations stands where it is printed.
+  const stateRows = [
+    ...dataRows,
+    ...between.map((record): StateRow => ({ record, parts: strayParts(record), kind: "bare", dated: false })),
+  ].sort((a, b) => a.record - b.record);
+  const placed = placeStates({
+    rows: stateRows,
+    before: before.flatMap(strayParts),
+    after,
+  });
+  const states = placed.parts
+    .filter((_, i) => !stray.has(stateRows[i]!.record))
+    .map((parts) => parts.join(STATE_JOINT) || null);
   const unsettled = states.map(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
@@ -586,6 +714,7 @@ export function readTable(
     textFees,
     stateColumns,
     states,
+    unplaced: placed.unplaced,
     unsettled,
     data,
     optional,
