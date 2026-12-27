@@ -36,7 +36,10 @@ interface Truth {
 /** Words that only look like «booked»: they may mean anything. */
 const LOOKALIKES = ["Booked?", "-Booked", "(Booked)", "Booked*", "Completed?"];
 
-/** `odd`: punctuated words, another plain word under an unknown header, states printed on rows of their own. */
+/**
+ * `odd`: punctuated words, another plain word under an unknown header, states printed on rows of their own, payments
+ * without an amount, a shop named like a total.
+ */
 function file(seed: number, odd = false) {
   const r = random(seed);
   const form = r.pick(["signed", "signed", "pair", "type"] as const);
@@ -130,6 +133,23 @@ function file(seed: number, odd = false) {
     const bare = { ...own, cells: row.map((cell, column) => (column === at ? "" : cell)) };
     return above ? [note, bare] : [bare, note];
   });
+  if (odd) {
+    const extra = random(seed + 1_000_003);
+    if (extra.chance(3))
+      for (const { cells, truth } of body) if (truth && cells[1] === "Shop 3") cells[1] = "TOTAL";
+    if (extra.chance(3)) {
+      // A payment that never got an amount keeps its state to itself.
+      const place = 1 + extra.below(body.length);
+      const attempt = body[0]!.cells.map(() => "");
+      attempt[0] = body[place - 1]!.cells[0]! || day(1);
+      attempt[1] = "Netflix";
+      attempt[at] = extra.pick([...truths.keys()]);
+      // Under an unknown header with a word of no list it must leave the column a list of states.
+      const values = [...body.map(({ cells }) => cells[at]!), attempt[at]];
+      if (!values.includes("Expired") || listOfStates(values))
+        body.splice(place, 0, { cells: attempt, truth: null });
+    }
+  }
   const head = ["Date", "Payee", ...heads, header, "Balance"];
   const line = (name: string, amount: number) =>
     head.map((_, i) => (i === 1 ? name : i === head.length - 1 ? money(debt ? -amount : amount) : ""));
@@ -167,14 +187,22 @@ const unplaced = (result: SearchResult): Set<number> =>
     ),
   );
 
+/** Those and a shop named like a total that no sum proves: the report shows it unread. */
+const looked = (result: SearchResult): Set<number> =>
+  new Set([
+    ...unplaced(result),
+    ...result.report.flatMap(({ record, reason }) => (reason === "total-does-not-match" ? [record] : [])),
+  ]);
+
 /** What a result says that the truth forbids. */
 function wrongs({ truth }: File, result: SearchResult): string[] {
   const found: string[] = [];
   const asked = new Set(result.open.flatMap((field) => (field.field === "state" ? [field.value] : [])));
   const status = result.status?.groups.map((group) => group.status) ?? [];
   // A row marked may have been given the state of its neighbour: it asks to be looked at, so it is not silent.
-  const marked = unplaced(result);
-  if (result.reading && marked.size > 0 && !result.money?.review) found.push("marked without review");
+  const marked = looked(result);
+  if (result.reading && unplaced(result).size > 0 && !result.money?.review)
+    found.push("marked without review");
   if (status.includes("mismatch") && marked.size === 0) found.push("mismatch");
   if (!result.reading) return found;
   const operations = new Map(result.reading.operations.map((operation) => [operation.record, operation]));
@@ -248,7 +276,7 @@ function hold(odd: boolean): void {
       for (const [record, { meaning }] of made.truth) {
         const operation = operations.get(record);
         const got = !operation ? "void" : operation.pending ? "pending" : "passed";
-        if (told.reading && got !== meaning && !unplaced(told).has(record))
+        if (told.reading && got !== meaning && !looked(told).has(record))
           found.push(`${String(seed)} told: ${got} not ${meaning} ${record}`);
       }
     } catch (error) {

@@ -382,12 +382,17 @@ export function readTable(
   for (let record = table.firstRecord; record <= table.lastRecord; record++) {
     if (!headerRecords.has(record) && cells[record]!.some((cell) => cell.trim() !== "")) data.push(record);
   }
+  // By column, what the rows print there: looked up once, else many repeated headers cost the square of the rows.
+  const valuesBy = new Map<number, ReadonlySet<string>>();
+  const valuesIn = (column: number): ReadonlySet<string> =>
+    valuesBy.get(column) ??
+    valuesBy.set(column, new Set(data.map((record) => (cells[record]![column] ?? "").trim()))).get(column)!;
   // Nor does a later line of the header name a column when it says what the rows under it print.
   const echoes = (row: readonly string[]): boolean =>
     bareRow(row) &&
     row.some((cell, column) => {
       const value = cell.trim();
-      return value !== "" && data.some((record) => (cells[record]![column] ?? "").trim() === value);
+      return value !== "" && valuesIn(column).has(value);
     });
   const named = table.headerRecords.filter(
     (record, i) => !strayState(cells[record]!) && (i === 0 || !echoes(cells[record]!)),
@@ -401,6 +406,25 @@ export function readTable(
   // Rows of a state outside the data speak for their column too.
   const strays = [...table.headerRecords, ...trailing].filter((record) => strayState(cells[record]!));
   const strayCells = (column: number): string[] => strays.map((record) => cells[record]![column] ?? "");
+  // A bare line tells what a list holds only where an operation beside it prints nothing there: a note under the
+  // table is no state of a column of payees.
+  const solid = data.filter((record) => !bareRow(cells[record]!));
+  const maySpeak = (record: number, column: number): boolean => {
+    if (!bareRow(cells[record]!)) return true;
+    let [low, high] = [0, solid.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (solid[middle]! < record) low = middle + 1;
+      else high = middle;
+    }
+    return [solid[low - 1], solid[low]].some(
+      (beside) => beside !== undefined && isNoValue(cells[beside]![column] ?? ""),
+    );
+  };
+  const heldBy = (column: number): string[] =>
+    [...data, ...strays]
+      .filter((record) => maySpeak(record, column))
+      .map((record) => cells[record]![column] ?? "");
   const headers: string[] = [];
   const dates: number[] = [];
   const currencies: number[] = [];
@@ -444,8 +468,7 @@ export function readTable(
     // Beside the columns named so: one that mostly holds state words under no header of another meaning.
     const hint = wordsOf(column);
     const known = hint.other || hint.amount || hint.balance || hint.credit || hint.debit || hint.fee;
-    if (!known && (mostly(own, isStateWord) || isStateList([...own, ...strayCells(column)])))
-      stateColumns.push(column);
+    if (!known && (mostly(own, isStateWord) || isStateList(heldBy(column)))) stateColumns.push(column);
     if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) {
       currencies.push(column);
       continue;
@@ -531,9 +554,7 @@ export function readTable(
   const printedState = (record: number) =>
     stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []);
   // A state outside the data, or taken for a header: in a state column, a state word or a value the rows print too.
-  const repeatedBy = stateColumns.map(
-    (column) => new Set(data.map((record) => (cells[record]![column] ?? "").trim())),
-  );
+  const repeatedBy = stateColumns.map(valuesIn);
   const strayParts = (record: number): string[] =>
     bareRow(cells[record]!)
       ? stateColumns.flatMap((column, i) => {
@@ -552,23 +573,25 @@ export function readTable(
     after.push(...parts);
   }
   const stray = new Set(between);
-  const stateRows: StateRow[] = data.map((record, row) => ({
-    record,
-    parts: printedState(record),
-    // A printed balance or total is neither an operation nor a row of a state.
-    kind:
-      wordings[row] === "balance" || wordings[row] === "total"
-        ? "other"
-        : [...figureCells.keys()].every((column) => isNoValue(cells[record]![column] ?? ""))
-          ? "bare"
-          : "operation",
-  }));
+  const dataRows: StateRow[] = data.map((record, row) => {
+    const empty = (column: number) => isNoValue(cells[record]![column] ?? "");
+    const dated = !dates.every(empty);
+    const figured = ![...figureCells.keys()].every(empty);
+    // A printed balance or total is neither an operation nor a row of a state; a dated «Total» may be a shop.
+    const other = wordings[row] === "balance" || (wordings[row] === "total" && !(dated && figured));
+    return {
+      record,
+      parts: printedState(record),
+      kind: other ? "other" : figured ? "operation" : "bare",
+      dated,
+      described: dated && texts.some((column) => !stateColumns.includes(column) && !empty(column)),
+    };
+  });
   // A row of a state taken for a header among the operations stands where it is printed.
-  for (const record of between) {
-    const at = stateRows.findIndex((row) => row.record > record);
-    const own: StateRow = { record, parts: strayParts(record), kind: "bare" };
-    stateRows.splice(at < 0 ? stateRows.length : at, 0, own);
-  }
+  const stateRows = [
+    ...dataRows,
+    ...between.map((record): StateRow => ({ record, parts: strayParts(record), kind: "bare", dated: false })),
+  ].sort((a, b) => a.record - b.record);
   const placed = placeStates({
     rows: stateRows,
     before: before.flatMap(strayParts),

@@ -50,6 +50,19 @@ describe("a state column under an unknown header", () => {
   });
 });
 
+describe("a note under the table", () => {
+  it("ENG-07@engine, FR 10: a word on a line of its own makes no state column of payees", () => {
+    const names = [..."AAAABBBBCCCC"].map((letter) => `Shop ${letter}`);
+    for (const word of ["Cancelled", "Pending"]) {
+      for (const gap of [[], [["", "", "", ""]]]) {
+        const result = run([...column(names, "Kto"), ...gap, ["", "", "", word]], SIGNED);
+        expect(asked(result)).toEqual([]);
+        expect(result.reading!.operations.some((operation) => operation.pending)).toBe(false);
+      }
+    }
+  });
+});
+
 describe("a state on a row of its own", () => {
   it("ENG-07@engine, FR 10: a row before the first operation stands above its operation", () => {
     for (const row of [note("Declined"), note("Declined", day(0)), note("Declined", "", "note")]) {
@@ -76,6 +89,24 @@ describe("a state on a row of its own", () => {
       const result = run([HEAD, op(0), op(1), op(2), ...gap, note("Declined")], SIGNED);
       expect(askedAt(result)).toEqual([["Declined", 3]]);
       expect(marked(result)).toEqual([]);
+    }
+  });
+
+  it("ENG-07@engine, FR 10: a declined payment with its date and payee but no amount keeps its own state", () => {
+    const attempt = [day(2), "Netflix", "", "Declined"];
+    // A neighbour that prints no state is marked: the row may still speak of it.
+    const files: [string[][], number[]][] = [
+      [[HEAD, op(0), op(1), op(2), attempt], [3]],
+      [[HEAD, op(0, "Booked"), op(1, "Booked"), attempt, op(3, "Booked")], []],
+      [[HEAD, op(0), op(1, "Pending"), attempt, op(3), op(4)], [4]],
+    ];
+    for (const [cells, doubted] of files) {
+      const result = run(cells, SIGNED);
+      const own = cells.indexOf(attempt);
+      expect(askedAt(result)).toContainEqual(["Declined", own]);
+      expect(marked(result)).toEqual(doubted);
+      const told = run(cells, { ...SIGNED, states: [{ value: "Declined", meaning: "void" }] });
+      expect(records(told)).toEqual(records(result));
     }
   });
 
@@ -110,6 +141,49 @@ describe("a state on a row of its own", () => {
     const result = run([HEAD, op(0, "Booked"), note("Booked", day(0)), op(1, "Booked")], SIGNED);
     expect(asked(result)).toEqual([]);
     expect(marked(result)).toEqual([]);
+  });
+});
+
+describe("a row that is not the state of its neighbour", () => {
+  const shop = (i: number, name: string, state = "") => [day(i), name, money(-1000 - i), state];
+  const void_ = (cells: string[][], value: string) =>
+    run(cells, { ...SIGNED, states: [{ value, meaning: "void" }] });
+
+  it("ENG-07@engine, FR 10: a shop named «Total» keeps the state printed beside it", () => {
+    const below = [HEAD, op(0), op(1), shop(2, "TOTAL"), note("Declined"), op(3), op(4), note("Declined")];
+    expect(askedAt(run(below, SIGNED))).toEqual([["Declined", 3]]);
+    expect(records(void_(below, "Declined"))).toEqual([1, 2, 5]);
+    const above = [HEAD, note("Declined"), op(0), op(1), note("Declined"), shop(2, "Total"), op(3), op(4)];
+    expect(records(void_(above, "Declined"))).toEqual([3, 6, 7]);
+  });
+
+  it("ENG-07@engine, FR 10: a dated row without an amount keeps its state beside rows with their own", () => {
+    const own = [day(4), "Shop X", "", "Declined"];
+    const booked = [0, 1, 2].map((i) => op(i, "Booked"));
+    for (const at of [0, 1, 3]) {
+      const cells = [HEAD, ...booked.slice(0, at), own, ...booked.slice(at)];
+      const result = run(cells, SIGNED);
+      expect(askedAt(result)).toEqual([["Declined", at + 1]]);
+      expect(records(void_(cells, "Declined"))).toEqual([1, 2, 3, 4].filter((i) => i !== at + 1));
+      expect(marked(result)).toEqual([]);
+    }
+  });
+
+  it("ENG-07@engine, FR 10: a dated and described row without an amount marks a neighbour without a state", () => {
+    const own = [day(4), "Shop X", "", "Declined"];
+    expect(marked(run([HEAD, op(0), op(1), op(2), own], SIGNED))).toEqual([3]);
+    expect(marked(run([HEAD, own, op(0), op(1), op(2)], SIGNED))).toEqual([2]);
+  });
+
+  it("ENG-07@engine, FR 10: neither such a row nor a line beside a stated row proves a side for the others", () => {
+    const rows = [op(0), op(1), note("Declined"), op(2), op(3)];
+    expect(marked(run([HEAD, ...rows, [day(5), "Shop X", "", "Declined"]], SIGNED))).toEqual([2, 4, 5]);
+    expect(marked(run([HEAD, ...rows, op(4, "Booked"), note("Pending")], SIGNED))).toEqual([2, 4, 6]);
+  });
+
+  it("ENG-07@engine, FR 10: a line under a last row that has its own state marks that row", () => {
+    const cells = [HEAD, op(0, "Booked"), op(1, "Booked"), op(2, "Booked"), note("Pending")];
+    expect(marked(run(cells, SIGNED))).toEqual([3]);
   });
 });
 
@@ -192,6 +266,39 @@ describe("a difference in a currency without an open state", () => {
     expect(group(result, "CHF")).toMatchObject({ status, difference, review, question });
     expect(group(result, "EUR")).toMatchObject({ status: "unverified", reason: "state-open" });
     expect(result.status!.status).toBe("mismatch");
+  });
+
+  it("ENG-07@engine, FR 8: in doubt whose the open state is, the difference is not named", () => {
+    /** Printed ends of CHF, 7,00 off. `balances`: the rows print the running balance of their currency. */
+    const mismatched = (own: string[], balances: boolean, role: number | null) => {
+      const balance = { EUR: 100_000, CHF: 500_000 };
+      const rows = AMOUNTS.slice(0, 12).map((cents, i) => {
+        const code = i % 2 === 0 ? "EUR" : "CHF";
+        balance[code] += cents;
+        return [day(i), `Shop ${i}`, money(cents), code, "Booked", balances ? money(balance[code]) : ""];
+      });
+      rows.splice(5, 0, own);
+      const cells = [
+        ["Date", "Payee", "Amount", "Currency", "Status", "Balance"],
+        ["", "Opening balance", "", "CHF", "", money(500_000)],
+        ...rows,
+        ["", "Closing balance", "", "CHF", "", money(balance.CHF + 700)],
+      ];
+      const result = run(cells, {
+        roles: { amount: 2, balance: role },
+        direction: [{ field: "table", value: "as-marked" }],
+        currency: { kind: "by-row", rest: null },
+      });
+      expect(asked(result)).toHaveLength(1);
+      return result.status!.groups.flatMap((own) => (own.status === "mismatch" ? [own.currency] : []));
+    };
+    const pending = (code: string) => [day(4), "Shop", "-30,00", code, "Zorg", ""];
+    expect(mismatched(pending("EUR"), true, 5)).toEqual(["CHF"]);
+    expect(mismatched(pending("EUR"), false, null)).toEqual(["CHF"]);
+    // One balance column that no currency splits; a row between two currencies; a row without a currency.
+    expect(mismatched(pending("EUR"), false, 5)).toEqual([]);
+    expect(mismatched(["", "", "", "", "Zorg", ""], true, 5)).toEqual([]);
+    expect(mismatched(pending(""), false, null)).toEqual([]);
   });
 
   it("ENG-07@engine, FR 8: with an open state in the same currency the difference is not named", () => {
