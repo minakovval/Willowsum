@@ -36,7 +36,8 @@ export interface TableRead {
   readonly kept: EngineTableAnswers;
 }
 
-const BY_RECORD = /^#\d+$/;
+/** «#12»: the state value that record 12 shows. */
+export const BY_RECORD = /^#\d+$/;
 
 /** The bound of the whole file's work, shared by every reading of every table; the rest of `Work` is per reading. */
 function within<T>(shared: Work, run: (work: Work) => T): T {

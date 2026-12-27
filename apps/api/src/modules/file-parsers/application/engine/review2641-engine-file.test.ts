@@ -96,6 +96,53 @@ describe("review of #2641: the file status", () => {
     expect(reading.status.status).toBe("verified");
   });
 
+  const cellsOf = (lines: readonly string[]) =>
+    lines
+      .map((line, at) =>
+        row(
+          at + 1,
+          ...line
+            .split(";")
+            .map((cell, i) => (/^-?\d+(\.\d+)?$/.test(cell) ? num : text)(`${"ABCDE"[i]}${at + 1}`, cell)),
+        ),
+      )
+      .join("");
+  const pair = (copy: readonly string[]) =>
+    book({
+      sheets: [
+        { name: "May", rows: cellsOf(PROVEN) },
+        { name: "Copy", rows: cellsOf(copy) },
+      ],
+    });
+  const NAMED = PROVEN.map((line, at) => (at === 0 ? line : `${line};${at === 1 ? "Currency" : "UAH"}`));
+  const TOTALS = [
+    "Opening balance;;1000",
+    "Date;Description;Amount",
+    ...rows().map((line) => line.slice(0, line.lastIndexOf(";"))),
+    "Closing balance;;1062",
+  ];
+  const ROLES = { tables: { "12": { roles: { amount: 2, balance: null } } } };
+
+  it.each([
+    ["a currency", NAMED, {}],
+    ["no balance", TOTALS, ROLES],
+  ])("ENG-07@engine FR 2: a copy that prints %s is not verified in the same account", (_, copy, more) => {
+    const file = pair(copy);
+    const apart = readBytes(file, { ...more, ...owners("skip") });
+    expect(apart.status.status).toBe("verified");
+    for (const accounts of [owners("acc-1").accounts, { split: "one", owners: { "0": "acc-1" } }]) {
+      const reading = readBytes(file, { ...more, accounts });
+      expect(reading.rejected).toEqual([]);
+      expect(reading.status.status).toBe("unverified");
+    }
+  });
+
+  it("ENG-07@engine FR 2: an equal row with another balance in the next sheet stays verified", () => {
+    const next = ["Opening balance;;;1062", HEADER, "20.05.2026;Shop 7;-8.00;1054.00"];
+    const june = rows((at) => `${13 + at}.06.2026`, 105400);
+    expect(readBytes(pair([...next, ...june])).status.status).toBe("verified");
+  });
+
   const UTF = [HEADER + ";Currency", ...rows().map((line) => `${line};UAH`)];
   const before = (closing: string): EngineInput => ({
     ...INPUT,
@@ -187,6 +234,15 @@ describe("review of #2641: answers and what is shown back", () => {
     }
   });
 
+  it("ENG-08@engine FR 7: a state written «#3» is not taken for the state of record 3", () => {
+    const states = ["#3", "Done", "Hold UA213223130000026007233566001"];
+    const lines = [`${HEADER};Status`, ...rows().map((line, at) => `${line};${states[at] ?? "Done"}`)];
+    const offered = read(lines).open.flatMap((one) =>
+      one.field === "state" ? [one.variants[0]!.answers.tables!["1"]!.states![0]!.value] : [],
+    );
+    expect(offered).toEqual(["#1", "Done", "#3"]);
+  });
+
   const shaped = (answers: unknown) => {
     const rejected: EngineRejected[] = [];
     return { answers: shapedAnswers(answers, rejected), rejected };
@@ -200,7 +256,7 @@ describe("review of #2641: answers and what is shown back", () => {
       ]);
     }
     expect(table("debited", [{ record: 1, value: "1", rateDate: "2026-05-01" }]).rejected).toEqual([]);
-    const long = Array.from({ length: 1001 }, () => ({ record: 1, value: "x" }));
+    const long = Array.from({ length: 1001 }, () => ({ value: "x", meaning: "passed" }));
     expect(table("states", long).rejected).toHaveLength(1);
   });
 

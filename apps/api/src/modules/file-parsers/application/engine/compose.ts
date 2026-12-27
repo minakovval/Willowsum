@@ -20,7 +20,7 @@ import {
 import { codeOf } from "./answers.ts";
 import { masked } from "./plain.ts";
 import { capped, tableGroups } from "./status.ts";
-import { readTable, type TableRead } from "./table.ts";
+import { BY_RECORD, readTable, type TableRead } from "./table.ts";
 import type {
   EngineAnswers,
   EngineInput,
@@ -227,19 +227,7 @@ export function compose(
   const skipped = accounts?.reading.skipped ?? [];
   const blockOf = new Map(blocks.flatMap((block) => block.records.map((record) => [record, block.id])));
   const taken = blocks.filter((block) => block.owner.value !== "skip");
-  // The same row in two blocks of one account would be applied twice.
-  const seen = new Map<string, number>();
-  const twice = statements
-    .flatMap((read) => read.result!.reading?.operations ?? [])
-    .some(({ record, date, amount, balance, currency }) => {
-      const block = blockOf.get(record);
-      const own = taken.find(({ id }) => id === block);
-      if (!own) return false;
-      const key = [own.owner.value, currency, date, amount?.toFixed(), balance?.toFixed()].join("|");
-      const before = seen.get(key);
-      if (before === undefined) seen.set(key, own.id);
-      return before !== undefined && before !== own.id;
-    });
+  const twice = countedTwice(statements, blockOf, taken);
   const doubt = lost
     ? "amount-unknown"
     : skipped.some(({ reason }) => reason === "rows-unread")
@@ -300,6 +288,43 @@ export function compose(
       (accounts?.reading.review ?? false) ||
       statements.some((read) => read.result!.money?.review === true),
   };
+}
+
+/**
+ * Whether one account gets the same row from two tables or two blocks: it would be applied twice. A balance or a
+ * currency only one of the copies prints tells no difference, so it fits any.
+ */
+function countedTwice(
+  statements: readonly TableRead[],
+  blockOf: ReadonlyMap<number, number>,
+  taken: AccountsReading["blocks"],
+): boolean {
+  const owners = new Map(taken.map((block) => [block.id, block.owner.value]));
+  const seen = new Map<string, Set<string>>();
+  for (const read of statements) {
+    for (const row of read.result!.reading?.operations ?? []) {
+      const block = blockOf.get(row.record);
+      if (block === undefined || !owners.has(block)) continue;
+      const place = `${read.first}:${block}`;
+      const same = [owners.get(block), row.date, row.amount?.toFixed()].join("|");
+      const balance = row.balance?.toFixed() ?? "none";
+      const currency = row.currency ?? "none";
+      const fits = (value: string) => (value === "none" ? ["any"] : [value, "none"]);
+      for (const b of fits(balance)) {
+        for (const c of fits(currency)) {
+          const places = seen.get([same, b, c].join("|"));
+          if (places && (places.size > 1 || !places.has(place))) return true;
+        }
+      }
+      for (const b of [balance, "any"]) {
+        for (const c of [currency, "any"]) {
+          const key = [same, b, c].join("|");
+          seen.set(key, (seen.get(key) ?? new Set()).add(place));
+        }
+      }
+    }
+  }
+  return false;
 }
 
 const within = (table: FoundTable, record: number): boolean =>
@@ -451,8 +476,9 @@ function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField
     answers: { tables: { [table]: { ...kept, ...more } } },
   });
   if (field.field === "state") {
-    // A value that may hold a number never leaves: it is answered by the record that shows it.
-    const value = masked(field.value) === field.value ? field.value : `#${field.record}`;
+    // A value that may hold a number, or looks like such a name itself, never leaves: it is answered by the record that shows it.
+    const whole = masked(field.value) === field.value && !BY_RECORD.test(field.value);
+    const value = whole ? field.value : `#${field.record}`;
     return field.variants.map((meaning) => give({ states: [...(kept.states ?? []), { value, meaning }] }));
   }
   if (field.field === "record-class") {
