@@ -670,3 +670,38 @@ describe("ENG-08@engine FR 6: defects of the security review of #2645", () => {
     expect(shown.map((s) => s.value)).toEqual(["…4444", "…1212"]);
   });
 });
+
+describe("ENG-08@engine FR 7: a row left out where the file leaves its delimiter open", () => {
+  it("ENG-08@engine FR 7: an answer that settles the delimiter never leaves out another operation", async () => {
+    // Two delimiters fit; the note of the first row holds a line break only «|» keeps in one record.
+    const rows = [
+      ["01/04/2026", "-10.00", "90.00", '"x\ny"'],
+      ["02/04/2026", "-5.37", "84.63", "n"],
+      ["03/04/2026", "100.00", "184.63", "n"],
+      ["04/04/2026", "-20.11", "164.52", "n"],
+      ["05/05/2026", "-3.33", "161.19", "n"],
+      ["06/05/2026", "-42.75", "118.44", "n"],
+      ["07/05/2026", "51.20", "169.64", "n"],
+      ["08/05/2026", "-8.18", "161.46", "n"],
+    ].map(([day, amount, balance, note], i) =>
+      [`${day};${i + 1}.00;${"ABCDEFGH"[i]}`, day, `Shop ${i}`, amount, balance, note].join("|"),
+    );
+    const w = await world(encode(["Date;Sum;Info|Day|Text|Amount|Balance|Note", ...rows].join("\n")));
+    expect(w.open()).toContain("null:delimiter");
+    const row = 5;
+    // The third operation, 100.00.
+    expect(w.sealed().events.events.find((e) => e.row === row)!.description).toMatch(/^C\|/);
+    w.decide({
+      fileId: FILE,
+      slot: `row:${FILE}:${row}`,
+      decision: { kind: "row", fileId: FILE, row, action: "exclude" },
+      decidedBy: "member",
+      decidedAt: AT,
+    } as Decided);
+    const { result } = await w.answer({ set: { tables: { "1": { dateOrder: "dmy" } } } });
+    // The same number is now the next operation.
+    expect(w.sealed().events.events.find((e) => e.row === row)!.legs[0]!.amount).toBe("-20.11");
+    expect(w.decisions()).toEqual([]);
+    expect(result).toMatchObject({ decisionsCarried: 0, decisionsLost: [{ kind: "row", count: 1 }] });
+  });
+});

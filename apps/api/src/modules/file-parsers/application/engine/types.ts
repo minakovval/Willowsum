@@ -164,6 +164,8 @@ export interface EngineReading {
   readonly engineVersion: string;
   /** Why the file is not read; every list below is then empty. */
   readonly refused: string | null;
+  /** What a text file's records were cut by, answered or not (null: aligned columns); absent for a book. */
+  readonly delimiter?: string | null;
   readonly tables: readonly EngineTable[];
   readonly open: readonly EngineOpenField[];
   readonly blocks: readonly EngineBlock[];

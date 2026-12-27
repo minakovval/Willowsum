@@ -1147,10 +1147,11 @@ async function writeReading(
       { events: cur.sealed.events.events, analysis: cur.sealed.analysis, review, decisions },
       { events: next.parsed.events.events, analysis: next.parsed.analysis, review: recorded.result },
       filesWith(reviews, recorded.result),
-      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold.
+      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold. The
+      // delimiter is the one each reading used: any answer may settle it where the file leaves it open.
       answered !== undefined &&
         answered.stored.encoding === answered.answers.encoding &&
-        answered.stored.delimiter === answered.answers.delimiter,
+        cur.sealed.engine?.delimiter === next.engine?.delimiter,
     );
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);

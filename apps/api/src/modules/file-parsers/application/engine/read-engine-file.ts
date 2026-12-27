@@ -129,18 +129,20 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
     const variants = encodings.map((value) => ({ answers: { encoding: value } }));
     open.push(openField("encoding", { variants, blocks }));
   }
-  const finish = (reading: EngineReading) =>
-    withExtra(blocks && !reading.refused ? { ...notProven(reading), review: true } : reading, {
+  const finish = (read: EngineReading, { delimiter }: SplitCandidate) => {
+    const reading = read.refused ? read : { ...read, delimiter };
+    return withExtra(blocks && !reading.refused ? { ...notProven(reading), review: true } : reading, {
       open,
       rejected,
       skipped: [],
     });
+  };
   const given = candidates.find((candidate) => (candidate.delimiter ?? "") === answers.delimiter);
   if (answers.delimiter !== undefined && !given) refuse("delimiter");
-  if (given) return finish(composed(textSource(given), input, answers));
+  if (given) return finish(composed(textSource(given), input, answers), given);
   if (split.onlyOnePlausible || candidates.length === 1) {
     const one = candidates.find((candidate) => candidate.plausible) ?? candidates[0]!;
-    return finish(composed(textSource(one), input, answers));
+    return finish(composed(textSource(one), input, answers), one);
   }
   const several = candidates.filter((candidate) => candidate.plausible);
   const tried = (several.length > 1 ? several : candidates).map((candidate) => {
@@ -161,13 +163,16 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
       proven: reading.status.status === "verified",
     })),
   );
-  if (choice.kind === "decided") return finish(tried[choice.reading]!.reading);
+  if (choice.kind === "decided") {
+    const { reading, candidate } = tried[choice.reading]!;
+    return finish(reading, candidate);
+  }
   open.push(
     openField("delimiter", {
       variants: tried.map(({ candidate }) => ({ answers: { delimiter: candidate.delimiter ?? "" } })),
     }),
   );
-  return finish(notProven(tried[0]!.reading));
+  return finish(notProven(tried[0]!.reading), tried[0]!.candidate);
 }
 
 function readBook(
