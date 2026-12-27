@@ -272,6 +272,7 @@ test('PRC-02: owner-decision paths (#597): a nested rule file and another letter
   }
   assert.deepEqual(ownerDecisionFiles([{ filename: 'apps/web/src/agents.tsx' }]), []);
   assert.deepEqual(categoriesOf('apps/web/e2e/playwright.config.ts'), ['pipeline']);
+  for (const f of ['tools/test-balance/index.mjs', 'apps/api/test/balanced-sequencer.ts']) assert.deepEqual(categoriesOf(f), ['pipeline'], f);
   assert.deepEqual(categoriesOf('apps/web/e2e/budget.spec.ts'), []);
 });
 

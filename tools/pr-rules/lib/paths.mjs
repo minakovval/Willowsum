@@ -155,6 +155,9 @@ export const SENSITIVE_PATHS = {
     '!apps/api/scripts/**/*.test.ts', // a test of a gate script is not itself a gate
     'apps/api/provider-sdks.json',
     'apps/web/e2e/playwright.config.ts', // the e2e gate's browsers, retries and servers (#597)
+    'tools/test-balance/**', // decides which specs and integration files each CI part runs (CICD-02)
+    '!tools/test-balance/**/*.test.mjs',
+    'apps/api/test/balanced-sequencer.ts', // the same, for the integration shards
     '**/eslint.config.*', // ESLint 10 takes the nearest config of each linted file: a nested one replaces the root rules
     '**/vitest*.config.*',
     // Claude Code settings: hooks run commands in every agent session.
