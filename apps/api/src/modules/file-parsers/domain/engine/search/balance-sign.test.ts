@@ -106,3 +106,24 @@ describe("ENG-06@engine, FR 3: a column of DR/CR that is the sign of the balance
     expect(result.direction!.rule!.basis).toBe("proof");
   });
 });
+
+describe("ENG-07@engine, FR 2: the cost of the column of marks", () => {
+  it("ENG-07@engine, FR 2: the cells read grow with the rows, not with their square", () => {
+    const work = (count: number): number => {
+      let reads = 0;
+      const amounts = Array.from({ length: count }, (_, i) => AMOUNTS[i % AMOUNTS.length]!);
+      const rows = file({ start: -900_000_000, amounts, ofBalance: "after" }).map(
+        (row) =>
+          new Proxy(row, {
+            get: (target, key, self) => {
+              reads++;
+              return Reflect.get(target, key, self) as unknown;
+            },
+          }),
+      );
+      expect(search(rows).chain).toBe("holds");
+      return reads;
+    };
+    expect(work(1000) / work(100)).toBeLessThan(13);
+  });
+});

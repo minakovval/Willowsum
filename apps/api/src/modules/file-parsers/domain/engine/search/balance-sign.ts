@@ -43,7 +43,9 @@ export function balanceSignOf(
   for (const [column, marks] of beside) {
     const rows = new Set<number>();
     direction.rows.forEach((row, i) => {
-      if (row.balance && !row.balance.isZero() && sideOfWord(marks[i]!) === against) rows.add(i);
+      // A balance printed with a minus has its sign already.
+      const size = row.balance && !row.balance.isZero() && !row.balance.isNegative();
+      if (size && sideOfWord(marks[i]!) === against) rows.add(i);
     });
     if (rows.size === 0) continue;
     const own = column === marked;
