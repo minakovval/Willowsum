@@ -1,0 +1,285 @@
+// ENG-05@engine FR 6, FR 9, FR 12, AC 7, AC 14, AC 15, IMP-15@engine FR 2, AC 1, AC 2: the accounts the new engine finds, from
+// the parse to the rows each account takes. Every file and account here is invented.
+import { Decimal } from "@willowsum/domain-kernel";
+import { describe, expect, it } from "vitest";
+
+import { namedWorkbook } from "../../../../test/xlsx.test-helper.ts";
+import { isolatedStatementParser, type EngineAnswers } from "../../file-parsers/index.ts";
+import { fileRows } from "./apply.ts";
+import type { BatchFile } from "./batches.ts";
+import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts, type SealedParse } from "./parse.ts";
+import { readiness, slotOf, type Decided, type DecisionInput, type FileReview } from "./review.ts";
+
+const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
+const BATCH = "00000000-0000-4000-8000-000000000002";
+const FILE = "00000000-0000-4000-8000-000000000003";
+const PARSE = "00000000-0000-4000-8000-000000000004";
+const MINE = "00000000-0000-4000-8000-000000000005";
+const CASH = "00000000-0000-4000-8000-000000000006";
+const AT = new Date("2026-07-01T10:00:00Z");
+const AMOUNTS = [-1000, -500, 10000, -2000, -700, 1500, -300, -800];
+const SUM = 6200;
+const parser = isolatedStatementParser();
+
+/** One sheet of one month: its rows carry the running balance from `start`, the opening balance printed above. */
+const month = (start: number, mm: string, shop: string) => {
+  let balance = start;
+  const lines = [
+    `Opening balance;;;${start / 100}`,
+    "Date;Description;Amount;Balance",
+    ...AMOUNTS.map((amount, at) => {
+      balance += amount;
+      return `${13 + at}.${mm}.2026;${shop} ${at};${amount / 100};${balance / 100}`;
+    }),
+  ];
+  return lines.map((line) => line.split(";"));
+};
+/** Two sheets the balances do not join: two accounts, or one — the engine cannot prove which. */
+const two = (first = "Everyday", second = "Savings") =>
+  namedWorkbook([
+    { name: first, rows: month(100000, "05", "May") },
+    { name: second, rows: month(500000, "06", "June") },
+  ]);
+const TOTALS = [["Quarter in figures"]];
+const joinedMonths = (summary = "Summary") =>
+  namedWorkbook([
+    { name: "April", rows: month(100000, "04", "April") },
+    { name: "May", rows: month(100000 + SUM, "05", "May") },
+    { name: "June", rows: month(100000 + 2 * SUM, "06", "June") },
+    { name: summary, rows: TOTALS },
+  ]);
+const owners = (first: string, second: string): EngineAnswers =>
+  ({ accounts: { split: "several", owners: { "0": first, "1": second } } }) as EngineAnswers;
+
+interface Given {
+  readonly answers?: EngineAnswers;
+  readonly flag?: boolean | "absent";
+  /** The account the person chose at the upload; null — none. */
+  readonly accountId?: string | null;
+}
+
+/** The parse step over one file of one batch. */
+async function parse(bytes: Uint8Array, given: Given = {}) {
+  const accountId = given.accountId === undefined ? MINE : given.accountId;
+  let own = {
+    batchFileId: FILE,
+    batchId: BATCH,
+    parseId: PARSE,
+    recipeId: null,
+    usedRecipeId: null,
+    recipeFormat: null,
+    accountId,
+    state: "pending",
+    refusalCode: null,
+    engineVersion: "27",
+    rowsSealed: null,
+    rowCount: null,
+    requestedBy: "member",
+    requestedAt: AT,
+    parsedAt: null,
+  } as FileParse;
+  let state = "processing";
+  const reviews: FileReview[] = [];
+  const file = { id: FILE, batchId: BATCH, position: 1, fileId: "stored", format: "xlsx", createdAt: AT };
+  const batch = () => ({ id: BATCH, state });
+  const methods: Record<string, (...args: never[]) => unknown> = {
+    lockParse: () => own,
+    findBatch: batch,
+    lockBatch: batch,
+    files: () => [file as BatchFile],
+    parses: () => [own],
+    upsertParse: (next: FileParse) => void (own = next),
+    reviews: () => reviews,
+    upsertReview: (review: FileReview) => void reviews.push(review),
+    decisions: () => [],
+    statementEnds: () => [],
+    previousStatement: () => null,
+    updateBatch: (_id: never, next: never) => ({ id: BATCH, state: (state = next) }),
+  };
+  const tx = new Proxy(methods, {
+    get:
+      (all, name: string) =>
+      async (...args: never[]) =>
+        all[name]?.(...args),
+  }) as unknown as ParseBatchesTx;
+  const ports: ParsePorts = {
+    original: async () => bytes,
+    recipe: async () => null,
+    recipeForFormat: async () => null,
+    account: async () => ({ currencies: ["EUR"], kind: "current" }),
+    parse: (_household, from, options, statement) => parser.parse(from, options, statement),
+    seal: async (_household, _purpose, plain) => plain,
+    recordUse: async () => {},
+    ...(given.flag !== "absent" && {
+      newEngine: async () => given.flag !== false,
+      readEngine: (from, input) => parser.readEngine(() => Promise.resolve(from), input, given.answers ?? {}),
+    }),
+  };
+  let id = 0;
+  await runParse({ newId: () => `id-${id++}`, now: () => AT }, tx, ports, HOUSEHOLD, {
+    batchId: BATCH,
+    batchFileId: FILE,
+    parseId: PARSE,
+  });
+  const sealed = JSON.parse(new TextDecoder().decode(own.rowsSealed!)) as SealedParse;
+  const review = reviews.at(-1)!;
+  return { parse: own, review, sealed, events: sealed.events.events, checks: review.checks };
+}
+type Parsed = Awaited<ReturnType<typeof parse>>;
+
+const decided = (input: DecisionInput): Decided => ({
+  slot: slotOf(input),
+  fileId: FILE,
+  decision: input as Decided["decision"],
+  decidedBy: "member",
+  decidedAt: AT,
+});
+const into = (account: string, accountId: string) =>
+  decided({ kind: "file-account", fileId: FILE, account, action: "existing", accountId });
+const looked = decided({ kind: "rows-reviewed", fileId: FILE });
+const refusalOf = (file: Parsed, decisions: readonly Decided[], code: string) =>
+  readiness([file.review], decisions).refusals.find((one) => one.code === code);
+
+/** The rows each decided account takes, one part for an account, as the apply splits the plan. */
+function taken(file: Parsed, decisions: readonly Decided[]) {
+  const plan = readiness([file.review], decisions).files[0]!;
+  const parts = plan.accounts ?? [{ key: undefined, accountId: MINE }];
+  return parts.map(({ key, accountId }) => {
+    const part = fileRows(
+      file.events,
+      { ...plan, ...(key !== undefined && { accounts: [{ key, accountId }] }) },
+      { accountCurrency: "EUR", checks: file.checks, accountId },
+    );
+    const amounts = part.rows.map((one) => one.amount.amount);
+    return {
+      accountId,
+      rows: part.rows.map((one) => one.row),
+      total: amounts.reduce((sum, one) => sum.plus(one), new Decimal(0)).toFixed(2),
+      issues: part.issues,
+    };
+  });
+}
+
+describe("ENG-05@engine: the accounts of a file read by the new engine", () => {
+  it("ENG-05@engine AC 15, FR 9, FR 12: two accounts are listed and «Застосувати» waits for each, the chosen one too", async () => {
+    const file = await parse(two());
+    expect(file.checks.accounts!.accounts).toMatchObject([
+      { key: "a0", name: "Everyday", rowCount: 8, period: { from: "2026-05-13", to: "2026-05-20" } },
+      { key: "a1", name: "Savings", rowCount: 8, period: { from: "2026-06-13", to: "2026-06-20" } },
+    ]);
+    expect(file.events.map((e) => e.account)).toEqual([...Array(8).fill("a0"), ...Array(8).fill("a1")]);
+    expect(file.checks.bounds.closing).toBeNull();
+    expect(refusalOf(file, [], "file-accounts")).toMatchObject({ files: [{ accounts: ["a0", "a1"] }] });
+    // «Рахунки» asks whose each account is: the engine's own «owner» fields are not asked a second time.
+    expect(file.checks.engine!.open.map((one) => one.field)).toEqual(["accounts-split"]);
+    const one = refusalOf(file, [into("a0", MINE), looked], "file-accounts");
+    expect(one).toMatchObject({ files: [{ accounts: ["a1"] }] });
+    expect(readiness([file.review], [into("a0", MINE), looked]).ready).toBe(false);
+  });
+
+  it("ENG-05@engine AC 15, FR 12: two accounts in one CSV, which the old reading takes for one, never go into one in silence", async () => {
+    const part = (iban: string, start: number, mm: string) => {
+      let balance = start;
+      return [
+        `Account: ${iban}`,
+        `Opening balance;;;${start / 100}`,
+        "Date;Description;Amount;Balance",
+        ...AMOUNTS.map((amount, at) => {
+          balance += amount;
+          return `${13 + at}.${mm}.2026;Shop ${mm}-${at};${amount / 100};${balance / 100}`;
+        }),
+      ];
+    };
+    const csv = new TextEncoder().encode(
+      [
+        ...part("UA213223130000026007233566001", 100000, "05"),
+        "",
+        ...part("UA903052992990004149123456789", 500000, "06"),
+      ].join("\n"),
+    );
+    // The new engine asks of the column and the signs; with those answered it tells the two accounts apart.
+    const file = await parse(csv, {
+      answers: {
+        tables: {
+          "3": { roles: { amount: 2, balance: 3 }, direction: [{ field: "table", value: "as-marked" }] },
+        },
+      } as EngineAnswers,
+    });
+    expect(file.checks.accounts?.accounts.map((a) => a.rowCount)).toEqual([8, 8]);
+    expect(refusalOf(file, [looked], "file-accounts")).toMatchObject({
+      files: [{ accounts: ["a0", "a1"] }],
+    });
+  });
+
+  it("IMP-15@engine AC 2, FR 2: whether the sheets are one account or two is asked, never split in silence", async () => {
+    const file = await parse(two());
+    const all = [into("a0", MINE), into("a1", CASH), looked];
+    expect(readiness([file.review], all).ready).toBe(false);
+    expect(refusalOf(file, all, "engine-fields")).toMatchObject({
+      files: [{ fields: [{ field: "accounts-split" }] }],
+    });
+  });
+
+  it.each([
+    ["bound to the chosen account", MINE],
+    ["with no account chosen", null],
+  ])(
+    "ENG-05@engine AC 14, FR 12: each operation goes to its own account exactly once, a file %s",
+    async (_, accountId) => {
+      const file = await parse(two(), {
+        accountId,
+        // With no account chosen the engine asks of each table whether it counts money or a debt.
+        answers: {
+          accounts: { split: "several" },
+          ...(accountId === null && {
+            tables: { "2": { moneyOrDebt: "money" }, "12": { moneyOrDebt: "money" } },
+          }),
+        } as EngineAnswers,
+      });
+      const all = [into("a0", MINE), into("a1", CASH), looked];
+      expect(readiness([file.review], all).ready).toBe(true);
+      const [mine, cash] = taken(file, all);
+      expect(mine).toMatchObject({ accountId: MINE, total: "62.00", issues: [] });
+      expect(cash).toMatchObject({ accountId: CASH, total: "62.00", issues: [] });
+      expect(mine!.rows).toHaveLength(8);
+      expect(new Set([...mine!.rows, ...cash!.rows]).size).toBe(16);
+    },
+  );
+
+  it("ENG-05@engine AC 14, AC 15, FR 12: a skipped account gives no operation and none of its sums", async () => {
+    const file = await parse(two(), { answers: owners(MINE, "skip") });
+    expect(file.events.map((e) => e.description)).toEqual(AMOUNTS.map((_, at) => `May ${at}`));
+    expect(file.checks.accounts).toBeUndefined();
+    expect(file.checks.bounds).toMatchObject({ start: "2026-05-13", end: "2026-05-20", closing: "1062" });
+    expect(file.parse.rowCount).toBe(8);
+    expect(taken(file, [looked])).toMatchObject([{ total: "62.00", issues: [] }]);
+    expect(taken(file, [looked])[0]!.rows).toHaveLength(8);
+  });
+
+  it("IMP-15@engine AC 1, ENG-05@engine AC 7, FR 9: joined sheets are one account, the summary sheet is skipped with why", async () => {
+    const file = await parse(joinedMonths("Summary 26001234567890"));
+    expect(file.events).toHaveLength(24);
+    expect(file.checks.accounts).toBeUndefined();
+    expect(file.checks.sheets).toEqual([
+      { sheet: "May", reason: "continuation" },
+      { sheet: "June", reason: "continuation" },
+      { sheet: "Summary ...7890", reason: "no-transactions" },
+    ]);
+  });
+
+  it("ENG-05@engine FR 6: a number that names an account is kept by its last 4 digits only", async () => {
+    const [first, second] = ["UA213223130000026007233566001", "UA903052992990004149123456789"];
+    const file = await parse(two(first.slice(0, 29), second.slice(0, 29)));
+    expect(file.checks.accounts!.accounts.map((a) => a.name)).toEqual(["...6001", "...6789"]);
+    // The old reading's sealed column examples are its own, unchanged here.
+    const kept = JSON.stringify([file.checks, file.events, file.sealed.engine]);
+    for (const iban of [first, second]) expect(kept).not.toContain(iban.slice(4, -4));
+  });
+
+  it("ENG-05@engine FR 12: off — a file with two accounts' sheets is read byte for byte the old way", async () => {
+    const [absent, off] = [await parse(two(), { flag: "absent" }), await parse(two(), { flag: false })];
+    expect(off.sealed).toEqual(absent.sealed);
+    expect(off.review).toEqual(absent.review);
+    expect(off.sealed.engine).toBeUndefined();
+  });
+});

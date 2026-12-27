@@ -6,6 +6,7 @@ import type { BatchFlag } from "../../domain/review.ts";
 import { FLAG_SEVERITY } from "../../domain/review.ts";
 import type { StatementParse } from "../parse-statement.ts";
 import { engineChecksOf } from "./review-rule.ts";
+import { accountKey, accountsOfBlocks, keptOf, ownedBlocks, sheetNotesOfReading } from "./to-accounts.ts";
 import { textDigest } from "./text.ts";
 import type { EngineAccount, EngineOperation, EngineReading } from "./types.ts";
 
@@ -185,8 +186,8 @@ function withoutCells<T extends { readonly cells?: readonly string[] }>(entry: T
 }
 
 /**
- * The statement the import goes on with, from a reading that was not refused. Null — the file holds several accounts,
- * which the new reading cannot yet hand on: the old reading stands.
+ * The statement the import goes on with, from a reading that was not refused. Null — the old reading names more accounts
+ * than the new one sees: the old one stands, and «Рахунки» asks for each of its accounts.
  */
 export function statementOfEngine(
   old: StatementParse,
@@ -197,25 +198,36 @@ export function statementOfEngine(
   /** ENG-05@engine FR 10: the currency the person chose for the account, a new one's too. */
   chosen: string | null = null,
 ): EngineStatement | null {
-  const owned = reading.blocks.filter((block) => block.owner.value !== "skip");
-  if ((old.checks.accounts?.accounts.length ?? 0) > 1 || owned.length > 1) return null;
+  if ((old.checks.accounts?.accounts.length ?? 0) > Math.max(1, reading.blocks.length)) return null;
+  const owned = ownedBlocks(reading);
+  const several = owned.length > 1;
+  const kept = keptOf(reading);
+  const accountOf = (block: number | null) =>
+    several && block !== null ? { account: accountKey(block) } : {};
   const before = new Map(old.events.events.map((event) => [event.row, event]));
-  const operations = reading.tables.flatMap((table) => table.operations);
+  const operations = kept.tables.flatMap((table) => table.operations);
   const counted = new Set(operations.map(({ record }) => record));
-  // No account and no chosen currency, or a currency the file leaves open: nothing is lent.
+  // No account and no chosen currency, or a currency the file leaves open: nothing is lent. Of several accounts each
+  // takes its rows by its own decision, which lends the currency.
   const unsettled =
-    (holds === null && chosen === null) || reading.open.some(({ field }) => field === "currency");
+    (!several && holds === null && chosen === null) || reading.open.some(({ field }) => field === "currency");
   const events = [
-    ...operations.map((operation) => eventOf(operation, before.get(operation.row), unsettled)),
-    ...reading.report.flatMap((line) =>
-      line.cells && !counted.has(line.record) ? [unread(line, before.get(line.row))] : [],
+    ...operations.map((operation) => ({
+      ...eventOf(operation, before.get(operation.row), unsettled),
+      ...accountOf(operation.block),
+    })),
+    ...kept.report.flatMap((line) =>
+      line.cells && !counted.has(line.record)
+        ? [{ ...unread(line, before.get(line.row)), ...accountOf(line.block) }]
+        : [],
     ),
   ].sort((a, b) => a.row - b.row);
   const currencies = [...new Set(events.flatMap(({ currency }) => currency ?? []))].sort();
   const currency = currencies.length === 1 ? currencies[0]! : null;
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
-  const closing = closingOf(reading, holds);
-  const engine = engineChecksOf(reading, answered);
+  // One printed figure is not the balance of several accounts.
+  const closing = several ? null : closingOf(kept, holds);
+  const engine = engineChecksOf(kept, answered, several);
   const review = engine.review !== null || engine.open.length > 0;
   const mismatch = reading.status.status === "mismatch";
   const difference = reading.status.groups.find(({ status }) => status === "mismatch")?.difference?.value;
@@ -234,7 +246,8 @@ export function statementOfEngine(
         ? [{ code: "balance-not-checked" as const, severity: FLAG_SEVERITY["balance-not-checked"] }]
         : []),
   ];
-  const { card, detected, account, userColumns, sheets } = old.checks;
+  const { card, detected, account, userColumns } = old.checks;
+  const sheets = sheetNotesOfReading(reading);
   return {
     parsed: {
       ...old,
@@ -267,6 +280,7 @@ export function statementOfEngine(
         clarifications: [],
         flags,
         cardDebt: null,
+        ...(several && { accounts: accountsOfBlocks(owned, events) }),
         ...(card && {
           card: {
             ...card,
@@ -276,7 +290,7 @@ export function statementOfEngine(
         }),
         ...(detected && { detected: withCurrency(detected, currency) }),
         ...(userColumns && { userColumns }),
-        ...(sheets && { sheets }),
+        ...(sheets.length > 0 && { sheets }),
         engine,
       },
     },

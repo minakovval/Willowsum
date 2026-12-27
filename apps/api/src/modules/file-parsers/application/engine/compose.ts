@@ -263,6 +263,7 @@ export function compose(
     open,
     blocks: blocks.map((block) => ({
       id: block.id,
+      name: block.name === null ? null : masked(block.name),
       last4: block.last4,
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
       currency: block.currency,
@@ -271,7 +272,7 @@ export function compose(
       marks: block.marks,
     })),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
-    report: statements.flatMap((read) => reportOf(source, read)),
+    report: statements.flatMap((read) => reportOf(source, read, blockOf)),
     unplaced,
     replaced,
     rejected,
@@ -417,12 +418,17 @@ function accountsOf(
 const digests = (line: readonly string[]): string[] =>
   line.flatMap((cell) => (cell.trim() === "" ? [] : textDigest(cell)));
 
-function reportOf({ cells, rowOf }: Source, read: TableRead): EngineReading["report"] {
+function reportOf(
+  { cells, rowOf }: Source,
+  read: TableRead,
+  blockOf: ReadonlyMap<number, number>,
+): EngineReading["report"] {
   const result = read.result!;
   const counted = new Set(result.reading?.operations.map(({ record }) => record));
   return result.report.map((line) => ({
     record: line.record,
     row: rowOf(line.record),
+    block: blockOf.get(line.record) ?? null,
     class: line.class,
     reason: line.reason,
     marks: line.marks,

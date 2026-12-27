@@ -147,6 +147,8 @@ export interface EngineTable {
 
 export interface EngineBlock {
   readonly id: number;
+  /** The account's name as the file says it, masked; null — none is said. */
+  readonly name: string | null;
   readonly last4: string | null;
   readonly sheets: readonly string[];
   readonly currency: string | null;
@@ -189,6 +191,8 @@ export interface EngineReading {
     readonly record: number;
     /** As `EngineOperation.row`. */
     readonly row: number;
+    /** The account of the line; null — it cannot be told. */
+    readonly block: number | null;
     /** Of a row that may be an operation and is in none: its description cells, and the digests as on an operation. */
     readonly text?: string | null;
     readonly cells?: readonly string[];

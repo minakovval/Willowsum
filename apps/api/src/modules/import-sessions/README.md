@@ -457,6 +457,10 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 у worker (`previewCurrencyChoice`, під обмеженням re-parse), порівнює рядки за номером і повертає `reopened`. Суперечність
 вибраної валюти й файлу — відкрите поле `account-currency` з обома фактами; «Застосувати» чекає.
 
+Кілька рахунків нового рушія (ENG-05@engine FR 9, AC 14, AC 15; IMP-15@engine FR 2) приходять у тій самій формі, що й зі
+старого читання: `file-account` для кожного, «Застосувати» чекає (`file-accounts`), а `accounts-split` питається окремо.
+`SEVERAL_ACCOUNTS` у відповідях лишається, коли старе читання називає більше рахунків, ніж бачить рушій.
+
 Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC51–AC56), рядки: `application/account-join.ts` — чиста функція
 (`judgeFiles`, `joinFiles`) ділить файли без свого рішення на групи `proven` / `offered` за банком, формою файлу (`formKey`),
 валютою, номером картки чи IBAN, періодами й залишками на межах (`StatementBounds.beforeLastDay` — залишок перед останнім

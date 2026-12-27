@@ -282,3 +282,51 @@ describe("ENG-08@engine FR 16: the new reading as a statement", () => {
     expect(statementOfEngine(several, reading, "money")).toBeNull();
   });
 });
+
+describe("ENG-05@engine AC 14: the lines of a skipped account", () => {
+  const bytes = encode(PROVEN);
+  const old = parseStatement(bytes);
+  const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
+  const block = reading.blocks[0]!;
+  const line = (record: number, of: number | null) => ({
+    record,
+    row: record + 1,
+    block: of,
+    class: "unrecognised",
+    reason: "no-amount",
+    marks: ["date-unclear"],
+    text: `Line ${record}`,
+    cells: [],
+  });
+  const two: EngineReading = {
+    ...reading,
+    blocks: [block, { ...block, id: 1, owner: { value: "skip", basis: "person" } }],
+    report: [line(20, 1), line(21, null)],
+  };
+
+  it("ENG-05@engine AC 14, FR 9: they are in no event and ask for no look, a line of no told account stays", () => {
+    const made = statementOfEngine(old, two, "money")!;
+    expect(made.parsed.events.events.filter((e) => e.date === null).map((e) => e.row)).toEqual([22]);
+    expect(made.parsed.checks.engine!.review!.rows).toEqual([22]);
+    expect(made.parsed.checks.accounts).toBeUndefined();
+  });
+
+  it("IMP-15@engine FR 2: more accounts in the old reading than the new one sees — the old one stands", () => {
+    const account = { name: "Card", source: "wide" as const, currency: null, period: null, rowCount: 8 };
+    const wide = {
+      ...old,
+      checks: {
+        ...old.checks,
+        accounts: {
+          source: "wide" as const,
+          accounts: [
+            { key: "a0", ...account },
+            { key: "a1", ...account },
+          ],
+          unassigned: 0,
+        },
+      },
+    };
+    expect(statementOfEngine(wide, reading, "money")).toBeNull();
+  });
+});
