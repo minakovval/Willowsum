@@ -366,6 +366,21 @@ describe("ENG-08@engine FR 6: against which reading an answer is made", () => {
     expect(result).toMatchObject({ decisionsCarried: 1, decisionsAtRisk: 0 });
     expect(w.decisions()).toHaveLength(1);
   });
+
+  it("ENG-08@engine FR 7: a row the person left out stays out after an answer", async () => {
+    const w = await world(AMBIGUOUS);
+    const row = w.sealed().events.events[1]!.row;
+    w.decide({
+      fileId: FILE,
+      slot: `row:${FILE}:${row}`,
+      decision: { kind: "row", fileId: FILE, row, action: "exclude" },
+      decidedBy: "member",
+      decidedAt: AT,
+    } as Decided);
+    const { result } = await w.answer({ set: { tables: { "1": { roles, direction: marked } } } });
+    expect(result).toMatchObject({ decisionsCarried: 1, decisionsAtRisk: 0 });
+    expect(w.decisions()).toMatchObject([{ decision: { kind: "row", row, action: "exclude" } }]);
+  });
 });
 
 describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown never hold", () => {

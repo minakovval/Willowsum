@@ -329,7 +329,7 @@ export function carryDecisions(
   before: FileReview,
   pairs: ReadonlyMap<number, number>,
   files: ReadonlyMap<string, FileReview>,
-  /** The rows of the new reading, for the choice of a column (`fill-amount`). */
+  /** The rows of the new reading, for the choice of a column (`fill-amount`) and a row left out. */
   events: readonly StatementEvent[] = [],
 ): { readonly carried: readonly Decided[]; readonly lost: readonly LostDecisions[] } {
   const fileId = before.batchFileId;
@@ -351,6 +351,8 @@ export function carryDecisions(
     (a, b) => Number(b.decision.kind === "fill-amount") - Number(a.decision.kind === "fill-amount"),
   );
   let checked: ReadonlyMap<string, FileReview> | undefined;
+  // IMP-01 FR 11: any row may be left out, also one the checks do not list.
+  const rowsOfEvents = new Set(events.map((e) => e.row));
   for (const d of ordered) {
     if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
@@ -375,7 +377,9 @@ export function carryDecisions(
           ? new Map([[fileId, new Set([input.row])]])
           : input.kind === "fill-amount"
             ? new Map([[fileId, new Map(events.map((e) => [e.row, rowFacts(e)]))]])
-            : undefined;
+            : input.kind === "row"
+              ? new Map([[fileId, rowsOfEvents]])
+              : undefined;
       const decision = checkDecision(
         input,
         // Once for the rest: the choices of a column are carried by then.
