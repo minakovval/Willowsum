@@ -31,4 +31,10 @@ describe("ENG-07@engine, FR 2: a gap after the previous statement", () => {
     expect(given).not.toHaveProperty("gap");
     expect(statusOf({ rows, figures })).not.toHaveProperty("gap");
   });
+
+  it("ENG-07@engine, FR 2: a closing too long to be money gives no difference", () => {
+    const given = statusOf({ rows, previous: previous("0.123456789012345678901"), figures });
+    expect(given.status).toBe("verified");
+    expect(given).not.toHaveProperty("gap");
+  });
 });

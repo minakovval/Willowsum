@@ -3,7 +3,12 @@
 import type { Decimal } from "@willowsum/domain-kernel";
 
 import { headerKind, mentionOf } from "../currency/mention.ts";
-import { allowsDirectionMark, isOwnDirectionWord, sideOfWord } from "../direction/words.ts";
+import {
+  allowsDirectionMark,
+  isOwnDirectionWord,
+  sideOfBalanceMark,
+  sideOfWord,
+} from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
 import {
   answerNumberQuestion,
@@ -482,6 +487,11 @@ export function readTable(
         : [],
     ),
   );
+  for (const column of texts) {
+    const marked = data.map((record) => cells[record]![column] ?? "").filter((cell) => !isNoValue(cell));
+    const sides = marked.map(sideOfBalanceMark);
+    if (sides.length > 0 && sides.every((side) => side === "in" || side === "out")) sided.add(column);
+  }
   const money = new Set(currencies);
   const marksBeside = new Map(
     [...figures.keys()].flatMap((column) => {

@@ -1,7 +1,7 @@
 // The column of «DR»/«CR» that stands beside a balance printed without a sign (ENG-06 FR 3; ENG-07 FR 5). It may be the
 // sign of the balance or the direction of the amount: the sizes alone then prove nothing. Every pass is linear.
 import { chainOf, type ChainState, type DirectionInput } from "../direction/decide.ts";
-import { sideOfWord, type Side } from "../direction/words.ts";
+import { sideOfBalanceMark, sideOfWord, type Side } from "../direction/words.ts";
 
 export interface BalanceSign {
   /** The direction is read from the signed balances. */
@@ -26,6 +26,14 @@ const bare = (direction: DirectionInput): DirectionInput => ({
   rows: direction.rows.map((row) => ({ ...row, type: null })),
 });
 
+/** Whether some balance is printed with a minus and every mark beside a balance says just the sign it has. */
+const repeats = ({ rows }: DirectionInput, marks: readonly string[], against: Side): boolean =>
+  rows.some(({ balance }) => balance?.isNegative() && !balance.isZero()) &&
+  rows.every(({ balance }, i) => {
+    const side = sideOfBalanceMark(marks[i]!);
+    return !balance || balance.isZero() || !side || balance.isNegative() === (side === against);
+  });
+
 /**
  * `beside`: by each column of marks right beside the balance, its cell in each row of `direction`. `marked`: the column
  * of marks the direction reads, if any. `against` is the side that puts the balance on the other side of zero.
@@ -45,11 +53,17 @@ export function balanceSignOf(
     direction.rows.forEach((row, i) => {
       // A balance printed with a minus has its sign already.
       const size = row.balance && !row.balance.isZero() && !row.balance.isNegative();
-      if (size && sideOfWord(marks[i]!) === against) rows.add(i);
+      if (size && sideOfBalanceMark(marks[i]!) === against) rows.add(i);
     });
-    if (rows.size === 0) continue;
     const own = column === marked;
     const printed = own ? bare(direction) : direction;
+    if (own && repeats(direction, marks, against)) {
+      // The column repeats the signs the balances print: it says nothing of the amounts.
+      const chained = chainOf(printed);
+      if (chained.state === "holds")
+        return { signed: { direction: printed, chain: chained, rows: new Set() }, doubt: false };
+    }
+    if (rows.size === 0) continue;
     const turned: DirectionInput = {
       ...printed,
       rows: printed.rows.map((row, i) => ({
@@ -66,7 +80,11 @@ export function balanceSignOf(
       const [now, before] = [agrees(signed), agrees(own ? chainOf(printed) : chain)];
       if (before && !now) continue;
       take = now && !before;
-    } else take = !(own && agrees(chain));
+    } else {
+      // Marks the direction does not read («OD», «DR.») may as well be those of the amounts: they only make a doubt.
+      const read = marks.every((mark) => !sideOfBalanceMark(mark) || sideOfWord(mark) !== null);
+      take = read && !(own && agrees(chain));
+    }
     if (take) return { signed: { direction: turned, chain: signed, rows }, doubt: false };
     doubt = true;
   }

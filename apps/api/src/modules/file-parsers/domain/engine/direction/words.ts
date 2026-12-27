@@ -41,6 +41,20 @@ const plain = (text: string): string => text.trim().toLowerCase();
 /** The side a whole mark or word suggests, or null for any other text: no part of a longer text counts. */
 export const sideOfWord = (text: string): WordSide | null => WORDS.get(plain(text)) ?? null;
 
+/** Marks that say a side only in a column beside a balance: «OD» is an account overdrawn. Elsewhere they are too short. */
+const BALANCE_MARKS: ReadonlyMap<string, Side> = new Map([
+  ["od", "out"],
+  ["o/d", "out"],
+  ["d", "out"],
+  ["c", "in"],
+]);
+
+/** `sideOfWord` of a mark in a column beside a balance: also the shortest ones and those with a point («DR.»). */
+export function sideOfBalanceMark(text: string): WordSide | null {
+  const mark = plain(text).replaceAll(".", "");
+  return sideOfWord(text) ?? sideOfWord(mark) ?? BALANCE_MARKS.get(mark) ?? null;
+}
+
 /** Whether `sideOfWord` knows the text without the added words. */
 export const isOwnDirectionWord = (text: string): boolean => OWN_WORDS.has(plain(text));
 

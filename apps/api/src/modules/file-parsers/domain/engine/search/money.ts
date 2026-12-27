@@ -466,13 +466,20 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       const money = records.some((record) => {
         const cell = cells[record]![column] ?? "";
         const beside = said(besideOf(cell))?.mention;
-        return /[.,]\d{2}(?!\d)/.test(cell) || !!beside?.codes.length || !!beside?.shared.flat().length;
+        const value = figure.values[rowOf.get(record) ?? -1];
+        return (
+          (value && !value.isInteger()) ||
+          /[.,]\d{2}(?!\d)/.test(cell) ||
+          !!beside?.codes.length ||
+          !!beside?.shared.flat().length
+        );
       });
       return (
         money &&
         records.some((record) => {
           const [value, amount] = [figure.values[rowOf.get(record) ?? -1], amountOf(record)];
-          return !!value && !!amount && !value.abs().equals(amount.abs());
+          // A nothing is no money of another currency: a column of «0,00» stays beside the proof.
+          return !!value && !value.isZero() && !!amount && !value.abs().equals(amount.abs());
         })
       );
     });

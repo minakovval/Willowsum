@@ -25,39 +25,56 @@ export interface MoneyFile {
   readonly currency: boolean;
   /** Rows whose fee prints a currency the engine does not know, where the others do not. */
   readonly strange: readonly number[];
+  /** The account is overdrawn and no amount and no balance prints a sign, a side or a mark. */
+  readonly silent: boolean;
   readonly shape: string;
 }
 
+/** How a bank writes the mark of a balance: overdrawn, else. */
+const BESIDE = [
+  ["DR", "CR"],
+  ["DR.", "CR."],
+  ["OD", ""],
+  ["D", "C"],
+] as const;
 const UNKNOWN = ["RMB", "NIS", "CNH", "₿", "DEM"] as const;
 
 export function generate(seed: number): MoneyFile {
   const next = random(seed);
   const count = 9 + next(9);
   const overdrawn = next(2) === 0;
-  const amounts = (["signed", "sizes", "marked"] as const)[next(3)]!;
+  const amounts = (["signed", "sizes", "marked", "with-plus", "pair"] as const)[next(5)]!;
   const balanceSigned = next(2) === 0;
   const beside = (["none", "after", "before"] as const)[next(3)]!;
   const currency = next(3) === 0;
   const fee = next(2) === 0;
   const feeCurrency = fee ? (["absent", "known", "unknown", "one-unknown"] as const)[next(4)]! : "absent";
   const unknown = UNKNOWN[next(UNKNOWN.length)]!;
-  let left = (overdrawn ? -1 : 1) * 90_000_000;
+  const [debit, credit] = BESIDE[next(BESIDE.length)]!;
+  const flow = (["mixed", "mixed", "mixed", "income", "spending"] as const)[next(5)]!;
+  // From a small start the balance crosses zero.
+  const small = next(5) === 0;
+  let left = (overdrawn ? -1 : 1) * (small ? 30_000 : 90_000_000);
+  let below = false;
   const truth: number[] = [];
   const rows = Array.from({ length: count }, (_, i) => {
     const size = 1 + next(i % 4 ? 20_000 : 90_000);
-    // Both ways are there, so that a column of one mark only is left to the tests of its own.
-    const cents = i % 3 === 2 || next(5) === 0 ? size : -size;
+    const comes = flow === "mixed" ? i % 3 === 2 || next(5) === 0 : flow === "income";
+    const cents = comes ? size : -size;
     const charged = fee ? 50 + next(500) : 0;
     left += cents - charged;
+    below ||= left < 0;
     // What the account moves by: the fee is beside the amount.
     truth.push(cents - charged);
     const printed = money(balanceSigned ? left : Math.abs(left));
-    const mark = left < 0 ? "DR" : "CR";
+    const mark = left < 0 ? debit : credit;
     const code = feeCurrency === "known" ? "EUR" : feeCurrency === "unknown" ? unknown : i ? "EUR" : unknown;
     return [
       day(i),
       `Shop ${i}`,
-      money(amounts === "signed" ? cents : Math.abs(cents)),
+      ...(amounts === "pair"
+        ? [cents < 0 ? money(size) : "", cents < 0 ? "" : money(size)]
+        : [(amounts === "with-plus" && cents > 0 ? "+" : "") + money(amounts === "signed" ? cents : size)]),
       ...(amounts === "marked" ? [cents < 0 ? "DR" : "CR"] : []),
       ...(currency ? ["EUR"] : []),
       ...(beside === "before" ? [mark, printed] : beside === "after" ? [printed, mark] : [printed]),
@@ -68,7 +85,7 @@ export function generate(seed: number): MoneyFile {
   const header = [
     "Date",
     "Text",
-    "Amount",
+    ...(amounts === "pair" ? ["Debit", "Credit"] : ["Amount"]),
     ...(amounts === "marked" ? ["Dr/Cr"] : []),
     ...(currency ? ["Currency"] : []),
     ...(beside === "before"
@@ -79,14 +96,25 @@ export function generate(seed: number): MoneyFile {
     ...(fee ? ["Fee"] : []),
     ...(feeCurrency === "absent" ? [] : ["Fee currency"]),
   ];
+  const bare =
+    amounts === "sizes" ||
+    (amounts === "signed" && flow === "income") ||
+    (amounts === "with-plus" && flow === "spending");
   const signs = balanceSigned || !overdrawn;
   return {
     cells: [header, ...rows],
     truth,
-    ordinary: signs && beside === "none" && amounts !== "sizes" && feeCurrency !== "one-unknown",
+    ordinary:
+      signs &&
+      beside === "none" &&
+      /signed|marked|pair/.test(amounts) &&
+      feeCurrency !== "one-unknown" &&
+      flow === "mixed" &&
+      !small,
     currency,
     strange: feeCurrency === "one-unknown" ? [0] : [],
-    shape: `${overdrawn ? "overdrawn" : "money"} ${amounts} balance ${balanceSigned ? "signed" : "size"} ${beside} fee ${fee ? feeCurrency : "none"}${currency ? " currency" : ""} ${count}`,
+    silent: below && !balanceSigned && beside === "none" && bare,
+    shape: `${overdrawn ? "overdrawn" : "money"} ${amounts} balance ${balanceSigned ? "signed" : "size"} ${beside} ${beside === "none" ? "" : debit} ${flow}${small ? " small" : ""} fee ${fee ? feeCurrency : "none"}${currency ? " currency" : ""} ${count}`,
   };
 }
 
@@ -99,11 +127,8 @@ export interface Verdict {
   readonly proven: boolean;
 }
 
-/**
- * Without any sign or mark for an overdrawn balance and for the amounts the file says the opposite of the truth and
- * nothing in it tells so: such a file is not judged.
- */
-export const judged = ({ shape }: MoneyFile): boolean => !/^overdrawn sizes balance size none /.test(shape);
+/** Such a file says the opposite of the truth and nothing in it tells so: it is not judged. */
+export const judged = ({ silent }: MoneyFile): boolean => !silent;
 
 export function judgeFile(file: MoneyFile): Verdict {
   const result: SearchResult = searchTable(input(file.cells));

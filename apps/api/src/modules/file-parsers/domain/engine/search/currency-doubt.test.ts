@@ -65,6 +65,7 @@ describe("ENG-07@engine, FR 2: wallets beside another money column", () => {
   it.each<[string, string, (cents: number, row: number) => string]>([
     ["a reference", "ID", (_, row) => `REF20260113${1000 + row}`],
     ["a copy of the amount", "Value", (cents) => money(cents)],
+    ["a column of zeros", "Tax", () => "0,00"],
   ])("ENG-07@engine, FR 2: %s beside them keeps the proof", (_, name, more) => {
     const result = search(wallets(name, more));
     expect(openFields(result)).toEqual([]);

@@ -21,7 +21,7 @@ describe("property: statements with a known truth about signs and currencies", (
       }
       expect(failed.slice(0, 20)).toEqual([]);
       // A guard that opens everything would leave nothing proven.
-      expect(ordinary).toBeGreaterThan(FILES / 12);
+      expect(ordinary).toBeGreaterThan(FILES / 20);
       expect(proven).toBeGreaterThan(ordinary);
     },
     Math.max(60_000, FILES * 20),

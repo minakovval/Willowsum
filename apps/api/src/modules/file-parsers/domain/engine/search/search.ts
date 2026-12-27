@@ -762,20 +762,31 @@ function endsOff({ direction: input }: Read, direction: Direction): string | nul
   return change.minus(printed.reduce<Decimal>((all, v) => all.plus(v!), change.minus(change))).toFixed();
 }
 
+/** The side a row prints for its own amount: the sign of the number, else the name of its column; null for none. */
+function printedSide({ headers, headerSides }: DirectionInput, { cells }: DirectionInput["rows"][number]) {
+  const column = cells.findIndex((cell) => cell && !cell.value.isZero());
+  if (column < 0) return null;
+  const { value, sign } = cells[column]!;
+  const [own, twin] = [headerSides?.[column] ?? null, headerSides?.[1 - column] ?? null];
+  const named = own ?? (headers.length === 2 && twin ? (twin === "in" ? "out" : "in") : null);
+  const signed = value.isNegative() ? "out" : sign === "plus-sign" ? "in" : null;
+  // A name and a sign that say two things say nothing.
+  return named && signed && named !== signed ? null : (signed ?? named);
+}
+
 /**
  * Whether the balance turns the printed signs or sides of the amounts while no balance has a sign: an account in the
  * red whose balances are printed as sizes gives the same figures, so the person is asked. A card's debt prints so.
  */
-function againstSigns(input: DirectionInput, { kind, rule }: Direction): boolean {
-  return (
-    input.balanceMeans === "money" &&
-    rule?.basis === "proof" &&
-    rule.value === "reversed" &&
-    // Bare amounts and columns without words for a side print no side, so the balance turns nothing.
-    (kind !== "sign" || input.rows.some((row) => row.cells.some((cell) => cell?.value.isNegative()))) &&
-    (kind !== "columns" || !!input.headerSides?.some(Boolean)) &&
-    !input.rows.some((row) => row.balance?.isNegative())
-  );
+function againstSigns(input: DirectionInput, { kind, rule, rows }: Direction): boolean {
+  if (input.balanceMeans !== "money" || input.rows.some((row) => row.balance?.isNegative())) return false;
+  // A mark or a word of a side is turned only by the rule of the whole table.
+  if (kind === "mark" && rule?.basis === "proof" && rule.value === "reversed") return true;
+  return rows.some(({ rule: own, amount }, i) => {
+    if (own.basis !== "proof" || !amount || amount.isZero()) return false;
+    const side = printedSide(input, input.rows[i]!);
+    return side !== null && side !== (amount.isNegative() ? "out" : "in");
+  });
 }
 
 /** The direction of the shown set: proven by the chain only where every rival reads it the same (ENG-06 FR 3). */
