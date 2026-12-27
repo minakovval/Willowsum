@@ -404,7 +404,7 @@ describe("BUD-08@poc FR 8, FR 9: what is neither income nor spending", () => {
     expect(unpaired.querySelector("a")!.getAttribute("href")).toBe("#/money/transactions/pairs");
   });
 
-  it("BUD-08@poc FR 9: an inflow without a category is shown with the hint that it lowers the spending", async () => {
+  it("BUD-08@poc FR 9: an inflow without a category is shown with the hint that it is neither income nor spending", async () => {
     open({
       cashflow: {
         status: 200,
@@ -414,7 +414,7 @@ describe("BUD-08@poc FR 8, FR 9: what is neither income nor spending", () => {
     await ready();
     const row_ = plain(document.querySelector('[data-row="uncategorized"]')!.textContent);
     expect(row_).toContain("Вхідні без категорії");
-    expect(row_).toContain("2 · 47 € · зменшують витрати, доходом не рахуються");
+    expect(row_).toContain("2 · 47 € · не рахуються ні доходом, ні витратою");
   });
 
   it("BUD-08@poc FR 8: with nothing to say the side card is not drawn", async () => {

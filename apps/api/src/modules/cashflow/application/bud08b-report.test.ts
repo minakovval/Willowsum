@@ -28,6 +28,8 @@ interface World {
   transactions?: CashflowTransaction[];
   categoriesOf?: Record<string, string>;
   pending?: string[];
+  /** The sides of the proposed pairs whose inflow is on the loan's account. */
+  pendingToLoan?: string[];
   transfers?: Awaited<ReturnType<CashflowFlowReads["transfers"]>>;
   investment?: string[];
   marks?: { goalId: string; amount: Money; date: string }[];
@@ -52,7 +54,8 @@ function deps(w: World): CashflowDeps & { calls: string[] } {
     transactions: async () => w.transactions ?? [],
     categoriesOf: async (_h, ids) =>
       new Map(Object.entries(w.categoriesOf ?? {}).filter(([id]) => ids.includes(id))),
-    pendingTransferSides: async () => new Set(w.pending ?? []),
+    pendingTransferSides: async (_h, into) =>
+      new Set(into ? (into.has("loan") ? (w.pendingToLoan ?? []) : []) : (w.pending ?? [])),
     convert: async (amounts) => {
       const values = amounts.map((a) => (a.amount.currency === w.noRate ? null : a.amount));
       return { values, nearestRateCount: 0, unavailableCount: values.filter((v) => v === null).length };
@@ -242,7 +245,42 @@ describe("BUD-08@poc b: the report", () => {
       ["2026-09"],
     );
     expect(report.monthFlows[0]!.investmentContributions.toDecimalString()).toBe("0");
-    expect(report.months[0]!.expenses.toDecimalString()).toBe("0");
+    expect(report.months[0]!.expenses.toDecimalString()).toBe("400");
+    expect(report.unpairedTransfers).toBe(1);
+  });
+
+  it("BUD-08@poc FR 8: the sides of a proposed pair count by their category until it is confirmed, then not at all", async () => {
+    const sides = [tx("out", "-400", "2026-09-15"), tx("in", "400", "2026-09-15")];
+    const categoriesOf = { in: "salary" };
+    const proposed = await cashflowReport(
+      deps({ transactions: sides, categoriesOf, pending: ["out", "in"], spends: { out: eur("150") } }),
+      H,
+      ["2026-09"],
+    );
+    expect(proposed.months[0]!.expenses.toDecimalString()).toBe("400");
+    expect(proposed.months[0]!.income.toDecimalString()).toBe("400");
+    expect(proposed.monthFlows[0]!.fromGoals.toDecimalString()).toBe("150");
+    expect(proposed.unpairedTransfers).toBe(2);
+    // Confirmed: module transactions no longer gives the sides of a transfer between own accounts.
+    const confirmed = await cashflowReport(deps({}), H, ["2026-09"]);
+    expect(confirmed.months[0]!.expenses.isZero()).toBe(true);
+    expect(confirmed.months[0]!.income.isZero()).toBe(true);
+    expect(confirmed.unpairedTransfers).toBe(0);
+  });
+
+  it("BUD-08@poc FR 7: a debit proposed as a pair to a «Кредит» account is no spending before the confirmation either", async () => {
+    const report = await cashflowReport(
+      deps({
+        transactions: [tx("debit", "-650", "2026-09-05"), tx("shop", "-100", "2026-09-06")],
+        pending: ["debit", "p1"],
+        pendingToLoan: ["debit", "p1"],
+        loanOps: [loanOp("p1", "650.00", "2026-09-05")],
+      }),
+      H,
+      ["2026-09"],
+    );
+    expect(report.months[0]!.expenses.toDecimalString()).toBe("100");
+    expect(report.monthFlows[0]!.debtRepayment.isZero()).toBe(true);
     expect(report.unpairedTransfers).toBe(1);
   });
 

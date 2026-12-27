@@ -13014,6 +13014,7 @@ export interface operations {
                                 currency: string;
                             };
                             savingsRate: string | null;
+                            /** @description Inflows without a category: neither income nor spending — the screen's hint (FR 9) */
                             uncategorizedInflows: {
                                 amount: {
                                     amount: string;
@@ -13083,6 +13084,7 @@ export interface operations {
                                 month: string;
                             }[];
                         };
+                        /** @description Operations of proposed pairs not yet confirmed — a note: they count by category, except a debit to a loan (FR 7, FR 8) */
                         unpairedTransfers: number;
                         /** @enum {string} */
                         view: "month" | "monthly";

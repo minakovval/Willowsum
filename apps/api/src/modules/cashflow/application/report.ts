@@ -1,10 +1,9 @@
-import type { Money } from "@willowsum/domain-kernel";
+import { type Money, resolveMergedCategory } from "@willowsum/domain-kernel";
 import {
   monthFigures,
   monthFlows,
   periodFlows,
   periodTotals,
-  resolve,
   loanDebtDates,
   loanMonths,
   transferFlow,
@@ -62,8 +61,11 @@ export interface CashflowReads {
   ): Promise<readonly CashflowTransaction[]>;
   /** The category of each unsplit transaction of `ids`; uncategorized ones are absent (categorization). */
   categoriesOf(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
-  /** FR 8: the transactions that are a side of a proposed, not yet confirmed transfer (transfer-matching). */
-  pendingTransferSides(householdId: string): Promise<ReadonlySet<string>>;
+  /**
+   * FR 7, FR 8: the transactions that are a side of a proposed, not yet confirmed transfer (transfer-matching); `into` —
+   * only of the pairs whose inflow is on one of these accounts.
+   */
+  pendingTransferSides(householdId: string, into?: ReadonlySet<string>): Promise<ReadonlySet<string>>;
   /** FR 12: each amount at the rate of its date, the nearest available one «приблизно» (fx-rates). */
   convert(
     amounts: readonly { readonly amount: Money; readonly date: string }[],
@@ -155,7 +157,10 @@ export interface CashflowReport {
   readonly periodFlows: Flows;
   /** Edge case 2: the loans whose payments in the period were not split for want of a rate («внести ставку»). */
   readonly loansWithoutRate: readonly string[];
-  /** FR 8, edge case 3: the one-sided operations awaiting their pair, left out of income and spending. */
+  /**
+   * FR 8, edge case 3: the operations awaiting their pair — a note: they count by their category until the pair is
+   * confirmed (FR 7: not a debit to a «Кредит» account).
+   */
   readonly unpairedTransfers: number;
   /** FR 12, edge case 4. */
   readonly nearestRateCount: number;
@@ -231,7 +236,7 @@ async function calculateLoans(
   const interestCategory =
     [...categories.values()].find((c) => c.systemKey === "loan-interest" && c.state !== "retired") ?? null;
   const isInterest = (id: string | undefined) =>
-    resolve(categories, id ?? null)?.systemKey === "loan-interest";
+    resolveMergedCategory(categories, id ?? null)?.systemKey === "loan-interest";
   const result: LoanCalculation[] = [];
   for (const loan of loans) {
     const ops: LoanOperation[] = operations
@@ -459,7 +464,16 @@ export async function cashflowReport(
   let pendingSides: Promise<ReadonlySet<string>> | null = null;
   const pending = () => (pendingSides ??= reads.pendingTransferSides(householdId));
   const awaiting = rows.length === 0 ? new Set<string>() : await pending();
-  const counted = rows.filter((r) => !awaiting.has(r.id));
+  const unpaired = rows.filter((r) => awaiting.has(r.id));
+  // FR 8: a side of a proposed pair counts by its category, as in the budget, until the pair is confirmed. FR 7: not a
+  // pair into a «Кредит» account — that debit is not spending before the confirmation either.
+  let toLoans: ReadonlySet<string> = new Set();
+  if (unpaired.length > 0) {
+    const loanAccounts = (await reads.loans(householdId, { closed: true })).map((l) => l.accountId);
+    if (loanAccounts.length > 0)
+      toLoans = await reads.pendingTransferSides(householdId, new Set(loanAccounts));
+  }
+  const counted = rows.filter((r) => !toLoans.has(r.id));
   const own = await reads.categoriesOf(
     householdId,
     counted.filter((r) => r.parts === null).map((r) => r.id),
@@ -592,7 +606,7 @@ export async function cashflowReport(
     monthFlows: monthFlows(figures, flowLines, currency, unavailableFlowCount),
     periodFlows: periodFlows(totals, months, flowLines, currency, unavailableFlowCount),
     loansWithoutRate: [...loans.withoutRate],
-    unpairedTransfers: rows.length - counted.length,
+    unpairedTransfers: unpaired.length,
     nearestRateCount: converted.nearestRateCount,
     unavailableCount,
     // Row 134 (#656): nothing to show only when there are no budget-account transactions and no flows either.

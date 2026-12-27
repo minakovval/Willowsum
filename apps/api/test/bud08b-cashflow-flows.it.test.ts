@@ -399,6 +399,21 @@ describe("BUD-08@poc b: where the net flow went", () => {
     expect(view.loansWithoutRate).toEqual([]);
   });
 
+  it("BUD-08@poc FR 7, FR 8: a debit proposed as a pair to «Іпотека» is no spending before the confirmation; one to another own account is", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const savings = await account(space, "savings");
+    const mortgage = await loan(space, "120000.00", "4.2", "650.00");
+    await tx(space, current, "-650.00", "2026-09-05", null);
+    await tx(space, mortgage, "650.00", "2026-09-05", null);
+    await tx(space, current, "-80.00", "2026-09-12", null);
+    await tx(space, savings, "80.00", "2026-09-12", null);
+    const view = await cashflow(space, "month", "2026-09");
+    expect(view.months[0]).toMatchObject({ expenses: eur("80"), debtRepayment: eur("0") });
+    // The sides on budget accounts: the debit to the loan and the one to the savings account.
+    expect(view.unpairedTransfers).toBe(2);
+  });
+
   it("BUD-08@poc FR 4, FR 12: a payment to the loan from a savings account outside the budget adds no interest spending and does not lower «Залишилось на рахунках»; one from the current account does", async () => {
     const space = await newSpace();
     const current = await account(space);

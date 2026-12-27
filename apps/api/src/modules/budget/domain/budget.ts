@@ -4,9 +4,11 @@ import {
   Decimal,
   DomainError,
   exchangeRate,
+  flowOf,
   isCurrencyAcceptedOn,
   isCurrencyCode,
   Money,
+  resolveMergedCategory,
 } from "@willowsum/domain-kernel";
 
 /**
@@ -364,17 +366,6 @@ export interface PeriodFigures {
   };
 }
 
-/** A retired (merged) category counts in the one it went to (BUD-01 FR 8); at most a few hops. */
-export function resolveCategory(
-  categories: ReadonlyMap<string, BudgetCategory>,
-  id: string | null,
-): BudgetCategory | null {
-  let c = id === null ? undefined : categories.get(id);
-  for (let i = 0; c && c.state === "retired" && i < 8; i++)
-    c = c.mergedInto ? categories.get(c.mergedInto) : undefined;
-  return c && c.state !== "retired" ? c : null;
-}
-
 /** What one category adds up to: the amount and how many amounts (transactions or split parts) made it. */
 export interface Tally {
   readonly amount: Money;
@@ -406,10 +397,9 @@ export function categoryTotals(
     map.set(key, { amount: (t?.amount ?? zero).plus(amount), count: (t?.count ?? 0) + 1 });
   };
   for (const a of amounts) {
-    const c = resolveCategory(categories, a.categoryId);
-    if (c?.kind === "service") continue;
-    if (c && (c.kind === "income" || a.asIncome === true)) add(income, c.id, a.amount);
-    else if (c || a.amount.isNegative()) add(spent, c ? c.id : null, a.amount.negated());
+    const { flow, category } = flowOf(categories, a.categoryId, a.amount, a.asIncome);
+    if (flow === "income") add(income, category!.id, a.amount);
+    else if (flow === "spending") add(spent, category?.id ?? null, a.amount.negated());
   }
   return { spent, income };
 }
@@ -516,7 +506,7 @@ export function incomeLines(
   // FR 24: a category's own plan — one currency per category; a merged one of another currency keeps the budget's.
   const own = new Map<string, Money | null>();
   for (const l of plan.incomePlans ?? []) {
-    const id = resolveCategory(categories, l.categoryId)?.id ?? l.categoryId;
+    const id = resolveMergedCategory(categories, l.categoryId)?.id ?? l.categoryId;
     planned.set(id, (planned.get(id) ?? zero).plus(l.amount));
     const o = l.original ?? null;
     const before = own.get(id);
