@@ -61,6 +61,14 @@ describe("a note under the table", () => {
       }
     }
   });
+
+  it("ENG-07@engine, FR 10: nor does it with a printed balance or total between", () => {
+    const names = [..."AAAABBBBCCCC"].map((letter) => `Shop ${letter}`);
+    for (const line of ["Total", "Closing balance"]) {
+      const cells = [...column(names, "Kto"), ["", line, "-123,45", ""], ["", "", "", "Cancelled"]];
+      expect(asked(run(cells, SIGNED))).toEqual([]);
+    }
+  });
 });
 
 describe("a state on a row of its own", () => {
@@ -184,6 +192,25 @@ describe("a row that is not the state of its neighbour", () => {
   it("ENG-07@engine, FR 10: a line under a last row that has its own state marks that row", () => {
     const cells = [HEAD, op(0, "Booked"), op(1, "Booked"), op(2, "Booked"), note("Pending")];
     expect(marked(run(cells, SIGNED))).toEqual([3]);
+  });
+
+  it("ENG-07@engine, FR 10: a dated line among rows with their own states keeps its state", () => {
+    const cells = [HEAD, op(0, "Booked"), op(1, "Booked"), note("Declined", day(1)), op(2, "Booked")];
+    expect(askedAt(run(cells, SIGNED))).toEqual([["Declined", 3]]);
+    expect(records(void_(cells, "Declined"))).toEqual([1, 2, 4]);
+  });
+
+  it("ENG-07@engine, FR 10: a side proven elsewhere does not settle a line among rows with their own states", () => {
+    const cells = [
+      HEAD,
+      op(0),
+      note("Declined"),
+      op(1, "Booked"),
+      op(2, "Booked"),
+      note("Pending"),
+      op(3, "Booked"),
+    ];
+    expect(marked(run(cells, SIGNED))).toEqual([4, 6]);
   });
 });
 

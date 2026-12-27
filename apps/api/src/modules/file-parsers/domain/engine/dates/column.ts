@@ -491,28 +491,27 @@ export interface LatestDate {
 
 /**
  * The latest date of these rows where it is more than 6 years before the upload: nothing is converted, the person says
- * whether the year is right. Dates after the upload are marked already and do not vouch for the others; a year the
- * person gave is not asked again.
+ * whether the year is right. Dates after the upload are marked already and do not vouch for the others. A year the
+ * person gave is not asked again, and does not vouch for the years the file prints. Where no date of these rows vouches,
+ * the dates of `others` do.
  */
-export function oldLatestDate(column: DateColumnFacts, rows: readonly number[]): LatestDate | null {
+export function oldLatestDate(
+  column: DateColumnFacts,
+  rows: readonly number[],
+  others: readonly number[] = [],
+): LatestDate | null {
   const { uploadedOn } = column.context;
-  let latest: (LatestDate & { readonly answered: boolean }) | null = null;
+  let latest: LatestDate | null = null;
   for (const row of rows) {
     const { reading, marks } = readDateCell(column, column.cells[row] ?? "");
-    if (reading.kind !== "value" || marks.includes("after-upload")) continue;
-    const answered = marks.includes("year-answered");
-    // Of equal dates one that the file writes with its year is taken.
-    if (
-      !latest ||
-      reading.value > latest.date ||
-      (reading.value === latest.date && latest.answered && !answered)
-    ) {
-      latest = { row, date: reading.value, answered };
-    }
+    if (reading.kind !== "value" || marks.includes("after-upload") || marks.includes("year-answered"))
+      continue;
+    if (!latest || reading.value > latest.date) latest = { row, date: reading.value };
   }
+  if (!latest && others.length > 0) return oldLatestDate(column, others);
   // ISO texts compare as dates; exactly 6 years back is not asked.
   const bound = `${yearOf(uploadedOn) - OLD_AFTER_YEARS}${uploadedOn.slice(4)}`;
-  return !latest || latest.answered || latest.date >= bound ? null : { row: latest.row, date: latest.date };
+  return !latest || latest.date >= bound ? null : latest;
 }
 
 /** The reader of `TableLayout.readDate`. */

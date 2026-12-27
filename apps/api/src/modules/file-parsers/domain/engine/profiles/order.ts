@@ -1,5 +1,6 @@
 // Descriptions only order the variants of a card (ENG-12@engine FR 8). This moves those that agree with them to the
 // front and touches nothing else: no variant is added, dropped or changed, so a wrong description cannot close a field.
+// The file goes first: no variant passes one that the file itself supports better.
 import type { OpenField, TableAnswers } from "../search/search.ts";
 import type { Claims } from "./match.ts";
 
@@ -58,21 +59,35 @@ function holds({ answers, doubts }: Ordered, field: FieldName, claims: Claims): 
   }
 }
 
-/** Stable: within each of the two parts the order of the search stays. */
-function agreeingFirst<V extends Ordered>(variants: readonly V[], claims: Claims): readonly V[] {
-  const agreeing = new Set(
-    variants.filter((variant) => variant.settles.every((field) => holds(variant, field, claims))),
-  );
-  return [...agreeing, ...variants.filter((variant) => !agreeing.has(variant))];
+/** Whether the file supports `a` better than `b`. */
+export type Better<V> = (a: V, b: V) => boolean;
+
+/** Stable: the agreeing variants move forward, past neither each other nor a better supported one. */
+function agreeingFirst<V extends Ordered>(variants: readonly V[], claims: Claims, better: Better<V>): V[] {
+  const shown: V[] = [];
+  const agreeing = new Set<V>();
+  for (const variant of variants) {
+    let at = shown.length;
+    if (variant.settles.every((field) => holds(variant, field, claims))) {
+      agreeing.add(variant);
+      while (at > 0 && !agreeing.has(shown[at - 1]!) && !better(shown[at - 1]!, variant)) at--;
+    }
+    shown.splice(at, 0, variant);
+  }
+  return shown;
 }
 
-export function orderShown<C extends Card>(card: C, claims: Claims): C {
+export function orderShown<C extends Card>(
+  card: C,
+  claims: Claims,
+  better: Better<Ordered> = () => false,
+): C {
   if (Object.keys(claims).length === 0) return card;
   const { variants, fields } = card;
-  if (variants) return { ...card, variants: agreeingFirst(variants, claims) };
+  if (variants) return { ...card, variants: agreeingFirst(variants, claims, better) };
   if (!fields) return card;
   return {
     ...card,
-    fields: fields.map((own) => ({ ...own, variants: agreeingFirst(own.variants, claims) })),
+    fields: fields.map((own) => ({ ...own, variants: agreeingFirst(own.variants, claims, better) })),
   };
 }

@@ -19,6 +19,7 @@ import {
 } from "../numbers/column.ts";
 import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/parse.ts";
 import type { FoundTable } from "../table/find.ts";
+import { isTimeAlone } from "../table/shape.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
 import { namesCurrency } from "../words/currency.ts";
@@ -407,8 +408,20 @@ export function readTable(
   const strays = [...table.headerRecords, ...trailing].filter((record) => strayState(cells[record]!));
   const strayCells = (column: number): string[] => strays.map((record) => cells[record]![column] ?? "");
   // A bare line tells what a list holds only where an operation beside it prints nothing there: a note under the
-  // table is no state of a column of payees.
-  const solid = data.filter((record) => !bareRow(cells[record]!));
+  // table is no state of a column of payees. A printed balance or total is no operation.
+  const solid = data.filter((record) => {
+    const row = cells[record]!;
+    return (
+      !bareRow(row) &&
+      (row.some((cell) => rowShape(cell) === "date") ||
+        wordingOf(
+          row
+            .filter((cell) => !isFigure(cell))
+            .join(" ")
+            .trim(),
+        ) === "other")
+    );
+  });
   const maySpeak = (record: number, column: number): boolean => {
     if (!bareRow(cells[record]!)) return true;
     let [low, high] = [0, solid.length];
@@ -453,8 +466,10 @@ export function readTable(
     if (wordsOf(column).state) {
       stateColumns.push(column);
       others.push(column);
-    } else if (mostly(own, (cell) => rowShape(cell) === "date")) dates.push(column);
-    else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
+    } else if (mostly(own, (cell) => rowShape(cell) === "date")) {
+      // A column of times only tells no day: as a date column it would accept any order of the dates.
+      if (!filled.every(isTimeAlone)) dates.push(column);
+    } else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
     else if (filled.every((cell) => sideOfWord(cell) !== null)) {
       words.push({ column, own: filled.every(isOwnDirectionWord) });
     } else others.push(column);

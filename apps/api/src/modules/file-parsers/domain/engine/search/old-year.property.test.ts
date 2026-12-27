@@ -1,6 +1,6 @@
 // Random statements with a known truth (ENG-04 edge cases 10 and 11): a file whose latest written date is more than 6
 // years before the upload never passes without the question, another one never gets it, and the answer changes nothing
-// else. PROPERTY_RUNS raises the number of files for a heavy run.
+// else. A recent line of 0,00 and a year the person named for dates without one change neither. PROPERTY_RUNS raises the number of files for a heavy run.
 import { describe, expect, it } from "vitest";
 
 import { money, search } from "./fixtures.test-helper.ts";
@@ -44,15 +44,18 @@ function file(seed: number) {
     .map((back) => latest - back * DAY);
   const style = r.pick(["full", "short", "iso", "name"] as const);
   const gaps = r.chance(4);
+  // Some dates without their year, which the person then names; the latest one is printed whole.
+  const named = style === "name" && r.chance(2);
   const written = times.map((time, i) => {
     if (gaps && i < count - 1 && r.chance(4)) return null;
     return iso(time);
   });
-  const text = (value: string | null) => {
+  const yearless = written.map((_, i) => named && i < count - 1 && r.chance(3));
+  const text = (value: string | null, short = false) => {
     if (value === null) return "";
     const [y, m, d] = value.split("-") as [string, string, string];
     if (style === "iso") return value;
-    if (style === "name") return `${d} ${MONTHS[Number(m) - 1]} ${y}`;
+    if (style === "name") return `${d} ${MONTHS[Number(m) - 1]}${short ? "" : ` ${y}`}`;
     return `${d}.${m}.${style === "short" ? y.slice(2) : y}`;
   };
   const form = r.pick(["signed", "pair", "marks"] as const);
@@ -76,8 +79,14 @@ function file(seed: number) {
             ? ["", size]
             : [size, ""]
           : [size, coming ? "CR" : "DR"];
-    return [text(date), `Shop ${i}`, ...figures, printed];
+    return [text(date, yearless[i]), `Shop ${i}`, ...figures, printed];
   });
+  // A line that moves no money, dated at the upload.
+  const zero = r.chance(3);
+  if (zero) {
+    const nothing = form === "signed" ? ["0,00"] : form === "pair" ? ["0,00", ""] : ["0,00", "DR"];
+    rows.push([text(uploadedOn), "Fee", ...nothing, money(balance)]);
+  }
   const header =
     form === "signed"
       ? ["Date", "Text", "Amount", "Balance"]
@@ -90,6 +99,8 @@ function file(seed: number) {
     uploadedOn,
     latest: iso(latest),
     old: latest < bound,
+    zero,
+    year: yearless.includes(true) ? year : null,
   };
 }
 
@@ -99,14 +110,18 @@ describe("random old and recent files", () => {
     let asked = 0;
     let quiet = 0;
     let undated = 0;
+    const seen = { zero: 0, named: 0 };
     for (let seed = 1; seed <= RUNS; seed++) {
       const made = file(seed);
       const more = { uploadedOn: made.uploadedOn, balanceMeans: null };
+      let answers: NonNullable<Parameters<typeof search>[1]>["answers"] = { table: 1 };
       let result = search(made.cells, more);
-      // Two digits of a year leave the order open: the person answers it first.
-      const order = result.open.some((open) => open.field === "date-order");
-      const answers = order ? { table: 1, dateOrder: "dmy" as const } : { table: 1 };
-      if (order) result = search(made.cells, { ...more, answers });
+      // Two digits of a year leave the order open, a date without one the year: the person answers them first.
+      if (result.open.some((open) => open.field === "date-order"))
+        result = search(made.cells, { ...more, answers: (answers = { ...answers, dateOrder: "dmy" }) });
+      const named = made.year !== null && result.open.some((open) => open.field === "year");
+      if (named)
+        result = search(made.cells, { ...more, answers: (answers = { ...answers, year: made.year! }) });
       const fields = result.open.flatMap((open) => (open.field === "old-year" ? [open] : []));
       // While the order or the main date is open nothing is read, and the file is not settled anyway.
       if (!result.mainDates) {
@@ -117,6 +132,8 @@ describe("random old and recent files", () => {
       if (made.old && fields.length === 1) asked++;
       else if (!made.old && fields.length === 0) quiet++;
       else failures.push(`${seed}: old ${made.old}, asked ${fields.length}, latest ${made.latest}`);
+      if (made.old && made.zero) seen.zero++;
+      if (made.old && named) seen.named++;
       const [field] = fields;
       if (!field) continue;
       if (field.date !== made.latest) failures.push(`${seed}: example ${field.date}, latest ${made.latest}`);
@@ -130,5 +147,6 @@ describe("random old and recent files", () => {
     expect(failures.slice(0, 5)).toEqual([]);
     expect(asked).toBeGreaterThan(RUNS / 10);
     expect(quiet).toBeGreaterThan(RUNS / 10);
+    expect(Math.min(seen.zero, seen.named)).toBeGreaterThan(RUNS / 100);
   }, 600_000);
 });

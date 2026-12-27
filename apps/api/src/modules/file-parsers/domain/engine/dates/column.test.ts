@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { rowOrder } from "../direction/chain.ts";
+import { lines, openFields, search } from "../search/fixtures.test-helper.ts";
 import {
   answerDateOrder,
   answerPrimaryDate,
@@ -671,5 +672,40 @@ describe("a second column proves by two different dates", () => {
   it("ENG-04@engine FR 1: two different dates of the column still prove the order", () => {
     const decision = two(["06/05/2026", "07/05/2026"], ["2026-05-07", "2026-05-08"]);
     expect(rule(decision)).toMatchObject({ value: "dmy", basis: "proof", because: "second-date-column" });
+  });
+});
+
+// A column of times only is no date column (FR 1).
+const timed = (dates: readonly [string, string], times: readonly [string, string]) =>
+  lines(
+    "Date; Time; Text; Amount; Balance",
+    `${dates[0]}; ${times[0]}; Shop A; -12,00; 988,00`,
+    `${dates[1]}; ${times[1]}; Shop B; -20,00; 968,00`,
+    `${dates[1]}; ${times[1]}; Shop C; -8,00; 960,00`,
+  );
+
+describe("a column of times", () => {
+  it.each([
+    ["14:05", "09:10"],
+    ["14:05:33", "09:10:00"],
+    ["2:05 PM", "9:10 AM"],
+  ] as const)("ENG-04@engine FR 1: «%s» is no date column", (...times) => {
+    const cells = timed(["13.01.2026", "14.01.2026"], times);
+    const result = search(cells);
+    expect(openFields(result)).not.toContain("primary-date");
+    expect(result.dates!.columns).toHaveLength(1);
+    expect(() => search(cells, { answers: { table: 1, dateOrder: "mdy" } })).toThrow();
+  });
+
+  it("ENG-04@engine FR 1: a column with date and time stays a date column", () => {
+    const cells = timed(["13.01.2026 14:05", "14.01.2026 09:10:00"], ["14:05", "09:10"]);
+    const answers = { table: 1, roles: { amount: 3, balance: 4 } };
+    const result = search(cells, { answers });
+    expect(result.reading!.operations.map((o) => o.date)).toEqual(["2026-01-13", "2026-01-14", "2026-01-14"]);
+  });
+
+  it("ENG-04@engine FR 1: a table with times and no dates has no dates", () => {
+    const result = search(timed(["Kiosk", "Cafe"], ["14:05", "09:10"]));
+    expect(result.dates).toBeNull();
   });
 });

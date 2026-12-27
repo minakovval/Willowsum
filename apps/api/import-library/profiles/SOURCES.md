@@ -35,3 +35,10 @@
 | reds-discover | Discover | https://github.com/redstreet/beancount_reds_importers/blob/7a3f7c73bac42696b5fb82d53030cf5dad241419/beancount_reds_importers/importers/discover/__init__.py | GPL-3.0 | 2026-12-26 |
 | reds-fidelity | Fidelity | https://github.com/redstreet/beancount_reds_importers/blob/7a3f7c73bac42696b5fb82d53030cf5dad241419/beancount_reds_importers/importers/fidelity/fidelity_cma_csv_examples/History_for_Account_X8YYYYYYY.csv | GPL-3.0 | 2026-12-26 |
 | reds-uob | UOB | https://github.com/redstreet/beancount_reds_importers/blob/7a3f7c73bac42696b5fb82d53030cf5dad241419/beancount_reds_importers/importers/unitedoverseas/uobbank.py | GPL-3.0 | 2026-12-26 |
+
+## Вибір колонки дати
+
+Де у файлі дві дати, основну колонку опису доводить друге джерело:
+
+- KBC (`bank2ynab-kbc`): https://github.com/bank2ynab/bank2ynab/blob/9f3b3e89ea3d559d6c8e132d21d59659d45b7e82/bank2ynab/data/bank2ynab.conf, `[BE KBC checking]`: `Date` стоїть на `Datum`, `Valuta` — `skip`.
+- HDFC (`erpnext-hdfc`): https://github.com/frappe/erpnext/blob/d5f4810f81b1250d229af5ae7dd1edcd03afe748/erpnext/accounts/doctype/bank_statement_import_log/bank_statement_import_log.py, `STANDARD_VARIABLES`: «Date» — це `date` або `transaction date`; `Value Dt` туди не входить.
