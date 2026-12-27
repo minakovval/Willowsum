@@ -48,11 +48,13 @@ import {
   strangeBalances,
   heldOf,
   uncheckedMoney,
+  MAX_WALKED_ROWS,
   type AmountColumns,
   type Broken,
   type ColumnIndex,
   type Enumeration,
   type RoleSet,
+  type SharedWalk,
 } from "./enumerate.ts";
 import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
 import {
@@ -277,9 +279,43 @@ const invalid = () => new SearchError("ANSWER_INVALID");
 /** Stands for a date the search does not know yet: the ledger then takes the row as dated. */
 const SOME_DATE = "2000-01-01";
 
+/** Rows of whole reads one choice holds at most; a ledger row and its direction take some kilobytes. */
+const MAX_KEPT_ROWS = 250_000;
+/**
+ * Rows read through the ledger by all searches of one call, each search counted as one read. Past it nothing is proven.
+ */
+export const MAX_READ_ROWS = 1_500_000;
+/** The walks of `enumerate` over all its calls: the table as read, with a loose fee, and under another decimal mark. */
+export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
+
+/** What one call of `searchTable` or `readingsToShow` spends and may reuse; never kept after it. */
+export interface Work extends SharedWalk {
+  rows: number;
+  /** Rows of whole reads one choice may hold. */
+  readonly kept: number;
+  /** Tables as read, by what of the answers they hang on. */
+  readonly tables: Map<string, Prepared>;
+  /** The reads of the sets under the answers of the latest context only, so one context's reads are held at most. */
+  readonly judged: { context: string; reads: Map<string, Read | null> };
+}
+
+export const newWork = ({
+  rows = MAX_READ_ROWS,
+  walked = MAX_SHARED_WALKED_ROWS,
+  kept = MAX_KEPT_ROWS,
+} = {}): Work => ({
+  rows,
+  kept,
+  walked,
+  cut: false,
+  tables: new Map(),
+  judged: { context: "", reads: new Map() },
+});
+
 /** What every set of roles is tried against. */
 interface Context {
   readonly input: SearchInput;
+  readonly work: Work;
   readonly table: Table;
   readonly dates: DateDecision | null;
   /** By date column, its readings by data row. */
@@ -352,12 +388,62 @@ interface Read {
   readonly unsure?: boolean;
   /** The fee is taken off beside the amount. */
   readonly separate: boolean;
+  /** Only what the sets are compared by is kept; `whole` reads the set again. */
+  readonly slim?: {
+    readonly twin: boolean;
+    /** The signs it and its twin give, with the printed ends and without. */
+    readonly signs?: readonly [readonly string[], readonly string[]];
+  };
   /** Nothing tells whether the amounts hold the fee; `twin` is the other reading where it may be the true one. */
   readonly feeOpen?: boolean;
   readonly twin?: Read | undefined;
 }
 
-function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separate: boolean): Read | null {
+/** What `choose` tells the sets apart by; the rows are read again where they are needed. */
+const slimRead = (read: Read, rival: boolean): Read => {
+  const { set, ledger, chain, clean, stuck, separate, feeOpen, twin, unsure } = read;
+  return {
+    set,
+    ledger: { openChoices: ledger.openChoices } as RecordLedger,
+    operations: [],
+    aside: [],
+    direction: null as never,
+    chain: { ...chain, holding: [] },
+    clean,
+    separate,
+    slim: { twin: !!twin, ...(rival && { signs: [signsBoth(read, true), signsBoth(read, false)] }) },
+    ...(stuck && { stuck }),
+    ...(unsure && { unsure }),
+    ...(feeOpen && { feeOpen }),
+  };
+};
+
+const withoutEnds = (one: Read): Read => ({
+  ...one,
+  direction: { ...one.direction, opening: null, closing: null },
+});
+
+const signsBoth = (read: Read, withEnds: boolean): string[] =>
+  (read.twin ? [read, read.twin] : [read]).map((one) =>
+    signsOf(decideAny((withEnds ? one : withoutEnds(one)).direction)),
+  );
+
+/** A read with its rows; it was told before, so it is read whatever the bound. */
+const whole = (context: Context, read: Read): Read => (read.slim ? judgeFee(context, read.set, true)! : read);
+
+/** The ledger of one set, shared by its reads: it hangs on neither the rows set outside nor the fee. */
+interface Built {
+  ledger?: RecordLedger | null;
+}
+
+function readSet(
+  context: Context,
+  set: RoleSet,
+  out: ReadonlySet<number>,
+  separate: boolean,
+  built: Built,
+): Read | null {
+  context.work.rows -= context.table.data.length;
   const { input, table } = context;
   const { cells, table: found } = input;
   const amounts = columnsOfAmount(set.amount);
@@ -380,13 +466,16 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
       return { pending: !passed, open: !passed && !context.meanings.has(value) };
     },
   });
-  let ledger: RecordLedger;
-  try {
-    ledger = ledgerOf(cells, layout);
-  } catch (error) {
-    if (error instanceof NothingToImportError) return null;
-    throw error;
+  if (built.ledger === undefined) {
+    try {
+      built.ledger = ledgerOf(cells, layout);
+    } catch (error) {
+      if (!(error instanceof NothingToImportError)) throw error;
+      built.ledger = null;
+    }
   }
+  const { ledger } = built;
+  if (!ledger) return null;
   // A line taken for a header may be a row after all: the ledger tells, and its money must not be left out.
   const headers = new Set(found.headerRecords);
   const own = ledger.records.filter(({ index }) => index >= found.firstRecord || headers.has(index));
@@ -508,7 +597,13 @@ const fails = ({ clean, chain }: Read) => clean && chain.state === "broken";
  * account and outside it. A value is proven where every way that does not break has it on one side. The ways double with
  * each value, not with the rows: past MAX_PROVEN_STATES only «all inside» and «all outside» are read.
  */
-function judge(context: Context, set: RoleSet, separate: boolean): Read | null {
+function judgeWays(
+  context: Context,
+  set: RoleSet,
+  separate: boolean,
+  built: Built,
+  left: () => boolean,
+): Read | null {
   const { data, states, unsettled } = context.table;
   const out = new Set<number>();
   const open = new Map<string, number[]>();
@@ -522,7 +617,8 @@ function judge(context: Context, set: RoleSet, separate: boolean): Read | null {
       else open.set(value, [data[row]!]);
     }
   });
-  const inside = readSet(context, set, out, separate);
+  if (!left()) return null;
+  const inside = readSet(context, set, out, separate, built);
   if (!inside || open.size === 0 || set.balance === null) return inside;
   const values = [...open];
   const complete = values.length <= MAX_PROVEN_STATES;
@@ -531,19 +627,20 @@ function judge(context: Context, set: RoleSet, separate: boolean): Read | null {
   const ways: { readonly way: number; readonly read: Read }[] = [{ way: 0, read: inside }];
   for (let way = 1; way <= all; way++) {
     const aside = values.flatMap(([, records], i) => (!complete || way & (1 << i) ? records : []));
-    const read = readSet(context, set, new Set([...out, ...aside]), separate);
+    if (!left()) return null;
+    const read = readSet(context, set, new Set([...out, ...aside]), separate, built);
     if (read) ways.push({ way, read });
   }
-  const left = ways.filter(({ read }) => !fails(read));
-  if (left.length === 0) {
+  const unbroken = ways.filter(({ read }) => !fails(read));
+  if (unbroken.length === 0) {
     return { ...inside, stuck: complete || values.length === 1 ? "mismatch" : "untried" };
   }
-  const base = (ways.find(({ read }) => holds(read)) ?? left[0]!).read;
-  if (!complete || !left.some(({ read }) => holds(read))) return base;
+  const base = (ways.find(({ read }) => holds(read)) ?? unbroken[0]!).read;
+  if (!complete || !unbroken.some(({ read }) => holds(read))) return base;
   const records = new Map(inside.ledger.records.map((record) => [record.index, record]));
   const proven = new Map<string, boolean>();
   values.forEach(([value, own], i) => {
-    const sides = new Set(left.map(({ way }) => (way & (1 << i)) === 0));
+    const sides = new Set(unbroken.map(({ way }) => (way & (1 << i)) === 0));
     const [moved] = sides;
     if (sides.size !== 1 || own.some((record) => records.get(record)!.balance === null)) return;
     // A row without a date is an operation only while it is pending: the chain does not book it.
@@ -551,6 +648,43 @@ function judge(context: Context, set: RoleSet, separate: boolean): Read | null {
     proven.set(value, moved!);
   });
   return { ...base, proven };
+}
+
+const ids = new WeakMap<object, number>();
+let lastId = 0;
+const idOf = (own: object): number => ids.get(own) ?? (ids.set(own, ++lastId), lastId);
+
+/** Everything a read of a set hangs on, beside the set and the fee. */
+function contextKey({ input, table, classes, meanings }: Context): string {
+  const { dateOrder, year, primaryDate } = input.answers ?? {};
+  const answers = [dateOrder, year, primaryDate, [...meanings], [...classes]];
+  return JSON.stringify([idOf(table.figures), !!table.feeDoubt, ...answers]);
+}
+
+/**
+ * `judgeWays` once per context. Past the bound of rows the set is not read and the call is `cut`; `must`: a person's
+ * own columns are read whatever the bound.
+ */
+function judge(context: Context, set: RoleSet, separate: boolean, built: Built, must: boolean): Read | null {
+  const { work } = context;
+  const key = contextKey(context);
+  if (work.judged.context !== key) {
+    work.judged.context = key;
+    work.judged.reads = new Map();
+  }
+  const own = JSON.stringify([set.amount, set.balance, separate]);
+  const known = work.judged.reads.get(own);
+  if (known !== undefined) return known;
+  let spent = false;
+  const read = judgeWays(context, set, separate, built, () => {
+    if (must || work.rows > 0) return true;
+    work.cut = spent = true;
+    return false;
+  });
+  if (!spent && work.judged.reads.size * context.table.data.length < work.kept) {
+    work.judged.reads.set(own, read);
+  }
+  return read;
 }
 
 /** Whether these amounts have a fee beside them that may or may not be in them. */
@@ -569,13 +703,15 @@ function hasFee(table: Table, amount: AmountColumns): boolean {
  * breaks in the other proves it, which takes a checked row with a fee. A third column that is this one before the fee
  * proves nothing: which of the two moved the account hangs on the direction.
  */
-function judgeFee(context: Context, set: RoleSet): Read | null {
+function judgeFee(context: Context, set: RoleSet, must = false): Read | null {
   const { table, input } = context;
-  if (!hasFee(table, set.amount)) return judge(context, set, false);
+  const built: Built = {};
+  const read = (separate: boolean) => judge(context, set, separate, built, must);
+  if (!hasFee(table, set.amount)) return read(false);
   const answer = input.answers?.feeIncluded;
-  if (answer !== undefined) return judge(context, set, !answer);
-  const included = judge(context, set, false);
-  const separate = included && judge(context, set, true);
+  if (answer !== undefined) return read(!answer);
+  const included = read(false);
+  const separate = included && read(true);
   if (!separate) return included;
   if (holds(included!) && fails(separate)) return included;
   if (holds(separate) && fails(included!)) return separate;
@@ -665,6 +801,9 @@ function recordClasses(context: Context, found: Enumeration): ReadonlyMap<number
       applied.set(record, value);
       pending.delete(record);
     }
+    // Past the bound no question is shown, so none can be refused: the search stays open.
+    // A person's columns are read in full, so their answers are still checked.
+    if (context.work.cut && !context.input.answers?.roles) break;
     if (pending.size === before) throw invalid();
   }
   return applied;
@@ -680,7 +819,7 @@ function answeredRoles(table: Table, roles: RoleSet): RoleSet {
 function choose(context: Context, found: Enumeration): Chosen {
   const roles = context.input.answers?.roles;
   if (roles) {
-    const read = judgeFee(context, answeredRoles(context.table, roles));
+    const read = judgeFee(context, answeredRoles(context.table, roles), true);
     if (read && read.operations.length > 0) {
       const asked = askedByAny([read]);
       return { read, amount: roles.amount, balance: roles.balance, rivals: [read], live: [], asked };
@@ -699,7 +838,26 @@ function choose(context: Context, found: Enumeration): Chosen {
   };
   // A spent bound leaves sets unseen, so nothing is proven and no ledger is worth building.
   if (found.exhausted) return { ...nothing, live: found.survivors };
-  const reads = found.survivors.flatMap((set) => judgeFee(context, set) ?? []);
+  const reads: Read[] = [];
+  const keys: string[] = [];
+  let kept = 0;
+  for (const set of found.survivors) {
+    const read = judgeFee(context, set);
+    // A set left unread may be the true one, and so may the other reading of its fee.
+    if (context.work.cut) return { ...nothing, live: found.survivors };
+    if (!read) continue;
+    kept += context.table.data.length * (read.twin ? 2 : 1);
+    keys.push(operationsKey(read));
+    // While the sets still agree this one may be asked its signs, so they are told before its rows are let go.
+    reads.push(
+      kept <= context.work.kept
+        ? read
+        : slimRead(
+            read,
+            keys.every((key) => key === keys[0]),
+          ),
+    );
+  }
   // A set with no record read at all was not ruled out either: it may be the true one.
   if (reads.length < found.survivors.length) return { ...nothing, live: found.survivors };
   // A record left unread may be what breaks the chain of a true set: such a set is not ruled out.
@@ -710,18 +868,20 @@ function choose(context: Context, found: Enumeration): Chosen {
   const evidential = live.filter((read) => read.chain.evidential && read.clean);
   const [best] = evidential;
   const sets = live.map((read) => read.set);
+  const keyOf = (read: Read) => keys[reads.indexOf(read)];
   if (
     !best ||
-    live.some((read) => operationsKey(read) !== operationsKey(best)) ||
+    live.some((read) => keyOf(read) !== keyOf(best)) ||
     strangeBalances(context.table, best.set).length > 0 ||
     uncheckedMoney(context.table, best.set).length > 0
   ) {
     const stuck = live.length === 0 ? reads.find((read) => read.stuck === "mismatch") : undefined;
-    return { ...nothing, live: sets, asked: askedByAll(live), stuck };
+    return { ...nothing, live: sets, asked: askedByAll(live), stuck: stuck && whole(context, stuck) };
   }
   const balance = live.every((read) => read.set.balance === best.set.balance) ? best.set.balance! : undefined;
   const asked = askedByAny([best, ...live]);
-  return { read: best, amount: best.set.amount, balance, rivals: live, live: sets, asked };
+  const read = whole(context, best);
+  return { read, amount: best.set.amount, balance, rivals: live, live: sets, asked };
 }
 
 const signsOf = (direction: Direction): string =>
@@ -795,11 +955,11 @@ function againstSigns(input: DirectionInput, { kind, rule, rows }: Direction): b
 /** The direction of the shown set: proven by the chain only where every rival reads it the same (ENG-06 FR 3). */
 function directionOf(context: Context, chosen: Chosen, withEnds = true): Direction | null {
   if (!chosen.read) return null;
-  const strip = (one: Read): Read =>
-    withEnds ? one : { ...one, direction: { ...one.direction, opening: null, closing: null } };
-  const twins = chosen.rivals.flatMap((one) => (one.twin ? [one, one.twin] : [one]));
-  const [read, rivals] = [strip(chosen.read), twins.map(strip)];
-  const decided = rivals.map((rival) => signsOf(decideAny(rival.direction)));
+  const strip = (one: Read): Read => (withEnds ? one : withoutEnds(one));
+  const read = strip(chosen.read);
+  const decided = chosen.rivals.flatMap(
+    (rival) => rival.slim?.signs?.[withEnds ? 0 : 1] ?? signsBoth(whole(context, rival), withEnds),
+  );
   const safe = read.clean && !read.unsure && new Set(decided).size === 1;
   const unproven = { ...read.direction, balanceMeans: null };
   let direction = decideAny(safe ? read.direction : unproven);
@@ -1041,7 +1201,11 @@ function speaking({ cells, table, around = [] }: SearchInput): Set<number> {
   return records;
 }
 
-function contextOf(input: SearchInput, table: Table): Context & { readonly main: MainDates | null } {
+function contextOf(
+  input: SearchInput,
+  table: Table,
+  work: Work,
+): Context & { readonly main: MainDates | null } {
   const dates = datesOf(input, table);
   const main = dates && !yearQuestion(dates) ? mainDates(dates) : null;
   const primary = dates?.primary?.value;
@@ -1054,6 +1218,7 @@ function contextOf(input: SearchInput, table: Table): Context & { readonly main:
   };
   return {
     input,
+    work,
     table,
     dates,
     main,
@@ -1209,19 +1374,19 @@ function statusUnderStates(
 }
 
 /** An answer must name a value of the file, once, and a variant the file does not rule out. */
-function checkStates(input: SearchInput, table: Table): void {
+function checkStates(input: SearchInput, table: Table, work: Work): void {
   const given = input.answers?.states ?? [];
   if (given.length === 0) return;
   const values = new Set(table.states);
   if (new Set(given.map(({ value }) => value)).size !== given.length) throw invalid();
-  const bare = searchTable({ ...input, answers: { ...input.answers!, states: [] } });
+  const bare = searchTable({ ...input, answers: { ...input.answers!, states: [] } }, work);
   const asked = new Map(
     bare.open.flatMap((field) => (field.field === "state" ? [[field.value, field.variants] as const] : [])),
   );
   for (const { value, meaning } of given) {
     if (!values.has(value) || !STATE_MEANINGS.includes(meaning)) throw invalid();
     const allowed = asked.get(value) ?? (bare.reading ? ["passed"] : STATE_MEANINGS);
-    if (!allowed.includes(meaning)) throw invalid();
+    if ((!work.cut || input.answers?.roles) && !allowed.includes(meaning)) throw invalid();
   }
 }
 
@@ -1246,11 +1411,12 @@ function feeField(table: Table, columns: AmountColumns, records: readonly number
 }
 
 /** An answer about the fee must answer the question shown, or say what is proven. */
-function checkFee(input: SearchInput): void {
+function checkFee(input: SearchInput, work: Work): void {
   const { feeIncluded, ...others } = input.answers ?? { table: 0 };
   if (feeIncluded === undefined) return;
   // What is asked and proven of the fee hangs on no direction, which may be answered for the other reading.
-  const bare = searchTable({ ...input, answers: { ...others, direction: [] } });
+  const bare = searchTable({ ...input, answers: { ...others, direction: [] } }, work);
+  if (work.cut && !input.answers?.roles) return;
   if (!bare.open.some((field) => field.field === "fee") && bare.feeIncluded !== feeIncluded) throw invalid();
 }
 
@@ -1494,17 +1660,22 @@ export interface Prepared {
   readonly withLoose?: Prepared | undefined;
 }
 
-export function prepare(input: SearchInput): Prepared {
+export function prepare(input: SearchInput, work: Work = newWork()): Prepared {
   const { table: found, answers } = input;
   if (answers && answers.table !== found.firstRecord) throw new SearchError("ANSWERS_OF_ANOTHER_TABLE");
   const passed = (answers?.states ?? []).flatMap((own) => (own.meaning === "passed" ? own.value : []));
   const excel = input.excel ?? new Set<number>();
   const prepared = (takeLoose: boolean): Prepared => {
+    const key = JSON.stringify([answers?.number, [...passed].sort(), takeLoose]);
+    const known = work.tables.get(key);
+    if (known) return known;
     const read = readTable(input.cells, found, excel, answers?.number, new Set(passed), takeLoose);
     if (read.numberRefused) throw invalid();
     const table = { ...read, split: splitOf(input.cells, read) };
     // Also with a person's roles: the column rules name what the search has seen.
-    return { table, seen: enumerate(table) };
+    const own = { table, seen: enumerate(table, work) };
+    work.tables.set(key, own);
+    return own;
   };
   const plain = prepared(false);
   // One loose column beside no other fee, and the person did not give it another role.
@@ -1515,7 +1686,8 @@ export function prepare(input: SearchInput): Prepared {
   return sole && plain.seen.balances.length > 0 ? { ...plain, withLoose: prepared(true) } : plain;
 }
 
-export const searchTable = (input: SearchInput): SearchResult => searchPrepared(input, prepare(input));
+export const searchTable = (input: SearchInput, work: Work = newWork()): SearchResult =>
+  searchPrepared(input, prepare(input, work), work);
 
 /**
  * Whether the file prints a currency of the amounts: a column of currencies, the balance, or the amount itself; while
@@ -1575,12 +1747,14 @@ function feeInDoubt(input: SearchInput, table: Table): boolean {
  * A doubt about the currency of the fee never breaks a balance chain: where the chain holds with the fee taken off, it
  * is taken off. Where nothing proves it, the doubt keeps the fee out of the sums and marks its rows.
  */
-export function searchPrepared(input: SearchInput, prepared: Prepared): SearchResult {
-  const plain = searchDoubting(input, prepared);
+export function searchPrepared(input: SearchInput, prepared: Prepared, work: Work): SearchResult {
+  const plain = searchDoubting(input, prepared, work);
   if (!prepared.withLoose) return plain;
   // Two columns that add up as the sides of the amounts stay so.
   if (plain.chain === "holds" && plain.amount !== null && typeof plain.amount !== "number") return plain;
-  const taken = searchDoubting(input, prepared.withLoose);
+  const taken = searchDoubting(input, prepared.withLoose, work);
+  // Past the bound the comparison is not made: the open result stands, never the other reading by default.
+  if (work.cut && !input.answers?.roles) return taken;
   if (taken.chain === "holds" && taken.feeIncluded === false) return taken;
   // A file broken in one place still shows its fee on most links: the break is told at its own place.
   const broken = plain.status?.status === "mismatch" && taken.status?.status === "mismatch";
@@ -1595,22 +1769,24 @@ function moreLinks({ table, withLoose }: Prepared, { amount, balance }: SearchRe
   return taken!.held * 2 > taken!.links && taken!.held > without!.held;
 }
 
-function searchDoubting(input: SearchInput, prepared: Prepared): SearchResult {
+function searchDoubting(input: SearchInput, prepared: Prepared, work: Work): SearchResult {
   const { table } = prepared;
   // What is prepared does not hang on the currency, so the doubt is told here.
-  if (!table.feeUnsure && !feeInDoubt(input, table)) return searchWith(input, prepared, table);
-  const careful = searchWith(input, prepared, { ...table, feeDoubt: true });
+  if (!table.feeUnsure && !feeInDoubt(input, table)) return searchWith(input, prepared, table, work);
+  const careful = searchWith(input, prepared, { ...table, feeDoubt: true }, work);
   // Several fees or fees given back are never used; without a balance there is no chain.
   if (table.feeDoubt || prepared.seen.balances.length === 0) return careful;
-  const taken = searchWith(input, prepared, table);
+  const taken = searchWith(input, prepared, table, work);
+  if (work.cut && !input.answers?.roles) return taken;
   return taken.chain === "holds" && taken.feeIncluded === false ? taken : careful;
 }
 
-function searchWith(input: SearchInput, { seen }: Prepared, table: Table): SearchResult {
+function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: Work): SearchResult {
+  work.rows -= table.data.length;
   const { table: found, answers } = input;
-  checkStates(input, table);
-  checkFee(input);
-  const unanswered = contextOf(input, table);
+  checkStates(input, table, work);
+  checkFee(input, work);
+  const unanswered = contextOf(input, table, work);
   const context = { ...unanswered, classes: recordClasses(unanswered, seen) };
   const { dates, main } = context;
   const chosen = choose(context, seen);
@@ -1823,7 +1999,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table): Searc
     live: chosen.live,
     chain: read?.chain.state ?? null,
     report,
-    exhausted: seen.exhausted,
+    exhausted: seen.exhausted || work.cut,
     checkedSets: seen.checked,
   });
 }

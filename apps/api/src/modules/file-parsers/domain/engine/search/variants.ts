@@ -13,6 +13,7 @@ import { ENABLED_PROFILES, type Profile } from "../profiles/table.ts";
 import { columnsOfAmount, type AmountColumns, type RoleSet } from "./enumerate.ts";
 import { refusalOf, type RefusalReason } from "./refusal.ts";
 import {
+  newWork,
   prepare,
   searchPrepared,
   type OpenField,
@@ -21,6 +22,7 @@ import {
   type SearchOperation,
   type SearchResult,
   type TableAnswers,
+  type Work,
 } from "./search.ts";
 
 /** More whole readings than this are not offered as rows: each field is asked on its own. */
@@ -182,29 +184,53 @@ const pickable = (result: SearchResult, answered: readonly FieldName[]): OpenFie
     .map((name) => result.open.find((open) => open.field === name))
     .find((open) => open && (open.field !== "direction" || open.variants !== null));
 
-type Run = (answers: TableAnswers, field: FieldName, answered: readonly FieldName[]) => Leaf | null;
+/** Null: no reading under these answers; `"spent"`: not run or not told, for want of work. */
+type Run = (answers: TableAnswers, field: FieldName, answered: readonly FieldName[]) => Leaf | null | "spent";
 
-function runner(input: SearchInput, first: Prepared): Run {
+/** Only what a variant is told by: a whole result per tried answer would hold every row many times. */
+function slim(result: SearchResult): SearchResult {
+  const { direction, reading } = result;
+  return {
+    ...result,
+    direction: direction && { ...direction, rows: direction.rows.filter((row) => row.sign).slice(0, 1) },
+    directionRecords: [],
+    reading: reading && {
+      ledger: null as never,
+      operations: [],
+      chronological: reading.chronological && [],
+    },
+    money: null,
+    report: [],
+    status: null,
+  };
+}
+
+function runner(input: SearchInput, first: Prepared, work: Work): Run {
   const prepared = new Map<DecimalMark | undefined, Prepared>([[input.answers?.number, first]]);
   return (answers, field, answered) => {
     const asked = { ...input, answers };
+    if (work.cut || work.rows <= 0) {
+      work.cut = true;
+      return "spent";
+    }
     let own = prepared.get(answers.number);
-    if (!own) prepared.set(answers.number, (own = prepare(asked)));
+    if (!own) prepared.set(answers.number, (own = prepare(asked, work)));
     let result: SearchResult;
     try {
-      result = searchPrepared(asked, own);
+      result = searchPrepared(asked, own, work);
     } catch (error) {
       // An earlier answer of the person rules this variant out.
       if (error instanceof DomainError) return null;
       throw error;
     }
+    if (work.cut) return "spent";
     // Columns that read no operation are no reading.
     if (field === "amount" && result.amount === null) return null;
-    return { answers, result, answered: [...answered, field], rows: rowsOf(own, result) };
+    return { answers, result: slim(result), answered: [...answered, field], rows: rowsOf(own, result) };
   };
 }
 
-/** Every whole reading; null when the bound of tried answers is spent or there are too many to tell apart. */
+/** Every whole reading; null when a bound of the tries or of the work is spent or there are too many to tell apart. */
 function wholeReadings(run: Run, start: Leaf): Leaf[][] | null {
   const groups = new Map<string, Leaf[]>();
   let tried = 0;
@@ -213,14 +239,15 @@ function wholeReadings(run: Run, start: Leaf): Leaf[][] | null {
     if (!open) {
       const key = signature(leaf);
       const group = groups.get(key);
-      if (group) group.push(leaf);
+      // Only the first of a group is read for its rows.
+      if (group) group.push({ ...leaf, rows: new Map() });
       else groups.set(key, [leaf]);
       return groups.size <= MAX_ROW_VARIANTS;
     }
     for (const answers of picks(open, leaf.result, leaf.answers)) {
       if (tried++ >= MAX_TRIED_ANSWERS) return false;
       const next = run(answers, open.field, leaf.answered);
-      if (next && !visit(next)) return false;
+      if (next === "spent" || (next && !visit(next))) return false;
     }
     return true;
   };
@@ -384,14 +411,16 @@ function fieldShown(
 ): FieldShown {
   const all = picks(open, start.result, start.answers);
   const groups = new Map<string, Leaf[]>();
+  let unrun = 0;
   all.slice(0, MAX_FIELD_VARIANTS).forEach((answers, i) => {
     const leaf = run(answers, open.field, []);
-    if (!leaf) return;
+    if (leaf === "spent") unrun++;
+    if (!leaf || leaf === "spent") return;
     // Readings that show no money cannot be told to be the same.
     const money = [...leaf.rows.values()].some((row) => row.magnitude);
     const key = money ? signature(leaf) : `#${i}`;
     const group = groups.get(key);
-    if (group) group.push(leaf);
+    if (group) group.push({ ...leaf, rows: new Map() });
     else groups.set(key, [leaf]);
   });
   const found = [...groups.values()];
@@ -401,26 +430,30 @@ function fieldShown(
     field: open.field,
     variants: found.map((group) => variantOf(group, asked, examples, prepared, evidence)),
     examples,
-    unshown: Math.max(0, all.length - MAX_FIELD_VARIANTS),
+    unshown: Math.max(0, all.length - MAX_FIELD_VARIANTS) + unrun,
   };
 }
 
 /** `profiles` only order the variants; the tests and the check of the descriptions give their own. */
-export function readingsToShow(input: SearchInput, profiles: readonly Profile[] = ENABLED_PROFILES): Shown {
-  const prepared = prepare(input);
+export function readingsToShow(
+  input: SearchInput,
+  profiles: readonly Profile[] = ENABLED_PROFILES,
+  work: Work = newWork(),
+): Shown {
+  const prepared = prepare(input, work);
   // A person who names the columns knows there is money.
   if (!input.answers?.roles) {
     const reason = refusalOf(input, prepared.table);
     if (reason) return { kind: "refused", reason };
   }
-  const result = searchPrepared(input, prepared);
+  const result = searchPrepared(input, prepared, work);
   const answers = input.answers ?? { table: input.table.firstRecord };
   const start: Leaf = { answers, result, answered: [], rows: rowsOf(prepared, result) };
   // Nothing to choose between: what is open is typed or asked row by row. An old year is shown on the card, and no
   // whole reading takes its answer: it is never given unseen.
   const picking = pickable(result, []);
   if (!picking && !result.open.some((open) => open.field === "old-year")) return { kind: "settled", result };
-  const run = runner(input, prepared);
+  const run = runner(input, prepared, work);
   const evidence = new WeakMap<object, Evidence>();
   const holdsData = (column: number) =>
     prepared.table.data.some((record) => (input.cells[record]![column] ?? "").trim() !== "");
