@@ -408,8 +408,20 @@ export function readTable(
   const strays = [...table.headerRecords, ...trailing].filter((record) => strayState(cells[record]!));
   const strayCells = (column: number): string[] => strays.map((record) => cells[record]![column] ?? "");
   // A bare line tells what a list holds only where an operation beside it prints nothing there: a note under the
-  // table is no state of a column of payees.
-  const solid = data.filter((record) => !bareRow(cells[record]!));
+  // table is no state of a column of payees. A printed balance or total is no operation.
+  const solid = data.filter((record) => {
+    const row = cells[record]!;
+    return (
+      !bareRow(row) &&
+      (row.some((cell) => rowShape(cell) === "date") ||
+        wordingOf(
+          row
+            .filter((cell) => !isFigure(cell))
+            .join(" ")
+            .trim(),
+        ) === "other")
+    );
+  });
   const maySpeak = (record: number, column: number): boolean => {
     if (!bareRow(cells[record]!)) return true;
     let [low, high] = [0, solid.length];
