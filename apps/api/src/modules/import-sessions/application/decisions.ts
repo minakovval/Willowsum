@@ -1,5 +1,6 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import { sameFill, underFill } from "./fill-amount.ts";
+import { carryReread, countedByKind } from "./reread-decisions.ts";
 import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
@@ -12,6 +13,7 @@ import {
   type FileCard,
   type StatementBounds,
   type StatementChecks,
+  type StatementEvent,
   type UserAnalysisColumn,
 } from "../../file-parsers/index.ts";
 import {
@@ -106,6 +108,8 @@ export interface RecordInput {
   readonly account: { readonly id: string | null; readonly currency: string | null };
   readonly suggestedAccountId?: string | null;
   readonly checks: StatementChecks;
+  /** The operations of a reading by the new engine, which numbers the records of a file alike each time. */
+  readonly engineEvents?: readonly StatementEvent[];
 }
 
 /**
@@ -173,9 +177,10 @@ export async function recordChecks(
     previousFileId: previous?.fileId ?? null,
     recordedAt: deps.now(),
   };
+  const reread = await rereadOf(tx, input, review, [...kept, ...chosen]);
   await tx.upsertReview(review);
   await tx.dropDecisions(input.batchId, file.id);
-  for (const d of [...kept, ...chosen]) await tx.upsertDecision(input.batchId, d);
+  for (const d of [...kept, ...chosen, ...reread.carried]) await tx.upsertDecision(input.batchId, d);
   await tx.updateBatch(input.batchId, batch.state, deps.now());
   const h = await enqueue(tx, deps, {
     entityId: input.batchId,
@@ -185,9 +190,26 @@ export async function recordChecks(
       { field: "files.checked", before: null, after: String(file.position) },
       { field: "files.flags", before: null, after: String(checks.flags.length) },
       { field: "files.history", before: null, after: review.history.status },
+      ...(reread.lost.length > 0
+        ? [{ field: "files.decisions.lost", before: null, after: countedByKind(reread.lost) }]
+        : []),
     ],
   });
   return { result: review, handOffs: [h] };
+}
+
+/** ENG-05@engine FR 10: what of the file's decisions the new review keeps and loses against the one before. */
+async function rereadOf(
+  tx: ReviewBatchesTx,
+  input: RecordInput,
+  after: FileReview,
+  held: readonly Decided[],
+): Promise<ReturnType<typeof carryReread>> {
+  const reviews = input.engineEvents ? await tx.reviews(input.batchId) : [];
+  const before = reviews.find((r) => r.batchFileId === after.batchFileId);
+  if (!before) return { carried: [], lost: [] };
+  const [decisions, slots] = [await tx.decisions(input.batchId), new Set(held.map((d) => d.slot))];
+  return carryReread(before, after, reviews, decisions, input.engineEvents!, slots);
 }
 
 /** IMP-08@main-flows FR 7: the re-issue offers as kept — at most {@link REISSUED_MAX} ids; anything else the worker or a stored check holds is dropped. */

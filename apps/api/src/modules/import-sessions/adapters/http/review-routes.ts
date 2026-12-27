@@ -32,7 +32,7 @@ import {
   TYPED_FIELDS,
 } from "../../application/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
-import { reparseContext, reparseGuarded } from "./reparse-routes.ts";
+import { previewSchema, reparseContext, reparseGuarded } from "./reparse-routes.ts";
 import { guarded, owner, walletsOf } from "./routes.ts";
 import { importSessionsServices } from "./services.ts";
 import { opener } from "./opener.ts";
@@ -597,7 +597,12 @@ export const previewImportAccountCurrencyRoute = defineRoute({
       multiCurrency: z.boolean(),
     }),
   },
-  problems: ["BATCH_STATE_CONFLICT", "IMPORT_DECISION_INVALID", "IMPORT_REPARSE_REFUSED"],
+  problems: [
+    "BATCH_STATE_CONFLICT",
+    "IMPORT_DECISION_INVALID",
+    "IMPORT_REPARSE_REFUSED",
+    "IMPORT_PARSE_INVALID",
+  ],
   response: {
     status: 200,
     description: "The effect of the choice",
@@ -624,6 +629,10 @@ export const previewImportAccountCurrencyRoute = defineRoute({
         .meta({
           description: "ENG-05@engine FR 10: the answers the choice asks again; only for a file read anew",
         }),
+      decisionsLost: previewSchema.shape.decisionsLost.optional().meta({
+        description:
+          "ENG-05@engine FR 10: the person's decisions the new reading would not keep; only for a file read anew",
+      }),
     }),
   },
   handler: async ({ params, body }, ctx) => {
@@ -641,11 +650,14 @@ export const previewImportAccountCurrencyRoute = defineRoute({
       : await guarded(() =>
           inSpace(ctx, (q) => previewAccountCurrency(applyTx(q), open, wallets, params.batchId, choice)),
         );
-    const { reopened, ...shown } = out;
+    const { reopened, decisionsLost, ...shown } = out;
     return {
       ...shown,
       examples: [...shown.examples],
       ...(reopened ? { reopened: reopened.map((r) => ({ ...r })) } : {}),
+      ...(decisionsLost
+        ? { decisionsLost: decisionsLost.map((l) => ({ ...l, accounts: [...l.accounts] })) }
+        : {}),
     };
   },
 });

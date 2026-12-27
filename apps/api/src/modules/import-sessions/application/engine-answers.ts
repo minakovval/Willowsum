@@ -235,20 +235,28 @@ export interface AccountTold {
 /**
  * ENG-05@engine FR 10: another chosen currency reopens every table's currency and what was typed in it. ENG-08@engine
  * FR 7: an account of another kind reopens the answer of the kind and the sign that depends on it; an account of the
- * kind already answered is no other one. A sum typed for the account goes with either.
+ * kind already answered is no other one. The balance typed for the file is reopened by either: it is a sum in the old
+ * currency, and a debt's has another sign.
  */
-export const reopenedByAccount = (answers: EngineAnswers, was: AccountTold, now: AccountTold) =>
-  without(
-    answers,
-    tableKeys(answers).flatMap((table) => {
-      const answered = answers.tables![table]!.moneyOrDebt ?? null;
-      const kind = was.holds !== now.holds && (was.holds ?? answered) !== now.holds;
+export const reopenedByAccount = (answers: EngineAnswers, was: AccountTold, now: AccountTold) => {
+  const otherKind = (answered: AccountTold["holds"]) =>
+    was.holds !== now.holds && (was.holds ?? answered) !== now.holds;
+  const otherCurrency = was.currency !== now.currency;
+  const answered =
+    tableKeys(answers)
+      .map((t) => answers.tables![t]!.moneyOrDebt)
+      .find(Boolean) ?? null;
+  return without(answers, [
+    ...tableKeys(answers).flatMap((table) => {
+      const kind = otherKind(answers.tables![table]!.moneyOrDebt ?? null);
       return [
-        ...(was.currency === now.currency ? [] : ["currency", ...DEPENDENTS["currency"]!]),
+        ...(otherCurrency ? ["currency", ...DEPENDENTS["currency"]!] : []),
         ...(kind ? ["moneyOrDebt", ...DEPENDENTS["moneyOrDebt"]!, "debited"] : []),
       ].map((field) => ({ table, field }));
     }),
-  );
+    ...(otherCurrency || otherKind(answered) ? [{ table: null, field: "balance" }] : []),
+  ]);
+};
 
 /** The column each table's amounts were read from: numbers of columns only. */
 export interface TableColumn {

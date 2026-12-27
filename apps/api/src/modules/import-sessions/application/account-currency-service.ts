@@ -169,11 +169,12 @@ export function choiceOver(
   return { review, now, files, chosen, next };
 }
 
-/** The sum a row shows: the one typed over it, else the file's; null — the row is no operation. */
-const sumOf = (e: StatementEvent | undefined): string | null => {
-  const amount = e && (typedOf(e)?.fields.amount ?? e.legs[0]?.amount);
-  const date = e && (typedOf(e)?.fields.date ?? e.date);
-  return e && amount && date && e.date !== null && e.legs.length > 0 ? new Decimal(amount).toFixed() : null;
+/** The sum a row shows: the one typed over it, else that of `facts`; null — the row is no operation. */
+const sumOf = (e: StatementEvent | undefined, facts: StatementEvent | undefined): string | null => {
+  const amount = e && (typedOf(e)?.fields.amount ?? facts!.legs[0]?.amount);
+  const date = e && (typedOf(e)?.fields.date ?? facts!.date);
+  const operation = amount && date && facts!.date !== null && facts!.legs.length > 0;
+  return operation ? new Decimal(amount).toFixed() : null;
 };
 
 /** What the choice would change; the space account's wallets come from `walletsOf` (it wins: another is refused). */
@@ -225,6 +226,9 @@ export async function previewAccountCurrency(
     // Rows are compared by their number: a re-read may add a row or lose one.
     const before = new Map(was.events.map((e) => [e.row, e]));
     const after = new Map(will.events.map((e) => [e.row, e]));
+    // With nothing read again a row is what is stored of it: an amount a choice of a column lays over it is not counted.
+    const stored = new Map(raw.map((e) => [e.row, e]));
+    const factsOf = (e: StatementEvent | undefined) => (again || !e ? e : stored.get(e.row));
     for (const row of [...new Set([...before.keys(), ...after.keys()])].sort((a, b) => a - b)) {
       const [old, fresh] = [before.get(row), after.get(row)];
       const any = (fresh ?? old)!;
@@ -234,7 +238,7 @@ export async function previewAccountCurrency(
       if (any.bankStatus === "failed") continue;
       if (fresh) mine.push(fresh);
       // FR 6: a row with no date or amount is no operation of the row's count, so it is not one the choice changes.
-      const [sumWas, sumWill] = [sumOf(old), sumOf(fresh)];
+      const [sumWas, sumWill] = [sumOf(old, factsOf(old)), sumOf(fresh, factsOf(fresh))];
       if (sumWas === null && sumWill === null) continue;
       const from = sumWas === null ? null : currencyWas(old!);
       const into = sumWill === null ? null : currencyWill(fresh!);
@@ -242,8 +246,8 @@ export async function previewAccountCurrency(
       if (from === into && sumWas === sumWill) continue;
       rowsChanged += 1;
       // IMP-05@main-flows FR 7: an example shows what was typed over the row.
-      const shown = fresh ?? old!;
-      const typed = typedOf(shown)?.fields;
+      const shown = factsOf(fresh ?? old)!;
+      const typed = typedOf(fresh ?? old!)?.fields;
       const date = typed?.date ?? shown.date;
       if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || from === null || sumWas === null || !date) continue;
       examples.push({

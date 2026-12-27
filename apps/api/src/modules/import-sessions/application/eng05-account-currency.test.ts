@@ -3,8 +3,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { isolatedStatementParser, type EngineAnswers, type EngineInput } from "../../file-parsers/index.ts";
+import { reparseGuarded } from "../adapters/http/reparse-routes.ts";
 import { eventsInAccountCurrency } from "./account-currency.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
+import { AnswersRefused, reopenedByAccount } from "./engine-answers.ts";
 import { engineReadingOf } from "./engine-reading.ts";
 import {
   rereadForKind,
@@ -17,6 +19,7 @@ import {
 } from "./parse.ts";
 import { createReparseGate, previewCurrencyChoice, type ReparseContext } from "./reparse.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { carryReread, countedByKind } from "./reread-decisions.ts";
 import { readiness, slotOf, type Decided, type DecisionInput, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
@@ -202,6 +205,8 @@ async function world(bytes: Uint8Array, setup: Setup = {}) {
   const sealed = () => JSON.parse(new TextDecoder().decode(parse.rowsSealed!)) as SealedParse;
   const walletsOf = async (accountId: string) => ACCOUNTS[accountId];
   return {
+    methods,
+    walletsOf,
     own,
     ctx,
     audit,
@@ -281,6 +286,7 @@ describe("ENG-05@engine FR 10: the person's currency of the account is read by t
     const w = await world(PLAIN);
     await w.choose(create, currency("EUR"));
     const kept = {
+      balance: { closing: "1062.00" },
       tables: {
         "2": {
           moneyOrDebt: "money",
@@ -300,6 +306,7 @@ describe("ENG-05@engine FR 10: the person's currency of the account is read by t
     expect(shown.reopened).toEqual([
       { table: 2, field: "currency" },
       { table: 2, field: "debited" },
+      { table: null, field: "balance" },
     ]);
     // Nothing is stored by the preview.
     expect(w.parse().parseId).toBe(parseId);
@@ -313,7 +320,10 @@ describe("ENG-05@engine FR 10: the person's currency of the account is read by t
       before: "one:EUR",
       after: "reopened",
     });
-    expect(JSON.stringify(w.audit)).not.toContain("10.00");
+    expect(w.audit.flatMap((h) => h.changes)).toContainEqual(
+      expect.objectContaining({ field: "files.answers.file.balance", after: "reopened" }),
+    );
+    expect(JSON.stringify(w.audit)).not.toMatch(/10\.00|1062/);
   });
 
   it("ENG-05@engine AC10: a table read with another amount column reopens the answers that depend on it", async () => {
@@ -345,7 +355,8 @@ describe("ENG-05@engine FR 10: a choice against the file's proof", () => {
           field: "account-currency",
           blocks: true,
           variants: [],
-          example: expect.any(Number),
+          // Records count from 0: the first operation, «Shop 0» in EUR, under the opening balance and the header.
+          example: 2,
           contradiction: { chosen: "CHF", file: ["EUR"] },
         }),
       ]);
@@ -414,5 +425,129 @@ describe("ENG-05@engine FR 10: the flag off", () => {
     await expect(
       previewCurrencyChoice(w.ctx, async () => undefined, id(99), currency("UAH") as never),
     ).rejects.toMatchObject({ name: "BatchNotFoundError" });
+  });
+});
+
+describe("ENG-05@engine FR 10: the person's decisions about rows after a re-read", () => {
+  type World = Awaited<ReturnType<typeof world>>;
+  const rowAt = (w: World, at: number) => w.sealed().events.events[at]!.row;
+  const typed = (row: number): DecisionInput => ({
+    kind: "row-fields",
+    fileId: FILE,
+    row,
+    fields: { amount: "-55.55" },
+  });
+  const leftOut = (row: number): DecisionInput => ({ kind: "row", fileId: FILE, row, action: "exclude" });
+  const lostAudit = (w: World) =>
+    w.audit.flatMap((h) => h.changes).filter((c) => c.field === "files.decisions.lost");
+
+  it("ENG-05@engine AC10: typed fields and a group's choice survive another currency", async () => {
+    const w = await world(PLAIN);
+    await w.choose(create, currency("EUR"));
+    await w.choose(typed(rowAt(w, 1)), { kind: "group", fileId: null, group: "review", action: "exclude" });
+    const before = w.decisions();
+    expect((await w.preview("UAH")).decisionsLost).toEqual([]);
+    expect(await w.choose(currency("UAH"))).toBe(1);
+    for (const kept of before.filter((d) => d.decision.kind !== "account-currency"))
+      expect(w.decisions()).toContainEqual(kept);
+    expect(w.decisions()).toHaveLength(before.length);
+    expect(lostAudit(w)).toEqual([]);
+  });
+
+  it("ENG-05@engine FR10: a decision whose row is gone, or of «імпортувати все одно», is told and audited", async () => {
+    const w = await world(PLAIN);
+    await w.choose(create, currency("EUR"));
+    await w.choose(typed(999), leftOut(rowAt(w, 0)), {
+      kind: "row",
+      fileId: FILE,
+      row: rowAt(w, 1),
+      action: "import-anyway",
+    });
+    const lost = [
+      { kind: "row-fields", count: 1, accounts: [] },
+      { kind: "row", count: 1, accounts: [] },
+    ];
+    expect((await w.preview("UAH")).decisionsLost).toEqual(lost);
+    await w.choose(currency("UAH"));
+    expect(
+      w
+        .decisions()
+        .map((d) => d.decision.kind)
+        .sort(),
+    ).toEqual(["account-currency", "file-account", "row"]);
+    expect(lostAudit(w)).toEqual([expect.objectContaining({ after: "row-fields:1,row:1" })]);
+  });
+
+  it("ENG-05@engine FR10: after a reading by the old engine the decisions go as before", async () => {
+    const w = await world(PLAIN, { on: false });
+    await w.choose(create, currency("EUR"), leftOut(2));
+    w.own.on = true;
+    Object.assign(w.parse(), { state: "pending" });
+    w.own.state = "processing";
+    await w.run({ batchId: BATCH, batchFileId: FILE, parseId: w.parse().parseId });
+    expect(w.review().checks.engine).toBeDefined();
+    expect(w.decisions().map((d) => d.decision.kind)).not.toContain("row");
+    expect(lostAudit(w)).toEqual([]);
+  });
+
+  it("ENG-05@engine FR10: what the new checks no longer take is lost; the rest is kept as it was", async () => {
+    const w = await world(PLAIN);
+    await w.choose(create, currency("EUR"));
+    const review = w.review();
+    const row = rowAt(w, 0);
+    const made = (
+      [
+        { kind: "balance", fileId: FILE, choice: "keep" },
+        { kind: "reading", fileId: FILE, row, value: "1.234", applyToFile: false },
+        { kind: "date-order", fileId: FILE, order: "dmy" },
+        { kind: "rows-reviewed", fileId: FILE },
+        { kind: "row-fields", fileId: FILE, row, fields: null },
+        { kind: "file-categories", fileId: FILE, mode: "none" },
+      ] as DecisionInput[]
+    ).map(decided);
+    const other = {
+      ...review,
+      checks: { ...review.checks, bounds: { ...review.checks.bounds, closing: "1.00" } },
+    };
+    const { carried, lost } = carryReread(review, other, [review], made, w.sealed().events.events, new Set());
+    expect(carried.map((d) => d.decision.kind)).toEqual(["file-categories"]);
+    expect(countedByKind(lost)).toBe("balance:1,reading:1,date-order:1");
+  });
+
+  it("ENG-05@engine AC10: the preview with the port off counts no amount a chosen column filled", async () => {
+    const w = await world(PLAIN, { on: false });
+    const sealed = w.sealed();
+    const [first, ...rest] = sealed.events.events;
+    const filler = { column: 4, header: "Fee", amount: "-5.00" };
+    const events = [{ ...first!, legs: [], fillers: [filler] }, ...rest];
+    Object.assign(w.parse(), {
+      rowsSealed: encode(JSON.stringify({ ...sealed, events: { ...sealed.events, events } })),
+    });
+    await w.choose(create, { kind: "fill-amount", fileId: FILE, column: 4, currency: "UAH", header: "Fee" });
+    // An amount typed with no currency over the filled row: a question until the file's currency is the chosen one, so
+    // the row as filled differs under the choice, while the stored one still has no amount.
+    await w.choose({ kind: "row-fields", fileId: FILE, row: first!.row, fields: { amount: "-6.00" } });
+    expect((await w.preview("UAH")).rowsChanged).toBe(ALL - 1);
+  });
+});
+
+describe("ENG-08@engine FR 7: the balance typed for the file", () => {
+  const kept = { balance: { closing: "1062.00" } } as EngineAnswers;
+  const told = (code: string | null, holds: "debt" | "money" | null) => ({ currency: code, holds });
+  const balance = [{ table: null, field: "balance" }];
+
+  it.each([
+    ["another currency", told("EUR", "money"), told("UAH", "money"), balance],
+    ["an account of another kind", told("EUR", "money"), told("EUR", "debt"), balance],
+    ["the same currency and kind", told("EUR", "money"), told("EUR", "money"), []],
+  ])("ENG-08@engine FR7: %s", (_name, was, now, dropped) => {
+    expect(reopenedByAccount(kept, was, now).dropped).toEqual(dropped);
+  });
+
+  it("ENG-05@engine AC10: a re-read the engine finds several accounts in is a 422, not a 500", async () => {
+    const refused = new AnswersRefused([{ path: "set.accounts", issue: "SEVERAL_ACCOUNTS" }]);
+    await expect(reparseGuarded(() => Promise.reject(refused))).rejects.toMatchObject({
+      code: "IMPORT_PARSE_INVALID",
+    });
   });
 });

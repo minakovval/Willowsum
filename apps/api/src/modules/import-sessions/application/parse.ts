@@ -890,7 +890,6 @@ export async function runParse(
     throw error;
   }
   const { recipe, recipeFormat } = read;
-  const reopened: AuditChange[] = [];
   let anew: EngineAnswer | null = null;
   if (!corrected) {
     try {
@@ -913,10 +912,12 @@ export async function runParse(
         const before = await stored();
         const left = reopenedByColumns(before, job.columns, anew.made.engine.tables);
         if (left.dropped.length > 0) {
-          reopened.push(...auditedAnswers(before, left.answers, left.dropped));
+          const reopened = [...auditedAnswers(before, left.answers, left.dropped)];
           const purpose = engineAnswersPurpose(job.batchFileId);
           const answersSealed = await ports.seal(householdId, purpose, answersPlain(left.answers));
           await tx.saveEngineAnswers(job.batchId, job.batchFileId, answersSealed, deps.now());
+          // Audited with the write: the second reading may refuse the file, and the answers stay reopened.
+          handOffs.push(...(await reopenedHandOffs(tx, deps, job.batchId, parse.requestedBy, [reopened])));
           anew = await readAnew(tx, ports, engineFile, stored);
         }
       }
@@ -984,6 +985,7 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
+    ...(made ? { engineEvents: parsed.events.events } : {}),
     checks: await withAccountEvidence(
       ports,
       householdId,
@@ -1001,15 +1003,6 @@ export async function runParse(
   });
   await splitDisproved(tx, job.batchId, reviews, recorded.result, joined);
   handOffs.push(...recorded.handOffs);
-  if (reopened.length > 0)
-    handOffs.push(
-      await handOff(tx, deps, {
-        entityId: job.batchId,
-        actorAccountId: parse.requestedBy,
-        action: "update",
-        changes: reopened,
-      }),
-    );
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
 }
