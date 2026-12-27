@@ -25,6 +25,7 @@ const unproven = (account: string | null, reason: StatusReason): GroupStatus => 
   unreconciled: [],
   checks: [],
   question: null,
+  closing: null,
 });
 
 const ownerOf = (block: AccountBlock | undefined): string | null => {

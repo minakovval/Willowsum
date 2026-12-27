@@ -12,6 +12,7 @@ import {
   type StatementParse,
 } from "../../file-parsers/index.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { without } from "./engine-answers.ts";
 
 /** The ports of the new engine, part of the parse step's. */
 export interface NewEnginePorts {
@@ -96,9 +97,17 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
 }
 
 /** The engine's reading as a refusal of the file, or as the statement it makes beside the old reading. */
-function answerOf(old: StatementParse, reading: EngineReading, holds: "debt" | "money" | null): EngineAnswer {
+function answerOf(
+  old: StatementParse,
+  reading: EngineReading,
+  holds: "debt" | "money" | null,
+  answers: EngineAnswers,
+): EngineAnswer {
   if (reading.refused !== null) return { refusal: REFUSALS[reading.refused] ?? "CORRUPTED" };
-  return { made: statementOfEngine(old, reading, holds) };
+  // ENG-07@engine FR 9: an answer the reading could not use answers nothing.
+  const inForce =
+    Object.keys(answers).length > 0 && Object.keys(without(answers, reading.rejected).answers).length > 0;
+  return { made: statementOfEngine(old, reading, holds, inForce) };
 }
 
 /** Null — the space is not on the new engine: nothing else is read or asked. */
@@ -112,8 +121,9 @@ export async function readAnew(
   if (!ports.readEngine || !(await ports.newEngine?.(file.householdId))) return null;
   const { input, holds } = await inputOf(tx, file);
   const country = file.old.events.country?.code ?? null;
-  const reading = await ports.readEngine(file.bytes, { ...input, country }, await answers());
-  return answerOf(file.old, reading, holds);
+  const given = await answers();
+  const reading = await ports.readEngine(file.bytes, { ...input, country }, given);
+  return answerOf(file.old, reading, holds, given);
 }
 
 /**
@@ -130,5 +140,5 @@ export async function readBothAnew(
   if (!ports.readBoth || !(await ports.newEngine?.(file.householdId))) return null;
   const { input, holds } = await inputOf(tx, file);
   const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, input, answers);
-  return { old, answer: answerOf(old, engine, holds) };
+  return { old, answer: answerOf(old, engine, holds, answers) };
 }

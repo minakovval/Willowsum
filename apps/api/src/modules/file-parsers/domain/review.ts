@@ -86,6 +86,16 @@ export interface FileCard {
   readonly categoryQuestion: boolean;
 }
 
+/** What a new reading leaves to the person: codes, table and row numbers and counts only. */
+export interface EngineChecks {
+  /** The open fields that block «Застосувати»; `table` null — a field of the file or of an account. */
+  readonly open: readonly { readonly field: string; readonly table: number | null }[];
+  /** Open fields that do not block: the system's choice stands. */
+  readonly systemAnswered: number;
+  /** Null — the person need not confirm a look at the rows. */
+  readonly review: { readonly reason: string; readonly rows: readonly number[] } | null;
+}
+
 export interface StatementChecks {
   readonly currency: string | null;
   /**
@@ -130,11 +140,8 @@ export interface StatementChecks {
   }[];
   /** FLW-10@main-flows AC1, IMP-08@main-flows FR 4, AC27: the facts of the file's card; absent in checks recorded before. */
   readonly card?: FileCard;
-  /**
-   * ENG-08@engine FR 16: the new engine read the file and left something to the person (an open field, its own review or
-   * a status that is not verified). Absent — the old reading, or nothing left.
-   */
-  readonly engineReview?: true;
+  /** ENG-07@engine FR 9, FR 14, ENG-08@engine FR 8: present whenever the new engine made the statement. */
+  readonly engine?: EngineChecks;
 }
 
 export interface ReviewInput {

@@ -125,6 +125,11 @@ export interface GroupStatus {
   readonly gap?: string;
   readonly checks: readonly Check[];
   readonly question: MismatchQuestion | null;
+  /**
+   * The closing balance as printed, the one the checks compare with: its own figure, else the balance of the last row.
+   * Null — none is printed, or it is not known to be money of the account.
+   */
+  readonly closing: string | null;
 }
 
 export interface FileStatus {
@@ -406,6 +411,9 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
                         ? "no-printed-figure"
                         : "not-covered";
   const worst = failed[0];
+  const lastRow =
+    balancePlace === "after" && !group.orderUnknown ? (operations.at(-1)?.balance ?? null) : null;
+  const printedEnd = closing && "value" in closing ? closing.value : lastRow;
   return Object.freeze({
     account,
     currency,
@@ -418,6 +426,7 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
     ...(gap !== null && { gap }),
     checks: Object.freeze(checks),
     question: failed.some((c) => BALANCE_KINDS.includes(c.kind)) ? QUESTION : null,
+    closing: balanceMeans === "money" && printedEnd && isExact(printedEnd) ? printedEnd.toFixed() : null,
   });
 }
 

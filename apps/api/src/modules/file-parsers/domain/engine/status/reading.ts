@@ -170,6 +170,7 @@ export function brokenStatus(
       unreconciled: Object.freeze([]),
       checks: Object.freeze([]),
       question: QUESTION,
+      closing: null,
     }),
   ]);
 }

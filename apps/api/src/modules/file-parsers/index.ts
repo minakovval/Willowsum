@@ -134,6 +134,7 @@ export type {
   DateOrderClarification,
   DeclaredFigures,
   DetectedAccount,
+  EngineChecks,
   FileAccount,
   FileAccounts,
   HistoryGap,

@@ -40,6 +40,7 @@ import { existingAccountOf, sameAsAccount, severalOf, suggestedBalanceOf } from 
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
+import { maskedEngine } from "./engine-checks.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
@@ -213,10 +214,12 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
   const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...found } =
     checks as FileChecks;
-  const { accountEvidence, ...rest } = found;
+  const { accountEvidence, engine, ...rest } = found;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
+    // ENG-08@engine FR 8: absent — the file was read the old way, and its rules stand.
+    ...(engine !== undefined ? { engine: maskedEngine(engine) } : {}),
     ...currenciesOf(currencies),
     // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
     ...(own.accounts

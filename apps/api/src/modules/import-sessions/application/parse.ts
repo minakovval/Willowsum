@@ -590,7 +590,8 @@ export const parsePurpose = (batchFileId: string, parseId: string): string =>
 function needsReview(checks: StatementChecks, accountId: string | null): boolean {
   return (
     accountId === null ||
-    checks.engineReview === true ||
+    (checks.engine !== undefined &&
+      (checks.engine.open.length > 0 || checks.engine.review !== null || checks.engine.systemAnswered > 0)) ||
     checks.account.status === "mismatch" ||
     checks.flags.length > 0 ||
     checks.clarifications.length > 0 ||

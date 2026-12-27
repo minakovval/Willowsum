@@ -151,6 +151,8 @@ export interface EngineGroup {
   readonly reason: string;
   readonly difference: { readonly kind: string; readonly value: string } | null;
   readonly review: readonly number[];
+  /** The printed closing balance, as `GroupStatus.closing`. */
+  readonly closing: string | null;
 }
 
 export interface EngineStatus {

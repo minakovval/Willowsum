@@ -148,7 +148,8 @@ export interface ReparseRowSide {
 
 /** The decisions of one kind the new reading loses, to be made again. */
 export interface LostDecisions {
-  readonly kind: DecisionInput["kind"];
+  /** A look at the rows is never «lost»: every reading asks for its own. */
+  readonly kind: Exclude<DecisionInput["kind"], "rows-reviewed">;
   readonly count: number;
   /** For `file-account`: the accounts, as the old reading named them; empty — the file's one account. */
   readonly accounts: readonly { readonly name: string; readonly currency: string | null }[];
@@ -309,8 +310,11 @@ function inputOf(d: Decided, row: number | undefined, accounts: AccountMatch): D
 /** The lost decisions by kind, in the order of their first one; `file-account` with the accounts' names. */
 function lostByKind(lost: readonly Decided[], before: FileReview): readonly LostDecisions[] {
   const found = new Map(before.checks.accounts?.accounts.map((a) => [a.key, a]));
-  const kinds = new Map<DecisionInput["kind"], Decided[]>();
-  for (const d of lost) kinds.set(d.decision.kind, [...(kinds.get(d.decision.kind) ?? []), d]);
+  const kinds = new Map<LostDecisions["kind"], Decided[]>();
+  for (const d of lost) {
+    const { kind } = d.decision;
+    if (kind !== "rows-reviewed") kinds.set(kind, [...(kinds.get(kind) ?? []), d]);
+  }
   return [...kinds].map(([kind, of]) => ({
     kind,
     count: of.length,
@@ -363,6 +367,8 @@ export function carryDecisions(
     // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
+    // ENG-07@engine FR 14: the rows looked at were the ones of the reading before.
+    if (stored.kind === "rows-reviewed") continue;
     // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
     const numbered = sameNumbers && stored.kind === "row" && stored.action !== "import-anyway";
     const at = (one: number) => (!numbered ? pairs.get(one) : rowsOfEvents.has(one) ? one : undefined);

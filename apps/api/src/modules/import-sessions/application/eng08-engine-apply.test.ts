@@ -1,0 +1,313 @@
+// ENG-08@engine FR 8, ENG-07@engine FR 9, FR 14, IMP-05@engine, IMP-17@engine: when «Застосувати» is available for a
+// file the new engine read. Every file here is invented.
+import { describe, expect, it } from "vitest";
+
+import {
+  isolatedStatementParser,
+  type EngineAnswers,
+  type StatementBounds,
+} from "../../file-parsers/index.ts";
+import { statementBalances } from "./apply.ts";
+import type { BatchFile } from "./batches.ts";
+import { maskedEngine } from "./engine-checks.ts";
+import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts } from "./parse.ts";
+import { carryDecisions } from "./reparse.ts";
+import {
+  checkDecision,
+  readiness,
+  READINESS_MESSAGES,
+  slotOf,
+  type Decided,
+  type DecisionInput,
+  type FileReview,
+} from "./review.ts";
+
+const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
+const BATCH = "00000000-0000-4000-8000-000000000002";
+const FILE = "00000000-0000-4000-8000-000000000003";
+const PARSE = "00000000-0000-4000-8000-000000000004";
+const ACCOUNT = "00000000-0000-4000-8000-000000000005";
+const AT = new Date("2026-07-01T10:00:00Z");
+
+const parser = isolatedStatementParser();
+
+/** Eight rows from 1000.00 to 1062.00, the balance beside each. */
+const AMOUNTS = [-1000, -500, 10000, -2000, -700, 1500, -300, -800];
+const rows = AMOUNTS.map((amount, at) => {
+  const balance = 100000 + AMOUNTS.slice(0, at + 1).reduce((sum, one) => sum + one, 0);
+  return [`${13 + at}.05.2026`, `Shop ${at}`, (amount / 100).toFixed(2), (balance / 100).toFixed(2)];
+});
+const table = (lines: readonly (readonly string[])[]) => lines.map((line) => line.join(";")).join("\n");
+/** No printed figure of the balance at all: nothing proves the reading. */
+const UNPROVEN = table([["Date", "Description", "Amount", "Balance"], ...rows]);
+/** With the currency of each row, the statement before proves it. */
+const PROVABLE = table([
+  ["Date", "Description", "Amount", "Currency", "Balance"],
+  ...rows.map(([date, text, amount, balance]) => [date!, text!, amount!, "EUR", balance!]),
+]);
+const BEFORE = {
+  start: "2026-04-01",
+  end: "2026-05-12",
+  closing: "1000",
+  currency: "EUR",
+} as StatementBounds;
+/** IMP-17@engine AC1: 1 000,00 − 350,00 printed as 649,99. */
+const SHORT = [
+  "Opening balance;;;1000.00",
+  "Date;Description;Amount;Balance",
+  "13.05.2026;Shop;-300.00;700.00",
+  "14.05.2026;Cafe;-50.00;650.00",
+  "Closing balance;;;649.99",
+].join("\n");
+const SHORT_ANSWERS: EngineAnswers = {
+  tables: { "2": { roles: { amount: 2, balance: 3 }, direction: [{ field: "table", value: "as-marked" }] } },
+};
+/** IMP-05@engine AC1: «1.234» with nothing that says which mark it is. */
+const DOTTED = "Date;Description;Amount\n13.05.2026;Shop A;1.234\n14.05.2026;Shop B;2.500\n";
+
+interface Given {
+  readonly text: string;
+  readonly answers?: EngineAnswers;
+  readonly flag?: boolean;
+  readonly previous?: StatementBounds;
+  /** Decisions already stored for the batch when the file is read. */
+  readonly stored?: readonly Decided[];
+}
+
+/** The parse step over one file, and what it left: the review and the decisions still stored. */
+async function read(given: Given) {
+  const bytes = new TextEncoder().encode(given.text);
+  let parse = {
+    batchFileId: FILE,
+    batchId: BATCH,
+    parseId: PARSE,
+    recipeId: null,
+    usedRecipeId: null,
+    recipeFormat: null,
+    accountId: ACCOUNT,
+    state: "pending",
+    refusalCode: null,
+    engineVersion: "27",
+    rowsSealed: null,
+    rowCount: null,
+    requestedBy: "member",
+    requestedAt: AT,
+    parsedAt: null,
+  } as FileParse;
+  let state = "processing";
+  let decisions = [...(given.stored ?? [])];
+  const reviews: FileReview[] = [];
+  const file = { id: FILE, batchId: BATCH, position: 1, fileId: "stored", format: "csv", createdAt: AT };
+  const batch = () => ({ id: BATCH, state });
+  const methods: Record<string, (...args: never[]) => unknown> = {
+    lockParse: () => parse,
+    findBatch: batch,
+    lockBatch: batch,
+    files: () => [file as BatchFile],
+    parses: () => [parse],
+    upsertParse: (next: FileParse) => void (parse = next),
+    reviews: () => reviews,
+    upsertReview: (review: FileReview) => void reviews.push(review),
+    decisions: () => decisions,
+    dropDecisions: () => void (decisions = []),
+    upsertDecision: (_batch: never, next: Decided) => void decisions.push(next),
+    statementEnds: () => [],
+    previousStatement: () => (given.previous ? { fileId: "before", bounds: given.previous } : null),
+    updateBatch: (_id: never, next: never) => ({ id: BATCH, state: (state = next) }),
+    engineAnswers: () => (given.answers ? new TextEncoder().encode(JSON.stringify(given.answers)) : null),
+  };
+  const tx = new Proxy(methods, {
+    get:
+      (own, name: string) =>
+      async (...args: never[]) =>
+        own[name]?.(...args),
+  }) as unknown as ParseBatchesTx;
+  const ports: ParsePorts = {
+    original: async () => bytes,
+    recipe: async () => null,
+    recipeForFormat: async () => null,
+    account: async () => ({ currencies: ["EUR"], kind: "current" }),
+    parse: (_household, from, options, statement) => parser.parse(from, options, statement),
+    seal: async (_household, _purpose, plain) => plain,
+    open: async (_household, _purpose, sealed) => sealed,
+    recordUse: async () => {},
+    newEngine: async () => given.flag !== false,
+    readEngine: (from, input, answers) => parser.readEngine(() => Promise.resolve(from), input, answers),
+  };
+  let id = 0;
+  await runParse({ newId: () => `id-${id++}`, now: () => AT }, tx, ports, HOUSEHOLD, {
+    batchId: BATCH,
+    batchFileId: FILE,
+    parseId: PARSE,
+  });
+  const review = reviews.at(-1)!;
+  return { review, state, decisions, engine: review.checks.engine };
+}
+
+const decided = (decision: DecisionInput): Decided => ({
+  slot: slotOf(decision),
+  fileId: decision.fileId,
+  decision: decision as Decided["decision"],
+  decidedBy: "member",
+  decidedAt: AT,
+});
+const looked = decided({ kind: "rows-reviewed", fileId: FILE });
+const chose = (choice: "update" | "keep") => decided({ kind: "balance", fileId: FILE, choice });
+const codes = (review: FileReview, decisions: readonly Decided[] = []) =>
+  readiness([review], decisions).refusals.map(({ code }) => code);
+const offered = (review: FileReview, decision: DecisionInput) => () =>
+  checkDecision(decision, new Map([[FILE, review]]), 0);
+
+describe("IMP-05@engine FR 2: a field nothing proves", () => {
+  it("IMP-05@engine AC1: «1.234» unproven — unavailable with «Підтвердьте, як читати файл», nothing chosen", async () => {
+    const got = await read({ text: DOTTED });
+    expect(got.engine!.open).toContainEqual({ field: "number", table: 1 });
+    expect(got.state).toBe("needs-review");
+    const ready = readiness([got.review], []);
+    expect(ready.ready).toBe(false);
+    expect(ready.refusals).toContainEqual(
+      expect.objectContaining({
+        code: "engine-fields",
+        files: [{ fileId: FILE, fields: got.engine!.open }],
+      }),
+    );
+    expect(READINESS_MESSAGES["engine-fields"]).toEqual({
+      uk: "Підтвердьте, як читати файл",
+      en: "Confirm how to read the file",
+    });
+    // A look at the rows does not answer a field, and is not taken while one is open.
+    expect(codes(got.review, [looked])).toContain("engine-fields");
+    expect(offered(got.review, { kind: "rows-reviewed", fileId: FILE })).toThrow();
+  });
+});
+
+describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
+  it("IMP-17@engine AC1: −0,01 — unavailable, both choices offered and none chosen", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    expect(got.engine!.open).toEqual([]);
+    expect(got.review.checks.flags).toContainEqual(
+      expect.objectContaining({ code: "checksum-mismatch", difference: "-0.01" }),
+    );
+    expect(got.review.checks.flags.map(({ code }) => code)).not.toContain("balance-not-checked");
+    expect(got.review.checks.bounds.closing).toBe("649.99");
+    const ready = readiness([got.review], [looked]);
+    expect(ready.ready).toBe(false);
+    expect(ready.refusals).toMatchObject([{ code: "flags" }]);
+    expect(JSON.stringify(ready.refusals)).toContain('"choices":["update","keep"]');
+    expect(ready.files[0]!.balance).toBeNull();
+  });
+
+  it.each(["update", "keep"] as const)(
+    "IMP-17@engine AC1: «%s» chosen reaches the balance",
+    async (choice) => {
+      const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+      expect(offered(got.review, { kind: "balance", fileId: FILE, choice })).not.toThrow();
+      const ready = readiness([got.review], [looked, chose(choice)]);
+      expect(ready.refusals).toEqual([]);
+      const review = { ...got.review, accountId: ACCOUNT, accountCurrency: "EUR" };
+      expect(statementBalances([{ review, plan: ready.files[0]! } as never])).toEqual([
+        expect.objectContaining({ accountId: ACCOUNT, closing: "649.99", end: "2026-05-14", choice }),
+      ]);
+    },
+  );
+
+  it("IMP-17@engine FR 2: with no closing balance to set, «update» is neither offered nor taken", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const bounds = { ...got.review.checks.bounds, closing: null };
+    const review = { ...got.review, checks: { ...got.review.checks, bounds } };
+    expect(offered(review, { kind: "balance", fileId: FILE, choice: "update" })).toThrow();
+    expect(offered(review, { kind: "balance", fileId: FILE, choice: "keep" })).not.toThrow();
+    expect(JSON.stringify(readiness([review], []).refusals)).toContain('"choices":["keep"]');
+  });
+});
+
+describe("ENG-07@engine FR 9, FR 14: the obligatory look at the rows", () => {
+  it("ENG-07@engine AC17: a mismatch is looked at — unavailable with the reason until «Я переглянув рядки»", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const ready = readiness([got.review], [chose("keep")]);
+    expect(ready.ready).toBe(false);
+    expect(ready.refusals).toMatchObject([
+      { code: "review-rows", files: [{ fileId: FILE, reason: "check-failed" }] },
+    ]);
+    expect(codes(got.review, [chose("keep"), looked])).toEqual([]);
+  });
+
+  it("ENG-07@engine FR 9: unproven with no question ever asked is looked at", async () => {
+    const got = await read({ text: UNPROVEN });
+    expect(got.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
+    expect(got.state).toBe("needs-review");
+    expect(codes(got.review)).toEqual(["review-rows"]);
+    expect(offered(got.review, { kind: "rows-reviewed", fileId: FILE })).not.toThrow();
+    expect(codes(got.review, [looked])).toEqual([]);
+  });
+
+  it("ENG-07@engine FR 9: a verified file applies with nothing asked", async () => {
+    const got = await read({ text: PROVABLE, previous: BEFORE });
+    expect(got.engine).toEqual({ open: [], systemAnswered: 0, review: null });
+    expect(readiness([got.review], []).ready).toBe(true);
+    expect(offered(got.review, { kind: "rows-reviewed", fileId: FILE })).toThrow();
+  });
+
+  it("ENG-07@engine FR 14: any new reading asks for the look again", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const again = await read({ text: SHORT, answers: SHORT_ANSWERS, stored: [looked] });
+    expect(again.decisions).toEqual([]);
+    expect(codes(again.review, again.decisions)).toContain("review-rows");
+    // The re-read's own carry (and its preview) drops it too, and does not tell it as a lost decision.
+    const carried = carryDecisions([looked], got.review, new Map(), new Map([[FILE, again.review]]));
+    expect(carried).toEqual({ carried: [], lost: [] });
+  });
+
+  it("ENG-07@engine FR 9: a skipped file asks nothing", async () => {
+    const got = await read({ text: DOTTED });
+    const skip = decided({ kind: "file-account", fileId: FILE, account: "own", action: "skip" } as never);
+    expect(readiness([got.review], [skip]).refusals.map(({ code }) => code)).not.toContain("engine-fields");
+  });
+
+  it("ENG-07@engine FR 9: what the system answered is counted for the history", async () => {
+    const got = await read({ text: PROVABLE, previous: BEFORE });
+    const engine = { open: [], systemAnswered: 2, review: null };
+    const review = { ...got.review, checks: { ...got.review.checks, engine } };
+    expect(readiness([review], []).files[0]!.system).toMatchObject({ reading: 2 });
+  });
+});
+
+describe("ENG-08@engine FR 8: the port off, and a block that cannot be taken as given", () => {
+  it("ENG-08@engine FR 16: off — no engine block and none of its refusals", async () => {
+    for (const text of [DOTTED, SHORT, UNPROVEN]) {
+      const got = await read({ text, flag: false });
+      expect(got.review.checks).not.toHaveProperty("engine");
+      expect(codes(got.review)).not.toContain("engine-fields");
+      expect(codes(got.review)).not.toContain("review-rows");
+    }
+  });
+
+  it.each([
+    ["not an object", "x"],
+    ["no open list", { systemAnswered: 0, review: null }],
+    ["a cell for a field", { open: [{ field: "Shop 1.00", table: 1 }], systemAnswered: 0, review: null }],
+    [
+      "a table that is no number",
+      { open: [{ field: "number", table: "1" }], systemAnswered: 0, review: null },
+    ],
+    ["a text for a row", { open: [], systemAnswered: 0, review: { reason: "marks", rows: ["7"] } }],
+    ["no review key", { open: [], systemAnswered: 0 }],
+  ])("ENG-08@engine FR 8: %s is held, never read as nothing open", (_name, given) => {
+    const made = maskedEngine(given);
+    expect(made.open).toEqual([{ field: "unreadable", table: null }]);
+    expect(made.review).not.toBeNull();
+  });
+
+  it("ENG-08@engine FR 8: unknown keys are dropped, long lists are cut", () => {
+    const made = maskedEngine({
+      open: Array.from({ length: 300 }, () => ({ field: "number", table: 1, variants: ["1.234"] })),
+      systemAnswered: 1,
+      review: { reason: "marks", rows: [3], cells: ["Shop"] },
+      iban: "UA000000000000000000000000000",
+    });
+    expect(made.open).toHaveLength(200);
+    expect(made.open[0]).toEqual({ field: "number", table: 1 });
+    expect(made.review).toEqual({ reason: "marks", rows: [3] });
+    expect(made).not.toHaveProperty("iban");
+  });
+});

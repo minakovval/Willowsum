@@ -195,7 +195,7 @@ describe("ENG-08@engine FR 16: the flag of the new engine", () => {
       .split("\n")
       .map((line) => line.replace(/;[^;]*$/, ""));
     const on = await run({ flag: true, bytes: encode(bare.join("\n")) });
-    expect(on.review!.checks.engineReview).toBe(true);
+    expect(on.review!.checks.engine!.review).not.toBeNull();
     expect(on.state).toBe("needs-review");
   });
 
@@ -229,6 +229,7 @@ describe("ENG-08@engine FR 16: the flag of the new engine", () => {
           tables: [],
           blocks: [],
           report: [],
+          unplaced: [],
           open: [],
           review: true,
           status: { status: "unverified", groups: [], outOfMovement: [] },

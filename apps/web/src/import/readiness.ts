@@ -17,6 +17,7 @@ export const REFUSAL_BLOCKER: {
   "file-accounts": () => "accounts",
   clarifications: () => "rows",
   "review-rows": () => "rows",
+  "engine-fields": () => "rows",
   flags: () => "totals",
 };
 

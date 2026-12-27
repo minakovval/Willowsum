@@ -15,6 +15,7 @@ export const message = {
   clarifications: { uk: "Потрібні уточнення", en: "Clarifications needed" },
   "review-rows": { uk: "Потрібен перегляд рядків", en: "Rows need a review" },
   flags: { uk: "Розбіжність підсумків", en: "Totals differ" },
+  "engine-fields": { uk: "Підтвердьте, як читати файл", en: "Confirm how to read the file" },
 } as const;
 
 export interface Model {

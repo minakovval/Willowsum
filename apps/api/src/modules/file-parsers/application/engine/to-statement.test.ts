@@ -100,7 +100,7 @@ describe("ENG-08@engine FR 16: the new reading as a statement", () => {
     expect(made.parsed.checks.bounds.closing).toBeNull();
     expect(made.parsed.checks.flags).toContainEqual({ code: "balance-not-checked", severity: "review" });
     expect(made.review).toBe(true);
-    expect(made.parsed.checks.engineReview).toBe(true);
+    expect(made.parsed.checks.engine!.review).not.toBeNull();
   });
 
   it("ENG-08@engine FR 16: a debt account gets no closing balance", () => {
