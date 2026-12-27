@@ -98,7 +98,8 @@ export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text 
                            AND twin.sheet_fingerprint = t.sheet_fingerprint))) AS statement_source,
           t.transfer_id IS NOT NULL AS transfer, t.merged_into IS NOT NULL AS merged,
           EXISTS (SELECT 1 FROM transactions m
-                   WHERE m.household_id = t.household_id AND m.merged_into = t.id) AS matched
+                   WHERE m.household_id = t.household_id AND m.merged_into = t.id
+                     AND NOT (m.superseded_by_bank AND m.bank_status IS NOT DISTINCT FROM 'failed')) AS matched
      FROM transactions t
     WHERE t.household_id = $1 AND t.account_id = $2 AND COALESCE(t.bank_date, t.occurred_on) BETWEEN $3::date AND $4::date
       AND (t.merged_into IS NULL OR t.source = 'imported') AND t.rolled_back_at IS NULL

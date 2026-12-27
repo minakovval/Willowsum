@@ -135,6 +135,7 @@ export async function unmergeDuplicate(
   id: string,
 ): Promise<DuplicateResult> {
   const householdId = caller.householdId;
+  const pendingOutsideBalance = (await deps.pendingOutsideBalance?.(householdId)) ?? false;
   return inTransactions(async (tx) => {
     const seen = await tx.find(householdId, id);
     if (!seen) return { kind: "not-found" };
@@ -190,6 +191,18 @@ export async function unmergeDuplicate(
           mergeVersion: row.version,
         });
       if (row.id === id) result = row;
+    }
+    // IMP-01@engine FR 3: a «в обробці» row was in the balance only as the manual operation merged into it.
+    if (
+      pendingOutsideBalance &&
+      kept.bankStatus === "processing" &&
+      kept.status === "posted" &&
+      duplicates.some((d) => d.source === "manual") &&
+      (await tx.duplicatesOf(householdId, kept.id)).length === 0
+    ) {
+      const pending = await tx.update(householdId, { ...kept, status: "pending", version: kept.version + 1 });
+      handOffs.push(await enqueue(tx, caller, "update", kept, pending));
+      if (kept.id === result.id) result = pending;
     }
     return { kind: "ok", transaction: result, handOffs };
   });

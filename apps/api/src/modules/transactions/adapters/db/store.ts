@@ -572,7 +572,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
     },
     async hasMergedInto(householdId, id) {
       const { rows } = await q.query(
-        `SELECT 1 FROM transactions WHERE household_id = $1 AND merged_into = $2 LIMIT 1`,
+        // IMP-01@engine FR 3: a «Невдала» record pointing at the manual one it gave back is no merge.
+        `SELECT 1 FROM transactions WHERE household_id = $1 AND merged_into = $2
+            AND NOT (superseded_by_bank AND bank_status IS NOT DISTINCT FROM 'failed') LIMIT 1`,
         [householdId, id],
       );
       return rows.length > 0;

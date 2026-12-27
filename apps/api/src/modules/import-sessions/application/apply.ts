@@ -1,5 +1,6 @@
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import {
+  duplicateKey,
   operationKey,
   fingerprintRows,
   outcomeCounts,
@@ -7,6 +8,7 @@ import {
   ROW_OUTCOMES,
   type FilledBatch,
   type IncomingRow,
+  type KnownTransaction,
   type PlanDeps,
   type PlanRequest,
   type RowOutcome,
@@ -214,6 +216,8 @@ export interface ApplicationTx extends SkippedTx {
   ): Promise<void>;
   /** How far the write is: only the attempt's own row «in progress», so a late save changes nothing. */
   saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<void>;
+  /** IMP-17@engine: the rows of the running apply that the account's balance holds, kept for a retry. */
+  saveInBalance(batchId: string, attemptId: string, rows: readonly string[]): Promise<void>;
   /** Only the attempt's own row «in progress». */
   finishApplication(batchId: string, attemptId: string, result: ApplicationResult): Promise<void>;
   dropApplication(batchId: string, attemptId: string): Promise<void>;
@@ -801,6 +805,61 @@ export function importedRowInput(
   };
 }
 
+/**
+ * IMP-01 FR 16: the hidden record of a «Невдала» row and the reversal of the «в обробці» one it stands for. IMP-01@engine
+ * FR 3, switch on: a manual one merged into that one is given back.
+ */
+export function revertInput(
+  fileId: string,
+  accountId: string,
+  f: IncomingRow,
+  reverts: { readonly transactionId: string; readonly amount: Money },
+  pendingOutsideBalance: boolean,
+): ImportedRowInput {
+  return {
+    fileId,
+    row: f.row,
+    accountId,
+    amount: f.amount,
+    date: f.date,
+    description: f.description,
+    counterparty: null,
+    balanceAfter: null,
+    reverts: { ...reverts, ...(pendingOutsideBalance ? { releaseManual: true } : {}) },
+    ifUnlinked: "skip",
+  };
+}
+
+/**
+ * IMP-01@engine FR 3: the «Невдала» rows that reverse nothing now because another batch's row reversed their operation
+ * (`records`, the plan's candidates that are records of a reversal), each with that record — once each. They are kept
+ * like the rows skipped as duplicates: the rollback of that batch gives the operation back, and they reverse it then.
+ */
+export function revertedAlready(
+  accountId: string,
+  batchId: string,
+  failed: readonly IncomingRow[],
+  planned: readonly RowOutcome[],
+  records: Iterable<KnownTransaction>,
+): { readonly row: number; readonly of: string; readonly ofBatchId: string }[] {
+  const reverting = new Set(planned.flatMap((o) => (o.kind === "revert" ? [o.row] : [])));
+  // By the key, so the work is linear in rows + records (a file has up to `APPLY_ROWS_MAX` rows).
+  const free = new Map<string, KnownTransaction[]>();
+  for (const t of records) {
+    if (t.importBatchId === null || t.importBatchId === batchId) continue;
+    const key = duplicateKey(accountId, { ...t, amount: t.bankAmount ?? t.amount });
+    const list = free.get(key);
+    if (list) list.push(t);
+    else free.set(key, [t]);
+  }
+  for (const list of free.values()) list.reverse();
+  return failed.flatMap((f) => {
+    if (reverting.has(f.row)) return [];
+    const record = free.get(duplicateKey(accountId, f))?.pop();
+    return record ? [{ row: f.row, of: record.transactionId, ofBatchId: record.importBatchId! }] : [];
+  });
+}
+
 /** One file as the apply takes it. */
 export interface ReadyFile {
   readonly review: FileReview & { readonly accountId: string };
@@ -1204,6 +1263,8 @@ export async function applyBatch(
     zero: number;
     failed: number;
     failedRows: readonly IncomingRow[];
+    /** The amount of each «в обробці» row the file prints, by its row. */
+    pending: ReadonlyMap<number, string>;
   }[] = [];
   const issues: ApplyRowsRefused["rows"][number][] = [];
   let total = 0;
@@ -1258,6 +1319,11 @@ export async function applyBatch(
       zero: out.zero,
       failed: out.failed,
       failedRows: out.failedRows,
+      pending: new Map(
+        sealed.events.events.flatMap((e) =>
+          e.bankStatus === "processing" && e.legs.length > 0 ? [[e.row, e.legs[0]!.amount] as const] : [],
+        ),
+      ),
     });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
@@ -1312,6 +1378,7 @@ export async function applyBatch(
     now: deps.now,
     ...(ports.progressFailed ? { failed: ports.progressFailed } : {}),
   });
+  const inBalance = new Set<string>();
   let counts: ImportCounts;
   try {
     counts = (
@@ -1329,10 +1396,14 @@ export async function applyBatch(
           // FR 6: the amount of each pending transaction as the plan read it — a replacement is made only while the
           // pending one still has it (module transactions checks it under the row's lock).
           const pendingAmounts = new Map<string, Money>();
+          // IMP-17@engine: the transactions the plan read that are in the account's balance («Проведена»).
+          const posted = new Set<string>();
           // IMP-16 FR 7: the import batch each transaction the plan read belongs to (a duplicate of a batch's row).
           const batchOf = new Map<string, string>();
           // IMP-18@main-flows FR 3: when each transaction the plan read was recorded.
           const createdOf = new Map<string, string>();
+          // IMP-01@engine FR 3: the records of a reversal the plan read.
+          const reversals = new Map<string, KnownTransaction>();
           const candidates: PlanDeps["candidates"] = {
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
@@ -1340,6 +1411,8 @@ export async function applyBatch(
                 // IMP-01 FR 16: a «в обробці» one too (posted): replaced or reversed only while it still has it.
                 if (t.status === "pending" || t.bankStatus === "processing")
                   pendingAmounts.set(t.transactionId, t.amount);
+                if (t.status === "posted") posted.add(t.transactionId.toLowerCase());
+                if (pendingOutsideBalance && t.bankStatus === "failed") reversals.set(t.transactionId, t);
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
                 if (t.createdAt !== undefined) createdOf.set(t.transactionId.toLowerCase(), t.createdAt);
               }
@@ -1398,7 +1471,7 @@ export async function applyBatch(
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
             // transaction) before the write commits: a crash after it leaves them with the rows' apply, a refused write
             // gives them up with the attempt (`giveUp`).
-            const skippedOf = (planned: readonly RowOutcome[]): SkippedRow[] =>
+            const skippedDuplicates = (planned: readonly RowOutcome[]): SkippedRow[] =>
               planned.flatMap((o): SkippedRow[] => {
                 // The whole file was brought in by another applied batch: its rows are restored with the rollback of
                 // that batch, like the rows skipped one by one (no transaction of the row's own to name).
@@ -1418,6 +1491,27 @@ export async function applyBatch(
                   ? [{ batchFileId: fileId, row: o.row, accountId, ofTransactionId: o.of, ofBatchId }]
                   : [];
               });
+            // IMP-01@engine FR 3: the «Невдала» rows too — of a file applied before, or already done by another batch.
+            const skippedFailed = (planned: readonly RowOutcome[], sameIn: string | null): SkippedRow[] => {
+              if (!pendingOutsideBalance) return [];
+              const skip = (row: number, ofTransactionId: string | null, ofBatchId: string) => ({
+                batchFileId: fileId,
+                row,
+                accountId,
+                ofTransactionId,
+                ofBatchId,
+              });
+              if (sameIn !== null)
+                return sameIn === batchId ? [] : p.failedRows.map((f) => skip(f.row, null, sameIn));
+              return revertedAlready(accountId, batchId, p.failedRows, planned, reversals.values()).map((s) =>
+                skip(s.row, s.of, s.ofBatchId),
+              );
+            };
+            let plannedIn = same;
+            const skippedOf = (planned: readonly RowOutcome[]): SkippedRow[] => [
+              ...skippedDuplicates(planned),
+              ...skippedFailed(planned, plannedIn),
+            ];
             // «Уже імпортовано» was read in the checks, before this write: the batch that had the file is locked while
             // the rows are bound to it, so its rollback (step C, which queues the restore) either finds them or comes
             // first — then the file is planned again without it (its rolled-back transactions are hidden from the plan)
@@ -1432,8 +1526,23 @@ export async function applyBatch(
             });
             if (!bound) {
               planned = await planOf(null);
+              plannedIn = null;
               await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned), only));
             }
+            // IMP-17@engine: a row whose operation the balance holds stays in the statement's closing figure. Read from
+            // the plan that is written.
+            for (const o of planned) {
+              if (
+                o.kind === "merge" ||
+                (o.kind === "duplicate" && (o.merge || posted.has(o.of.toLowerCase())))
+              )
+                inBalance.add(`${fileId}:${o.row}`);
+              // The same file applied before: which rows the balance holds is not planned now.
+              if (o.kind === "already-imported" && p.pending.has(o.row)) inBalance.add(`${fileId}:*`);
+            }
+            // Kept before the write commits: a retry after a crash does not plan again.
+            if (pendingOutsideBalance && p.pending.size > 0)
+              await ports.run((tx) => tx.saveInBalance(batchId, attemptId, [...inBalance]));
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
               // IMP-01 FR 16: a «Невдала» row reverses the «в обробці» one of its operation — kept as a hidden record of
@@ -1441,18 +1550,8 @@ export async function applyBatch(
               // it back. Nothing else of the row is written.
               if (o.kind === "revert") {
                 const f = failedByRow.get(o.row)!;
-                create.push({
-                  fileId,
-                  row: f.row,
-                  accountId,
-                  amount: f.amount,
-                  date: f.date,
-                  description: f.description,
-                  counterparty: null,
-                  balanceAfter: null,
-                  reverts: { transactionId: o.reverts, amount: pendingAmounts.get(o.reverts)! },
-                  ifUnlinked: "skip",
-                });
+                const reverts = { transactionId: o.reverts, amount: pendingAmounts.get(o.reverts)! };
+                create.push(revertInput(fileId, accountId, f, reverts, pendingOutsideBalance));
                 continue;
               }
               const r = byRow.get(o.row)!;
@@ -1604,10 +1703,17 @@ export async function applyBatch(
   // C: the counts, once; the audit entry (IMP-04 FR 10).
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
-  const statements = statementBalances(
+  const printed = statementBalances(
     prepared.map((p) => p.file),
     checked.decisions,
   );
+  let statements = printed;
+  if (pendingOutsideBalance) {
+    // What an earlier try of this apply planned and wrote, when this one did not plan.
+    const kept = await ports.run((tx) => tx.application(batchId));
+    for (const key of kept?.result.inBalance ?? []) inBalance.add(key);
+    statements = withoutPending(printed, prepared, inBalance);
+  }
   const finished = await finish(
     deps,
     ports.run,
@@ -1892,6 +1998,35 @@ export function statementBalances(
     });
   }
   return out;
+}
+
+/**
+ * IMP-17@engine, IMP-01@engine FR 3: where the file's own figures show that its closing balance holds the «в обробці»
+ * rows (opening + every row, the pending ones too, = closing), the account takes it without those the balance does not
+ * hold; a closing the file does not prove is kept as printed.
+ */
+function withoutPending(
+  statements: readonly StatementBalance[],
+  prepared: readonly { file: ReadyFile; pending: ReadonlyMap<number, string> }[],
+  inBalance: ReadonlySet<string>,
+): StatementBalance[] {
+  return statements.flatMap((statement) => {
+    const found = prepared.find((p) => p.file.review.batchFileId === statement.batchFileId);
+    const equation = found?.file.review.checks.controls.find((c) => c.kind === "balance-equation");
+    const closing = Money.of(statement.closing, statement.currency);
+    if (equation?.status !== "verified" || !closing.equals(Money.of(equation.declared!, statement.currency)))
+      return [statement];
+    // The file's figure was handed over by the apply that brought its rows in; it is not taken twice.
+    if (inBalance.has(`${statement.batchFileId}:*`)) return [];
+    const held = [...found!.pending].reduce(
+      (sum, [row, amount]) =>
+        inBalance.has(`${statement.batchFileId}:${row}`)
+          ? sum
+          : sum.plus(Money.of(amount, statement.currency)),
+      Money.zero(statement.currency),
+    );
+    return [{ ...statement, closing: closing.minus(held).toDecimalString() }];
+  });
 }
 
 /** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */

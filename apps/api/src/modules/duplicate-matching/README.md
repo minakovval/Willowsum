@@ -100,3 +100,4 @@ IMP-04@poc a) (хвиля 2, рядок 43): п. 1–6 — план партії
 Схема `duplicate_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Таблиць поки немає: пари «Не дубль» —
 у `transactions.duplicate_dismissals` (їх читають пошук і список у SQL модуля transactions).
 - FIN-03@main-flows FR 5 (G19, частина 2): обидві сторони пари в `GET /v1/duplicate-proposals` несуть `counterparty` і `description` (з `transactions`, у межах простору; пусті — `null`).
+- IMP-01@engine FR 3: `completes(posted, pending)` — вікно й допуск FR 6 окремою функцією; повернення пропущених рядків не записує «в обробці», чий проведений уже є.

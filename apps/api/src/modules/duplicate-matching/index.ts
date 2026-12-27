@@ -33,6 +33,7 @@ export {
   type SheetCandidate,
 } from "./application/index.ts";
 export {
+  completes,
   duplicateKey,
   normalizeDescription,
   outcomeCounts,

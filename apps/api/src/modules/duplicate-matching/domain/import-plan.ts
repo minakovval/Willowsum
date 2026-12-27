@@ -55,6 +55,21 @@ export const REPLACE_TOLERANCE_SHARE = "0.1";
 export function replaceTolerance(posted: Decimal): Decimal {
   return Decimal.min(new Decimal(REPLACE_TOLERANCE), posted.abs().times(REPLACE_TOLERANCE_SHARE));
 }
+
+/** FR 6: whether the posted row `posted` may complete the pending one `pending` (bank amounts and dates). */
+export function completes(
+  posted: { readonly amount: Money; readonly date: string },
+  pending: { readonly amount: Money; readonly date: string },
+): boolean {
+  const days = dayNumber(posted.date) - dayNumber(pending.date);
+  return (
+    posted.amount.currency === pending.amount.currency &&
+    days >= 0 &&
+    days <= REPLACE_WINDOW_DAYS &&
+    posted.amount.amount.isNegative() === pending.amount.amount.isNegative() &&
+    pending.amount.amount.minus(posted.amount.amount).abs().lte(replaceTolerance(posted.amount.amount))
+  );
+}
 /**
  * The most transactions the FR 5 and FR 6 steps of one plan may look at (every row counts each transaction of its
  * window). Dense windows (thousands of pending ones or of one amount within days) make the plan rows × transactions;

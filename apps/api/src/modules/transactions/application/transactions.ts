@@ -216,6 +216,8 @@ export interface TransactionsDeps extends HandOffDeps {
    * hiding then answers 500.
    */
   readonly duplicates: DuplicateCheck | null;
+  /** IMP-01@engine FR 3: whether a «в обробці» operation of the space is kept outside the balance; absent — no. */
+  readonly pendingOutsideBalance?: (householdId: string) => Promise<boolean>;
 }
 
 /** One side of a possible duplicate as the search finds it (FIN-03 FR 12). */

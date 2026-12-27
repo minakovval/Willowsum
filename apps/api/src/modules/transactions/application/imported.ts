@@ -137,7 +137,15 @@ export interface ImportedRowInput {
    * `failed`, «Очікує»: no journal event), and the reversed one is merged into it: its event is reversed, so its amount
    * leaves the balance; the rollback of the batch gives it back.
    */
-  readonly reverts?: { readonly transactionId: string; readonly amount: Money };
+  readonly reverts?: {
+    readonly transactionId: string;
+    readonly amount: Money;
+    /**
+     * IMP-01@engine FR 3 (switch on): the reversed one may hold one manual transaction merged into it; that one is the
+     * person's and is given back as its own. The rollback of the batch merges it again.
+     */
+    readonly releaseManual?: boolean;
+  };
   /**
    * What happens when the link (`mergeInto` or `replaces`) cannot be made now — the other transaction changed since
    * the plan read it: `write` (the default) writes the row on its own, `skip` writes nothing. Either way the row is in
@@ -561,7 +569,7 @@ export async function writeImport(
     }
   };
   const handOff = async (
-    action: "create" | "merge" | "update",
+    action: "create" | "merge" | "update" | "unmerge",
     before: StoredTransaction | null,
     after: StoredTransaction,
   ) => {
@@ -669,8 +677,18 @@ export async function writeImport(
       // all, as the caller asked).
       const linkId = (r.mergeInto ?? r.replaces?.transactionId ?? r.reverts?.transactionId)?.toLowerCase();
       let other: StoredTransaction | null = null;
+      let released: StoredTransaction | null = null;
       if (linkId !== undefined) {
         const found = held.has(linkId) ? await tx.find(householdId, linkId) : null;
+        // FIN-03@accounts FR 44: a replaced one may be merged already; its duplicates move to the completed row.
+        const merged =
+          found !== null && r.replaces === undefined ? await tx.duplicatesOf(householdId, found.id) : [];
+        if (merged.length === 1 && r.reverts?.releaseManual) {
+          await lockLinks(merged);
+          if (busy.has(merged[0]!.toLowerCase())) throw new ImportBusy();
+          const own = await tx.find(householdId, merged[0]!);
+          if (own?.source === "manual") released = own;
+        }
         const fits =
           found !== null &&
           found.accountId.toLowerCase() === account.accountId.toLowerCase() &&
@@ -699,8 +717,7 @@ export async function writeImport(
                 // FR 6; IMP-01 FR 16: a «в обробці» one is posted (owner, 2026-12-05) and replaced the same way.
                 (found.status === "pending" || found.bankStatus === "processing") &&
                 found.amount.equals(r.replaces!.amount)) &&
-          // FIN-03@accounts FR 44: a replaced one may be merged already; its duplicates move to the completed row.
-          (r.replaces !== undefined || (await tx.duplicatesOf(householdId, found.id)).length === 0);
+          (merged.length === 0 || released !== null);
         if (fits) other = found;
         else {
           unlinked.push({ fileId: r.fileId, row: r.row });
@@ -777,7 +794,7 @@ export async function writeImport(
       // FR 7 (owner, 2026-12-05; #1249): the person changed the pending row by hand — any field on its list, the money
       // fields too (they are not carried: the posting's money is the bank's, but an amount-only correction is a change).
       const changedByHand = (replaced?.manualFields ?? []).length > 0;
-      const row = await tx.insertImported(householdId, {
+      let row = await tx.insertImported(householdId, {
         id: deps.newId(),
         accountId: account.accountId,
         subaccountId: subaccount.subaccountId,
@@ -942,6 +959,23 @@ export async function writeImport(
           });
           merges.push({ transactionId: row.id, duplicateId: posted.id, mergeVersion: after.version });
         }
+      }
+      if (reversed && released) {
+        // IMP-01@engine FR 3: the bank's row stops counting, the person's own one counts again. The record points at it
+        // as a superseded one (no live duplicate), so the rollback of this batch can merge the two again.
+        const own = await tx.update(householdId, {
+          ...released,
+          hidden: false,
+          mergedInto: null,
+          version: released.version + 1,
+        });
+        await handOff("unmerge", released, own);
+        row = await tx.update(householdId, {
+          ...row,
+          mergedInto: own.id,
+          superseded: true,
+          version: row.version + 1,
+        });
       }
       // FIN-03@accounts FR 44: the records merged into the replaced one are now merged into the completed row, which so
       // stays «Об'єднано» with «Роз'єднати»; their category (and the replaced one's) goes on with them.
