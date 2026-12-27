@@ -435,18 +435,39 @@ function fieldShown(
 }
 
 /** `profiles` only order the variants; the tests and the check of the descriptions give their own. */
-export function readingsToShow(
+export const readingsToShow = (
   input: SearchInput,
   profiles: readonly Profile[] = ENABLED_PROFILES,
   work: Work = newWork(),
-): Shown {
+): Shown => showReadings(readOnce(input, work), profiles, work);
+
+/** One search without its variants: a caller that may search again shows only the reading it keeps. */
+export type ReadOnce =
+  | Extract<Shown, { kind: "refused" }>
+  | {
+      readonly kind: "read";
+      readonly input: SearchInput;
+      readonly prepared: Prepared;
+      readonly result: SearchResult;
+    };
+
+export function readOnce(input: SearchInput, work: Work): ReadOnce {
   const prepared = prepare(input, work);
   // A person who names the columns knows there is money.
   if (!input.answers?.roles) {
     const reason = refusalOf(input, prepared.table);
     if (reason) return { kind: "refused", reason };
   }
-  const result = searchPrepared(input, prepared, work);
+  return { kind: "read", input, prepared, result: searchPrepared(input, prepared, work) };
+}
+
+export function showReadings(
+  read: ReadOnce,
+  profiles: readonly Profile[] = ENABLED_PROFILES,
+  work: Work,
+): Shown {
+  if (read.kind === "refused") return read;
+  const { input, prepared, result } = read;
   const answers = input.answers ?? { table: input.table.firstRecord };
   const start: Leaf = { answers, result, answered: [], rows: rowsOf(prepared, result) };
   // Nothing to choose between: what is open is typed or asked row by row. An old year is shown on the card, and no

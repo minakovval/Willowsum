@@ -6,7 +6,8 @@ import {
   answerOwed,
   decideOwed,
   newWork,
-  readingsToShow,
+  readOnce,
+  showReadings,
   type FoundTable,
   type Owed,
   type SearchInput,
@@ -40,11 +41,20 @@ export interface TableRead {
 export const BY_RECORD = /^#\d+$/;
 
 /** The bound of the whole file's work, shared by every reading of every table; the rest of `Work` is per reading. */
-function within<T>(shared: Work, run: (work: Work) => T): T {
-  const work = { ...newWork(), rows: shared.rows, walked: shared.walked, cut: shared.cut };
-  const value = run(work);
-  Object.assign(shared, { rows: work.rows, walked: work.walked, cut: work.cut });
+function within<T>(file: Work, reading: Work, run: () => T): T {
+  Object.assign(reading, { rows: file.rows, walked: file.walked, cut: file.cut });
+  const value = run();
+  Object.assign(file, { rows: reading.rows, walked: reading.walked, cut: reading.cut });
   return value;
+}
+
+/**
+ * The work of another reading of the same table. What hangs on no answer about money or debt is taken over; `judged` is
+ * not, for its reads hold that meaning and its key does not.
+ */
+function nextWork(last: Work | null): Work {
+  const next = newWork();
+  return last ? { ...next, tables: last.tables, dated: last.dated, figures: last.figures } : next;
 }
 
 export function readTable(
@@ -56,19 +66,18 @@ export function readTable(
   const first = file.table.firstRecord;
   const run = (own: EngineTableAnswers) => {
     let refusedMoney: string | null = null;
-    const search = (balanceMeans: "money" | "debt" | null, answered = own) =>
-      within(work, (bounded) =>
-        readingsToShow(
-          { ...file.input, balanceMeans, answers: searchAnswers(first, answered, file.oldYear) },
-          undefined,
-          bounded,
-        ),
-      );
+    let last: Work | null = null;
+    // The variants of a reading are run only for the one that is shown: see below.
+    const search = (balanceMeans: "money" | "debt" | null, answered = own) => {
+      const reading = (last = nextWork(last));
+      const input = { ...file.input, balanceMeans, answers: searchAnswers(first, answered, file.oldYear) };
+      return { reading, read: within(work, reading, () => readOnce(input, reading)) };
+    };
     const used = own.moneyOrDebt ?? (file.holds === "money" ? "money" : null);
     // A state value that was not offered whole is named by the record that shows it.
     let answered = own;
     if (own.states?.some(({ value }) => BY_RECORD.test(value))) {
-      const bare = search(used, { ...own, states: [] });
+      const bare = search(used, { ...own, states: [] }).read;
       const open = bare.kind === "refused" ? [] : bare.result.open;
       const values = new Map<string, string>(
         open.flatMap((field) =>
@@ -78,9 +87,9 @@ export function readTable(
       const states = own.states.map((one) => ({ ...one, value: values.get(one.value) ?? one.value }));
       answered = { ...own, states };
     }
-    let shown = search(used, answered);
+    let found = search(used, answered);
     let owed: Owed | null = null;
-    const rows = shown.kind === "refused" ? null : shown.result.rowsRead;
+    const rows = found.read.kind === "refused" ? null : found.read.result.rowsRead;
     if (rows) {
       owed = decideOwed({
         ...rows.input,
@@ -97,8 +106,10 @@ export function readTable(
         }
       }
       const means = owed.balanceMeans?.value ?? null;
-      if (means !== used) shown = search(means, answered);
+      if (means !== used) found = search(means, answered);
     }
+    const { reading, read } = found;
+    const shown = within(work, reading, () => showReadings(read, undefined, reading));
     return { shown, owed, refusedMoney };
   };
   const { value, kept } = fitting(first, answers, run, rejected);
