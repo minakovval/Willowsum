@@ -233,16 +233,12 @@ describe("ENG-08 the engine reads a whole file", () => {
     }
     const file = bytes(lines);
     readEngineFile(file, ACCOUNT, {}, zlibUnzip);
-    // A busy machine slows one pass at random, slow code slows them all: up to three passes, the best one counts.
-    let best = Infinity;
-    for (let pass = 0; pass < 3 && best >= 2000; pass += 1) {
-      const started = performance.now();
-      const reading = readEngineFile(file, ACCOUNT, { tables: { "1": { dateOrder: "dmy" } } }, zlibUnzip);
-      best = Math.min(best, performance.now() - started);
-      expect(operationsOf(reading).length).toBe(5000);
-    }
-    expect(best).toBeLessThan(2000);
-  }, 20_000);
+    const started = performance.now();
+    const reading = readEngineFile(file, ACCOUNT, { tables: { "1": { dateOrder: "dmy" } } }, zlibUnzip);
+    const took = performance.now() - started;
+    expect(operationsOf(reading).length).toBe(5000);
+    expect(took).toBeLessThan(2000);
+  });
 });
 
 describe("ENG-07 a figure or a row is counted once over the tables of one account", () => {
