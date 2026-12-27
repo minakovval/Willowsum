@@ -99,6 +99,12 @@ export interface EngineOpenField {
 
 export interface EngineOperation {
   readonly record: number;
+  /** The number the old reading gives the same row. */
+  readonly row: number;
+  /** The words of the cells that are no date, amount or account: the description where no other reading has one. */
+  readonly text: string | null;
+  /** Digests of the cells, to check a text of the old reading against this row; never kept. */
+  readonly cells?: readonly string[];
   readonly date: string | null;
   readonly amount: string | null;
   readonly fee: string | null;
@@ -124,6 +130,8 @@ export interface EngineTable {
     readonly date: number | null;
   };
   readonly operations: readonly EngineOperation[];
+  /** The records of the operations, oldest first; null when the order is not known. */
+  readonly chronological: readonly number[] | null;
 }
 
 export interface EngineBlock {
@@ -162,6 +170,11 @@ export interface EngineReading {
   readonly skippedSheets: readonly { readonly name: string; readonly reason: string }[];
   readonly report: readonly {
     readonly record: number;
+    /** As `EngineOperation.row`. */
+    readonly row: number;
+    /** Of a row that may be an operation and is in none: its description cells, and the digests as on an operation. */
+    readonly text?: string | null;
+    readonly cells?: readonly string[];
     readonly class: string;
     readonly reason: string;
     readonly marks: readonly string[];

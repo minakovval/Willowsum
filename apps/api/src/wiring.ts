@@ -965,6 +965,10 @@ export function workerQueues(
                   : {}),
                 // One parser per worker: its own limit of parse workers at a time on top of the heavy-job limit;
                 // a history file's read (BUD-21 a) takes the same turns.
+                // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
+                newEngine: () => Promise.resolve(false),
+                readEngine: (bytes, input, answers) =>
+                  importParser.readEngine(() => Promise.resolve(bytes), input, answers),
                 parser: importParser,
                 history: importParser,
               },

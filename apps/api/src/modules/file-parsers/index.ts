@@ -33,6 +33,7 @@ export {
   ORIGINAL_LIMITS,
   READ_LIMITS,
   TABLE_WINDOW_LIMITS,
+  statementOfEngine,
 } from "./application/index.ts";
 export type {
   EngineAccount,
@@ -44,6 +45,7 @@ export type {
   EngineOperation,
   EnginePrevious,
   EngineReading,
+  EngineStatement,
   EngineRejected,
   EngineStatus,
   EngineTable,

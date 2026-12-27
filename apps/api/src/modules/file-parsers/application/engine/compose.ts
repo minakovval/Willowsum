@@ -20,6 +20,7 @@ import {
 import { codeOf } from "./answers.ts";
 import { masked } from "./plain.ts";
 import { capped, tableGroups } from "./status.ts";
+import { shownWords, textDigest } from "./text.ts";
 import { BY_RECORD, readTable, type TableRead } from "./table.ts";
 import type {
   EngineAnswers,
@@ -42,6 +43,8 @@ export interface Source {
   readonly numeric: (record: number, column: number) => boolean;
   /** A cell of a book whose value the file does not keep. */
   readonly unvalued?: (record: number, column: number) => boolean;
+  /** The number the old reading of the file gives the record's row. */
+  readonly rowOf: (record: number) => number;
 }
 
 const range = (from: number, to: number): number[] =>
@@ -254,7 +257,7 @@ export function compose(
   return {
     engineVersion: ENGINE_VERSION,
     refused,
-    tables: statements.map((read) => tableOf(cells, read, blockOf)),
+    tables: statements.map((read) => tableOf(source, read, blockOf)),
     open,
     blocks: blocks.map((block) => ({
       id: block.id,
@@ -266,14 +269,7 @@ export function compose(
       marks: block.marks,
     })),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
-    report: statements.flatMap((read) =>
-      read.result!.report.map((row) => ({
-        record: row.record,
-        class: row.class,
-        reason: row.reason,
-        marks: row.marks,
-      })),
-    ),
+    report: statements.flatMap((read) => reportOf(source, read)),
     unplaced,
     replaced,
     rejected,
@@ -412,8 +408,33 @@ function accountsOf(
   return { reading };
 }
 
+const digests = (line: readonly string[]): string[] =>
+  line.flatMap((cell) => (cell.trim() === "" ? [] : textDigest(cell)));
+
+function reportOf({ cells, rowOf }: Source, read: TableRead): EngineReading["report"] {
+  const result = read.result!;
+  const counted = new Set(result.reading?.operations.map(({ record }) => record));
+  return result.report.map((line) => ({
+    record: line.record,
+    row: rowOf(line.record),
+    class: line.class,
+    reason: line.reason,
+    marks: line.marks,
+    ...((line.class === "operation" || line.class === "unrecognised") &&
+      !counted.has(line.record) && {
+        text: shownWords(
+          cells[line.record]!.filter((_, column) => result.columns[column]?.value === "description"),
+        ),
+        cells: digests(cells[line.record]!),
+      }),
+  }));
+}
+
+/** The roles whose cells are words about the operation. */
+const WORDS = new Set<string | null>([null, "description", "unused"]);
+
 function tableOf(
-  cells: Source["cells"],
+  { cells, rowOf }: Source,
   read: TableRead & { readonly header: number | null },
   blockOf: ReadonlyMap<number, number>,
 ): unknown {
@@ -428,8 +449,14 @@ function tableOf(
       role: rule.value,
     })),
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
+    chronological: result.reading?.chronological ?? null,
     operations: (result.reading?.operations ?? []).map((operation) => ({
       ...operation,
+      row: rowOf(operation.record),
+      text: shownWords(
+        cells[operation.record]!.filter((_, column) => WORDS.has(result.columns[column]?.value ?? null)),
+      ),
+      cells: digests(cells[operation.record]!),
       block: blockOf.get(operation.record) ?? null,
     })),
   };

@@ -10,6 +10,7 @@ import {
   type ReadOptions,
   type StatementChecks,
   FLAG_SEVERITY,
+  type EngineReading,
   type StatementOptions,
   type StatementParse,
   type StatementEvent,
@@ -44,6 +45,7 @@ import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.t
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, releaseJoined, splitDisproved, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /**
@@ -438,7 +440,7 @@ export interface ParseAccount {
 }
 
 /** The other modules as the parse job uses them (adapters/queue wires file-storage, import-recipes, accounts, household). */
-export interface ParsePorts {
+export interface ParsePorts extends NewEnginePorts {
   /** The original's bytes; null — it is gone. */
   original(householdId: string, fileId: string): Promise<Uint8Array | null>;
   recipe(householdId: string, recipeId: string): Promise<ParseRecipe | null>;
@@ -536,6 +538,8 @@ export interface SealedParse {
   readonly readOptions?: ReadOptions;
   /** The rows are those of a corrected error file's statement; a re-parse reads the file as uploaded (no such mark). */
   readonly corrected?: true;
+  /** ENG-08@engine FR 16: the new engine's reading the events were made from; absent — the old engine read the file. */
+  readonly engine?: EngineReading;
 }
 
 /** The encoding and delimiter a reading chose, as read options. */
@@ -556,6 +560,7 @@ export const parsePurpose = (batchFileId: string, parseId: string): string =>
 function needsReview(checks: StatementChecks, accountId: string | null): boolean {
   return (
     accountId === null ||
+    checks.engineReview === true ||
     checks.account.status === "mismatch" ||
     checks.flags.length > 0 ||
     checks.clarifications.length > 0 ||
@@ -701,15 +706,34 @@ export async function runParse(
     throw error;
   }
   const { recipe, recipeFormat } = read;
-  if (read.parsed.events.events.length === 0) return refuse("NO_TRANSACTIONS");
+  let anew: EngineAnswer | null = null;
+  if (!corrected) {
+    try {
+      anew = await readAnew(tx, ports, {
+        householdId,
+        batchId: job.batchId,
+        bytes,
+        uploadedAt: file.createdAt,
+        accountId,
+        account,
+        debt: account !== null && READ_BY_KIND.has(account.kind),
+        old: read.parsed,
+      });
+    } catch (error) {
+      if (error instanceof ParseRefused) return refuse(error.code);
+      throw error;
+    }
+    if (anew && "refusal" in anew) return refuse(anew.refusal);
+  }
+  const made = anew?.made ?? null;
+  const reading = made?.parsed ?? read.parsed;
+  if (reading.events.events.length === 0) return refuse("NO_TRANSACTIONS");
   // IMP-14@import FR 4, FR 5: the batch this file corrects — one of this space only (the lookup is the space's) — and
   // its account, offered when the original's files were all for the one; the balance of a correction is not reconciled.
   const corrects =
     corrected?.batchId && corrected.batchId !== job.batchId ? await tx.findBatch(corrected.batchId) : null;
   const suggested = corrects ? await originalAccount(tx, ports, householdId, corrects.id) : null;
-  const parsed = corrects
-    ? { ...read.parsed, checks: withoutBalanceChecks(read.parsed.checks) }
-    : read.parsed;
+  const parsed = corrects ? { ...reading, checks: withoutBalanceChecks(reading.checks) } : reading;
 
   const sealed: SealedParse = {
     v: 1,
@@ -718,6 +742,7 @@ export async function runParse(
     events: parsed.events,
     readOptions: { ...recipe?.options, ...chosenBy(parsed.reading) },
     ...(corrected ? { corrected: true as const } : {}),
+    ...(made ? { engine: made.engine } : {}),
   };
   // The worker bounds the answer in characters; as UTF-8 it can be three times that. Over the stored ceiling the file
   // is refused for good, never retried (a job that fails on every attempt would keep the batch «в обробці»).
@@ -728,6 +753,7 @@ export async function runParse(
     ...parse,
     usedRecipeId: recipe?.id ?? null,
     usedRecipeVersion: recipe?.version ?? null,
+    ...(made ? { engineVersion: made.engine.engineVersion } : {}),
     profileSetVersion: PARSE_PROFILE_SET_VERSION,
     recipeFormat,
     similar: read.similar ?? null,

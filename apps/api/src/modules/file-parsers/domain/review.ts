@@ -130,6 +130,11 @@ export interface StatementChecks {
   }[];
   /** FLW-10@main-flows AC1, IMP-08@main-flows FR 4, AC27: the facts of the file's card; absent in checks recorded before. */
   readonly card?: FileCard;
+  /**
+   * ENG-08@engine FR 16: the new engine read the file and left something to the person (an open field, its own review or
+   * a status that is not verified). Absent — the old reading, or nothing left.
+   */
+  readonly engineReview?: true;
 }
 
 export interface ReviewInput {
