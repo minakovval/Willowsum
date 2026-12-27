@@ -376,7 +376,7 @@ async function undone(space: Space, batchId: string): Promise<void> {
 const OTHER_2 = "18.04.2026;-2.00;OTHER SHOP;Виконано";
 
 describe("IMP-01@engine FR 3: «Невдала» reverses a «в обробці» row merged with a manual one", () => {
-  it("IMP-01@engine, AC 3: the bank's row stops counting and the manual one is the person's own again; a rollback merges them back", async () => {
+  it("IMP-01@engine, AC 5: the bank's row stops counting and the manual one is the person's own again; a rollback merges them back", async () => {
     const space = await funded();
     const own = await manual(space);
     await applied(space, HOLD);
@@ -396,7 +396,7 @@ describe("IMP-01@engine FR 3: «Невдала» reverses a «в обробці�
     expect(await spent(space)).toBe("20.00");
   });
 
-  it("IMP-01@engine, AC 3: the person deletes their own one after «Невдала» — nothing of the operation counts, the rollback still goes", async () => {
+  it("IMP-01@engine, AC 5: the person deletes their own one after «Невдала» — nothing of the operation counts, the rollback still goes", async () => {
     const space = await funded();
     const own = await manual(space);
     await applied(space, HOLD);
@@ -436,14 +436,14 @@ describe("IMP-01@engine FR 3: a «Невдала» row skipped by a later batch 
     return space;
   }
 
-  it("IMP-01@engine, AC 3: the later batch's «Невдала» reverses the row the rollback gave back", async () => {
+  it("IMP-01@engine, AC 5: the later batch's «Невдала» reverses the row the rollback gave back", async () => {
     const space = await chain(true, false);
     expect(await shown(space)).toEqual([]);
     expect(await balance(space)).toBe("98.00");
     expect(await spent(space)).toBe("2.00");
   });
 
-  it("IMP-01@engine, AC 3: the same file in the later batch — its «Невдала» comes back too", async () => {
+  it("IMP-01@engine, AC 5: the same file in the later batch — its «Невдала» comes back too", async () => {
     const space = await chain(true, true);
     expect(await shown(space)).toEqual([]);
     expect(await balance(space)).toBe("99.00");
