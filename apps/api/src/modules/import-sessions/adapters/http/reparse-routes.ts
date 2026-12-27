@@ -35,9 +35,9 @@ import { handOffNow, importSessionsServices } from "./services.ts";
  * or the audit.
  */
 const MODULE = "import-sessions";
-const WRITE = { permission: "household.data.write", feature: "data.import" } as const;
-const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
-const extensible = { "x-extensible-enum": true } as const;
+export const WRITE = { permission: "household.data.write", feature: "data.import" } as const;
+export const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+export const extensible = { "x-extensible-enum": true } as const;
 /** The kinds of a person's decision (`DecisionInput`). */
 const LOST_KINDS = [
   "file-account",
@@ -56,7 +56,7 @@ const LOST_KINDS = [
   "file-categories",
 ] as const;
 /** #624, security review of #803: the process's bound on each space's re-parses (the hour's ceiling, two at once). */
-const REPARSE_GATE = createReparseGate();
+export const REPARSE_GATE = createReparseGate();
 
 const recipeChoice = {
   /** A template of the space (FR 8). */
@@ -86,7 +86,7 @@ const sideSchema = z
   })
   .nullable();
 
-const previewSchema = z.object({
+export const previewSchema = z.object({
   rowsBefore: z.number().int(),
   rowsAfter: z.number().int(),
   changed: z.number().int(),
@@ -121,7 +121,7 @@ const previewSchema = z.object({
   recipeFormat: z.enum(["match", "changed", "unknown"]).meta(extensible),
 });
 
-const present = (p: ReparsePreview): z.input<typeof previewSchema> => ({
+export const present = (p: ReparsePreview): z.input<typeof previewSchema> => ({
   rowsBefore: p.rowsBefore,
   rowsAfter: p.rowsAfter,
   changed: p.changed,
@@ -143,7 +143,7 @@ const present = (p: ReparsePreview): z.input<typeof previewSchema> => ({
 });
 
 /** The refusals of a re-parse: «Партію вже застосовано», the confirmation missing, the original not read. */
-async function reparseGuarded<T>(work: () => Promise<T>): Promise<T> {
+export async function reparseGuarded<T>(work: () => Promise<T>): Promise<T> {
   return guarded(async () => {
     try {
       return await work();
@@ -166,13 +166,28 @@ async function reparseGuarded<T>(work: () => Promise<T>): Promise<T> {
   });
 }
 
+/** The re-parse's side of the request: the space's transaction, key, ports and gate. */
+export function reparseContext(ctx: ProtectedContext): ReparseContext {
+  const { deps, parse } = importSessionsServices(ctx);
+  if (!parse?.reparse) throw new ApiProblem("INTERNAL");
+  const { householdId } = ctx.principal;
+  return {
+    deps,
+    run: (work) => inSpace(ctx, (q) => work(batchesTx(q))),
+    open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
+    ports: parse.reparse,
+    householdId,
+    gate: REPARSE_GATE,
+  };
+}
+
 /** The services of a re-parse, the request's recipe resolved: a template of the space, or one from the editor. */
 async function reparseOf(
   ctx: ProtectedContext,
   body: { readonly recipeId?: string | undefined; readonly recipe?: unknown },
 ): Promise<{ context: ReparseContext; choice: ReparseRecipe }> {
   owner(ctx);
-  const { deps, parse } = importSessionsServices(ctx);
+  const { parse } = importSessionsServices(ctx);
   if (!parse?.reparse) throw new ApiProblem("INTERNAL");
   const { householdId } = ctx.principal;
   const hasRecipe = body.recipe !== undefined;
@@ -216,17 +231,7 @@ async function reparseOf(
       },
     };
   }
-  return {
-    choice,
-    context: {
-      deps,
-      run: (work) => inSpace(ctx, (q) => work(batchesTx(q))),
-      open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
-      ports: parse.reparse,
-      householdId,
-      gate: REPARSE_GATE,
-    },
-  };
+  return { choice, context: reparseContext(ctx) };
 }
 
 const PROBLEMS = [

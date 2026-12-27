@@ -7,6 +7,7 @@ import { importDraftRoutes } from "./http/draft-routes.ts";
 import { importErrorFileRoutes } from "./http/error-file-routes.ts";
 import { importOriginRoutes } from "./http/origin-routes.ts";
 import { importHistoryRoutes } from "./http/record-routes.ts";
+import { importEngineReadingRoutes } from "./http/engine-reading-routes.ts";
 import { importReparseRoutes } from "./http/reparse-routes.ts";
 import { importReviewRoutes } from "./http/review-routes.ts";
 import { importWrittenRoutes } from "./http/written-routes.ts";
@@ -17,6 +18,7 @@ export const importSessionsRoutes = [
   ...importDraftRoutes,
   ...importReviewRoutes,
   ...importReparseRoutes,
+  ...importEngineReadingRoutes,
   ...historyFileRoutes,
   ...importHistoryRoutes,
   ...importOriginRoutes,

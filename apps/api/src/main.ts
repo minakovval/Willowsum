@@ -1046,6 +1046,8 @@ const server = buildServer({
                         newEngine: () => Promise.resolve(false),
                         readEngine: (bytes, input, answers) =>
                           apiParser!.readEngine(() => Promise.resolve(bytes), input, answers),
+                        readBoth: (bytes, statement, input, answers) =>
+                          apiParser!.readBoth(() => Promise.resolve(bytes), statement, input, answers),
                         parser: apiParser!,
                       }),
                     },
