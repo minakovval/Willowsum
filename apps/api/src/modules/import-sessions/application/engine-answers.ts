@@ -18,7 +18,7 @@ export interface AnswerField {
   readonly field: string;
 }
 
-export const FILE_ANSWER_KEYS = ["encoding", "delimiter", "oldYear", "split", "owners"] as const;
+export const FILE_ANSWER_KEYS = ["encoding", "delimiter", "oldYear", "split", "owners", "balance"] as const;
 
 export interface AnswersChange {
   /** Already of the asked shape (`shapedAnswers`). */
@@ -76,6 +76,7 @@ function flat(answers: EngineAnswers): Values {
   put(null, "oldYear", answers.oldYear);
   put(null, "split", answers.accounts?.split);
   put(null, "owners", answers.accounts?.owners);
+  put(null, "balance", answers.balance);
   for (const [key, own] of Object.entries(answers.tables ?? {}))
     for (const field of TABLE_ANSWER_KEYS) put(Number(key), field, own[field]);
   return out;
@@ -300,6 +301,9 @@ function described(field: string, value: unknown): string {
         items,
         items.map((item) => known("recordClass", item["value"])),
       );
+    // ENG-07@engine FR 16: the bank's balance is never told, only that it was typed.
+    case "balance":
+      return "typed";
     // A typed sum: only that it was typed (FR 13).
     case "debited":
       return counted(items, []);

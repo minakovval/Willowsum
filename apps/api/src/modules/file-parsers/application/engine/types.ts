@@ -56,6 +56,12 @@ export interface EngineTableAnswers {
   readonly feeIncluded?: boolean;
 }
 
+/** ENG-07@engine FR 12: the bank's balance as typed, exact decimal texts; `opening` only when no start is known. */
+export interface EngineBalance {
+  readonly closing: string;
+  readonly opening?: string;
+}
+
 export interface EngineAnswers {
   readonly encoding?: string;
   readonly delimiter?: string;
@@ -67,6 +73,7 @@ export interface EngineAnswers {
   /** «Рік правильний»: the years the file's `old-year` fields show; a list once there are several. */
   readonly oldYear?: number | readonly number[];
   /** By the first record of the table. */
+  readonly balance?: EngineBalance;
   readonly tables?: Readonly<Record<string, EngineTableAnswers>>;
 }
 
@@ -153,6 +160,8 @@ export interface EngineGroup {
   readonly review: readonly number[];
   /** The printed closing balance, as `GroupStatus.closing`. */
   readonly closing: string | null;
+  /** The printed opening balance, as `GroupStatus.opening`. */
+  readonly opening: string | null;
 }
 
 export interface EngineStatus {
@@ -189,5 +198,9 @@ export interface EngineReading {
   readonly replaced: readonly number[];
   readonly rejected: readonly EngineRejected[];
   readonly status: EngineStatus;
+  /** ENG-07@engine FR 12: what may be typed for the file now; absent or null — nothing. Set after the worker. */
+  readonly balanceEntry?: "closing" | "closing-and-opening" | null;
+  /** The typed balance the status stands on; `startConfirmed` — the start is printed or the statement before's. */
+  readonly entered?: { readonly closing: string; readonly startConfirmed: boolean };
   readonly review: boolean;
 }

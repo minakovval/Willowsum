@@ -1,7 +1,9 @@
 // ENG-08@engine FR 16: the file read by the new engine, behind the port that says so for a space. The old reading stays
 // for what the new one does not give; a corrected error file is never read here.
 import {
+  balanceTarget,
   statementOfEngine,
+  withBalance,
   type BothReadings,
   type EngineAnswers,
   type EngineInput,
@@ -18,6 +20,16 @@ import { without } from "./engine-answers.ts";
 export interface NewEnginePorts {
   /** ENG-08@engine FR 16: whether the space's files are read by the new engine; absent — they are not. */
   newEngine?(householdId: string): Promise<boolean>;
+  /**
+   * ENG-07@engine FR 12: the account's balance in the currency at the end of the day before `day`, an exact decimal;
+   * null or an absent port — the app has none to start from.
+   */
+  startBalance?(
+    householdId: string,
+    accountId: string,
+    currency: string,
+    day: string,
+  ): Promise<string | null>;
   /** The new engine's reading of the bytes, in the isolated worker; absent — there is none. */
   readEngine?(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers): Promise<EngineReading>;
   /**
@@ -72,7 +84,8 @@ type Previous = Pick<ReviewBatchesTx, "previousStatement">;
 async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<EnginePrevious | null> {
   if (file.accountId === null || file.debt) return null;
   const bounds = (await tx.previousStatement(file.accountId, file.batchId))?.bounds;
-  if (!bounds?.end || bounds.closing === null || bounds.balanceUnclear) return null;
+  // ENG-07@engine FR 12: a figure a person typed proves nothing of the next file.
+  if (!bounds?.end || bounds.closing === null || bounds.balanceUnclear || bounds.closingEntered) return null;
   const { closing, currency, end } = bounds;
   return { account: file.accountId, currency, closing, lastDate: end, rows: [] };
 }
@@ -96,6 +109,30 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
   return { input, holds };
 }
 
+/** ENG-07@engine FR 12: the reading with the balance the person may type, and typed, laid over it. */
+async function balanced(
+  ports: NewEnginePorts,
+  file: Omit<EngineFile, "old">,
+  { input, holds }: Awaited<ReturnType<typeof inputOf>>,
+  reading: EngineReading,
+  answers: EngineAnswers,
+): Promise<EngineReading> {
+  if (reading.refused !== null) return reading;
+  const { accountId, account, householdId } = file;
+  const target = balanceTarget(
+    reading,
+    accountId === null || holds === null
+      ? null
+      : { id: accountId, holds, currencies: account?.currencies ?? [] },
+  );
+  // Asked only where the file prints no opening balance to start from.
+  const app =
+    target && target.opening === null
+      ? ((await ports.startBalance?.(householdId, accountId!, target.currency, target.firstDay)) ?? null)
+      : null;
+  return withBalance(reading, target, answers.balance, { app, previous: input.previous ?? null });
+}
+
 /** The engine's reading as a refusal of the file, or as the statement it makes beside the old reading. */
 function answerOf(
   old: StatementParse,
@@ -104,9 +141,10 @@ function answerOf(
   answers: EngineAnswers,
 ): EngineAnswer {
   if (reading.refused !== null) return { refusal: REFUSALS[reading.refused] ?? "CORRUPTED" };
-  // ENG-07@engine FR 9: an answer the reading could not use answers nothing, and an encoding may change only the names.
+  // ENG-07@engine FR 9: an answer the reading could not use answers nothing, an encoding may change only the names,
+  // and a typed balance is a proof or a mismatch (FR 12), never an answer to what was asked about the rows.
   const used = without(answers, reading.rejected).answers;
-  const inForce = Object.keys(used).some((key) => key !== "encoding");
+  const inForce = Object.keys(used).some((key) => key !== "encoding" && key !== "balance");
   return { made: statementOfEngine(old, reading, holds, inForce) };
 }
 
@@ -119,11 +157,11 @@ export async function readAnew(
   answers: () => Promise<EngineAnswers>,
 ): Promise<EngineAnswer | null> {
   if (!ports.readEngine || !(await ports.newEngine?.(file.householdId))) return null;
-  const { input, holds } = await inputOf(tx, file);
+  const told = await inputOf(tx, file);
   const country = file.old.events.country?.code ?? null;
   const given = await answers();
-  const reading = await ports.readEngine(file.bytes, { ...input, country }, given);
-  return answerOf(file.old, reading, holds, given);
+  const read = await ports.readEngine(file.bytes, { ...told.input, country }, given);
+  return answerOf(file.old, await balanced(ports, file, told, read, given), told.holds, given);
 }
 
 /**
@@ -138,7 +176,10 @@ export async function readBothAnew(
   answers: EngineAnswers,
 ): Promise<{ readonly old: StatementParse; readonly answer: EngineAnswer } | null> {
   if (!ports.readBoth || !(await ports.newEngine?.(file.householdId))) return null;
-  const { input, holds } = await inputOf(tx, file);
-  const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, input, answers);
-  return { old, answer: answerOf(old, engine, holds, answers) };
+  const told = await inputOf(tx, file);
+  const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, told.input, answers);
+  return {
+    old,
+    answer: answerOf(old, await balanced(ports, file, told, engine, answers), told.holds, answers),
+  };
 }

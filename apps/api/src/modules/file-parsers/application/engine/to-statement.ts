@@ -153,11 +153,16 @@ function unread(line: Line, old: StatementEvent | undefined): StatementEvent {
  * The printed closing balance of the one table: where the engine proved it, or found that it does not agree — then the
  * person chooses whether the account takes it (IMP-17@engine FR 2).
  */
-function closingOf({ tables, status }: EngineReading, holds: EngineAccount["holds"] | null): string | null {
+function closingOf(
+  { tables, status, entered }: EngineReading,
+  holds: EngineAccount["holds"] | null,
+): string | null {
   // How a printed debt is signed is not proven here.
   if (holds === "debt" || tables.length !== 1 || status.groups.length !== 1) return null;
   const [group] = status.groups as [EngineReading["status"]["groups"][number]];
-  return group.status.startsWith("verified") || group.status === "mismatch" ? group.closing : null;
+  if (!group.status.startsWith("verified") && group.status !== "mismatch") return null;
+  // ENG-07@engine FR 12: the typed figure is the bank's closing balance.
+  return entered?.closing ?? group.closing;
 }
 
 const KEPT_FLAGS = new Set<BatchFlag["code"]>(["formula-cells", "hidden-sheets", "foreign-account"]);
@@ -251,6 +256,8 @@ export function statementOfEngine(
           opening: null,
           closing,
           currency,
+          // A person's figure is no evidence for another file.
+          ...(reading.entered && closing !== null && { closingEntered: true as const }),
         },
         account,
         signs: { rows: [], unconfirmed: [], card: null },

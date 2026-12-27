@@ -130,6 +130,8 @@ export interface GroupStatus {
    * Null — none is printed, or it is not known to be money of the account.
    */
   readonly closing: string | null;
+  /** The opening balance as a line of its own prints it, under `closing`'s conditions; never one taken from the rows. */
+  readonly opening: string | null;
 }
 
 export interface FileStatus {
@@ -427,6 +429,7 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
     checks: Object.freeze(checks),
     question: failed.some((c) => BALANCE_KINDS.includes(c.kind)) ? QUESTION : null,
     closing: balanceMeans === "money" && printedEnd && isExact(printedEnd) ? printedEnd.toFixed() : null,
+    opening: balanceMeans === "money" && atStart && isExact(atStart.value) ? atStart.value.toFixed() : null,
   });
 }
 

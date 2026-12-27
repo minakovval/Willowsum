@@ -171,6 +171,7 @@ export function brokenStatus(
       checks: Object.freeze([]),
       question: QUESTION,
       closing: null,
+      opening: null,
     }),
   ]);
 }

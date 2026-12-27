@@ -33,6 +33,7 @@ import {
   rollbackStatement,
   setOpeningBalance,
   openingBalanceOf,
+  balanceBeforeDay,
   restoreOpeningBalance,
   removeImportedAccount,
   removeImportedWallet,
@@ -199,6 +200,29 @@ export interface AccountStatements {
   >;
   /** IMP-17@PoC FR 3: the rollback of a batch's statement step — the adjustment as it was before the batch. */
   rollback(householdId: string, input: StatementRollbackInput): Promise<StatementRollbackResult>;
+}
+
+/**
+ * ENG-07@engine FR 12 (module import-sessions, the new engine): where the operations of a file start in the account —
+ * its balance at the end of the day before `day`, or null when the journal cannot say for sure (`balanceBeforeDay`).
+ */
+export interface StartBalances {
+  balanceBefore(
+    householdId: string,
+    accountId: string,
+    currency: string,
+    day: string,
+  ): Promise<string | null>;
+}
+
+/** `db` is the accounts module's own database. */
+export function createStartBalances(db: ModuleDatabase, ledger: Ledger): StartBalances {
+  return {
+    balanceBefore: (householdId, accountId, currency, day) =>
+      db.inHousehold(householdId, (q) =>
+        balanceBeforeDay({ ledger }, accountsTx(q), householdId, accountId, currency, day),
+      ),
+  };
 }
 
 /** `db` is the accounts module's own database; `services` the same as the routes'. */

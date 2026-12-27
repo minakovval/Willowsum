@@ -1305,6 +1305,9 @@ async function answerGated(
     // An encoding or a delimiter the file does not read in is a refusal, never dropped: the tables went with it.
     if (rejected.some((r) => (r.field === "encoding" || r.field === "delimiter") && change.set?.[r.field]))
       throw new ParseRefused("CORRUPTED");
+    // ENG-07@engine FR 12: a balance sent now that cannot be used is refused with its reason, and nothing is written.
+    const refused = change.set?.balance && rejected.find((r) => r.field === "balance");
+    if (refused) throw new AnswersRefused([{ path: "set.balance", issue: refused.code }]);
     const unused = without(answers, rejected);
     const left =
       unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);

@@ -25021,6 +25021,10 @@ export interface operations {
                                     };
                                     split?: string;
                                 };
+                                balance?: {
+                                    closing: string;
+                                    opening?: string;
+                                };
                                 delimiter?: string;
                                 encoding?: string;
                                 oldYear?: number | number[];
@@ -25064,6 +25068,7 @@ export interface operations {
                                     };
                                 };
                             };
+                            balanceEntry: ("closing" | "closing-and-opening") | null;
                             blocks: {
                                 currency: string | null;
                                 id: number;
@@ -25091,6 +25096,10 @@ export interface operations {
                                                 [key: string]: string;
                                             };
                                             split?: string;
+                                        };
+                                        balance?: {
+                                            closing: string;
+                                            opening?: string;
                                         };
                                         delimiter?: string;
                                         encoding?: string;
@@ -25273,6 +25282,7 @@ export interface operations {
                             owners?: unknown;
                             split?: unknown;
                         };
+                        balance?: unknown;
                         delimiter?: unknown;
                         encoding?: unknown;
                         oldYear?: unknown;

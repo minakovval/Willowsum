@@ -231,6 +231,7 @@ describe("ENG-08@engine FR 16: the flag of the new engine", () => {
           report: [],
           unplaced: [],
           open: [],
+          rejected: [],
           review: true,
           status: { status: "unverified", groups: [], outOfMovement: [] },
         }) as unknown as EngineReading,

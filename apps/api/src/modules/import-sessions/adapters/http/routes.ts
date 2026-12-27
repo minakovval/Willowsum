@@ -1805,6 +1805,7 @@ export function checksWithout(checks: FileReview["checks"]): unknown {
             "firstDayAmounts",
             "lastDayAmounts",
             "balanceUnclear",
+            "closingEntered",
           ]),
         }
       : {}),

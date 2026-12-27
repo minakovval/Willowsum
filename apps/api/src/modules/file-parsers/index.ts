@@ -37,11 +37,14 @@ export {
   statementOfEngine,
   ANSWER_CODES,
   shapedAnswers,
+  balanceTarget,
+  withBalance,
   TABLE_ANSWER_KEYS,
 } from "./application/index.ts";
 export type {
   EngineAccount,
   EngineAnswers,
+  EngineBalance,
   EngineBlock,
   EngineGroup,
   EngineInput,

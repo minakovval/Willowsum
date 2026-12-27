@@ -55716,6 +55716,21 @@
                                                 }
                                               ]
                                             },
+                                            "balance": {
+                                              "type": "object",
+                                              "properties": {
+                                                "closing": {
+                                                  "type": "string"
+                                                },
+                                                "opening": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "closing"
+                                              ],
+                                              "additionalProperties": false
+                                            },
                                             "tables": {
                                               "type": "object",
                                               "propertyNames": {
@@ -56138,6 +56153,21 @@
                                     }
                                   ]
                                 },
+                                "balance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "closing": {
+                                      "type": "string"
+                                    },
+                                    "opening": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "closing"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "tables": {
                                   "type": "object",
                                   "propertyNames": {
@@ -56323,6 +56353,20 @@
                                 }
                               },
                               "additionalProperties": false
+                            },
+                            "balanceEntry": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "closing",
+                                    "closing-and-opening"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -56333,7 +56377,8 @@
                             "skippedSheets",
                             "tables",
                             "review",
-                            "answers"
+                            "answers",
+                            "balanceEntry"
                           ],
                           "additionalProperties": false
                         },
@@ -56498,6 +56543,7 @@
                       "encoding": {},
                       "delimiter": {},
                       "oldYear": {},
+                      "balance": {},
                       "accounts": {
                         "type": "object",
                         "properties": {

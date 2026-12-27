@@ -233,6 +233,12 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `{parseId, set?, clear?}` — файл одразу читається з ними (`applyAnswers`), права й обмеження повторного розбору, інший `parseId`
   — 409, порушена форма — 422. Відповідь, якою файл не читається, йде в `reopened`. Розбір названого файлу відповіді зберігає,
   «Розібрати» всієї партії — видаляє. Аудит (`auditedAnswers`) — без слів файлу, сум і номерів.
+- ENG-07@engine FR 12 (той самий порт `newEngine`): у `set` і `answers` є `balance: {closing, opening?}` — залишок банку,
+  набраний людиною; `GET …/reading` каже лише `balanceEntry` (`closing` / `closing-and-opening` / `null`), обчислений
+  залишок до набору не віддається. Порт `ParsePorts.startBalance?` (`startBalances` у складанні, модуль accounts).
+  Відхилений залишок, надісланий цим запитом, — 422 `set.balance`, нічого не пишеться; збережений, що перестав підходити,
+  іде в `reopened`. В аудиті — лише `typed`. `bounds.closingEntered` позначає залишок, набраний людиною: він не
+  переходить у наступний файл і в об’єднання рахунків і не віддається в `checks`.
 - Сира таблиця XLSX для редактора правил (IMP-09@poc FR 2 (server window), EC1, EC2; лише читання, `OriginalService.table`,
   `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/table?sheet=&from=&rows=` — вікно одного аркуша: `rows` рядків від
   `from` (за замовчуванням 200, до 500), до 64 колонок, клітинка до 200 символів; `sheets`, `sheet`, `totalRows` («показано N з M»),
