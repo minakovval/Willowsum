@@ -979,7 +979,8 @@ function primaryAnswered(decision: DateDecision, position: number): DateDecision
 
 /**
  * One question per table (ENG-04): by the operations that move money, so neither a total line nor a row of 0,00, nor one
- * whose state did not or has not passed vouches for the year. Where no row moves money, every operation speaks.
+ * whose state did not or has not passed vouches for the year. Where none of them has a date that vouches, every
+ * operation speaks.
  */
 function oldYearField(
   { input, table, dates, main, figureLines }: ReturnType<typeof contextOf>,
@@ -1011,10 +1012,8 @@ function oldYearField(
     (purchases.has(record) || shows(row) || feeCell(table, row)?.fee?.isZero() === false);
   const rows = table.data.flatMap((record, row) => (operations.has(record) ? [{ record, row }] : []));
   const moving = rows.filter(({ record, row }) => moves(record, row));
-  const found = oldLatestDate(
-    dates.columns[main.column]!,
-    (moving.length > 0 ? moving : rows).map(({ row }) => row),
-  );
+  const [witnesses, all] = [moving, rows].map((own) => own.map(({ row }) => row)) as [number[], number[]];
+  const found = oldLatestDate(dates.columns[main.column]!, witnesses, all);
   const year = Number(found?.date.slice(0, 4));
   if (!found || input.answers?.oldYear === year) return [];
   const column = table.dates[main.column]!;

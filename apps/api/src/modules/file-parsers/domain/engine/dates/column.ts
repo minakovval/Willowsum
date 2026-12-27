@@ -492,9 +492,14 @@ export interface LatestDate {
 /**
  * The latest date of these rows where it is more than 6 years before the upload: nothing is converted, the person says
  * whether the year is right. Dates after the upload are marked already and do not vouch for the others. A year the
- * person gave is not asked again, and does not vouch for the years the file prints.
+ * person gave is not asked again, and does not vouch for the years the file prints. Where no date of these rows vouches,
+ * the dates of `others` do.
  */
-export function oldLatestDate(column: DateColumnFacts, rows: readonly number[]): LatestDate | null {
+export function oldLatestDate(
+  column: DateColumnFacts,
+  rows: readonly number[],
+  others: readonly number[] = [],
+): LatestDate | null {
   const { uploadedOn } = column.context;
   let latest: LatestDate | null = null;
   for (const row of rows) {
@@ -503,6 +508,7 @@ export function oldLatestDate(column: DateColumnFacts, rows: readonly number[]):
       continue;
     if (!latest || reading.value > latest.date) latest = { row, date: reading.value };
   }
+  if (!latest && others.length > 0) return oldLatestDate(column, others);
   // ISO texts compare as dates; exactly 6 years back is not asked.
   const bound = `${yearOf(uploadedOn) - OLD_AFTER_YEARS}${uploadedOn.slice(4)}`;
   return !latest || latest.date >= bound ? null : latest;

@@ -261,7 +261,7 @@ describe("bank format descriptions", () => {
     expect(normalizeHeader).not.toHaveBeenCalled();
   });
 
-  it("ENG-12@engine AC4: no enabled pair stands the other way round than its headers name", () => {
+  it("ENG-12@engine FR 8: no enabled pair stands the other way round than its headers name", () => {
     const turned = ENABLED_PROFILES.filter(
       ({ headers, amount }) =>
         amount !== null &&

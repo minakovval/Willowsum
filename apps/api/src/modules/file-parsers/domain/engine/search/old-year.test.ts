@@ -267,4 +267,16 @@ describe("a year more than 6 years back", () => {
     expect(result.amount).toBeNull();
     expect(asked(result)).toEqual([]);
   });
+
+  it("ENG-04@engine edge case 10: rows of money all dated after the upload hide no old year of another row", () => {
+    const cells = lines(
+      "Date; Text; Amount; Balance",
+      "13.01.2062; Shop A; -12,00; 988,00",
+      "14.02.2062; Shop B; -20,00; 968,00",
+      "28.03.2018; Fee; 0,00; 968,00",
+      "15.03.2062; Shop C; 8,50; 976,50",
+    );
+    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    expect(asked(search(cells, { ...uploaded, answers }))).toMatchObject([{ date: "2018-03-28" }]);
+  });
 });
