@@ -1,18 +1,16 @@
-import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { setupRealModules } from "./real-modules.ts";
 
 /**
  * #222: a test file whose `beforeAll` failed inside `setupRealModules` had nothing to close in `afterAll`, and its
  * database stayed in the cluster (two were found there hours later, each with a failed migration as its only trace).
  */
-const compatBefore = process.env["WS_COMPAT_SCHEMA_FROM"];
-
-afterEach(() => {
-  if (compatBefore === undefined) delete process.env["WS_COMPAT_SCHEMA_FROM"];
-  else process.env["WS_COMPAT_SCHEMA_FROM"] = compatBefore;
-});
+// Any error of the preparation: the first step after the database is made and connected to.
+vi.mock("../src/platform/db/migrate.ts", async (original) => ({
+  ...(await original<object>()),
+  enableModuleLogin: () => Promise.reject(new Error("the preparation fails")),
+}));
 
 async function testDatabases(): Promise<string[]> {
   const admin = new pg.Client({ connectionString: process.env["DATABASE_URL"] });
@@ -30,11 +28,7 @@ async function testDatabases(): Promise<string[]> {
 describe("integration setup: setupRealModules (#222)", () => {
   it("a setup that fails drops the database it created", async () => {
     const before = await testDatabases();
-    // The migrations of «a newer version» (ARC-03 FR 4 compatibility run) that fail: any error of the preparation.
-    process.env["WS_COMPAT_SCHEMA_FROM"] = fileURLToPath(
-      new URL("./fixtures/failing-migrate", import.meta.url),
-    );
-    await expect(setupRealModules()).rejects.toThrow();
+    await expect(setupRealModules()).rejects.toThrow("the preparation fails");
     expect(await testDatabases()).toEqual(before);
   });
 });
