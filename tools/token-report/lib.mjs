@@ -891,7 +891,8 @@ function runSessionEvents(opts, io, { readFile, exists }) {
   }
   const text = fresh.map((r) => `${JSON.stringify(r)}\n`).join("");
   if (fresh.length) io.stdout(text.trimEnd());
-  if (opts.jsonl && !failed && fresh.length) io.writeFile(opts.jsonl, `${old}${old && !old.endsWith("\n") ? "\n" : ""}${text}`);
+  const writeFile = io.writeFile ?? ((p, t) => fs.writeFileSync(p, t, "utf8"));
+  if (opts.jsonl && !failed && fresh.length) writeFile(opts.jsonl, `${old}${old && !old.endsWith("\n") ? "\n" : ""}${text}`);
   return failed ? 1 : 0;
 }
 

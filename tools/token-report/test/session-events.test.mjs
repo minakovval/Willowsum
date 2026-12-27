@@ -47,7 +47,7 @@ const page = (...events) => JSON.stringify({ ccr: { data: events } });
 const brief = (role, what) => ({ description: "do it", subagent_type: "general-purpose", prompt: `Роль: ${role}\n${what}\nsecret words` });
 const pull = (number, merged = "2026-12-27T20:00:00Z", state = "closed") => ({ number, body: "Estimate: 2 SP", state, merged_at: merged, created_at: "2026-12-27T08:00:00Z", head: { ref: `b${number}` } });
 
-function run(files, args, pulls = { 7: pull(7) }) {
+function run(files, args, pulls = { 7: pull(7) }, io = {}) {
   const out = [];
   const err = [];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ws-se-"));
@@ -68,6 +68,7 @@ function run(files, args, pulls = { 7: pull(7) }) {
       if (url.includes("actions/runs")) return JSON.stringify({ workflow_runs: [], total_count: 0 });
       throw new Error("gh: Not Found (HTTP 404)");
     },
+    ...io,
   });
   fs.rmSync(dir, { recursive: true, force: true });
   const records = out.join("\n").split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -160,6 +161,15 @@ test("session-events: more than 2 % from total_cost_usd exits 1 and writes nothi
   const ok = run({ "p.txt": page(...TURN) }, ["--coordinator", "11111111", "--jsonl", "/x/j.jsonl"]);
   assert.equal(ok.records[0].role, "coordinator");
   assert.equal(ok.written["/x/j.jsonl"].trim().split("\n").length, 2);
+});
+
+test("session-events: --jsonl writes the real file when the CLI gives no writeFile (the run of 2026-12-27 failed here)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ws-se-out-"));
+  const file = path.join(dir, "j.jsonl");
+  const r = run({ "p.txt": page(...TURN) }, ["--jsonl", file], undefined, { writeFile: undefined });
+  assert.equal(r.code, 0);
+  assert.equal(fs.readFileSync(file, "utf8").trim(), r.out);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("session-events: agents of one model share its rest by their visible cache tokens; another model is its own", () => {
