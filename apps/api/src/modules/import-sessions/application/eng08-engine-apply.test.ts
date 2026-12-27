@@ -241,6 +241,11 @@ describe("ENG-07@engine FR 9, FR 14: the obligatory look at the rows", () => {
     expect(codes(got.review, [looked])).toEqual([]);
   });
 
+  it("ENG-07@engine FR 9: an answer about the encoding alone proves no figure — the look is still asked", async () => {
+    const got = await read({ text: UNPROVEN, answers: { encoding: "utf-8" } });
+    expect(got.review.checks.engine?.review).not.toBeNull();
+  });
+
   it("ENG-07@engine FR 9: a verified file applies with nothing asked", async () => {
     const got = await read({ text: PROVABLE, previous: BEFORE });
     expect(got.engine).toEqual({ open: [], systemAnswered: 0, review: null });

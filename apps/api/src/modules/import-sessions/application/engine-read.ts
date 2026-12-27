@@ -104,9 +104,9 @@ function answerOf(
   answers: EngineAnswers,
 ): EngineAnswer {
   if (reading.refused !== null) return { refusal: REFUSALS[reading.refused] ?? "CORRUPTED" };
-  // ENG-07@engine FR 9: an answer the reading could not use answers nothing.
-  const inForce =
-    Object.keys(answers).length > 0 && Object.keys(without(answers, reading.rejected).answers).length > 0;
+  // ENG-07@engine FR 9: an answer the reading could not use answers nothing, and an encoding may change only the names.
+  const used = without(answers, reading.rejected).answers;
+  const inForce = Object.keys(used).some((key) => key !== "encoding");
   return { made: statementOfEngine(old, reading, holds, inForce) };
 }
 
