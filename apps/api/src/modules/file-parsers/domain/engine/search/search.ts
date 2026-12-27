@@ -997,16 +997,14 @@ function oldYearField(
   );
   const sets = (read ? [read.set.amount] : amounts).map(columnsOfAmount);
   const purchases = new Set(typable);
-  // While the amount is open, a printed zero in any column that may be it says the row moves nothing.
-  const shows = (row: number) => {
-    const printed = sets.map((columns) =>
-      columns.flatMap((column) => table.figures.get(column)!.values[row] ?? []),
+  // While the amount is open a row moves where any column that may be it prints more than zero: a zero beside it says
+  // nothing, else an extra column of zeros (a discount, a tax) would ask about the year of a recent file. A column
+  // named as the balance is no such column: a balance stands still beside a row that moves nothing.
+  const flows = sets.filter((columns) => !columns.some((column) => table.figures.get(column)!.hint.balance));
+  const shows = (row: number) =>
+    (flows.length > 0 ? flows : sets).some((columns) =>
+      columns.some((column) => table.figures.get(column)!.values[row]?.isZero() === false),
     );
-    return (
-      printed.some((own) => own.some((value) => !value.isZero())) &&
-      !printed.some((own) => own.length > 0 && own.every((value) => value.isZero()))
-    );
-  };
   const moves = (record: number, row: number) =>
     !states.voided.has(record) &&
     !states.pending.has(record) &&

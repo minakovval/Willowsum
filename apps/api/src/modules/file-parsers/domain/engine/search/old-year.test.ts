@@ -254,4 +254,17 @@ describe("a year more than 6 years back", () => {
     const cells = file(["13 Jan", "25 Jan", "28 Jan", "29 Jan", "14 Feb", "27 Feb", "15 Mar", "28 Mar 2025"]);
     expect(asked(search(cells, { ...uploaded, answers: { table: 1, year: 2018 } }))).toEqual([]);
   });
+
+  it("ENG-04@engine edge case 11: recent rows with 0,00 in an extra column are not an old year", () => {
+    const cells = lines(
+      "Date; Text; Amount; Discount; Balance",
+      "13.01.2018; a; -12,00; 1,00; 988,00",
+      "14.02.2018; b; -20,00; 2,00; 968,00",
+      "13.03.2026; c; -8,00; 0,00; 960,00",
+      "14.04.2026; d; -9,00; 0,00; 951,00",
+    );
+    const result = search(cells, uploaded);
+    expect(result.amount).toBeNull();
+    expect(asked(result)).toEqual([]);
+  });
 });
