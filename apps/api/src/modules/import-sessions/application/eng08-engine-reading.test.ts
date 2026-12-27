@@ -17,7 +17,7 @@ import {
   type SealedParse,
 } from "./parse.ts";
 import { applyAnswers, createReparseGate, type AnswersRequest, type ReparseContext } from "./reparse.ts";
-import type { Decided, FileReview } from "./review.ts";
+import { readiness, type Decided, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
 const BATCH = "00000000-0000-4000-8000-000000000002";
@@ -852,5 +852,8 @@ describe("ENG-07@engine FR 9: the answers route and the look", () => {
     const w = await world(AMBIGUOUS);
     await w.answer(DAY_FIRST);
     expect(w.review().checks.engine).toMatchObject({ open: [], review: null });
+    expect(w.sealed().engine!.status.groups.map((g) => g.status)).toEqual(["unverified"]);
+    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("engine-fields");
+    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("review-rows");
   });
 });
