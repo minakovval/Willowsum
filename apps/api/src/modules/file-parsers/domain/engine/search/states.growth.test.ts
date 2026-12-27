@@ -3,11 +3,31 @@ import { describe, expect, it, vi } from "vitest";
 
 import * as direction from "../direction/decide.ts";
 import { AMOUNTS, money, search } from "./fixtures.test-helper.ts";
+import * as state from "./state.ts";
 
 vi.mock("../direction/decide.ts", async (original) => {
   const actual = await original<typeof direction>();
   return { ...actual, chainOf: vi.fn(actual.chainOf) };
 });
+
+vi.mock("./state.ts", async (original) => {
+  const actual = await original<typeof state>();
+  return { ...actual, knownMeaning: vi.fn(actual.knownMeaning) };
+});
+
+/** Values judged in a file of this many operations, each with a row of a state under it. */
+function judged(operations: number): number {
+  const body = Array.from({ length: operations }, (_, i) => {
+    const date = `2026-03-${String((i % 28) + 1).padStart(2, "0")}`;
+    return [
+      [date, "Shop", money(AMOUNTS[i % AMOUNTS.length]!), ""],
+      ["", "", "", "Pending"],
+    ];
+  }).flat();
+  vi.mocked(state.knownMeaning).mockClear();
+  search([["Date", "Payee", "Amount", "Status"], ...body]);
+  return vi.mocked(state.knownMeaning).mock.calls.length;
+}
 
 /** Chain walks of a file of this many rows with these values on its last rows. */
 function walks(rows: number, values: readonly string[]): number {
@@ -28,5 +48,10 @@ describe("growth of states", () => {
     expect(walks(400, ["Pending", "Hold"])).toBe(walks(40, ["Pending", "Hold"]));
     const values = ["Pending", "Hold", "Declined", "Cancelled", "Zorg", "Qa"];
     expect(walks(60, values)).toBeLessThanOrEqual(walks(60, values.slice(0, 4)));
+  });
+
+  it("ENG-07@engine, FR 10: the values judged grow with the rows of a state, not with their square", () => {
+    expect(judged(40)).toBeGreaterThan(0);
+    expect(judged(400)).toBeLessThanOrEqual(judged(40) * 10);
   });
 });

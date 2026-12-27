@@ -209,8 +209,11 @@ export interface SearchOperation {
   readonly currency: string | null;
   /** The purchase, beside the amount of the account and never in its place. */
   readonly original: RowMoney["original"];
-  /** `fee-unchecked`: «комісію не звірено», the row must be looked at. */
-  readonly marks: readonly (RowMoney["marks"][number] | "fee-unchecked")[];
+  /**
+   * `fee-unchecked`: «комісію не звірено»; `state-unplaced`: a state printed beside may be of this row. Both ask for
+   * the row to be looked at.
+   */
+  readonly marks: readonly (RowMoney["marks"][number] | "fee-unchecked" | "state-unplaced")[];
   readonly rateDate?: string;
   /** «В обробці»: outside the balance, the sums and the counts of the status; `date` may be null. */
   readonly pending?: true;
@@ -1135,11 +1138,42 @@ function statusBeside(status: FileStatus, input: ReadingStatusInput, aside: read
   );
 }
 
+/**
+ * The groups whose difference no open state can explain: a currency of its own, while every row with an open state is
+ * surely of another one. A running balance shared between currencies, or a state that may be of either of two rows,
+ * leaves none.
+ */
+function apartFromStates(
+  { table }: Context,
+  read: Read,
+  reading: SearchReading,
+  open: ReadonlySet<string>,
+): (group: FileStatus["groups"][number]) => boolean {
+  const currencies = new Map(reading.operations.map(({ record, currency }) => [record, currency]));
+  const balance = read.set.balance;
+  const split = partsFor(table, read.set);
+  const shared =
+    balance !== null &&
+    (!split ||
+      table.data.some((record, row) => currencies.has(record) && currencies.get(record) !== split[row]));
+  const stated = new Set<string | null>();
+  table.states.forEach((value, row) => {
+    if (value !== null && open.has(value)) stated.add(currencies.get(table.data[row]!) ?? null);
+  });
+  const sure = !shared && table.unplaced.size === 0 && !stated.has(null);
+  return ({ status, currency }) =>
+    sure && status === "mismatch" && currency !== null && !stated.has(currency);
+}
+
 /** A state still open never leaves «verified»; one not proven either way leaves no difference to name too. */
-function statusUnderStates(status: FileStatus, unproven: boolean): FileStatus {
+function statusUnderStates(
+  status: FileStatus,
+  unproven: boolean,
+  apart: ReturnType<typeof apartFromStates>,
+): FileStatus {
   return fileStatusOf(
     status.groups.map((group) =>
-      !unproven && group.status !== "verified"
+      apart(group) || (!unproven && group.status !== "verified")
         ? group
         : {
             ...group,
@@ -1387,7 +1421,13 @@ function readingOf(
       fee: fee.cell?.fee ?? null,
       balance: openBalance || pending ? null : printed,
       ...rowMoney,
-      ...(fee.unchecked && { marks: Object.freeze([...rowMoney.marks, "fee-unchecked" as const]) }),
+      ...((fee.unchecked || table.unplaced.has(record)) && {
+        marks: Object.freeze([
+          ...rowMoney.marks,
+          ...(fee.unchecked ? ["fee-unchecked" as const] : []),
+          ...(table.unplaced.has(record) ? ["state-unplaced" as const] : []),
+        ]),
+      }),
       ...(pending && { pending: true as const }),
     };
   });
@@ -1689,10 +1729,12 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table): Searc
     operations: new Set(reading?.operations.map((operation) => operation.record)),
     setAside: new Set(own?.money.typable),
     voided: states.voided,
+    unplaced: table.unplaced,
   });
   const toLook =
     reading?.operations.some((operation) => operation.marks.includes("fee-unchecked")) ||
-    report.some((row) => row.marks.includes("fee-unchecked"));
+    report.some((row) => row.marks.includes("fee-unchecked")) ||
+    table.unplaced.size > 0;
   const broke = broken ?? (person ? unheld : null);
   const breaks = broke?.broken ?? (person ? null : seen.broken);
   const difference = broke?.difference ?? (person ? null : seen.difference);
@@ -1749,7 +1791,14 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table): Searc
     money: own && toLook ? { ...own.money, review: true } : (own?.money ?? null),
     feeIncluded: read && hasFee(table, read.set.amount) && !fees.open ? !fees.separate : null,
     breaks,
-    status: told && reading && asked.length > 0 ? statusUnderStates(told, unproven) : told,
+    status:
+      told && reading && asked.length > 0
+        ? statusUnderStates(
+            told,
+            unproven,
+            apartFromStates(context, read!, reading, new Set(asked.map((field) => field.value))),
+          )
+        : told,
     live: chosen.live,
     chain: read?.chain.state ?? null,
     report,
