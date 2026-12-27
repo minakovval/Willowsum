@@ -22289,6 +22289,11 @@ export interface operations {
                             currencyBasisColumn: string | null;
                             multiCurrency: boolean;
                         };
+                        /** @description ENG-05@engine FR 10: the answers the choice asks again; only for a file read anew */
+                        reopened?: {
+                            field: string;
+                            table: number | null;
+                        }[];
                         rowsChanged: number;
                         rowsToAsk: number;
                     };
@@ -22348,7 +22353,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The decision does not fit the batch (IMPORT_DECISION_INVALID) */
+            /** @description The decision does not fit the batch (IMPORT_DECISION_INVALID); The file could not be read with this recipe (IMPORT_REPARSE_REFUSED) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -25084,6 +25089,10 @@ export interface operations {
                             open: {
                                 block: number | null;
                                 blocks: boolean;
+                                contradiction?: {
+                                    chosen: string;
+                                    file: string[];
+                                };
                                 example: number | null;
                                 field: string;
                                 table: number | null;

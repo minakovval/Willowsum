@@ -32,6 +32,8 @@ export interface EngineInput {
   readonly country?: string | null;
   /** The account of the app the person imports into. */
   readonly account: EngineAccount | null;
+  /** ENG-05@engine FR 10: the account's currency the person chose; given, it stands for `account.currency`. */
+  readonly chosenCurrency?: string | null;
   readonly previous?: EnginePrevious | null;
 }
 
@@ -102,6 +104,8 @@ export interface EngineOpenField {
   /** A record to show. */
   readonly example: number | null;
   readonly unshown: number;
+  /** ENG-05@engine FR 10: the chosen currency against what the file proves: codes only. */
+  readonly contradiction?: { readonly chosen: string; readonly file: readonly string[] };
 }
 
 export interface EngineOperation {

@@ -224,6 +224,17 @@ export function without(
   return { answers: nested(values), dropped: [...dropped.values()] };
 }
 
+const tableKeys = (answers: EngineAnswers) => Object.keys(answers.tables ?? {}).map(Number);
+
+/** ENG-05@engine FR 10: another chosen currency reopens every table's currency and what was typed in it. */
+export const reopenedByCurrency = (answers: EngineAnswers) =>
+  without(
+    answers,
+    tableKeys(answers).flatMap((table) =>
+      ["currency", ...DEPENDENTS["currency"]!].map((field) => ({ table, field })),
+    ),
+  );
+
 /** The column each table's amounts were read from: numbers of columns only. */
 export interface TableColumn {
   readonly table: number;
@@ -232,6 +243,12 @@ export interface TableColumn {
 
 export const amountColumns = (tables: EngineReading["tables"]): TableColumn[] =>
   tables.map(({ firstRecord, roles }) => ({ table: firstRecord, column: roles.amount }));
+
+/** Whether any kept answer of a table would reopen with another amount column. */
+export const dependsOnAmountColumn = (answers: EngineAnswers): boolean =>
+  Object.values(answers.tables ?? {}).some((own) =>
+    DEPENDENTS["roles"]!.some((key) => own[key] !== undefined),
+  );
 
 /** ENG-05@engine FR 10: a table now read from another amount column than `before` loses the answers on the column. */
 export function reopenedByColumns(

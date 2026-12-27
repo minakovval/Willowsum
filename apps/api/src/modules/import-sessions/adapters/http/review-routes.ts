@@ -13,6 +13,7 @@ import {
   previewFillAmount,
   duplicatePreviewOf,
   previewAccountCurrency,
+  previewCurrencyChoice,
   fileReviewOf,
   leaveOutSummaryOf,
   maskedOriginal,
@@ -31,6 +32,7 @@ import {
   TYPED_FIELDS,
 } from "../../application/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
+import { reparseContext, reparseGuarded } from "./reparse-routes.ts";
 import { guarded, owner, walletsOf } from "./routes.ts";
 import { importSessionsServices } from "./services.ts";
 import { opener } from "./opener.ts";
@@ -595,7 +597,7 @@ export const previewImportAccountCurrencyRoute = defineRoute({
       multiCurrency: z.boolean(),
     }),
   },
-  problems: ["BATCH_STATE_CONFLICT", "IMPORT_DECISION_INVALID"],
+  problems: ["BATCH_STATE_CONFLICT", "IMPORT_DECISION_INVALID", "IMPORT_REPARSE_REFUSED"],
   response: {
     status: 200,
     description: "The effect of the choice",
@@ -616,23 +618,35 @@ export const previewImportAccountCurrencyRoute = defineRoute({
         )
         .max(CURRENCY_PREVIEW_EXAMPLES),
       balanceCheck: z.enum(["matches", "differs", "unknown"]).meta(extensible),
+      reopened: z
+        .array(z.object({ table: z.number().int().nullable(), field: z.string().meta(extensible) }))
+        .optional()
+        .meta({
+          description: "ENG-05@engine FR 10: the answers the choice asks again; only for a file read anew",
+        }),
     }),
   },
   handler: async ({ params, body }, ctx) => {
     owner(ctx);
+    const { parse } = importSessionsServices(ctx);
+    const wallets = async (id: string) => (await walletsOf(ctx, [id])).get(id);
+    const choice = { kind: "account-currency" as const, ...body };
+    // ENG-05@engine FR 10: the new engine's files are read again with the choice.
+    const anew = await parse?.reparse?.newEngine?.(ctx.principal.householdId);
     const open = opener(ctx);
-    const out = await guarded(() =>
-      inSpace(ctx, (q) =>
-        previewAccountCurrency(
-          applyTx(q),
-          open,
-          async (id) => (await walletsOf(ctx, [id])).get(id),
-          params.batchId,
-          { kind: "account-currency", ...body },
-        ),
-      ),
-    );
-    return { ...out, examples: [...out.examples] };
+    const out: Awaited<ReturnType<typeof previewCurrencyChoice>> = anew
+      ? await reparseGuarded(() =>
+          previewCurrencyChoice(reparseContext(ctx), wallets, params.batchId, choice),
+        )
+      : await guarded(() =>
+          inSpace(ctx, (q) => previewAccountCurrency(applyTx(q), open, wallets, params.batchId, choice)),
+        );
+    const { reopened, ...shown } = out;
+    return {
+      ...shown,
+      examples: [...shown.examples],
+      ...(reopened ? { reopened: reopened.map((r) => ({ ...r })) } : {}),
+    };
   },
 });
 

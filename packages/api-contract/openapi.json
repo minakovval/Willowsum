@@ -48780,6 +48780,36 @@
                         "unknown"
                       ],
                       "x-extensible-enum": true
+                    },
+                    "reopened": {
+                      "description": "ENG-05@engine FR 10: the answers the choice asks again; only for a file read anew",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "table": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "field": {
+                            "type": "string",
+                            "x-extensible-enum": true
+                          }
+                        },
+                        "required": [
+                          "table",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -48856,7 +48886,7 @@
             }
           },
           "422": {
-            "description": "The decision does not fit the batch (IMPORT_DECISION_INVALID)",
+            "description": "The decision does not fit the batch (IMPORT_DECISION_INVALID); The file could not be read with this recipe (IMPORT_REPARSE_REFUSED)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -55944,6 +55974,25 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "contradiction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "chosen": {
+                                        "type": "string"
+                                      },
+                                      "file": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "chosen",
+                                      "file"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
