@@ -45,6 +45,9 @@ function wordsOf(old: StatementEvent | undefined, cells: readonly string[] | und
     old.mcc,
     old.category,
     old.subcategory,
+    old.transferMark,
+    old.tags,
+    old.operationId,
   ].filter((text): text is string => !!text);
   const here = new Set(cells);
   const stands = (text: string): boolean =>

@@ -168,6 +168,23 @@ describe("ENG-08@engine FR 16: the new reading as a statement", () => {
       expect(made.parsed.events.events.map((e) => e.counterparty)).toEqual(AMOUNTS.map(() => null));
     });
 
+    it("ENG-08@engine FR 16: a neighbour with the same description lends neither its marks nor its number", () => {
+      const bytes = encode(["Opening balance;;;1000.00", HEADER, ...rows(() => "Coffee")]);
+      const old = parseStatement(bytes);
+      for (const mark of [{ operationId: "OP-1" }, { transferMark: "Transfer" }, { tags: "Trip" }]) {
+        const events = old.events.events.map((e) => ({ ...e, ...mark }));
+        const made = statementOfEngine(
+          { ...old, events: { ...old.events, events } },
+          readEngineFile(bytes, INPUT, {}, zlibUnzip),
+          "money",
+        )!;
+        for (const e of made.parsed.events.events) {
+          expect(e.description).toBe("Coffee");
+          expect(e).not.toHaveProperty(Object.keys(mark)[0]!);
+        }
+      }
+    });
+
     /** A sheet with the running balance that proves the columns and signs; `lines` are its row numbers. */
     const sheetRows = (
       label: string,
