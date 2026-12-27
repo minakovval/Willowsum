@@ -1,6 +1,6 @@
 // The checks of the file's printed figures (ENG-07 FR 1, FR 3, FR 4). The state is computed here from what is compared,
 // and a figure the engine computed from the same rows cannot be the reference.
-import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
+import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, type Decimal } from "@willowsum/domain-kernel";
 
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import { FactsError } from "./rule.ts";
@@ -227,7 +227,8 @@ export function checkBalanceChain(
   const unlinked: number[] = [];
   let difference: Decimal | null = null;
   let previous: { readonly value: Decimal; readonly index: number } | null = null;
-  let since = new Decimal("0");
+  /** What the operations after the previous printed balance add up to; null before the first of them. */
+  let since: Decimal | null = null;
   // The records after the previous printed balance, linked only if another one follows.
   let waiting: number[] = [];
   let hole = false;
@@ -237,7 +238,7 @@ export function checkBalanceChain(
   const restart = (linked: boolean) => {
     if (!linked) for (const skipped of waiting) unlinked.push(skipped);
     waiting = [];
-    since = new Decimal("0");
+    since = null;
     hole = false;
   };
   for (const index of input.records) {
@@ -257,6 +258,7 @@ export function checkBalanceChain(
     const carry = () => {
       waiting.push(index);
       if (amount === null) hole = true;
+      else if (since === null) since = debt ? amount.negated() : amount;
       else since = debt ? since.minus(amount) : since.plus(amount);
     };
     if (!before) carry();
@@ -265,7 +267,7 @@ export function checkBalanceChain(
       unread ||= hole;
       if (linked) {
         links += 1;
-        const off = balance.minus(previous!.value.plus(since));
+        const off = balance.minus(since === null ? previous!.value : previous!.value.plus(since));
         if (!off.isZero()) {
           breaks.push(before ? previous!.index : index);
           difference ??= off;

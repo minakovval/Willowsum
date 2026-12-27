@@ -290,7 +290,10 @@ export const MAX_READ_ROWS = 1_500_000;
 /** The walks of `enumerate` over all its calls: the table as read, with a loose fee, and under another decimal mark. */
 export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
 
-/** What one call of `searchTable` or `readingsToShow` spends and may reuse; never kept after it. */
+/**
+ * What one call of `searchTable` or `readingsToShow` spends and may reuse; never kept after it. It serves one table of
+ * one file: `tables`, `dated` and `figures` are not keyed by the file.
+ */
 export interface Work extends SharedWalk {
   rows: number;
   /** Rows of whole reads one choice may hold. */
@@ -299,7 +302,13 @@ export interface Work extends SharedWalk {
   readonly tables: Map<string, Prepared>;
   /** The reads of the sets under the answers of the latest context only, so one context's reads are held at most. */
   readonly judged: { context: string; reads: Map<string, Read | null> };
+  /** The dates of a table as read, by the answers about dates: no other answer moves them. */
+  readonly dated: Map<string, Dated>;
+  /** The lines that print a figure: no answer moves them. */
+  figures: readonly FigureLine[] | null;
 }
+
+type Dated = Pick<Context, "dates" | "readings"> & { readonly main: MainDates | null };
 
 export const newWork = ({
   rows = MAX_READ_ROWS,
@@ -312,6 +321,8 @@ export const newWork = ({
   cut: false,
   tables: new Map(),
   judged: { context: "", reads: new Map() },
+  dated: new Map(),
+  figures: null,
 });
 
 /** What every set of roles is tried against. */
@@ -420,10 +431,10 @@ const slimRead = (read: Read, rival: boolean): Read => {
   };
 };
 
-const withoutEnds = (one: Read): Read => ({
-  ...one,
-  direction: { ...one.direction, opening: null, closing: null },
-});
+const withoutEnds = (one: Read): Read =>
+  one.direction.opening || one.direction.closing
+    ? { ...one, direction: { ...one.direction, opening: null, closing: null } }
+    : one;
 
 const signsBoth = (read: Read, withEnds: boolean): string[] =>
   (read.twin ? [read, read.twin] : [read]).map((one) =>
@@ -901,11 +912,21 @@ function wrongSum(
   return change.equals(sum) || change.equals(sum.negated()) ? null : change;
 }
 
+/** By the input itself, which nobody changes after it is built: the same rows are not decided twice. */
+const decidedAny = new WeakMap<DirectionInput, Direction>();
+function decideAny(input: DirectionInput): Direction {
+  const known = decidedAny.get(input);
+  if (known) return known;
+  const made = decideAnew(input);
+  decidedAny.set(input, made);
+  return made;
+}
+
 /**
  * Ends that add up under no sign of what the chain proves do not contradict it: they are the figure that fails the
  * check, so the proof stands. Ends that fit the opposite signs leave the direction open.
  */
-function decideAny(input: DirectionInput): Direction {
+function decideAnew(input: DirectionInput): Direction {
   const direction = decideDirection(input);
   if (!input.opening || direction.rows.every((row) => row.amount !== null)) return direction;
   const alone = decideDirection({ ...input, opening: null, closing: null });
@@ -963,7 +984,8 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
     (rival) => rival.slim?.signs?.[withEnds ? 0 : 1] ?? signsBoth(whole(context, rival), withEnds),
   );
   const safe = read.clean && !read.unsure && new Set(decided).size === 1;
-  const unproven = { ...read.direction, balanceMeans: null };
+  const unproven =
+    read.direction.balanceMeans === null ? read.direction : { ...read.direction, balanceMeans: null };
   let direction = decideAny(safe ? read.direction : unproven);
   // Whoever has told a row has told the signs: the answer is held against the proof.
   const told = context.input.answers?.direction?.some((answer) => answer.field === "row");
@@ -1208,8 +1230,19 @@ function contextOf(
   table: Table,
   work: Work,
 ): Context & { readonly main: MainDates | null } {
-  const dates = datesOf(input, table);
-  const main = dates && !yearQuestion(dates) ? mainDates(dates) : null;
+  const { dateOrder, year, primaryDate } = input.answers ?? {};
+  const key = JSON.stringify([idOf(table.data), dateOrder, year, primaryDate]);
+  let dated = work.dated.get(key);
+  if (!dated) {
+    const read = datesOf(input, table);
+    dated = {
+      dates: read,
+      main: read && !yearQuestion(read) ? mainDates(read) : null,
+      readings: read?.columns.map(dateReadings) ?? [],
+    };
+    work.dated.set(key, dated);
+  }
+  const { dates, main, readings } = dated;
   const primary = dates?.primary?.value;
   const position = main?.column ?? (primary ? Number(primary) : 0);
   const reader = dates ? dateReader(dates.columns[position]!) : null;
@@ -1224,11 +1257,11 @@ function contextOf(
     table,
     dates,
     main,
-    readings: dates?.columns.map(dateReadings) ?? [],
+    readings,
     dateColumn: table.dates[position] ?? 0,
     readDate,
     sides: table.headers.map(sideOfHeader),
-    figureLines: figureLines(input.cells, speaking(input)),
+    figureLines: (work.figures ??= figureLines(input.cells, speaking(input))),
     classes: new Map(),
     meanings: new Map((input.answers?.states ?? []).map(({ value, meaning }) => [value, meaning])),
     orderUnknown: !main,

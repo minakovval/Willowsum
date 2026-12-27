@@ -174,6 +174,8 @@ export function named(header: string, list: readonly string[]): boolean {
 
 /** The currency sign or code printed beside a number; a direction mark is none. */
 export function besideOf(cell: string): string | null {
+  // Digits and marks alone carry no currency: most cells of a large file end here.
+  if (/^[\d\s.,+-]*$/.test(cell)) return null;
   const parsed = parseNumber(cell, allows);
   const found = [parsed?.before, parsed?.after].find((text) => {
     const own = text?.trim();
