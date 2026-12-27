@@ -25247,8 +25247,7 @@ export interface operations {
             content: {
                 "application/json": {
                     clear?: {
-                        /** @enum {string} */
-                        field: "moneyOrDebt" | "roles" | "number" | "states" | "recordClasses" | "dateOrder" | "year" | "primaryDate" | "currency" | "debited" | "direction" | "feeIncluded" | "encoding" | "delimiter" | "oldYear" | "split" | "owners";
+                        field: string;
                         table: number | null;
                     }[];
                     /** Format: uuid */

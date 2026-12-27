@@ -1,4 +1,5 @@
 // ENG-08: the new engine reads a whole file, bytes in and plain data out. Every file here is invented.
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 import { book, oneSheet, row, text, num } from "../../domain/engine/excel/testing.ts";
@@ -6,6 +7,8 @@ import { zlibUnzip } from "../../adapters/excel/unzip.ts";
 import { readEngineFile } from "./read-engine-file.ts";
 import type { EngineAnswers, EngineInput, EngineReading } from "./types.ts";
 
+/** A module beside this file, as a script of another process imports it. */
+const moduleUrl = (path: string) => JSON.stringify(new URL(path, import.meta.url).href);
 const INPUT: EngineInput = { uploadedOn: "2026-07-01", account: null };
 const ACCOUNT: EngineInput = {
   ...INPUT,
@@ -231,12 +234,29 @@ describe("ENG-08 the engine reads a whole file", () => {
       const day = String(1 + Math.floor(i / 200)).padStart(2, "0");
       lines.push(`${day}/05/2026;Shop ${i};${(amount / 100).toFixed(2)};${(balance / 100).toFixed(2)}`);
     }
-    const file = bytes(lines);
-    readEngineFile(file, ACCOUNT, {}, zlibUnzip);
-    const started = performance.now();
-    const reading = readEngineFile(file, ACCOUNT, { tables: { "1": { dateOrder: "dmy" } } }, zlibUnzip);
-    const took = performance.now() - started;
-    expect(operationsOf(reading).length).toBe(5000);
+    // CI runs the unit tests with v8 coverage, which doubles this time (1250 ms without, 2356 ms with): the reading is
+    // timed in a plain node process, where the code runs as the product runs it. One first pass, then one timed run.
+    const script = `
+      import { readFileSync } from "node:fs";
+      import { zlibUnzip } from ${moduleUrl("../../adapters/excel/unzip.ts")};
+      import { readEngineFile } from ${moduleUrl("./read-engine-file.ts")};
+      const file = new Uint8Array(readFileSync(0));
+      const input = ${JSON.stringify(ACCOUNT)};
+      readEngineFile(file, input, {}, zlibUnzip);
+      const started = performance.now();
+      const reading = readEngineFile(file, input, { tables: { "1": { dateOrder: "dmy" } } }, zlibUnzip);
+      const took = performance.now() - started;
+      const operations = reading.tables.flatMap((table) => table.operations).length;
+      process.stdout.write(JSON.stringify({ took, operations }));
+    `;
+    const env = { ...process.env, NODE_OPTIONS: "", NODE_V8_COVERAGE: "" };
+    const run = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+      input: bytes(lines),
+      env,
+    });
+    const { took, operations } = JSON.parse(run.toString()) as { took: number; operations: number };
+    process.stdout.write(`ENG-08 FR 5: the second pass over 5000 rows took ${Math.round(took)} ms\n`);
+    expect(operations).toBe(5000);
     expect(took).toBeLessThan(2000);
   });
 });

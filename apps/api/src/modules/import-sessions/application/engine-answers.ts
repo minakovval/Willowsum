@@ -211,11 +211,8 @@ export function without(
   const values = flat(answers);
   const dropped = new Map<string, AnswerField>();
   for (const { table, field } of refused) {
-    // An unknown table takes all of its answers.
-    const keys =
-      field === "tables"
-        ? [...values].filter(([, one]) => one.table === table).map(([key]) => key)
-        : [at(table, field)];
+    // An unknown table takes all of its answers: by its keys, never by a walk over every table's.
+    const keys = field === "tables" ? TABLE_ANSWER_KEYS.map((own) => at(table, own)) : [at(table, field)];
     for (const key of keys) {
       const one = values.get(key);
       if (!one) continue;

@@ -333,6 +333,8 @@ export function carryDecisions(
   files: ReadonlyMap<string, FileReview>,
   /** The rows of the new reading, for the choice of a column (`fill-amount`) and a row left out. */
   events: readonly StatementEvent[] = [],
+  /** Both readings number the records alike: a row left out or kept is told by its number, not its facts. */
+  byNumber = false,
 ): { readonly carried: readonly Decided[]; readonly lost: readonly LostDecisions[] } {
   const fileId = before.batchFileId;
   const after = files.get(fileId);
@@ -361,9 +363,15 @@ export function carryDecisions(
     // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
+    // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
+    const numbered = byNumber && stored.kind === "row" && stored.action !== "import-anyway";
     const row =
       stored.kind === "row" || stored.kind === "reading" || stored.kind === "row-fields"
-        ? pairs.get(stored.row)
+        ? numbered
+          ? rowsOfEvents.has(stored.row)
+            ? stored.row
+            : undefined
+          : pairs.get(stored.row)
         : undefined;
     const input = inputOf(d, row, accounts);
     // The file's account came from this very decision: it is taken again as the one the file is bound to.
@@ -528,10 +536,18 @@ export function reparseDiff(
   before: Reading,
   after: Omit<Reading, "decisions">,
   files: ReadonlyMap<string, FileReview>,
+  byNumber = false,
 ): ReparseDiff & { readonly carried: readonly Decided[] } {
   const match = matchRows(before.events.map(identityOf), after.events.map(identityOf));
   const pairs = new Map(match.pairs.map((p) => [p.before, p.after]));
-  const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files, after.events);
+  const { carried, lost } = carryDecisions(
+    before.decisions,
+    before.review,
+    pairs,
+    files,
+    after.events,
+    byNumber,
+  );
   const { sides: old, goesTo: went } = appliedSides(
     before,
     accountCurrencies([...files.values(), before.review], before.decisions),
@@ -1140,6 +1156,10 @@ async function writeReading(
       { events: cur.sealed.events.events, analysis: cur.sealed.analysis, review, decisions },
       { events: next.parsed.events.events, analysis: next.parsed.analysis, review: recorded.result },
       filesWith(reviews, recorded.result),
+      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold.
+      answered !== undefined &&
+        answered.stored.encoding === answered.answers.encoding &&
+        answered.stored.delimiter === answered.answers.delimiter,
     );
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);

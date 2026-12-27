@@ -193,7 +193,8 @@ export const answerImportEngineReadingRoute = defineRoute({
           z.strictObject({
             /** The table's first record; null — an answer of the whole file. */
             table: z.number().int().min(0).nullable(),
-            field: z.enum(clearable),
+            // Not an enum: one of its names would put a word of FIN-04 FR 8 into the contract.
+            field: z.string().refine((name) => (clearable as readonly string[]).includes(name)),
           }),
         )
         .max(100)

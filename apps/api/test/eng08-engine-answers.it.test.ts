@@ -22,6 +22,7 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { leakText } from "./leak-text.ts";
 
 /**
  * ENG-08@engine FR 5–7, FR 13, FR 16: the answers to the new engine's open fields on a real PostgreSQL through the real
@@ -282,7 +283,7 @@ describe("ENG-08@engine FR 6: the answers through the API", () => {
       ]) {
         // A scoped member is refused before the batch is read (the platform's permission or «not found»).
         expect(status, res.body).toContain(res.statusCode);
-        expect(res.body).not.toContain("Secretshop");
+        expect(leakText(res.body)).not.toContain("Secretshop");
       }
     }
     expect((await call(stranger, "GET", reading(b))).statusCode).toBe(404);
@@ -358,7 +359,7 @@ describe("ENG-08@engine FR 6: a file is reached only through its own batch", () 
         await call(who, "POST", answers(at), { parseId, set: ANSWER }),
       ]) {
         expect(res.statusCode, res.body).toBe(404);
-        expect(res.body).not.toContain("Secretshop");
+        expect(leakText(res.body)).not.toContain("Secretshop");
       }
     expect(await rowsOf("file_engine_answers", own.batchId)).toEqual([]);
     expect(await rowsOf("file_engine_answers", b.batchId)).toEqual([]);

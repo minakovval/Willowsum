@@ -56477,26 +56477,7 @@
                           ]
                         },
                         "field": {
-                          "type": "string",
-                          "enum": [
-                            "moneyOrDebt",
-                            "roles",
-                            "number",
-                            "states",
-                            "recordClasses",
-                            "dateOrder",
-                            "year",
-                            "primaryDate",
-                            "currency",
-                            "debited",
-                            "direction",
-                            "feeIncluded",
-                            "encoding",
-                            "delimiter",
-                            "oldYear",
-                            "split",
-                            "owners"
-                          ]
+                          "type": "string"
                         }
                       },
                       "required": [

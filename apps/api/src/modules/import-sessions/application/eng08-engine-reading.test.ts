@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
+import { without } from "./engine-answers.ts";
 import { engineReadingOf } from "./engine-reading.ts";
 import {
   requestParse,
@@ -23,6 +24,14 @@ const ACCOUNT = "00000000-0000-4000-8000-000000000005";
 const AT = new Date("2026-07-01T10:00:00Z");
 const encode = (text: string) => new TextEncoder().encode(text);
 const parser = isolatedStatementParser();
+// Each reading starts a fresh worker that loads the code again (~0.5–1 s, more under CI's coverage), and a reading is a
+// pure function of what it is given: the same one is made once in this file and copied to each test that asks again.
+const readings = new Map<string, Promise<unknown>>();
+const once = async <T>(given: readonly unknown[], read: () => Promise<T>): Promise<T> => {
+  const key = JSON.stringify(given);
+  if (!readings.has(key)) readings.set(key, read());
+  return structuredClone(await readings.get(key)) as T;
+};
 
 /** Both orders of the date fit every row, and the signs are only the column's: two open questions. */
 const AMBIGUOUS = encode(
@@ -151,7 +160,8 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
     recipeForFormat: async () => null,
     account: async (_household, account) =>
       account === ACCOUNT ? { currencies: ["EUR"], kind: "current" } : null,
-    parse: (_household, from, options, statement) => parser.parse(from, options, statement),
+    parse: (_household, from, options, statement) =>
+      once(["parse", [...from], options, statement], () => parser.parse(from, options, statement)),
     seal: async (_household, purpose, plain) => {
       purposes.push(purpose);
       return plain;
@@ -159,13 +169,24 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
     open: async (_household, _purpose, sealed) => sealed,
     recordUse: async () => {},
     newEngine: async () => own.on,
-    readEngine: (from, input, given) => parser.readEngine(() => Promise.resolve(from), input, given),
+    readEngine: (from, input, given) =>
+      once(["engine", [...from], input, given], () =>
+        parser.readEngine(() => Promise.resolve(from), input, given),
+      ),
     readBoth: (_household, from, statement, input, given) =>
-      parser.readBoth(() => Promise.resolve(from), statement, input, given),
+      once(["both", [...from], statement, input, given], () =>
+        parser.readBoth(() => Promise.resolve(from), statement, input, given),
+      ),
   };
+  // One transaction at a time, as the database's row locks make two writers of one batch.
+  let last: Promise<unknown> = Promise.resolve();
   const ctx: ReparseContext = {
     deps,
-    run: (work) => work(tx),
+    run: (work) => {
+      const next = last.then(() => work(tx));
+      last = next.catch(() => {});
+      return next;
+    },
     open: async (_purpose, sealed) => sealed,
     ports,
     householdId: HOUSEHOLD,
@@ -307,6 +328,25 @@ describe("ENG-08@engine FR 5: an answer is applied to the file at once", () => {
   });
 });
 
+describe("ENG-08@engine FR 9: an answer against the file", () => {
+  it("ENG-08@engine FR 9: an answer the file disproves is told as reopened, and the dates stay", async () => {
+    const w = await world(
+      encode(
+        ["Date;Description;Amount", "03/04/2026;A;-10.00", "03/25/2026;B;-5.00", "04/07/2026;C;100.00"].join(
+          "\n",
+        ),
+      ),
+    );
+    await w.answer({ set: { tables: { "1": { roles, direction: marked } } } });
+    const dates = w.dates();
+    const { result } = await w.answer({ set: { tables: { "1": { dateOrder: "dmy" } } } });
+    expect(dates).toEqual(["2026-03-04", "2026-03-25", "2026-04-07"]);
+    expect(w.dates()).toEqual(dates);
+    expect(result.reopened).toEqual([{ table: 1, field: "dateOrder" }]);
+    expect(w.stored()).toEqual({ tables: { "1": { roles, direction: marked } } });
+  });
+});
+
 describe("ENG-08@engine FR 6: against which reading an answer is made", () => {
   it("ENG-08@engine FR 6: a parse since the question was shown is a state conflict", async () => {
     const w = await world(AMBIGUOUS);
@@ -384,6 +424,28 @@ describe("ENG-08@engine FR 6: against which reading an answer is made", () => {
     expect(result).toMatchObject({ decisionsCarried: 1, decisionsAtRisk: 0 });
     expect(w.decisions()).toMatchObject([{ decision: { kind: "row", row, action: "exclude" } }]);
   });
+
+  it.each([
+    ["the other date order", { dateOrder: "mdy" }],
+    ["the reversed direction", { direction: reversed }],
+  ] as const)(
+    "ENG-08@engine FR 7: a row the person left out stays out after %s changes its facts",
+    async (_name, answer) => {
+      const w = await world(AMBIGUOUS);
+      await w.answer(DAY_FIRST);
+      const row = w.sealed().events.events[1]!.row;
+      w.decide({
+        fileId: FILE,
+        slot: `row:${FILE}:${row}`,
+        decision: { kind: "row", fileId: FILE, row, action: "exclude" },
+        decidedBy: "member",
+        decidedAt: AT,
+      } as Decided);
+      const { result } = await w.answer({ set: { tables: { "1": answer } } });
+      expect(result).toMatchObject({ decisionsCarried: 1, decisionsAtRisk: 0 });
+      expect(w.decisions()).toMatchObject([{ decision: { kind: "row", row, action: "exclude" } }]);
+    },
+  );
 });
 
 describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown never hold", () => {
@@ -533,5 +595,78 @@ describe("ENG-08@engine FR 7: an answer that moves the amount column reopens the
     expect(told(handOffs, "reopened")).toEqual(
       expect.arrayContaining(["files.answers.t1.feeIncluded", "files.answers.t1.number"]),
     );
+  });
+});
+
+describe("ENG-08@engine FR 6, FR 13: the guards of an answer (security review of #2645)", () => {
+  it("ENG-08@engine FR 7: of two answers made at once against one reading, one is kept and the other is a state conflict", async () => {
+    const w = await world(AMBIGUOUS);
+    const { parseId } = w.parse();
+    const both = await Promise.allSettled([
+      w.answer({ set: { tables: { "1": { dateOrder: "dmy" } } } }, parseId),
+      w.answer({ set: { tables: { "1": { dateOrder: "mdy" } } } }, parseId),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(both.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { name: "BatchStateErrorFor" },
+    });
+    expect(w.writes.filter((x) => x === "answers")).toHaveLength(1);
+  });
+
+  it("ENG-08@engine FR 7: a batch applied while the file is read again takes no answer", async () => {
+    const w = await world(AMBIGUOUS);
+    const { readBoth } = w.ports;
+    w.ports.readBoth = async (...args) => {
+      const read = await readBoth!(...args);
+      w.own.state = "applied";
+      return read;
+    };
+    await expect(w.answer(DAY_FIRST)).rejects.toMatchObject({ name: "BatchAppliedError" });
+    expect(w.writes).toEqual([]);
+  });
+
+  it("ENG-08@engine FR 5: an answer is under the space's limit of re-parses", async () => {
+    const w = await world(AMBIGUOUS);
+    const ctx = { ...w.ctx, gate: createReparseGate(0) };
+    await expect(
+      applyAnswers(ctx, "member", BATCH, FILE, { parseId: w.parse().parseId, ...DAY_FIRST }),
+    ).rejects.toMatchObject({ name: "ParseRateLimited" });
+    expect(w.writes).toEqual([]);
+  });
+
+  it("ENG-08@engine FR 13: the audit entry is queued in the transaction that keeps the answer", async () => {
+    const w = await world(AMBIGUOUS);
+    w.audit.length = 0;
+    await w.answer(DAY_FIRST);
+    expect(w.audit.flatMap((e) => e.changes.map((c) => c.field))).toContain("files.answers.t1.dateOrder");
+  });
+
+  it("ENG-08@engine FR 4: an account of 26 digits without its country code keeps its last 4", async () => {
+    const w = await world(AMBIGUOUS);
+    const long = "12".repeat(13);
+    const word = { tables: { "1": { states: [{ value: long, meaning: "void" as const }] } } };
+    await w.tx.saveEngineAnswers(BATCH, FILE, encode(JSON.stringify(word)), AT);
+    expect((await w.view())!.answers.tables["1"]!.states[0]!.value).toBe("…1212");
+  });
+});
+
+describe("ENG-08@engine FR 6: defects of the security review of #2645", () => {
+  it("ENG-08@engine FR 5: answers of thousands of unknown tables do not hold the process", () => {
+    const refused = Array.from({ length: 14_000 }, (_, at) => ({ table: at + 10, field: "tables" }));
+    const tables = Object.fromEntries(refused.map(({ table }) => [table, { year: 1 }]));
+    const from = performance.now();
+    expect(without({ tables }, refused).dropped).toHaveLength(14_000);
+    expect(performance.now() - from).toBeLessThan(500);
+  });
+
+  it("ENG-08@engine FR 4: a card in dotted groups and a spaced 26-digit account keep their last 4", async () => {
+    const w = await world(AMBIGUOUS);
+    const states = ["4111.2222.3333.4444", "12 1212 1212 1212 1212 1212 1212"].map((value) => ({
+      value,
+      meaning: "void" as const,
+    }));
+    await w.tx.saveEngineAnswers(BATCH, FILE, encode(JSON.stringify({ tables: { "1": { states } } })), AT);
+    const shown = (await w.view())!.answers.tables["1"]!.states!;
+    expect(shown.map((s) => s.value)).toEqual(["…4444", "…1212"]);
   });
 });
