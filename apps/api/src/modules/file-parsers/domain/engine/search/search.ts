@@ -1272,15 +1272,16 @@ function unprovenFees(table: Table, read: Read, direction: Direction | null): Re
   ].flatMap(({ index, checked }) => {
     const row = rowOf.get(index);
     return row !== undefined && feeCell(table, row)?.fee
-      ? [{ index, checked, codes: table.feeCodes[row]! }]
+      ? [{ index, checked, codes: table.feeCodes[row]!, unknown: table.feeUnknown[row]! }]
       : [];
   });
   const proven = new Set(charged.filter(({ checked }) => checked).map(({ codes }) => codes));
-  // Without a checked fee it was the person who said that it is beside the amounts.
-  if (proven.size === 0) return new Set();
-  return new Set(
-    charged.filter(({ checked, codes }) => !checked && !proven.has(codes)).map(({ index }) => index),
-  );
+  const printed = new Set(charged.filter(({ checked }) => checked).map(({ unknown }) => unknown));
+  // Without a checked fee it was the person who said that it is beside the amounts: then only a text that names no
+  // currency is a doubt of its own.
+  const other = ({ codes, unknown }: (typeof charged)[number]) =>
+    (proven.size > 0 && !proven.has(codes)) || (unknown !== "" && !printed.has(unknown));
+  return new Set(charged.filter((row) => !row.checked && other(row)).map(({ index }) => index));
 }
 
 function feesOf(

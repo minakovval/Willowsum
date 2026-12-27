@@ -136,6 +136,8 @@ export interface Table {
   readonly feeCurrencies: readonly (readonly string[])[];
   /** By data row: the currencies printed for the fee of the row itself, as one text; empty where there are none. */
   readonly feeCodes: readonly string[];
+  /** By data row: the texts in the place of a currency, beside the fee or in a currency column, that name none. */
+  readonly feeUnknown: readonly string[];
   /** The figure columns that are no fee and print a currency in their name or beside their figures. */
   readonly printsCurrency: ReadonlySet<number>;
   /** Whether a column of currencies, not named as those of a purchase, may speak of the amounts. */
@@ -551,6 +553,15 @@ export function readTable(
       ),
     ].join(" "),
   );
+  const feeUnknown = data.map((record, row) =>
+    [
+      ...fees.map((column) => besideOf(figureCells.get(column)?.[row] ?? "") ?? ""),
+      ...currencyColumns.map(({ column }) => cells[record]![column] ?? ""),
+    ]
+      .map((text) => text.trim())
+      .filter(namesNone)
+      .join(" "),
+  );
   const feeDoubt = fees.length > 1 || fees.some((column) => givesBack(figures, column));
   return {
     fees,
@@ -558,6 +569,7 @@ export function readTable(
     feeUnsure: foreign || unsure,
     feeCurrencies: ofFees,
     feeCodes,
+    feeUnknown,
     printsCurrency: new Set([...printed].flatMap(([column, own]) => (own.length > 0 ? [column] : []))),
     currencyListed: currencyColumns.some((own) => !own.ofFee && !own.ofPurchase && own.said.length > 0),
     looseFees: loose,
@@ -577,6 +589,13 @@ export function readTable(
     numberRefused,
     marksBeside,
   };
+}
+
+/** A text that stands for a currency and says which of none: «RMB», «₿». */
+function namesNone(text: string): boolean {
+  if (text === "" || isNoValue(text)) return false;
+  const { codes, shared } = mentionOf(text, "cell");
+  return codes.length === 0 && shared.every((candidates) => candidates.length === 0);
 }
 
 /**
