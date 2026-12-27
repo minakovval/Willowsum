@@ -134,7 +134,9 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
       answers = sealed;
     },
     dropEngineAnswers: () => {
+      const dropped = answers ? 1 : 0;
       answers = null;
+      return dropped;
     },
   };
   const tx = new Proxy(methods, {
@@ -176,6 +178,7 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
   const sealed = () => JSON.parse(new TextDecoder().decode(parse.rowsSealed!)) as SealedParse;
   return {
     own,
+    ports,
     ctx,
     tx,
     writes,
@@ -484,4 +487,51 @@ describe("ENG-08@engine FR 5: the time of an answer", () => {
       expect(took).toBeLessThan(30_000);
     },
   );
+});
+
+const told = (audit: readonly BatchHandOff[], after: string) =>
+  audit.flatMap((e) => e.changes.filter((c) => c.after === after).map((c) => c.field)).sort();
+
+describe("ENG-08@engine FR 13: answers dropped with a parse of the whole batch", () => {
+  it("ENG-08@engine FR 13: a whole-batch parse says how many files lose their answers, and nothing when none", async () => {
+    const w = await world(AMBIGUOUS);
+    await w.answer(DAY_FIRST);
+    w.audit.length = 0;
+    await w.again(false);
+    expect(told(w.audit, "1")).toContain("files.answers.dropped");
+    w.audit.length = 0;
+    await w.again(false);
+    expect(w.audit.flatMap((e) => e.changes.map((c) => c.field))).not.toContain("files.answers.dropped");
+  });
+});
+
+describe("ENG-08@engine FR 7: an answer that moves the amount column reopens the answers on the column", () => {
+  /** The engine takes another amount column once the dates are read month first. */
+  async function moving() {
+    const w = await world(AMBIGUOUS);
+    const read = w.ports.readBoth!;
+    w.ports.readBoth = async (...args) => {
+      const both = await read(...args);
+      if (args[4].tables?.["1"]?.dateOrder !== "mdy") return both;
+      const tables = both.engine.tables.map((t) => ({ ...t, roles: { ...t.roles, amount: 1 } }));
+      return { ...both, engine: { ...both.engine, tables, rejected: [] } };
+    };
+    const before = { tables: { "1": { dateOrder: "dmy", number: "dot", feeIncluded: true } } };
+    await w.tx.saveEngineAnswers(BATCH, FILE, encode(JSON.stringify(before)), AT);
+    return w;
+  }
+
+  it("ENG-08@engine FR 7: the answers on the column are dropped, told in `reopened` and audited", async () => {
+    const w = await moving();
+    const { result, handOffs } = await w.answer({ set: { tables: { "1": { dateOrder: "mdy" } } } });
+    const reopened = [
+      { table: 1, field: "number" },
+      { table: 1, field: "feeIncluded" },
+    ];
+    expect(result.reopened).toEqual(expect.arrayContaining(reopened));
+    expect(w.stored()).toEqual({ tables: { "1": { dateOrder: "mdy" } } });
+    expect(told(handOffs, "reopened")).toEqual(
+      expect.arrayContaining(["files.answers.t1.feeIncluded", "files.answers.t1.number"]),
+    );
+  });
 });

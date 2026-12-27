@@ -7,6 +7,7 @@ import {
   shapedAnswers,
   TABLE_ANSWER_KEYS,
   type EngineAnswers,
+  type EngineReading,
   type EngineRejected,
   type EngineTableAnswers,
 } from "../../file-parsers/index.ts";
@@ -223,6 +224,29 @@ export function without(
     }
   }
   return { answers: nested(values), dropped: [...dropped.values()] };
+}
+
+/** The column each table's amounts were read from: numbers of columns only. */
+export interface TableColumn {
+  readonly table: number;
+  readonly column: EngineReading["tables"][number]["roles"]["amount"];
+}
+
+export const amountColumns = (tables: EngineReading["tables"]): TableColumn[] =>
+  tables.map(({ firstRecord, roles }) => ({ table: firstRecord, column: roles.amount }));
+
+/** ENG-05@engine FR 10: a table now read from another amount column than `before` loses the answers on the column. */
+export function reopenedByColumns(
+  answers: EngineAnswers,
+  before: readonly TableColumn[],
+  after: EngineReading["tables"],
+) {
+  const now = new Map(amountColumns(after).map(({ table, column }) => [table, canonical(column)]));
+  const moved = before.filter(({ table, column }) => now.has(table) && now.get(table) !== canonical(column));
+  return without(
+    answers,
+    moved.flatMap(({ table }) => DEPENDENTS["roles"]!.map((field) => ({ table, field }))),
+  );
 }
 
 /** A word only where it is one the field knows; any other may be a word or a number of the file. */

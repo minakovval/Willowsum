@@ -339,3 +339,75 @@ describe("ENG-08@engine FR 6: the answers through the API", () => {
     }
   });
 });
+
+describe("ENG-08@engine FR 6: a file is reached only through its own batch", () => {
+  it("ENG-08@engine FR 6: a file id of another batch is 404 to read and to answer, and another member's batch is not found", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    const { parseId } = await shown(space, b);
+    const other: Space = { ...space, accountId: randomUUID() };
+    const own = await parsed(other);
+    const crossed = { batchId: own.batchId, fileId: b.fileId };
+    for (const [who, at] of [
+      [other, crossed],
+      [other, b],
+      [space, crossed],
+    ] as const)
+      for (const res of [
+        await call(who, "GET", reading(at)),
+        await call(who, "POST", answers(at), { parseId, set: ANSWER }),
+      ]) {
+        expect(res.statusCode, res.body).toBe(404);
+        expect(res.body).not.toContain("Secretshop");
+      }
+    expect(await rowsOf("file_engine_answers", own.batchId)).toEqual([]);
+    expect(await rowsOf("file_engine_answers", b.batchId)).toEqual([]);
+  });
+});
+
+describe("ENG-08@engine FR 13: the audit entry itself", () => {
+  it("ENG-08@engine AC16: the entry of an answer holds columns, codes, ids and counts, and nothing of the file or typed", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    const { parseId } = await shown(space, b);
+    const iban = "DE89370400440532013000";
+    const set = {
+      tables: {
+        "1": {
+          ...ANSWER.tables["1"],
+          states: [{ value: "Secretword", meaning: "void" }],
+          debited: [{ record: 3, value: "98765.43" }],
+          direction: [...ANSWER.tables["1"].direction, { field: "type", type: iban, value: "as-marked" }],
+        },
+      },
+    };
+    const res = await call(space, "POST", answers(b), { parseId, set });
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{
+      changes: { field: string; before: string | null; after: string | null }[];
+    }>(
+      `SELECT * FROM audit.entries WHERE household_id = $1 AND entity_id = $2
+         AND changes::text LIKE '%files.answers%'`,
+      [space.householdId, b.batchId],
+    );
+    expect(rows).toHaveLength(1);
+    const code = /^(?:reopened|amount=2,balance=none|dmy|count=\d+(?:;[a-z:,-]+)?(?:;changed=\d+)?)$/;
+    for (const { field, before, after } of rows[0]!.changes) {
+      expect(field).toMatch(/^files\.answers\.t1\.(?:roles|dateOrder|direction|states|debited)$/);
+      for (const value of [before, after]) if (value !== null) expect(value).toMatch(code);
+    }
+    const entry = JSON.stringify(rows);
+    for (const secret of ["Secretshop", "Secretword", "98765", "10.00", "100.00", "03.04.2026", iban])
+      expect(entry).not.toContain(secret);
+
+    // «Розібрати» of the whole batch drops the answers and says how many files had them, nothing more.
+    const whole = await call(space, "POST", `/v1/import/batches/${b.batchId}/parse`, {});
+    expect(whole.statusCode, whole.body).toBe(200);
+    const dropped = await db.owner.query(
+      `SELECT 1 FROM audit.entries WHERE household_id = $1 AND entity_id = $2
+         AND changes @> '[{"field":"files.answers.dropped","after":"1"}]'`,
+      [space.householdId, b.batchId],
+    );
+    expect(dropped.rows).toHaveLength(1);
+  });
+});

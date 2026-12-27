@@ -11,7 +11,7 @@ import {
 } from "../../application/index.ts";
 
 // States, counts, formats and reason codes only: never a file's name or content (IMP-01 FR 19).
-const value = z.string().max(64).nullable();
+const value = z.string().max(1000).nullable();
 
 /** The payload of `import-sessions.hand-off` (application/batches.ts `BatchHandOff`), checked when enqueued and run. */
 const handOffSchema = z.strictObject({
@@ -27,7 +27,7 @@ const handOffSchema = z.strictObject({
         after: value,
       }),
     )
-    .max(4),
+    .max(200),
 }) satisfies z.ZodType<BatchHandOff>;
 
 /**

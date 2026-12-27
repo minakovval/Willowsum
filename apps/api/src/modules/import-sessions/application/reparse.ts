@@ -10,8 +10,10 @@ import {
   answersPlain,
   AnswersRefused,
   ANSWERS_MAX_BYTES,
+  amountColumns,
   auditedAnswers,
   engineAnswersPurpose,
+  reopenedByColumns,
   withAnswer,
   without,
   type AnswerField,
@@ -1274,6 +1276,10 @@ async function answerGated(
   shapedAnswers(answers, lost);
   if (lost.length > 0 || answersPlain(answers).length > ANSWERS_MAX_BYTES) throw tooLarge();
 
+  // FR 7: a table whose columns the request itself names keeps what it says about them.
+  const columns = amountColumns(cur.sealed.engine!.tables).filter(
+    ({ table }) => !change.set?.tables?.[table]?.roles,
+  );
   let next: Awaited<ReturnType<typeof readFor>>;
   for (let reads = 1; ; reads++) {
     next = await readFor(ctx, cur, { kind: "answers", answers }, review, reviews, decisions, batchId);
@@ -1281,7 +1287,9 @@ async function answerGated(
     // An encoding or a delimiter the file does not read in is a refusal, never dropped: the tables went with it.
     if (rejected.some((r) => (r.field === "encoding" || r.field === "delimiter") && change.set?.[r.field]))
       throw new ParseRefused("CORRUPTED");
-    const left = without(answers, rejected);
+    const unused = without(answers, rejected);
+    const left =
+      unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);
     if (left.dropped.length === 0) break;
     if (reads === ANSWER_READS) throw new ParseRefused("CORRUPTED");
     answers = left.answers;

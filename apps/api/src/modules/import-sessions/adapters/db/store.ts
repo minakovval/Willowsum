@@ -571,15 +571,17 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
       await q.query(
         `INSERT INTO file_engine_answers (household_id, batch_id, batch_file_id, answers_sealed, updated_at)
          VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (household_id, batch_file_id) DO UPDATE SET answers_sealed = $4, updated_at = $5`,
+         ON CONFLICT (household_id, batch_file_id) DO UPDATE
+           SET batch_id = $2, answers_sealed = $4, updated_at = $5`,
         [h, batchId, batchFileId, Buffer.from(sealed), at],
       );
     },
     async dropEngineAnswers(batchId) {
-      await q.query(`DELETE FROM file_engine_answers WHERE household_id = $1 AND batch_id = $2`, [
-        h,
-        batchId,
-      ]);
+      const { rows } = await q.query(
+        `DELETE FROM file_engine_answers WHERE household_id = $1 AND batch_id = $2 RETURNING batch_file_id`,
+        [h, batchId],
+      );
+      return rows.length;
     },
     async dropFileReview(batchId, fileId) {
       await q.query(
