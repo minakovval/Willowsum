@@ -120,6 +120,46 @@ function fits(change: bigint, rows: readonly Pending[], budget: Budget): boolean
   return sums.has(change);
 }
 
+/** The parts of this balance column, where it prints a running balance of each currency. */
+const partsOf = (table: Table, balance: ColumnIndex): readonly string[] | null =>
+  table.split?.balance === balance ? table.split.parts : null;
+
+/** The rows of one part together, each in its file order: a link never joins two parts. */
+function partOrder(rows: number, parts: readonly string[] | null): readonly number[] | null {
+  if (!parts) return null;
+  return [...Array(rows).keys()].sort((a, b) => parts[a]!.localeCompare(parts[b]!) || a - b);
+}
+
+/** `heldLinks` of one set, with the figures scaled for it. */
+export const heldOf = (table: Table, amounts: readonly ColumnIndex[], balance: ColumnIndex) =>
+  heldLinks(table, scaledColumns(table), amounts, balance, partsOf(table, balance));
+
+/** The links of these amounts that hold, the better of the two orders of the rows. */
+export function heldLinks(
+  table: Table,
+  scaled: ReadonlyMap<number, Scaled>,
+  amounts: readonly ColumnIndex[],
+  balance: ColumnIndex,
+  parts: readonly string[] | null,
+): { readonly held: number; readonly links: number } {
+  const budget = newBudget();
+  const walks = [false, true].map((reverse) =>
+    walk(
+      table,
+      amounts.map((column) => scaled.get(column)!),
+      amounts.map((column) => table.figures.get(column)!.unread),
+      scaled.get(balance)!,
+      table.figures.get(balance)!.unread,
+      reverse,
+      true,
+      budget,
+      feesBeside(table, scaled, amounts),
+      parts,
+    ),
+  );
+  return walks[0]!.held >= walks[1]!.held ? walks[0]! : walks[1]!;
+}
+
 /** One order of the rows: a link holds when the amounts between two printed balances can make their difference. */
 function walk(
   table: Table,
@@ -131,8 +171,12 @@ function walk(
   toEnd: boolean,
   budget: Budget,
   fees: Scaled | null,
+  parts: readonly string[] | null,
 ): Walk {
   const rows = table.data.length;
+  const order = partOrder(rows, parts);
+  let part: string | null = null;
+  let since = 0;
   let previous: bigint | null = null;
   let at = 0;
   let pending: Pending[] = [];
@@ -151,8 +195,17 @@ function walk(
   let atBreak: { change: bigint; sum: bigint } | null = null;
   let sum = 0n;
   for (let n = 0; n < rows; n++) {
-    const row = reverse ? rows - 1 - n : n;
+    const place = reverse ? rows - 1 - n : n;
+    const row = order ? order[place]! : place;
     budget.rows--;
+    if (parts && parts[row] !== part) {
+      part = parts[row]!;
+      previous = null;
+      pending = [];
+      fee = 0n;
+      sum = 0n;
+      unknown = false;
+    }
     if (unread.some((column) => column[row])) unknown = untold = true;
     if (unreadBalance[row]) untold = true;
     // A row that moves both columns of a pair may move them against each other.
@@ -172,7 +225,7 @@ function walk(
         fits(change, pending, budget) ||
         (fee !== 0n && (fits(change + fee, pending, budget) || fits(change - fee, pending, budget)));
       links++;
-      if (pending.length > 1 || Math.abs(row - at) > 1) exact = false;
+      if (pending.length > 1 || n - since > 1) exact = false;
       if (holds && pending.length > 0) held++;
       if (holds && sum !== 0n) turn += change === sum ? 1 : change === -sum ? -1 : 0;
       if (holds && pending.length === 1 && change !== 0n) tight++;
@@ -185,6 +238,7 @@ function walk(
     }
     previous = printed;
     at = row;
+    since = n;
     pending = [];
     fee = 0n;
     sum = 0n;
@@ -259,6 +313,7 @@ export function enumerate(table: Table): Enumeration {
         false,
         budget,
         fees,
+        partsOf(table, balance),
       );
       // Unread cells rule nothing out: such a set stays a candidate.
       if (walked.holds || (walked.untold && !walked.broken)) {
@@ -338,12 +393,10 @@ export function enumerate(table: Table): Enumeration {
   rivals: for (const { set } of alone) {
     if (typeof set.amount !== "number") continue;
     const own = set.amount;
-    const printed = scaled.get(set.balance!)!;
-    const first = printed.findIndex((value) => value !== null);
-    const last = printed.findLastIndex((value) => value !== null);
+    const unchecked = uncheckedRows(scaled.get(set.balance!)!, partsOf(table, set.balance!));
     for (const { figure: other, rows } of movers) {
       if (other.column === own || other.column === set.balance) continue;
-      if (rows.some((row) => row > first && row < last)) continue;
+      if (rows.some((row) => !unchecked(row))) continue;
       // Without a row of both the pair is tried above.
       if (!rows.some((row) => moves(table.figures.get(own)!, row))) continue;
       const pair = { out: Math.min(own, other.column), in: Math.max(own, other.column) };
@@ -408,6 +461,7 @@ export function strangeBalances(table: Table, set: RoleSet): readonly ColumnInde
         true,
         budget,
         feesBeside(table, scaled, own),
+        null,
       );
       // A link with an unread cell is not checked and so counts against; so does one of several rows, which may hold only
       // because their signs are free.
@@ -415,6 +469,25 @@ export function strangeBalances(table: Table, set: RoleSet): readonly ColumnInde
     });
   });
   return [...unreadTexts, ...unexplained.map(({ figure }) => figure.column)];
+}
+
+/** Rows no link checks: up to the first printed balance and from the last one, of each part by itself. */
+function uncheckedRows(
+  balances: readonly (unknown | null)[],
+  parts: readonly string[] | null,
+): (row: number) => boolean {
+  const first = new Map<string, number>();
+  const last = new Map<string, number>();
+  balances.forEach((value, row) => {
+    if (value === null) return;
+    const part = parts?.[row] ?? "";
+    if (!first.has(part)) first.set(part, row);
+    last.set(part, row);
+  });
+  return (row) => {
+    const part = parts?.[row] ?? "";
+    return row <= (first.get(part) ?? -1) || row >= (last.get(part) ?? -1);
+  };
 }
 
 /**
@@ -428,17 +501,14 @@ export function uncheckedMoney(table: Table, set: RoleSet): readonly ColumnIndex
   const own = columnsOfAmount(set.amount).map((column) => table.figures.get(column)!);
   const balance = table.figures.get(set.balance)!;
   // Only a balance that is read makes a link.
-  const printed = balance.values.map((value) => value !== null);
-  const first = printed.indexOf(true);
-  const last = printed.lastIndexOf(true);
-  const unchecked = (row: number) => row <= first || row >= last;
+  const unchecked = uncheckedRows(balance.values, partsOf(table, set.balance));
   const moves = ({ values, unread }: Figure, row: number) =>
     unread[row]! || (!!values[row] && !values[row].isZero());
   const taken = new Set([...own, balance].map((figure) => figure.sameAs));
   const figures = [...table.figures.values()].filter((figure) => {
     if (figure.excluded || figure.hint.namedBalance || taken.has(figure.sameAs)) return false;
     if (figure.unread.some((unread, row) => unread && unchecked(row))) return true;
-    const rows = [...printed.keys()].filter((row) => moves(figure, row));
+    const rows = [...balance.values.keys()].filter((row) => moves(figure, row));
     const beside = (row: number) => own.some((amount) => moves(amount, row));
     // Money in a row this set reads as none: no link tells which of the two is right.
     if (rows.some((row) => unchecked(row) && !beside(row))) return true;
@@ -478,6 +548,7 @@ export function breakOf(
         true,
         budget,
         feesBeside(table, scaled, own),
+        partsOf(table, balance),
       );
       const named = table.figures.get(balance)!.hint.balance;
       const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);

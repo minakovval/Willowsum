@@ -10,7 +10,7 @@
 // mark. Quotes and lines are looked at only forwards, each a fixed number of times, so the time grows with the size of
 // the text.
 import { stripInvisible } from "../text/clean.ts";
-import { cellShape } from "./shape.ts";
+import { cellShape, unmarkedText } from "./shape.ts";
 import { TABLE_LIMITS } from "../../table.ts";
 import { tableRefusal, type TextRefusal } from "../text/read-text.ts";
 
@@ -172,7 +172,8 @@ const OTHER_DATE =
   /^(?:(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d{2}|\d{1,2}\/\d{1,2}|\p{L}{3,9}\.? \d{1,2},? \d{4})$/u;
 
 export const isDateCell = (cell: string): boolean =>
-  cellShape(cell) === "date" || (cell.length <= MAX_HEAD && OTHER_DATE.test(stripInvisible(cell).trim()));
+  cellShape(cell) === "date" ||
+  (cell.length <= MAX_HEAD && OTHER_DATE.test(unmarkedText(stripInvisible(cell).trim())));
 
 /** Whether the line's first cell is a date and a delimiter follows it, however its quotes stand. */
 function startsWithDate(text: string, line: Line, delimiter: string): boolean {
