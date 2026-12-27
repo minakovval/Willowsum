@@ -245,6 +245,40 @@ beforeEach(() => {
 });
 
 describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
+  it("FIN-03@PoC FR 23: a transaction split by categories shows its first part on the card, as in the list, not its own category", async () => {
+    const CAT_CAFE = "00000000-0000-4000-8000-0000000000c2";
+    const group = categories.groups[0]!;
+    const tree = {
+      groups: [
+        {
+          ...group,
+          categories: [...group.categories, { ...group.categories[0]!, id: CAT_CAFE, name: "Кафе" }],
+        },
+      ],
+    };
+    const split = {
+      mode: "categories",
+      needsReview: false,
+      parts: [
+        { categoryId: CAT_CAFE, amount: eur("-7.00") },
+        { categoryId: CAT_FOOD, amount: eur("-4.50") },
+      ],
+    };
+    renderAt(
+      at,
+      api({
+        "/v1/categories": { status: 200, body: tree },
+        "/v1/transactions": {
+          status: 200,
+          body: { items: [tx(1, { split })], page: 1, pageSize: 25, count: 1, from: 1, to: 1, summary: null },
+        },
+      }).client,
+    );
+    const block = await screen.findByRole("region", { name: "Транзакції" });
+    expect(await within(block).findByText("Кафе")).toBeTruthy();
+    expect(within(block).queryByText("Продукти")).toBeNull();
+  });
+
   it("GRID-02@poc FR 2, AC1: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4 on Expanded", async () => {
     renderAt(
       at,

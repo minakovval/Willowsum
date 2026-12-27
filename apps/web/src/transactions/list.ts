@@ -10,6 +10,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { useReviewCount } from "./reviewCount.ts";
+import { rowCategoryId } from "./rowCategory.ts";
 import { filterParams, isTxFilters, NO_FILTERS, type FilterNames, type TxFilters } from "./filters.ts";
 
 /**
@@ -205,9 +206,7 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
   for (const [i, item] of items.entries()) {
     const c = categories[i]!;
     if (!c.ok) return failed(c);
-    // FIN-03@PoC FR 23, BUD-13@PoC FR 8: a split by categories shows its first part, whatever category the
-    // transaction itself kept; a split over months has one category in all its shares.
-    const id = item.split?.parts[0]?.categoryId ?? c.data.categoryId;
+    const id = rowCategoryId(item, c.data.categoryId);
     rows.push({
       item,
       category: id ? (index.get(id) ?? null) : null,

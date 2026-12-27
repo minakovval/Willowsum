@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
+import { rowCategoryId } from "../transactions/rowCategory.ts";
 
 /**
  * FIN-12@PoC c), GRID-02@PoC FR 2 — what S-053 «Картка рахунку» reads. The account (`GET /v1/accounts/{id}`) decides
@@ -83,7 +84,7 @@ async function loadTransactions(api: ApiClient, accountId: string): Promise<Bloc
   for (const [i, item] of items.entries()) {
     const c = categories[i]!;
     if (!c.ok) return failed(c);
-    const id = c.data.categoryId;
+    const id = rowCategoryId(item, c.data.categoryId);
     rows.push({ item, category: id ? (names.get(id) ?? null) : null });
   }
   return { kind: "ready", data: { rows, count: list.data.count } };
