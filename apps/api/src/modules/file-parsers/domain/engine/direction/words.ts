@@ -19,14 +19,21 @@ const MARKS: ReadonlyMap<string, WordSide> = new Map([
 ]);
 /** The words a header is searched for; a header that has none of them is looked up in the header dictionaries. */
 const HEADER_SIDES: ReadonlyMap<string, WordSide> = new Map([...entries(DIRECTION_WORDS), ...MARKS]);
+/**
+ * «DB», the debit of a bank beside its «CR»: read in a cell only. In a header it is too short to name a side, and in a
+ * number format it may be anything (ENG-13 edge case 7).
+ */
+const CELL_MARKS: readonly [string, WordSide][] = [["db", "out"]];
+const BESIDE: ReadonlyMap<string, WordSide> = new Map([...MARKS, ...CELL_MARKS]);
 const WORDS: ReadonlyMap<string, WordSide> = new Map([
   ...entries({ in: addedWords("in"), out: addedWords("out") }),
   ...HEADER_SIDES,
+  ...CELL_MARKS,
 ]);
 
 /** The direction words without any addition. */
 const OWN_WORDS: ReadonlySet<string> = new Set(
-  [...entries(DIRECTION_WORDS), ...entries(DIRECTION_MARKS)].map(([word]) => word),
+  [...entries(DIRECTION_WORDS), ...entries(DIRECTION_MARKS), ...CELL_MARKS].map(([word]) => word),
 );
 
 const plain = (text: string): string => text.trim().toLowerCase();
@@ -41,7 +48,7 @@ export const isOwnDirectionWord = (text: string): boolean => OWN_WORDS.has(plain
 export const standsInFormat = (text: string): boolean => HEADER_SIDES.has(plain(text));
 
 /** For `parseNumber`: only a whole direction mark may stand beside the number, so «EUR.50» never reads as 50. */
-export const allowsDirectionMark: TextAllowed = (text) => MARKS.has(plain(text));
+export const allowsDirectionMark: TextAllowed = (text) => BESIDE.has(plain(text));
 
 /** The direction words a header holds. */
 function sidesInHeader(header: string): ReadonlySet<WordSide> {

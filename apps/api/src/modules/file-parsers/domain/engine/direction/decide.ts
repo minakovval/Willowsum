@@ -50,6 +50,8 @@ export interface DirectionRow {
   readonly balance: Decimal | null;
   /** Without a sign, where it leaves the account beside the amount (ENG-03 FR 8). */
   readonly fee?: Decimal | null;
+  /** Where the balance column prints a running balance of each currency: that of this row. */
+  readonly part?: string;
 }
 
 export interface DirectionInput {
@@ -263,9 +265,20 @@ function placements(input: DirectionInput): Placed[] {
   const back = [...file].reverse();
   const sequences = order === "oldest-first" ? [file] : order === "newest-first" ? [back] : [file, back];
   return sequences.flatMap((sequence): Placed[] => [
-    { sequence, turn: 1 },
-    { sequence: [...sequence].reverse(), turn: -1 },
+    { sequence: grouped(input, sequence), turn: 1 },
+    { sequence: grouped(input, [...sequence].reverse()), turn: -1 },
   ]);
+}
+
+const partOf = (input: DirectionInput, row: number): string => input.rows[row]!.part ?? "";
+
+/** The rows of one part together, in the order given: a link never joins two parts. */
+const grouped = (input: DirectionInput, sequence: readonly number[]): readonly number[] =>
+  [...sequence].sort((a, b) => partOf(input, a).localeCompare(partOf(input, b)));
+
+interface Links {
+  links: number;
+  readonly linkedAmounts: Decimal[];
 }
 
 const record = (index: number, amount: Decimal, balance: Decimal | null): LedgerRecord => ({
@@ -282,8 +295,8 @@ const record = (index: number, amount: Decimal, balance: Decimal | null): Ledger
 interface Walk {
   /** `holds`: every link is equal; `broken`: one is not; `unknown`: a link cannot be told. */
   readonly state: "holds" | "broken" | "unknown";
-  readonly links: number;
-  readonly linkedAmounts: readonly Decimal[];
+  /** By part. */
+  readonly parts: ReadonlyMap<string, Links>;
   readonly unlinked: readonly number[];
 }
 
@@ -303,12 +316,19 @@ function walk(
   const records: LedgerRecord[] = [];
   let previous: Decimal | null = null;
   let since: number[] = [];
-  let links = 0;
   let state: Walk["state"] = "holds";
-  const linkedAmounts: Decimal[] = [];
+  const parts = new Map<string, Links>();
+  let own: Links | null = null;
+  let part: string | null = null;
   const resolved: number[] = [];
   for (const row of placed.sequence) {
     const { balance } = input.rows[row]!;
+    if (partOf(input, row) !== part) {
+      part = partOf(input, row);
+      parts.set(part, (own = { links: 0, linkedAmounts: [] }));
+      previous = null;
+      since = [];
+    }
     since.push(row);
     records.push(record(row, (signed[row] ?? ZERO).minus(feeOf(row)), balance));
     if (balance === null) continue;
@@ -316,8 +336,8 @@ function walk(
       const free = since.filter((i) => signed[i] === null);
       if (free.length === 0) {
         // A link of zeros only holds under every direction: it tests none.
-        if (since.some((i) => !drafts[i]!.magnitude!.isZero())) links++;
-        for (const i of since) linkedAmounts.push(drafts[i]!.magnitude!);
+        if (since.some((i) => !drafts[i]!.magnitude!.isZero())) own!.links++;
+        for (const i of since) own!.linkedAmounts.push(drafts[i]!.magnitude!);
       } else if (since.length === 1 && drafts[row]!.magnitude) {
         const change = balance.minus(previous);
         // A resolved row agrees with its link by construction: the link has not checked it.
@@ -333,30 +353,44 @@ function walk(
   // `checkBalanceChain` takes records by their index, so they are laid out by row.
   const ledger: LedgerRecord[] = new Array(input.rows.length);
   for (const made of records) ledger[made.index] = made;
-  const check = checkBalanceChain(
-    { records: ledger },
-    { account: null, currency: null, records: placed.sequence },
-  );
-  if (state === "holds" && check.state === "failed") state = "broken";
-  if (check.state === "impossible") state = "unknown";
-  return { state, links, linkedAmounts, unlinked: [...check.unlinked, ...resolved] };
+  const unlinked: number[] = [];
+  for (const name of parts.keys()) {
+    const check = checkBalanceChain(
+      { records: ledger },
+      {
+        account: null,
+        currency: null,
+        records: placed.sequence.filter((row) => partOf(input, row) === name),
+      },
+    );
+    if (state === "holds" && check.state === "failed") state = "broken";
+    // A part that links nothing tells nothing of its own; the others are still checked.
+    if (check.state === "impossible" && parts.size === 1) state = "unknown";
+    for (const row of check.unlinked) unlinked.push(row);
+  }
+  return { state, parts, unlinked: [...unlinked, ...resolved] };
 }
 
-/** Whether the thresholds let this chain prove (ENG-06 FR 4). */
+/** Whether the thresholds let this chain prove (ENG-06 FR 4): with several parts, one of them by itself. */
 function isEvidential(input: DirectionInput, drafts: readonly Draft[], walked: Walk): boolean {
-  return (
-    chainDoubts({
-      links: walked.links,
-      linkedAmounts: walked.linkedAmounts,
-      balances: input.rows.map((row) => row.balance),
-      amounts:
-        input.headers.length === 2
-          ? drafts.map((draft) => draft.magnitude)
-          : input.rows.map((row) => row.cells[0]?.value ?? null),
-      others: input.others,
-      headerContradicts: input.headerContradicts,
-    }).length === 0
-  );
+  return [...walked.parts].some(([name, { links, linkedAmounts }]) => {
+    const rows = [...input.rows.keys()].filter((row) => partOf(input, row) === name);
+    const at = <T>(all: readonly T[]) => (walked.parts.size === 1 ? all : rows.map((row) => all[row]!));
+    return (
+      chainDoubts({
+        links,
+        linkedAmounts,
+        balances: at(input.rows.map((row) => row.balance)),
+        amounts: at(
+          input.headers.length === 2
+            ? drafts.map((draft) => draft.magnitude)
+            : input.rows.map((row) => row.cells[0]?.value ?? null),
+        ),
+        others: input.others.map(at),
+        headerContradicts: input.headerContradicts,
+      }).length === 0
+    );
+  });
 }
 
 const hasChain = (input: DirectionInput): boolean =>
@@ -511,8 +545,14 @@ function groupsByChain(
     let since = 0;
     let refuted = false;
     let split = false;
+    let part: string | null = null;
     for (const row of placed.sequence) {
       const { balance } = input.rows[row]!;
+      if (partOf(input, row) !== part) {
+        part = partOf(input, row);
+        previous = null;
+        since = 0;
+      }
       since++;
       if (balance === null) continue;
       const magnitude = drafts[row]!.magnitude;
@@ -548,7 +588,13 @@ function groupsByChain(
     let printed: Decimal | null = null;
     let open = false;
     const mixed: number[] = [];
+    part = null;
     for (const row of placed.sequence) {
+      if (partOf(input, row) !== part) {
+        part = partOf(input, row);
+        printed = null;
+        pending = [];
+      }
       pending.push(row);
       const { balance } = input.rows[row]!;
       if (balance === null) continue;
@@ -755,7 +801,17 @@ export interface ChainState {
 export function chainOf(input: DirectionInput): ChainState {
   const { pair, marked, alike, byType, drafts } = readRows(input);
   if (!hasChain(input)) return { state: "broken", evidential: false, holding: [] };
-  const chronological = ({ sequence, turn }: Placed) => (turn === 1 ? sequence : [...sequence].reverse());
+  const chronological = ({ sequence, turn }: Placed) => {
+    const oldestFirst = turn === 1 ? sequence : [...sequence].reverse();
+    if (!input.rows.some((row) => row.part !== undefined)) return oldestFirst;
+    // Parts stand together in a sequence; in time they run as the file does, one way or the other.
+    const rising = oldestFirst.some(
+      (row, i) =>
+        i > 0 && partOf(input, row) === partOf(input, oldestFirst[i - 1]!) && row > oldestFirst[i - 1]!,
+    );
+    const file = [...input.rows.keys()];
+    return rising ? file : file.reverse();
+  };
   const found = (holding: ChainState["holding"], weak: boolean, possible: boolean): ChainState => ({
     state: holding.length > 0 ? "holds" : possible ? "unknown" : "broken",
     evidential: holding.length > 0 && !weak && !possible,

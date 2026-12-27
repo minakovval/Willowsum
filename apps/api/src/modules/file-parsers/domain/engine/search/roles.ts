@@ -103,6 +103,14 @@ export interface UnreadColumn {
   readonly filled: readonly boolean[];
 }
 
+/** A balance column that prints a running balance of each currency (`split.ts` finds it). */
+export interface Split {
+  /** The balance column the parts belong to: no other balance is split by them. */
+  readonly balance: Figure["column"];
+  /** By data row: its currency. */
+  readonly parts: readonly string[];
+}
+
 export interface Table {
   /** The records of the table that are data: every column below is aligned with them. */
   readonly data: readonly number[];
@@ -140,6 +148,8 @@ export interface Table {
   readonly states: readonly (string | null)[];
   /** By data row: a state that is not surely «the money passed»; the cheap test reads no balance there. */
   readonly unsettled: readonly boolean[];
+  /** The balance column that prints a running balance of each currency, told apart (`split.ts`). */
+  readonly split?: Split | null;
   /** The person's decimal mark neither answers a question of the table nor equals what it proves. */
   readonly numberRefused: boolean;
 }
@@ -267,6 +277,37 @@ function marksColumn(candidates: readonly { readonly column: number; readonly ow
   return own?.column ?? (candidates.length === 1 ? candidates[0]!.column : null);
 }
 
+const REFUND: ReadonlySet<string> = new Set(
+  "refund refunds повернення возврат zwrot reembolso remboursement rimborso rückerstattung terugbetaling".split(
+    " ",
+  ),
+);
+/** A column of types has a few values, each in several rows: a description has not. */
+const MAX_REFUND_TYPES = 6;
+
+/**
+ * Beside no column of direction words, one that says «Refund» in some rows tells the types of the rows apart: unsigned
+ * amounts are then signed per type, so a refund never takes the sign of a spending with the others.
+ */
+function refundColumn(
+  cells: readonly (readonly string[])[],
+  data: readonly number[],
+  texts: readonly number[],
+) {
+  const found = texts.find((column) => {
+    const own = data.map((record) => (cells[record]![column] ?? "").trim().toLowerCase());
+    const values = own.filter((value) => !isNoValue(value));
+    const distinct = new Set(values);
+    return (
+      distinct.size > 1 &&
+      distinct.size <= MAX_REFUND_TYPES &&
+      distinct.size * 2 <= values.length &&
+      values.some((value) => REFUND.has(value))
+    );
+  });
+  return found ?? null;
+}
+
 const isFigure = (cell: string): boolean => parseNumber(cell, allows) !== null;
 
 /** `excel`: columns of numeric cells of a book. `number`: the person's answer about the decimal mark. */
@@ -277,6 +318,8 @@ export function readTable(
   number: DecimalMark | undefined,
   /** State values the person says the money passed under. */
   passed: ReadonlySet<string> = new Set(),
+  /** A loose fee column is read as a fee: the caller keeps such a reading only where the chain proves it. */
+  takeLoose = false,
 ): Table {
   const headerRecords = new Set(table.headerRecords);
   const data: number[] = [];
@@ -317,7 +360,7 @@ export function readTable(
       words.push({ column, own: filled.every(isOwnDirectionWord) });
     } else others.push(column);
   }
-  const marks = marksColumn(words);
+  let marks = marksColumn(words);
   // A column of words that is not taken is read like any other: the operation keeps what it says.
   others.push(...words.map(({ column }) => column).filter((column) => column !== marks));
   for (const column of others.sort((a, b) => a - b)) {
@@ -423,7 +466,15 @@ export function readTable(
   const unsettled = states.map(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
-  const { fees, loose } = feeColumns(figures);
+  marks ??= refundColumn(cells, data, texts);
+  const columns = feeColumns(figures);
+  const fees = takeLoose ? [...columns.fees, ...columns.loose] : columns.fees;
+  const loose = takeLoose ? [] : columns.loose;
+  // Taken for a fee, a column is no other money of the row.
+  for (const column of takeLoose ? columns.loose : []) {
+    const own = figures.get(column)!;
+    figures.set(column, { ...own, hint: { ...own.hint, fee: true } });
+  }
   const ofFee = (column: number) => namesFee(headers[column]!) || wordsOf(column).fee;
   const textFees = [...texts, ...dates].filter(ofFee).map((column) => ({
     column,

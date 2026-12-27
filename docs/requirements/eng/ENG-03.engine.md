@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/fee.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-leftovers.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-chain-proof.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-truth.property.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/search/fee.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-leftovers.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-chain-proof.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/fee-truth.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/recognition.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/recognition-guards.test.ts`
 
 **Мета.** Як учасник простору, я хочу, щоб суми будь-якої країни прочиталися точно, щоб баланс не розійшовся.
 

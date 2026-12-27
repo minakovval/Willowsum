@@ -73,7 +73,8 @@ export interface RowMoney {
 
 export interface ByRowCurrency {
   readonly value: null;
-  readonly basis: "person";
+  /** `proof`: a running balance of each currency holds by itself. */
+  readonly basis: "person" | "proof";
   readonly rest: string | null;
 }
 
@@ -97,6 +98,8 @@ export interface MoneyInput {
   readonly balance: ColumnIndex | null | undefined;
   /** The balance chain proves the amount column: the account then holds one currency. */
   readonly chain: boolean;
+  /** By record, the currency whose own chain the record stands in, where the chain proves several. */
+  readonly parts?: ReadonlyMap<number, string> | null;
   /** Records the chain does not verify: no balance stands before them. */
   readonly unverified: readonly number[];
   /** The records the chosen columns read as operations. */
@@ -425,8 +428,26 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       [besideA(record), ...textsOf(record, accountColumns)].some((s) => s && s.mention.codes.length > 0),
     );
 
+  // A currency in the name of the amount or the balance column, or beside a balance, that is not the one of each chain:
+  // the column of currencies then speaks of something else («Amount (GBP)» of wallets in EUR and USD).
+  const partCodes = [...new Set(input.parts?.values() ?? [])];
+  const columnNames = [header, ...balanceHeader].map((text) => mentionOf(text, "header"));
+  const elsewhere =
+    columnNames.some(({ codes, shared }) =>
+      partCodes.some(
+        (code) =>
+          (codes.length > 0 && !codes.includes(code)) ||
+          shared.some((candidates) => !candidates.includes(code)),
+      ),
+    ) ||
+    (!!balanceColumn &&
+      records.some((record) => {
+        const [own, code] = [said(balanceColumn.beside(record)), input.parts?.get(record)];
+        return !!own && !!code && !allows(own, code);
+      }));
+  const parts = elsewhere ? null : (input.parts ?? null);
   let proven: string | null = null;
-  if (doubted) {
+  if (doubted || parts) {
     // Stays open.
   } else if (!chain) {
     const code = sole([...new Set([...fileCodes, ...rowCodes])]);
@@ -468,10 +489,14 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   const conflict = chain
     ? rowCodes.length + fileCodes.length > 0
     : doubted || differs || (rowCodes.length > 0 && !everyRowOwn && fileCodes.length === 0);
-  const asked = proven === null && conflict && variants.length > 0;
+  const asked = !parts && proven === null && conflict && variants.length > 0;
 
   const { answer } = input;
-  if (answer?.kind === "one") {
+  if (parts && answer) {
+    // One currency cannot be that of chains in several.
+    if (answer.kind !== "by-row") throw refuse();
+    assertCode(answer.rest, refuse);
+  } else if (answer?.kind === "one") {
     assertCode(answer.code, refuse);
     if (answer.code === null || (proven !== null && answer.code !== proven)) throw refuse();
   } else if (answer) {
@@ -480,7 +505,9 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     const against = proven !== null && answer.rest !== null && answer.rest !== proven;
     if (against && !everyRowOwn) throw refuse();
   }
-  const mode: CurrencyChoice | null = answer ?? (proven ? { kind: "one", code: proven } : null);
+  const mode: CurrencyChoice | null = parts
+    ? { kind: "by-row", rest: null }
+    : (answer ?? (proven ? { kind: "one", code: proven } : null));
 
   // The other column that may hold the purchase: a converted figure and the account's own are none.
   const bought = others.filter((c) => c.kind !== "converted" && c.kind !== "account");
@@ -714,7 +741,8 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     if (mode.kind === "by-row") {
       const codes = codesOf(texts);
       const fits = (code: string | null) => code !== null && texts.every((text) => allows(text, code));
-      currency = sole(codes) ?? (codes.length === 0 && fits(mode.rest) ? mode.rest : null);
+      currency =
+        parts?.get(record) ?? sole(codes) ?? (codes.length === 0 && fits(mode.rest) ? mode.rest : null);
       if (currency !== null && !fits(currency)) currency = null;
       if (currency === null) {
         marks.push(texts.length > 0 ? "row-code-differs" : "no-code-in-row");
@@ -793,7 +821,11 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
 
   const currency: Rule<string> | ByRowCurrency =
     mode?.kind === "by-row"
-      ? Object.freeze({ value: null, basis: "person" as const, rest: mode.rest })
+      ? Object.freeze({
+          value: null,
+          basis: parts ? ("proof" as const) : ("person" as const),
+          rest: mode.rest,
+        })
       : proven !== null
         ? makeRule<string>({
             field: "currency",

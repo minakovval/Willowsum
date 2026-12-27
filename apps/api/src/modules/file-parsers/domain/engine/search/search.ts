@@ -32,7 +32,7 @@ import {
   type DirectionChoice,
   type DirectionInput,
 } from "../direction/decide.ts";
-import { sideOfHeader, type Side } from "../direction/words.ts";
+import { sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
 import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger } from "../ledger.ts";
@@ -46,6 +46,7 @@ import {
   enumerate,
   scaledColumns,
   strangeBalances,
+  heldOf,
   uncheckedMoney,
   type AmountColumns,
   type Broken,
@@ -70,6 +71,7 @@ import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput }
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { directionCell, namesFee, readTable, type Table } from "./roles.ts";
+import { splitOf } from "./split.ts";
 import {
   knownMeaning,
   MAX_PROVEN_STATES,
@@ -404,8 +406,11 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
   );
   // Ends in two currencies are not the two ends of one balance.
   const both = !!opening && !!closing && endsShareCurrency(context.figureLines, null);
+  const parts = partsFor(table, set);
   const direction: DirectionInput = {
-    rows: operations.map((record) => ({
+    rows: operations.map((record, i) => ({
+      // A line taken for a header has no row: it goes with the row of the operation before it.
+      ...(parts && { part: parts[rows[i] ?? rows[i - 1] ?? 0]! }),
       cells: amounts.map((column) =>
         directionCell(table.figures.get(column)!, cells[record.index]![column] ?? ""),
       ),
@@ -416,11 +421,13 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
     headers: amounts.map((column) => table.headers[column]!),
     headerSides: amounts.map((column) => context.sides[column]!),
     balanceMeans: input.balanceMeans,
-    opening: both ? opening : null,
-    closing: both ? closing : null,
-    headerContradicts: [...amounts, ...(set.balance === null ? [] : [set.balance])].some(
-      (column) => table.figures.get(column)!.hint.contradicts,
-    ),
+    // The ends of one balance say nothing of several.
+    opening: both && !parts ? opening : null,
+    closing: both && !parts ? closing : null,
+    headerContradicts:
+      [...amounts, ...(set.balance === null ? [] : [set.balance])].some(
+        (column) => table.figures.get(column)!.hint.contradicts,
+      ) || balanceTurned(context, set.balance, operations),
     dateColumns: context.readings.map((column) => column.map(at)),
     others: figures
       .filter((f) => !amounts.includes(f.column) && f.column !== set.balance && !f.excluded)
@@ -439,6 +446,28 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
   const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
   return { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
 }
+
+/**
+ * Whether a printed balance is marked as the other side of zero («5 100,00 DB» of money, «20,00 CR» of a debt). It is
+ * read by its size, so the chain would run backwards and turn every sign round: it proves nothing then.
+ */
+function balanceTurned(
+  { input, table }: Context,
+  balance: ColumnIndex | null,
+  operations: RecordLedger["records"],
+): boolean {
+  if (balance === null) return false;
+  const figure = table.figures.get(balance)!;
+  const against = input.balanceMeans === "debt" ? "in" : "out";
+  return operations.some(({ index }) => {
+    const cell = directionCell(figure, input.cells[index]![balance] ?? "");
+    return !!cell?.word && !cell.value.isZero() && sideOfWord(cell.word) === against;
+  });
+}
+
+/** The currency of each data row, where the balance of this set prints a running balance of each. */
+const partsFor = ({ split }: Table, set: RoleSet): readonly string[] | null =>
+  split && split.balance === set.balance ? split.parts : null;
 
 const holds = ({ clean, chain }: Read) => clean && chain.state === "holds" && chain.evidential;
 const fails = ({ clean, chain }: Read) => clean && chain.state === "broken";
@@ -763,15 +792,24 @@ function chronologicalOf(read: Read, direction: Direction): readonly number[] | 
 function addsUp({ direction: input }: Read, direction: Direction, order: readonly number[]): boolean {
   const { balanceMeans } = input;
   if (balanceMeans === null) return false;
+  const parts = new Map<string, number[]>();
+  for (const row of order) {
+    const part = input.rows[row]!.part ?? "";
+    const own = parts.get(part);
+    if (own) own.push(row);
+    else parts.set(part, [row]);
+  }
   return [0, 1].some((after) =>
-    order.slice(1).every((row, i) => {
-      const [before, balance] = [input.rows[order[i]!]!.balance, input.rows[row]!.balance];
-      const amount = direction.rows[order[i + 1 - after]!]!.amount;
-      if (!before || !balance || !amount) return false;
-      const fee = input.rows[order[i + 1 - after]!]!.fee;
-      const moved = fee ? amount.minus(fee) : amount;
-      return (balanceMeans === "money" ? before.plus(moved) : before.minus(moved)).equals(balance);
-    }),
+    [...parts.values()].every((own) =>
+      own.slice(1).every((row, i) => {
+        const [before, balance] = [input.rows[own[i]!]!.balance, input.rows[row]!.balance];
+        const amount = direction.rows[own[i + 1 - after]!]!.amount;
+        if (!before || !balance || !amount) return false;
+        const fee = input.rows[own[i + 1 - after]!]!.fee;
+        const moved = fee ? amount.minus(fee) : amount;
+        return (balanceMeans === "money" ? before.plus(moved) : before.minus(moved)).equals(balance);
+      }),
+    ),
   );
 }
 
@@ -799,7 +837,14 @@ function breakOfRead({ input, table }: Context, read: Read): ReturnType<typeof b
     }),
   );
   const optional = data.map((record) => table.optional[rowOf.get(record) ?? -1] ?? false);
-  const rows: Table = { ...table, data, optional, figures, unsettled: [] };
+  let part = table.split?.parts[0];
+  const split = table.split
+    ? {
+        balance: table.split.balance,
+        parts: data.map((record) => (part = table.split!.parts[rowOf.get(record) ?? -1] ?? part!)),
+      }
+    : null;
+  const rows: Table = { ...table, data, optional, figures, unsettled: [], split };
   return breakOf(rows, scaledColumns(rows), [read.set]);
 }
 
@@ -1134,6 +1179,7 @@ function currencyOf(
   // One balance moves in one currency: a chain that holds proves it, whoever named the columns.
   const chain =
     read.set.balance !== null && read.clean && read.chain.state === "holds" && read.chain.evidential;
+  const parts = chain ? partsFor(table, read.set) : null;
   return moneyOf(
     {
       cells: input.cells,
@@ -1141,6 +1187,7 @@ function currencyOf(
       amount: read.set.amount,
       balance: read.set.balance,
       chain,
+      parts: parts && new Map(table.data.map((record, row) => [record, parts[row]!])),
       unverified: direction.unlinked.map((row) => read.operations[row]!.index),
       operations: [...read.operations, ...read.aside]
         .map((record) => record.index)
@@ -1322,6 +1369,8 @@ function amountVariants(
 export interface Prepared {
   readonly table: Table;
   readonly seen: Enumeration;
+  /** The same with the loose fee column taken for a fee: read only where the balance chain proves it. */
+  readonly withLoose?: Prepared | undefined;
 }
 
 export function prepare(input: SearchInput): Prepared {
@@ -1329,10 +1378,20 @@ export function prepare(input: SearchInput): Prepared {
   if (answers && answers.table !== found.firstRecord) throw new SearchError("ANSWERS_OF_ANOTHER_TABLE");
   const passed = (answers?.states ?? []).flatMap((own) => (own.meaning === "passed" ? own.value : []));
   const excel = input.excel ?? new Set<number>();
-  const table = readTable(input.cells, found, excel, answers?.number, new Set(passed));
-  if (table.numberRefused) throw invalid();
-  // Also with a person's roles: the column rules name what the search has seen.
-  return { table, seen: enumerate(table) };
+  const prepared = (takeLoose: boolean): Prepared => {
+    const read = readTable(input.cells, found, excel, answers?.number, new Set(passed), takeLoose);
+    if (read.numberRefused) throw invalid();
+    const table = { ...read, split: splitOf(input.cells, read) };
+    // Also with a person's roles: the column rules name what the search has seen.
+    return { table, seen: enumerate(table) };
+  };
+  const plain = prepared(false);
+  // One loose column beside no other fee, and the person did not give it another role.
+  const [loose] = plain.table.looseFees;
+  const roles = answers?.roles;
+  const taken = roles ? [...columnsOfAmount(roles.amount), roles.balance] : [];
+  const sole = plain.table.fees.length === 0 && plain.table.looseFees.length === 1 && !taken.includes(loose!);
+  return sole && plain.seen.balances.length > 0 ? { ...plain, withLoose: prepared(true) } : plain;
 }
 
 export const searchTable = (input: SearchInput): SearchResult => searchPrepared(input, prepare(input));
@@ -1396,6 +1455,26 @@ function feeInDoubt(input: SearchInput, table: Table): boolean {
  * is taken off. Where nothing proves it, the doubt keeps the fee out of the sums and marks its rows.
  */
 export function searchPrepared(input: SearchInput, prepared: Prepared): SearchResult {
+  const plain = searchDoubting(input, prepared);
+  if (!prepared.withLoose) return plain;
+  // Two columns that add up as the sides of the amounts stay so.
+  if (plain.chain === "holds" && plain.amount !== null && typeof plain.amount !== "number") return plain;
+  const taken = searchDoubting(input, prepared.withLoose);
+  if (taken.chain === "holds" && taken.feeIncluded === false) return taken;
+  // A file broken in one place still shows its fee on most links: the break is told at its own place.
+  const broken = plain.status?.status === "mismatch" && taken.status?.status === "mismatch";
+  return broken && moreLinks(prepared, taken) ? taken : plain;
+}
+
+/** Whether most links of the shown set hold once the loose fee is taken off, and more than without it. */
+function moreLinks({ table, withLoose }: Prepared, { amount, balance }: SearchResult): boolean {
+  if (amount === null || balance === null || balance === undefined) return false;
+  const columns = columnsOfAmount(amount);
+  const [taken, without] = [withLoose!.table, table].map((own) => heldOf(own, columns, balance));
+  return taken!.held * 2 > taken!.links && taken!.held > without!.held;
+}
+
+function searchDoubting(input: SearchInput, prepared: Prepared): SearchResult {
   const { table } = prepared;
   // What is prepared does not hang on the currency, so the doubt is told here.
   if (!table.feeUnsure && !feeInDoubt(input, table)) return searchWith(input, prepared, table);
