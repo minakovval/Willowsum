@@ -99,6 +99,28 @@ describe("ENG-06@engine, FR 3: a column of DR/CR that is the sign of the balance
     },
   );
 
+  it.each<[string, Layout]>([
+    ["signs", { start: -9_000_000, amount: money }],
+    ["marks", { start: -9_000_000, ofAmount: true }],
+  ])("ENG-07@engine, FR 5: balances without a sign never turn the printed %s of the amounts", (_, layout) => {
+    const result = search(file(layout));
+    expect(openFields(result)).toEqual(["direction"]);
+    expect(signed(result).every((amount) => amount === null)).toBe(true);
+    // The question can be answered as the file prints it.
+    const answers = { table: 1, direction: [{ field: "table", value: "as-marked" } as const] };
+    expect(signed(search(file(layout), { answers }))).toEqual(truth);
+  });
+
+  it("ENG-07@engine, FR 5: balances without a sign never turn a pair of columns", () => {
+    const rows = file({ start: -9_000_000 }).map((row, i) => {
+      const [out, own] = [AMOUNTS[i - 1]! < 0, row[2]!];
+      return [row[0]!, row[1]!, ...(i === 0 ? ["Debit", "Credit"] : out ? [own, ""] : ["", own]), row[3]!];
+    });
+    const result = search(rows);
+    expect(openFields(result)).toEqual(["direction"]);
+    expect(signed(result).every((amount) => amount === null)).toBe(true);
+  });
+
   it("ENG-07@engine, FR 5: the column of the amount's own mark keeps its proof", () => {
     const result = search(file({ start: 9_000_000, ofAmount: true }));
     expect(openFields(result)).toEqual([]);

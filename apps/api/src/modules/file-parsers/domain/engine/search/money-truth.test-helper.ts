@@ -100,10 +100,10 @@ export interface Verdict {
 }
 
 /**
- * Without any sign or mark for an overdrawn balance the file says the opposite of the truth and nothing in it tells so:
- * such a file is not judged.
+ * Without any sign or mark for an overdrawn balance and for the amounts the file says the opposite of the truth and
+ * nothing in it tells so: such a file is not judged.
  */
-export const judged = ({ shape }: MoneyFile): boolean => !/^overdrawn \S+ balance size none /.test(shape);
+export const judged = ({ shape }: MoneyFile): boolean => !/^overdrawn sizes balance size none /.test(shape);
 
 export function judgeFile(file: MoneyFile): Verdict {
   const result: SearchResult = searchTable(input(file.cells));

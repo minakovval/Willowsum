@@ -762,6 +762,22 @@ function endsOff({ direction: input }: Read, direction: Direction): string | nul
   return change.minus(printed.reduce<Decimal>((all, v) => all.plus(v!), change.minus(change))).toFixed();
 }
 
+/**
+ * Whether the balance turns the printed signs or sides of the amounts while no balance has a sign: an account in the
+ * red whose balances are printed as sizes gives the same figures, so the person is asked. A card's debt prints so.
+ */
+function againstSigns(input: DirectionInput, { kind, rule }: Direction): boolean {
+  return (
+    input.balanceMeans === "money" &&
+    rule?.basis === "proof" &&
+    rule.value === "reversed" &&
+    // Bare amounts and columns without words for a side print no side, so the balance turns nothing.
+    (kind !== "sign" || input.rows.some((row) => row.cells.some((cell) => cell?.value.isNegative()))) &&
+    (kind !== "columns" || !!input.headerSides?.some(Boolean)) &&
+    !input.rows.some((row) => row.balance?.isNegative())
+  );
+}
+
 /** The direction of the shown set: proven by the chain only where every rival reads it the same (ENG-06 FR 3). */
 function directionOf(context: Context, chosen: Chosen, withEnds = true): Direction | null {
   if (!chosen.read) return null;
@@ -771,7 +787,11 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   const [read, rivals] = [strip(chosen.read), twins.map(strip)];
   const decided = rivals.map((rival) => signsOf(decideAny(rival.direction)));
   const safe = read.clean && !read.unsure && new Set(decided).size === 1;
-  let direction = decideAny(safe ? read.direction : { ...read.direction, balanceMeans: null });
+  const unproven = { ...read.direction, balanceMeans: null };
+  let direction = decideAny(safe ? read.direction : unproven);
+  // Whoever has told a row has told the signs: the answer is held against the proof.
+  const told = context.input.answers?.direction?.some((answer) => answer.field === "row");
+  if (!told && againstSigns(read.direction, direction)) direction = decideAny(unproven);
   for (const answer of context.input.answers?.direction ?? []) {
     // A row outside the direction takes its answer where its amount is signed.
     if (answer.field === "row" && read.aside.some((record) => record.index === answer.row)) continue;
