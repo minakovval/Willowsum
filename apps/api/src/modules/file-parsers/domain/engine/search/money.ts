@@ -428,7 +428,24 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       [besideA(record), ...textsOf(record, accountColumns)].some((s) => s && s.mention.codes.length > 0),
     );
 
-  const parts = input.parts ?? null;
+  // A currency in the name of the amount or the balance column, or beside a balance, that is not the one of each chain:
+  // the column of currencies then speaks of something else («Amount (GBP)» of wallets in EUR and USD).
+  const partCodes = [...new Set(input.parts?.values() ?? [])];
+  const columnNames = [header, ...balanceHeader].map((text) => mentionOf(text, "header"));
+  const elsewhere =
+    columnNames.some(({ codes, shared }) =>
+      partCodes.some(
+        (code) =>
+          (codes.length > 0 && !codes.includes(code)) ||
+          shared.some((candidates) => !candidates.includes(code)),
+      ),
+    ) ||
+    (!!balanceColumn &&
+      records.some((record) => {
+        const [own, code] = [said(balanceColumn.beside(record)), input.parts?.get(record)];
+        return !!own && !!code && !allows(own, code);
+      }));
+  const parts = elsewhere ? null : (input.parts ?? null);
   let proven: string | null = null;
   if (doubted || parts) {
     // Stays open.

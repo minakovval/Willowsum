@@ -102,8 +102,11 @@ describe("ENG-03@engine, FR 8: a column whose name only holds a fee word", () =>
           const result = search(rows(name, separate), answers ? { answers } : {});
           expect(openFields(result)).toEqual([]);
           expect(result.status!.status).toBe("unverified");
-          expect(result.feeIncluded).toBe(!separate);
-          expect(result.reading!.operations.flatMap((o) => o.marks)).toEqual([]);
+          // Only a fee taken off is proven: a chain that holds without the column says nothing of it.
+          expect(result.feeIncluded).toBe(separate ? false : null);
+          expect(result.reading!.operations.flatMap((o) => o.marks)).toEqual(
+            separate ? [] : ["fee-unchecked", "fee-unchecked", "fee-unchecked"],
+          );
         }
       },
     );

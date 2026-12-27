@@ -4,7 +4,7 @@
 import { mentionOf, headerKind } from "../currency/mention.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { heldLinks, scaledColumns } from "./enumerate.ts";
-import type { Figure, Split, Table } from "./roles.ts";
+import { namesFee, type Figure, type Split, type Table } from "./roles.ts";
 
 /** Bounds of the look, so that a wide table costs no more than a narrow one. */
 const MAX_BALANCES = 4;
@@ -44,6 +44,8 @@ function partsBy(
 export function splitOf(cells: readonly (readonly string[])[], table: Table): Split | null {
   const columns = [...table.currencies, ...table.texts.filter((c) => namesCurrency(table.headers[c]!))]
     .filter((c) => !["original", "purchase"].includes(headerKind(table.headers[c]!) ?? ""))
+    // The currency of a fee is not that of the amounts.
+    .filter((c) => !namesFee(table.headers[c]!))
     .slice(0, MAX_CURRENCY_COLUMNS);
   if (columns.length === 0) return null;
   const usable = [...table.figures.values()].filter((f) => !f.excluded && !table.fees.includes(f.column));

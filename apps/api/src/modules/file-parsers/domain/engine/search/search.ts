@@ -32,7 +32,7 @@ import {
   type DirectionChoice,
   type DirectionInput,
 } from "../direction/decide.ts";
-import { sideOfHeader, type Side } from "../direction/words.ts";
+import { sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
 import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger } from "../ledger.ts";
@@ -424,9 +424,10 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
     // The ends of one balance say nothing of several.
     opening: both && !parts ? opening : null,
     closing: both && !parts ? closing : null,
-    headerContradicts: [...amounts, ...(set.balance === null ? [] : [set.balance])].some(
-      (column) => table.figures.get(column)!.hint.contradicts,
-    ),
+    headerContradicts:
+      [...amounts, ...(set.balance === null ? [] : [set.balance])].some(
+        (column) => table.figures.get(column)!.hint.contradicts,
+      ) || balanceTurned(context, set.balance, operations),
     dateColumns: context.readings.map((column) => column.map(at)),
     others: figures
       .filter((f) => !amounts.includes(f.column) && f.column !== set.balance && !f.excluded)
@@ -444,6 +445,24 @@ function readSet(context: Context, set: RoleSet, out: ReadonlySet<number>, separ
   const none = out.size > 0 && operations.filter((record) => record.balance !== null).length < 2;
   const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
   return { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
+}
+
+/**
+ * Whether a printed balance is marked as the other side of zero («5 100,00 DB» of money, «20,00 CR» of a debt). It is
+ * read by its size, so the chain would run backwards and turn every sign round: it proves nothing then.
+ */
+function balanceTurned(
+  { input, table }: Context,
+  balance: ColumnIndex | null,
+  operations: RecordLedger["records"],
+): boolean {
+  if (balance === null) return false;
+  const figure = table.figures.get(balance)!;
+  const against = input.balanceMeans === "debt" ? "in" : "out";
+  return operations.some(({ index }) => {
+    const cell = directionCell(figure, input.cells[index]![balance] ?? "");
+    return !!cell?.word && !cell.value.isZero() && sideOfWord(cell.word) === against;
+  });
 }
 
 /** The currency of each data row, where the balance of this set prints a running balance of each. */
@@ -1441,7 +1460,7 @@ export function searchPrepared(input: SearchInput, prepared: Prepared): SearchRe
   // Two columns that add up as the sides of the amounts stay so.
   if (plain.chain === "holds" && plain.amount !== null && typeof plain.amount !== "number") return plain;
   const taken = searchDoubting(input, prepared.withLoose);
-  if (taken.chain === "holds") return taken;
+  if (taken.chain === "holds" && taken.feeIncluded === false) return taken;
   // A file broken in one place still shows its fee on most links: the break is told at its own place.
   const broken = plain.status?.status === "mismatch" && taken.status?.status === "mismatch";
   return broken && moreLinks(prepared, taken) ? taken : plain;
