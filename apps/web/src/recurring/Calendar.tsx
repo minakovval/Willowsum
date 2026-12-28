@@ -1,7 +1,8 @@
 import { formatLocaleOf, formatMoney, useI18n } from "@willowsum/i18n";
-import { StatusMark } from "@willowsum/ui";
+import { Button, Popover, StatusMark } from "@willowsum/ui";
+import { useCallback, useRef, useState } from "react";
 import { chargeMark } from "./status.tsx";
-import { monthTitle } from "./format.ts";
+import { monthTitle, shortDate } from "./format.ts";
 import type { Charge, RecurringData } from "./data.ts";
 
 const MAX_IN_CELL = 3;
@@ -80,7 +81,7 @@ export function RecurringCalendar({ data, today }: { data: RecurringData; today:
         </div>
         {weeks.map((week) => (
           <div role="row" className="rec-cal-row" key={week[0]?.date}>
-            {week.map((cell) => {
+            {week.map((cell, i) => {
               const items = cell.inMonth ? (byDate.get(cell.date) ?? []) : [];
               const shown = items.slice(0, MAX_IN_CELL);
               return (
@@ -94,25 +95,17 @@ export function RecurringCalendar({ data, today }: { data: RecurringData; today:
                 >
                   <span className="rec-cal-day">{Number(cell.date.slice(8))}</span>
                   <ul className="rec-cal-items">
-                    {shown.map((it) => {
-                      const mark = chargeMark(locale, it.type, it.charge);
-                      const amount = formatMoney(
-                        locale,
-                        it.charge.amount?.amount ?? it.charge.expectedAmount.amount,
-                        (it.charge.amount ?? it.charge.expectedAmount).currency,
-                        { signed: it.type === "income" },
-                      );
-                      return (
-                        <li key={it.paymentId} className="rec-cal-item" data-status={mark.id}>
-                          <span className="rec-cal-name">{it.name}</span>
-                          <span className="rec-cal-amount">{amount}</span>
-                          <StatusMark id={mark.id} params={mark.params} markerOnly />
-                        </li>
-                      );
-                    })}
+                    {shown.map((it) => (
+                      <DayItem key={it.paymentId} item={it} />
+                    ))}
                     {items.length > shown.length ? (
-                      <li className="ws-muted rec-cal-more">
-                        {t("recurring.calendar.more", { count: items.length - shown.length })}
+                      <li className="rec-cal-more">
+                        <DayMore
+                          date={cell.date}
+                          items={items}
+                          hidden={items.length - shown.length}
+                          end={i > 3}
+                        />
                       </li>
                     ) : null}
                   </ul>
@@ -124,6 +117,61 @@ export function RecurringCalendar({ data, today }: { data: RecurringData; today:
       </div>
       <Legend />
     </section>
+  );
+}
+
+/** One charge of a day: name, amount and the marker of its status. */
+function DayItem({ item }: { item: Item }) {
+  const { locale } = useI18n();
+  const mark = chargeMark(locale, item.type, item.charge);
+  const money = item.charge.amount ?? item.charge.expectedAmount;
+  return (
+    <li className="rec-cal-item" data-status={mark.id}>
+      <span className="rec-cal-name">{item.name}</span>
+      <span className="rec-cal-amount">
+        {formatMoney(locale, money.amount, money.currency, { signed: item.type === "income" })}
+      </span>
+      <StatusMark id={mark.id} params={mark.params} markerOnly />
+    </li>
+  );
+}
+
+/** BUD-07@PoC FR 7: «ще N» opens every payment of the day; Esc and «Закрити» return the focus to the button. */
+function DayMore({
+  date,
+  items,
+  hidden,
+  end,
+}: {
+  date: string;
+  items: Item[];
+  hidden: number;
+  end: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const host = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const name = t("recurring.calendar.dayTitle", { date: shortDate(locale, date) });
+  return (
+    <span className="ws-popover-host" ref={host}>
+      <Button
+        variant="quiet"
+        size="sm"
+        label={t("recurring.calendar.more", { count: hidden })}
+        expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      />
+      <Popover open={open} onClose={close} label={name} anchor={host} align={end ? "end" : "start"}>
+        <p className="rec-cal-day-title">{name}</p>
+        <ul className="rec-cal-items rec-cal-day-list">
+          {items.map((it) => (
+            <DayItem key={it.paymentId} item={it} />
+          ))}
+        </ul>
+        <Button variant="secondary" size="sm" label={t("shell.close")} onClick={close} />
+      </Popover>
+    </span>
   );
 }
 

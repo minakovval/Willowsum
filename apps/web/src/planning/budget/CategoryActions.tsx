@@ -10,7 +10,7 @@ import { GroupOrderDialog } from "./GroupOrderDialog.tsx";
 /**
  * BUD-02@PoC FR 7, FR 22, FR 23 (owner, 2026-11-21, «3 а»): the actions of a category on the budget screens — the wizard
  * step «Ліміти» and the page «Бюджет» — in one place: «Перейменувати», «Прибрати з бюджету», «Видалити категорію…», and
- * «Додати категорію» with «Нова категорія…». The dialogs are the ones of «Налаштування → Категорії» (BUD-01 FR 8, 12):
+ * «Додати категорію» with «Нова категорія». The dialogs are the ones of «Налаштування → Категорії» (BUD-01 FR 8, 12):
  * rename (a taken name — «Така назва вже існує»), delete (`DeleteCategoryDialog`: the exact reasons with their counts, or
  * the confirmation «Ліміт N теж буде видалено»; BUD-01 FR 12, FR 13, AC 19, AC 22, AC 23; BUD-02 FR 23, AC 19), merge.
  * «Прибрати з бюджету» is the
@@ -26,9 +26,9 @@ type Open =
 export interface CategoryActions {
   readonly rename: (category: Category) => void;
   readonly remove: (category: Category) => void;
-  /** «Нова категорія…» of a group of expenses. */
+  /** «Нова категорія» of a group of expenses. */
   readonly addTo: (groupId: string) => void;
-  /** «Нова категорія доходу…». */
+  /** «Нова категорія доходу». */
   readonly addIncome: () => void;
   /** BUD-02@PoC FR 26: the rename of a group (by its name) and «Порядок груп» of the card. */
   readonly renameGroup: (groupId: string, name: string) => void;

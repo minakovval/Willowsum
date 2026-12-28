@@ -18,7 +18,7 @@ test("ACC-07@accounts AC1, AC2, AC3, AC10: block, word, step-up, then «трив
   await page.goto("/#/settings");
   const block = page.getByRole("group", { name: "Очистити всі дані" });
   await expect(block.getByText(/не можна скасувати/)).toBeVisible();
-  await block.getByRole("button", { name: "Очистити всі дані…" }).click();
+  await block.getByRole("button", { name: "Очистити всі дані" }).click();
   const dialog = page.getByRole("dialog", { name: "Очистити всі дані?" });
   const confirm = dialog.getByRole("button", { name: "Видалити назавжди" });
   await expect(confirm).toBeDisabled();
@@ -88,11 +88,11 @@ test("ACC-07@accounts AC1, AC7, FR 7: block, long error in the dialog, «три�
   );
   await page.goto("/#/settings");
   const block = page.getByRole("group", { name: "Очистити всі дані" });
-  await expect(block.getByRole("button", { name: "Очистити всі дані…" })).toBeVisible();
+  await expect(block.getByRole("button", { name: "Очистити всі дані" })).toBeVisible();
   await block.scrollIntoViewIfNeeded();
   await block.screenshot({ path: `${dir}/acc07-clear-data-block-1280.png` });
 
-  await block.getByRole("button", { name: "Очистити всі дані…" }).click();
+  await block.getByRole("button", { name: "Очистити всі дані" }).click();
   const dialog = page.getByRole("dialog", { name: "Очистити всі дані?" });
   // the word must match to send: type the right word, the faked server then refuses with the shared-space text
   await dialog.getByLabel("Слово підтвердження").fill("ВИДАЛИТИ");

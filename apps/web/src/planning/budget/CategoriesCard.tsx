@@ -132,7 +132,7 @@ export function CategoriesCard({
   const api = useAuthApi();
   const [, designRef] = useDesign();
   const [failed, setFailed] = useState(false);
-  /** FR 7: the group whose «Додати категорію» row is open, and the categories «Нова категорія…» made meanwhile. */
+  /** FR 7: the group whose «Додати категорію» row is open, and the categories «Нова категорія» made meanwhile. */
   const [adding, setAdding] = useState<string | null>(null);
   const [created, setCreated] = useState<readonly Category[]>([]);
   const startAdding = (groupId: string) => {
@@ -142,7 +142,7 @@ export function CategoriesCard({
   const actions = useCategoryActions({
     tree: view.tree,
     onChanged,
-    // FR 23: «Нова категорія…» of the add row is chosen in it at once; its limit is saved with «✓».
+    // FR 23: «Нова категорія» of the add row is chosen in it at once; its limit is saved with «✓».
     onCreated: (id) => {
       if (adding === null) return onChanged();
       void outcome(api.GET("/v1/categories/{categoryId}", { params: { path: { categoryId: id } } })).then(
@@ -593,7 +593,7 @@ export function CategoriesCard({
           </tbody>
         ) : null}
         <tfoot>
-          <tr className="bud-total">
+          <tr className="bud-total ws-total-row">
             <th scope="row">{t("planning.budget.total")}</th>
             {columns.slice(1).map((c) => (
               <td key={c.key} data-col={c.key}>

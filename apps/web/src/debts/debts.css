@@ -243,3 +243,9 @@
 .debts-rate-note-inline {
   max-width: 22ch;
 }
+
+/* The rate reads like the amounts beside it: the number on the right, «%» where they have the currency. */
+.debts-rate input {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

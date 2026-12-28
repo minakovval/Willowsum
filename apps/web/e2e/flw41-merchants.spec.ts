@@ -77,9 +77,9 @@ test("FLW-41@poc FR 1, FR 2: rename, merge and unmerge a merchant in the details
       fullPage: true,
     });
 
-    // FR 2: «Об'єднати мерчанта з…» — «Starbucks Coffee» joins; «Роз'єднати» undoes it.
+    // FR 2: «Об'єднати мерчанта з іншим» — «Starbucks Coffee» joins; «Роз'єднати» undoes it.
     await p.goto(`/#/money/transactions/${silpo}`);
-    await (await moreActions()).getByRole("menuitem", { name: "Об’єднати мерчанта з…" }).click();
+    await (await moreActions()).getByRole("menuitem", { name: "Об’єднати мерчанта з іншим" }).click();
     const dialog = p.getByRole("dialog");
     await dialog.getByRole("radio", { name: /Starbucks Coffee/ }).check({ force: true });
     await dialog.getByRole("button", { name: "Об’єднати", exact: true }).click();
