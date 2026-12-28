@@ -151,4 +151,59 @@ describe("templates order the variants of open fields", () => {
     const skipping = template("Б", { filters: { skipStatuses: ["скасовано"] } });
     expect(ordered(states, [skipping])[0]).toMatchObject({ states: [{ meaning: "void" }], from: "Б" });
   });
+
+  it("ENG-08 requirement FR-6 an open field no template speaks of keeps its variants", () => {
+    const year = open("old-year", [{ oldYear: 2009 }], null);
+    expect(ordered(year, [template("Банк", { dates: { order: "dmy" } })])).toHaveLength(1);
+    expect(ordered(DATE, [template("Банк", { dates: { order: "dmy" } })])[0]?.from).toBe("Банк");
+  });
+
+  it("IMP-07 requirement FR-1 thousands of state words and a full space of templates are ordered at once", () => {
+    const words = Array.from({ length: 2000 }, (_, at) => `слово ${at}`);
+    const fields = words.map((value) =>
+      open("state", [
+        own({ states: [{ value, meaning: "passed" }] }),
+        own({ states: [{ value, meaning: "void" }] }),
+      ]),
+    );
+    const templates = Array.from({ length: 100 }, (_, at) =>
+      template(`Б${at}`, { filters: { skipStatuses: [words[at]!] } }),
+    );
+    const found = orderByTemplates(fields, [TABLE], templates);
+    expect(found[99]!.variants[0]!.from).toEqual({ kind: "template", name: "Б99" });
+    expect(found[100]!.variants[0]!.from).toBeUndefined();
+  }, 5_000);
+
+  it("IMP-07 requirement FR-1 the number format of a template puts its decimal mark first", () => {
+    const field = open("number", [own({ number: "dot" }), own({ number: "comma" })]);
+    for (const [decimalSeparator, number] of [
+      [",", "comma"],
+      [".", "dot"],
+    ]) {
+      const found = ordered(field, [template("Б", { numbers: { decimalSeparator } })]);
+      expect(found[0]).toEqual({ number, from: "Б" });
+      expect(found).toHaveLength(2);
+    }
+  });
+
+  it("IMP-07 requirement FR-1 a template that contradicts a field puts nothing first there", () => {
+    const both = (dateOrder: string, value: string) =>
+      own({ dateOrder, direction: [{ field: "table", value }] });
+    const variants = [both("mdy", "reversed"), both("mdy", "as-marked"), both("dmy", "as-marked")];
+    const fields = [open("date-order", variants), open("direction", variants)];
+    const banks = template("Б", { dates: { order: "ymd" }, sign: { mode: "as-printed" } });
+    for (const found of orderByTemplates(fields, [TABLE], [banks]))
+      expect(found.variants).toEqual(variants.map((answers) => ({ answers })));
+    // The next template still orders them.
+    const next = template("В", { dates: { order: "dmy" } });
+    expect(orderByTemplates(fields, [TABLE], [banks, next])[0]!.variants[0]!.from).toEqual(next.from);
+  });
+
+  it("IMP-07 requirement FR-1 a template's amount column that no variant reads puts nothing first", () => {
+    const roles = (amount: number, dateOrder: string) =>
+      own({ roles: { amount, balance: null, date: 0 }, dateOrder });
+    const field = open("amount", [roles(1, "mdy"), roles(2, "dmy")]);
+    const banks = template("Б", { dates: { order: "dmy" }, columns: [{ column: 1, role: "amount" }] });
+    expect(ordered(field, [banks]).map((v) => v.from)).toEqual([undefined, undefined]);
+  });
 });

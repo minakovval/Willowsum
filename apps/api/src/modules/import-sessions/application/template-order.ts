@@ -24,22 +24,20 @@ function columnOf(rule: Rule, template: OrderingTemplate, table: EngineTable): n
   return template.sameFormat && named.length === 0 ? at(rule.column) : null;
 }
 
-/** A state word as the file prints it, where the template skips its rows. */
-function skipped(open: EngineOpenField, key: string, skip: readonly string[]): string[] {
-  const fold = (word: string) => word.trim().toLocaleLowerCase("uk");
-  const words = new Set(skip.map(fold));
+/** The state words an open field asks about that the template skips the rows of, as the file prints them. */
+function skipped(open: EngineOpenField, key: string, words: ReadonlySet<string>): string[] {
   return open.variants.flatMap(({ answers }) =>
-    (answers.tables?.[key]?.states ?? []).map((s) => s.value).filter((value) => words.has(fold(value))),
+    (answers.tables?.[key]?.states ?? []).map((s) => s.value).filter((value) => words.has(foldWord(value))),
   );
 }
+const foldWord = (word: string) => word.trim().toLocaleLowerCase("uk");
 
-/** What a template says of a table, in the shape account memory offers answers in; what it does not say is absent. */
-export function recallOfTemplate(
-  template: OrderingTemplate,
-  table: EngineTable,
-  open: EngineOpenField,
-): Recall {
-  const { file, columns = [], dates, numbers, sign, currency, filters } = template.recipe;
+/**
+ * What a template says of a table, but for its state words, in the shape account memory offers answers in; what it does
+ * not say is absent.
+ */
+function recallOfTemplate(template: OrderingTemplate, table: EngineTable): Recall {
+  const { file, columns = [], dates, numbers, sign, currency } = template.recipe;
   const found: Record<string, Recalled> = {};
   const put = (name: string, value: unknown, at: number[] = []) => {
     found[name] = { ground: "person", value, columns: at };
@@ -53,7 +51,7 @@ export function recallOfTemplate(
   if (dates?.order) put("dateOrder", dates.order);
   const date = column("date");
   if (date !== null) put("primaryDate", null, [date]);
-  if (numbers?.decimalSeparator) put("number", numbers.decimalSeparator);
+  if (numbers?.decimalSeparator) put("number", numbers.decimalSeparator === "," ? "comma" : "dot");
   const [amount, debit, credit] = [column("amount"), column("debit"), column("credit")];
   if (amount !== null) put("amount", "single", [amount]);
   else if (debit !== null && credit !== null) put("amount", "debit-credit", [debit, credit]);
@@ -64,35 +62,87 @@ export function recallOfTemplate(
   // A fixed currency is a variant to put first, never an answer (IMP-07 AC 7).
   if (currency?.mode === "fixed" && currency.code) put("currency", { kind: "one", code: currency.code });
   if (currency?.mode === "column") put("currency", { kind: "by-row", rest: null });
-  const skips = skipped(open, String(table.firstRecord), filters?.skipStatuses ?? []);
-  if (skips.length > 0)
-    put(
-      "states",
-      skips.map((value) => ({ value, meaning: "void" })),
-    );
   return found;
 }
 
-/** Whether a variant gives the answer: every value of the hint, and every item of its lists. */
-function gives(variant: EngineAnswers, hint: EngineAnswers): boolean {
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const within = (own: object | undefined, wanted: object) =>
-    Object.entries(wanted).every(([key, value]) => {
-      const have = (own as Record<string, unknown> | undefined)?.[key];
-      if (key !== "states" && key !== "direction") return same(have, value);
-      const list = (have ?? []) as unknown[];
-      return (value as unknown[]).every((item) => list.some((one) => same(one, item)));
-    });
-  const { tables = {}, ...file } = hint;
-  return (
-    within(variant, file) && Object.entries(tables).every(([t, own]) => within(variant.tables?.[t], own))
+/** What an answer says, one text for each value and for each item of its lists: one answer gives another by these. */
+function sayings({ tables = {}, ...file }: EngineAnswers): string[] {
+  const of = (table: string | null, own: object) =>
+    Object.entries(own).flatMap(([key, value]) =>
+      (key === "states" || key === "direction") && Array.isArray(value)
+        ? value.map((item: unknown) => JSON.stringify([table, key, item]))
+        : [JSON.stringify([table, key, value])],
+    );
+  return [...of(null, file), ...Object.entries(tables).flatMap(([table, own]) => of(table, own))];
+}
+
+/**
+ * What an answer says of the keys a template may speak of too, one text for each. The roles are told apart by column.
+ * The sign rule and the state words are given word by word, so another word contradicts nothing.
+ */
+function spoken(answers: EngineAnswers, table: number): [key: string, value: string][] {
+  const own = answers.tables?.[String(table)];
+  const roles = own?.roles;
+  const read =
+    roles && typeof roles.amount === "number" ? [roles.amount] : roles && Object.values(roles.amount);
+  const values = {
+    encoding: answers.encoding,
+    delimiter: answers.delimiter,
+    number: own?.number,
+    dateOrder: own?.dateOrder,
+    primaryDate: own?.primaryDate,
+    currency: own?.currency,
+    amount: read?.map((column) => column + 1),
+    balance: roles && (roles.balance === null ? [] : [roles.balance + 1]),
+  };
+  return Object.entries(values).flatMap(([key, value]) =>
+    value === undefined ? [] : [[key, JSON.stringify(value)]],
   );
+}
+
+/** The same keys as a template says them: the columns of a role, the place of the date, else the value itself. */
+function claimsOf(recall: Recall): [key: string, value: string][] {
+  return Object.entries(recall).flatMap(([key, found]) => {
+    if (!found || "empty" in found || key === "direction") return [];
+    const { value, columns } = found;
+    const said =
+      key === "amount" || key === "balance" ? columns : key === "primaryDate" ? columns[0]! - 1 : value;
+    return [[key, JSON.stringify(said)]];
+  });
+}
+
+/** What a template says of the open fields of one table, taken from what the fields offer themselves. */
+function saidOf(
+  template: OrderingTemplate,
+  table: EngineTable,
+  fields: readonly EngineOpenField[],
+): { readonly said: Set<string>; readonly claims: [key: string, value: string][] } {
+  const recall = recallOfTemplate(template, table);
+  const words = new Set((template.recipe.filters?.skipStatuses ?? []).map(foldWord));
+  const said = new Set(
+    fields.flatMap((open) => {
+      const skips = open.field === "state" ? skipped(open, String(table.firstRecord), words) : [];
+      const states = {
+        ground: "person",
+        value: skips.map((value) => ({ value, meaning: "void" })),
+        columns: [],
+      };
+      const hint = hintOf(
+        open,
+        table.firstRecord,
+        skips.length > 0 ? ({ ...recall, states } as Recall) : recall,
+      );
+      return hint ? sayings(hint) : [];
+    }),
+  );
+  return { said, claims: claimsOf(recall) };
 }
 
 /**
  * The open fields with the variants of `templates` (best first) moved to the front and named. One variant of the engine
  * may answer several fields at once, so a template puts first those that give all it says among the field's variants;
- * what every variant gives, or none does, tells them apart by nothing.
+ * what every variant gives, or none does, tells them apart by nothing. A template that reads a field's key another way
+ * than every variant of it contradicts the file, and puts nothing first there.
  */
 export function orderByTemplates(
   open: EngineReading["open"],
@@ -100,7 +150,8 @@ export function orderByTemplates(
   templates: readonly OrderingTemplate[],
 ): (Omit<EngineOpenField, "variants"> & { readonly variants: readonly OrderedVariant[] })[] {
   if (templates.length === 0) return [...open];
-  // By table: a hostile file holds tens of thousands of them, and this runs in the API.
+  // By table, and what a template says of a table once: a hostile file holds tens of thousands of tables or of state
+  // words, and this runs in the API's own process.
   const byRecord = new Map(tables.map((t) => [t.firstRecord, t]));
   const fieldsOf = new Map<number | null, EngineOpenField[]>();
   for (const field of open) {
@@ -108,23 +159,36 @@ export function orderByTemplates(
     if (listed) listed.push(field);
     else fieldsOf.set(field.table, [field]);
   }
+  const known = new Map<number | null, readonly ReturnType<typeof saidOf>[]>();
+  const saidIn = (at: number | null, table: EngineTable) => {
+    const own = at === null ? [] : fieldsOf.get(at)!;
+    const near = [...own, ...(fieldsOf.get(null) ?? [])];
+    const said = known.get(at) ?? templates.map((template) => saidOf(template, table, near));
+    known.set(at, said);
+    return said;
+  };
   return open.map((field) => {
     const table = field.table === null ? tables[0] : byRecord.get(field.table);
-    if (!table) return field;
-    const ofFile = field.table === null ? [] : (fieldsOf.get(null) ?? []);
-    const near = [...fieldsOf.get(field.table)!, ...ofFile];
+    // One variant or none has no order.
+    if (!table || field.variants.length < 2) return field;
+    const given = field.variants.map((variant) => new Set(sayings(variant.answers)));
+    const offered = [...new Set(given.flatMap((own) => [...own]))].filter(
+      (saying) => !given.every((own) => own.has(saying)),
+    );
+    const offers = new Map<string, Set<string>>();
+    for (const { answers } of field.variants)
+      for (const [key, value] of spoken(answers, table.firstRecord))
+        offers.set(key, (offers.get(key) ?? new Set()).add(value));
     const first = new Map<EngineOpenField["variants"][number], FromTemplate>();
-    for (const template of templates) {
-      const said = near.flatMap((o) => {
-        const hint = hintOf(o, table.firstRecord, recallOfTemplate(template, table, o));
-        return hint && field.variants.some((v) => gives(v.answers, hint)) ? [hint] : [];
+    saidIn(field.table, table).forEach(({ said, claims }, at) => {
+      if (claims.some(([key, value]) => offers.get(key)?.has(value) === false)) return;
+      const telling = offered.filter((saying) => said.has(saying));
+      if (telling.length === 0) return;
+      field.variants.forEach((variant, i) => {
+        if (!first.has(variant) && telling.every((saying) => given[i]!.has(saying)))
+          first.set(variant, templates[at]!.from);
       });
-      const telling = said.filter((hint) => !field.variants.every((v) => gives(v.answers, hint)));
-      if (telling.length === 0) continue;
-      for (const variant of field.variants)
-        if (!first.has(variant) && telling.every((hint) => gives(variant.answers, hint)))
-          first.set(variant, template.from);
-    }
+    });
     if (first.size === 0) return field;
     const named = [...first].map(([variant, from]) => ({ ...variant, from }));
     return { ...field, variants: [...named, ...field.variants.filter((v) => !first.has(v))] };

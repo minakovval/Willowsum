@@ -146,6 +146,20 @@ const proven = (closing: string) =>
     `Кінцевий залишок:;${closing} EUR`,
   ]);
 
+/** The same statement of `proven`'s layout with a column added in the middle of its table. */
+const widened = (bytes: Buffer) =>
+  text(
+    bytes
+      .toString("utf8")
+      .split("\r\n")
+      .filter(Boolean)
+      .map((line, at, all) => {
+        if (at === 0 || at === all.length - 1) return line;
+        const [date, sum, ...rest] = line.split(";");
+        return [date, sum, at === 1 ? "Нотатка" : "x", ...rest].join(";");
+      }),
+  );
+
 const dated = (order: "dmy" | "mdy", more: object = {}) => ({
   schemaVersion: 1,
   dates: { order },
@@ -212,6 +226,7 @@ async function parsed(space: Space, bytes: Buffer, choice: object = {}): Promise
 
 interface Shown {
   readonly status: { readonly status: string };
+  readonly review: boolean;
   readonly open: {
     readonly field: string;
     readonly variants: {
@@ -359,22 +374,65 @@ describe("templates order the card of the new engine", () => {
     expect(template.json()).toMatchObject({ stale: false, version: 1 });
   });
 
-  it("IMP-07 requirement AC-4: a column more in a file that proves everything asks nothing and is told", async () => {
+  it("IMP-07 requirement AC-4: a column added in the middle of a file that proves everything asks nothing and is told", async () => {
     const space = await newSpace();
     const id = await saveTemplate(space, "Давній", proven("1440.00"), dated("dmy"));
-    const lines = proven("1440.00").toString("utf8").split("\r\n");
-    const wider = lines.map((l, at) => (at === 1 ? `${l};Нотатка` : at === 2 || at === 3 ? `${l};x` : l));
-    const batch = await parsed(space, Buffer.from(wider.join("\r\n"), "utf8"), { accountId: space.card });
-    expect((await card(space, batch)).reading!.open).toEqual([]);
-    expect((await fileOf(space, batch)).changedFormat).toMatchObject({ recipeId: id });
+    const batch = await parsed(space, widened(proven("1440.00")), { accountId: space.card });
+    const { reading } = await card(space, batch);
+    expect(reading!.status.status).toMatch(/^verified/);
+    expect(reading!.open).toEqual([]);
+    const file = await fileOf(space, batch);
+    expect(file.changedFormat).toMatchObject({ recipeId: id });
+    expect(file.changedFormat!.similarity).toBeGreaterThanOrEqual(0.5);
+    expect(file.recipe).toBeNull();
   });
 
-  it("IMP-07 requirement AC-5: figures that do not agree are told, and the template is still not applied", async () => {
+  it("IMP-07 requirement AC-5: figures that do not agree are told, the template is not applied and the rows must be looked at", async () => {
     const space = await newSpace();
-    const bytes = proven("1500.00");
+    await saveTemplate(space, "Давній", proven("1440.00"), dated("dmy"));
+    const batch = await parsed(space, widened(proven("1500.00")), { accountId: space.card });
+    const { reading } = await card(space, batch);
+    expect(reading!.status.status).toBe("mismatch");
+    expect(reading!.review).toBe(true);
+    expect((await fileOf(space, batch)).recipe).toBeNull();
+    expect(await uses(space)).toBe(0);
+  });
+
+  it("IMP-07 requirement AC-6: days that read two ways in a file whose figures agree stay a question, the template's first", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Вхідний залишок:;1000.00 EUR",
+      "Дата;Сума;Опис",
+      "03.04.2026;500.00;Зарплата ТОВ «Вигадка»",
+      "05.04.2026;-60.00;Кава «Синтетична»",
+      "Кінцевий залишок:;1440.00 EUR",
+    ]);
     await saveTemplate(space, "Давній", bytes, dated("dmy"));
+    const batch = await parsed(space, widened(bytes), { accountId: space.card });
+    const { reading } = await card(space, batch);
+    expect(reading!.status.status).not.toBe("mismatch");
+    expect(orders(reading)).toEqual([
+      ["dmy", "Давній"],
+      ["mdy", null],
+    ]);
+    const file = await fileOf(space, batch);
+    expect(file.changedFormat).not.toBeNull();
+    expect(file.recipe).toBeNull();
+  });
+
+  it("IMP-07 requirement FR-1: where the new engine makes no statement the template is still not applied", async () => {
+    const space = await newSpace();
+    // The old reading names two accounts, the new one counts no block: the old reading stands.
+    const bytes = text([
+      "Date;Account;Description;Amount",
+      "03.04.2026;Main;A;-10.00",
+      "05.04.2026;Savings;B;-5.00",
+      "07.04.2026;Main;C;100.00",
+      "08.04.2026;Savings;D;100.00",
+    ]);
+    await saveTemplate(space, "Банк", bytes, dated("dmy"));
     const batch = await parsed(space, bytes, { accountId: space.card });
-    expect((await card(space, batch)).reading!.status.status).not.toMatch(/^verified/);
+    expect((await card(space, batch)).reading).toBeNull();
     expect((await fileOf(space, batch)).recipe).toBeNull();
     expect(await uses(space)).toBe(0);
   });
@@ -426,5 +484,40 @@ describe("templates order the card of the new engine", () => {
     const batch = await parsed(space, PLAIN, { accountId: space.card, recipeId: id });
     expect((await fileOf(space, batch)).recipe).toMatchObject({ id });
     expect(orders((await card(space, batch)).reading).map(([, from]) => from)).toEqual(["Банк", null]);
+  });
+
+  it("ENG-08 requirement FR-6: a file of an old year still shows its card where the space has a template", async () => {
+    const space = await newSpace();
+    await saveTemplate(space, "Банк", PLAIN, dated("dmy"));
+    const bytes = text(["Date;Description;Amount", "15.03.2009;A;-10.00", "20.03.2009;B;5.00"]);
+    const { reading } = await card(space, await parsed(space, bytes, { accountId: space.card }));
+    expect(reading!.open.map((o) => o.field)).toContain("old-year");
+  });
+
+  it("IMP-07 requirement FR-1: the bank's name alone does not name the account of a template", async () => {
+    const space = await newSpace();
+    const only = { accountId: space.card, institution: "Приклад Банк", last4: null };
+    listed.set(space.householdId, [only as never]);
+    const bytes = text([
+      "Банк;Приклад Банк",
+      "Card;**** 5678",
+      "Дата;Сума;Валюта;Опис",
+      "01.03.2026;-12.50;EUR;Кава",
+      "02.03.2026;-40.00;EUR;Хліб",
+    ]);
+    await saveTemplate(space, "Картка", bytes, dated("dmy"), space.card);
+    const batch = await parsed(space, bytes, { accountId: space.card });
+    const parse = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+    expect(parse.body).toContain('"accountMatch":"picked"');
+    expect(orders((await card(space, batch)).reading).map(([, from]) => from)).toEqual([null, null]);
+  });
+
+  it("IMP-07 requirement FR-1: an account or card number in a template's name is masked", async () => {
+    const space = await newSpace();
+    const digits = ["4000", "0012", "3456", "7899"].join(" ");
+    await saveTemplate(space, `Картка ${digits}`, PLAIN, dated("dmy"));
+    const { body, reading } = await card(space, await parsed(space, PLAIN, { accountId: space.card }));
+    expect(orders(reading)[0]).toEqual(["dmy", "Картка …7899"]);
+    expect(body).not.toContain(digits);
   });
 });
