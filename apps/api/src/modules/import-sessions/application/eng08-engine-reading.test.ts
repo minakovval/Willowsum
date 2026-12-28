@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { reopenedByAccount, without } from "./engine-answers.ts";
-import { engineReadingOf } from "./engine-reading.ts";
+import { engineReadingOf, plainMoney } from "./engine-reading.ts";
 import {
   requestParse,
   rereadForKind,
@@ -868,5 +868,29 @@ describe("ENG-07@engine FR 9: the answers route and the look", () => {
     expect(w.sealed().engine!.status.groups.map((g) => g.status)).toEqual(["unverified"]);
     expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("engine-fields");
     expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("review-rows");
+  });
+});
+
+describe("ENG-08@engine FR 2: the sums of a variant's read", () => {
+  it("ENG-08@engine FR 2: a very small sum is plain decimal text, never with an exponent", () => {
+    const read = {
+      record: 1,
+      amount: "-1e-8",
+      magnitude: "1e-8",
+      fee: null,
+      balance: "1.234",
+      original: { amount: "2e-9" },
+    };
+    expect(plainMoney([read, null])).toEqual([
+      {
+        record: 1,
+        amount: "-0.00000001",
+        magnitude: "0.00000001",
+        fee: null,
+        balance: "1.234",
+        original: { amount: "0.000000002" },
+      },
+      null,
+    ]);
   });
 });

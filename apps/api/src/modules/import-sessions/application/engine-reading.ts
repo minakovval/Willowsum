@@ -1,5 +1,6 @@
 // ENG-08@engine FR 6: what the new engine read in one file of a batch, with the person's answers in force — as it is
 // shown: no digest, and no whole account number, IBAN or card number in any text of the file.
+import { Decimal } from "@willowsum/domain-kernel";
 import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";
 import { maskCells } from "../domain/index.ts";
 import { BatchNotFoundError } from "./batches.ts";
@@ -26,6 +27,23 @@ export interface EngineShownLine {
   readonly record: number;
   readonly row: number;
   readonly text: string | null;
+}
+
+const MONEY = new Set(["amount", "magnitude", "fee", "balance"]);
+
+/**
+ * ENG-08@engine FR 2: a variant's read with every sum as plain decimal text — a sealed Decimal below 0.0000001 is
+ * written with an exponent, which the screen's formatter does not take.
+ */
+export function plainMoney<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(plainMoney) as T;
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      MONEY.has(key) && typeof inner === "string" ? new Decimal(inner).toFixed() : plainMoney(inner),
+    ]),
+  ) as T;
 }
 
 type Table = EngineReading["tables"][number];
@@ -102,7 +120,10 @@ export async function engineReadingOf(
     balanceEntry: engine.balanceEntry ?? null,
     reading: maskedAll({
       status: engine.status,
-      open: engine.open,
+      open: engine.open.map((field) => ({
+        ...field,
+        variants: field.variants.map((v) => (v.reads ? { ...v, reads: plainMoney(v.reads) } : v)),
+      })),
       // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
       blocks: engine.blocks.map((block) => ({
         id: block.id,
