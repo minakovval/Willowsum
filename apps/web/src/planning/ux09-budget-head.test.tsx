@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
+import { fakeApi, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
  * UX-09@poc items 3–5, №№ 2, 15–17 (board RuleNav, section 1 and 3): the five tabs of «Бюджет» have one head — the
@@ -27,7 +27,7 @@ const BUDGET_BODY = {
 
 describe("UX-09@poc item 3: one head on the five tabs of «Бюджет»", () => {
   it.each(PAGES)(
-    "UX-09@poc item 3: the tab «%s» has the heading «Бюджет», the five tabs and «Ще дії»",
+    "UX-09@poc item 3: the tab «%s» has the heading «Бюджет», the five tabs and «Налаштування»",
     async (_id, hash, tab) => {
       renderAt(hash, fakeApi({}).client);
       await screen.findAllByRole("tab");
@@ -40,7 +40,8 @@ describe("UX-09@poc item 3: one head on the five tabs of «Бюджет»", () =
         "Грошовий потік",
       ]);
       expect(screen.getByRole("tab", { name: tab }).getAttribute("aria-selected")).toBe("true");
-      expect(screen.getByRole("button", { name: "Ще дії" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Налаштування" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
     },
   );
 
@@ -70,64 +71,33 @@ describe("UX-09@poc item 3: one head on the five tabs of «Бюджет»", () =
   });
 });
 
-describe("UX-09@poc item 5, № 2: «…» replaces the gear of «Бюджет» and «План»", () => {
+describe("UX-09@poc item 5, № 2: «Налаштування» replaces the menu of «Бюджет» and «План»", () => {
   const handlers = {
     "GET /v1/budget": { status: 200, body: BUDGET_BODY },
     "GET /v1/categories": { status: 200, body: { groups: [] } },
   };
 
   it.each(["#/planning/budget", "#/planning/budget/plan"])(
-    "UX-09@poc item 5: %s has no gear link; «Ще дії» opens «Рахунки в бюджеті» and «Видалити бюджет»",
+    "UX-09@poc item 5: %s has the button «Налаштування» that leads to the settings of the budget, and no «…»",
     async (hash) => {
       renderAt(hash, fakeApi(handlers).client);
       await screen.findByRole("tab", { name: "План" });
-      expect(screen.queryByRole("link", { name: /Налаштування бюджету/ })).toBeNull();
-      await waitFor(() => expect(screen.getByRole("button", { name: "Ще дії" })).toBeTruthy());
-      fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-      const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-      expect(items.map((i) => i.textContent)).toEqual(["Рахунки в бюджеті", "Видалити бюджет"]);
-      expect(items[0]!.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
+      const link = await screen.findByRole("link", { name: "Налаштування" });
+      expect(link.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
+      expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
     },
   );
 
-  it("UX-09@poc item 5: Esc closes the menu and the focus returns to «…»", async () => {
-    renderAt("#/planning/budget/trend", fakeApi(handlers).client);
-    const more = screen.getByRole("button", { name: "Ще дії" });
-    fireEvent.click(more);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    expect(document.activeElement).toBe(more);
-  });
-
-  it("UX-09@poc item 5: «Видалити бюджет» asks over the page, «Скасувати» closes it, the confirmation sends DELETE /v1/budget", async () => {
-    const api = fakeApi({ ...handlers, "DELETE /v1/budget": { status: 200, body: { deleted: true } } });
-    renderAt("#/planning/budget/trend", api.client);
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Видалити бюджет" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет" }));
-    fireEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити бюджет" }),
-    );
-    await waitFor(() =>
-      expect(api.calls.some((c) => c.method === "DELETE" && c.path === "/v1/budget")).toBe(true),
-    );
-    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
-  });
-
-  it("UX-09@poc item 5: a failed delete keeps the dialog with the error (no silent catch)", async () => {
-    const api = fakeApi({ ...handlers, "DELETE /v1/budget": { status: 500, body: {} } });
-    renderAt("#/planning/budget/trend", api.client);
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет" }));
-    fireEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити бюджет" }),
-    );
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
-  });
+  it.each(["#/planning/budget", "#/planning/budget/plan"])(
+    "UX-09@poc item 5: %s without a budget has no «Налаштування»",
+    async (hash) => {
+      const api = fakeApi({
+        ...handlers,
+        "GET /v1/budget": { status: 200, body: { budget: null } },
+        "GET /v1/budget/plan-grid": problem(404, "NOT_FOUND"),
+      });
+      renderAt(hash, api.client);
+      await waitFor(() => expect(screen.queryByRole("link", { name: "Налаштування" })).toBeNull());
+    },
+  );
 });

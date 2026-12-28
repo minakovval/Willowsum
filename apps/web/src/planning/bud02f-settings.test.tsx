@@ -216,7 +216,7 @@ describe("BUD-02@poc f) S-288 «Загальне»", () => {
 });
 
 describe("BUD-02@poc f) the way in", () => {
-  it("BUD-02@poc FR 17: «Ще дії» in the heading of «Бюджет» (UX-09 № 2, instead of the gear) opens the accounts of the budget", async () => {
+  it("BUD-02@poc FR 17: «Налаштування» in the heading of «Бюджет» (UX-09 № 2) opens the accounts of the budget", async () => {
     const api = fakeApi({
       "GET /v1/budget": { status: 200, body: BUDGET },
       "GET /v1/categories": { status: 200, body: { groups: [] } },
@@ -230,8 +230,7 @@ describe("BUD-02@poc f) the way in", () => {
       </I18nProvider>,
     );
     expect(screen.queryByRole("link", { name: /Налаштування бюджету/ })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
-    const item = screen.getByRole("menuitem", { name: "Рахунки в бюджеті" });
+    const item = await screen.findByRole("link", { name: "Налаштування" });
     expect(item.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
   });
 

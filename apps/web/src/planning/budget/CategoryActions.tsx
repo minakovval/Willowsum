@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Checkbox, Icon, MenuButton, Popover, type MenuItem } from "@willowsum/ui";
+import { Button, Checkbox, Icon, IconButton, MenuButton, Popover, type MenuItem } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category, Tree } from "../../categories/api.ts";
 import { DeleteCategoryDialog } from "../../categories/DeleteCategoryDialog.tsx";
@@ -10,7 +10,7 @@ import { GroupOrderDialog } from "./GroupOrderDialog.tsx";
 /**
  * BUD-02@PoC FR 7, FR 22, FR 23 (owner, 2026-11-21, «3 а»): the actions of a category on the budget screens — the wizard
  * step «Ліміти» and the page «Бюджет» — in one place: «Перейменувати», «Прибрати з бюджету», «Видалити категорію…», and
- * «Додати категорію» with «Нова категорія…». The dialogs are the ones of «Налаштування → Категорії» (BUD-01 FR 8, 12):
+ * «Додати категорію» with «Нова категорія». The dialogs are the ones of «Налаштування → Категорії» (BUD-01 FR 8, 12):
  * rename (a taken name — «Така назва вже існує»), delete (`DeleteCategoryDialog`: the exact reasons with their counts, or
  * the confirmation «Ліміт N теж буде видалено»; BUD-01 FR 12, FR 13, AC 19, AC 22, AC 23; BUD-02 FR 23, AC 19), merge.
  * «Прибрати з бюджету» is the
@@ -26,11 +26,11 @@ type Open =
 export interface CategoryActions {
   readonly rename: (category: Category) => void;
   readonly remove: (category: Category) => void;
-  /** «Нова категорія…» of a group of expenses. */
+  /** «Нова категорія» of a group of expenses. */
   readonly addTo: (groupId: string) => void;
-  /** «Нова категорія доходу…». */
+  /** «Нова категорія доходу». */
   readonly addIncome: () => void;
-  /** BUD-02@PoC FR 26: «Перейменувати групу» and «Змінити порядок» of the group menu. */
+  /** BUD-02@PoC FR 26: the rename of a group (by its name) and «Порядок груп» of the card. */
   readonly renameGroup: (groupId: string, name: string) => void;
   readonly reorderGroups: () => void;
   readonly dialogs: ReactNode;
@@ -174,30 +174,20 @@ export function RowMenu({
 }
 
 /**
- * The «…» («Ще дії: {name}») of an income category row — in the wizard's «План доходу» and in the card «Дохід»
- * (BUD-02@PoC FR 21, owner, 2026-11-26): one item, «Перейменувати», the same rename as of an expense category.
+ * BUD-02@PoC FR 21, FR 26 (owner, 2026-12-28): one action has no menu — the name of an income category or of a group is
+ * the button that renames it. At rest it reads as plain text; the pencil (its place is kept) shows on hover and focus.
  */
-export function IncomeRowMenu({ category, actions }: { category: Category; actions: CategoryActions }) {
+export function NameButton({ name, onRename }: { name: string; onRename: () => void }) {
   const t = useT();
   return (
-    <MenuButton
-      menuLabel={t("categories.menu.category", { name: category.name })}
-      ariaLabel={t("planning.budget.cat.more", { name: category.name })}
-      title={t("categories.more")}
-      placement="down"
-      align="end"
-      className="ws-icon-button"
-      items={[
-        {
-          id: "rename",
-          label: t("planning.budget.cat.rename"),
-          icon: "edit",
-          onSelect: () => actions.rename(category),
-        },
-      ]}
-    >
-      <Icon name="more" size={16} inButton />
-    </MenuButton>
+    <Button
+      className="bud-rename"
+      variant="quiet"
+      icon="edit"
+      label={name}
+      ariaLabel={t("planning.budget.rename.of", { name })}
+      onClick={onRename}
+    />
   );
 }
 
@@ -266,51 +256,15 @@ function MandatoryPopover({
   );
 }
 
-/**
- * The «…» («Ще дії: {group}») of a group heading (CMP-01 / DS-01 «Рідкі дії з групою»): «Додати категорію», and
- * «Перейменувати групу» and «Змінити порядок» (BUD-02@PoC FR 26) when the screen passes them. «Поза планом» has no menu.
- */
-export function GroupMenu({
-  group,
-  onAdd,
-  onRename,
-  onReorder,
-}: {
-  group: string;
-  onAdd: () => void;
-  onRename?: (() => void) | undefined;
-  onReorder?: (() => void) | undefined;
-}) {
+/** BUD-02@PoC FR 26: «+» at the end of a group row, in the column of the row actions. «Поза планом» has none. */
+export function GroupAdd({ group, onAdd }: { group: string; onAdd: () => void }) {
   const t = useT();
-  const items: MenuItem[] = [
-    {
-      id: "add",
-      label: t("planning.budget.cat.add"),
-      // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-      icon: "plus",
-      onSelect: onAdd,
-    },
-  ];
-  if (onRename)
-    items.push({ id: "rename", label: t("planning.budget.group.rename"), icon: "edit", onSelect: onRename });
-  if (onReorder)
-    items.push({
-      id: "reorder",
-      label: t("planning.budget.group.reorder"),
-      icon: "chevrons-up-down",
-      onSelect: onReorder,
-    });
   return (
-    <MenuButton
-      menuLabel={t("planning.budget.group.menu", { group })}
-      ariaLabel={t("planning.budget.group.more", { group })}
-      title={t("categories.more")}
-      placement="down"
-      align="end"
-      className="ws-icon-button"
-      items={items}
-    >
-      <Icon name="more" size={20} inButton />
-    </MenuButton>
+    <IconButton
+      // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+      icon="plus"
+      label={t("planning.budget.group.add", { group })}
+      onClick={onAdd}
+    />
   );
 }
