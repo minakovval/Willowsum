@@ -365,7 +365,7 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(labels(reading)[0]!.map(plain)).toEqual(["дата 1 у рядку", "дата 2 у рядку"]);
   });
 
-  it("ENG-08@engine EC 1: the years of two old-year fields are both sent", () => {
+  it("ENG-08@engine FR2: the years of two old-year fields are both sent", () => {
     const reading = readingOf(
       [2019, 2018].map((year, at) => ({
         field: "old-year",
