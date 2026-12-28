@@ -52,14 +52,14 @@ const sideOf = (r: Row): RefundSideRow => ({
 
 /**
  * The candidates with one of the transactions `ids` on a side (IMP-03 FR 26, the check before a join). `daysAround` goes
- * to the step that reads the space: both sides of such a pair are within `window` days of one of `ids`. `withOneOf`
- * goes to the join.
+ * to the step that reads the space: both sides of such a pair are within `window` days of one of `ids`, so only those
+ * days are read — not the whole span between the oldest and the newest of `ids` (NFR-04@accounts). `withOneOf` goes to
+ * the join.
  */
-export const daysAround = (ids: string, window: string) => {
-  const day = (of: "min" | "max") =>
-    `(SELECT ${of}(occurred_on) FROM transactions WHERE household_id = $1 AND id = ANY(${ids}::uuid[]))`;
-  return `AND occurred_on BETWEEN ${day("min")} - ${window} AND ${day("max")} + ${window}`;
-};
+export const daysAround = (ids: string, window: string) =>
+  `AND occurred_on = ANY (ARRAY(SELECT DISTINCT occurred_on + shift
+     FROM transactions CROSS JOIN generate_series(-${window}, ${window}) AS shift
+    WHERE household_id = $1 AND id = ANY(${ids}::uuid[])))`;
 export const withOneOf = (first: string, second: string, ids: string) =>
   `AND (${first}.id = ANY(${ids}::uuid[]) OR ${second}.id = ANY(${ids}::uuid[]))`;
 

@@ -63,6 +63,27 @@ export type FreshSides =
       readonly ownSources?: readonly string[];
     };
 
+/**
+ * The proposals a mark is decided from. NFR-04@accounts FR 1: transactions entered by hand are not worth the whole space.
+ * A pair is marked only when neither side is in any other candidate (domain `cardPaymentsOf`), so it is chosen the same
+ * among the candidates of both its sides as among all: first the pairs of the new ids, then those of the new ids and
+ * their partners, which holds every rival of either side. Null — no pair has a new side. An import batch reads the whole
+ * space. `more` then tells that the pairs of these ids alone passed the cap.
+ */
+async function readForMarks(
+  deps: ProposalDeps,
+  householdId: string,
+  fresh: FreshSides,
+): Promise<Awaited<ReturnType<typeof listProposals>> | null> {
+  if (!("transactionIds" in fresh)) return listProposals(deps, householdId);
+  const of = (ids: readonly string[]) => listProposals(deps, householdId, undefined, ids);
+  const first = await of(fresh.transactionIds);
+  if (first.more) return first;
+  if (first.candidates.length === 0) return null;
+  const sides = first.candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]);
+  return of([...new Set([...fresh.transactionIds, ...sides])]);
+}
+
 export async function markCardPayments(
   deps: CardPaymentDeps,
   householdId: string,
@@ -70,7 +91,9 @@ export async function markCardPayments(
   fresh: FreshSides,
 ): Promise<number> {
   if (!(await deps.enabled(householdId))) return 0;
-  const { proposals, candidates, more } = await listProposals(deps, householdId);
+  const read = await readForMarks(deps, householdId, fresh);
+  if (!read) return 0;
+  const { proposals, candidates, more } = read;
   // #731 item 1: a capped read may miss the other candidate of a side, so a pair could only look unambiguous — mark
   // none; the pairs stay proposals for the person.
   if (more || proposals.length === 0) return 0;

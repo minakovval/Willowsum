@@ -183,12 +183,46 @@ export function daysBefore(date: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
 }
 
-/** FR 15: a positive line of a credit card that reads as its repayment. */
-export function isCardPayment(t: SingleTransaction, cards: ReadonlySet<string>): boolean {
-  if (!cards.has(t.accountId) || t.amount.isNegative() || t.amount.isZero()) return false;
+/** FR 15: a positive line whose text is a card's repayment, on whatever account. */
+export function readsAsCardPayment(t: SingleTransaction): boolean {
+  if (t.amount.isNegative() || t.amount.isZero()) return false;
   const text = textOf(t);
   return has(text, CARD_PAYMENT_WORDS) && !has(text, NOT_CARD_PAYMENT_WORDS);
 }
+
+/** FR 15: a positive line of a credit card that reads as its repayment. */
+export function isCardPayment(t: SingleTransaction, cards: ReadonlySet<string>): boolean {
+  return cards.has(t.accountId) && readsAsCardPayment(t);
+}
+
+/** The fragments the store filters the free singles by, one list per part of the rule `oneSidedEvidence`. */
+export interface OneSidedMarkers {
+  readonly transfer: readonly string[];
+  readonly ownAccount: readonly string[];
+  readonly cardPayment: readonly string[];
+}
+
+/** The longest piece of each word without a space or a dash: in a text as typed whenever the word is in the `normalized` one. */
+const fragments = (words: readonly string[]): readonly string[] => [
+  ...new Set(
+    words.map((word) =>
+      normalized(word)
+        .split(/[ -]/)
+        .reduce((longest, part) => (part.length > longest.length ? part : longest)),
+    ),
+  ),
+];
+
+/**
+ * NFR-04@accounts FR 1: what the store may filter the free singles by, in the shape of `oneSidedEvidence` and never
+ * narrower — a positive line with a card payment's fragment, or a line with both a transfer's and an own account's
+ * (a row the user's table marked is kept without words).
+ */
+export const ONE_SIDED_MARKERS: OneSidedMarkers = {
+  transfer: fragments(TRANSFER_WORDS),
+  ownAccount: fragments(OWN_ACCOUNT_WORDS),
+  cardPayment: fragments(CARD_PAYMENT_WORDS),
+};
 
 /**
  * The evidence of a one-sided transfer, or null when `t` gets no flag now. `today` is the space's date (an injected

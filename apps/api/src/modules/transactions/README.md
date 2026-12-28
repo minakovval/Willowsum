@@ -428,7 +428,7 @@ accountIds, from, to)` — ті самі надходження (`accountId`, `t
   сторони переказів), `chargesInWindows(householdId, { windows, limit })` — те саме, що `charges`, у періодах окремих
   рахунків, `hasTransactions(householdId, { from, to })` — чи є показані транзакції, не сторони переказу.
 - `createTransferCandidates(db)` → `TransferCandidates.candidatePairs(householdId, { windowDays, sameCurrencyMinShare,
-limit })` — пари-кандидати для `transfer-matching`: два рахунки або (IMP-03 п. 2, обмін валют) два гаманці одного
+limit, ids? })` (`ids` — лише пари з однією з цих транзакцій на боці, NFR-04) — пари-кандидати для `transfer-matching`: два рахунки або (IMP-03 п. 2, обмін валют) два гаманці одного
   рахунку у двох валютах (лише читання; правило вирішує той модуль). «Позначити як переказ» / «Підтвердити»
   (`POST /v1/transactions/{id}/transfer`) так само приймає обмін між гаманцями одного рахунку; один гаманець —
   `same_account`. Пари «Не пара» (IMP-03 п. 12) серед кандидатів не бувають.
@@ -441,7 +441,7 @@ limit })` — пари-кандидати для `transfer-matching`: два р�
 - `TransferCandidates.manualSides(householdId, { direction, from?, to?, accountIds?, amountFrom?, amountTo?,
 amountCurrency?, search?, exclude, limit })` (IMP-03@import п. 24, AC24; `adapters/db/pair-reads.ts`, лише читання) —
   вільні транзакції одного напрямку, не «Це переказ», з текстами, без `exclude`; новіші спочатку, до `limit`.
-- `TransferCandidates.singles(householdId, limit, after?)` (`after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
+- `TransferCandidates.singles(householdId, limit, after?, markers?)` (`markers` (`SinglesMarkers`, уривки слів у нижньому регістрі) — лише рядки з позначкою таблиці, надходження з уривком `cardPayment` або з уривками і `transfer`, і `ownAccount`; шукає в `counterparty`, описі та описі банку без урахування регістру через ICU, NFR-04; `after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
   (IMP-03 п. 14, 15, 18; `adapters/db/pair-reads.ts`, лише читання) — вільні транзакції без стану одностороннього
   переказу з текстами (опис банку теж) для перевірки transfer-matching; позначені й «Це переказ» односторонні, що ще
   вільні; підтверджені пари з комісією чи різницею і `feeCategoryId`. Новіші спочатку, до `limit`, з `count`.

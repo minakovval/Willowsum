@@ -1,6 +1,9 @@
 import type { ExchangeRate, Money } from "@willowsum/domain-kernel";
 import {
+  ONE_SIDED_MARKERS,
   oneSidedToFlag,
+  readsAsCardPayment,
+  type OneSidedMarkers,
   type OwnAccountNumber,
   type SingleTransaction,
   type TransferSide,
@@ -52,6 +55,8 @@ export interface OneSidedDeps {
     householdId: string,
     limit: number,
     after?: { readonly date: string; readonly id: string },
+    /** Only the rows the user's table marked and those whose texts have these fragments; absent — every row. */
+    markers?: OneSidedMarkers,
   ) => Promise<readonly SingleTransaction[]>;
   /** The transactions module's `TransferCandidates.oneSided`. */
   readonly oneSided: (
@@ -92,39 +97,64 @@ export async function flagOneSidedTransfers(
   actorAccountId: string,
   ownSources?: ReadonlySet<string>,
 ): Promise<number> {
-  let proposed: ReadonlySet<string> | undefined;
   let numbersRead: readonly OwnAccountNumber[] | undefined;
   let flagged = 0;
   const today = await oneSided.today(householdId);
-  // The whole space, one bounded page at a time (keyset): a page is checked and flagged, then dropped.
+  // The whole space, one bounded page at a time (keyset): a page is checked and flagged, then dropped. NFR-04@accounts:
+  // only the rows that could get a flag are read, and the pairs only of the rows that would get one.
   for (let after: { date: string; id: string } | undefined; ;) {
-    const singles = await oneSided.singles(householdId, SINGLES_PAGE, after);
+    const singles = await oneSided.singles(householdId, SINGLES_PAGE, after, ONE_SIDED_MARKERS);
     if (singles.length === 0) break;
-    if (!proposed) {
-      const { candidates } = await listProposals(deps, householdId);
-      proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
-    }
-    const positiveAccounts = [
-      ...new Set(singles.filter((s) => !s.amount.isNegative()).map((s) => s.accountId)),
-    ];
-    const cards =
-      positiveAccounts.length === 0 ? new Set<string>() : await oneSided.cards(householdId, positiveAccounts);
+    // Only a line that reads as a card's repayment needs its account's kind (domain `isCardPayment`).
+    const repaid = [...new Set(singles.filter(readsAsCardPayment).map((t) => t.accountId))];
+    const cards = repaid.length === 0 ? new Set<string>() : await oneSided.cards(householdId, repaid);
     if (cards.size > 0 && oneSided.ownNumbers && !numbersRead)
       numbersRead = await oneSided.ownNumbers(householdId);
     const numbers = cards.size > 0 ? numbersRead : undefined;
-    const items = oneSidedToFlag(singles, {
+    const found = oneSidedToFlag(singles, {
       today,
       cards,
-      proposed,
+      proposed: new Set(),
       ...(numbers ? { numbers } : {}),
       ...(ownSources && ownSources.size > 0 ? { ownSources } : {}),
     });
+    const items = found.length > 0 ? await unproposed(deps, householdId, found) : [];
     if (items.length > 0) flagged += await oneSided.flag(householdId, actorAccountId, items);
     if (singles.length < SINGLES_PAGE) break;
     const last = singles[singles.length - 1]!;
     after = { date: last.date, id: last.transactionId };
   }
   return flagged;
+}
+
+/** The most candidate pairs one read of `unproposed` looks at: pairs of two currencies are candidates at any amount. */
+const UNPROPOSED_MAX = 20_000;
+
+/**
+ * `items` without those that are a side of a scored candidate: their pair may wait for «Підтвердити». A read capped at
+ * `UNPROPOSED_MAX` cannot tell that for every id: those it did not find are read again in halves until each read is
+ * whole. One id whose candidates alone pass the cap, none of the read ones scored, stays without a flag.
+ */
+async function unproposed<T extends { readonly transactionId: string }>(
+  deps: ProposalDeps,
+  householdId: string,
+  items: readonly T[],
+): Promise<readonly T[]> {
+  const { candidates, more } = await listProposals(
+    deps,
+    householdId,
+    UNPROPOSED_MAX,
+    items.map((i) => i.transactionId),
+  );
+  const proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
+  const rest = items.filter((i) => !proposed.has(i.transactionId));
+  if (!more || rest.length === 0) return rest;
+  if (items.length === 1) return [];
+  const half = Math.ceil(rest.length / 2);
+  return [
+    ...(await unproposed(deps, householdId, rest.slice(0, half))),
+    ...(await unproposed(deps, householdId, rest.slice(half))),
+  ];
 }
 
 /** FR 23 «Шукати пари знову»: the proposals again over every free transaction, and the one-sided transfers flagged. */
