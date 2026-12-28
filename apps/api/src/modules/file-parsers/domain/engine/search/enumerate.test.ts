@@ -43,6 +43,16 @@ function pair(both: number | null, credit: (row: number) => string = () => ""): 
 
 describe("the candidate sets", () => {
   it.each([
+    ["mostly fill one side", ["5,00;", ";7,00", "3,00;", "2,00;1,00"], true],
+    ["fill both sides as often as one", ["5,00;", ";7,00", "3,00;4,00", "2,00;1,00"], false],
+    ["never fill the second side alone", ["5,00;", "6,00;", "3,00;", "2,00;1,00"], false],
+  ])("ENG-06@engine FR 1: with no balance, two columns whose rows %s", (_, rows, offered) => {
+    const cells = lines("Date;Text;Debit;Credit", ...rows.map((row, i) => `${day(i)};Shop;${row}`));
+    const { amounts } = found(cells);
+    expect(amounts.some((amount) => typeof amount !== "number")).toBe(offered);
+  });
+
+  it.each([
     ["read in full", (n: number) => `${n},00`],
     ["ambiguous", grouped],
     ["of two notations", (n: number, i: number) => (i === 1 ? `${n}.00` : i === 3 ? grouped(n) : `${n},00`)],

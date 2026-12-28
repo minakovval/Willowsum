@@ -378,6 +378,16 @@ export function enumerate(table: Table, shared?: SharedWalk): Enumeration {
         continue;
       }
       if (rows.every((row) => moves(first, row) === moves(second, row))) continue;
+      // With no third column to be a balance, a pair whose rows mostly fill one side only is offered all the same:
+      // such a row of both is asked about, and no fee or second currency fills each column alone.
+      const alone = (own: Figure, other: Figure) =>
+        rows.filter((row) => moves(own, row) && !moves(other, row));
+      const [onlyFirst, onlySecond] = [alone(first, second).length, alone(second, first).length];
+      const both = rows.filter((row) => moves(first, row) && moves(second, row)).length;
+      if (balances.every(({ column }) => column === pair.out || column === pair.in)) {
+        if (onlyFirst > 0 && onlySecond > 0 && onlyFirst + onlySecond > both) tryAmount(pair);
+        continue;
+      }
       const before = found.length;
       for (const { column: balance } of balances) {
         if (balance === first.column || balance === second.column) continue;

@@ -3,6 +3,7 @@ import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, ErrorState, Skeleton, Stepper, WizardBarFrame } from "@willowsum/ui";
 import { stepHref, useWizardRow } from "../import/useStepRow.ts";
 import { type RulesOrigin } from "../routing/routes.ts";
+import { EngineColumns } from "../import/engine/EngineColumns.tsx";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
 import { ColumnReading, UnreadBlock } from "./ColumnReading.tsx";
 import { CheckDialog } from "./CheckDialog.tsx";
@@ -236,7 +237,8 @@ function Loaded({
         </Banner>
       ) : null}
 
-      {reading ? <ColumnReading columns={reading.columns} recipe={recipe} /> : null}
+      {ctx.engine ? <EngineColumns tables={ctx.engine} /> : null}
+      {reading && !ctx.engine ? <ColumnReading columns={reading.columns} recipe={recipe} /> : null}
       {reading ? <UnreadBlock unread={reading.unread} /> : null}
 
       <RulesGrid

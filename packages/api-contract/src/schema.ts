@@ -25099,6 +25099,11 @@ export interface operations {
                                 records: number;
                                 sheets: string[];
                             }[];
+                            lines: {
+                                record: number;
+                                row: number;
+                                text: string | null;
+                            }[];
                             open: {
                                 block: number | null;
                                 blocks: boolean;
@@ -25166,7 +25171,22 @@ export interface operations {
                                             };
                                         };
                                     };
-                                    reads?: unknown[];
+                                    reads?: ({
+                                        amount: string | null;
+                                        balance: string | null;
+                                        currency: string | null;
+                                        date: string | null;
+                                        fee: string | null;
+                                        magnitude: string | null;
+                                        marks: string[];
+                                        original: {
+                                            amount: string;
+                                            currency: string | null;
+                                        } | null;
+                                        pending?: boolean;
+                                        rateDate?: string;
+                                        record: number;
+                                    } | null)[];
                                 }[];
                             }[];
                             /** Format: uuid */
@@ -25198,6 +25218,7 @@ export interface operations {
                                     role: string | null;
                                 }[];
                                 firstRecord: number;
+                                rows: number;
                             }[];
                         } | null;
                     };

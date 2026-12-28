@@ -1,5 +1,6 @@
 // ENG-08@engine FR 6: what the new engine read in one file of a batch, with the person's answers in force — as it is
 // shown: no digest, and no whole account number, IBAN or card number in any text of the file.
+import { Decimal } from "@willowsum/domain-kernel";
 import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";
 import { maskCells } from "../domain/index.ts";
 import { BatchNotFoundError } from "./batches.ts";
@@ -13,17 +14,80 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const masked = (text: string): string =>
   ID.test(text) ? text : maskCells([text])[0]!.replace(/\d{12,}/g, (run) => `…${run.slice(-4)}`);
 
-/** Every text of a value masked; keys (field names, record numbers) stay. */
+const MONEY = new Set(["amount", "magnitude", "fee", "balance"]);
+const SUM = /^-?\d{1,11}\.\d+$/;
+
+/** Every text masked but a read's decimals with under 12 whole digits (longer may be a card's); keys stay. */
 function maskedAll<T>(value: T): T {
   if (typeof value === "string") return masked(value) as T;
   if (Array.isArray(value)) return value.map(maskedAll) as T;
   if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, maskedAll(inner)])) as T;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      MONEY.has(key) && typeof inner === "string" && SUM.test(inner) ? inner : maskedAll(inner),
+    ]),
+  ) as T;
+}
+
+/** ENG-08@engine FR 2: a row the card shows, by the engine's record; `row` is the number the review uses. */
+export interface EngineShownLine {
+  readonly record: number;
+  readonly row: number;
+  readonly text: string | null;
+}
+
+/** ENG-08@engine FR 2: a read's sums as plain decimal text — a sealed Decimal below 0.0000001 is written with
+ * an exponent, which the screen's formatter does not take. */
+export function plainMoney<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(plainMoney) as T;
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      MONEY.has(key) && typeof inner === "string" ? new Decimal(inner).toFixed() : plainMoney(inner),
+    ]),
+  ) as T;
+}
+
+type Table = EngineReading["tables"][number];
+
+/** The rows named by an example or a variant's reads. A record the reading keeps no row of is left out. */
+function linesOf({ open, tables, report }: EngineReading): EngineShownLine[] {
+  const named = new Set<number>();
+  for (const field of open) {
+    if (field.example !== null) named.add(field.example);
+    for (const variant of field.variants)
+      for (const read of (variant.reads ?? []) as readonly ({ record: number } | null)[])
+        if (read) named.add(read.record);
+  }
+  const known = new Map<number, EngineShownLine>();
+  for (const { record, row, text } of [...report, ...tables.flatMap((table) => table.operations)])
+    if (named.has(record)) known.set(record, { record, row, text: text ?? known.get(record)?.text ?? null });
+  return [...known.values()].sort((a, b) => a.record - b.record);
+}
+
+/** ENG-08@engine FR 2: rows an answer about each table touches — its operations and the report's operation and
+ * unrecognised rows. One pass: a hostile file holds tens of thousands of tables, and this runs in the API. */
+export function rowCounts({ tables, report }: EngineReading): number[] {
+  const found = new Map(tables.map((t) => [t.firstRecord, new Set(t.operations.map((o) => o.record))]));
+  const firsts = [...found.keys()].sort((a, b) => a - b);
+  const records = report.flatMap((l) =>
+    l.class === "operation" || l.class === "unrecognised" ? [l.record] : [],
+  );
+  let at = -1;
+  for (const record of records.sort((a, b) => a - b)) {
+    while (at + 1 < firsts.length && firsts[at + 1]! <= record) at++;
+    if (at >= 0) found.get(firsts[at]!)!.add(record);
+  }
+  return tables.map((t) => found.get(t.firstRecord)!.size);
 }
 
 export interface EngineReadingView {
   readonly parseId: string;
-  readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review" | "tables"> & {
+  readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review"> & {
+    readonly tables: readonly (Table & { readonly rows: number })[];
+    readonly lines: readonly EngineShownLine[];
     readonly blocks: readonly Omit<EngineReading["blocks"][number], "name">[];
   };
   /** The answers the reading used. */
@@ -56,6 +120,7 @@ export async function engineReadingOf(
   const plain = await ctx.open(parsePurpose(batchFileId, parseId), found.rowsSealed);
   const { engine } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   if (!engine) return null;
+  const rows = rowCounts(engine);
   // An answer a later parse of the file could not use stays kept, and is not told as in force.
   const { balance, ...answers } = without(found.answers, engine.rejected).answers;
   return {
@@ -63,7 +128,10 @@ export async function engineReadingOf(
     balanceEntry: engine.balanceEntry ?? null,
     reading: maskedAll({
       status: engine.status,
-      open: engine.open,
+      open: engine.open.map((field) => ({
+        ...field,
+        variants: field.variants.map((v) => (v.reads ? { ...v, reads: plainMoney(v.reads) } : v)),
+      })),
       // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
       blocks: engine.blocks.map((block) => ({
         id: block.id,
@@ -76,13 +144,15 @@ export async function engineReadingOf(
       })),
       skippedSheets: engine.skippedSheets,
       review: engine.review,
-      tables: engine.tables.map(({ firstRecord, columns, roles }) => ({
-        firstRecord,
-        columns,
-        roles,
+      tables: engine.tables.map((table, at) => ({
+        firstRecord: table.firstRecord,
+        columns: table.columns,
+        roles: table.roles,
+        rows: rows[at]!,
         operations: [],
         chronological: null,
       })),
+      lines: linesOf(engine),
     }),
     // The typed figures go back as typed: they are the person's own, and masking would change them.
     answers: { ...maskedAll(answers), ...(balance && { balance }) },
