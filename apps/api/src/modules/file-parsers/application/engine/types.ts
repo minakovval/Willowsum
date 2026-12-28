@@ -34,6 +34,8 @@ export interface EngineInput {
   readonly account: EngineAccount | null;
   /** ENG-05@engine FR 10: the account's currency the person chose; given, it stands for `account.currency`. */
   readonly chosenCurrency?: string | null;
+  /** ENG-08@engine FR 4: the person is creating the account, which holds money; it has no id to be `account` yet. */
+  readonly newAccountHolds?: "money";
   readonly previous?: EnginePrevious | null;
 }
 
@@ -211,6 +213,9 @@ export interface EngineBlock {
   readonly owner: { readonly value: string | null; readonly basis: string };
   readonly records: number;
   readonly marks: readonly string[];
+  /** ENG-08@engine AC 12: its operations and unread rows, and one of them; absent in an older sealed reading. */
+  readonly rows?: number;
+  readonly example?: number | null;
 }
 
 export interface EngineGroup {
@@ -242,6 +247,8 @@ export interface EngineReading {
   readonly tables: readonly EngineTable[];
   readonly open: readonly EngineOpenField[];
   readonly blocks: readonly EngineBlock[];
+  /** ENG-08@engine FR 4: what may be answered about a sign of several accounts, answered or not. */
+  readonly splitChoices?: readonly ("one" | "several")[];
   readonly skippedSheets: readonly { readonly name: string; readonly reason: string }[];
   readonly report: readonly {
     readonly record: number;

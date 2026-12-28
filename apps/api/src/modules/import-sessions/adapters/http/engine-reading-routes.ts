@@ -134,6 +134,7 @@ const readingSchema = z.object({
       contradiction: z.object({ chosen: z.string(), file: z.array(z.string()) }).optional(),
     }),
   ),
+  accounts: z.object({ splitChoices: z.array(z.enum(["one", "several"])) }).optional(),
   blocks: z.array(
     z.object({
       id: z.number().int(),
@@ -143,6 +144,9 @@ const readingSchema = z.object({
       owner: z.object({ value: z.string().nullable(), basis: code }),
       records: z.number().int(),
       marks: z.array(code),
+      /** Its operations and unread rows, and the record of one of them, in `lines`; absent in an older reading. */
+      rows: z.number().int().optional(),
+      example: z.number().int().nullable().optional(),
     }),
   ),
   skippedSheets: z.array(z.object({ name: z.string(), reason: code })),
