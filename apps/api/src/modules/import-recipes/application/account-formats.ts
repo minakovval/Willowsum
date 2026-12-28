@@ -2,19 +2,24 @@ import { createHash } from "node:crypto";
 import { canonicalJson } from "../domain/library.ts";
 import {
   ACCOUNT_FORMAT_LIMITS,
+  ACCOUNT_FORMAT_FIELDS,
   accountFormatSchema,
+  changeField,
   compareTables,
+  describeField,
   contentOf,
   nextFormat,
   recall,
   type AccountFormat,
+  type AccountFormatField,
   type ColumnChange,
   type Comparison,
   type Confirmed,
+  type FieldChange,
   type FileTable,
   type Recall,
 } from "../domain/index.ts";
-import { ACCOUNT_FORMAT_ENTITY, type RecipeHandOff } from "./recipes.ts";
+import { ACCOUNT_FORMAT_ENTITY, TemplateChangedError, type RecipeHandOff } from "./recipes.ts";
 
 /**
  * Account memory of a space (ENG-09@engine FR 1, FR 2, FR 5, FR 8, FR 14). The caller decides who may see the account:
@@ -88,6 +93,8 @@ export interface FormatsTx {
    * unknown part of a look is no change, so a later one may be the same look and hold a correction.
    */
   candidates(accountId: string, keys: StructureKeys): Promise<CandidateVersion[]>;
+  /** The newest version of each format of the account, by number. */
+  latest(accountId: string): Promise<CandidateVersion[]>;
   insertFormat(accountId: string, format: StoredFormat, actorId: string): Promise<void>;
   updateFormat(format: StoredFormat): Promise<void>;
   insertVersion(
@@ -242,10 +249,16 @@ const removal = (
   accountId: string,
   format: StoredFormat,
   actorId: string,
+  content?: AccountFormat,
 ): RecipeHandOff =>
   handOff(deps, format.id, actorId, "delete", accountId, [
     { field: "format", before: String(format.number), after: null },
     { field: "version", before: String(format.version), after: null },
+    ...ACCOUNT_FORMAT_FIELDS.filter((name) => content?.fields[name]).map((name) => ({
+      field: name,
+      before: describeField(content!.fields[name]),
+      after: null,
+    })),
   ]);
 
 export async function rememberFormat(
@@ -286,25 +299,16 @@ export async function rememberFormat(
       confirmedAt: now,
       sources: [...format.sources, source].slice(-FORMAT_SOURCES_KEPT),
     });
-    const write = async (format: StoredFormat, content: AccountFormat) => {
-      const sealed = await deps.keys.sealBytes(
-        householdId,
-        formatPurpose(format.id, format.version),
-        Buffer.from(JSON.stringify(content), "utf8"),
-      );
-      await tx.insertVersion(
-        {
-          formatId: format.id,
-          version: format.version,
-          sealed,
-          keys: structureKeys(householdId, accountId, content),
-        },
+    const write = async (format: StoredFormat, content: AccountFormat) =>
+      writeVersion(tx, {
+        formatId: format.id,
+        version: format.version,
+        sealed: await seal(deps, householdId, format.id, format.version, content),
+        keys: structureKeys(householdId, accountId, content),
         source,
         actorId,
-        now,
-      );
-      await tx.pruneVersions(format.id, format.version - FORMAT_VERSIONS_KEPT);
-    };
+        at: now,
+      });
 
     // The version `find` recalls for this table is the one the answer is compared with and built on, so that the next
     // search returns what was just confirmed and the words of that look are kept (FR 5).
@@ -365,17 +369,141 @@ const resultOf = (kind: Remembered["kind"], f: StoredFormat): Remembered => ({
   version: f.version,
 });
 
-/** FR 5: every format and version of the account. */
+/** Stores a version's content sealed and drops the versions over the ceiling. */
+async function writeVersion(
+  tx: FormatsTx,
+  input: {
+    readonly formatId: string;
+    readonly version: number;
+    readonly sealed: Buffer;
+    readonly keys: StructureKeys;
+    readonly source: string;
+    readonly actorId: string;
+    readonly at: Date;
+  },
+): Promise<void> {
+  const { formatId, version, sealed, keys, source, actorId, at } = input;
+  await tx.insertVersion({ formatId, version, sealed, keys }, source, actorId, at);
+  await tx.pruneVersions(formatId, version - FORMAT_VERSIONS_KEPT);
+}
+
+const seal = (deps: FormatsDeps, householdId: string, formatId: string, version: number, c: AccountFormat) =>
+  deps.keys.sealBytes(householdId, formatPurpose(formatId, version), Buffer.from(JSON.stringify(c), "utf8"));
+
+interface AccountRef {
+  readonly householdId: string;
+  readonly accountId: string;
+}
+
+export interface ShownFormat {
+  readonly format: StoredFormat;
+  readonly content: AccountFormat;
+}
+
+/** FR 6, FR 13: the account's formats, each at its newest version, by number. */
+export async function listFormats(deps: FormatsDeps, input: AccountRef): Promise<ShownFormat[]> {
+  const versions = await deps.run(input.householdId, (tx) => tx.latest(input.accountId));
+  const opened: Opened = new Map();
+  await openContents(deps, input.householdId, versions, opened);
+  return versions.map(({ format, version }) => ({
+    format,
+    content: opened.get(formatPurpose(format.id, version))!,
+  }));
+}
+
+export class AccountFormatNotFoundError extends Error {
+  constructor() {
+    super("Account format not found");
+    this.name = "AccountFormatNotFoundError";
+  }
+}
+
+/**
+ * FR 13, FR 14: a person sets one field — the format's next version; `expectedVersion` must be the current one. The
+ * same answer writes nothing. Keys are used outside the transactions.
+ */
+export async function changeFormatField(
+  deps: FormatsDeps,
+  input: AccountRef & {
+    readonly formatId: string;
+    readonly actorId: string;
+    readonly field: AccountFormatField;
+    readonly expectedVersion: number;
+    readonly change: FieldChange;
+  },
+): Promise<{ readonly result: ShownFormat; readonly handOffs: readonly RecipeHandOff[] }> {
+  const { householdId, accountId, formatId, actorId, field, expectedVersion } = input;
+  const current = (versions: readonly CandidateVersion[]): CandidateVersion => {
+    const found = versions.find((v) => v.format.id === formatId);
+    if (!found) throw new AccountFormatNotFoundError();
+    if (found.version !== expectedVersion) throw new TemplateChangedError(found.version);
+    return found;
+  };
+  const read = current(await deps.run(householdId, (tx) => tx.latest(accountId)));
+  const opened: Opened = new Map();
+  await openContents(deps, householdId, [read], opened);
+  const saved = opened.get(formatPurpose(formatId, read.version))!;
+  const content = changeField(saved, field, input.change);
+  if (!content) return { result: { format: read.format, content: saved }, handOffs: [] };
+  const version = read.version + 1;
+  const sealed = await seal(deps, householdId, formatId, version, content);
+  return deps.run(householdId, async (tx) => {
+    await tx.lockAccount(accountId);
+    const { format: before } = current(await tx.latest(accountId));
+    const now = deps.now();
+    const format: StoredFormat = { ...before, version, confirmedAt: now };
+    await tx.updateFormat(format);
+    await writeVersion(tx, {
+      formatId,
+      version,
+      sealed,
+      keys: structureKeys(householdId, accountId, content),
+      source: deps.newId(),
+      actorId,
+      at: now,
+    });
+    const number = String(format.number);
+    const h = handOff(deps, formatId, actorId, "update", accountId, [
+      { field: "format", before: number, after: number },
+      { field: "version", before: String(before.version), after: String(version) },
+      { field, before: describeField(saved.fields[field]), after: describeField(content.fields[field]) },
+    ]);
+    await tx.enqueueHandOff(h);
+    return { result: { format, content }, handOffs: [h] };
+  });
+}
+
+/**
+ * FR 6, FR 13: one format (`formatId`), or all of the account («Стерти все»; also FR 5), with every version. The log
+ * keeps what each had remembered; a content that no longer opens does not keep it from being erased.
+ */
 export async function forgetFormats(
   deps: FormatsDeps,
-  input: { readonly householdId: string; readonly accountId: string; readonly actorId: string },
+  input: AccountRef & { readonly actorId: string; readonly formatId?: string },
 ): Promise<{ readonly result: number; readonly handOffs: readonly RecipeHandOff[] }> {
-  return deps.run(input.householdId, async (tx) => {
-    await tx.lockAccount(input.accountId);
+  const { householdId, accountId, actorId, formatId } = input;
+  const opened: Opened = new Map();
+  const open = async (versions: readonly CandidateVersion[]) => {
+    for (const v of versions) {
+      try {
+        await openContents(deps, householdId, [v], opened);
+      } catch {
+        // The entry then names the format and its version only.
+      }
+    }
+  };
+  const wanted = (versions: readonly CandidateVersion[]) =>
+    versions.filter((v) => formatId === undefined || v.format.id === formatId);
+  await open(wanted(await deps.run(householdId, (tx) => tx.latest(accountId))));
+  return deps.run(householdId, async (tx) => {
+    await tx.lockAccount(accountId);
+    const versions = wanted(await tx.latest(accountId));
+    if (formatId !== undefined && versions.length === 0) throw new AccountFormatNotFoundError();
+    await open(versions);
     const handOffs: RecipeHandOff[] = [];
-    for (const format of await tx.formats(input.accountId)) {
+    for (const { format, version } of versions) {
       await tx.removeFormat(format.id);
-      const h = removal(deps, input.accountId, format, input.actorId);
+      const h = removal(deps, accountId, format, actorId, opened.get(formatPurpose(format.id, version)));
       await tx.enqueueHandOff(h);
       handOffs.push(h);
     }

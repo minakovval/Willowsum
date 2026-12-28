@@ -1500,6 +1500,7 @@ export const en: Messages = {
   "planning.budget.income.of": "of {amount}",
   "planning.budget.income.reached": "Plan reached",
   "planning.budget.income.expected": "Expected",
+  "planning.budget.income.receivedOf": "Received of {amount}",
   "planning.budget.income.title": "Income",
   "planning.budget.income.plan": "Income plan",
   "planning.budget.income.actual": "Received",
@@ -1517,6 +1518,9 @@ export const en: Messages = {
   "planning.budget.recurring.error.title": "Error. Could not load the month's payments",
   "planning.budget.recurring.noHistory":
     "This month's payments are not known yet: there is no history for it",
+  "planning.budget.recurring.left": "Left to pay",
+  "planning.budget.recurring.collapse": "Show less",
+  "planning.budget.recurring.all": "All payments",
   "planning.budget.recurring.paidOf": "paid {paid} of {total}",
   "planning.budget.recurring.list": "Recurring payments of the month",
   "planning.budget.categories.title": "Categories",

@@ -4,6 +4,7 @@ import type { Confirmed, FoundFormat, Recall } from "../../import-recipes/index.
 import { describe, expect, it, vi } from "vitest";
 import { fileTableOf, fillFromMemory, rememberable, type RememberedTable } from "./account-memory.ts";
 import { readAnew } from "./engine-read.ts";
+import { shownRemembered } from "./engine-reading.ts";
 
 const ROLES = ["date", "description", "amount", "amount", "balance", "direction", "state", "currency", "fee"];
 
@@ -434,5 +435,125 @@ describe("ENG-09 requirement FR-1 and EC-9: a sign rule stays with its column", 
       });
       expect(got).toEqual([]);
     }
+  });
+});
+
+describe("ENG-09 requirement FR-3: the offers the card is given", () => {
+  const entry = (fields: RememberedTable["fields"], at = 1): RememberedTable => ({
+    table: at,
+    format: { id: "format-1", version: 2 },
+    number: 1,
+    similarity: 0.75,
+    changedColumns: [1],
+    fields,
+  });
+  const offer = (field: string, answers: EngineAnswers = {}) => ({
+    field,
+    answers,
+    mark: "as-previous" as const,
+  });
+  const word = (value: string, meaning = "void") => own({ states: [{ value, meaning }] });
+  const order = offer("date-order", own({ dateOrder: "dmy" }));
+  const told = (fields: RememberedTable["fields"]) => ({
+    table: 1,
+    format: { id: "format-1", version: 2, number: 1 },
+    similarity: 0.75,
+    changedColumns: [1],
+    fields,
+  });
+
+  it("only the fields open in the reading, without their columns", () => {
+    const hidden = { ...offer("number"), underHints: true as const };
+    const bound = { ...order, columns: [1], underHints: true as const };
+    const got = shownRemembered([open("date-order")], [entry([bound, hidden])]);
+    expect(got).toEqual([told([order])]);
+    expect(shownRemembered([open("date-order", [], 9)], [entry([order])])).toEqual([]);
+  });
+
+  it("a field of the file is open for no table", () => {
+    const encoding = offer("encoding", { encoding: "utf-8" });
+    expect(shownRemembered([open("encoding", [], null)], [entry([encoding])])).toHaveLength(1);
+    expect(shownRemembered([open("delimiter", [], null)], [entry([encoding])])).toEqual([]);
+  });
+
+  it("a state is offered for its own word; a changed column is marked once (FR-4)", () => {
+    const state = open("state", [word("Zetta", "passed"), word("Zetta")]);
+    expect(shownRemembered([state], [entry([offer("state", word("Zetta"))])])).toHaveLength(1);
+    expect(shownRemembered([state], [entry([offer("state", word("Omega"))])])).toEqual([]);
+    const mark = { field: "state", answers: {}, mark: "format-changed" as const };
+    expect(shownRemembered([state], [entry([mark, mark])])[0]!.fields).toEqual([mark]);
+  });
+});
+
+describe("ENG-09 requirement FR-3: memory is of the file's own account", () => {
+  const memory = told(own({ dateOrder: "dmy" }))!;
+  const block = (value: string | null, basis = "proof") => ({
+    id: 1,
+    sheets: [],
+    marks: [],
+    owner: { value, basis },
+  });
+  const ofBlock = (firstRecord: number, id: number | null) =>
+    table(firstRecord, {
+      operations: [{ row: 2, block: id, marks: [] } as unknown as EngineTable["operations"][number]],
+    });
+  const shown = (owner: ReturnType<typeof block>, id: number | null = 1) =>
+    reading({
+      tables: [ofBlock(1, id), ofBlock(9, null)],
+      blocks: [owner] as never,
+      open: [
+        open("date-order", [own({ dateOrder: "dmy" })]),
+        open("date-order", [{ tables: { "9": { dateOrder: "dmy" } } }], 9),
+        open("encoding", [{ encoding: "utf-8" }], null),
+      ],
+    });
+  const all = found(memory, { recall: { ...memory.fields, encoding: { value: "utf-8" } } as never });
+  const fill = (read: EngineReading, more: { prior?: RememberedTable[] } = {}) =>
+    fillFromMemory({
+      accountId: "mine",
+      find: async () => all,
+      read: async () => read,
+      person: {},
+      reading: read,
+      reads: 4,
+      ...more,
+    });
+
+  it("a table of its own block or of none is offered, with the fields of the file on the first", async () => {
+    for (const read of [shown(block("mine")), shown(block("theirs"), null)]) {
+      const got = await fill(read);
+      expect(got.map((t) => t.table)).toEqual([1, 9]);
+      expect(got[0]!.fields.map((f) => f.field)).toEqual(["date-order", "encoding"]);
+    }
+  });
+
+  it("a table of another, an open or a skipped account is offered nothing, also not from before", async () => {
+    const prior = await fill(shown(block("mine")));
+    for (const owner of [block("theirs"), block(null, "open"), block("skip", "person")]) {
+      const got = await fill(shown(owner), { prior: [...prior] });
+      expect(got.map((t) => t.table)).toEqual([9]);
+      expect(got[0]!.fields.map((f) => f.field)).toEqual(["date-order"]);
+    }
+  });
+
+  it("the parse step tells the file's account", async () => {
+    const read = shown(block("a"));
+    const got = await readAnew(
+      { decisions: async () => [], previousStatement: async () => null },
+      { newEngine: async () => true, readEngine: async () => read, accountMemory: { find: async () => all } },
+      {
+        householdId: "h",
+        batchId: "b",
+        fileId: "f",
+        bytes: new Uint8Array(),
+        uploadedAt: new Date("2026-04-10T00:00:00Z"),
+        accountId: "a",
+        account: { currencies: ["EUR"] },
+        debt: false,
+        old: { events: { events: [], country: null }, checks: { flags: [] } } as never,
+      },
+      async () => ({}),
+    );
+    expect(got).toHaveProperty("remembered.0.table", 1);
   });
 });

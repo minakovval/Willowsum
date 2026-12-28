@@ -3,6 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";
 import { maskCells } from "../domain/index.ts";
+import type { RememberedField, RememberedTable } from "./account-memory.ts";
 import { BatchNotFoundError } from "./batches.ts";
 import { without } from "./engine-answers.ts";
 import { parsePurpose, storedAnswers, type SealedParse } from "./parse.ts";
@@ -83,12 +84,51 @@ export function rowCounts({ tables, report }: EngineReading): number[] {
   return tables.map((t) => found.get(t.firstRecord)!.size);
 }
 
+/** ENG-09@engine FR 3: what memory offers for one table, as the card is given it. */
+export interface ShownRemembered extends Omit<RememberedTable, "fields" | "format" | "number"> {
+  readonly format: RememberedTable["format"] & { readonly number: number };
+  readonly fields: readonly Pick<RememberedField, "field" | "answers" | "mark">[];
+}
+
+/** The fields of the file, not of a table. */
+const OF_FILE = new Set(["encoding", "delimiter"]);
+const lastWord = (answers: EngineAnswers, table: number) =>
+  answers.tables?.[String(table)]?.states?.at(-1)?.value;
+
+/** ENG-09@engine FR 3, FR 4: the offers of fields the person sees open; a table left with none is not told. */
+export function shownRemembered(
+  open: EngineReading["open"],
+  remembered: readonly RememberedTable[],
+): ShownRemembered[] {
+  return remembered.flatMap(({ fields, format, number, ...header }) => {
+    const served = new Map(
+      fields.flatMap(({ field, answers, mark }) => {
+        const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
+        const seen = open.some(
+          (o) =>
+            o.field === field &&
+            o.table === (OF_FILE.has(field) ? null : header.table) &&
+            (word === false || o.variants.some((v) => lastWord(v.answers, header.table) === word)),
+        );
+        const offer = { field, answers, mark };
+        // Several words of a changed column are one mark.
+        return seen ? [[JSON.stringify(offer), offer] as const] : [];
+      }),
+    );
+    return served.size > 0
+      ? [{ ...header, format: { ...format, number }, fields: [...served.values()] }]
+      : [];
+  });
+}
+
 export interface EngineReadingView {
   readonly parseId: string;
   readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review"> & {
     readonly tables: readonly (Table & { readonly rows: number })[];
     readonly lines: readonly EngineShownLine[];
     readonly blocks: readonly Omit<EngineReading["blocks"][number], "name">[];
+    /** Absent when memory offers nothing for an open field. */
+    readonly remembered?: readonly ShownRemembered[];
   };
   /** The answers the reading used. */
   readonly answers: EngineAnswers;
@@ -118,8 +158,9 @@ export async function engineReadingOf(
   if (!found) return null;
   const { parseId } = found.parse;
   const plain = await ctx.open(parsePurpose(batchFileId, parseId), found.rowsSealed);
-  const { engine } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  const { engine, remembered } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   if (!engine) return null;
+  const offers = shownRemembered(engine.open, remembered ?? []);
   const rows = rowCounts(engine);
   // An answer a later parse of the file could not use stays kept, and is not told as in force.
   const { balance, ...answers } = without(found.answers, engine.rejected).answers;
@@ -153,6 +194,7 @@ export async function engineReadingOf(
         chronological: null,
       })),
       lines: linesOf(engine),
+      ...(offers.length > 0 && { remembered: offers }),
     }),
     // The typed figures go back as typed: they are the person's own, and masking would change them.
     answers: { ...maskedAll(answers), ...(balance && { balance }) },
