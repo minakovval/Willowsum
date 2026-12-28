@@ -48,7 +48,8 @@ export const PERIOD_WORDS: ReadonlySet<string> = new Set(
 );
 
 /** A header that says its values are numbers or codes: «1200.01» or «20-10-05» under it is no sum and no date. */
-export const NUMBER_HEADER = /numm|num[eé]r|n[uú]mer|номер|(?<!\p{L})(?:no|nr|iban|code|код|sub)(?!\p{L})/u;
+export const NUMBER_HEADER =
+  /numm|num[eé]r|n[uú]mer|номер|(?<!\p{L})(?:no|nr|id|iban|code|код|sub)(?!\p{L})/u;
 
 /** Whole headers without an account word that may still name one: they only ask «one or several». */
 export const MAY_NAME_ACCOUNTS: ReadonlySet<string> = new Set([
@@ -72,7 +73,7 @@ export const OTHER_FIGURES: readonly string[] = [
   ..."original,converted,spent,received,in,out,balance,залишок,остаток,баланс,sum,разом".split(","),
   // The two directions of one account, and the parts of a loan payment.
   ..."приход,расход,видаток,прибуток,списано,зараховано,ud,ind".split(","),
-  ..."purchases,refunds,payment,principal,escrow".split(","),
+  ..."purchases,refunds,payment,escrow".split(","),
   ..."amount,сума,сумма,betrag,montant,importe,importo,valor,wartość,kwota,částka,summa,belopp,beløp".split(
     ",",
   ),

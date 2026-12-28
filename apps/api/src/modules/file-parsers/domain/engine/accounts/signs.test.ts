@@ -253,6 +253,8 @@ describe("ENG-05@engine FR 8: a column for each account asks, and nothing splits
     ["Cash", "Bank"],
     ["Joint", "Personal"],
     ["EUR", "USD"],
+    ["Cuenta principal", "Ahorro"],
+    ["Compte principal", "Livret"],
   ])("%s, %s", (...headers) => {
     const { reading } = read(wide(headers.filter((header) => typeof header === "string")));
     expect(reading.marks).toContain("columns-name-accounts");

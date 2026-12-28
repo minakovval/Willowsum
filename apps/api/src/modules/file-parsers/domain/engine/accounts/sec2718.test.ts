@@ -25,6 +25,12 @@ describe("ENG-05@engine FR 6: no whole card number leaves on «several»", () =>
     "two letters before it": [`VI${VISA}`, `MC${MASTER}`],
     "a number sign before it": [`№${VISA}`, `№${MASTER}`],
     "letters between the groups": [inFours(VISA, "x"), inFours(MASTER, "x")],
+    "two letters before it and letters between the groups": [
+      `VI${inFours(VISA, "x")}`,
+      `MC${inFours(MASTER, "x")}`,
+    ],
+    "two letters before it, its date and more after it": [`VI${VISA} 12/27 999`, `MC${MASTER} 12 2027 999`],
+    "its date and more after it": [`${VISA} 12/2027 999`, `${MASTER} 12/2027 999`],
     "long gaps between the groups": [inFours(VISA, " _ _ "), inFours(MASTER, " _ _ ")],
   };
   it.each(Object.entries(printed))("in a column of cards, %s", (_, cards) => {
@@ -35,6 +41,15 @@ describe("ENG-05@engine FR 6: no whole card number leaves on «several»", () =>
     ]);
     const names = blocks.map(({ name }) => (name ?? "").replace(/\D/g, "").length);
     expect(Math.max(...names)).toBeLessThan(13);
+  });
+
+  it("in a column of wallets", () => {
+    const { blocks } = several(column("Wallet", [`VI${inFours(VISA, "x")}`, inFours(MASTER, "x"), "Cash"]));
+    expect(blocks.map(({ number, last4, name }) => [number, last4, name])).toEqual([
+      [null, "1111", null],
+      [null, "4444", null],
+      [null, null, "Cash"],
+    ]);
   });
 
   it("in a line of a card", () => {
@@ -48,6 +63,7 @@ describe("ENG-05@engine FR 5: numbers of accounts that look like sums or dates s
   it.each([
     ["Kontonummer", "1200.01", "1200.02"],
     ["Kontonummer", "1234-56-7890", "1234-56-7891"],
+    ["Account ID", "1200.01", "1200.02"],
     ["Account sort code", "20-10-05", "40-11-06"],
   ])("«%s» %s and %s", (header, one, two) => {
     const reading = decideAccounts(book([{ rows: column(header, [one, two]) }], { chosen: { id: "a" } }));

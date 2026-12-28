@@ -82,6 +82,17 @@ function cardIn(text: string, named: boolean): string | null {
   return null;
 }
 
+/** Four groups of a card, whatever stands between them. */
+const CARD_GROUPS = /\d{4}(?:\D{0,9}\d{4}){3}(?!\d)/u;
+
+/** A card number parted by letters or long gaps, or with more digits after it: `cardIn` does not see it. */
+function partedCard(text: string, named: boolean): string | null {
+  const all = digitsOf(CARD_GROUPS.exec(text)?.[0] ?? text);
+  const digits = all.length > 19 ? all.slice(0, 16) : all;
+  if (digits.length < 13) return null;
+  return named || (/^[2-6]/.test(digits) && passesLuhn(digits)) ? digits : null;
+}
+
 /** The check digits of an IBAN (ISO 13616). */
 function isIban(text: string): boolean {
   let rest = 0;
@@ -145,7 +156,9 @@ export function accountOf(text: string, card = false): AccountRef | null {
   if (iban) {
     const number = withoutWords(iban).replace(/ /g, "");
     // «MC5555…», «№4111…»: a card number after two letters has the shape of an IBAN.
-    const inside = named || !isIban(number) ? cardIn(seen, named) : null;
+    const inside =
+      (named || !isIban(number) ? cardIn(seen, named) : null) ??
+      (isIban(number) ? null : partedCard(seen, named));
     if (inside) return ref("card", inside, { strong: true, last4: inside.slice(-4) });
     return ref("iban", number, { strong: true, number, last4: number.slice(-4) });
   }
@@ -178,9 +191,9 @@ export function accountOf(text: string, card = false): AccountRef | null {
       name,
     });
   }
-  // Where a card is named, digits parted by letters or long gaps may still be its whole number.
-  const digits = digitsOf(seen);
-  if (named && digits.length >= 13) return ref("card", digits, { last4: digits.slice(-4) });
+  // Digits parted by letters or long gaps may still be the whole number of a card.
+  const parted = partedCard(seen, named);
+  if (parted) return ref("card", parted, { last4: parted.slice(-4) });
   return ref("name", seen.toLowerCase(), { name: shownText(seen) });
 }
 
