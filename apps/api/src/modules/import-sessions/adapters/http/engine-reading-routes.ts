@@ -151,6 +151,21 @@ const readingSchema = z.object({
   /** The rows named by `open[].example` and by the variants' reads: the review's row number and its words. */
   lines: z.array(z.object({ record: z.number().int(), row: z.number().int(), text: z.string().nullable() })),
   review: z.boolean(),
+  /** ENG-09@engine FR 3: what account memory offers for open fields, by table; a field stays open until answered. */
+  remembered: z
+    .array(
+      z.object({
+        table: z.number().int(),
+        format: z.object({ id: z.uuid(), version: z.number().int(), number: z.number().int() }),
+        /** The share of the column names the file has in common with the format, 0.5 to 1. */
+        similarity: z.number(),
+        /** Columns of the file that changed or appeared, from 0. */
+        changedColumns: z.array(z.number().int()),
+        /** `answers` are sent as they are to answer the field; empty for `format-changed`. */
+        fields: z.array(z.object({ field: code, answers: answersSchema, mark: code })),
+      }),
+    )
+    .optional(),
   answers: answersSchema,
   /** ENG-07@engine FR 12: what may be typed for the file now; null — nothing. */
   balanceEntry: z.enum(["closing", "closing-and-opening"]).nullable(),

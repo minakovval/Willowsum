@@ -11,7 +11,7 @@ export type Read = NonNullable<NonNullable<OpenField["variants"][number]["reads"
 /** ENG-08@engine FR 8: the memory of one table; a local shape until wave-20 rows 16–18 add `remembered`. */
 export interface Remembered {
   readonly table: number | null;
-  readonly format: { readonly id: string; readonly version: number };
+  readonly format: { readonly id: string; readonly number: number; readonly version: number };
   readonly similarity: number;
   readonly changedColumns: readonly number[];
   readonly fields: readonly {

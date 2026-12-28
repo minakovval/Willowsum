@@ -235,6 +235,7 @@ async function withMemory(
       read: async (held) => readAtRates(ports.rates, await run(held), held, run),
       person,
       reading,
+      accountId,
       prior: file.remembered,
       reads: file.hintReads ?? HINT_READS,
     });

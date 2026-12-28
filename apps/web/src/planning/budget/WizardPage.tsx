@@ -707,7 +707,7 @@ function LimitsStep({
     onChanged: () => void refresh(),
     onCreated: (id) => {
       void refresh().then(() => {
-        // «Нова категорія доходу…» fills the row being added; «Нова категорія…» of a group adds its row at once (FR 22).
+        // «Нова категорія доходу» fills the row being added; «Нова категорія» of a group adds its row at once (FR 22).
         if (creating.current === "income") setAdding((a) => ({ category: id, amount: a?.amount ?? null }));
       });
     },

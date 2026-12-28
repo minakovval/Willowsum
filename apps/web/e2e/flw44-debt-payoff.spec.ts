@@ -123,7 +123,7 @@ test.describe("with debts", () => {
   test("FLW-44@poc AC9, FR 1: the card of 1 000 € with «Гасити щомісяця: …» 200 € — paid off in 5 months, no interest; saved as the card's plan, the list shows the amount and the end date", async () => {
     await open("/planning/debts/plan");
     await main().getByRole("combobox", { name: "Борг" }).selectOption({ label: "Visa" });
-    await expect(main().getByLabel("Ставка річних, %")).toHaveCount(0);
+    await expect(main().getByLabel("Ставка річних")).toHaveCount(0);
     await expect(main().getByLabel("Регулярний платіж / міс.")).toHaveCount(0);
     await expect(main()).toContainText("Вкажіть, скільки щомісяця гасите з картки");
     await main().getByLabel("Гасити щомісяця: …").fill("200");
@@ -182,7 +182,7 @@ test.describe("with debts", () => {
 
   test("FLW-44@poc AC7, FR 3: the rate of the scenario overridden to 12 % — the account «Налаштування рахунку» still has 18 %, and so does the API", async () => {
     await open("/planning/debts/plan");
-    await main().getByLabel("Ставка річних, %").fill("12");
+    await main().getByLabel("Ставка річних").fill("12");
     await expect(main()).toContainText(/відсотки за весь строк/);
     const shortened = payoff(500_000n, 12n, 30_000n);
     await expect(main()).toContainText(`Погашення через ${shortened.months} міс.`);

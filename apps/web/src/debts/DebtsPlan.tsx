@@ -128,6 +128,8 @@ function ScenarioPanel({
                     label={t("debts.plan.field.rate")}
                     value={a.rate}
                     inputMode="decimal"
+                    className="debts-rate"
+                    suffix="%"
                     onChange={(rate) => set({ rate })}
                     error={a.rate !== "" && parseRate(a.rate) === null ? t("debts.plan.rateError") : null}
                   />

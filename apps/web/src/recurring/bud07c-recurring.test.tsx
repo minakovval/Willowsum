@@ -944,3 +944,42 @@ describe("BUD-07@poc FR 9 (reviewer): the words of income charges and the one-cu
     );
   });
 });
+
+describe("BUD-07@poc: a full day of the calendar and the account of a payment", () => {
+  it("BUD-07@poc: a day with 10 payments offers «ще N» — a button with the whole list of the day; Esc closes it and returns the focus", async () => {
+    const items = Array.from({ length: 10 }, (_, i) =>
+      payment({ id: `d${i}`, name: `Платіж ${i + 1}`, anchorDate: "2026-08-18", nextDate: "2026-11-18" }),
+    );
+    const charges = Object.fromEntries(
+      items.map((p) => [
+        `GET /v1/recurring/payments/${p.id}/charges`,
+        { status: 200, body: { paymentId: p.id, items: [charge({ dueOn: "2026-11-18" })] } },
+      ]),
+    );
+    renderAt(
+      PAGE,
+      api({ "GET /v1/recurring/payments": { status: 200, body: { items } }, ...charges }).client,
+    );
+    const calendar = await screen.findByRole("grid", { name: "Календар" });
+    const more = await within(calendar).findByRole("button", { name: /^ще \d+$/ });
+    fireEvent.click(more);
+    const dialog = screen.getByRole("dialog", { name: /^Платежі 18\s/ });
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
+    const close = within(dialog).getByRole("button", { name: "Закрити" });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it("DS-01@poc: the account number stands on its own line under the account name and both are still read", async () => {
+    renderAt(PAGE, api().client);
+    await screen.findByRole("rowheader", { name: /YouTube/ });
+    const cell = rowOf("YouTube").querySelector(".rec-account")!;
+    const mask = cell.querySelector(".ws-tx-account-mask")!;
+    expect(mask.textContent).toMatch(/^··\d{4}$/);
+    expect(plain(cell.textContent)).toBe(
+      `${cell.querySelector(".ws-tx-account-name")!.textContent} ${mask.textContent}`,
+    );
+  });
+});

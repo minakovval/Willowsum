@@ -858,7 +858,9 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     renderTab("strategy", api.client);
     await typeMinimum("Visa", "100");
     expect(api.calls.some((c) => c.method === "POST")).toBe(false);
-    fireEvent.change(screen.getByRole("textbox", { name: /Ставка річних, %: Visa/ }), {
+    const rate = screen.getByRole("textbox", { name: /Ставка річних: Visa/ });
+    expect(rate.closest(".debts-rate")?.textContent).toContain("%");
+    fireEvent.change(screen.getByRole("textbox", { name: /Ставка річних: Visa/ }), {
       target: { value: "24" },
     });
     await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/debts/strategy")).toBe(true));
@@ -1047,7 +1049,7 @@ describe("FLW-44@poc a credit card with «Гасити щомісяця: …»",
     });
     renderTab("strategy", api.client);
     const amount = await screen.findByRole("textbox", { name: /Універсальна: гасити … \/ міс\./ });
-    expect(screen.queryByRole("textbox", { name: /Ставка річних, %: Універсальна/ })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Ставка річних: Універсальна/ })).toBeNull();
     // Only a card's amount is missing: the intro is the card hint (owner decision 2026-11-27), not the request for a minimum and a rate.
     expect(screen.getAllByText("Вкажіть, скільки щомісяця гасите з картки")).toHaveLength(2);
     expect(screen.queryByText(/Вкажіть мінімальний платіж і ставку/)).toBeNull();
@@ -1140,5 +1142,15 @@ describe("FLW-44@poc EC1: a debt in another currency", () => {
     expect(field(/Залишок/).getAttribute("value")).toMatch(/900,00/);
     expect(field(/Залишок/).parentElement!.textContent).toContain("£");
     expect(screen.queryByText(/€/)).toBeNull();
+  });
+});
+
+describe("BUD-19@poc: the rate field of «План погашення»", () => {
+  it("BUD-19@poc: the rate is aligned to the end with «%» where the amounts have «€», and the label does not repeat it", async () => {
+    renderTab("plan", planApi().client);
+    await screen.findByText("Погашення через 26 міс.");
+    const rate = screen.getByRole("textbox", { name: "Ставка річних" });
+    const box = rate.closest(".debts-rate")!;
+    expect(box.querySelector(".ws-field-suffix")!.textContent).toBe("%");
   });
 });

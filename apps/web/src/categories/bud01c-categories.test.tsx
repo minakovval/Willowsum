@@ -132,7 +132,7 @@ beforeEach(() => {
 });
 
 describe("BUD-01@poc S-196 «Категорії»", () => {
-  it("BUD-01@poc AC5: the tree of groups and categories with «Нова група», «Нова категорія» and the menu «Перейменувати», «Об’єднати з іншою…», «Приховати»; «Кава» merged into «Кафе і ресторани» goes to the server and the tree is read again", async () => {
+  it("BUD-01@poc AC5: the tree of groups and categories with «Нова група», «Нова категорія» and the menu «Перейменувати», «Об’єднати з іншою», «Приховати»; «Кава» merged into «Кафе і ресторани» goes to the server and the tree is read again", async () => {
     const { client, calls, data } = api({
       [`POST /v1/categories/${byName(tree(), "Кава").id}/merge`]: (call) => ({
         status: 200,
@@ -162,9 +162,9 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
 
     const menu = openMenu("Кава");
     expect(items(menu)).toEqual(
-      expect.arrayContaining(["Перейменувати", "Іконка і колір", "Об’єднати з іншою…", "Приховати"]),
+      expect.arrayContaining(["Перейменувати", "Іконка і колір", "Об’єднати з іншою", "Приховати"]),
     );
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Об’єднати з іншою…" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Об’єднати з іншою" }));
     const dialog = await screen.findByRole("dialog", { name: "Об’єднати «Кава» з іншою категорією" });
     const merge = within(dialog).getByRole("button", { name: "Об’єднати" });
     expect(merge.getAttribute("aria-disabled")).toBe("true");
@@ -187,7 +187,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     });
     renderAt(PATH, client);
     await screen.findByText("Кава");
-    fireEvent.click(within(openMenu("Кава")).getByRole("menuitem", { name: "Об’єднати з іншою…" }));
+    fireEvent.click(within(openMenu("Кава")).getByRole("menuitem", { name: "Об’єднати з іншою" }));
     const dialog = await screen.findByRole("dialog");
     choose(/Об’єднати з/, "Зарплата");
     expect(within(dialog).getByText(/Категорії різних типів не можна об'єднати/)).toBeTruthy();
@@ -353,7 +353,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
   });
   const reasons = "Категорію не можна видалити: її використовують";
 
-  it("BUD-01@poc AC19: «Кава» with 40 transactions offers no «Видалити»; the menu says why it cannot be deleted and «Чому не можна видалити…» shows the reason «40 транзакцій» with «Приховати» and «Об’єднати з іншою…»", async () => {
+  it("BUD-01@poc AC19: «Кава» with 40 transactions offers no «Видалити»; the menu says why it cannot be deleted and «Чому не можна видалити» shows the reason «40 транзакцій» with «Приховати» and «Об’єднати з іншою»", async () => {
     const data = tree();
     const coffee = byName(data, "Кава");
     const { client, calls } = api(
@@ -369,17 +369,17 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     await screen.findByText("Кава");
     const menu = openMenu("Кава");
     expect(items(menu)).not.toContain("Видалити");
-    expect(items(menu)).toEqual(expect.arrayContaining(["Приховати", "Об’єднати з іншою…"]));
+    expect(items(menu)).toEqual(expect.arrayContaining(["Приховати", "Об’єднати з іншою"]));
     expect(within(menu).getByText(reasons)).toBeTruthy();
     expect(document.getElementById(menu.getAttribute("aria-describedby")!)!.textContent).toBe(reasons);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Чому не можна видалити…" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Чому не можна видалити" }));
     const dialog = await screen.findByRole("dialog", { name: "Видалити категорію «Кава»?" });
     await waitFor(() => expect(dialog.querySelectorAll("li")).toHaveLength(1));
     expect(plain(dialog.querySelector("li")!.textContent)).toBe("40 транзакцій");
     // The limit does not hold a category: it is not named as a reason.
     expect(plain(dialog.textContent)).not.toMatch(/Ліміт|60/);
     expect(within(dialog).getByRole("button", { name: "Приховати" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою…" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
     expect(sent(calls, "DELETE")).toHaveLength(0);
   });

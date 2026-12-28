@@ -380,3 +380,23 @@ describe("DS-03@poc: no text outside the translations (FR 15)", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("DS-03@poc: the names of actions", () => {
+  it("DS-03@poc: a button or menu item that opens a dialog has no «…» after its name (owner 2026-12-28)", () => {
+    const keys = [
+      "planning.budget.cat.delete",
+      "planning.budget.cat.new",
+      "planning.budget.settings.open",
+      "planning.budget.settings.delete.open",
+      "planning.budget.wizard.income.new",
+      "txDetail.merchant.merge",
+      "txDetail.menu.merge",
+      "clearData.open",
+      "categories.action.merge",
+      "categories.action.why",
+      "field.currency.all",
+    ];
+    for (const locale of LOCALES)
+      for (const key of keys) expect(cat(locale)[key], `${locale} ${key}`).toMatch(/[^…\s.]$/u);
+  });
+});

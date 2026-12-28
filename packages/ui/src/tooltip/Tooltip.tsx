@@ -271,7 +271,7 @@ interface TriggerChildProps {
  * describes it. Text only, never actions.
  */
 export function Tooltip({ text, children }: { text: string; children: ReactElement<TriggerChildProps> }) {
-  const { triggerProps, tooltip } = useTooltip(text);
+  const { triggerProps, tooltip } = useTooltip(text, text !== "");
   const own = children.props;
   const ref = (el: HTMLElement | null) => {
     triggerProps?.ref(el);

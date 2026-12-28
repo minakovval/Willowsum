@@ -4925,6 +4925,24 @@ the row's link, so that its title is reachable. */
   line-height: var(--ws-text-body-sm-line);
 }
 
+/* DS-01@poc: the account number under the account name, muted, in the place the time takes under the date. */
+[data-design="v2"] .ws-tx-account {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] .ws-tx-account > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-design="v2"] .ws-tx-account-mask {
+  font-size: var(--ws-text-caption-size);
+}
+
 .ws-tx-row-table .ws-row-money {
   max-inline-size: none;
   inline-size: 100%;
@@ -8371,4 +8389,9 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 
 [data-design="v2"] .ws-usage-track {
   flex: 0 0 100%;
+}
+
+/* DS-01@poc: equal rows are not ruled off, a line stands only before the total («Разом»). */
+[data-design="v2"] .ws-total-row > :is(th, td) {
+  border-block-start: 1px solid var(--ws-line);
 }

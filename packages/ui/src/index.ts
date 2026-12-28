@@ -166,6 +166,7 @@ export {
   TransactionRow,
   TransactionTableHead,
   transactionTableCells,
+  AccountName,
   useTransactionTableColumns,
 } from "./list/TransactionRow.tsx";
 export type {

@@ -1000,6 +1000,8 @@ const server = buildServer({
               audit,
               clock: systemClock,
               newId: randomUUID,
+              // ENG-09@engine FR 13: the account memory's routes; off with the new engine (ENG-08 FR 16).
+              newEngine: () => Promise.resolve(false),
             }),
             // IMP-01 b: import batches; each original is stored by file-storage (type by content, the space's key).
             ...(files

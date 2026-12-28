@@ -1,7 +1,15 @@
 import { useRef, useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ConfirmDialog, Icon, RowActions, StatusMark, type MenuItem } from "@willowsum/ui";
+import {
+  AccountName,
+  Button,
+  ConfirmDialog,
+  Icon,
+  RowActions,
+  StatusMark,
+  type MenuItem,
+} from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -462,7 +470,7 @@ function PaymentRow({
       <td data-label={columns[1]}>{t(FREQUENCY_KEYS[p.frequency])}</td>
       <td data-label={columns[2]}>{p.nextDate ? shortDate(locale, p.nextDate) : t("recurring.ended")}</td>
       <td data-label={columns[3]} className="rec-account">
-        {account ?? t("recurring.noAccount")}
+        {account === undefined ? t("recurring.noAccount") : <AccountName account={account} />}
       </td>
       <td data-label={columns[4]} className="rec-num rec-amount">
         {expectedText(t, locale, p.expectedAmount, p.type, p.variable)}

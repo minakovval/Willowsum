@@ -9,7 +9,7 @@ import type { DetailData } from "./detail.ts";
 
 /**
  * FLW-41@poc FR 1, FR 2 (BUD-14@poc FR 2, FR 3, AC1, AC16) in S-047 «Деталь транзакції»: the merchant with initials and
- * «Оригінальний опис: …»; «Перейменувати мерчанта», «Об'єднати з…», «Роз'єднати». The card with the fake API; synthetic data.
+ * «Оригінальний опис: …»; «Перейменувати мерчанта», «Об'єднати з іншим», «Роз'єднати». The card with the fake API; synthetic data.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
 const TX = "00000000-0000-4000-8000-0000000000aa";
@@ -140,12 +140,12 @@ describe("FLW-41@poc FR 1: the merchant and «Оригінальний опис�
     );
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("SILPO 1234"));
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    expect(screen.queryByRole("menuitem", { name: "Об’єднати мерчанта з…" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Об’єднати мерчанта з іншим" })).toBeNull();
     expect(screen.queryByText(/Оригінальний опис/)).toBeNull();
   });
 });
 
-describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «Об'єднати мерчанта з…», «Роз'єднати» in «…»", () => {
+describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «Об'єднати мерчанта з іншим», «Роз'єднати» in «…»", () => {
   it("FLW-41@poc FR 2: «Перейменувати мерчанта» sends the new name for the space and the details show it with the original description unchanged (BUD-14@poc FR 3)", async () => {
     const state: State = { name: "SILPO", original: "SILPO 1234", joined: false, channel: null };
     const fake = show(state, {
@@ -183,7 +183,7 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
     expect(screen.getByRole("dialog", { name: "Змінити мерчанта" })).toBeTruthy();
   });
 
-  it("FLW-41@poc FR 2: «Об'єднати з…» «Starbucks Coffee» — the merchant of the body joins the shown one, and «Роз'єднати» is offered (BUD-14@poc AC1)", async () => {
+  it("FLW-41@poc FR 2: «Об'єднати з іншим» «Starbucks Coffee» — the merchant of the body joins the shown one, and «Роз'єднати» is offered (BUD-14@poc AC1)", async () => {
     const state: State = {
       name: "Starbucks",
       original: "SUMUP *STARBUCKS 1234 MADRID ES",
@@ -196,7 +196,7 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
         return { status: 200, body: merchant(M1, "Starbucks", "ST") };
       },
     });
-    fireEvent.click(await menuItem("Об’єднати мерчанта з…"));
+    fireEvent.click(await menuItem("Об’єднати мерчанта з іншим"));
     const dialog = await screen.findByRole("dialog", { name: "Об’єднати «Starbucks» з…" });
     // The merchant itself is not offered.
     await within(dialog).findByText("Starbucks Coffee");
