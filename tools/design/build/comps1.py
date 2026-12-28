@@ -162,7 +162,7 @@ C['Dropzone'] = ('Форми', 560, 'Очікування, файл над зо�
 # ---------------- Навігація ----------------
 def _nav():
     L1 = [('wallet','Гроші',False),('target','Планування',True)]
-    subs = [('wallet','Бюджет',True,''),('flag','Цілі',False,''),('repeat','Регулярні платежі',False,''),('credit-card','Борги',False,''),('calculator','Чи можу я дозволити',False,'')]
+    subs = [('wallet','Бюджет',True,''),('flag','Цілі',False,''),('repeat','Регулярні платежі',False,''),('credit-card','Борги',False,''),('calculator','Перевірка покупки',False,'')]
     items = f'<div class="nav-i">{ic("wallet",20)}<span>Гроші</span></div><div class="nav-i on" aria-current="page">{ic("target",20)}<span>Планування</span></div><div style="display:flex;flex-direction:column;gap:2px;padding:2px 0 8px">'
     for i, l, on, c in subs:
         items += f'<div class="nav-s{" on" if on else ""}">{ic(i,16)}<span style="flex:1">{l}</span></div>'
