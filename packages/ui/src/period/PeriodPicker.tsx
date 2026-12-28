@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { IconButton } from "../icons/IconButton.tsx";
 import { Icon } from "../icons/Icon.tsx";
+import { PeriodCalendar, type PeriodTypeChoice } from "./PeriodCalendar.tsx";
 
 export interface PeriodChoice {
   id: string;
@@ -8,14 +9,12 @@ export interface PeriodChoice {
 }
 
 interface PeriodPickerBase {
-  /** «Тип періоду» (the group's accessible name and the first control's name prefix); «Бюджетний період» in the budget mode. */
+  /** «Тип періоду» (the choice of the type inside the popover); «Бюджетний період» (the group) in the budget mode. */
   typeLabel: string;
-  /** The periods of the chosen type, newest first, for the list that the name opens. */
-  periods: readonly PeriodChoice[];
   period: string;
   /** The name of the chosen period («Жовтень 2026»). */
   periodLabel: string;
-  /** The accessible name of the period list. */
+  /** The accessible name of the period list (and, in the main mode, of the group and the popover). */
   periodListLabel: string;
   prevLabel: string;
   nextLabel: string;
@@ -25,35 +24,37 @@ interface PeriodPickerBase {
   nextDisabled?: boolean;
   onPrev: () => void;
   onNext: () => void;
-  onPeriodChange: (period: string) => void;
   /** The polite announcement after a change («Показано: Жовтень 2026»). */
   announce: (periodLabel: string) => string;
 }
 
-/** The main mode: the type of the period and then the concrete one. */
+/** The main mode: one field; the popover holds the type of the period and the periods of that type. */
 export interface PeriodPickerMainProps extends PeriodPickerBase {
   mode?: "main";
   /** The types the page allows, in order; a type the page does not allow is not passed (CMP-72 AC4). */
-  types: readonly PeriodChoice[];
+  types: readonly PeriodTypeChoice[];
   type: string;
-  onTypeChange: (type: string) => void;
-  /** «Тип періоду: Місяць». */
-  typeName: (typeLabel: string) => string;
+  /** A period was chosen in the popover, with the type it belongs to. */
+  onPeriodChange: (period: string, type: string) => void;
+  prevYearLabel: string;
+  nextYearLabel: string;
 }
 
 /** The budget mode of «Бюджет»: only «‹ <період> ›», no type of period. */
 export interface PeriodPickerBudgetProps extends PeriodPickerBase {
   mode: "budget";
+  /** The budget periods, newest first, for the list that the name opens. */
+  periods: readonly PeriodChoice[];
+  onPeriodChange: (period: string) => void;
 }
 
 export type PeriodPickerProps = PeriodPickerMainProps | PeriodPickerBudgetProps;
 
 /**
- * CMP-72@PoC, main mode: the type of the period, then the concrete one — one 38 px group (1 px `border-control`, radius 8,
- * `surface-200`) of «Тип періоду ˅» and «‹ Жовтень 2026 ›»; each control's hit area is 44 px. Both lists are listboxes:
- * ↑ ↓ move, Enter chooses, Esc closes and gives the focus back to the opener. A change is announced politely.
- * The budget mode (`mode="budget"`, «Бюджет»): no type; arrows 36 px without a border and between them the period button
- * 36 px high (calendar, name, chevron, 1 px `border-control`); the hit area of each of the three stays 44 px.
+ * CMP-72@PoC: «‹ [calendar, name, chevron] ›» — arrows 36 px without a border and between them the field 36 px high
+ * (1 px `border-control`); the hit area of each of the three is 44 px. In the main mode the field opens a popover with the
+ * type of the period and the periods of that type (`PeriodCalendar`); in the budget mode (`mode="budget"`, «Бюджет») it
+ * opens a plain list of periods. Esc closes and gives the focus back to the field. A change is announced politely.
  */
 export function PeriodPicker(props: PeriodPickerProps) {
   const [announcement, setAnnouncement] = useState("");
@@ -69,25 +70,12 @@ export function PeriodPicker(props: PeriodPickerProps) {
       fn(...a);
     };
   const main = props.mode === "budget" ? null : props;
-  const typeLabel = main?.types.find((x) => x.id === main.type)?.label ?? "";
   return (
     <div
-      className={main ? "ws-period-picker" : "ws-period-picker ws-period-picker--budget"}
+      className="ws-period-picker"
       role="group"
-      aria-label={props.typeLabel}
+      aria-label={main ? props.periodListLabel : props.typeLabel}
     >
-      {main ? (
-        <ListControl
-          className="ws-period-type"
-          name={main.typeName(typeLabel)}
-          text={typeLabel}
-          listLabel={props.typeLabel}
-          choices={main.types}
-          value={main.type}
-          mark
-          onChoose={user(main.onTypeChange)}
-        />
-      ) : null}
       <div className="ws-period-current">
         <IconButton
           icon="chevron-left"
@@ -97,16 +85,29 @@ export function PeriodPicker(props: PeriodPickerProps) {
           aria-disabled={props.prevDisabled || undefined}
           onClick={user(() => (props.prevDisabled ? undefined : props.onPrev()))}
         />
-        <ListControl
-          className="ws-period-name"
-          name={props.periodLabel}
-          text={props.periodLabel}
-          listLabel={props.periodListLabel}
-          choices={props.periods}
-          value={props.period}
-          icon={main ? undefined : "calendar"}
-          onChoose={user(props.onPeriodChange)}
-        />
+        {props.mode === "budget" ? (
+          <ListControl
+            className="ws-period-name"
+            name={props.periodLabel}
+            text={props.periodLabel}
+            listLabel={props.periodListLabel}
+            choices={props.periods}
+            value={props.period}
+            onChoose={user(props.onPeriodChange)}
+          />
+        ) : (
+          <PeriodCalendar
+            types={props.types}
+            type={props.type}
+            period={props.period}
+            periodLabel={props.periodLabel}
+            typeLabel={props.typeLabel}
+            listLabel={props.periodListLabel}
+            prevYearLabel={props.prevYearLabel}
+            nextYearLabel={props.nextYearLabel}
+            onChoose={user(props.onPeriodChange)}
+          />
+        )}
         <IconButton
           icon="chevron-right"
           label={props.nextLabel}
@@ -128,8 +129,6 @@ function ListControl({
   listLabel,
   choices,
   value,
-  mark = false,
-  icon,
   onChoose,
 }: {
   className: string;
@@ -138,8 +137,6 @@ function ListControl({
   listLabel: string;
   choices: readonly PeriodChoice[];
   value: string;
-  mark?: boolean;
-  icon?: "calendar" | undefined;
   onChoose: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -198,7 +195,7 @@ function ListControl({
           }
         }}
       >
-        {icon ? <Icon name={icon} size={16} /> : null}
+        <Icon name="calendar" size={16} />
         <span>{text}</span>
         <Icon name="chevron-down" size={16} />
       </button>
@@ -222,9 +219,7 @@ function ListControl({
                   close();
                 }}
               >
-                <span aria-hidden="true" className="ws-period-mark">
-                  {mark && c.id === value ? "✓" : ""}
-                </span>
+                <span aria-hidden="true" className="ws-period-mark" />
                 {c.label}
               </button>
             </li>

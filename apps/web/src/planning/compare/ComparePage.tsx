@@ -14,6 +14,7 @@ import {
   formatPeriodRange,
   Icon,
   PeriodPicker,
+  type PeriodTypeChoice,
   Segmented,
   Select,
   StatusMark,
@@ -33,6 +34,7 @@ import "./compare.css";
 import {
   allowedBases,
   anchorTo,
+  comparedYtd,
   defaultBase,
   hasEarlier,
   hashOf,
@@ -71,13 +73,17 @@ const keyOf = (s: State) =>
   s.view === "year" ? `year:${yearOf(s)}` : `${s.type}:${s.period}:${s.base}:${s.full}`;
 const ROMAN = ["I", "II", "III", "IV"] as const;
 
-/** CMP-72: the names of the periods («Жовтень 2026», «III квартал 2026», «Січень — жовтень 2026», «2026»). */
+/** The dates of «З початку року» of a year — each page counts it its own way. */
+type YtdWindow = (year: string, today: string) => { from: string; to: string };
+
+/** CMP-72: the names of the periods («Жовтень 2026», «III квартал 2026», «1 січ. – 10 груд. 2026», «2026»). */
 export function periodName(
   t: Translate,
   locale: Locale,
   type: PeriodType,
   period: string,
   today: string,
+  ytdWindow: YtdWindow = comparedYtd,
 ): string {
   const year = period.slice(0, 4);
   if (type === "month") return `${t(`planning.budget.month.${period.slice(5)}` as MessageKey)} ${year}`;
@@ -86,12 +92,47 @@ export function periodName(
     return t(K("period.quarter"), { quarter: locale === "uk" ? (ROMAN[n - 1] ?? "") : String(n), year });
   }
   if (type === "ytd") {
-    const name = t(`planning.budget.month.${monthOf(today).slice(5)}` as MessageKey);
-    // «Січень — жовтень 2026»: the second month is lower case in Ukrainian.
-    const month = locale === "uk" ? name.toLocaleLowerCase("uk-UA") : name;
-    return t(K("period.ytd"), { month, year });
+    const { from, to } = ytdWindow(period, today);
+    return formatPeriodRange(locale, from, to);
   }
   return year;
+}
+
+/** CMP-72: the four types of the period field, each with its periods, the one that holds the chosen period and its cells. */
+export function periodTypes(
+  t: Translate,
+  locale: Locale,
+  s: { type: PeriodType; period: string },
+  firstMonth: string | null,
+  today: string,
+  ytdWindow: YtdWindow = comparedYtd,
+): PeriodTypeChoice[] {
+  return TYPES.map((id) => ({
+    id,
+    label: t(K(`type.${id}`)),
+    layout: id === "month" || id === "quarter" ? id : "year",
+    periods: periodsOf(id, firstMonth, today),
+    anchor: id === s.type ? s.period : anchorTo(id, s.type, s.period, today),
+    ...(id === "ytd"
+      ? {
+          now: {
+            period: today.slice(0, 4),
+            range: periodName(t, locale, id, today.slice(0, 4), today, ytdWindow),
+          },
+        }
+      : {}),
+    cell: (period) => {
+      const name = periodName(t, locale, id, period, today);
+      const n = Number(period.slice(6));
+      const text =
+        id === "month"
+          ? t(`planning.budget.month.${period.slice(5)}` as MessageKey)
+          : id === "quarter"
+            ? t(K("picker.quarterCell"), { quarter: locale === "uk" ? (ROMAN[n - 1] ?? "") : String(n) })
+            : period;
+      return { name, text };
+    },
+  }));
 }
 
 /** BUD-06@PoC b), S-132 and S-290: «Порівняння» of the budget page, without the page shell (the shell wraps it in `ComparePage`). */
@@ -154,9 +195,6 @@ function CompareScreenBody({ today }: { today: string }) {
   const currency = compare?.currency ?? "EUR";
   const lastYear = shiftPeriod(s.type, s.period, s.type === "quarter" ? -4 : s.type === "month" ? -12 : -1);
 
-  const typeChoices = TYPES.map((id) => ({ id, label: t(K(`type.${id}`)) }));
-  const periodChoices = periodsOf(s.type, firstMonth, today).map((id) => ({ id, label: name(s.type, id) }));
-
   return (
     <div className="cmp-screen">
       <p className="ws-muted cmp-subtitle">{t(K("subtitle"), { currency })}</p>
@@ -173,25 +211,25 @@ function CompareScreenBody({ today }: { today: string }) {
       <div className="cmp-toolbar">
         <PeriodPicker
           typeLabel={t(K("picker.type"))}
-          typeName={(type) => t(K("picker.typeName"), { type })}
-          types={typeChoices}
+          types={periodTypes(t, locale, s, firstMonth, today)}
           type={s.type}
-          onTypeChange={(type) => {
-            const to = type as PeriodType;
-            go({ ...s, type: to, period: anchorTo(to, s.type, s.period, today), base: null, full: false });
-          }}
-          periods={periodChoices}
           period={s.period}
           periodLabel={label}
           periodListLabel={t(K("picker.list"))}
           prevLabel={t(K("picker.prev"))}
           nextLabel={t(K("picker.next"))}
+          prevYearLabel={t(K("picker.prevYear"))}
+          nextYearLabel={t(K("picker.nextYear"))}
           prevDisabled={!hasEarlier(s.type, s.period, firstMonth, today)}
           prevHint={t(K("picker.noEarlier"))}
           nextDisabled={isLatest(s.type, s.period, today)}
           onPrev={() => go({ ...s, period: shiftPeriod(s.type, s.period, -1) })}
           onNext={() => go({ ...s, period: shiftPeriod(s.type, s.period, 1) })}
-          onPeriodChange={(period) => go({ ...s, period })}
+          onPeriodChange={(period, type) => {
+            const to = type as PeriodType;
+            // A new type has its own default base and no «Повний попередній період».
+            go(to === s.type ? { ...s, period } : { ...s, type: to, period, base: null, full: false });
+          }}
           announce={(p) => t(K("picker.shown"), { period: p })}
         />
         {s.view === "compare" ? (

@@ -36,7 +36,7 @@ packages/ui/src/kpi/KpiTile.test.tsx|2
 packages/ui/src/link/Link.css.test.ts|1
 packages/ui/src/list/Rows.css.test.ts|2
 packages/ui/src/pagination/Pagination.css.test.ts|1
-packages/ui/src/period/PeriodPicker.css.test.ts|3
+packages/ui/src/period/PeriodPicker.css.test.ts|1
 packages/ui/src/privacy/touch-target.test.ts|1
 packages/ui/src/progress/Progress.css.test.ts|1
 packages/ui/src/select/Select.css.test.ts|4
