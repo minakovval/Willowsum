@@ -67,6 +67,14 @@ export interface BudgetServices {
 }
 
 /**
+ * FR 12 (owner decision 2026-12-28): the transactions that are a side of a proposed, not yet confirmed pair into a
+ * «Кредит» account — not spending before the confirmation. Module cashflow answers it (src/main.ts).
+ */
+export interface BudgetPendingLoanPayments {
+  of(householdId: string): Promise<ReadonlySet<string>>;
+}
+
+/**
  * FR 12 and the business rules over the public interfaces of `transactions` (the period's transactions of the budget
  * accounts with their split parts), `categorization` (the category of each unsplit one) and `fx-rates` (each amount at
  * the rate of its transaction's date, the nearest available one «приблизно», none — left out).
@@ -81,6 +89,8 @@ export function budgetReads(options: {
   readonly goalSpends?: GoalSpends;
   /** FIN-01@PoC FR 26: the loans' interest (module cashflow); left out (a test's server) — none. */
   readonly loanInterest?: BudgetLoanInterest;
+  /** FR 12: the unconfirmed loan payments (module cashflow); left out (a test's server) — none. */
+  readonly pendingLoanPayments?: BudgetPendingLoanPayments;
 }): BudgetReads {
   return {
     categories: async (householdId) => [...(await options.categories.categories(householdId))],
@@ -114,6 +124,11 @@ export function budgetReads(options: {
     let rows = (await options.transactions.inPeriod(householdId, accountIds, from, to)).filter(
       (r) => since === undefined || r.date >= since || r.parts?.some((p) => p.month !== null),
     );
+    // FR 12: a proposed pair into a «Кредит» account is not spending before the confirmation, as in «Грошовий потік».
+    if (options.pendingLoanPayments && rows.length > 0) {
+      const awaiting = await options.pendingLoanPayments.of(householdId);
+      if (awaiting.size > 0) rows = rows.filter((r) => !awaiting.has(r.id));
+    }
     // BUD-03@PoC EC5 (BUD-05@PoC FR 8): a transaction written off from a goal no longer lowers «Можна витратити» —
     // the whole transaction leaves the sum, so the goal's money held back by its contribution is not taken a second
     // time, whatever month it was put aside in. Before any conversion: its rate is no matter of the sum either.
@@ -286,6 +301,8 @@ export function createBudgetServices(options: {
   readonly chargeHistory?: BudgetChargeHistory;
   /** FIN-01@PoC FR 26: the loans' interest as spending (module cashflow); left out (a test's server) — none. */
   readonly loanInterest?: BudgetLoanInterest;
+  /** FR 12: the unconfirmed loan payments (module cashflow); left out (a test's server) — none. */
+  readonly pendingLoanPayments?: BudgetPendingLoanPayments;
   /**
    * BUD-17 (owner decision 2026-11-20, batch 2, item 2): whether «План» (`budget.plan`) is on for the space; while it is
    * off the months' own values act nowhere. Required: a server without it does not build (#652 security review).

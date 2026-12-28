@@ -1,6 +1,6 @@
 # Модуль goals
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-28
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -82,7 +82,9 @@ accountId }`: вихідна транзакція у валюті цілі з п
   `Ledger.balanceAt` — залишок гаманця у валюті цілі, `Ledger.liveEntries` — подія транзакції в силі і що вона забрала з
   гаманця, `TransactionLookup.facts` модуля `transactions` — транзакція простору, переказ, об'єднана (без нього
   «Витратити» — 500); `reads` — `GoalTransactions` модуля `transactions` (витрати за днями й валютами, сторінка
-  транзакцій для «Витратити») і `FxReporting.total` модуля `fx-rates` (без них два маршрути читання — 500); «сьогодні» —
+  транзакцій для «Витратити») і `FxReporting.total` модуля `fx-rates` (без них два маршрути читання — 500);
+  `reads.pendingLoanPayments` — `GoalPendingLoanPayments.of(householdId)` (`createPendingLoanPayments` модуля cashflow):
+  ці списання не входять у середні витрати «Подушки безпеки» (BUD-05@poc п. 10); «сьогодні» —
   `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@poc FR 7, П-27), без нього (тести модуля) —
   `defaultZoneTodays` household.
 - `createGoalPlans(db, services)` → `GoalPlans.active(householdId)` — активні цілі (`goalId`, `requiredMonthly` як у
