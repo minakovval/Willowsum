@@ -23,7 +23,9 @@ function maskedAll<T>(value: T): T {
 
 export interface EngineReadingView {
   readonly parseId: string;
-  readonly reading: Pick<EngineReading, "status" | "open" | "blocks" | "skippedSheets" | "review" | "tables">;
+  readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review" | "tables"> & {
+    readonly blocks: readonly Omit<EngineReading["blocks"][number], "name">[];
+  };
   /** The answers the reading used. */
   readonly answers: EngineAnswers;
   /** ENG-07@engine FR 12: what may be typed now; the computed balance itself is in no view. */
@@ -62,7 +64,16 @@ export async function engineReadingOf(
     reading: maskedAll({
       status: engine.status,
       open: engine.open,
-      blocks: engine.blocks,
+      // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
+      blocks: engine.blocks.map((block) => ({
+        id: block.id,
+        last4: block.last4,
+        sheets: block.sheets,
+        currency: block.currency,
+        owner: block.owner,
+        records: block.records,
+        marks: block.marks,
+      })),
       skippedSheets: engine.skippedSheets,
       review: engine.review,
       tables: engine.tables.map(({ firstRecord, columns, roles }) => ({

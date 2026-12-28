@@ -46,6 +46,8 @@ export interface FileAccount {
   /** The currency is an assumption told by the equal card and operation amounts; absent — it is not. */
   readonly currencyDerived?: true;
   readonly period: { readonly from: string; readonly to: string } | null;
+  /** The number of its first row, of a block of the new engine: what tells two nameless blocks of one period apart. */
+  readonly firstRow?: number;
   /** Rows of the account; in a parse's checks — the ones read into an operation (`withReadRows`). */
   readonly rowCount: number;
 }

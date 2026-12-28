@@ -224,6 +224,39 @@ export function without(
   return { answers: nested(values), dropped: [...dropped.values()] };
 }
 
+/** `without`, and the owners with a dropped debited sum: its row may be all that made a block, and the numbers move. */
+function withoutOwners(answers: EngineAnswers, refused: readonly AnswerField[]) {
+  const left = without(answers, refused);
+  return left.dropped.some(({ field }) => field === "debited")
+    ? without(answers, [...refused, { table: null, field: "owners" }])
+    : left;
+}
+
+type Blocks = Pick<EngineReading, "tables" | "report">;
+
+/** The first and the last row of each block, the rows not read among them. */
+function edges({ tables, report }: Blocks): ReadonlyMap<string, readonly [number, number]> {
+  const out = new Map<string, readonly [number, number]>();
+  for (const { block, record } of [...tables.flatMap(({ operations }) => operations), ...report]) {
+    if (block === null) continue;
+    const [first, last] = out.get(String(block)) ?? [record, record];
+    out.set(String(block), [Math.min(first, record), Math.max(last, record)]);
+  }
+  return out;
+}
+
+/**
+ * ENG-05@engine FR 12: an owner is given to a block by its number, and a row that becomes an operation may make a block
+ * and move the numbers. The owners are asked again where a number they name is now of other rows.
+ */
+export function reopenedByBlocks(answers: EngineAnswers, before: Blocks, after: Blocks) {
+  const [was, now] = [edges(before), edges(after)];
+  const moved = Object.keys(answers.accounts?.owners ?? {}).some(
+    (id) => was.has(id) && canonical(was.get(id)) !== canonical(now.get(id)),
+  );
+  return without(answers, moved ? [{ table: null, field: "owners" }] : []);
+}
+
 const tableKeys = (answers: EngineAnswers) => Object.keys(answers.tables ?? {}).map(Number);
 
 /** What the engine is told of a file's account: the currency chosen for it, and whether it holds money or a debt. */
@@ -246,7 +279,7 @@ export const reopenedByAccount = (answers: EngineAnswers, was: AccountTold, now:
     tableKeys(answers)
       .map((t) => answers.tables![t]!.moneyOrDebt)
       .find(Boolean) ?? null;
-  return without(answers, [
+  return withoutOwners(answers, [
     ...tableKeys(answers).flatMap((table) => {
       const kind = otherKind(answers.tables![table]!.moneyOrDebt ?? null);
       return [
@@ -281,7 +314,7 @@ export function reopenedByColumns(
 ) {
   const now = new Map(amountColumns(after).map(({ table, column }) => [table, canonical(column)]));
   const moved = before.filter(({ table, column }) => now.has(table) && now.get(table) !== canonical(column));
-  return without(
+  return withoutOwners(
     answers,
     moved.flatMap(({ table }) => DEPENDENTS["roles"]!.map((field) => ({ table, field }))),
   );

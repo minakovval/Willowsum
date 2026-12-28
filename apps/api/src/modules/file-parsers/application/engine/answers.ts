@@ -29,11 +29,11 @@ const shaped =
   (value) =>
     record(value) && Object.entries(fields).every(([key, check]) => check(value[key]));
 /** A longer list is no answer of a person, and every item costs work. */
-const MAX_LIST = 1000;
+export const ANSWER_LIST_MAX = 1000;
 const listOf =
   (check: Check): Check =>
   (value) =>
-    Array.isArray(value) && value.length <= MAX_LIST && value.every(check);
+    Array.isArray(value) && value.length <= ANSWER_LIST_MAX && value.every(check);
 const isoDate: Check = (value) =>
   typeof value === "string" &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&

@@ -36,6 +36,8 @@ export interface AccountBlock {
   readonly id: number;
   /** Its operation records, in file order. */
   readonly records: readonly number[];
+  /** Its rows of money not read (`AccountsInput.waiting`), in file order. */
+  readonly waiting: readonly number[];
   readonly sheets: readonly number[];
   readonly name: string | null;
   /** To be stored encrypted (ENG-05 FR 6); null for a card. */
@@ -241,6 +243,7 @@ function blockOf(
   return {
     id,
     records: Object.freeze(records),
+    waiting: Object.freeze(parts.flatMap((part) => part.waiting).sort(ascending)),
     sheets: Object.freeze(distinct(parts.map((part) => part.sheet)).sort(ascending)),
     name: one ? (parts.find((part) => part.name)?.name ?? null) : null,
     number: only(refs.map((found) => found.number)),

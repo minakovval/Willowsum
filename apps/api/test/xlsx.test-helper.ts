@@ -99,3 +99,47 @@ export function workbook(
     },
   ]);
 }
+
+/** A workbook of any number of named sheets; a cell that is a plain number is written as a number cell. */
+export function namedWorkbook(
+  sheets: readonly { readonly name: string; readonly rows: readonly (readonly string[])[] }[],
+): Buffer {
+  const cell = (value: string, at: string): string =>
+    /^-?\d+(\.\d+)?$/.test(value)
+      ? `<c r="${at}"><v>${value}</v></c>`
+      : `<c r="${at}" t="inlineStr"><is><t>${esc(value)}</t></is></c>`;
+  const relations = (list: readonly string[]) =>
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join("")}</Relationships>`;
+  return zip([
+    {
+      name: "_rels/.rels",
+      xml: relations([
+        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>`,
+      ]),
+    },
+    {
+      name: "xl/workbook.xml",
+      xml: `<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets
+        .map(({ name }, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+        .join("")}</sheets></workbook>`,
+    },
+    {
+      name: "xl/_rels/workbook.xml.rels",
+      xml: relations(
+        sheets.map(
+          (_, i) =>
+            `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
+        ),
+      ),
+    },
+    ...sheets.map(({ rows }, i) => ({
+      name: `xl/worksheets/sheet${i + 1}.xml`,
+      xml: `<worksheet ${NS}><sheetData>${rows
+        .map(
+          (cells, r) =>
+            `<row r="${r + 1}">${cells.map((c, j) => cell(c, `${colName(j)}${r + 1}`)).join("")}</row>`,
+        )
+        .join("")}</sheetData></worksheet>`,
+    })),
+  ]);
+}

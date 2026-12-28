@@ -1034,6 +1034,11 @@ const server = buildServer({
                           flags.isEnabled(householdId, "import.legacy-currencies"),
                         // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
                         newEngine: () => Promise.resolve(false),
+                        rates: (requests) =>
+                          createFxRates({
+                            db: databases.for("fx-rates"),
+                            now: () => systemClock.now(),
+                          }).rates(requests),
                         startBalances: createStartBalances(
                           databases.for("accounts"),
                           createLedger(databases.for("ledger")),

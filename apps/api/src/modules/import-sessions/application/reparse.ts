@@ -15,6 +15,7 @@ import {
   auditedAnswers,
   engineAnswersPurpose,
   reopenedByAccount,
+  reopenedByBlocks,
   reopenedByColumns,
   type AccountTold,
   withAnswer,
@@ -770,7 +771,8 @@ async function readAnswered(
   // The port went off since it was asked.
   if (!answer) throw new BatchStateErrorFor("processing");
   if ("refusal" in answer) throw new ParseRefused(answer.refusal);
-  // Several accounts keep the old reading, which would take the answers out of reach: not taken.
+  // The old reading names more accounts than the new one sees and stands, which would take the answers out of reach:
+  // not taken.
   if (!answer.made) throw new AnswersRefused([{ path: "set.accounts", issue: "SEVERAL_ACCOUNTS" }]);
   const { parsed, engine } = answer.made;
   if (parsed.events.events.length === 0) throw new ParseRefused("NO_TRANSACTIONS");
@@ -1339,6 +1341,9 @@ export async function applyAnswers(
   const set = shapedAnswers(request.set ?? {}, misshaped);
   if (misshaped.length > 0)
     throw new AnswersRefused(misshaped.map((r) => ({ path: `set.${r.field}`, issue: r.code })));
+  // ENG-06@engine FR 9: that a sum was calculated, and at which day's rate, only the app says.
+  if (Object.values(set.tables ?? {}).some((t) => t.debited?.some((row) => row.rateDate !== undefined)))
+    throw new AnswersRefused([{ path: "set.tables", issue: "ANSWER_INVALID" }]);
   const change: AnswersChange = { set, ...(request.clear && { clear: request.clear }) };
   return gated(ctx, () => answerGated(ctx, actorId, batchId, batchFileId, request.parseId, change));
 }
@@ -1402,6 +1407,10 @@ async function answerGated(
   const columns = amountColumns(cur.sealed.engine!.tables).filter(
     ({ table }) => !change.set?.tables?.[table]?.roles,
   );
+  const otherBlocks =
+    stored.accounts?.split !== answers.accounts?.split ||
+    stored.encoding !== answers.encoding ||
+    stored.delimiter !== answers.delimiter;
   let next: Awaited<ReturnType<typeof readFor>>;
   for (let reads = 1; ; reads++) {
     next = await readFor(ctx, cur, { kind: "answers", answers }, review, reviews, decisions, batchId);
@@ -1413,8 +1422,13 @@ async function answerGated(
     const refused = change.set?.balance && rejected.find((r) => r.field === "balance");
     if (refused) throw new AnswersRefused([{ path: "set.balance", issue: refused.code }]);
     const unused = without(answers, rejected);
-    const left =
+    const byColumns =
       unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);
+    // With another split, encoding or delimiter the kept owners are gone already: those given are of the new blocks.
+    const left =
+      byColumns.dropped.length > 0 || otherBlocks
+        ? byColumns
+        : reopenedByBlocks(answers, cur.sealed.engine!, next.engine!);
     if (left.dropped.length === 0) break;
     if (reads === ANSWER_READS) throw new ParseRefused("CORRUPTED");
     answers = left.answers;
