@@ -59,6 +59,7 @@ export { chooseFit } from "./amount/fit.ts";
 export { formatPeriodMonth, formatPeriodRange } from "./period/period.ts";
 export { PeriodPicker } from "./period/PeriodPicker.tsx";
 export type { PeriodChoice, PeriodPickerProps } from "./period/PeriodPicker.tsx";
+export type { PeriodTypeChoice } from "./period/PeriodCalendar.tsx";
 export { Segmented } from "./segmented/Segmented.tsx";
 export type { SegmentedOption } from "./segmented/Segmented.tsx";
 export { placeTooltip, Tooltip, TruncatedText, useTooltip } from "./tooltip/Tooltip.tsx";

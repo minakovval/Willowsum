@@ -193,14 +193,22 @@ describe("BUD-08@poc FR 1: the period and the view", () => {
   it("BUD-08@poc AC5: the types are «Місяць», «Квартал», «З початку року» and «Рік»; «Власний» is absent", async () => {
     open();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
-    const options = within(screen.getByRole("listbox", { name: "Тип періоду" })).getAllByRole("option");
-    expect(options.map((o) => o.textContent?.replace("✓", "").trim())).toEqual([
+    fireEvent.click(document.querySelector<HTMLElement>(".ws-period-button")!);
+    const types = within(screen.getByRole("radiogroup", { name: "Тип періоду" })).getAllByRole("radio");
+    expect(types.map((r) => r.closest("label")!.textContent)).toEqual([
       "Місяць",
       "Квартал",
       "З початку року",
       "Рік",
     ]);
+  });
+
+  it("CMP-72@poc AC11: on «Грошовий потік» the field of «З початку року» shows the dates of its whole months", async () => {
+    open(
+      { cashflow: { status: 200, body: yearReport("ytd", "2026", ["2026-01"]) } },
+      "#/planning/budget/money-flow?type=ytd&period=2026",
+    );
+    expect(await screen.findByRole("button", { name: "1 січ. – 31 жовт. 2026" })).toBeTruthy();
   });
 
   it("BUD-08@poc AC5: the type «Рік» shows the view «Помісячно» with 12 months of the chosen year", async () => {
@@ -219,8 +227,9 @@ describe("BUD-08@poc FR 1: the period and the view", () => {
   it("BUD-08@poc FR 1: a change of the type keeps the period that holds the old one and asks the API for it", async () => {
     const { queries } = open();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
-    fireEvent.click(screen.getByRole("option", { name: /Квартал/ }));
+    fireEvent.click(document.querySelector<HTMLElement>(".ws-period-button")!);
+    fireEvent.click(screen.getByRole("radio", { name: "Квартал" }));
+    fireEvent.click(screen.getByRole("option", { name: "III квартал 2026" }));
     await waitFor(() => expect(queries.at(-1)!.get("type")).toBe("quarter"));
     expect(queries.at(-1)!.get("period")).toBe("2026-Q3");
     expect(window.location.hash).toContain("type=quarter&period=2026-Q3");
