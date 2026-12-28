@@ -483,6 +483,20 @@ export function readTable(
   const wordsOf = (column: number): WordHint =>
     said.get(column) ?? said.set(column, wordHint(headers[column]!)).get(column)!;
   const hintFor = (column: number) => hintOf(headers[column]!, wordsOf(column));
+  /**
+   * Of a column named as money, the cells that can be money: not a line of a few words between the rows, not its name
+   * printed again above a second part, not a state printed where the sum will be.
+   */
+  const moneyCells = (column: number): string[] => {
+    const { amount, debit, credit } = wordsOf(column);
+    if (!amount && !debit && !credit) return [];
+    const names = new Set(table.headerRecords.map((record) => (cells[record]![column] ?? "").trim()));
+    return data.flatMap((record) => {
+      const cell = cells[record]![column] ?? "";
+      const value = cell.trim();
+      return isBare(record) || names.has(value) || isStateWord(value) ? [] : [cell];
+    });
+  };
   for (let column = 0; column < table.columns; column++) {
     headers.push(
       named
@@ -500,7 +514,8 @@ export function readTable(
     } else if (mostly(own, (cell) => rowShape(cell) === "date")) {
       // A column of times only tells no day: as a date column it would accept any order of the dates.
       if (!filled.every(isTimeAlone)) dates.push(column);
-    } else if (excel.has(column) || mostly(own, isFigure)) figureCells.set(column, own);
+    } else if (excel.has(column) || mostly(own, isFigure) || mostly(moneyCells(column), isFigure))
+      figureCells.set(column, own);
     else if (filled.every((cell) => sideOfWord(cell) !== null)) {
       words.push({ column, own: filled.every(isOwnDirectionWord) });
     } else others.push(column);
@@ -595,7 +610,10 @@ export function readTable(
   const optional = data.map((record, row) => {
     const own = cells[record]!;
     const neutral = marks !== null && sideOfWord(own[marks] ?? "") === "neutral";
-    return neutral || wordings[row] !== "other" || dates.every((column) => isNoValue(own[column] ?? ""));
+    // A total or a balance may be labelled where the dates stand.
+    const labelled = dates.some((column) => wordingOf(own[column] ?? "") !== "other");
+    const undated = dates.every((column) => isNoValue(own[column] ?? ""));
+    return neutral || labelled || wordings[row] !== "other" || undated;
   });
   const printedState = (record: number) =>
     stateColumns.flatMap((column) => (cells[record]![column] ?? "").trim() || []);

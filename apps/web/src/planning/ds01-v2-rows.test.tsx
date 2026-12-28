@@ -173,7 +173,7 @@ describe("DS-01@poc: rows of the cards of «Бюджет» in design v2", () => 
     expect(plain(card("recurring").textContent)).toContain("0 з 8");
   });
 
-  it("DS-01@poc: «…» of an income row and of a group stands beside the name", async () => {
+  it("DS-01@poc: the name of an income row and of a group is its rename button; «+» ends the group row", async () => {
     await openBudget(1);
     const income = card("income").querySelector(".bud-income-list li")!;
     expect(income.querySelector(".bud-name button")).toBeTruthy();
@@ -181,6 +181,6 @@ describe("DS-01@poc: rows of the cards of «Бюджет» in design v2", () => 
     const header = screen.getByRole("columnheader", { name: "Щоденне" });
     expect(within(header).getByRole("button")).toBeTruthy();
     expect(header.textContent).toBe("Щоденне");
-    expect(header.closest("tr")!.querySelector("td")).toBeNull();
+    expect(header.closest("tr")!.querySelector("td.bud-group-add button")).toBeTruthy();
   });
 });

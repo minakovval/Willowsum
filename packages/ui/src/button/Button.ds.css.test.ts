@@ -217,7 +217,7 @@ describe("CMP-59 IconButton, DS-14@ds (design v2)", () => {
     });
   });
 
-  it("DS-09@ds FR 3, FR 4: every icon button drawn 28–32 px visible (compact, chart view, the compact «…» of «Дохід») has radius-sm in design v2 and keeps its v1 radius", () => {
+  it("DS-09@ds FR 3, FR 4: every icon button drawn 28–32 px visible (compact, chart view) has radius-sm in design v2 and keeps its v1 radius", () => {
     const budgetCss = readFileSync(
       fileURLToPath(new URL("../../../../apps/web/src/planning/budget/budget.css", import.meta.url)),
       "utf8",
@@ -245,13 +245,7 @@ describe("CMP-59 IconButton, DS-14@ds (design v2)", () => {
     expect(value(".ws-dialog-close.ws-icon-button", "border-radius")).toBe("var(--ws-radius-pill)");
     expect(value(dialogClose, "border-radius")).toBeUndefined();
     expect(small.delete(dialogClose)).toBe(true);
-    expect([...small].sort()).toEqual(
-      [
-        ".bud-income-figures .ws-icon-button",
-        ".ws-chart-view.ws-icon-button",
-        ".ws-icon-button-compact",
-      ].sort(),
-    );
+    expect([...small].sort()).toEqual([".ws-chart-view.ws-icon-button", ".ws-icon-button-compact"].sort());
     const base = value(".ws-icon-button", "border-radius")!;
     for (const selector of small) {
       const own = value(selector, "border-radius");

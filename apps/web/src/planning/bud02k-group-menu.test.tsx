@@ -4,8 +4,8 @@ import { colors } from "@willowsum/ui";
 import { fakeApi, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
- * BUD-02@PoC FR 26, AC24–AC29 (part 2, web): the «…» menu of a group on «Бюджет» — «Перейменувати групу» and «Змінити
- * порядок». The server part is #1896 (`PATCH /v1/category-groups/{id}`, `PUT /v1/category-groups/order`). Today is
+ * BUD-02@PoC FR 26, AC24–AC29 (part 2, web): a group on «Бюджет» — its name renames it, «+» adds a category, and
+ * «Порядок груп» of the card changes the order (owner, 2026-12-28: no «…»). The server part is #1896 (`PATCH /v1/category-groups/{id}`, `PUT /v1/category-groups/order`). Today is
  * 2026-11-18. The names and amounts are synthetic. AC31 [family] (a role without rights) is not in PoC: the web
  * knows no role yet, the server answers 403.
  */
@@ -128,29 +128,34 @@ const groupNames = () =>
   [...document.querySelectorAll<HTMLElement>(".bud-table tbody[data-group] tr.bud-group th")].map((h) =>
     (h.textContent ?? "").trim(),
   );
-const menuOf = (group: string) => {
-  fireEvent.click(screen.getByRole("button", { name: `Ще дії: ${group}` }));
-  return screen.getByRole("menu");
-};
-const items = (menu: HTMLElement) =>
-  within(menu)
-    .getAllByRole("menuitem")
-    .map((i) => i.textContent);
+const rename = (group: string) => screen.getByRole("button", { name: `Перейменувати: ${group}` });
 const renameDialog = async (group: string, to: string) => {
-  fireEvent.click(within(menuOf(group)).getByRole("menuitem", { name: "Перейменувати групу" }));
+  fireEvent.click(rename(group));
   const dialog = await screen.findByRole("dialog", { name: `Перейменувати «${group}»` });
   fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), { target: { value: to } });
   return dialog;
 };
 
-describe("BUD-02@PoC FR 26: the menu of a group", () => {
-  it("BUD-02@PoC FR 26: the menu «…» of a group has «Додати категорію», «Перейменувати групу» and «Змінити порядок»", async () => {
+describe("BUD-02@PoC FR 26: the row of a group", () => {
+  it("BUD-02@PoC FR 26: the name of a group renames it, «+» adds a category, and there is no «…»", async () => {
     await open(mount());
-    expect(items(menuOf("Харчування"))).toEqual([
-      "Додати категорію",
-      "Перейменувати групу",
-      "Змінити порядок",
-    ]);
+    const row = screen.getByRole("columnheader", { name: "Харчування" }).closest("tr")!;
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Перейменувати: Харчування", "Додати категорію в групу Харчування"]);
+    expect(screen.queryByRole("button", { name: "Ще дії: Харчування" })).toBeNull();
+  });
+
+  it("BUD-02@PoC FR 26: «Порядок груп» stands once in the card «Категорії», and not at all with a single group", async () => {
+    await open(mount());
+    expect(screen.getAllByRole("button", { name: "Порядок груп" })).toHaveLength(1);
+    cleanup();
+    const one = mount();
+    one.state.order = [G.food];
+    await open(one);
+    expect(screen.queryByRole("button", { name: "Порядок груп" })).toBeNull();
   });
 
   it("BUD-02@PoC AC24: «Перейменувати групу» saves «Їжа»; the group is «Їжа» on the screen and its category is unchanged", async () => {
@@ -210,9 +215,9 @@ describe("BUD-02@PoC FR 26: the menu of a group", () => {
   );
 });
 
-describe("BUD-02@PoC FR 26: «Змінити порядок»", () => {
+describe("BUD-02@PoC FR 26: «Порядок груп»", () => {
   const reorder = async () => {
-    fireEvent.click(within(menuOf("Транспорт")).getByRole("menuitem", { name: "Змінити порядок" }));
+    fireEvent.click(screen.getByRole("button", { name: "Порядок груп" }));
     return screen.findByRole("dialog", { name: "Порядок груп" });
   };
   const listed = (dialog: HTMLElement) =>
@@ -292,12 +297,12 @@ describe("BUD-02@PoC FR 26: «Змінити порядок»", () => {
 });
 
 describe("BUD-02@PoC AC29: «Поза планом»", () => {
-  it("BUD-02@PoC AC29: the heading of «Поза планом» has no «…» menu, so no «Перейменувати групу» and no «Змінити порядок»", async () => {
+  it("BUD-02@PoC AC29: the heading of «Поза планом» has no buttons, so it cannot be renamed or get a category", async () => {
     await open(mount());
     const outside = document.querySelector<HTMLElement>("tbody[data-group='outside']")!;
     expect(outside).toBeTruthy();
     expect(within(outside.querySelector("tr.bud-group")!).queryAllByRole("button")).toEqual([]);
-    expect(screen.queryByRole("button", { name: /Ще дії: Поза планом/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /(Перейменувати: |в групу )Поза планом/ })).toBeNull();
     // The direct request is refused by the server (GROUP_OUTSIDE_PLAN_FIXED, 409): apps/api `BUD-02@PoC AC29`.
   });
 });
@@ -420,33 +425,29 @@ const toWizardLimits = async (m: ReturnType<typeof mountWizard>) => {
 };
 
 describe("BUD-02@PoC FR 26: the limits step of the wizard", () => {
-  it("BUD-02@PoC AC24: the limits step of the wizard — «Перейменувати групу» renames «Харчування» to «Їжа», its category stays", async () => {
+  it("BUD-02@PoC AC24: the limits step of the wizard — the name «Харчування» renames it to «Їжа», its category stays", async () => {
     const m = mountWizard();
     await toWizardLimits(m);
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії: Харчування" }));
-    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Перейменувати групу" }));
-    const dialog = await screen.findByRole("dialog", { name: "Перейменувати «Харчування»" });
-    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), { target: { value: "Їжа" } });
+    const dialog = await renameDialog("Харчування", "Їжа");
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    await screen.findByRole("button", { name: "Ще дії: Їжа" });
-    expect(screen.queryByRole("button", { name: "Ще дії: Харчування" })).toBeNull();
+    await screen.findByRole("button", { name: "Перейменувати: Їжа" });
+    expect(screen.queryByRole("button", { name: "Перейменувати: Харчування" })).toBeNull();
     expect(screen.getByRole("rowheader", { name: (n) => n.startsWith("Продукти") })).toBeTruthy();
     expect(m.calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ name: "Їжа" }]);
   });
 
   it.each([
-    ["Змінити порядок", "Порядок груп"],
-    ["Перейменувати групу", "Перейменувати «Транспорт»"],
-  ])("BUD-02@PoC FR 26: «%s» closed with Escape returns focus to the group's «…»", async (item, title) => {
+    ["Порядок груп", "Порядок груп"],
+    ["Перейменувати: Транспорт", "Перейменувати «Транспорт»"],
+  ])("BUD-02@PoC FR 26: «%s» closed with Escape returns focus to its button", async (name, title) => {
     const m = mountWizard();
     await toWizardLimits(m);
-    const more = screen.getByRole("button", { name: "Ще дії: Транспорт" });
-    more.focus();
-    fireEvent.click(more);
-    fireEvent.click(screen.getByRole("menuitem", { name: item }));
+    const button = screen.getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: title });
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(more));
+    await waitFor(() => expect(document.activeElement).toBe(button));
   });
 });

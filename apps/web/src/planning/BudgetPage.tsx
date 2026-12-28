@@ -22,7 +22,7 @@ import { SpendableCard } from "./spendable/SpendableCard.tsx";
 import { PeriodSummary } from "./period/PeriodSummary.tsx";
 import { CategoriesCard, type LimitToast } from "./budget/CategoriesCard.tsx";
 import { RecurringCard } from "./budget/RecurringCard.tsx";
-import { IncomeRowMenu, useCategoryActions } from "./budget/CategoryActions.tsx";
+import { NameButton, useCategoryActions } from "./budget/CategoryActions.tsx";
 import { Decimal } from "@willowsum/domain-kernel";
 import {
   loadBudget,
@@ -101,7 +101,7 @@ function BudgetPageBody({ today }: { today: string }) {
 
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
-      <BudgetShell selected="budget" menu={data?.kind !== "none"} onDeleted={reload}>
+      <BudgetShell selected="budget" settings={data?.kind !== "none"}>
         <div className="bud-controls">
           <PeriodPicker
             mode="budget"
@@ -358,7 +358,7 @@ const sumOf = (figures: readonly (Decimal | null)[]): Decimal | null =>
 function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => void }) {
   const { t, locale } = useI18n();
   // Design v2 puts «…» beside the name, so the sums and shares keep one right edge (DS-01 alignment).
-  const [design, designRef] = useDesign();
+  const [, designRef] = useDesign();
   // FR 21: «Перейменувати» of an income category row, the rename of «Налаштування → Категорії».
   const actions = useCategoryActions({ tree: view.tree, onChanged, onCreated: () => onChanged() });
   const categories = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c]));
@@ -429,12 +429,11 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
                   ? t("planning.budget.income.reached")
                   : t("planning.budget.income.expected");
               const share = shareText(t, locale, figureOf(c, future), total);
-              const menu = category ? <IncomeRowMenu category={category} actions={actions} /> : null;
+              const name = names.get(c.categoryId) ?? "";
               return (
                 <li key={c.categoryId} data-state={mark ?? undefined}>
                   <span className="bud-name">
-                    {names.get(c.categoryId) ?? ""}
-                    {design === "v2" ? menu : null}
+                    {category ? <NameButton name={name} onRename={() => actions.rename(category)} /> : name}
                   </span>
                   <span className="bud-income-figures">
                     {c.actual ? <strong className="bud-income-sum">{money(c.actual)}</strong> : null}{" "}
@@ -448,7 +447,6 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
                           {mark === "reached" ? "✓" : "…"}
                         </span>
                       ) : null}
-                      {design === "v2" ? null : menu}
                     </span>
                   </span>
                 </li>
