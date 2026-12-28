@@ -67,7 +67,9 @@ import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { typedOf } from "./typed-fields.ts";
 import { filledOf } from "./fill-amount.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
-import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
+import type { Confirmed } from "../../import-recipes/index.ts";
+import { rememberable } from "./account-memory.ts";
+import { parsePurpose, storedAnswers, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
 import { recordOpeningsBefore, type OpeningBalancesTx } from "./rollback-cleanup.ts";
 import {
@@ -260,6 +262,16 @@ export interface ApplyPorts {
     input: ImportWriteInput,
     plan: (context: ImportPlanContext) => Promise<ImportCounts>,
   ) => Promise<ImportWriteResult>;
+  /**
+   * ENG-09@engine FR 1: account memory of the caller's space — told what was confirmed once the batch is written. A
+   * failure never fails the apply: the next file's card only asks again. Absent — nothing is remembered.
+   */
+  readonly memory?: {
+    /** Whether the space's files are read by the new engine; off — nothing is read or written. */
+    enabled(): Promise<boolean>;
+    remember(accountId: string, actorId: string, source: string, confirmed: Confirmed): Promise<unknown>;
+    failed(error: unknown): void;
+  };
   /** A save of the progress failed; the apply goes on. */
   readonly progressFailed?: (error: unknown) => void;
   /** Module transactions' `ImportedTransactions.settle` (#654). */
@@ -1267,6 +1279,13 @@ export async function applyBatch(
     pending: ReadonlyMap<number, string>;
   }[] = [];
   const issues: ApplyRowsRefused["rows"][number][] = [];
+  // ENG-09@engine FR 1: what memory is told is made before the write, from what is already at hand; told after it.
+  const enabled = await ports.memory?.enabled().catch((error) => {
+    ports.memory!.failed(error);
+    return false;
+  });
+  const memory = enabled ? ports.memory : undefined;
+  const remembering: { accountId: string; source: string; confirmed: Confirmed }[] = [];
   let total = 0;
   // IMP-15 FR 3: the rows of a file with every account skipped are left out as a whole.
   let idleExcluded = 0;
@@ -1311,6 +1330,19 @@ export async function applyBatch(
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).
     if (total > APPLY_ROWS_MAX) throw new ApplyTooLarge();
+    if (memory && sealed.engine) {
+      try {
+        const answers = await ports.run((tx) =>
+          storedAnswers(tx, { open: (_, purpose, kept) => ports.open(purpose, kept) }, "", fileId),
+        );
+        const rows = new Set(out.rows.map((r) => r.row));
+        const { accountId } = file.review;
+        for (const told of rememberable(sealed.engine, answers, rows, fileId))
+          remembering.push({ accountId, ...told });
+      } catch (error) {
+        memory.failed(error);
+      }
+    }
     prepared.push({
       file,
       rows: out.rows,
@@ -1724,6 +1756,10 @@ export async function applyBatch(
     statements,
     systemAnswers(prepared.map((p) => p.file.plan)),
   );
+  // ENG-09@engine FR 1: only the apply that wrote the batch tells memory; the rows are written whatever becomes of it.
+  if (memory && finished.result.first)
+    for (const { accountId, source, confirmed } of remembering)
+      await memory.remember(accountId, actorId, source, confirmed).catch((error) => memory.failed(error));
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);

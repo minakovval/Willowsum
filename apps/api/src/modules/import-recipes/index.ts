@@ -337,7 +337,7 @@ export function createImportRecipesAccountMemory(options: {
   };
 }
 
-export { ACCOUNT_FORMAT_FIELDS, AccountFormatError, alignName } from "./domain/index.ts";
+export { ACCOUNT_FORMAT_FIELDS, AccountFormatError, alignName, isAccountFormatWord } from "./domain/index.ts";
 export type {
   AccountFormatField,
   ColumnChange,

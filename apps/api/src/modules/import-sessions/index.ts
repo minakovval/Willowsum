@@ -70,6 +70,8 @@ export { BatchNotFoundError } from "./application/index.ts";
 /** IMP-07 FR 8–12 (main.ts): the re-parse's ports over the other modules, the same as the parse job's. */
 export const createImportParsePorts = parsePorts;
 export type { OriginalService, StatementAccounts } from "./application/index.ts";
+// ENG-09@engine FR 3: what account memory offers for a parse's open fields (`SealedParse.remembered`).
+export type { RememberedField, RememberedTable } from "./application/account-memory.ts";
 export {
   BATCH_LIMITS,
   BATCH_STATES,
