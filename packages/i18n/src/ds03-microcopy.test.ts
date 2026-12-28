@@ -386,8 +386,7 @@ describe("DS-03@poc: the names of actions", () => {
     const keys = [
       "planning.budget.cat.delete",
       "planning.budget.cat.new",
-      "planning.budget.menu.accounts",
-      "planning.budget.menu.delete",
+      "planning.budget.settings.open",
       "planning.budget.settings.delete.open",
       "planning.budget.wizard.income.new",
       "txDetail.merchant.merge",

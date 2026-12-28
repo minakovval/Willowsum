@@ -1058,7 +1058,7 @@ export const uk = {
   "debts.strategy.enter":
     "Вкажіть мінімальний платіж і ставку боргам, які їх не мають, — тоді вони візьмуть участь у розрахунку",
   "debts.strategy.minOf": "Мін. платіж: {name}",
-  "debts.strategy.rateOf": "Ставка річних, %: {name}",
+  "debts.strategy.rateOf": "Ставка річних: {name}",
   "debts.strategy.cardAmountOf": "{name}: гасити … / міс.",
   "debts.strategy.error": "Не вдалося розрахувати стратегії — повторіть спробу",
   "page.newRecurring": "Новий регулярний платіж",
@@ -1130,6 +1130,8 @@ export const uk = {
   "planning.plan.row.savings": "Заощадження без цілі",
   "planning.plan.row.debtMinimum": "{name} · мінімум",
   "planning.plan.row.debtExtra": "{name} · додатково",
+  "planning.plan.row.debtMinimumKind": "мінімум",
+  "planning.plan.row.debtExtraKind": "додатково",
   "planning.plan.row.unallocated": "Не розподілено",
   "planning.plan.row.unallocatedHint": "від’ємне — «Дефіцит»",
   "planning.plan.locked": "лише для читання",

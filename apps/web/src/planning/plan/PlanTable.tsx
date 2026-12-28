@@ -34,6 +34,10 @@ export function labelText(t: Translate, label: RowLabel): string {
   }
 }
 
+/** A debt's payment row: the debt's name on the first line, the kind of the payment under it. */
+const debtPayment = (label: RowLabel): label is Extract<RowLabel, { kind: "debtMinimum" | "debtExtra" }> =>
+  label.kind === "debtMinimum" || label.kind === "debtExtra";
+
 /** «За поточним курсом: 1 UAH = 0,02 EUR (17.11.2026)» — the rates the sums with «≈» are converted at. */
 /** The rates of the section's own rows only (row 231 review): «Надходження» does not name a rate only «Витрати» use. */
 function rateHint(t: Translate, locale: Locale, view: PlanView, section: PlanSection): string {
@@ -202,13 +206,16 @@ function SectionRows({
             <th scope="row" className="plan-name">
               <div className="plan-namebox">
                 <span className="plan-label" title={labelText(t, item.row.label)}>
-                  {labelText(t, item.row.label)}
+                  {debtPayment(item.row.label) ? item.row.label.name : labelText(t, item.row.label)}
                 </span>
                 {item.row.currency !== view.currency ? (
                   <span className="plan-currency">{item.row.currency}</span>
                 ) : null}
                 {item.row.locked ? <PlanLock row={item.row} /> : null}
               </div>
+              {debtPayment(item.row.label) ? (
+                <span className="plan-hint">{t(`planning.plan.row.${item.row.label.kind}Kind`)}</span>
+              ) : null}
             </th>
             {item.row.cells.map((cell) => {
               const key = cell.edit ? `${cell.edit.kind}:${cell.edit.lineId ?? ""}:${cell.period}` : "";
@@ -254,6 +261,7 @@ function PlanLock({ row }: { row: PlanRow }) {
         compact
         icon="lock"
         label={t("planning.plan.locked")}
+        tooltip={open ? false : undefined}
         expanded={open}
         onClick={() => setOpen((v) => !v)}
       />

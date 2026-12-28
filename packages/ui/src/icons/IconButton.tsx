@@ -9,8 +9,11 @@ export type IconButtonProps = {
   icon: IconName;
   /** The action as a verb or noun («Фільтр», «Закрити»): the accessible name and the tooltip. */
   label: string;
-  /** A longer text for the tooltip when the name alone does not explain («Що це?» → what the figure is); defaults to `label`. */
-  tooltip?: string | undefined;
+  /**
+   * A longer text for the tooltip when the name alone does not explain («Що це?» → what the figure is); defaults to
+   * `label`. `false`: no tooltip now — while the button's own popover is open, the tooltip would cover its text.
+   */
+  tooltip?: string | false | undefined;
   onClick?: ((e: MouseEvent<HTMLButtonElement>) => void) | undefined;
   /**
    * The pointer went down on the button. For a button that must not take the focus from a field (a password
@@ -57,7 +60,7 @@ export function IconButton({
     .join(" ");
   const dataAttributes = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-")));
   return (
-    <Tooltip text={tooltip ?? label}>
+    <Tooltip text={tooltip === false ? "" : (tooltip ?? label)}>
       <button
         {...dataAttributes}
         ref={ref}

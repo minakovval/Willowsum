@@ -462,10 +462,24 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     const loan = screen.getByRole("textbox", { name: "Автокредит · мінімум, листопад" });
     expect(loan.getAttribute("readonly")).not.toBeNull();
     expect(
-      within(screen.getByRole("row", { name: /Автокредит · мінімум/ })).getByRole("button", {
+      within(screen.getByRole("row", { name: /^Автокредит .*мінімум/ })).getByRole("button", {
         name: "лише для читання",
       }),
     ).toBeTruthy();
+    // The open explanation is not covered by the tooltip of its own button.
+    const lock = within(screen.getByRole("row", { name: /^Автокредит .*мінімум/ })).getByRole("button", {
+      name: "лише для читання",
+    });
+    fireEvent.focus(lock);
+    expect(screen.getByRole("tooltip").textContent).toBe("лише для читання");
+    fireEvent.click(lock);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    // Two lines: the debt's name with its lock, the kind of the payment under it.
+    const head = screen.getByRole("row", { name: /^Автокредит .*мінімум/ }).querySelector("th")!;
+    expect(head.querySelector(".plan-label")!.textContent).toBe("Автокредит");
+    expect(head.querySelector(".plan-hint")!.textContent).toBe("мінімум");
   });
 
   it("BUD-17@poc FR 5: there is no tab «Перевитрати» — the tabs are «Бюджет», «План», «Порівняння», «Тренд» and «Грошовий потік»", async () => {

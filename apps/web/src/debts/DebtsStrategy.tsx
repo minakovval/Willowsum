@@ -137,6 +137,8 @@ export function DebtsStrategy({ debts }: { debts: readonly Debt[] }) {
                     label={t("debts.strategy.rateOf", { name: d.name })}
                     value={e.rate}
                     inputMode="decimal"
+                    className="debts-rate"
+                    suffix="%"
                     onChange={(rate) => set({ rate })}
                     error={e.rate !== "" && parseRate(e.rate) === null ? t("debts.plan.rateError") : null}
                   />

@@ -1067,7 +1067,7 @@ export const en: Messages = {
   "debts.strategy.enter":
     "Enter the minimum payment and the rate for debts that have none — then they take part in the calculation",
   "debts.strategy.minOf": "Min. payment: {name}",
-  "debts.strategy.rateOf": "Annual rate, %: {name}",
+  "debts.strategy.rateOf": "Annual rate: {name}",
   "debts.strategy.cardAmountOf": "{name}: pay off … / mo.",
   "debts.strategy.error": "Could not calculate the strategies — try again",
   "page.newRecurring": "New regular payment",
@@ -1139,6 +1139,8 @@ export const en: Messages = {
   "planning.plan.row.savings": "Savings without a goal",
   "planning.plan.row.debtMinimum": "{name} · minimum",
   "planning.plan.row.debtExtra": "{name} · extra",
+  "planning.plan.row.debtMinimumKind": "minimum",
+  "planning.plan.row.debtExtraKind": "extra",
   "planning.plan.row.unallocated": "Unallocated",
   "planning.plan.row.unallocatedHint": "negative — “Shortfall”",
   "planning.plan.locked": "read only",

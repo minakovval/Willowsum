@@ -157,6 +157,11 @@
   color: var(--ws-ink-muted);
 }
 
+/* The button is taller than the line of the name: it must not push the second line of the row away. */
+.plan-lock > .ws-icon-button {
+  margin-block: calc(var(--ws-space-1) * -1);
+}
+
 /* The lock's explanation hangs over the cells and above its row: the sticky name cell clips and stacks by itself. */
 .plan-table th.plan-name:has(.ws-popover) {
   z-index: var(--ws-layer-tooltip);
