@@ -8353,15 +8353,22 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   padding-inline-end: var(--ws-space-3);
 }
 
-/* The line between two rows runs across the whole card, the «›» slot too; the pager stands off the card. */
-[data-design="v2"] .ws-list-card .ws-datalist__cards > li + li {
-  border-block-start: 1px solid var(--ws-line);
-}
-
+/* DS-01 (density, v2): equal rows of a card are not ruled off; the pager stands off the card. */
 [data-design="v2"] .ws-list-card .ws-datalist__cards > li + li .ws-list-row {
   border-block-start: 0;
 }
 
 [data-design="v2"] .ws-list-card .ws-pagination {
   margin-block-start: var(--ws-space-3);
+}
+
+/* DS-01 (density, v2): the state word and «N % of the limit» share one line under the bar, wrapping only when narrow. */
+[data-design="v2"] .ws-usage {
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: var(--ws-space-2);
+}
+
+[data-design="v2"] .ws-usage-track {
+  flex: 0 0 100%;
 }
