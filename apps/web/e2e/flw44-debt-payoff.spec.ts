@@ -218,6 +218,12 @@ test.describe("with debts", () => {
     expect(avalanche.findIndex((r) => r.includes("Автокредит"))).toBeLessThan(
       avalanche.findIndex((r) => r.includes("Іпотека")),
     );
+    // The chart (BUD-19@poc FR 6): the same months of the card for both strategies at once, whatever the chosen one is.
+    const chart = main().getByRole("region", { name: "Коли закриється кожен борг" });
+    const barOf = (strategy: RegExp) =>
+      chart.getByRole("list", { name: strategy }).getByRole("listitem").filter({ hasText: "Visa" });
+    await expect(barOf(/^Avalanche/)).toContainText("5 міс.");
+    await expect(barOf(/^Snowball/)).toContainText("3 міс.");
     await expect(main().getByText("Avalanche").first()).toBeVisible();
     await expect(main().getByText("Snowball").first()).toBeVisible();
     await main()
