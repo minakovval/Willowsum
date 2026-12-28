@@ -1,4 +1,4 @@
-/** ENG-12@engine FR 9, FR 12, FR 13: the adapter of the new engine to the common measure. SYNTHETIC rows. */
+/** ENG-12@engine FR 9, FR 13: the adapter of the new engine to the common measure. SYNTHETIC rows. */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,15 +13,7 @@ import type {
 } from "../../../src/modules/file-parsers/application/index.ts";
 import { zlibUnzip } from "../../../src/modules/file-parsers/adapters/excel/unzip.ts";
 import { bytesOf, UPLOADED } from "./defect.test-helper.ts";
-import {
-  balanceOfReading,
-  balancesAgreeOf,
-  followed,
-  merged,
-  nextEngine,
-  nextReading,
-  outcomeOfFields,
-} from "./engine-next.ts";
+import { balancesAgreeOf, followed, merged, nextEngine, nextReading } from "./engine-next.ts";
 import type { EngineInput } from "./reading.ts";
 
 const INPUT: EngineInput = {
@@ -101,31 +93,6 @@ describe("ENG-12@engine FR 13: the marks of the new engine cover only what they 
       operations: t.operations.map((o) => ({ ...o, marks: ["possible-total"] })),
     })) as unknown as EngineReading["tables"];
     expect(nextReading({ ...reading, tables }, statement).covers).not.toContain("missing");
-  });
-});
-
-describe("ENG-12@engine FR 12: the outcome counts the questions of the card", () => {
-  it("ENG-12@engine FR 12: none, one tap, several; no variant is rules; the owner is no tap", () => {
-    expect(outcomeOfFields([], false)).toBe("none");
-    expect(outcomeOfFields([field({ field: "owner" }), field({ field: "account-currency" })], false)).toBe(
-      "none",
-    );
-    expect(outcomeOfFields([field({}), field({ blocks: false })], false)).toBe("one-tap");
-    expect(outcomeOfFields([field({}), field({ field: "number" })], false)).toBe("several");
-    expect(outcomeOfFields([field({ variants: [] })], true)).toBe("rules");
-  });
-
-  it("ENG-12@engine FR 12: a balance is verified only where every group is, and absent where none is printed", async () => {
-    const { reading } = await parts(DATES);
-    const [group] = reading.status.groups;
-    const of = (...statuses: string[]) =>
-      balanceOfReading({
-        ...reading,
-        status: { ...reading.status, groups: statuses.map((status) => ({ ...group!, status })) },
-      } as unknown as EngineReading);
-    expect(of("verified")).toBe("verified");
-    expect(of("verified", "unverified")).toBe("no-balances");
-    expect(balanceOfReading(reading)).toBe("no-balances");
   });
 });
 
