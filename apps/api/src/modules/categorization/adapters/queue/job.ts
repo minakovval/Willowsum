@@ -52,6 +52,7 @@ export const TRANSACTION_CREATED_JOB = defineJob({
   name: "categorization.transaction-created",
   schema: transactionCreated.schema,
   background: true,
+  batch: 25,
 });
 
 /**
@@ -130,7 +131,7 @@ const auditSchema = z.strictObject({
     .max(10),
 }) satisfies z.ZodType<AuditHandOff>;
 
-export const AUDIT_JOB = defineJob({ name: "categorization.audit", schema: auditSchema });
+export const AUDIT_JOB = defineJob({ name: "categorization.audit", schema: auditSchema, batch: 25 });
 
 /**
  * BUD-14 FR 7, EC1: the next part of a run of «Застосувати до N наявних транзакцій» or of its «Відмінити» (100 records,

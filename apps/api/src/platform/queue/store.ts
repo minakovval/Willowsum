@@ -1,5 +1,5 @@
 import type { HouseholdQueryRunner, ModuleDatabase } from "../db/module-db.ts";
-import { insertJob, type NewJob } from "./outbox.ts";
+import { insertJob, insertJobs, type NewJob } from "./outbox.ts";
 
 /**
  * The storage of one module's job queue and outbox (ARC-04 FR 1). The worker and the modules depend only on this
@@ -61,6 +61,18 @@ export interface JobStore {
    * the work) if the job is no longer this owner's.
    */
   complete(job: ClaimedJob, owner: string, work: (q: HouseholdQueryRunner) => Promise<void>): Promise<void>;
+  /**
+   * `complete` for a batch: in one household transaction takes up to `limit - 1` more jobs of the same name that are
+   * queued, due, light and never tried, runs `work` over all of them (the claimed one first) and marks them done. Jobs
+   * another transaction holds are skipped. Throws LeaseLostError (and rolls everything back) if the claimed job is no
+   * longer this owner's. Optional: without it every job runs alone.
+   */
+  completeMany?(
+    job: ClaimedJob,
+    owner: string,
+    limit: number,
+    work: (jobs: readonly ClaimedJob[], q: HouseholdQueryRunner) => Promise<void>,
+  ): Promise<void>;
   /** After a failed run: back to the queue after `delayMs`, or — at `maxAttempts` — to the dead-letter queue. */
   fail(
     job: ClaimedJob,
@@ -82,6 +94,8 @@ export interface JobStore {
   /** The worker stops: the job goes back to the queue now, without using an attempt. */
   release(job: ClaimedJob, owner: string): Promise<void>;
   enqueue(householdId: string, job: NewJob): Promise<boolean>;
+  /** `enqueue` of many jobs in one statement, in their order. Optional: without it `enqueue` is called for each. */
+  enqueueMany?(householdId: string, jobs: readonly NewJob[]): Promise<void>;
   pendingEvents(householdId: string, limit: number): Promise<PendingEvent[]>;
   markDispatched(householdId: string, ids: readonly string[]): Promise<void>;
   /**
@@ -206,6 +220,46 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
         if (done.rowCount !== 1) throw new LeaseLostError();
       }),
 
+    completeMany: (job, owner, limit, work) =>
+      db.inHousehold(job.householdId, async (q) => {
+        // The claimed row first, before any other lock. A module's erasure also locks its queue rows first
+        // (`adapters/db/erasure.ts`), so it waits for the whole batch or goes before it.
+        const own = await q.query(
+          `SELECT 1 FROM jobs WHERE household_id = $1 AND id = $2 AND state = 'running' AND lease_owner = $3 FOR UPDATE`,
+          [q.householdId, job.id, owner],
+        );
+        if (own.rowCount !== 1) throw new LeaseLostError();
+        const { rows } = await q.query<JobRow>(
+          `SELECT id, name, dedupe_key, payload, attempts, state, heavy, traceparent FROM jobs
+            WHERE household_id = $1 AND name = $2 AND state = 'queued' AND attempts = 0 AND NOT heavy
+              AND run_after <= now()
+            ORDER BY run_after, created_at
+            LIMIT $3
+            FOR UPDATE SKIP LOCKED`,
+          [q.householdId, job.name, limit - 1],
+        );
+        const more: ClaimedJob[] = rows.map((row) => ({
+          id: row.id,
+          householdId: q.householdId,
+          name: row.name,
+          key: row.dedupe_key,
+          payload: row.payload,
+          attempt: 1,
+          heavy: row.heavy,
+          traceparent: row.traceparent,
+        }));
+        await work([job, ...more], q);
+        // The claimed job must still be this owner's; the others are locked by this transaction since they were taken.
+        const done = await q.query(
+          `UPDATE jobs SET state = 'done', finished_at = now(), lease_owner = NULL, lease_until = NULL,
+             attempts = CASE WHEN id = $2 THEN attempts ELSE attempts + 1 END
+           WHERE household_id = $1
+             AND ((id = $2 AND state = 'running' AND lease_owner = $3) OR (id = ANY($4::uuid[]) AND state = 'queued'))`,
+          [q.householdId, job.id, owner, more.map((m) => m.id)],
+        );
+        if (done.rowCount !== more.length + 1) throw new LeaseLostError();
+      }),
+
     fail: (job, owner, errorClass, delayMs, maxAttempts) =>
       db.inHousehold(job.householdId, async (q) => {
         const { rows } = await q.query<{ state: string }>(
@@ -251,6 +305,8 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
       }),
 
     enqueue: (householdId, job) => db.inHousehold(householdId, (q) => insertJob(q, job)),
+
+    enqueueMany: (householdId, jobs) => db.inHousehold(householdId, (q) => insertJobs(q, jobs)),
 
     pendingEvents: (householdId, limit) =>
       db.inHousehold(householdId, async (q) => {

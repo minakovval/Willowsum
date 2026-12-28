@@ -81,6 +81,8 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, Rule>> = Object.freeze({
   "ws.job.name": str(NAME_RE, 64),
   // How many times a job ran before it went to the dead-letter queue (ARC-04 FR 4: at most 8).
   "ws.job.attempts": int(1, 100),
+  // How many jobs one batch of the queue held (NFR-04): a count only.
+  "ws.job.batch": int(1, 10_000),
   "ws.outcome": str(/^(success|failure)$/, 16),
   // The ledger's daily integrity check (FIN-04 AC6): which check failed and for how many entries, and how many spaces
   // could not be checked — never amounts, accounts or spaces.

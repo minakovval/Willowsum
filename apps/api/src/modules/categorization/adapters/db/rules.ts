@@ -94,6 +94,16 @@ async function rulesForNew(q: HouseholdQueryRunner, householdId: string): Promis
   return rules;
 }
 
+/**
+ * Keeps the space's rules as they are until the caller's transaction ends: a change of them (`lockRules`) waits, other
+ * holders of this shared lock do not.
+ */
+export async function shareRules(q: HouseholdQueryRunner): Promise<void> {
+  await q.query(`SELECT pg_advisory_xact_lock_shared(hashtextextended('categorization.rules:' || $1, 0))`, [
+    q.householdId,
+  ]);
+}
+
 export function rulesTx(q: HouseholdQueryRunner): RulesTx {
   return {
     async lockRules(householdId) {

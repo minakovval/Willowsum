@@ -8,9 +8,11 @@ import {
   JobDeferred,
   MAX_ATTEMPTS,
   retryDelayMs,
+  type JobContext,
   type JobDefinition,
   type JobHandler,
 } from "./define.ts";
+import type { NewJob } from "./outbox.ts";
 import { LeaseLostError, type ClaimedJob, type JobStore } from "./store.ts";
 import type { Wakeups } from "./wakeups.ts";
 
@@ -110,6 +112,9 @@ export const DEFAULT_POLL_MS = 1_000;
 export const DEFAULT_SWEEP_MS = 10_000;
 export const DEFAULT_BACKGROUND_MAX_WAIT_MS = 30_000;
 
+/** The batch is not to be done as one: rolled back, the claimed job runs alone. */
+class BatchRefused extends Error {}
+
 function errorClass(error: unknown): string {
   const name = error instanceof Error ? error.constructor.name || error.name : typeof error;
   return /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(name) ? name : "Error";
@@ -199,22 +204,89 @@ export function createWorker(options: WorkerOptions): Worker {
   async function dispatch(store: JobStore, householdId: string): Promise<number> {
     const events = await store.pendingEvents(householdId, batch);
     if (events.length === 0) return 0;
+    // One insert for each consumer; a crash before markDispatched hands the events over again (the keys keep one job).
+    const byConsumer = new Map<string, NewJob[]>();
     for (const event of events)
       for (const s of subscriptions) {
         if (s.event.name !== event.name || s.event.version !== event.version) continue;
-        await byModule.get(s.consumer)!.store.enqueue(householdId, {
+        const jobs = byConsumer.get(s.consumer) ?? [];
+        jobs.push({
           name: s.job.name,
           key: event.id,
           payload: event.payload,
           heavy: s.job.heavy === true,
           traceparent: event.traceparent,
         });
+        byConsumer.set(s.consumer, jobs);
       }
+    for (const [consumer, jobs] of byConsumer) {
+      const target = byModule.get(consumer)!.store;
+      if (target.enqueueMany) await target.enqueueMany(householdId, jobs);
+      else for (const job of jobs) await target.enqueue(householdId, job);
+    }
     await store.markDispatched(
       householdId,
       events.map((e) => e.id),
     );
     return events.length;
+  }
+
+  function context(handler: JobHandler, job: ClaimedJob): JobContext<unknown> {
+    return {
+      id: job.id,
+      householdId: job.householdId,
+      key: job.key,
+      payload: handler.job.schema.parse(job.payload),
+      attempt: job.attempt,
+      signal: abort.signal,
+    };
+  }
+
+  const carrier = (job: ClaimedJob) => (job.traceparent ? { traceparent: job.traceparent } : undefined);
+
+  /**
+   * NFR-04: the claimed job and the queued ones of its name in one transaction (`JobStore.completeMany`). False — the
+   * batch was rolled back (or not run) and the claimed job is to run alone, so a failure is counted against one job
+   * exactly as without batches. A lost lease and a stopping worker are thrown on to the caller.
+   */
+  async function completeBatch(store: JobStore, handler: JobHandler, job: ClaimedJob): Promise<boolean> {
+    const size = handler.job.batch ?? 1;
+    if (!store.completeMany || size < 2 || job.heavy || job.attempt !== 1) return false;
+    let held = 0;
+    try {
+      await store.completeMany(job, owner, size, async (jobs, q) => {
+        held = jobs.length;
+        if (jobs.length === 1) return handler.run(context(handler, job), q);
+        const contexts = jobs.map((j) => context(handler, j));
+        if (handler.batchable && !(await handler.batchable(contexts, q))) throw new BatchRefused();
+        if (handler.runMany) return handler.runMany(contexts, q);
+        for (const [i, j] of jobs.entries()) {
+          if (abort.signal.aborted) throw new BatchRefused();
+          // The claimed job runs in the span around the batch; each other one in the trace of its own request.
+          if (i === 0) await handler.run(contexts[i]!, q);
+          else
+            await runJob(j.name, carrier(j), () => handler.run(contexts[i]!, q), { failureSeverity: "warn" });
+        }
+      });
+    } catch (error) {
+      // A batch of the claimed job alone was that job's own run: its failure is counted, not run a second time.
+      if (error instanceof LeaseLostError || stopped || held === 1) throw error;
+      // The class only; the claimed job's own run reports the failure if it is its own.
+      if (!(error instanceof BatchRefused))
+        logEvent("job.batch_rolled_back", "warn", {
+          "ws.module": store.module,
+          "ws.job.name": job.name,
+          "error.type": errorClass(error),
+        });
+      return false;
+    }
+    if (held > 1)
+      logEvent("job.batch_done", "info", {
+        "ws.module": store.module,
+        "ws.job.name": job.name,
+        "ws.job.batch": held,
+      });
+    return true;
   }
 
   function execute(store: JobStore, handler: JobHandler, job: ClaimedJob): void {
@@ -227,21 +299,11 @@ export function createWorker(options: WorkerOptions): Worker {
       try {
         await runJob(
           job.name,
-          job.traceparent ? { traceparent: job.traceparent } : undefined,
-          () =>
-            store.complete(job, owner, (q) =>
-              handler.run(
-                {
-                  id: job.id,
-                  householdId: job.householdId,
-                  key: job.key,
-                  payload: handler.job.schema.parse(job.payload),
-                  attempt: job.attempt,
-                  signal: abort.signal,
-                },
-                q,
-              ),
-            ),
+          carrier(job),
+          async () => {
+            if (await completeBatch(store, handler, job)) return;
+            await store.complete(job, owner, (q) => handler.run(context(handler, job), q));
+          },
           { failureSeverity: "warn" },
         );
       } catch (error) {
