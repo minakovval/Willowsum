@@ -539,6 +539,40 @@ describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown 
     expect(shown).not.toContain('"cells"');
   });
 
+  it("ENG-08@engine FR 13: only a money key keeps its decimals, and only under 12 whole digits", async () => {
+    const w = await world(SECRET);
+    const sealed = w.sealed();
+    const [first, ...others] = sealed.engine!.open;
+    const read = {
+      record: 1,
+      magnitude: "12345678901.5",
+      fee: "123456789012.5",
+      words: "0.123456789012345",
+    };
+    const open = [{ ...first!, variants: [{ answers: {}, reads: [read] }] }, ...others];
+    const rows = encode(JSON.stringify({ ...sealed, engine: { ...sealed.engine!, open } }));
+    await w.tx.upsertParse({ ...w.parse(), rowsSealed: rows });
+    const [shown] = (await w.view())!.reading.open[0]!.variants[0]!.reads!;
+    // 11 whole digits are a sum, 12 may be a card's number.
+    expect(shown).toMatchObject({ magnitude: "12345678901.5", fee: "…9012.5", words: "0.…2345" });
+  });
+
+  it("ENG-08@engine FR 2: an answer touches a table's operations and its unrecognised rows, no other line", () => {
+    const table = (firstRecord: number) => ({ firstRecord, operations: [{ record: firstRecord + 1 }] });
+    const line = (record: number, kind: string) => ({ record, class: kind });
+    const reading = {
+      tables: [table(1), table(10)],
+      report: [
+        line(2, "operation"),
+        line(3, "unrecognised"),
+        line(4, "total"),
+        line(12, "unrecognised"),
+        line(13, "unrecognised"),
+      ],
+    } as unknown as Parameters<typeof rowCounts>[0];
+    expect(rowCounts(reading)).toEqual([2, 3]);
+  });
+
   it("ENG-08@engine FR 6: the reading shown holds no name of an account, only its last 4 digits", async () => {
     const w = await world(SECRET);
     const sealed = w.sealed();

@@ -1,0 +1,632 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { I18nProvider } from "@willowsum/i18n";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthApiProvider } from "../../auth/api.ts";
+import { fakeApi, plain, problem, resetAuthState, type Call, type Reply } from "../../auth/testing.tsx";
+import { importPath } from "../../routing/routes.ts";
+import { resetNavigationSession } from "../../routing/session.ts";
+import { QuestionsStep } from "../QuestionsStep.tsx";
+import { POLLING } from "../useImportStep.ts";
+import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
+import type { Reading } from "./readingApi.ts";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+/** ENG-08@engine: the confirmation card on the step «Перевірка». Synthetic data only; the readings are invented. */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const PARSE = "00000000-0000-4000-8000-0000000000a1";
+const FILE = `/v1/import/batches/${BATCH}/files/${F1}`;
+
+interface Model {
+  /** The reading of the file; `null` — read the old way, the parse says nothing of an engine. */
+  reading: Reading | null;
+  /** The reading after an answer; default: nothing left open. */
+  after?: Reading;
+  reopened?: { table: number; field: string }[];
+  answer?: () => Reply;
+  errors?: number;
+  /** The account the file is bound to; default: none. */
+  account?: string;
+}
+
+function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
+  let reading = m.reading;
+  const open = () =>
+    (reading?.open ?? []).filter((f) => f.blocks).map(({ field, table }) => ({ field, table }));
+  const refusals = () =>
+    open().length > 0
+      ? [
+          {
+            code: "engine-fields",
+            message: { uk: "Підтвердьте, як читати файл", en: "Confirm how to read the file" },
+            files: [{ fileId: F1, fields: open(), flags: [] }],
+          },
+        ]
+      : [];
+  const ok = (body: unknown): Reply => ({ status: 200, body });
+  const handlers: Record<string, (c: Call, u: URL) => Reply> = {
+    [`GET /v1/import/batches/${BATCH}`]: () =>
+      ok({
+        id: BATCH,
+        state: "needs-review",
+        version: 1,
+        files: { accepted: 1, rejected: 0 },
+        fileList: [{ id: F1, position: 1, fileName: "synthetic.csv", status: "accepted", format: "csv" }],
+      }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () =>
+      ok({
+        batch: { id: BATCH, state: "needs-review" },
+        progress: { pending: 0, parsed: 1, failed: 0 },
+        files: [
+          {
+            fileId: F1,
+            state: "parsed",
+            accountId: m.account ?? null,
+            rowCount: 3,
+            checks: {
+              currency: "EUR",
+              flags: [],
+              ...(m.reading && { engine: { open: open(), review: null, systemAnswered: 0 } }),
+            },
+          },
+        ],
+      }),
+    [`GET /v1/import/batches/${BATCH}/readiness`]: () =>
+      ok({ ready: refusals().length === 0, refusals: refusals(), codes: [], files: [] }),
+    [`GET /v1/import/batches/${BATCH}/decisions`]: () => ok({ decisions: [], nextCursor: null }),
+    [`GET ${FILE}/review`]: () =>
+      ok({
+        counts: {
+          rows: 3,
+          states: {
+            ok: open().length ? 0 : 3,
+            "needs-review": 0,
+            "needs-clarification": 0,
+            error: m.errors ?? 0,
+            excluded: 0,
+          },
+          changed: 0,
+          signUnconfirmed: 0,
+        },
+        signGroup: { rows: 0, action: null },
+        analysis: { columns: [], dates: null, numbers: null, sign: null },
+      }),
+    [`GET ${FILE}/review/rows`]: () => ok({ items: [], nextCursor: null }),
+    [`GET ${FILE}/duplicates`]: () => ok({ items: [], nextCursor: null }),
+    [`GET ${FILE}/rows`]: () => ok({ items: [], nextCursor: null }),
+    [`GET ${FILE}/comparison`]: () =>
+      ok({
+        reimport: false,
+        rows: [],
+        missing: [],
+        counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+      }),
+    [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ok({ rowCount: 0, files: [], accounts: [] }),
+    [`GET ${FILE}/reading`]: () => ok({ reading }),
+    [`POST ${FILE}/reading/answers`]: () => {
+      const reply = m.answer?.();
+      if (reply) return reply;
+      reading = m.after ?? { ...reading!, open: [] };
+      return ok({ state: "needs-review", parseId: PARSE, reopened: m.reopened ?? [] });
+    },
+    [`GET ${FILE}/review/original`]: () =>
+      ok({
+        page: 1,
+        pages: 1,
+        lines: 4,
+        headerRow: 1,
+        columns: 3,
+        width: 3,
+        rows: [
+          { row: 1, cells: ["Date", "Description", "Amount"] },
+          { row: 2, cells: ["03.04.2024", "Netflix", "12.50"] },
+          { row: 3, cells: ["04.04.2024", "Market", "1.234"] },
+        ],
+      }),
+    ...over,
+  };
+  return fakeApi(handlers);
+}
+
+const show = (client: ReturnType<typeof api>["client"]) => {
+  window.location.hash = `#${importPath(BATCH, "review")}`;
+  return render(
+    <I18nProvider initialLocale="uk">
+      <AuthApiProvider value={client}>
+        <main>
+          <QuestionsStep batchId={BATCH} />
+        </main>
+      </AuthApiProvider>
+    </I18nProvider>,
+  );
+};
+const card = async () =>
+  (await screen.findByText("synthetic.csv", { selector: "p bdi" })).closest("section") as HTMLElement;
+const choices = (of: HTMLElement) =>
+  within(of)
+    .getAllByRole("group")
+    .map((g) =>
+      within(g)
+        .getAllByRole("button")
+        .map((b) => plain(b.textContent)),
+    );
+const apply = () => screen.getByText("Застосувати").closest("a, button") as HTMLElement;
+/** The sentence a screen reader reads with «Застосувати». */
+const reasonOfApply = () =>
+  document.getElementById(apply().getAttribute("aria-describedby") ?? "")?.textContent;
+const chosen = (of: HTMLElement) =>
+  of.querySelectorAll('[aria-checked="true"], [aria-pressed="true"], :checked');
+const answers = (calls: Call[]) =>
+  calls.filter((c) => c.method === "POST" && c.path.endsWith("/reading/answers")).map((c) => c.body);
+const title = (name: RegExp) =>
+  waitFor(() => {
+    const h = screen.getByRole("heading", { level: 2 });
+    expect(plain(h.textContent)).toMatch(name);
+    return h;
+  });
+
+/** A file with neither the direction nor the order of day and month proven: four whole readings of one row. */
+const JOINT = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
+const joint = () =>
+  readingOf([
+    { field: "date-order", variants: JOINT },
+    { field: "direction", variants: JOINT },
+  ]);
+
+beforeEach(() => {
+  resetAuthState();
+  resetNavigationSession();
+  installMatchMedia({ width: 1280 });
+  POLLING.ms = 1;
+});
+afterEach(cleanup);
+
+describe("ENG-08@engine: the card", () => {
+  it("ENG-08@engine: the card asks only the open fields that change what is written — a harmless one is not there", async () => {
+    show(
+      api({
+        reading: readingOf([
+          { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+          { field: "balance", blocks: false, variants: [fieldA("x", "1"), fieldA("y", "2")] },
+        ]),
+      }).client,
+    );
+    const c = await card();
+    expect(choices(c)).toHaveLength(1);
+    await title(/^1 питання перед записом$/);
+  });
+
+  it("ENG-08@engine FR2: one row in words — date, description, expense or income, money and account — with its ready variants and the file's own cells", async () => {
+    show(api({ reading: joint() }).client);
+    const c = await card();
+    expect(within(c).getByRole("heading", { level: 3 }).textContent).toBe(
+      "Як правильно прочитати цей рядок?",
+    );
+    const [group] = choices(c);
+    expect(group).toHaveLength(4);
+    expect(group![0]).toMatch(/3 квіт\..*, Netflix, витрата 12,50 €, рахунок у євро/);
+    expect(group![3]).toMatch(/4 бер\..*, Netflix, надходження 12,50 €, рахунок у євро/);
+    expect(c.textContent).not.toMatch(/dmy|mdy|as-marked|direction|date-order|UTF|CSV/);
+    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 03.04.2024 · Netflix · 12.50"));
+    expect(plain(c.textContent)).toContain("Відповідь вплине на 3 рядки.");
+    // The approved look: each row in two lines, «date, description» over the money.
+    expect(c.querySelectorAll(".imp-card-option br").length).toBeGreaterThan(0);
+  });
+
+  it("ENG-08@engine: the card says which row it shows and opens the original at it", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({ reading: joint() });
+    show(client);
+    const c = await card();
+    await user.click(within(c).getByRole("button", { name: /Відкрити файл «synthetic.csv»/ }));
+    await screen.findByRole("complementary", { name: "Оригінал файлу" });
+    expect(calls.some((x) => x.path.endsWith("/review/original"))).toBe(true);
+  });
+
+  it("ENG-08@engine FR8: nothing is chosen beforehand and one tap posts exactly that variant's answers with the parse", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({ reading: joint() });
+    show(client);
+    const c = await card();
+    expect(within(c).queryByRole("radio")).toBeNull();
+    expect(c.querySelector('[aria-checked="true"], [aria-pressed="true"]')).toBeNull();
+    await user.click(within(c).getAllByRole("button", { name: /Netflix/ })[2]!);
+    await waitFor(() => expect(answers(calls)).toEqual([{ parseId: PARSE, set: JOINT[2]!.answers }]));
+    const done = await title(/^Питань немає$/);
+    await waitFor(() => expect(document.activeElement).toBe(done));
+  });
+
+  const remembered = (mark: "as-previous" | "format-changed" | "conflict") =>
+    readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf({ field: "date-order", mark, answers: fieldD("mdy").answers }),
+    );
+
+  it.each([
+    ["as-previous", "як у попередньому файлі"],
+    ["format-changed", "вигляд файлу змінився"],
+  ] as const)(
+    "ENG-08@engine FR8: a field remembered as %s is shown filled, is posted only by «Підтвердити» and «Застосувати» waits; «Змінити» opens the variants",
+    async (mark, badge) => {
+      const user = userEvent.setup();
+      const reading = remembered(mark);
+      const { client, calls } = api({ reading });
+      show(client);
+      const c = await card();
+      within(c).getByText(badge);
+      expect(plain(c.textContent)).toMatch(/4 бер\. 2024/);
+      expect(within(c).queryByRole("group")).toBeNull();
+      expect(apply().getAttribute("aria-disabled")).toBe("true");
+      expect(answers(calls)).toEqual([]);
+      await user.click(within(c).getByRole("button", { name: "Змінити" }));
+      expect(choices(c)[0]).toHaveLength(2);
+      cleanup();
+      const again = api({ reading });
+      show(again.client);
+      await user.click(within(await card()).getByRole("button", { name: "Підтвердити" }));
+      await waitFor(() =>
+        expect(answers(again.calls)).toEqual([{ parseId: PARSE, set: fieldD("mdy").answers }]),
+      );
+    },
+  );
+
+  it("ENG-08@engine FR8: where the file says otherwise nothing is filled in — the variants are shown with the badge", async () => {
+    show(api({ reading: remembered("conflict") }).client);
+    const c = await card();
+    within(c).getByText("у файлі інакше, ніж раніше");
+    expect(choices(c)[0]).toHaveLength(2);
+    expect(within(c).queryByRole("button", { name: "Підтвердити" })).toBeNull();
+    expect(within(c).queryByRole("button", { name: "Змінити" })).toBeNull();
+  });
+
+  it("ENG-08@engine AC5: the date order unanswered — no variant is chosen and «Застосувати» is unavailable with its reason", async () => {
+    show(
+      api({ reading: readingOf([{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }]) }).client,
+    );
+    const c = await card();
+    expect(choices(c)[0]).toHaveLength(2);
+    expect(chosen(c)).toHaveLength(0);
+    expect(apply().getAttribute("aria-disabled")).toBe("true");
+    expect(reasonOfApply()).toBe("Підтвердьте, як читати файл");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ENG-08@engine AC6: two columns fit the amount — two sums, neither chosen, and «Застосувати» is unavailable", async () => {
+    show(
+      api({ reading: readingOf([{ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] }]) })
+        .client,
+    );
+    const c = await card();
+    expect(choices(c)[0]!.map((x) => /витрата [^,]+,\d\d €/.exec(x)![0])).toEqual([
+      "витрата 20,00 €",
+      "витрата 18,40 €",
+    ]);
+    expect(chosen(c)).toHaveLength(0);
+    expect(apply().getAttribute("aria-disabled")).toBe("true");
+    expect(reasonOfApply()).toBe("Підтвердьте, як читати файл");
+  });
+
+  it("ENG-08@engine AC11: a file that proves every field has no card and no further request; «Застосувати» is available", async () => {
+    const { client, calls } = api({ reading: readingOf([]) });
+    show(client);
+    await title(/^Питань немає$/);
+    expect(document.querySelector("section.imp-q")).toBeNull();
+    expect(apply().getAttribute("aria-disabled")).not.toBe("true");
+    expect(calls.filter((x) => x.path.endsWith("/reading"))).toEqual([]);
+  });
+
+  it("ENG-08@engine: edge case 5 — the date order and the year stand apart on one screen", async () => {
+    show(
+      api({
+        reading: readingOf([
+          { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+          {
+            field: "year",
+            variants: [
+              { answers: { tables: { "0": { year: 2023 } } }, reads: [readOf(1, "2023-04-03", "12.50")] },
+              { answers: { tables: { "0": { year: 2024 } } }, reads: [readOf(1, "2024-04-03", "12.50")] },
+            ],
+          },
+        ]),
+      }).client,
+    );
+    const c = await card();
+    expect(
+      within(c)
+        .getAllByRole("heading", { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(["Коли була операція?", "Який це рік?"]);
+    await title(/^2 питання перед записом$/);
+  });
+
+  it("ENG-08@engine: edge case 6 — no one row serves both fields — the variants show two rows, each for its own", async () => {
+    const reading = readingOf([
+      {
+        field: "date-order",
+        variants: [
+          { ...fieldD("dmy"), reads: [readOf(1, "2024-04-03", "0"), readOf(2, "2024-04-04", "5")] },
+          { ...fieldD("mdy"), reads: [readOf(1, "2024-03-04", "0"), readOf(2, "2024-04-04", "5")] },
+        ],
+      },
+    ]);
+    show(api({ reading }).client);
+    const c = await card();
+    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
+    expect(plain(c.textContent)).toContain("У файлі: 03.04.2024 · Netflix · 12.50");
+  });
+});
+
+describe("ENG-08@engine: rows, sums and fields of the same name", () => {
+  it("ENG-08@engine: edge case 6 — two fields with rows of their own say each its row", async () => {
+    const reading = readingOf([
+      { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+      {
+        field: "number",
+        variants: (["comma", "dot"] as const).map((number) => ({
+          answers: { tables: { "0": { number } } },
+          reads: [readOf(2, "2024-04-04", number === "comma" ? "1.234" : "1234")],
+        })),
+      },
+    ]);
+    show(api({ reading }).client);
+    const c = await card();
+    const [dates, numbers] = choices(c);
+    expect(dates!.every((x) => x.startsWith("3 квіт") || x.startsWith("4 бер"))).toBe(true);
+    expect(numbers).toEqual(["1,234 €", "1 234,00 €"]);
+    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
+    expect(plain(c.textContent)).toContain("У файлі: 03.04.2024 · Netflix · 12.50");
+  });
+
+  it("ENG-08@engine FR2: a sum that is not a decimal is shown as the text it came as", async () => {
+    const variants = (["dmy", "mdy"] as const).map((order) => {
+      const read = fieldD(order).reads![0]!;
+      return {
+        ...fieldD(order),
+        reads: [
+          {
+            ...read,
+            magnitude: "…9012.50",
+            amount: "-…9012.50",
+            fee: "…2222",
+            balance: "…1111",
+            original: { amount: "…3333", currency: "USD" },
+          },
+        ],
+      };
+    });
+    show(api({ reading: readingOf([{ field: "date-order", variants }]) }).client);
+    const [group] = choices(await card());
+    expect(group).toHaveLength(2);
+    for (const sum of ["…9012.50", "…2222", "…3333"]) expect(group![0]).toContain(sum);
+  });
+
+  it("ENG-08@engine FR8: two state words remembered are confirmed together, each shown with its row", async () => {
+    const user = userEvent.setup();
+    const of = (value: string) => ({ tables: { "0": { states: [{ value, meaning: "void" as const }] } } });
+    const reading = readingOf(
+      ["X", "Y"].map((value, at) => ({
+        field: "state",
+        example: at + 1,
+        variants: (["passed", "void"] as const).map((meaning) => ({
+          answers: { tables: { "0": { states: [{ value, meaning }] } } },
+        })),
+      })),
+      memoryOf({
+        field: "state",
+        mark: "as-previous",
+        answers: {
+          tables: { "0": { states: [...of("X").tables["0"].states, ...of("Y").tables["0"].states] } },
+        },
+      }),
+    );
+    // One entry per word, as two tables of the memory would not say it: each field takes its own.
+    const two = {
+      ...reading,
+      remembered: [
+        {
+          ...reading.remembered![0]!,
+          fields: ["X", "Y"].map((v) => ({ field: "state", mark: "as-previous" as const, answers: of(v) })),
+        },
+      ],
+    };
+    const { client, calls } = api({ reading: two });
+    show(client);
+    const c = await card();
+    expect(within(c).getAllByRole("button", { name: "Змінити" })).toHaveLength(2);
+    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
+    await user.click(within(c).getByRole("button", { name: "Підтвердити" }));
+    await waitFor(() =>
+      expect(answers(calls)).toEqual([
+        {
+          parseId: PARSE,
+          set: {
+            tables: { "0": { states: [...of("X").tables["0"].states, ...of("Y").tables["0"].states] } },
+          },
+        },
+      ]),
+    );
+  });
+
+  it("IMP-08@engine: a file read by the new engine is asked no date, number or sign question beside its card", async () => {
+    const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
+    const { client } = api(
+      { reading: readingOf([{ field: "direction", variants }]) },
+      {
+        [`GET ${FILE}/review`]: () => ({
+          status: 200,
+          body: {
+            counts: {
+              rows: 3,
+              states: { ok: 0, "needs-review": 0, "needs-clarification": 0, error: 0, excluded: 0 },
+              changed: 0,
+              signUnconfirmed: 3,
+            },
+            signGroup: { rows: 3, action: null },
+            analysis: { columns: [], dates: null, numbers: null, sign: null },
+          },
+        }),
+      },
+    );
+    show(client);
+    await card();
+    await title(/^1 питання перед записом$/);
+    expect(document.querySelectorAll("section.imp-q")).toHaveLength(1);
+  });
+
+  it("IMP-08@engine: «Пропустити всі рядки» does not take the rows of a file whose card waits", async () => {
+    const rows = (fileId: string) => ({ fileId, rows: [2, 3], leftOut: [] });
+    const account = (fileId: string) => ({
+      fileId,
+      accountId: null,
+      name: null,
+      rows: 2,
+      sums: [],
+      unknownAmountRows: 2,
+      unknownCurrencyRows: 0,
+    });
+    const others = ["00000000-0000-4000-8000-0000000000f2", "00000000-0000-4000-8000-0000000000f3"];
+    const files = [F1, ...others];
+    const { client } = api(
+      { reading: joint(), account: "00000000-0000-4000-8000-0000000000c1" },
+      {
+        [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+          status: 200,
+          body: { rowCount: 6, files: files.map(rows), accounts: files.map(account) },
+        }),
+      },
+    );
+    show(client);
+    await card();
+    // Six rows with an error in three files; the two of the waiting file are not offered to be skipped.
+    const skip = await screen.findByRole("button", { name: /Пропустити/ });
+    expect(plain(skip.textContent)).toBe("Пропустити всі рядки з помилкою (4 рядки)");
+  });
+});
+
+describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
+  it("IMP-05@engine AC6: a number that reads two ways is one question with the row in both readings, posted for the column", async () => {
+    const user = userEvent.setup();
+    const variants = [
+      { answers: { tables: { "0": { number: "comma" } } }, reads: [readOf(2, "2024-04-04", "1.234")] },
+      { answers: { tables: { "0": { number: "dot" } } }, reads: [readOf(2, "2024-04-04", "1234")] },
+    ];
+    const { client, calls } = api({ reading: readingOf([{ field: "number", variants }]) });
+    show(client);
+    const c = await card();
+    expect(choices(c)[0]!.map((x) => /витрата (.+?) €/.exec(x)![1])).toEqual(["1,234", "1 234,00"]);
+    await title(/^1 питання перед записом$/);
+    await user.click(within(c).getByRole("button", { name: /234,00/ }));
+    await waitFor(() => expect(answers(calls)).toEqual([{ parseId: PARSE, set: variants[1]!.answers }]));
+  });
+
+  it("IMP-08@engine AC1: «03.04.2024» with no proof of the order shows both days, none chosen, and «Застосувати» waits", async () => {
+    show(
+      api({ reading: readingOf([{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }]) }).client,
+    );
+    const c = await card();
+    const [group] = choices(c);
+    expect(group![0]).toMatch(/^3 квіт\. 2024/);
+    expect(group![1]).toMatch(/^4 бер\. 2024/);
+    expect(chosen(c)).toHaveLength(0);
+    expect(apply().getAttribute("aria-disabled")).toBe("true");
+    expect(reasonOfApply()).toBe("Підтвердьте, як читати файл");
+  });
+
+  it("IMP-08@engine: the direction is «витрата» or «надходження» of the sum; the rows that wait for it are not «rows that cannot be imported»", async () => {
+    const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
+    show(api({ reading: readingOf([{ field: "direction", variants }]), errors: 3 }).client);
+    const c = await card();
+    expect(choices(c)[0]!.map((x) => x.replace(/.*Netflix, /, ""))).toEqual([
+      "витрата 12,50 €, рахунок у євро",
+      "надходження 12,50 €, рахунок у євро",
+    ]);
+    await title(/^1 питання перед записом$/);
+    expect(screen.queryByRole("button", { name: "Пропустити ці рядки" })).toBeNull();
+  });
+
+  it("ENG-08@engine: an answer that opens a field again marks it «потрібно підтвердити знову»", async () => {
+    const user = userEvent.setup();
+    const direction = readingOf([
+      { field: "direction", variants: variantsOf(["dmy"], ["as-marked", "reversed"]) },
+    ]);
+    show(
+      api({
+        reading: readingOf([{ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] }]),
+        after: direction,
+        reopened: [{ table: 0, field: "direction" }],
+      }).client,
+    );
+    await user.click(within(await card()).getByRole("button", { name: /18,40/ }));
+    await screen.findByText("потрібно підтвердити знову");
+    const c = await card();
+    await waitFor(() => expect(document.activeElement).toBe(within(c).getByRole("heading", { level: 3 })));
+  });
+});
+
+describe("ENG-08@engine: the states and the ways out", () => {
+  it("ENG-08@engine: a file read again meanwhile (409) is loaded anew and says so", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({ reading: joint(), answer: () => problem(409, "BATCH_STATE_CONFLICT") });
+    show(client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await screen.findByText(/Файл тим часом перечитано/);
+    await waitFor(() => expect(calls.filter((x) => x.path.endsWith("/reading"))).toHaveLength(2));
+  });
+
+  it("ENG-08@engine: another failure keeps the card with the reason and «Спробувати ще раз»", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({ reading: joint(), answer: () => problem(500, "INTERNAL") });
+    show(client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[1]!);
+    await screen.findByText("Відповідь не збережено: сервер не зміг її прийняти.");
+    expect(choices(await card())[0]).toHaveLength(4);
+    await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    await waitFor(() => expect(answers(calls)).toHaveLength(2));
+    expect(answers(calls)[1]).toEqual({ parseId: PARSE, set: JOINT[1]!.answers });
+  });
+
+  it("ENG-08@engine: the whole card is answered with the keyboard alone, and moving over the variants answers nothing", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({ reading: joint() });
+    show(client);
+    const buttons = within(await card()).getAllByRole("button", { name: /Netflix/ });
+    buttons[0]!.focus();
+    await user.keyboard("{ArrowRight}");
+    await user.tab();
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(answers(calls)).toEqual([]);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(answers(calls)).toHaveLength(1));
+  });
+
+  it("ENG-08@engine FR9: an account of another currency than the file's names both and leads to «Рахунки»", async () => {
+    show(
+      api({
+        reading: readingOf([
+          { field: "account-currency", variants: [], contradiction: { chosen: "EUR", file: ["USD"] } },
+        ]),
+      }).client,
+    );
+    const c = await card();
+    expect(c.textContent).toContain("Ви обрали рахунок у EUR, а у файлі є USD.");
+    expect(within(c).getByRole("link", { name: "Рахунки" }).getAttribute("href")).toContain("accounts");
+    expect(within(c).queryByRole("group")).toBeNull();
+  });
+
+  it("ENG-08@engine FR2: a field without variants has one «Виправити правила» — under its note, not again in the footer", async () => {
+    show(api({ reading: readingOf([{ field: "fee", variants: [] }]) }).client);
+    const c = await card();
+    expect(c.textContent).toContain("Натисніть «Виправити правила»");
+    expect(within(c).getAllByRole("link", { name: "Виправити правила" })).toHaveLength(1);
+  });
+
+  it("ENG-08@engine FR16: a file read the old way asks for no reading and shows no card", async () => {
+    const { client, calls } = api({ reading: null });
+    show(client);
+    await title(/^Питань немає$/);
+    expect(calls.filter((x) => x.path.includes("/reading"))).toEqual([]);
+  });
+});

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { plain } from "../../auth/testing.tsx";
 import { cardOf, mergedAnswers, type CardContext } from "./cardModel.ts";
 import type { OpenField } from "./readingApi.ts";
-import { fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
+import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
 
 const context = (reading: ReturnType<typeof readingOf>): CardContext => ({
   locale: "uk",
@@ -99,6 +99,49 @@ describe("ENG-08@engine: the words of a card", () => {
       { field: "direction", variants },
     ]);
     expect(plain(cardOf(reading, context(reading))!.fields[0]!.options[0]!.label)).toContain(said);
+  });
+
+  /** Two state words of one table: the server asks a field for each, and both are `state`. */
+  const twoStates = () =>
+    readingOf(
+      ["X", "Y"].map((value, at) => ({
+        field: "state",
+        example: at + 1,
+        variants: (["passed", "void"] as const).map((meaning) => ({
+          answers: { tables: { "0": { states: [{ value, meaning }] } } },
+        })),
+      })),
+    );
+
+  it("ENG-08@engine FR8: the answers of two state words, or two records, of one table are all sent", () => {
+    const [x, y] = twoStates().open.map((f) => f.variants[0]!.answers);
+    expect(mergedAnswers([x!, y!]).tables!["0"]!.states).toEqual([
+      { value: "X", meaning: "passed" },
+      { value: "Y", meaning: "passed" },
+    ]);
+    const record = (n: number) => ({
+      tables: { "0": { recordClasses: [{ record: n, value: "total" as const }] } },
+    });
+    expect(mergedAnswers([record(1), record(2)]).tables!["0"]!.recordClasses).toHaveLength(2);
+    const owners = (key: string) => ({ accounts: { owners: { [key]: "a1" } } });
+    expect(mergedAnswers([owners("x"), owners("y")]).accounts!.owners).toEqual({ x: "a1", y: "a1" });
+  });
+
+  it("ENG-08@engine FR2: two fields of one name are told apart, each by its own row", () => {
+    const reading = twoStates();
+    const card = cardOf(reading, context(reading))!;
+    expect(new Set(card.fields.map((f) => f.key)).size).toBe(2);
+    expect(card.fields.map((f) => f.row)).toEqual([2, 3]);
+  });
+
+  it("ENG-08@engine FR8: a remembered state word fills the field of that word only", () => {
+    const answers = { tables: { "0": { states: [{ value: "Y", meaning: "void" as const }] } } };
+    const reading = {
+      ...twoStates(),
+      ...memoryOf({ field: "state", mark: "as-previous", answers }),
+    };
+    const card = cardOf(reading, context(reading))!;
+    expect(card.fields.map((f) => f.remembered?.answers ?? null)).toEqual([null, answers]);
   });
 
   it("ENG-08@engine FR2: no text names a role, a column letter or a field code, an unknown field included", () => {
@@ -232,5 +275,80 @@ describe("ENG-08@engine: the words of a card", () => {
         "0": { dateOrder: "dmy", number: "dot", direction: [{ field: "table", value: "as-marked" }] },
       },
     });
+  });
+
+  it("ENG-08@engine FR2: a date read without its sum is not offered as a whole row — it is a question of its own", () => {
+    const date = (order: "dmy" | "mdy") => {
+      const v = fieldD(order);
+      return { ...v, reads: v.reads!.map((r) => ({ ...r!, amount: null, magnitude: null })) };
+    };
+    const number = (["comma", "dot"] as const).map((n) => ({
+      answers: { tables: { "0": { number: n } } },
+      reads: [],
+    }));
+    const reading = readingOf([
+      { field: "date-order", variants: [date("dmy"), date("mdy")] },
+      { field: "number", variants: number },
+    ]);
+    const card = cardOf(reading, context(reading))!;
+    expect(card.joint).toBe(false);
+    expect(card.fields.map((f) => f.heading)).toEqual(["Коли була операція?", "Яка це сума?"]);
+    expect(card.fields[0]!.options.map((o) => o.label)).toEqual(["3 квіт. 2024 р.", "4 бер. 2024 р."]);
+  });
+
+  it("ENG-08@engine FR2: the only variant of a field says what was read, not just its number", () => {
+    const reading = readingOf([{ field: "amount", variants: [fieldA("2", "10.00")] }]);
+    const got = labels(reading)[0]![0];
+    expect(plain(got!)).toContain("витрата 10,00 €");
+    expect(got).not.toContain("Варіант");
+  });
+
+  /** Two date columns and two orders of the date: the row's date says the order, not the column. */
+  const twoDates = (headers: readonly (string | null)[]) => {
+    const variants = (["dmy", "mdy"] as const).flatMap((dateOrder) =>
+      [0, 1].map((primaryDate) => ({
+        answers: { tables: { "0": { dateOrder, primaryDate } } },
+        reads: fieldD(dateOrder).reads!,
+      })),
+    );
+    const columns = headers.map((header, column) => ({ column, header, role: "date" as const }));
+    return readingOf([{ field: "primary-date", variants }], {
+      tables: [{ firstRecord: 0, rows: 3, columns }],
+    });
+  };
+
+  it.each([
+    [
+      ["Date", "Date"],
+      ["дата з «Date» (№ 1 зліва)", "дата з «Date» (№ 2 зліва)"],
+    ],
+    [
+      ["Date", "Posted"],
+      ["дата з «Date»", "дата з «Posted»"],
+    ],
+    [
+      [null, null],
+      ["дата 1 у рядку", "дата 2 у рядку"],
+    ],
+  ])(
+    "ENG-08@engine FR2: with date columns %j the variants name every answer that differs, none is just numbered",
+    (headers, columns) => {
+      const [got] = labels(twoDates(headers));
+      const orders = ["спочатку день, потім місяць", "спочатку місяць, потім день"];
+      expect(new Set(got).size).toBe(4);
+      got!.forEach((label, at) => {
+        expect(plain(label)).toContain(`(${orders[at >> 1]}, ${columns[at % 2]})`);
+        expect(label).not.toContain("Варіант");
+      });
+    },
+  );
+
+  it("ENG-08@engine FR2: variants with no row read that differ in two answers name both", () => {
+    const variants = (["dmy", "mdy"] as const).flatMap((dateOrder) =>
+      (["comma", "dot"] as const).map((number) => ({ answers: { tables: { "0": { dateOrder, number } } } })),
+    );
+    const [got] = labels(readingOf([{ field: "number", variants }]));
+    expect(got![0]).toBe("спочатку день, потім місяць, кома відокремлює копійки");
+    expect(new Set(got).size).toBe(4);
   });
 });

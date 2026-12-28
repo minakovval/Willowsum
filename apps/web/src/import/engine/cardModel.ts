@@ -15,6 +15,8 @@ export interface Segment {
   readonly strong?: boolean;
   /** Words of the file: their direction is their own (ENG-08@engine FR 15). */
   readonly bdi?: boolean;
+  /** The line of the row ends here on the screen (the approved look: what it was, then how much). */
+  readonly end?: boolean;
 }
 export type Sentence = readonly Segment[];
 
@@ -27,7 +29,7 @@ export interface Option {
 }
 
 export interface CardField {
-  /** `row` for the joint choice of whole rows, else the table and the field. */
+  /** `row` for the joint choice of whole rows, else the table and the field, and the record where two share them. */
   readonly key: string;
   readonly heading: string;
   readonly options: readonly Option[];
@@ -38,6 +40,8 @@ export interface CardField {
     readonly lines: readonly Sentence[];
   } | null;
   readonly reopened: boolean;
+  /** The row of the file that tells this field apart from another of the same name; null: none has it. */
+  readonly row: number | null;
   /** A field with no variants: the sentence and where to go. */
   readonly note: { readonly to: "accounts" | "rules"; readonly text: string } | null;
 }
@@ -129,43 +133,42 @@ const textOf = (s: Sentence): string => s.map((x) => x.text).join("");
 const joined = (parts: readonly Sentence[]): Sentence =>
   parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
 
-/** What an answer says in words, for a variant no row shows. */
-function answerWords(
-  answers: Answers,
-  at: number,
-  reading: Reading,
-  ctx: CardContext,
-  w: Words,
-  unworded = w("answer.variant", { n: at + 1 }),
-): string {
-  if (answers.oldYear !== undefined) {
-    const year = [answers.oldYear].flat().at(-1)!;
-    return w("answer.oldYear", { year });
-  }
-  for (const [table, a] of Object.entries(answers.tables ?? {})) {
-    const header = (column: number) =>
-      reading.tables.find((t) => String(t.firstRecord) === table)?.columns.find((c) => c.column === column)
-        ?.header;
-    if (a.dateOrder === "dmy" || a.dateOrder === "mdy") return w(`answer.${a.dateOrder}`);
-    if (a.primaryDate !== undefined) {
-      const name = header(a.primaryDate);
-      return name ? w("answer.column", { name }) : w("answer.date", { n: at + 1 });
-    }
-    if (a.number === "comma" || a.number === "dot") return w(`answer.${a.number}`);
+/** The column of the date in words; equal headers are told apart by their place from the left. */
+function dateWords(column: number, table: Reading["tables"][number] | undefined, w: Words): string {
+  const columns = table?.columns ?? [];
+  const name = columns.find((c) => c.column === column)?.header;
+  const alike = columns.filter((c) =>
+    name ? c.header === name : c.column === column || c.role === "date" || c.role === "posting-date",
+  );
+  const n = alike.findIndex((c) => c.column === column) + 1;
+  if (!name) return w("answer.date", { n });
+  return alike.length > 1 ? w("answer.columnNth", { name, n }) : w("answer.column", { name });
+}
+
+/** What the answers say in words, every one that has words, for a variant no row shows. */
+function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Words): string[] {
+  const out: string[] = [];
+  if (answers.oldYear !== undefined)
+    out.push(w("answer.oldYear", { year: [answers.oldYear].flat().at(-1)! }));
+  for (const [key, a] of Object.entries(answers.tables ?? {})) {
+    const table = reading.tables.find((t) => String(t.firstRecord) === key);
+    if (a.dateOrder === "dmy" || a.dateOrder === "mdy") out.push(w(`answer.${a.dateOrder}`));
+    if (a.primaryDate !== undefined) out.push(dateWords(a.primaryDate, table, w));
+    if (a.number === "comma" || a.number === "dot") out.push(w(`answer.${a.number}`));
     const sign = a.direction?.find((d) => d.field === "table")?.value;
-    if (sign === "as-marked" || sign === "reversed") return w(`answer.${sign}`);
+    if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
     if (a.currency?.kind === "one" && a.currency.code)
-      return w("answer.oneCurrency", { code: a.currency.code });
+      out.push(w("answer.oneCurrency", { code: a.currency.code }));
     if (a.currency?.kind === "by-row")
-      return w("answer.byRow", { rest: a.currency.rest ?? ctx.currency ?? "" });
-    if (a.moneyOrDebt === "money" || a.moneyOrDebt === "debt") return w(`answer.${a.moneyOrDebt}`);
+      out.push(w("answer.byRow", { rest: a.currency.rest ?? ctx.currency ?? "" }));
+    if (a.moneyOrDebt === "money" || a.moneyOrDebt === "debt") out.push(w(`answer.${a.moneyOrDebt}`));
     const state = a.states?.at(-1);
     if (state && ["passed", "pending", "void"].includes(state.meaning))
-      return w(`answer.state.${state.meaning}`);
+      out.push(w(`answer.state.${state.meaning}`));
     const kind = a.recordClasses?.at(-1)?.value;
-    if (kind === "operation" || kind === "total" || kind === "balance") return w(`answer.class.${kind}`);
+    if (kind === "operation" || kind === "total" || kind === "balance") out.push(w(`answer.class.${kind}`));
   }
-  return unworded;
+  return [...new Set(out)];
 }
 
 /** The same answers, whatever the order of their keys. */
@@ -196,16 +199,25 @@ function rememberedOf(
   ctx: CardContext,
   w: Words,
 ): CardField["remembered"] {
-  const found = fields.map((f) =>
-    reading.remembered?.find((r) => r.table === f.table)?.fields.find((x) => x.field === f.field),
-  );
+  const found = fields.map((f) => {
+    // Of two fields of one name (two state words) each takes only the memory that one of its variants carries.
+    const twin = reading.open.filter((o) => fieldKey(o) === fieldKey(f)).length > 1;
+    return reading.remembered
+      ?.find((r) => r.table === f.table)
+      ?.fields.find(
+        (x) => x.field === f.field && (!twin || f.variants.some((v) => holds(v.answers, x.answers))),
+      );
+  });
   const known = found.filter((x) => x !== undefined);
   const mark = MARKS.find((m) => known.some((x) => x.mark === m));
   if (!mark || (mark !== "conflict" && known.length < fields.length)) return null;
   const answers = mergedAnswers(known.map((x) => x.answers));
   const [variant, another] = options.filter((o) => holds(o.answers, answers));
   if (variant && !another) return { mark, answers, lines: variant.lines };
-  const words = known.map((x) => answerWords(x.answers, 0, reading, ctx, w, w("answer.remembered")));
+  const words = known.flatMap((x) => {
+    const said = answerWords(x.answers, reading, ctx, w);
+    return said.length > 0 ? said : [w("answer.remembered")];
+  });
   return { mark, answers, lines: [[{ text: [...new Set(words)].join(", ") }]] };
 }
 
@@ -266,7 +278,8 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
   const differs = (at: number, part: Part) =>
     new Set(shown.map((rows) => textOf(rows[at]?.get(part) ?? []))).size > 1;
   const chosen: Part[][] = records.map((_, at) => {
-    if (whole) return ["date", "desc", "flow", "fee", "original", "account"];
+    // The only variant has nothing to differ from: what it read is said as a whole row is.
+    if (whole || shown.length === 1) return ["date", "desc", "flow", "fee", "original", "account"];
     // «1,234 €» / «1 234,00 €» when only the number differs; «витрата…» / «надходження…» when the direction does.
     const direction =
       new Set(shown.map((r) => r[at]?.get("flow")?.[0]?.text)).size > 1 && differs(at, "flow");
@@ -284,14 +297,23 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
       const parts = chosen[at]!;
       if (!whole && parts.length === 0) return [];
       if (!row) return [[{ text: w("answer.unread") }]];
-      return [joined(parts.flatMap((p) => (row.has(p) ? [row.get(p)!] : [])))];
+      const said = parts.flatMap((p) => (row.has(p) ? [[p, row.get(p)!] as const] : []));
+      const line = joined(said.map(([, x]) => x));
+      // The whole row stands in two lines: «date, description» and the money. The words stay one sentence.
+      const at2 = whole ? said.findIndex(([p]) => p === "flow") : -1;
+      if (at2 < 1) return [line];
+      const head = joined(said.slice(0, at2).map(([, x]) => x)).length;
+      return [line.map((x, n) => (n === head ? { ...x, end: true } : x))];
     }),
   }));
   return distinct(
     options,
     [
       (i) => shown[i]![0]?.get("balance") ?? null,
-      (i) => [{ text: answerWords(ownAnswers(field.variants, i), i, reading, ctx, w) }],
+      (i) => {
+        const said = answerWords(ownAnswers(field.variants, i), reading, ctx, w).join(", ");
+        return said ? [{ text: said }] : null;
+      },
     ],
     w,
   );
@@ -301,7 +323,7 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
 function sharedRows(fields: readonly OpenField[]): boolean {
   const [first] = fields;
   if (!first || first.variants.length < 2 || first.variants.length > MAX_ROW_VARIANTS) return false;
-  if (!first.variants.every((v) => v.reads?.some((r) => r !== null))) return false;
+  if (!first.variants.every((v) => v.reads?.some((r) => r !== null && r.magnitude !== null))) return false;
   const list = (f: OpenField) => JSON.stringify(f.variants.map((v) => v.answers));
   return fields.every((f) => list(f) === list(first));
 }
@@ -345,10 +367,14 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   const rowed = answerable.filter((f) => f.variants.some((v) => v.reads?.some((r) => r !== null)));
   const joint = sharedRows(rowed);
   const reopened = (f: OpenField) => ctx.reopened.has(fieldKey(f));
+  const rowOf = new Map(reading.lines.map((l) => [l.record, l.row]));
   const single = (f: OpenField): CardField => {
     const options = f.variants.length > 0 ? optionsOf(f, false, reading, ctx, w) : [];
+    // Two state words, or two records, of one table are two fields of one name: their records tell them apart.
+    const twin = open.filter((o) => fieldKey(o) === fieldKey(f)).length > 1;
     return {
-      key: fieldKey(f),
+      key: twin ? `${fieldKey(f)}:${f.example}` : fieldKey(f),
+      row: twin && f.example !== null ? (rowOf.get(f.example) ?? null) : null,
       heading: headingOf(f, w),
       options,
       remembered: rememberedOf([f], options, reading, ctx, w),
@@ -360,6 +386,7 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
     const options = optionsOf(rowed[0]!, true, reading, ctx, w);
     return {
       key: "row",
+      row: null,
       heading: w("row.title"),
       options,
       remembered: rememberedOf(rowed, options, reading, ctx, w),
@@ -368,7 +395,6 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
     };
   };
   const fields = joint ? [row(), ...open.filter((f) => !rowed.includes(f)).map(single)] : open.map(single);
-  const rowOf = new Map(reading.lines.map((l) => [l.record, l.row]));
   const records = open.flatMap((f) => (f.variants.length > 0 ? recordsOf(f) : []));
   const fallback = open.flatMap((f) => (f.example === null ? [] : [f.example]));
   const examples = [
@@ -382,19 +408,33 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   return { joint, fields, questions: fields.length, rows: rowsAffected(open, reading), examples };
 }
 
+/** What tells one item of a list answer from another, as the server merges them; other values are replaced. */
+const IDENTITY: Readonly<Record<string, (item: Record<string, unknown>) => unknown>> = {
+  states: (item) => item.value,
+  recordClasses: (item) => item.record,
+  debited: (item) => item.record,
+  direction: (item) => `${item.field}:${item.type ?? item.row ?? ""}`,
+};
+
 /** The answers of several filled fields as one request (ENG-08@engine AC 2). */
 export function mergedAnswers(list: readonly Answers[]): Answers {
-  const tables: NonNullable<Answers["tables"]> = {};
+  const tables: Record<string, Record<string, unknown>> = {};
   let out: Answers = {};
   for (const answers of list) {
+    const before = out.accounts;
     out = { ...out, ...answers };
-    for (const [key, t] of Object.entries(answers.tables ?? {})) {
-      const before = tables[key];
-      // Two fields of one row may carry the same answers: an entry goes once.
-      const entries = [...(before?.direction ?? []), ...(t.direction ?? [])];
-      const direction = entries.filter((e, i) => entries.findIndex((o) => sameAnswers(o, e)) === i);
-      tables[key] = { ...before, ...t, ...(direction.length > 0 && { direction }) };
+    if (before && answers.accounts) {
+      const owners = { ...before.owners, ...answers.accounts.owners };
+      out = { ...out, accounts: { ...before, ...answers.accounts, owners } };
+    }
+    for (const [key, table] of Object.entries(answers.tables ?? {})) {
+      const merged = (tables[key] ??= {});
+      for (const [name, value] of Object.entries(table)) {
+        const identity = IDENTITY[name];
+        const items = identity && [...((merged[name] as []) ?? []), ...(value as [])];
+        merged[name] = items ? [...new Map(items.map((item) => [identity(item), item])).values()] : value;
+      }
     }
   }
-  return Object.keys(tables).length > 0 ? { ...out, tables } : out;
+  return Object.keys(tables).length > 0 ? { ...out, tables: tables as NonNullable<Answers["tables"]> } : out;
 }
