@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
-import { Button, Icon, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
+import { Button, Icon, Skeleton, StatusMark, Tooltip, useDesign } from "@willowsum/ui";
+import type { MessageKey } from "@willowsum/i18n";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { expectedText, shortDate } from "../../recurring/format.ts";
@@ -16,6 +17,9 @@ import { loadRecurringMonth, paidOf, type MonthCharge } from "./recurringMonth.t
  * never a text link in the body. The body is the month's payments with their status (`GET /v1/recurring/months/{month}`),
  * under the budget's «Очікувані платежі» figure (BUD-02 FR 16, «—» when not known). States: loading (skeleton), error
  * (with «Спробувати ще раз»), empty («Цього місяця регулярних платежів немає»), `items: null` (no history for the month).
+ *
+ * In design v2 (DS-01 «щільність карток») a payment is «назва — сума» with «дата · статус» in one line under it, and at
+ * most `ROWS` rows are shown: beyond that the first `ROWS - 1` and «Ще N …», which opens the page.
  */
 export function RecurringCard({ view }: { view: BudgetView }) {
   const { t, locale } = useI18n();
@@ -83,28 +87,65 @@ export function RecurringCard({ view }: { view: BudgetView }) {
   );
 }
 
+/** As the card «Дохід» beside it (`INCOME_ROWS`). */
+const ROWS = 6;
+
 function Charges({ items }: { items: readonly MonthCharge[] }) {
   const { t, locale } = useI18n();
+  const [design, designRef] = useDesign();
+  const v2 = design === "v2";
   const { settled, charges } = paidOf(items);
+  const shown = v2 && items.length > ROWS ? items.slice(0, ROWS - 1) : items;
+  const rest = items.length - shown.length;
   return (
     <>
       <p className="ws-muted bud-recurring-summary">
         {t("planning.budget.recurring.paidOf", { paid: settled, total: charges })}
       </p>
-      <ul className="bud-recurring-list" aria-label={t("planning.budget.recurring.list")}>
-        {items.map((c) => (
-          <li key={`${c.paymentId ?? c.accountId ?? ""}-${c.dueOn}-${c.name}`}>
-            <span className="bud-recurring-date">{shortDate(locale, c.dueOn)}</span>
-            <span className="bud-recurring-name">{c.name}</span>
+      <ul ref={designRef} className="bud-recurring-list" aria-label={t("planning.budget.recurring.list")}>
+        {shown.map((c) => {
+          const date = <span className="bud-recurring-date">{shortDate(locale, c.dueOn)}</span>;
+          const name = <span className="bud-recurring-name">{c.name}</span>;
+          const amount = (
             <span className="bud-recurring-amount">
               {expectedText(t, locale, c.expectedAmount, c.type, c.variable, true)}
             </span>
+          );
+          const status = (
             <span className="bud-recurring-status">
               <StatusMark {...chargeMark(locale, c.type, c)} />
             </span>
-          </li>
-        ))}
+          );
+          return (
+            <li key={`${c.paymentId ?? c.accountId ?? ""}-${c.dueOn}-${c.name}`}>
+              {v2 ? (
+                <>
+                  {name}
+                  {amount}
+                  <span className="bud-recurring-meta">
+                    {date}
+                    {status}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {date}
+                  {name}
+                  {amount}
+                  {status}
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
+      {rest > 0 ? (
+        <a className="bud-recurring-more" href={hrefFor(RECURRING.path)}>
+          {t(`planning.budget.recurring.more.${new Intl.PluralRules(locale).select(rest)}` as MessageKey, {
+            count: String(rest),
+          })}
+        </a>
+      ) : null}
     </>
   );
 }

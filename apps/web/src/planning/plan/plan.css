@@ -242,17 +242,28 @@
   background: var(--ws-surface-inset);
 }
 
-/* E2 finding, issue #2115 (design v2): the fill of an editable cell was 1.05 : 1 to the row; its edge is the control border (3 : 1). */
+/* BUD-17 (design v2, owner 2026-12-28, replaces #2115): at rest an editable cell has no frame and no fill, only a dotted
+   underline (3 : 1); the frame and the fill come with hover and focus. An abbreviated sum keeps its darker underline. */
 [data-design="v2"] .plan-cell:not([readonly]) {
-  border-color: var(--ws-border-control);
+  border-block-end-style: dotted;
+  border-block-end-color: var(--ws-border-control);
+  background: transparent;
 }
 
 [data-design="v2"] .plan-cell[data-abbreviated]:not([readonly]) {
   border-block-end-color: currentColor;
 }
 
+[data-design="v2"] .plan-cell:not([readonly]):hover {
+  border-style: solid;
+  border-color: var(--ws-border-control);
+  background: var(--ws-surface-inset);
+}
+
 [data-design="v2"] .plan-cell:not([readonly]):focus-visible {
+  border-style: solid;
   border-color: var(--ws-brand);
+  background: var(--ws-surface-100);
 }
 
 /* GRID-00@PoC FR 19: an abbreviated amount has a dotted underline (inputs draw no text-decoration). */
