@@ -6919,7 +6919,7 @@ button.ws-calendar-title:focus-visible,
   align-items: center;
 }
 
-/* CMP-72@PoC: PeriodPicker — one 36 px group (the same visible height as the search and «Фільтри · N»; lead decision 2026-12-11), 1 px border-control, radius 8, surface-200; the visible controls are 36 px, each hit area is 44 px (a pseudo-element, not the height). */
+/* CMP-72@PoC: PeriodPicker — «‹ field ›», the same on every tab of «Бюджет»: arrows 36 px without a border, the field 36 px high (the same visible height as the search and «Фільтри · N»; lead decision 2026-12-11) with a 1 px border-control; each hit area is 44 px (a pseudo-element, not the height). */
 .ws-period-picker {
   position: relative;
   display: inline-flex;
@@ -6927,28 +6927,24 @@ button.ws-calendar-title:focus-visible,
   min-inline-size: 0;
   align-items: stretch;
   block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
-  border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-surface-200);
 }
 
 .ws-period-current {
   display: inline-flex;
   min-inline-size: 0;
   align-items: stretch;
-  border-inline-start: 1px solid var(--ws-line);
-  padding-inline: var(--ws-space-1);
+  gap: var(--ws-space-1);
 }
 
-.ws-period-current .ws-icon-button {
+.ws-period-current > .ws-icon-button {
   position: relative;
   inline-size: calc(var(--ws-touch-target) - var(--ws-space-2));
-  block-size: 100%;
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   min-inline-size: 0;
   min-block-size: 0;
 }
 
-.ws-period-current .ws-icon-button::after {
+.ws-period-current > .ws-icon-button::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -6959,55 +6955,6 @@ button.ws-calendar-title:focus-visible,
 }
 
 .ws-period-button::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100%, var(--ws-touch-target));
-  height: max(100%, var(--ws-touch-target));
-  transform: translate(-50%, -50%);
-}
-
-/* CMP-72@PoC, budget mode («Бюджет»): arrows 36 px without a border, the period button 36 px high with a 1 px border-control; the hit area of each of the three stays 44 px. */
-.ws-period-picker--budget {
-  border: 0;
-  background: transparent;
-}
-
-.ws-period-picker--budget .ws-period-current {
-  gap: var(--ws-space-1);
-  padding-inline: 0;
-  border-inline-start: 0;
-}
-
-.ws-period-picker--budget .ws-period-current .ws-icon-button {
-  position: relative;
-  inline-size: calc(var(--ws-touch-target) - var(--ws-space-2));
-  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
-  min-inline-size: 0;
-  min-block-size: 0;
-}
-
-.ws-period-picker--budget .ws-period-button {
-  position: relative;
-  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
-  border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-surface-200);
-  font-weight: 600;
-}
-
-.ws-period-picker--budget .ws-period-current .ws-icon-button::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100%, var(--ws-touch-target));
-  height: max(100%, var(--ws-touch-target));
-  transform: translate(-50%, -50%);
-}
-
-.ws-period-picker--budget .ws-period-button::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -7028,15 +6975,16 @@ button.ws-calendar-title:focus-visible,
   align-items: center;
   gap: var(--ws-space-2);
   position: relative;
-  block-size: 100%;
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   min-inline-size: 0;
   max-inline-size: 100%;
   padding-inline: var(--ws-space-3);
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
   color: var(--ws-ink);
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -7049,7 +6997,8 @@ button.ws-calendar-title:focus-visible,
 }
 
 .ws-period-button:focus-visible,
-.ws-period-option:focus-visible {
+.ws-period-option:focus-visible,
+.ws-period-cell:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
 }
@@ -7098,6 +7047,78 @@ button.ws-calendar-title:focus-visible,
 
 .ws-period-mark {
   inline-size: var(--ws-space-3);
+}
+
+/* CMP-72@PoC, main mode: the popover of the field — the type, the year, the grid of periods. */
+.ws-period-control > .ws-popover {
+  inline-size: calc(var(--ws-space-8) * 6);
+  max-inline-size: calc(100vw - var(--ws-space-7));
+  min-inline-size: 0;
+  padding: var(--ws-space-3);
+}
+
+.ws-period-calendar {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+/* The four types stay on one line: the track takes the width of the popover. */
+.ws-period-calendar .ws-segmented-options {
+  width: auto;
+}
+
+.ws-period-calendar .ws-segmented-option {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding-inline: var(--ws-space-2);
+}
+
+.ws-period-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.ws-period-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ws-space-1);
+}
+
+.ws-period-grid[data-layout="quarter"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ws-period-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--ws-touch-target);
+  gap: var(--ws-space-1);
+  padding-inline: 0 var(--ws-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ws-period-cell:hover {
+  background: var(--ws-surface-300);
+}
+
+.ws-period-cell[aria-selected="true"] {
+  border-color: var(--ws-border-control);
+  font-weight: 600;
+}
+
+.ws-period-cell[aria-disabled="true"] {
+  background: transparent;
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
 }
 
 /* CMP-04@PoC Checkbox: 16 px square, the whole row is the click area (44 px), state by symbol and colour. */

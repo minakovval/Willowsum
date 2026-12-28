@@ -14,6 +14,7 @@ import {
   formatPeriodRange,
   Icon,
   PeriodPicker,
+  type PeriodTypeChoice,
   Segmented,
   Select,
   StatusMark,
@@ -94,6 +95,34 @@ export function periodName(
   return year;
 }
 
+/** CMP-72: the four types of the period field, each with its periods, the one that holds the chosen period and its cells. */
+export function periodTypes(
+  t: Translate,
+  locale: Locale,
+  s: { type: PeriodType; period: string },
+  firstMonth: string | null,
+  today: string,
+): PeriodTypeChoice[] {
+  return TYPES.map((id) => ({
+    id,
+    label: t(K(`type.${id}`)),
+    layout: id === "month" || id === "quarter" ? id : "year",
+    periods: periodsOf(id, firstMonth, today),
+    anchor: id === s.type ? s.period : anchorTo(id, s.type, s.period, today),
+    cell: (period) => {
+      const name = periodName(t, locale, id, period, today);
+      const n = Number(period.slice(6));
+      const text =
+        id === "month"
+          ? t(`planning.budget.month.${period.slice(5)}` as MessageKey)
+          : id === "quarter"
+            ? t(K("picker.quarterCell"), { quarter: locale === "uk" ? (ROMAN[n - 1] ?? "") : String(n) })
+            : period;
+      return { name, text };
+    },
+  }));
+}
+
 /** BUD-06@PoC b), S-132 and S-290: «Порівняння» of the budget page, without the page shell (the shell wraps it in `ComparePage`). */
 export function CompareScreen({ today }: { today?: string }) {
   return (
@@ -154,34 +183,41 @@ function CompareScreenBody({ today }: { today: string }) {
   const currency = compare?.currency ?? "EUR";
   const lastYear = shiftPeriod(s.type, s.period, s.type === "quarter" ? -4 : s.type === "month" ? -12 : -1);
 
-  const typeChoices = TYPES.map((id) => ({ id, label: t(K(`type.${id}`)) }));
-  const periodChoices = periodsOf(s.type, firstMonth, today).map((id) => ({ id, label: name(s.type, id) }));
-
   return (
     <div className="cmp-screen">
       <p className="ws-muted cmp-subtitle">{t(K("subtitle"), { currency })}</p>
+      <Segmented
+        legend={t(K("view.group"))}
+        radiogroup
+        value={s.view}
+        options={[
+          { value: "compare", label: t(K("view.compare")) },
+          { value: "year", label: t(K("view.year")) },
+        ]}
+        onChange={(view) => go({ ...s, view: view as View })}
+      />
       <div className="cmp-toolbar">
         <PeriodPicker
           typeLabel={t(K("picker.type"))}
-          typeName={(type) => t(K("picker.typeName"), { type })}
-          types={typeChoices}
+          types={periodTypes(t, locale, s, firstMonth, today)}
           type={s.type}
-          onTypeChange={(type) => {
-            const to = type as PeriodType;
-            go({ ...s, type: to, period: anchorTo(to, s.type, s.period, today), base: null, full: false });
-          }}
-          periods={periodChoices}
           period={s.period}
           periodLabel={label}
           periodListLabel={t(K("picker.list"))}
           prevLabel={t(K("picker.prev"))}
           nextLabel={t(K("picker.next"))}
+          prevYearLabel={t(K("picker.prevYear"))}
+          nextYearLabel={t(K("picker.nextYear"))}
           prevDisabled={!hasEarlier(s.type, s.period, firstMonth, today)}
           prevHint={t(K("picker.noEarlier"))}
           nextDisabled={isLatest(s.type, s.period, today)}
           onPrev={() => go({ ...s, period: shiftPeriod(s.type, s.period, -1) })}
           onNext={() => go({ ...s, period: shiftPeriod(s.type, s.period, 1) })}
-          onPeriodChange={(period) => go({ ...s, period })}
+          onPeriodChange={(period, type) => {
+            const to = type as PeriodType;
+            // A new type has its own default base and no «Повний попередній період».
+            go(to === s.type ? { ...s, period } : { ...s, type: to, period, base: null, full: false });
+          }}
           announce={(p) => t(K("picker.shown"), { period: p })}
         />
         {s.view === "compare" ? (
@@ -193,16 +229,6 @@ function CompareScreenBody({ today }: { today: string }) {
             onFull={(full) => go({ ...s, full })}
           />
         ) : null}
-        <Segmented
-          legend={t(K("view.group"))}
-          radiogroup
-          value={s.view}
-          options={[
-            { value: "compare", label: t(K("view.compare")) },
-            { value: "year", label: t(K("view.year")) },
-          ]}
-          onChange={(view) => go({ ...s, view: view as View })}
-        />
       </div>
       <Body
         s={s}
@@ -538,9 +564,14 @@ export function ChangeCell({ change, short = false }: { change: Change | null; s
   });
   // `short` is the year table: the note says «суми в EUR», so the cell keeps the number and the arrow, not the symbol.
   const text = short ? f.text.replace(currencySymbolOf(locale, change.amount.currency), "").trim() : f.text;
+  // Point 11 (owner 2026-12-28): the percent is a second, smaller line under the amount; the « · » is not drawn.
+  const [amount, percent] = text.split("\u00a0\u00b7 ");
   return (
     <span className={`cmp-tone cmp-tone--${change.tone}`}>
-      <span aria-hidden="true">{text}</span>
+      <span aria-hidden="true">
+        {amount}
+        {percent ? <span className="cmp-percent">{percent}</span> : null}
+      </span>
       <span className="ws-visually-hidden">{f.label}</span>
     </span>
   );

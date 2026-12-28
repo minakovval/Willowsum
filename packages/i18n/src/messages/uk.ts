@@ -4130,7 +4130,6 @@ export const uk = {
   "planning.compare.subtitle":
     "Витрати й доходи рахунків бюджету за категоріями · у валюті простору {currency}",
   "planning.compare.picker.type": "Тип періоду",
-  "planning.compare.picker.typeName": "Тип періоду: {type}",
   "planning.compare.type.month": "Місяць",
   "planning.compare.type.quarter": "Квартал",
   "planning.compare.type.ytd": "З початку року",
@@ -4140,6 +4139,9 @@ export const uk = {
   "planning.compare.picker.noEarlier": "Даних раніше немає",
   "planning.compare.picker.list": "Період",
   "planning.compare.picker.shown": "Показано: {period}",
+  "planning.compare.picker.quarterCell": "{quarter} квартал",
+  "planning.compare.picker.prevYear": "Попередній рік",
+  "planning.compare.picker.nextYear": "Наступний рік",
   "planning.compare.period.quarter": "{quarter} квартал {year}",
   "planning.compare.period.ytd": "Січень — {month} {year}",
   "planning.compare.base.label": "Порівняти з:",

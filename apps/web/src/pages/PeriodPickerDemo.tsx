@@ -22,31 +22,46 @@ function Picker({
   const { t, locale } = useI18n();
   const label = (m: string) => formatPeriodMonth(locale, m);
   const [type, setType] = useState("month");
+  const types = (["month", "quarter", "ytd", "year"] as const).map((id) => ({
+    id,
+    label: t(`planning.compare.type.${id}`),
+    layout: id === "month" || id === "quarter" ? id : ("year" as const),
+    periods: id === "month" ? [...MONTHS].reverse() : id === "quarter" ? ["2026-Q4", "2026-Q3"] : ["2026"],
+    anchor: id === "month" ? "2026-10" : id === "quarter" ? "2026-Q4" : "2026",
+    cell: (p: string) => {
+      const n = Number(p.slice(6));
+      const quarter = t("planning.compare.picker.quarterCell", {
+        quarter: locale === "uk" ? ["I", "II", "III", "IV"][n - 1]! : String(n),
+      });
+      if (id === "month") return { name: label(p), text: formatPeriodMonth(locale, p).slice(0, -5) };
+      if (id === "quarter") return { name: `${quarter} ${p.slice(0, 4)}`, text: quarter };
+      return { name: p, text: p };
+    },
+  }));
   const [period, setPeriod] = useState(start);
   const at = MONTHS.indexOf(period as (typeof MONTHS)[number]);
   return (
     <div data-case={caseId}>
       <PeriodPicker
         typeLabel={t("planning.compare.picker.type")}
-        typeName={(x) => t("planning.compare.picker.typeName", { type: x })}
-        types={(["month", "quarter", "ytd", "year"] as const).map((id) => ({
-          id,
-          label: t(`planning.compare.type.${id}`),
-        }))}
+        types={types}
         type={type}
-        onTypeChange={setType}
-        periods={[...MONTHS].reverse().map((id) => ({ id, label: label(id) }))}
         period={period}
         periodLabel={label(period)}
         periodListLabel={t("planning.compare.picker.list")}
         prevLabel={t("planning.compare.picker.prev")}
         nextLabel={t("planning.compare.picker.next")}
+        prevYearLabel={t("planning.compare.picker.prevYear")}
+        nextYearLabel={t("planning.compare.picker.nextYear")}
         prevDisabled={noPrev ?? at === 0}
         prevHint={t("planning.compare.picker.noEarlier")}
         nextDisabled={noNext ?? at === MONTHS.length - 1}
         onPrev={() => setPeriod(MONTHS[Math.max(0, at - 1)]!)}
         onNext={() => setPeriod(MONTHS[Math.min(MONTHS.length - 1, at + 1)]!)}
-        onPeriodChange={setPeriod}
+        onPeriodChange={(p, x) => {
+          setType(x);
+          setPeriod(p);
+        }}
         announce={(p) => t("planning.compare.picker.shown", { period: p })}
       />
     </div>

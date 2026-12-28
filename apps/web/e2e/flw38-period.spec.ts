@@ -209,12 +209,10 @@ test.describe("FLW-38@poc FR 2: «Порівняння»", () => {
     });
     await main().getByRole("radio", { name: "З порівнянням" }).click();
     await expect(p).not.toHaveURL(/view=year/);
-    // The type of the period: a quarter, the year to date and the year are offered too.
-    await main()
-      .getByRole("button", { name: /^Тип періоду/ })
-      .click();
+    // The type of the period, inside the calendar of the field: a quarter, the year to date and the year are offered too.
+    await main().locator(".ws-period-button").click();
     for (const name of ["Квартал", "З початку року", "Рік"])
-      await expect(p.getByRole("option", { name })).toBeVisible();
+      await expect(p.getByRole("radio", { name })).toBeVisible();
   });
 });
 
@@ -344,13 +342,12 @@ test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік
       "true",
     );
     // The type of the period: the four, no «Власний».
-    await main()
-      .getByRole("button", { name: /^Тип періоду/ })
-      .click();
+    await main().locator(".ws-period-button").click();
     for (const name of ["Місяць", "Квартал", "З початку року", "Рік"])
-      await expect(p.getByRole("option", { name })).toBeVisible();
-    await expect(p.getByRole("option", { name: "Власний" })).toHaveCount(0);
-    await p.getByRole("option", { name: "Рік" }).click();
+      await expect(p.getByRole("radio", { name })).toBeVisible();
+    await expect(p.getByRole("radio", { name: "Власний" })).toHaveCount(0);
+    await p.getByRole("radio", { name: "Рік" }).click();
+    await p.getByRole("option", { name: last.slice(0, 4) }).click();
     // A longer period reads month by month: the charts of net flow and savings rate and the table.
     await expect(main().getByRole("button", { name: "Вигляд: Стовпчики" })).toHaveAttribute(
       "aria-disabled",

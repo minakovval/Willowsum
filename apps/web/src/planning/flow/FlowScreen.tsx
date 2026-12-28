@@ -25,8 +25,8 @@ import { failureOf } from "../../auth/failure.ts";
 import { useLoad, type Load } from "../../recurring/data.ts";
 import { childPath, DEBTS, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
-import { anchorTo, hasEarlier, isLatest, periodsOf, shiftPeriod } from "../compare/model.ts";
-import { periodName } from "../compare/ComparePage.tsx";
+import { hasEarlier, isLatest, shiftPeriod } from "../compare/model.ts";
+import { periodName, periodTypes } from "../compare/ComparePage.tsx";
 import { FlowBand, type BandPart } from "./FlowBand.tsx";
 import {
   extremesBy,
@@ -35,7 +35,6 @@ import {
   isNonZero,
   loadFlow,
   stateFromHash,
-  TYPES,
   type FlowData,
   type FlowMonth,
   type FlowState,
@@ -102,25 +101,21 @@ function FlowScreenBody({ today }: { today: string }) {
         <p className="ws-muted flow-subtitle">{t("flow.subtitle", { currency })}</p>
         <PeriodPicker
           typeLabel={t(PICKER("type"))}
-          typeName={(type) => t(PICKER("typeName"), { type })}
-          types={TYPES.map((id) => ({ id, label: t(`planning.compare.type.${id}` as MessageKey) }))}
+          types={periodTypes(t, locale, s, null, today)}
           type={s.type}
-          onTypeChange={(type) => {
-            const to = type as PeriodType;
-            go({ type: to, period: anchorTo(to, s.type, s.period, today) });
-          }}
-          periods={periodsOf(s.type, null, today).map((id) => ({ id, label: name(s.type, id) }))}
           period={s.period}
           periodLabel={label}
           periodListLabel={t(PICKER("list"))}
           prevLabel={t(PICKER("prev"))}
           nextLabel={t(PICKER("next"))}
+          prevYearLabel={t(PICKER("prevYear"))}
+          nextYearLabel={t(PICKER("nextYear"))}
           prevDisabled={!hasEarlier(s.type, s.period, null, today)}
           prevHint={t(PICKER("noEarlier"))}
           nextDisabled={isLatest(s.type, s.period, today)}
           onPrev={() => go({ ...s, period: shiftPeriod(s.type, s.period, -1) })}
           onNext={() => go({ ...s, period: shiftPeriod(s.type, s.period, 1) })}
-          onPeriodChange={(period) => go({ ...s, period })}
+          onPeriodChange={(period, type) => go({ type: type as PeriodType, period })}
           announce={(p) => t(PICKER("shown"), { period: p })}
         />
       </div>
