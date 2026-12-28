@@ -42,3 +42,38 @@ export function balanceMovements(postings: readonly PostingSides[]): BalanceMove
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([accountId, m]) => ({ accountId, ...m }));
 }
+
+/** What a set of entries adds to one account, day by day (days ascending, each once). */
+export interface AccountMovements {
+  readonly accountId: string;
+  readonly days: readonly DayMovement[];
+}
+
+export interface DayMovement {
+  readonly day: string;
+  readonly debits: Money;
+  readonly credits: Money;
+}
+
+/** `balanceMovements` of many entries, per account in the order of the ids, per day in the order of the days. */
+export function dailyMovements(
+  entries: readonly { readonly day: string; readonly postings: readonly PostingSides[] }[],
+): AccountMovements[] {
+  const byAccount = new Map<string, Map<string, DayMovement>>();
+  for (const { day, postings } of entries)
+    for (const m of balanceMovements(postings)) {
+      const days = byAccount.get(m.accountId) ?? new Map<string, DayMovement>();
+      byAccount.set(m.accountId, days);
+      const before = days.get(day);
+      days.set(day, {
+        day,
+        debits: before ? before.debits.plus(m.debits) : m.debits,
+        credits: before ? before.credits.plus(m.credits) : m.credits,
+      });
+    }
+  const ascending = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...byAccount.entries()].sort(ascending).map(([accountId, days]) => ({
+    accountId,
+    days: [...days.entries()].sort(ascending).map(([, m]) => m),
+  }));
+}

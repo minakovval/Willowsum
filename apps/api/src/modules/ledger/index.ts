@@ -26,8 +26,10 @@ import {
   latestOperationDate,
   earliestOperationDate,
   liveEntries,
+  liveEntriesOf,
   openAccount,
   post,
+  postMany,
   rebuildBalances,
   reverse,
   type Entry,
@@ -96,6 +98,11 @@ export interface Ledger {
   ): Promise<LedgerAccount>;
   /** Posts an event as one balanced posting set, atomically; a repeated idempotency key returns the entry made. */
   post(householdId: string, input: PostInput): Promise<Entry>;
+  /**
+   * NFR-04: `post` of many events in one transaction — the same entries, keys and events as one by one, each account's
+   * balance cache changed once. The entries in the order of the inputs; one refused event refuses them all.
+   */
+  postMany(householdId: string, inputs: readonly PostInput[]): Promise<Entry[]>;
   /** Offsets an entry with a reversal (deleting its event). */
   reverse(householdId: string, entryId: string, idempotencyKey: string): Promise<Entry>;
   /** Reversal of the entry and the replacement entry, in one transaction (changing its event). */
@@ -109,6 +116,13 @@ export interface Ledger {
    * the order they were recorded (e.g. the one adjustment of «Оновити залишок», FIN-12 FR 14).
    */
   liveEntries(householdId: string, source: EntrySource, eventType: LedgerEventType): Promise<Entry[]>;
+  /** `liveEntries` of many source records of one module in one read (NFR-04). */
+  liveEntriesOf(
+    householdId: string,
+    sourceModule: string,
+    sourceIds: readonly string[],
+    eventType: LedgerEventType,
+  ): Promise<Entry[]>;
   /** The latest operation date of the account's entries (reversals included), or null without any. */
   latestOperationDate(householdId: string, accountId: string): Promise<string | null>;
   /**
@@ -180,6 +194,9 @@ export function createLedger(db: ModuleDatabase): Ledger {
   return {
     openAccount: (householdId, owner, account) => openAccount(deps, householdId, owner, account),
     post: (householdId, input) => post(deps, householdId, input),
+    postMany: (householdId, inputs) => postMany(deps, householdId, inputs),
+    liveEntriesOf: (householdId, module, ids, eventType) =>
+      liveEntriesOf(deps, householdId, module, ids, eventType),
     reverse: (householdId, entryId, key) => reverse(deps, householdId, entryId, key),
     correct: (householdId, entryId, replacement) => correct(deps, householdId, entryId, replacement),
     latestOperationDate: (householdId, accountId) => latestOperationDate(deps, householdId, accountId),
