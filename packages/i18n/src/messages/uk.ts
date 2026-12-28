@@ -6154,6 +6154,7 @@ export const uk = {
   "importCard.answer.dmy": "спочатку день, потім місяць",
   "importCard.answer.mdy": "спочатку місяць, потім день",
   "importCard.answer.column": "дата з «{name}»",
+  "importCard.answer.columnNth": "дата з «{name}» (№ {n} зліва)",
   "importCard.answer.date": "дата {n} у рядку",
   "importCard.answer.comma": "кома відокремлює копійки",
   "importCard.answer.dot": "крапка відокремлює копійки",
