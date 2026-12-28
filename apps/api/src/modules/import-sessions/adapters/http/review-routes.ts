@@ -335,10 +335,13 @@ export const listImportDuplicatePreviewRoute = defineRoute({
     status: 200,
     description: "A page of the file's duplicate preview",
     schema: pageOf(duplicateSchema).extend({
-      /** The file's account; null — none chosen yet: nothing is planned. */
+      /**
+       * The file's account; null — none chosen yet (nothing is planned), or the file has several accounts (planned
+       * account by account).
+       */
       accountId: z.uuid().nullable(),
       /**
-       * An earlier file of the batch has the same account: the apply plans this file after that one is written, so
+       * An earlier file of the batch goes to one of the same accounts: the apply plans this file after that one is written, so
        * its rows (not seen here) may match this file's rows too.
        */
       afterEarlierFile: z.boolean(),
