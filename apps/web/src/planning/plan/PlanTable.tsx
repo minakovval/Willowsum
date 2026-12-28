@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import {
   formatMoneyWhole,
   formatNumber,
@@ -7,7 +7,9 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { displayAmount, Disclosure, Icon, StatusMark } from "@willowsum/ui";
+import { displayAmount, Disclosure, IconButton, Popover, StatusMark } from "@willowsum/ui";
+import { accountSettingsPath, DEBTS_PLAN_PATH } from "../../routing/routes.ts";
+import { hrefFor } from "../../routing/useHashPath.ts";
 import { NO_VALUE, PlanCellInput } from "./PlanCellInput.tsx";
 import type { Money, PlanCell, PlanRow, PlanSection, PlanView, RowLabel } from "./model.ts";
 
@@ -31,6 +33,10 @@ export function labelText(t: Translate, label: RowLabel): string {
       return t("planning.plan.row.debtExtra", { name: label.name });
   }
 }
+
+/** A debt's payment row: the debt's name on the first line, the kind of the payment under it. */
+const debtPayment = (label: RowLabel): label is Extract<RowLabel, { kind: "debtMinimum" | "debtExtra" }> =>
+  label.kind === "debtMinimum" || label.kind === "debtExtra";
 
 /** «За поточним курсом: 1 UAH = 0,02 EUR (17.11.2026)» — the rates the sums with «≈» are converted at. */
 /** The rates of the section's own rows only (row 231 review): «Надходження» does not name a rate only «Витрати» use. */
@@ -200,17 +206,16 @@ function SectionRows({
             <th scope="row" className="plan-name">
               <div className="plan-namebox">
                 <span className="plan-label" title={labelText(t, item.row.label)}>
-                  {labelText(t, item.row.label)}
+                  {debtPayment(item.row.label) ? item.row.label.name : labelText(t, item.row.label)}
                 </span>
                 {item.row.currency !== view.currency ? (
                   <span className="plan-currency">{item.row.currency}</span>
                 ) : null}
-                {item.row.locked ? (
-                  <span className="plan-lock" role="img" aria-label={t("planning.plan.locked")}>
-                    <Icon name="lock" size={16} />
-                  </span>
-                ) : null}
+                {item.row.locked ? <PlanLock row={item.row} /> : null}
               </div>
+              {debtPayment(item.row.label) ? (
+                <span className="plan-hint">{t(`planning.plan.row.${item.row.label.kind}Kind`)}</span>
+              ) : null}
             </th>
             {item.row.cells.map((cell) => {
               const key = cell.edit ? `${cell.edit.kind}:${cell.edit.lineId ?? ""}:${cell.period}` : "";
@@ -233,5 +238,42 @@ function SectionRows({
         ),
       )}
     </tbody>
+  );
+}
+
+/**
+ * BUD-17 business rules: the lock of a debt row explains itself — a button (touch and keyboard, not hover only) that
+ * opens where the amount comes from and a link to the settings where it is changed.
+ */
+function PlanLock({ row }: { row: PlanRow }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  // The popover takes the focus to a field or a button; here the only control is the link.
+  const focusLink = useCallback((el: HTMLAnchorElement | null) => el?.focus(), []);
+  if (row.accountId === undefined || row.label.kind === "name" || row.label.kind === "savings") return null;
+  const { kind, name } = row.label;
+  return (
+    <span className="ws-popover-host plan-lock">
+      <IconButton
+        ref={button}
+        compact
+        icon="lock"
+        label={t("planning.plan.locked")}
+        tooltip={open ? false : undefined}
+        expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      />
+      <Popover open={open} onClose={close} anchor={button} align="start" label={labelText(t, row.label)}>
+        <p>{t(kind === "debtMinimum" ? "planning.plan.locked.minimum" : "planning.plan.locked.extra")}</p>
+        <a
+          ref={focusLink}
+          href={hrefFor(kind === "debtExtra" ? DEBTS_PLAN_PATH : accountSettingsPath(row.accountId))}
+        >
+          {t(kind === "debtExtra" ? "planning.plan.locked.openPlan" : "planning.plan.locked.open", { name })}
+        </a>
+      </Popover>
+    </span>
   );
 }

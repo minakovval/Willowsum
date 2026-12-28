@@ -21,9 +21,12 @@ export function createdAccountId(
   found: FileAccounts | undefined,
   name?: string,
 ): string {
-  const h = createHash("sha256")
-    .update(`import-account:${batchId}:${fileId}:${identityOf(found, key, name)}`)
-    .digest();
+  return derivedId(`import-account:${batchId}:${fileId}:${identityOf(found, key, name)}`);
+}
+
+/** A name-based UUID: the same for the same name, always. */
+export function derivedId(name: string): string {
+  const h = createHash("sha256").update(name).digest();
   h[6] = (h[6]! & 0x0f) | 0x50;
   h[8] = (h[8]! & 0x3f) | 0x80;
   const x = h.subarray(0, 16).toString("hex");

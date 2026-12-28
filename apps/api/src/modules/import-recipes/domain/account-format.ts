@@ -93,6 +93,8 @@ const word = z
   .min(1)
   .max(ACCOUNT_FORMAT_LIMITS.word)
   .refine((text) => !unsafeText(text) && !holdsAccountNumber(text));
+/** Whether a state or a type word of a file may be kept: a caller drops one that may not, not the whole confirmation. */
+export const isAccountFormatWord = (value: string): boolean => word.safeParse(value).success;
 const currency = z.string().regex(/^[A-Z]{3}$/);
 
 /** A remembered field: a proven or a person's value with its columns, or «not told apart» (FR 12). */

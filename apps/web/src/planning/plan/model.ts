@@ -44,6 +44,8 @@ export interface PlanRow {
   readonly cells: readonly PlanCell[];
   /** A row nobody can change in this release (the debt payments): shown with a lock. */
   readonly locked: boolean;
+  /** The debt's account, for a locked row: its settings are where the amount is changed. */
+  readonly accountId?: string;
   /**
    * BUD-17 business rules (owner decision 2026-11-26): the currency of the row's cells — a category's is that of its
    * limit or its income plan (BUD-02 FR 24), the one its values come in; without any value, the budget's.
@@ -113,13 +115,14 @@ const readOnly = (grid: Grid, amounts: readonly (Money | null)[]): PlanCell[] =>
   grid.months.map((m, i) => ({ period: m.period, amount: amounts[i] ?? null, edit: null }));
 
 export function buildView(grid: Grid, names: Names, today: string): PlanView {
-  const row = (id: string, label: RowLabel, cells: PlanCell[], locked = false): SectionItem => ({
+  const row = (id: string, label: RowLabel, cells: PlanCell[], accountId?: string): SectionItem => ({
     type: "row",
     row: {
       id,
       label,
       cells,
-      locked,
+      locked: accountId !== undefined,
+      ...(accountId === undefined ? {} : { accountId }),
       currency: cells.find((c) => c.amount !== null)?.amount?.currency ?? grid.currency,
     },
   });
@@ -169,10 +172,17 @@ export function buildView(grid: Grid, names: Names, today: string): PlanView {
     const extra = r.cells.map((c) => c.extra);
     return [
       ...(minimum.some((m) => m !== null)
-        ? [row(`debt-min-${r.accountId}`, { kind: "debtMinimum", name }, readOnly(grid, minimum), true)]
+        ? [
+            row(
+              `debt-min-${r.accountId}`,
+              { kind: "debtMinimum", name },
+              readOnly(grid, minimum),
+              r.accountId,
+            ),
+          ]
         : []),
       ...(extra.some((m) => m !== null)
-        ? [row(`debt-extra-${r.accountId}`, { kind: "debtExtra", name }, readOnly(grid, extra), true)]
+        ? [row(`debt-extra-${r.accountId}`, { kind: "debtExtra", name }, readOnly(grid, extra), r.accountId)]
         : []),
     ];
   });

@@ -1,6 +1,6 @@
 # Process: the canvas is for changes, the code is the truth
 
-**Створено:** 2026-12-07 · **Оновлено:** 2026-12-24
+**Створено:** 2026-12-07 · **Оновлено:** 2026-12-28
 
 Read when you change the canvas, build a screen from a board, review a PR that touches pages or boards, or run a batch of
 design changes. Owner decision 2026-12-10, proposals 2в, 4б, 5б, 6б, 7б, 8б
@@ -85,6 +85,18 @@ of them.
     5. The prototype board goes to «Архів».
 
     Pages and boards are not edited one by one for an element rule.
+
+11б. **A small look change** (spacing, icon, size, alignment, the wording of an action name) does not rewrite
+    requirements (owner, 2026-12-28): one line in [the small-look
+    log](../../docs/decisions/log/2026-12-28-small-look-changes.md), tests stay; the lines go into the requirements in
+    one batch when many have gathered (the lead's limit: about 15–20, or the end of the design release). A change of
+    behaviour updates the requirement at once. This log is the one exception to the `AGENTS.md` rule that log files are
+    history: a reviewer checks such a look against its line here. Conflicts (the lead's rules): the newer owner decision
+    replaces the older, and a log line outranks the requirement text until the batch is moved; each line names its scope
+    («всюди» or one place), a place exception beats the general rule; before adding a line, search for older ones on the
+    same thing and mark a replaced one «скасовано»; a wish against the owner's earlier choice is asked first, with a
+    «було / стане» picture; only valid lines go into the batch, the remaining contradictions go to the owner as one
+    list.
 
 12б. **Approval of a board also approves the requirement changes that follow from it** (owner, 2026-12-10, [log](../../docs/decisions/log/2026-12-10-approved-board-updates-requirements.md)).
     The lead does not ask the owner about each such contradiction (e.g. a CMP title in capitals against an approved

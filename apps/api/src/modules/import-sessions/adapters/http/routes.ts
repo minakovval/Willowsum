@@ -113,6 +113,7 @@ import { formsOf, JOIN_REASONS } from "../../application/account-join.ts";
 import { namedAccounts, proposalOfRow, type SpaceAccounts } from "../../application/account-proposals.ts";
 import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
+import { memoryFailed } from "../parse-ports.ts";
 import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
 export { maskNumbers };
@@ -2153,6 +2154,16 @@ export const applyImportBatchRoute = defineRoute({
             ? { pendingOutsideBalance: () => apply.pendingOutsideBalance!(householdId) }
             : {}),
           settle: (input) => apply.transactions.settle(householdId, input),
+          ...(apply.accountMemory && apply.newEngine
+            ? {
+                memory: {
+                  enabled: () => apply.newEngine!(householdId),
+                  remember: (accountId, actorId, source, confirmed) =>
+                    apply.accountMemory!.remember(householdId, accountId, actorId, source, confirmed),
+                  failed: memoryFailed("write"),
+                },
+              }
+            : {}),
           progressFailed: (error) =>
             logEvent("import_sessions.apply_progress_deferred", "warn", {
               "ws.module": MODULE,

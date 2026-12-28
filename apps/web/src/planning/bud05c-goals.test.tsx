@@ -597,3 +597,12 @@ describe("CMP-61@poc AC8: «Внести» opens a popover", () => {
     expect(afterContribution(VACATION as never, "abc")).toBeNull();
   });
 });
+
+describe("BUD-05@poc: «Нова ціль» in the page heading", () => {
+  it("BUD-05@poc: the button carries the «+» icon, as «Додати» of the other pages does", async () => {
+    open(api([VACATION]));
+    await screen.findByRole("list", { name: "Список цілей" });
+    const button = screen.getByRole("button", { name: "Нова ціль" });
+    expect(button.querySelector("svg")).toBeTruthy();
+  });
+});

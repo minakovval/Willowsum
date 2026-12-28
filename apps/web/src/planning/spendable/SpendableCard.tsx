@@ -447,7 +447,7 @@ function Source({
         {amount !== null ? <strong className="bud-spend-source-amount">{amount}</strong> : null}
         {go.href !== undefined ? (
           <a className="ws-icon-button" href={go.href} aria-label={go.label} title={go.label}>
-            <Icon name="chevron-right" size={20} />
+            <Icon name="chevron-right" size={16} />
           </a>
         ) : (
           <IconButton icon="chevron-right" label={go.label} onClick={go.onClick} />

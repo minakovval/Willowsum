@@ -58,6 +58,7 @@ import {
   type AccountTold,
   type TableColumn,
 } from "./engine-answers.ts";
+import type { RememberedTable } from "./account-memory.ts";
 import { chosenCurrencyOf, readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
@@ -723,6 +724,8 @@ export interface SealedParse {
   readonly corrected?: true;
   /** ENG-08@engine FR 16: the new engine's reading the events were made from; absent — the old engine read the file. */
   readonly engine?: EngineReading;
+  /** ENG-09@engine FR 3, FR 5: what account memory offers for the open fields; absent — nothing. */
+  readonly remembered?: readonly RememberedTable[];
 }
 
 /** The encoding and delimiter a reading chose, as read options. */
@@ -945,6 +948,7 @@ export async function runParse(
     readOptions: { ...recipe?.options, ...chosenBy(parsed.reading) },
     ...(corrected ? { corrected: true as const } : {}),
     ...(made ? { engine: made.engine } : {}),
+    ...(anew && !("refusal" in anew) && anew.remembered ? { remembered: anew.remembered } : {}),
   };
   // The worker bounds the answer in characters; as UTF-8 it can be three times that. Over the stored ceiling the file
   // is refused for good, never retried (a job that fails on every attempt would keep the batch «в обробці»).

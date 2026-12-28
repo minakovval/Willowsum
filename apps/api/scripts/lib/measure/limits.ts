@@ -21,6 +21,8 @@ export interface RatedFile {
   /** The truth has a balance. */
   readonly balances: boolean;
   readonly verified: boolean;
+  /** Every balance check that could be made agrees, «Перевірено» or not; no limit is on this share. */
+  readonly agrees?: boolean;
   /** From the file's mark, never from the engine. */
   readonly knownFormat: boolean;
   readonly profileFirst: boolean | null;
@@ -49,15 +51,23 @@ const RATES = [
   ["profile", "profile first"],
 ] as const;
 
-export function balanceRate(files: readonly RatedFile[]): Rate {
+const withBalances = (files: readonly RatedFile[], passes: (f: RatedFile) => boolean): Rate => {
   const known = files.filter((f) => f.balances && f.knownFormat);
-  return { part: known.filter((f) => f.verified).length, whole: known.length };
-}
+  return { part: known.filter(passes).length, whole: known.length };
+};
+
+export const balanceRate = (files: readonly RatedFile[]): Rate => withBalances(files, (f) => f.verified);
+/** Over the same files as `balanceRate`; it is not that rate and has no limit of FR 10. */
+export const agreeRate = (files: readonly RatedFile[]): Rate => withBalances(files, (f) => f.agrees === true);
 
 export function profileRate(files: readonly RatedFile[]): Rate | null {
   if (files.some((f) => f.profileFirst === null)) return null;
   return { part: files.filter((f) => f.profileFirst).length, whole: files.length };
 }
+
+/** Of the files the balance rate is about. */
+export const agreeRateOf = (files: readonly RatedFile[]): Rate =>
+  agreeRate(files.filter((f) => BALANCE_GROUPS.has(f.group)));
 
 export const controlOf = (files: readonly RatedFile[], composition: string): ControlRates => {
   const control = files.filter((f) => f.group === PROFILE_GROUP);

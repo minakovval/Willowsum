@@ -51,6 +51,27 @@ describe("the fixed defects", () => {
     expect(checkDefects([defect()], roots, false)).toEqual({ problems: [], waiting: 1 });
   });
 
+  it("ENG-12@engine FR 15: a defect outside the new engine needs a reason and a running test of today's", () => {
+    const old = { file: "test/new.test.ts", name: "reads the sum (#1)" };
+    const outside = (over: Partial<Defect>) =>
+      defect({ outsideNewEngine: "another path", oldEngineTest: old, ...over });
+    expect(checkDefects([outside({})], roots, true)).toEqual({ problems: [], waiting: 0, outside: [1] });
+    for (const [over, problem] of [
+      [{ outsideNewEngine: " " }, "no reason why it is outside the new engine"],
+      [{ newEngineTest: old }, "both outside the new engine and tested by it"],
+      [{ oldEngineTest: undefined }, "its test of today's engine does not exist"],
+      [{ oldEngineTest: { ...old, name: "skipped (#1)" } }, "its test of today's engine does not exist"],
+    ] as const)
+      expect(checkDefects([outside(over as Partial<Defect>)], roots, true).problems).toEqual([
+        `${named}: ${problem}`,
+      ]);
+  });
+
+  it("ENG-12@engine FR 15: only the transfer mark of the history import is outside the new engine", () => {
+    const list: unknown = JSON.parse(readFileSync(join(corpus, "fixed-defects.json"), "utf8"));
+    expect(checkDefects(list, { corpus, api }, true).outside).toEqual([2296]);
+  });
+
   it("ENG-12@engine FR 15: an issue is listed once, with a title and a file that exists", () => {
     expect(checkDefects([defect(), defect()], roots, false).problems).toEqual([
       `${named}: the issue is listed twice`,
