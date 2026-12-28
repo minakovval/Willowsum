@@ -158,7 +158,9 @@ export function categorizationWorkerQueue(
   transactions?: Pick<TransactionHoldPort, "holding">,
 ): WorkerQueue {
   return {
-    store: postgresJobStore(db),
+    // The heavy history derivation works in transactions of its own and holds nothing in the job's: no row lock, so the
+    // erasure does not wait for its minutes.
+    store: postgresJobStore(db, { jobRowFirst: (job) => !job.heavy }),
     handlers: [
       defineJobHandler({
         job: HAND_OFF_JOB,
