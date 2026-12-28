@@ -26,7 +26,10 @@ describe("DS-01@poc AC18: the difference column of «Порівняння»", ()
     );
     const cell = container.querySelector(".cmp-tone")!;
     expect(cell.className).toBe("cmp-tone cmp-tone--gain-soft");
-    expect(cell.textContent!.replace(/\s+/g, " ")).toMatch(/^▼ 40,00 € · 6,5 %/);
+    expect(cell.textContent!.replace(/\s+/g, " ")).toMatch(/^▼ 40,00 €/);
+    // the percent stands on its own second line under the amount (owner 2026-12-28)
+    expect(cell.querySelector(".cmp-percent")!.textContent!.replace(/\s+/g, " ")).toBe("6,5 %");
+    expect(rule(".cmp-percent")).toContain("display: block;");
     expect(rule(".cmp-tone--gain-soft")).toContain("color: var(--ws-gain-soft);");
   });
 
