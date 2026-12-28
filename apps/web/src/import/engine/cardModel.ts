@@ -162,6 +162,7 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     if (a.dateOrder === "dmy" || a.dateOrder === "mdy") out.push(w(`answer.${a.dateOrder}`));
     if (a.primaryDate !== undefined) out.push(dateWords(a.primaryDate, key, reading, w));
     if (a.number === "comma" || a.number === "dot") out.push(w(`answer.${a.number}`));
+    if (a.feeIncluded !== undefined) out.push(w(a.feeIncluded ? "answer.feeIn" : "answer.feeOver"));
     const sign = a.direction?.find((d) => d.field === "table")?.value;
     if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
     for (const d of a.direction ?? [])
@@ -177,6 +178,11 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     const kind = a.recordClasses?.at(-1)?.value;
     if (kind === "operation" || kind === "total" || kind === "balance") out.push(w(`answer.class.${kind}`));
   }
+  // The engine offers a block of the file two ways: left out, or written to the account chosen on «Рахунки».
+  const { split, owners } = answers.accounts ?? {};
+  if (split === "one" || split === "several") out.push(w(`answer.split.${split}`));
+  const owner = Object.values(owners ?? {}).at(-1);
+  if (owner !== undefined) out.push(w(owner === "skip" ? "answer.owner.leaveOut" : "answer.owner.account"));
   return [...new Set(out)];
 }
 

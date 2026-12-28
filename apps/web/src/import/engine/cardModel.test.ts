@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plain } from "../../auth/testing.tsx";
 import { cardOf, mergedAnswers, type CardContext } from "./cardModel.ts";
-import type { OpenField } from "./readingApi.ts";
+import type { Answers, OpenField } from "./readingApi.ts";
 import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
 
 const context = (reading: ReturnType<typeof readingOf>): CardContext => ({
@@ -24,6 +24,30 @@ describe("ENG-08@engine: the words of a card", () => {
     const [got] = labels(readingOf([{ field: "balance", variants }]));
     expect(new Set(got).size).toBe(2);
     expect(got![0]).toContain("100");
+  });
+
+  it("ENG-08@engine FR2: whether the fee is in the sum is said in words, with the direction open or settled", () => {
+    // As the engine gives them: the printed sum is the same, only what is written differs (−10 or −11).
+    const variant = (feeIncluded: boolean, value: "as-marked" | "reversed", amount: string) => ({
+      answers: { tables: { "0": { feeIncluded, direction: [{ field: "table" as const, value }] } } },
+      reads: [{ ...readOf(1, "2024-04-13", "10", amount), fee: "1" }],
+    });
+    const whole = [
+      variant(true, "as-marked", "-10"),
+      variant(true, "reversed", "10"),
+      variant(false, "as-marked", "-11"),
+      variant(false, "reversed", "9"),
+    ];
+    const [rows] = labels(readingOf(["amount", "fee"].map((field) => ({ field, variants: whole }))));
+    expect(rows!.map((one) => /комісія (вже в сумі|понад суму)/.exec(one)?.[0])).toEqual([
+      "комісія вже в сумі",
+      "комісія вже в сумі",
+      "комісія понад суму",
+      "комісія понад суму",
+    ]);
+    expect(rows!.join()).not.toContain("Варіант");
+    const [own] = labels(readingOf([{ field: "fee", variants: [whole[0]!, whole[2]!] }]));
+    expect(own!.map((one) => one.split(" (")[1])).toEqual(["комісія вже в сумі)", "комісія понад суму)"]);
   });
 
   it("ENG-08@engine FR2: with nothing in the row to tell them apart the answer is worded, and in the last resort numbered", () => {
@@ -137,6 +161,22 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(mergedAnswers([record(1), record(2)]).tables!["0"]!.recordClasses).toHaveLength(2);
     const owners = (key: string) => ({ accounts: { owners: { [key]: "a1" } } });
     expect(mergedAnswers([owners("x"), owners("y")]).accounts!.owners).toEqual({ x: "a1", y: "a1" });
+  });
+
+  it("ENG-08@engine FR2: whose the rows are and how many accounts there are is said in words — leaving rows out is never «Варіант 1»", () => {
+    const of = (field: string, ...answers: Answers[]) => ({
+      field,
+      table: null,
+      variants: answers.map((one) => ({ answers: one })),
+    });
+    const reading = readingOf([
+      of("accounts-split", { accounts: { split: "one" } }, { accounts: { split: "several" } }),
+      of("owner", { accounts: { owners: { "0": "skip" } } }, { accounts: { owners: { "0": "a1" } } }),
+    ]);
+    expect(labels(reading)).toEqual([
+      ["один рахунок", "кілька рахунків"],
+      ["не імпортувати ці операції", "рахунок, вибраний для цього файлу"],
+    ]);
   });
 
   it("ENG-08@engine FR2: two fields of one name are told apart, each by its own row", () => {
