@@ -1,6 +1,6 @@
 # Модуль import-recipes
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03 (IMP-09@poc FR 8: підпис формату в розборі; раніше, 2026-11-29 (IMP-07@poc п. 7, AC2: підпис формату шаблону й `similarFormat`; раніше, 2026-11-27: NFR-01@poc п. 3: `importRecipesResealPart` для заміни ключів даних; раніше, 2026-11-26: IMP-07 a, рядок 49: шаблони — область «рахунок» / «простір», версії й відновлення, перевірка версії, «застарілий», автопідбір за відбитком і рахунком, лічильник використань, типізований рецепт у контракті); 2026-11-20 (`forFormat` і `fingerprint` для кроку розбору; рецепт для розбору з запечатаним значенням прив'язки, рядок 41, частина 3; раніше: рецепти простору, рядок 40, частина 2))
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-28 (ENG-09, частина 1: пам'ять рахунку — порівняння форматів і сховище; раніше, 2026-12-03 (IMP-09@poc FR 8: підпис формату в розборі; раніше, 2026-11-29 (IMP-07@poc п. 7, AC2: підпис формату шаблону й `similarFormat`; раніше, 2026-11-27: NFR-01@poc п. 3: `importRecipesResealPart` для заміни ключів даних; раніше, 2026-11-26: IMP-07 a, рядок 49: шаблони — область «рахунок» / «простір», версії й відновлення, перевірка версії, «застарілий», автопідбір за відбитком і рахунком, лічильник використань, типізований рецепт у контракті); 2026-11-20 (`forFormat` і `fingerprint` для кроку розбору; рецепт для розбору з запечатаним значенням прив'язки, рядок 41, частина 3; раніше: рецепти простору, рядок 40, частина 2))
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -47,6 +47,7 @@ IMP-15 G2 частина 2 (IMP-06@main-flows FR 1): роль колонки `ac
 
 `index.ts`:
 
+- `createImportRecipesAccountMemory({ db, keys, audit, clock, newId })` (ENG-09@engine, частина 1; у продукті ще ніхто не викликає) → `find(householdId, accountId, table)`: найсхожіший формат рахунку (`formatId`, `version`, порядковий номер «Формат N», `similarity`, змінені колонки, `recall` — значення кожного поля з номерами колонок нового файлу або причина `format-changed` / `ambiguous` / `undistinguished`), або null, коли схожого від 0,5 немає; `remember(householdId, accountId, actorId, source, confirmed)` — після «Застосувати», під замком рахунку, той самий `source` (id файлу партії) нічого не додає; `forget(householdId, accountId, actorId)` — усі формати й версії рахунку (ENG-09 FR 5; викликає той, хто видаляє рахунок). Колонки нумеруються з 1. Чи бачить людина рахунок, перевіряє той, хто викликає. `keys` — `sealBytes` / `openBytes` household. `alignName`, `ACCOUNT_FORMAT_FIELDS`, `AccountFormatError` (недійсне підтвердження).
 - `importRecipesResealPart(db)` → `ResealPart` (NFR-01@poc п. 3; `platform/modules/reseal.ts`): запечатане значення прив'язки до рахунку шаблонів і їхніх збережених версій (`recipes`, `recipe_versions`, поле `importRecipes.accountValue`) простору, запечатані заново новим ключем даних під час заміни ключів (`scripts/kms-rotate-data-keys.ts`); змінюється лише запечатане значення, повтор нічого не запечатує двічі.
 - `PUT /v1/import/recipes/{recipeId}` (тіло `{ name, recipe, expectedVersion, fingerprint?, accountId? }`; рецепт із тією самою
   прив'язкою без значення зберігає запечатане), `GET …/{recipeId}/versions` (до 20, без правил),
@@ -72,7 +73,7 @@ IMP-15 G2 частина 2 (IMP-06@main-flows FR 1): роль колонки `ac
   `fingerprint` — відбиток формату рецепта або null; `stale` — стара схема (IMP-07 п. 5). `forFormat(householdId, fingerprint,
 accountId?)` — шаблон для відбитка: рахунку файлу, потім простору, нещодавно оновлений; без чужого рахунку й застарілих
   (IMP-07 п. 6) або null. `recordUse(householdId, recipeId, parseId, at)` — використання шаблону (IMP-07 п. 12).
-- `createImportRecipesErasure(db)` → `eraseHousehold(householdId)` → `{ recipes, jobs }` — лише для `data-erasure`.
+- `createImportRecipesErasure(db)` → `eraseHousehold(householdId)` → `{ recipes, jobs }` — лише для `data-erasure`; стирає й пам'ять рахунків простору.
 - `RECIPES_PER_SPACE`, `TEMPLATE_VERSIONS_KEPT`.
 - `createImportRecipesServices({ …, accounts? })` — `accounts.postingAccount` (модуль accounts, `src/main.ts`) для області «рахунок».
 - `validateRecipe(input)` — рецепт як JSON-текст або значення → `{ ok: true, recipe }` або `{ ok: false, errors }`
@@ -107,6 +108,7 @@ accountId?)` — шаблон для відбитка: рахунку файлу
   `account_value_sealed` і `account_value_last4`, відбиток формату (`fp1:` + SHA-256, лише хеш), хто й коли створив;
   `account_id` (область «рахунок»), `version`, `updated_at`, `use_count`, `last_used_at`, `last_used_parse` (міграція 0004).
 - `recipe_versions` — останні 20 версій шаблону (ті самі перевірки, значення прив'язки лише запечатане); видаляються з шаблоном.
+- `account_formats`, `account_format_versions` (міграція 0007) — формати рахунку (до 20 на рахунок, найдавніше підтверджений випадає) та їхні версії (до 20). Вміст версії (вирівняні назви колонок, слова станів) лише запечатаний ключем простору (`account-format:<format>-<version>`); відкрито — ідентифікатори, порядковий номер, версія, час, автор, джерело. Замінюється ключ даних через `importRecipesResealPart`.
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту збереження (ARC-07).
 
@@ -114,4 +116,4 @@ accountId?)` — шаблон для відбитка: рахунку файлу
 
 `domain/imp06-recipe-schema.test.ts`, `domain/imp06-recipe-text.test.ts`, `application/imp06-validate-recipe.test.ts`,
 `domain/imp07-template-schema.test.ts`, `test/imp07-templates.it.test.ts` (шаблони, версії, автопідбір на розборі),
-`application/imp06-recipe-rules.test.ts` (рецепт у воркері розбору), `test/imp06-import-recipes.it.test.ts` (маршрути на PostgreSQL: межа простору, ролі, ліміти, аудит, стирання).
+`domain/eng09-account-format.test.ts`, `test/eng09-account-memory.it.test.ts` (пам'ять рахунку), `application/imp06-recipe-rules.test.ts` (рецепт у воркері розбору), `test/imp06-import-recipes.it.test.ts` (маршрути на PostgreSQL: межа простору, ролі, ліміти, аудит, стирання).
