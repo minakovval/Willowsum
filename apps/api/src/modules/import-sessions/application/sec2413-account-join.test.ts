@@ -7,8 +7,15 @@ import { checkedDetected } from "./parse.ts";
 import type { FileReview } from "./review.ts";
 
 /** IMP-08@main-flows FR 21, review of #2413: real parses, not hand-made checks. Synthetic files and numbers. */
-const parse = (text: string) =>
-  isolatedStatementParser().parse(new TextEncoder().encode(text), { delimiter: ";" });
+type Parsed = ReturnType<ReturnType<typeof isolatedStatementParser>["parse"]>;
+// Each parse starts a fresh worker (~0.5 s, twice that under CI's coverage) and depends on the text alone: the same text
+// is parsed once in this file and copied to each test.
+const parses = new Map<string, Parsed>();
+const parse = async (text: string): Parsed => {
+  if (!parses.has(text))
+    parses.set(text, isolatedStatementParser().parse(new TextEncoder().encode(text), { delimiter: ";" }));
+  return structuredClone(await parses.get(text)!);
+};
 const review = async (
   n: number,
   month: string,
@@ -51,13 +58,16 @@ describe("IMP-08@main-flows FR 21: numbers the file prints but the parse does no
     expect(groups).toMatchObject([{ status: "offered", reasons: ["number-mismatch"] }]);
   });
 
-  it("IMP-08@main-flows FR 21: the same numbers, or none, still prove one account", async () => {
-    expect((await join([card("1111", "1234")], [card("1111", "1234")]))[0]!.status).toBe("proven");
-    expect((await join([card("1111"), card("3333")], [card("3333"), card("1111")]))[0]!.status).toBe(
-      "proven",
-    );
-    expect((await join([], []))[0]!.status).toBe("proven");
-  });
+  it.each([
+    ["one card in full", [card("1111", "1234")], [card("1111", "1234")]],
+    ["the same masked cards in another order", [card("1111"), card("3333")], [card("3333"), card("1111")]],
+    ["none", [], []],
+  ])(
+    "IMP-08@main-flows FR 21: the same numbers, or none, still prove one account: %s",
+    async (_name, january, february) => {
+      expect((await join(january, february))[0]!.status).toBe("proven");
+    },
+  );
 
   it("IMP-08@main-flows FR 21: a full number is kept only as its last 4 characters", async () => {
     const { detected } = (await review(1, "01", 1000, [card("1111", "1234")])).checks;

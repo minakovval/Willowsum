@@ -1,6 +1,6 @@
 // ENG-05@engine FR 10, AC 10 (security review of PR #2647): a re-read for another currency or account keeps the rows the
 // person left out, and every reopened answer is audited. Every file and account here is invented.
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { isolatedStatementParser, type EngineAnswers, type EngineInput } from "../../file-parsers/index.ts";
 import { PARSE_FILES_PER_HOUR } from "../domain/parse.ts";
@@ -240,6 +240,10 @@ async function world(bytes: Uint8Array, setup: Setup = {}) {
 }
 
 describe("ENG-05@engine: rows left out and reopened answers after a re-read", () => {
+  // The first readings the tests below start from, each made once (`once`), outside the time of a single test.
+  beforeAll(async () => void (await world(PLAIN)));
+  beforeAll(async () => void (await world(PLAIN, { accountId: EUR })));
+
   const leaveOut = (w: Awaited<ReturnType<typeof world>>): DecisionInput => ({
     kind: "row",
     fileId: FILE,
@@ -362,9 +366,10 @@ describe("ENG-05@engine: rows left out and reopened answers after a re-read", ()
 });
 
 describe("IMP-05 FR 4: «Так, це правильний рахунок» is about one account", () => {
+  beforeAll(async () => void (await world(proven("EUR"), { accountId: CHF })));
+
   it("IMP-05 FR4: asks again when the file moves to another account it does not match either", async () => {
-    const w = await world(proven("EUR"), { accountId: EUR });
-    await w.choose(existing(CHF));
+    const w = await world(proven("EUR"), { accountId: CHF });
     expect(w.refusals().map((r) => r.code)).toContain("confirm-account");
     await w.choose({ kind: "account", fileId: FILE } as DecisionInput);
     expect(w.refusals().map((r) => r.code)).not.toContain("confirm-account");
