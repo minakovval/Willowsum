@@ -337,3 +337,136 @@ describe("totals in other shapes, from the file", () => {
     expect(answered.status.groups[0]!.reason).toBe("state-figure");
   });
 });
+
+describe("statement labels by language", () => {
+  const KINDS = ["opening", "closing", "turnoverIn", "turnoverOut", "countAll"] as const;
+  // Opening, closing, total credits, total debits, number of operations; null where no sure phrase is known.
+  it.each<[string, ...(string | null)[]]>([
+    [
+      "uk",
+      "Вхідний залишок",
+      "Вихідний залишок",
+      "Всього надходжень",
+      "Оборот за дебетом",
+      "Кількість операцій",
+    ],
+    ["en", "Opening balance", "Closing balance", "Total credits", "Total debits", "Number of transactions"],
+    ["es", "Saldo inicial", "Saldo final", "Total de abonos", "Total de cargos", "Número de movimientos"],
+    ["it", "Saldo iniziale", "Saldo finale", "Totale accrediti", "Totale addebiti", "Numero di operazioni"],
+    ["fr", "Solde initial", "Solde final", "Total des crédits", "Total des débits", "Nombre d'opérations"],
+    ["de", "Alter Saldo", "Neuer Saldo", "Summe Gutschriften", "Summe Belastungen", "Anzahl der Umsätze"],
+    ["pl", "Saldo początkowe", "Saldo końcowe", "Suma uznań", "Suma obciążeń", "Liczba transakcji"],
+    ["pt", "Saldo inicial", "Saldo final", "Total de créditos", "Total de débitos", "Número de transações"],
+    ["nl", "Beginsaldo", "Eindsaldo", "Totaal bijgeschreven", "Totaal afgeschreven", "Aantal transacties"],
+    ["cs", "Počáteční zůstatek", "Konečný zůstatek", "Celkem příjmy", "Celkem výdaje", "Počet transakcí"],
+    ["sk", "Počiatočný zostatok", "Konečný zostatok", "Celkom príjmy", "Celkom výdavky", "Počet transakcií"],
+    ["ro", "Sold inițial", "Sold final", "Total încasări", "Total plăți", "Număr de tranzacții"],
+    ["hu", "Nyitó egyenleg", "Záró egyenleg", "Összes jóváírás", "Terhelések összesen", "Tranzakciók száma"],
+    ["id", "Saldo Awal :", "Saldo Akhir :", "Mutasi Kredit :", "Mutasi Debet :", null],
+  ])("ENG-07@engine FR 4: the labels of «%s»", (_, ...labels) => {
+    labels.forEach((label, i) => {
+      if (label) expect(kindOfLabel(label), label).toBe(KINDS[i]);
+    });
+  });
+
+  it.each([
+    ["Saldo contabile iniziale in Euro", "opening"],
+    ["Saldo contabile finale in Euro", "closing"],
+    ["Saldo contabile iniziale al:", "opening"],
+    ["Saldo contabile finale al:", "closing"],
+    ["Ledger opening balance", "opening"],
+    ["Closing book balance in EUR", "closing"],
+    ["Solde comptable final", "closing"],
+    ["Saldo contable al", "balanceOn"],
+  ])("ENG-07@engine FR 4: a booked balance, «%s» is %s", (label, kind) => {
+    expect(kindOfLabel(label)).toBe(kind);
+  });
+
+  it.each([
+    "Saldo disponibile al (escluso Fido):",
+    "Saldo disponibile finale",
+    "Saldo disponibile in Euro",
+    "Available opening balance",
+    "Available book balance",
+    "Importo Fido:",
+    "Balance in",
+    "Opening balance in cash",
+    "Contabile",
+    "Ledger",
+    "Saldo contabile disponibile",
+    "Jumlah",
+    "Jumlah Transaksi",
+    "Numero transazione",
+    "Número de movimiento",
+    "Tranzakció száma",
+    "Aantal",
+    "I movimenti selezionati sono:",
+    "Controvalore in:",
+  ])("ENG-07@engine edge case 12: «%s» names no figure", (label) => {
+    expect(kindOfLabel(label)).toBeNull();
+  });
+});
+
+describe("marks and booked balances, from the file", () => {
+  const debt: EngineInput = { ...input, account: { id: "a", currency: "EUR", holds: "debt" } };
+  const marked = [`Saldo Awal : ;1000.00 CR`, `Saldo Akhir : ;1086.50 CR`];
+  const booked = ["Saldo contabile iniziale in Euro;;1000.00", "Saldo contabile finale in Euro;;1086.50"];
+  const dated = [
+    "Saldo contabile iniziale al:;01.05.2026;1000.00",
+    "Saldo contabile finale al:;31.05.2026;1086.50",
+  ];
+
+  it.each([
+    ["marked", marked],
+    ["booked", booked],
+    ["booked with a date", dated],
+  ])("ENG-07@engine FR 4: %s ends verify, and a missing row is told", (_, ends) => {
+    const told = (rows: readonly string[]) => file([], ends, rows).status.status;
+    expect(told(ROWS)).toBe("verified");
+    expect(told(ROWS.slice(1))).toBe("mismatch");
+  });
+
+  it("ENG-07@engine FR 4: «DR» of money is below zero", () => {
+    const told = (closing: string) => chained([OPENING, `Closing balance;;${closing}`]).status.status;
+    expect(told("1086.50 CR")).toBe("verified");
+    expect(told("1086.50 DR")).toBe("mismatch");
+    const rows = [["Saldo Akhir", "5.00 DR"]];
+    const figures = printedFigures(figureLines(rows, [0]), {
+      mark: "dot",
+      means: "money",
+      operations: new Set(),
+      currency: "EUR",
+      several: false,
+    });
+    expect(figures.closing).toMatchObject({ value: expect.anything() });
+    expect((figures.closing as { value: { toString(): string } }).value.toString()).toBe("-5");
+  });
+
+  it("ENG-07@engine FR 4: a mark that nothing proves leaves the balance unread", () => {
+    const lines = figureLines([["Saldo Akhir", "5.00 CR"]], [0]);
+    for (const means of ["debt", null] as const) {
+      const scope = {
+        mark: "dot",
+        means,
+        operations: new Set<number>(),
+        currency: "EUR",
+        several: false,
+      } as const;
+      expect(printedFigures(lines, scope).closing).toEqual({ unavailable: "figure-unreadable" });
+    }
+    expect(file([], marked, ROWS.slice(1)).status.status).toBe("mismatch");
+    expect(
+      readEngineFile(
+        new TextEncoder().encode([HEADER, ...ROWS, "", ...marked].join("\n")),
+        debt,
+        { tables: { "0": { moneyOrDebt: "debt" } } },
+        zlibUnzip,
+      ).status.status,
+    ).not.toBe("mismatch");
+  });
+
+  it("ENG-07@engine FR 4: a marked number is no turnover and no count", () => {
+    expect(kindsOf("Total debits;53.50 DR")).toEqual([]);
+    expect(kindsOf("Number of transactions;8 CR")).toEqual([]);
+  });
+});

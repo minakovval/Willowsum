@@ -247,7 +247,7 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
       figures: sunk(
         printedFigures(
           lines,
-          { mark, operations: operationRecords, currency, several },
+          { mark, means: balanceMeans, operations: operationRecords, currency, several },
           daysOf(
             operations.map(({ date }) => date),
             input.period ?? null,
@@ -263,7 +263,7 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
   });
   const values = new Map(
     lines.flatMap((line) => {
-      const printed = figureValue(line, mark);
+      const printed = figureValue(line, mark, balanceMeans);
       const value = printed && input.below && isEnd(line.kind) ? printed.abs().negated() : printed;
       return value ? [[`${line.record}:${line.column}`, value] as const] : [];
     }),

@@ -9,6 +9,8 @@ import { parseDate } from "../dates/parse.ts";
 import { monthOfName } from "../dates/month-names.ts";
 import { parseNumber, valueOf, type DecimalMark, type ParsedNumber } from "../numbers/parse.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
+import { sideOfWord } from "../direction/words.ts";
+import type { BalanceMeaning } from "../facts/checks.ts";
 import { DIRECTION_WORDS } from "../table/figure-words.ts";
 import { isNoValue } from "../table/values.ts";
 import { stripInvisible } from "../text/clean.ts";
@@ -55,6 +57,8 @@ const SINGLE_NOUNS = setOf(words.SINGLE_OPERATION_NOUNS);
 const BARE_IN = setOf(words.BARE_TURNOVERS_IN);
 const BARE_OUT = setOf(words.BARE_TURNOVERS_OUT);
 const NOT_TOTALLED = setOf(words.NOT_TOTALLED);
+const BOOKED = setOf(words.BOOKED_WORDS);
+const PREPOSITIONS = setOf(words.CURRENCY_PREPOSITIONS);
 const PHRASES = [
   ["opening", OPENING],
   ["closing", CLOSING],
@@ -78,6 +82,19 @@ const isFiller = (word: string): boolean =>
 /** The kind the whole label names, or null: one unknown word and it names nothing. */
 export function kindOfLabel(label: string): LineKind | null {
   const own = wordsOf(label);
+  // «Saldo contabile finale in Euro»: the adjective and the preposition stand only in a label of a balance.
+  const plainer = own.filter(
+    (word, at) =>
+      !BOOKED.has(word) && !(PREPOSITIONS.has(word) && isCurrencyText((own[at + 1] ?? "").toUpperCase())),
+  );
+  if (plainer.length < own.length) {
+    const kind = kindOfWords(plainer);
+    if (kind === "opening" || kind === "closing" || kind === "balanceOn") return kind;
+  }
+  return kindOfWords(own);
+}
+
+function kindOfWords(own: readonly string[]): LineKind | null {
   if (own.length === 0 || own.length > MAX_WORDS) return null;
   const seen = new Set<string>();
   let [bare, noun, single, charges] = [false, false, false, false];
@@ -122,7 +139,23 @@ export function kindOfLabel(label: string): LineKind | null {
 const isBare = (label: string): boolean =>
   !!kindOfLabel(label)?.startsWith("turnover") && !wordsOf(label).some((word) => TURNOVER.has(word));
 
-const numberOf = (text: string) => parseNumber(text, (beside) => isCurrencyBeside(beside.trim()));
+/** The side a mark after a number says («100.00 CR»), by the direction dictionary. */
+const markedSide = ({ after }: ParsedNumber): "in" | "out" | null => {
+  const side = sideOfWord(after);
+  return side === "in" || side === "out" ? side : null;
+};
+
+const numberOf = (text: string) =>
+  parseNumber(
+    text,
+    (beside, place) =>
+      isCurrencyBeside(beside.trim()) ||
+      (place === "after" && markedSide({ after: beside } as ParsedNumber) !== null),
+  );
+
+/** A mark of a side says something only of a balance: elsewhere a marked number is not read. */
+const marksAllowed = (kind: LineKind, number: ParsedNumber | null): boolean =>
+  !number || !markedSide(number) || kind === "opening" || kind === "closing" || kind === "balanceOn";
 
 /**
  * What a line and the texts beside its number say of a currency. A short form («Ft», «TL») counts only right beside a
@@ -247,7 +280,7 @@ function stackedOf(
     const cell = under[column]!.slice(0, MAX_SHAPED_CHARS).trim();
     const dated = parseDate(cell)?.candidates.some(({ year }) => year !== null);
     const number = dated ? null : numberOf(cell);
-    if (!kind || kind === "balanceOn" || !number) return null;
+    if (!kind || kind === "balanceOn" || !number || !marksAllowed(kind, number)) return null;
     found.push({ kind, label, column, number });
   }
   return found;
@@ -275,6 +308,7 @@ export function figureLines(cells: readonly (readonly string[])[], records: Iter
     const push = (kind: LineKind, label: string, numbers: readonly Piece[]) => {
       // «Paid in» beside a date may be the description of an operation.
       if (days.length > 0 && isBare(label)) return;
+      if (numbers.some(({ number }) => !marksAllowed(kind, number))) return;
       const one = numbers.length === 1 ? numbers[0]! : null;
       const on = days.length === 1 ? days[0]! : null;
       // A balance with no end named counts only with one day and one number, written as a label and not as a row.
@@ -312,8 +346,23 @@ function valueUnder(number: ParsedNumber, mark: DecimalMark | null): Decimal | n
   return dot && comma && !dot.equals(comma) ? null : (dot ?? comma);
 }
 
+/**
+ * The value of a balance printed with a mark, as the balance cells of a table take it: the mark of the other side of zero
+ * («DR» of money) puts it below zero. On a debt account «CR» is that mark, and alone it is not proven (no chain turns
+ * it), so the number is not read; neither is it without a sign of money or debt, or beside a sign of its own.
+ */
+function signed(number: ParsedNumber, value: Decimal | null, means: BalanceMeaning | null): Decimal | null {
+  const side = markedSide(number);
+  if (!side || !value) return value;
+  if (number.sign || !means) return null;
+  if (means === "money") return side === "out" ? value.negated() : value;
+  return side === "out" ? value : null;
+}
+
 export interface FigureScope {
   readonly mark: DecimalMark | null;
+  /** What the balances of the account are; a marked number is read only where it is known. */
+  readonly means?: BalanceMeaning | null;
   /** The records that are operations: no figure is read from one, and none stands among them. */
   readonly operations: ReadonlySet<number>;
   /** The currency of the group; null when not known, undefined where any one is taken. */
@@ -406,7 +455,7 @@ export function printedFigures(
     // A balance on a date among the operations is a line of the table, not a figure.
     if (line.kind === "balanceOn" && among) continue;
     const found = line.kind === "balanceOn" ? dated : named;
-    const value = number && valueUnder(number, scope.mark);
+    const value = number && signed(number, valueUnder(number, scope.mark), scope.means ?? null);
     const counted = !kind.startsWith("count") || (value?.isInteger() && !value.isNegative());
     const had = found[kind];
     if (column === null || !value || !counted || among) found[kind] = UNREADABLE;
@@ -418,5 +467,8 @@ export function printedFigures(
 }
 
 /** The number of the line under the file's rule. */
-export const figureValue = ({ number }: FigureLine, mark: DecimalMark | null): Decimal | null =>
-  number && valueUnder(number, mark);
+export const figureValue = (
+  { number }: FigureLine,
+  mark: DecimalMark | null,
+  means: BalanceMeaning | null,
+): Decimal | null => number && signed(number, valueUnder(number, mark), means);

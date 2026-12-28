@@ -539,6 +539,7 @@ function readSet(
     context.figureLines,
     {
       mark: markOf(table, set),
+      means: context.input.balanceMeans,
       operations: new Set(operations.map((record) => record.index)),
       currency: undefined,
       several: false,
