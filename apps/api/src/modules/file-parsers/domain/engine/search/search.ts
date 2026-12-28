@@ -991,7 +991,7 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   const { data, headers, texts, unreadColumns } = context.table;
   if (unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
   const cellsOf = (column: number) => data.map((record) => context.input.cells[record]![column] ?? "");
-  if (texts.some((column) => mayBeMoney(headers[column]!, cellsOf(column)))) return null;
+  if (texts.some((column) => mayBeMoney(headers[column]!, cellsOf(column), hint.amount))) return null;
   const only = judgeFee(context, { amount, balance: null }, true);
   if (!only || context.work.cut) return null;
   const { set, direction, operations, clean, feeOpen } = only;

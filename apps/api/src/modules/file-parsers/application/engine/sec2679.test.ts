@@ -49,6 +49,11 @@ describe("printed ends", () => {
     ["R$140", "Xyz", (n) => `R$${n}40`],
     ["140 R$", "Xyz", (n) => `${n}40 R$`],
     ["R$340,20 in one row", "Amount", (n) => (n === 3 ? "R$340,20" : "")],
+    ["R$140,20-", "Valor (R$)", (n) => `R$${n}40,20-`],
+    ["R$140,20 D", "Valor (R$)", (n) => `R$${n}40,20 D`],
+    ["Rs.140.20", "Withdrawal Amt.", (n) => `Rs.${n}40.20`],
+    ["Rs140 Dr", "Withdrawal Amt.", (n) => `Rs${n}40 Dr`],
+    ["full-width digits", "金額", (n) => `NT$${String.fromCharCode(0xff10 + n)}`],
   ];
   const cases = written.flatMap((one) => ["864.00", "500.00"].map((closing) => [...one, closing] as const));
   it.each(cases)(
@@ -66,6 +71,13 @@ describe("printed ends", () => {
       expect(reading.open.map(({ field }) => field)).toContain("amount");
     },
   );
+
+  it("ENG-07@engine FR 2: a sign of money in another column stops the proof of a column named an amount", () => {
+    const rows = AMOUNTS.map((amount, i) => `${13 + i}.05.2026;Shop;R$${i + 1}40,20-;${amount}`);
+    const ends = ["Opening balance;;;1000.00", "Closing balance;;;1018.00"];
+    const reading = read([...ends, "Date;Description;Xyz;Amount", ...rows], "BRL");
+    expect(reading.status.status).toBe("unverified");
+  });
 
   it("ENG-07@engine FR 2: references and numbers inside the texts do not stop the proof", () => {
     const rows = AMOUNTS.map((amount, i) => `${13 + i}.05.2026;Shop ${i}, $5 off;TX10${i};${amount}`);
