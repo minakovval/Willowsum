@@ -103,14 +103,15 @@ const bars = () => screen.findAllByRole("button", { name: /^Витрати, / })
 const lastQuery = (q: URLSearchParams[]) => q.at(-1)!;
 
 describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
-  it("BUD-06@poc FR 7: 12 completed periods as columns, the income and budget lines, the category filter and the period switch «1М · 3М · 1Р · Усе» on «1Р»", async () => {
+  it("BUD-06@poc FR 7: 12 completed periods as columns with the plan marks and no lines, the category filter and the period switch «1М · 3М · 1Р · Усе» on «1Р»", async () => {
     const { queries } = open();
     expect(await bars()).toHaveLength(12);
     expect(lastQuery(queries).get("from")).toBe("2025-11");
     expect(lastQuery(queries).get("to")).toBe("2026-10");
     const legend = plain(document.body.textContent);
-    expect(legend).toContain("Дохід");
-    expect(legend).toContain("Бюджет");
+    expect(legend).toContain("План");
+    expect(document.querySelectorAll(".ws-chart-target-mark")).toHaveLength(12);
+    expect(document.querySelector("path.ws-chart-line, path.ws-chart-step-path")).toBeNull();
     expect((screen.getByRole("combobox", { name: "Категорія" }) as HTMLSelectElement).value).toBe("");
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => r.nextElementSibling?.textContent)).toEqual(["1М", "3М", "1Р", "Усе"]);
