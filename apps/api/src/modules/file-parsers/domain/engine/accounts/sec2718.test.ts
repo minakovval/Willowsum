@@ -150,6 +150,31 @@ describe("ENG-05@engine FR 6: however a card is grouped, neither a number nor a 
   });
 });
 
+describe("ENG-05@engine FR 6: a national account number whose groups look like a card by chance", () => {
+  // «6418 2247 3041 9255» and «23959 79279573111» pass the card check.
+  const polish = "25 1508 6418 2247 3041 9255 8792";
+  const french = "30004 23959 79279573111 41";
+
+  it.each(["Wallet", "Account number"])("stays whole in a column «%s»", (header) => {
+    const { blocks } = several(column(header, [polish, french]));
+    expect(blocks.map(({ number, last4 }) => [number, last4])).toEqual([
+      [polish.replace(/ /g, ""), "8792"],
+      [french.replace(/ /g, ""), "1141"],
+    ]);
+  });
+
+  it("but not with wrong check digits, nor with a card beside it", () => {
+    const cells = [
+      "26 1508 6418 2247 3041 9255 8792",
+      "30004 23959 79279573111 42",
+      `${polish}, 4111x1111x1111x1111`,
+      "****1234 4111x1111x1111x1111",
+    ];
+    const { blocks } = several(column("Wallet", cells));
+    expect(blocks.map(({ number, name }) => [number, name])).toEqual(cells.map(() => [null, null]));
+  });
+});
+
 it("ENG-05@engine FR 6: a line with an odd card of an IBAN's shape is read, without its number", () => {
   const rows = [["XX13 41111 11111 111111"], ["Date", "Amount"], [day(0), "-5"]];
   const [block] = decideAccounts(book([{ rows }])).blocks;

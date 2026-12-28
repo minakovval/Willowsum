@@ -121,6 +121,16 @@ function wholeCard(text: string): string | null {
   return null;
 }
 
+/**
+ * An account number in the printed groups of its country, proved by its own check digits (Polish 2-4-4-4-4-4-4, French
+ * 5-5-11-2): some of its groups may look like a card by chance.
+ */
+function isNational(printed: string): boolean {
+  const digits = digitsOf(printed);
+  if (/^\d{2}(?:[ -]\d{4}){6}$/.test(printed)) return isIban(`PL${digits}`);
+  return /^\d{5}[ -]\d{5}[ -]\d{11}[ -]\d{2}$/.test(printed) && BigInt(digits) % 97n === 0n;
+}
+
 /** The last guard: whatever read the text, neither a number nor a name leaves with a whole card number in it. */
 function guarded(found: AccountRef, seen: string): AccountRef {
   const card = wholeCard(seen);
@@ -212,7 +222,7 @@ export function accountOf(text: string, card = false): AccountRef | null {
     const last4 = number.slice(-4);
     return guarded(
       ref("number", number + keyEnd(more), { strong, card: named, number: kept, last4, name }),
-      seen,
+      isNational(whole) ? more : seen,
     );
   }
   // Digits parted by letters or long gaps may still be the whole number of a card.
