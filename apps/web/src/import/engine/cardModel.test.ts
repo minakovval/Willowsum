@@ -282,6 +282,27 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(words({ tables: { "0": { year: 2024 } } })).toEqual(["відповідь із попереднього файлу"]);
   });
 
+  it("ENG-08@engine FR8: a remembered sign by a word of the type column says the word and its direction", () => {
+    const line = (value: "out" | "in") =>
+      fieldOf(
+        readingOf(
+          dates,
+          memoryOf({
+            field: "date-order",
+            mark: "as-previous",
+            answers: { tables: { "0": { direction: [{ field: "type", type: "Продаж", value }] } } },
+          }),
+        ),
+      ).remembered!.lines[0]!;
+    const text = (value: "out" | "in") =>
+      line(value)
+        .map((s) => s.text)
+        .join("");
+    expect(text("out")).toBe("«Продаж» — витрата");
+    expect(text("in")).toBe("«Продаж» — надходження");
+    expect(line("out")).toContainEqual({ text: "Продаж", bdi: true });
+  });
+
   it("ENG-08@engine FR8: a row two fields share is filled only when both are remembered, and one conflict marks it", () => {
     const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
     const fields = [

@@ -6320,6 +6320,7 @@ export const uk = {
   "importCard.answer.reversed": "мінус — надходження",
   "importCard.answer.oneCurrency": "усі суми в {code}",
   "importCard.answer.byRow": "валюта кожного рядка, решта — {rest}",
+  "importCard.answer.typeWord": "«{word}» — {flow}",
   "importCard.answer.money": "це гроші на рахунку",
   "importCard.answer.debt": "це борг",
   "importCard.answer.state.passed": "операція пройшла",

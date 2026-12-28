@@ -138,6 +138,11 @@ function partsOf(read: Read, text: string | null, ctx: CardContext, w: Words): M
 
 const textOf = (s: Sentence): string => s.map((x) => x.text).join("");
 
+/** The sentences without one said twice. */
+const unique = (parts: readonly Sentence[]): Sentence[] => [
+  ...new Map(parts.map((p) => [textOf(p), p])).values(),
+];
+
 const joined = (parts: readonly Sentence[]): Sentence =>
   parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
 
@@ -160,8 +165,10 @@ function dateWords(column: number, key: string, reading: Reading, w: Words): str
 }
 
 /** What the answers say in words, every one that has words, for a variant no row shows. */
-function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Words): string[] {
+function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Words): Sentence[] {
   const out: string[] = [];
+  // A sign remembered for a word of the file: «word» — expense or income.
+  const byWord: Sentence[] = [];
   if (answers.oldYear !== undefined)
     out.push(w("answer.oldYear", { year: [answers.oldYear].flat().at(-1)! }));
   for (const [key, a] of Object.entries(answers.tables ?? {})) {
@@ -173,6 +180,12 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
     for (const d of a.direction ?? [])
       if (d.field === "row" && (d.value === "out" || d.value === "in")) out.push(w(`flow.${d.value}`));
+    for (const d of a.direction ?? [])
+      if (d.field === "type" && d.type !== undefined && (d.value === "out" || d.value === "in")) {
+        const said = w("answer.typeWord", { word: "\u0000", flow: w(`flow.${d.value}`) });
+        const [before, after] = said.split("\u0000");
+        byWord.push([{ text: before! }, { text: d.type, bdi: true }, { text: after! }]);
+      }
     if (a.currency?.kind === "one" && a.currency.code)
       out.push(w("answer.oneCurrency", { code: a.currency.code }));
     if (a.currency?.kind === "by-row")
@@ -189,7 +202,7 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
   if (split === "one" || split === "several") out.push(w(`answer.split.${split}`));
   const owner = Object.values(owners ?? {}).at(-1);
   if (owner !== undefined) out.push(w(owner === "skip" ? "answer.owner.leaveOut" : "answer.owner.account"));
-  return [...new Set(out)];
+  return unique([...byWord, ...out.map((text) => [{ text }])]);
 }
 
 /** The same answers, whatever the order of their keys. */
@@ -240,9 +253,9 @@ function rememberedOf(
   if (variant && !another) return { mark, answers, lines: variant.lines };
   const words = known.flatMap((x) => {
     const said = answerWords(x.answers, reading, ctx, w);
-    return said.length > 0 ? said : [w("answer.remembered")];
+    return said.length > 0 ? said : [[{ text: w("answer.remembered") }]];
   });
-  return { mark, answers, lines: [[{ text: [...new Set(words)].join(", ") }]] };
+  return { mark, answers, lines: [joined(unique(words))] };
 }
 
 /** A variant's answers without those every variant of the field carries: they were given before. */
@@ -340,8 +353,8 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
     [
       (i) => shown[i]![0]?.get("balance") ?? null,
       (i) => {
-        const said = answerWords(ownAnswers(field.variants, i), reading, ctx, w).join(", ");
-        return said ? [{ text: said }] : null;
+        const said = answerWords(ownAnswers(field.variants, i), reading, ctx, w);
+        return said.length > 0 ? joined(said) : null;
       },
     ],
     w,

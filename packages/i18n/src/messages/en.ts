@@ -6379,6 +6379,7 @@ export const en: Messages = {
   "importCard.answer.reversed": "minus is income",
   "importCard.answer.oneCurrency": "all amounts in {code}",
   "importCard.answer.byRow": "each row’s own currency, the rest in {rest}",
+  "importCard.answer.typeWord": "“{word}” — {flow}",
   "importCard.answer.money": "this is money on the account",
   "importCard.answer.debt": "this is debt",
   "importCard.answer.state.passed": "the operation went through",
