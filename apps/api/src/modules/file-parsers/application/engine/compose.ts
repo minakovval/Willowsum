@@ -49,6 +49,8 @@ export interface Source {
   readonly unvalued?: (record: number, column: number) => boolean;
   /** The number the old reading of the file gives the record's row. */
   readonly rowOf: (record: number) => number;
+  /** Records told as unread money whatever their notation: the numbered rows of a skipped summary sheet. */
+  readonly told?: ReadonlySet<number>;
 }
 
 const range = (from: number, to: number): number[] =>
@@ -226,6 +228,7 @@ export function compose(
   // A short whole number with words is told unless the words name a balance or a total.
   const outsideMoney = unread.filter(
     (record) =>
+      source.told?.has(record) ||
       printsMoney(source, record) ||
       (!figures.has(record) &&
         (looksUnsplit(cells[record]!) ||
