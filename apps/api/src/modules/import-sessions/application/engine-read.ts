@@ -282,13 +282,16 @@ function historyOf(
 function lookedAt(made: EngineStatement, remembered: readonly RememberedTable[]): EngineStatement {
   const tables = new Set(contradicting(remembered).map((entry) => entry.table));
   const { checks } = made.parsed;
-  if (tables.size === 0 || !checks.engine || checks.engine.review) return made;
-  const rows = made.engine.tables
+  if (tables.size === 0 || !checks.engine) return made;
+  // The engine's own reason stays first; the rows of the contradicting tables are looked at beside its rows.
+  const asked = checks.engine.review;
+  const contradicted = made.engine.tables
     .filter((t) => tables.has(t.firstRecord))
-    .flatMap((t) => t.operations.map((o) => o.row))
+    .flatMap((t) => t.operations.map((o) => o.row));
+  const rows = [...new Set([...(asked?.rows ?? []), ...contradicted])]
     .sort((a, b) => a - b)
     .slice(0, REVIEW_ROWS_MAX);
-  const engine = { ...checks.engine, review: { reason: "memory-conflict", rows } };
+  const engine = { ...checks.engine, review: { reason: asked?.reason ?? "memory-conflict", rows } };
   return { ...made, review: true, parsed: { ...made.parsed, checks: { ...checks, engine } } };
 }
 

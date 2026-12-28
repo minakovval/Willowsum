@@ -89,6 +89,40 @@ describe("ENG-09 requirement FR-1: the looks the engine tells", () => {
   });
 });
 
+describe("ENG-09 requirement FR-2: memory is searched with the looks of the file, not of the answers", () => {
+  const columns = [
+    { column: 0, header: "h0", role: "date", look: LOOK },
+    {
+      column: 2,
+      header: "h2",
+      role: "amount",
+      look: { ...LOOK, type: "number", dateOrder: null, decimalMark: "." },
+    },
+  ] as EngineTable["columns"];
+  const searched = async (basis: "person" | "proof") => {
+    const facts: Facts = {
+      dateOrder: { value: "dmy", basis, columns: [0] },
+      number: { value: ".", basis, columns: [2] },
+    };
+    const find = vi.fn(async () => null);
+    const read = reading({}, { tables: [table(facts, { columns })], open: [open("balance")] });
+    await fillFromMemory({ reads: 1, find, read: async () => read, person: {}, reading: read });
+    const [shape] = find.mock.calls[0] as unknown as [ReturnType<typeof fileTableOf>];
+    return shape.columns.map(({ look }) => [look.type, look.dateOrder, look.decimalMark]);
+  };
+
+  it("an order and a mark the person chose are no look; proven ones are", async () => {
+    expect(await searched("person")).toEqual([
+      ["date", null, null],
+      ["number", null, null],
+    ]);
+    expect(await searched("proof")).toEqual([
+      ["date", "dmy", null],
+      ["number", null, "."],
+    ]);
+  });
+});
+
 describe("ENG-09 requirement FR-12: what the file proves is remembered", () => {
   const facts: Facts = {
     dateOrder: proof("mdy" as const, 0),
@@ -290,10 +324,11 @@ describe("ENG-09 requirement FR-3: a file that contradicts memory is looked at b
     { dateOrder: proof("mdy" as const, 0) },
     { blocks: [], status: { status: "verified", groups: [], outOfMovement: [] } as never },
   );
-  const parse = async (find: () => Promise<FoundFormat | null>, prior?: RememberedTable[]) => {
+  const marked = { row: 12, marks: ["row-year"] } as unknown as EngineTable["operations"][number];
+  const parse = async (find: () => Promise<FoundFormat | null>, prior?: RememberedTable[], read = made) => {
     const answer = await readAnew(
       { decisions: async () => [], previousStatement: async () => null },
-      { newEngine: async () => true, readEngine: async () => made, accountMemory: { find } },
+      { newEngine: async () => true, readEngine: async () => read, accountMemory: { find } },
       {
         householdId: "h",
         batchId: "b",
@@ -320,6 +355,22 @@ describe("ENG-09 requirement FR-3: a file that contradicts memory is looked at b
     expect(got.made.review).toBe(true);
     expect(got.made.engine.review).toEqual(same.made.engine.review);
     expect(same.made.parsed.checks.engine!.review?.reason).not.toBe("memory-conflict");
+  });
+
+  it("the rows are asked for beside those of the engine's own reason", async () => {
+    const own = reading(
+      { dateOrder: proof("mdy" as const, 0) },
+      {
+        tables: [
+          table({ dateOrder: proof("mdy" as const, 0) }),
+          { ...table(), firstRecord: 9, operations: [marked] },
+        ],
+      },
+    );
+    const same = (await parse(async () => null, undefined, own)).made.parsed.checks.engine!.review!;
+    expect(same.rows).toEqual([12]);
+    const got = (await parse(async () => dmy, undefined, own)).made.parsed.checks.engine!.review!;
+    expect(got).toEqual({ reason: same.reason, rows: [2, 3, 12] });
   });
 
   it("also when the memory cannot be read at a later reading of the batch", async () => {

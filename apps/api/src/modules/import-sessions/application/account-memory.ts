@@ -67,6 +67,29 @@ export function fileTableOf(table: EngineTable): FileTable {
   };
 }
 
+/**
+ * A file as memory is searched with it: a date order or decimal mark the person chose is the value of a field, not the
+ * look of the file, so their correction does not say that the bank changed the column (FR 2).
+ */
+function searchedTable(table: EngineTable): FileTable {
+  const { headed, columns } = fileTableOf(table);
+  const chosen = (fact: { readonly basis: string; readonly columns: readonly number[] } | undefined) =>
+    new Set(fact?.basis === "person" ? fact.columns : []);
+  const [dates, numbers] = [chosen(table.facts?.dateOrder), chosen(table.facts?.number)];
+  const at = table.columns.map((c) => c.column).sort((a, b) => a - b);
+  return {
+    headed,
+    columns: columns.map(({ header, look }, i) => ({
+      header,
+      look: {
+        ...look,
+        ...(dates.has(at[i]!) && { dateOrder: null }),
+        ...(numbers.has(at[i]!) && { decimalMark: null }),
+      },
+    })),
+  };
+}
+
 type Fields = {
   -readonly [K in keyof Confirmed["fields"]]: Confirmed["fields"][K];
 };
@@ -561,7 +584,7 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
     const own = reading.tables.find(
       (t) => t.firstRecord === table.firstRecord && headers(t) === headers(table),
     );
-    const shape = fileTableOf(own ?? table);
+    const shape = searchedTable(own ?? table);
     const key = JSON.stringify(shape);
     if (!searches.has(key)) {
       if (searches.size >= SEARCHES) return null;
