@@ -358,6 +358,7 @@ function accountsOf(
   }));
   const currencies = new Map<number, string>();
   const waiting = new Set<number>();
+  const calculated = new Set<number>();
   const listed = tables.map((table, at) => {
     const reading = reads[at]!.result?.reading;
     for (const header of table.headerRecords) {
@@ -370,7 +371,8 @@ function accountsOf(
     for (const record of reading?.ledger.records ?? []) records[record.index] = record;
     // ENG-06@engine FR 9: a row the debited sum alone makes an operation is one for the accounts too.
     const typable = new Set(reads[at]!.result?.money?.typable ?? []);
-    for (const { record, amount, date } of reading?.operations ?? []) {
+    for (const { record, amount, date, rateDate } of reading?.operations ?? []) {
+      if (rateDate !== undefined) calculated.add(record);
       if (typable.has(record) && amount !== null) {
         records[record] = { ...records[record]!, class: "operation", amount, date };
       }
@@ -407,6 +409,7 @@ function accountsOf(
     tables: listed,
     currencies,
     waiting,
+    calculated,
     chosen: own && {
       id: own.id,
       number: own.number ?? null,

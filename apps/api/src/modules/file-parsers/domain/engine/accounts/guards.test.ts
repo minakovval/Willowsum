@@ -140,6 +140,13 @@ describe("ENG-05@engine FR 9: what balances join", () => {
     expect(joined(first, { rows: blankBalances(next.rows, (i) => i === 1 || i === 2) })).toBe(true);
   });
 
+  it("ENG-06@engine FR 9: a sum calculated at the app's rate joins nothing, and breaks nothing", () => {
+    expect(joined(first, next, { calculated: new Set([4]) })).toBe(false);
+    const rows = first.rows.map((row, i) => (i === 3 ? [...row.slice(0, 3), "1"] : row));
+    const marks = (extra: Partial<AccountsInput>) => read([{ rows }], extra).blocks[0]!.marks;
+    expect([marks({}), marks({ calculated: new Set([3]) })]).toEqual([["balance-breaks"], []]);
+  });
+
   it("a chain that breaks links nothing", () => {
     const rows = first.rows.map((row, i) => (i === 3 ? [...row.slice(0, 3), "1"] : row));
     expect(joined({ rows }, next)).toBe(false);
