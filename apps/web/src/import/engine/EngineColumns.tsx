@@ -4,8 +4,8 @@ import { columnName } from "../OriginalPane.tsx";
 import type { Reading } from "./readingApi.ts";
 
 /**
- * ENG-06@engine FR 8, AC 4: in «Правила розбору», for a file read by the new engine — each column's role and the basis
- * of the role in plain words; a column without a role says it is not used.
+ * ENG-06@engine FR 8: in «Правила розбору», for a file read by the new engine — each column's role in plain words; a
+ * column without a role says it is not used.
  */
 export function EngineColumns({ tables }: { tables: Reading["tables"] }) {
   const { t } = useI18n();
@@ -32,11 +32,6 @@ export function EngineColumns({ tables }: { tables: Reading["tables"] }) {
             <span className="imr-reading-role">
               {t(`importCard.role.${c.role ?? "unused"}` as MessageKey)}
             </span>
-            {c.role && c.role !== "unused" && c.basis ? (
-              <span className="imr-reading-by ws-muted">
-                {t(`importCard.basis.${c.basis}` as MessageKey)}
-              </span>
-            ) : null}
           </li>
         ))}
       </ul>

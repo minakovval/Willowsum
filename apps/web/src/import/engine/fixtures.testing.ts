@@ -1,4 +1,4 @@
-import type { OpenField, Read, Reading } from "./readingApi.ts";
+import type { OpenField, Read, Reading, Remembered } from "./readingApi.ts";
 
 /** Invented readings of a three-row file for the tests of the card. */
 export const readOf = (record: number, date: string, magnitude: string, amount = `-${magnitude}`): Read => ({
@@ -66,9 +66,9 @@ export const readingOf = (fields: readonly Given[], over: Partial<Reading> = {})
       firstRecord: 0,
       rows: 3,
       columns: [
-        { column: 0, header: "Date", role: "date", basis: "strong" },
-        { column: 1, header: "Posted", role: "posting-date", basis: "strong" },
-        { column: 2, header: "Branch code", role: "unused", basis: "open" },
+        { column: 0, header: "Date", role: "date" },
+        { column: 1, header: "Posted", role: "posting-date" },
+        { column: 2, header: "Branch code", role: "unused" },
       ],
     },
   ],
@@ -80,4 +80,17 @@ export const readingOf = (fields: readonly Given[], over: Partial<Reading> = {})
   answers: {},
   balanceEntry: null,
   ...over,
+});
+
+/** What the account's memory holds about the table (ENG-08@engine FR 8). */
+export const memoryOf = (...fields: Remembered["fields"][number][]): Pick<Reading, "remembered"> => ({
+  remembered: [
+    {
+      table: 0,
+      format: { id: "00000000-0000-4000-8000-0000000000e1", version: 1 },
+      similarity: 1,
+      changedColumns: [],
+      fields,
+    },
+  ],
 });

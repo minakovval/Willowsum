@@ -25113,7 +25113,6 @@ export interface operations {
                                 };
                                 example: number | null;
                                 field: string;
-                                remembered?: number;
                                 table: number | null;
                                 tables?: number[];
                                 unshown: number;
@@ -25214,7 +25213,6 @@ export interface operations {
                             };
                             tables: {
                                 columns: {
-                                    basis?: string;
                                     column: number;
                                     header: string | null;
                                     role: string | null;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useI18n, type MessageKey } from "@willowsum/i18n";
+import { useI18n } from "@willowsum/i18n";
 import { Badge, Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { loadOriginal, ORIGINAL_PAGE_ROWS } from "../originalApi.ts";
@@ -24,7 +24,7 @@ const Words = ({ sentence }: { sentence: Sentence }) => (
   </span>
 );
 
-const Lines = ({ option }: { option: Option }) => (
+const Lines = ({ option }: { option: Pick<Option, "lines"> }) => (
   <span className="imp-card-option">
     {option.lines.map((line, i) => (
       <Words key={i} sentence={line} />
@@ -89,35 +89,46 @@ export function ConfirmCard(props: {
     setSent(answers);
     onAnswer(answers);
   };
-  const filled = (f: CardField) => f.remembered !== null && !editing.has(f.key);
-  const remembered = model.fields.filter(filled).map((f) => f.options[f.remembered!]!.answers);
+  const filled = (f: CardField) =>
+    f.remembered !== null && f.remembered.mark !== "conflict" && !editing.has(f.key);
+  const remembered = model.fields.filter(filled).map((f) => f.remembered!.answers);
+  // A note's own «Виправити правила» is not repeated in the footer.
+  const rulesNoted = model.fields.some((f) => f.note?.to === "rules" && !filled(f));
   const several = model.fields.length > 1;
   const title = several ? t("importCard.title") : model.fields[0]!.heading;
 
+  const markOf = (f: CardField) =>
+    f.remembered ? (
+      <Badge
+        tone={f.remembered.mark === "as-previous" ? "info" : "attention"}
+        label={t(`importCard.mark.${f.remembered.mark}`)}
+      />
+    ) : null;
+
   const body = (f: CardField) => {
-    if (f.note)
-      return (
-        <>
-          <p className="imp-q-text">{f.note.text}</p>
-          <div>
-            <Button
-              label={t(`importCard.to.${f.note.to}` as MessageKey)}
-              href={f.note.to === "accounts" ? props.accountsHref : props.rulesHref}
-            />
-          </div>
-        </>
-      );
     if (filled(f))
       return (
         <div className="imp-card-filled">
-          <Lines option={f.options[f.remembered!]!} />
-          <Badge tone="info" label={t("importCard.remembered")} />
+          <Lines option={f.remembered!} />
+          {markOf(f)}
           <Button
             variant="quiet"
             label={t("importCard.change")}
             onClick={() => setEditing(new Set([...editing, f.key]))}
           />
         </div>
+      );
+    if (f.note)
+      return (
+        <>
+          <p className="imp-q-text">{f.note.text}</p>
+          <div>
+            <Button
+              label={t(f.note.to === "accounts" ? "importCard.to.accounts" : "importRules.open")}
+              href={f.note.to === "accounts" ? props.accountsHref : props.rulesHref}
+            />
+          </div>
+        </>
       );
     return (
       <ChoiceGroup mode="action" label={f.heading}>
@@ -155,6 +166,7 @@ export function ConfirmCard(props: {
             </h4>
           ) : null}
           {f.reopened ? <Badge tone="attention" label={t("importCard.again")} /> : null}
+          {f.remembered?.mark === "conflict" ? markOf(f) : null}
           {body(f)}
         </div>
       ))}
@@ -188,7 +200,7 @@ export function ConfirmCard(props: {
           ariaLabel={t("importQ.openFile.of", { file })}
           onClick={() => onOpen(model.examples[0] ?? null)}
         />
-        <Button label={t("importRules.open")} href={props.rulesHref} />
+        {rulesNoted ? null : <Button label={t("importRules.open")} href={props.rulesHref} />}
       </div>
     </section>
   );

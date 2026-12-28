@@ -511,7 +511,6 @@ function tableOf(
       column,
       header: header === null ? null : masked(cells[header]![column] ?? ""),
       role: rule.value,
-      basis: rule.basis,
       // The number format of a book adds a sign or letters to the column (ENG-13 FR 7).
       ...(marked?.has(column) && { formatSign: true as const }),
     })),

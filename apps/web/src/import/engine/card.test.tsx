@@ -9,7 +9,7 @@ import { importPath } from "../../routing/routes.ts";
 import { resetNavigationSession } from "../../routing/session.ts";
 import { QuestionsStep } from "../QuestionsStep.tsx";
 import { POLLING } from "../useImportStep.ts";
-import { fieldA, fieldD, readingOf, readOf, variantsOf } from "./fixtures.testing.ts";
+import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./fixtures.testing.ts";
 import type { Reading } from "./readingApi.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -230,27 +230,47 @@ describe("ENG-08@engine: the card", () => {
     await waitFor(() => expect(document.activeElement).toBe(done));
   });
 
-  it("ENG-08@engine FR8: a field filled from memory shows «як у попередньому файлі», is posted only by «Підтвердити» and «Застосувати» waits; «Змінити» opens the variants", async () => {
-    const user = userEvent.setup();
-    const reading = readingOf([
-      { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")], remembered: 1 },
-    ]);
-    const { client, calls } = api({ reading });
-    show(client);
-    const c = await card();
-    within(c).getByText("як у попередньому файлі");
-    expect(within(c).queryByRole("group")).toBeNull();
-    expect(apply().getAttribute("aria-disabled")).toBe("true");
-    expect(answers(calls)).toEqual([]);
-    await user.click(within(c).getByRole("button", { name: "Змінити" }));
-    expect(choices(c)[0]).toHaveLength(2);
-    cleanup();
-    const again = api({ reading });
-    show(again.client);
-    await user.click(within(await card()).getByRole("button", { name: "Підтвердити" }));
-    await waitFor(() =>
-      expect(answers(again.calls)).toEqual([{ parseId: PARSE, set: fieldD("mdy").answers }]),
+  const remembered = (mark: "as-previous" | "format-changed" | "conflict") =>
+    readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf({ field: "date-order", mark, answers: fieldD("mdy").answers }),
     );
+
+  it.each([
+    ["as-previous", "як у попередньому файлі"],
+    ["format-changed", "вигляд файлу змінився"],
+  ] as const)(
+    "ENG-08@engine FR8: a field remembered as %s is shown filled, is posted only by «Підтвердити» and «Застосувати» waits; «Змінити» opens the variants",
+    async (mark, badge) => {
+      const user = userEvent.setup();
+      const reading = remembered(mark);
+      const { client, calls } = api({ reading });
+      show(client);
+      const c = await card();
+      within(c).getByText(badge);
+      expect(plain(c.textContent)).toMatch(/4 бер\. 2024/);
+      expect(within(c).queryByRole("group")).toBeNull();
+      expect(apply().getAttribute("aria-disabled")).toBe("true");
+      expect(answers(calls)).toEqual([]);
+      await user.click(within(c).getByRole("button", { name: "Змінити" }));
+      expect(choices(c)[0]).toHaveLength(2);
+      cleanup();
+      const again = api({ reading });
+      show(again.client);
+      await user.click(within(await card()).getByRole("button", { name: "Підтвердити" }));
+      await waitFor(() =>
+        expect(answers(again.calls)).toEqual([{ parseId: PARSE, set: fieldD("mdy").answers }]),
+      );
+    },
+  );
+
+  it("ENG-08@engine FR8: where the file says otherwise nothing is filled in — the variants are shown with the badge", async () => {
+    show(api({ reading: remembered("conflict") }).client);
+    const c = await card();
+    within(c).getByText("у файлі інакше, ніж раніше");
+    expect(choices(c)[0]).toHaveLength(2);
+    expect(within(c).queryByRole("button", { name: "Підтвердити" })).toBeNull();
+    expect(within(c).queryByRole("button", { name: "Змінити" })).toBeNull();
   });
 
   it("ENG-08@engine AC5: the date order unanswered — no variant is chosen and «Застосувати» is unavailable with its reason", async () => {
@@ -432,6 +452,13 @@ describe("ENG-08@engine FR14: the states and the ways out", () => {
     expect(c.textContent).toContain("Ви обрали рахунок у EUR, а у файлі є USD.");
     expect(within(c).getByRole("link", { name: "Рахунки" }).getAttribute("href")).toContain("accounts");
     expect(within(c).queryByRole("group")).toBeNull();
+  });
+
+  it("ENG-08@engine FR2: a field without variants has one «Виправити правила» — under its note, not again in the footer", async () => {
+    show(api({ reading: readingOf([{ field: "fee", variants: [] }]) }).client);
+    const c = await card();
+    expect(c.textContent).toContain("Натисніть «Виправити правила»");
+    expect(within(c).getAllByRole("link", { name: "Виправити правила" })).toHaveLength(1);
   });
 
   it("ENG-08@engine FR16: a file read the old way asks for no reading and shows no card", async () => {

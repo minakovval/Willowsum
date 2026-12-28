@@ -116,8 +116,6 @@ const readingSchema = z.object({
       variants: z.array(
         z.object({ answers: answersSchema, reads: z.array(variantRead.nullable()).optional() }),
       ),
-      /** The variant filled from the account's memory (ENG-08 FR 8): nothing fills it until wave-20 rows 16–18. */
-      remembered: z.number().int().optional(),
       example: z.number().int().nullable(),
       unshown: z.number().int(),
       /** ENG-05@engine AC 11: field `account-currency` — the chosen code and the file's. */
@@ -144,8 +142,6 @@ const readingSchema = z.object({
           column: z.number().int(),
           header: z.string().nullable(),
           role: code.nullable(),
-          /** ENG-06@engine FR 8: what the role stands on; absent for a parse sealed before it was kept. */
-          basis: code.optional(),
         }),
       ),
       /** How many rows of the table an answer about it touches. */

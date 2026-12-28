@@ -1287,27 +1287,22 @@ describe("IMP-09@main-flows FR 2 — the reading block shows the person's own ro
 });
 
 describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () => {
-  const column = (column: number, header: string | null, role: string, basis: string) => ({
-    column,
-    header,
-    role,
-    basis,
-  });
+  const column = (column: number, header: string | null, role: string) => ({ column, header, role });
   const engine = {
     tables: [
       {
         firstRecord: 0,
         rows: 3,
         columns: [
-          column(0, "Date", "date", "strong"),
-          column(1, "Posted", "posting-date", "proof"),
-          column(2, "Branch code", "unused", "open"),
+          column(0, "Date", "date"),
+          column(1, "Posted", "posting-date"),
+          column(2, "Branch code", "unused"),
         ],
       },
     ],
   };
 
-  it("ENG-06@engine AC4: each column shows its role and the basis of the role, and the one without a role says «не використано»", async () => {
+  it("ENG-06@engine FR 8: each column shows its role, and the one without a role says «не використано»", async () => {
     const { client } = api({ engine });
     await open(client);
     const list = (await screen.findByRole("heading", { name: "Як система прочитала колонки" })).closest(
@@ -1318,8 +1313,8 @@ describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () 
         .getAllByRole("listitem")
         .map((li) => [...li.querySelectorAll(":scope > span")].map((x) => x.textContent)),
     ).toEqual([
-      ["ADate", "дата", "визначено за назвою і вмістом"],
-      ["BPosted", "дата проведення", "доведено самим файлом"],
+      ["ADate", "дата"],
+      ["BPosted", "дата проведення"],
       ["CBranch code", "не використано"],
     ]);
   });

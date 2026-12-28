@@ -6,7 +6,7 @@ import {
   type Locale,
   type MessageKey,
 } from "@willowsum/i18n";
-import type { Answers, OpenField, Read, Reading } from "./readingApi.ts";
+import type { Answers, OpenField, Read, Reading, Remembered } from "./readingApi.ts";
 
 /**
  * ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: what the confirmation card of one file says, from its reading. Pure.
@@ -33,12 +33,22 @@ export interface CardField {
   readonly key: string;
   readonly heading: string;
   readonly options: readonly Option[];
-  /** ENG-08@engine AC 2: the variant the account's memory filled, or null. */
-  readonly remembered: number | null;
+  /**
+   * ENG-08@engine FR 8, AC 2: what the account's memory answered, or null. The field stays open; with `conflict` the
+   * file says otherwise and nothing is filled in.
+   */
+  readonly remembered: {
+    readonly mark: Mark;
+    readonly answers: Answers;
+    /** The words of the variant with these answers, else of the answers. */
+    readonly lines: readonly Sentence[];
+  } | null;
   readonly reopened: boolean;
   /** A field with no variants: the sentence and where to go. */
   readonly note: { readonly to: "accounts" | "rules"; readonly text: string } | null;
 }
+
+type Mark = Remembered["fields"][number]["mark"];
 
 export interface CardModel {
   readonly joint: boolean;
@@ -140,7 +150,14 @@ const joined = (parts: readonly Sentence[]): Sentence =>
   parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
 
 /** What an answer says in words, for a variant no row shows. */
-function answerWords(answers: Answers, at: number, reading: Reading, ctx: CardContext, w: Words): string {
+function answerWords(
+  answers: Answers,
+  at: number,
+  reading: Reading,
+  ctx: CardContext,
+  w: Words,
+  unworded = w("answer.variant", { n: at + 1 }),
+): string {
   if (answers.oldYear !== undefined) {
     const year = [answers.oldYear].flat().at(-1)!;
     return w("answer.oldYear", { year });
@@ -168,7 +185,43 @@ function answerWords(answers: Answers, at: number, reading: Reading, ctx: CardCo
     const kind = a.recordClasses?.at(-1)?.value;
     if (kind === "operation" || kind === "total" || kind === "balance") return w(`answer.class.${kind}`);
   }
-  return w("answer.variant", { n: at + 1 });
+  return unworded;
+}
+
+/** The same answers, whatever the order of their keys. */
+function sameAnswers(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  return keys.length === Object.keys(y).length && keys.every((k) => k in y && sameAnswers(x[k], y[k]));
+}
+
+/** Of several marks of one card field the one that asks the most of the person. */
+const MARKS: readonly Mark[] = ["conflict", "format-changed", "as-previous"];
+
+/**
+ * What the memory answered for one card field: of the joint row every field must be remembered to fill it, and one
+ * conflict is enough to leave it unfilled.
+ */
+function rememberedOf(
+  fields: readonly OpenField[],
+  options: readonly Option[],
+  reading: Reading,
+  ctx: CardContext,
+  w: Words,
+): CardField["remembered"] {
+  const found = fields.map((f) =>
+    reading.remembered?.find((r) => r.table === f.table)?.fields.find((x) => x.field === f.field),
+  );
+  const known = found.filter((x) => x !== undefined);
+  const mark = MARKS.find((m) => known.some((x) => x.mark === m));
+  if (!mark || (mark !== "conflict" && known.length < fields.length)) return null;
+  const answers = mergedAnswers(known.map((x) => x.answers));
+  const variant = options.find((o) => sameAnswers(o.answers, answers));
+  const words = () => answerWords(answers, 0, reading, ctx, w, w("answer.remembered"));
+  return { mark, answers, lines: variant?.lines ?? [[{ text: words() }]] };
 }
 
 /** Adds what tells apart the options whose words came out equal; the number of the option is the last resort. */
@@ -261,11 +314,12 @@ function headingOf(field: OpenField, w: Words): string {
   return w(`heading.${HEADINGS.has(field.field) ? field.field : "unknown"}`);
 }
 
-function noteOf(field: OpenField, w: Words): NonNullable<CardField["note"]> {
+function noteOf(field: OpenField, locale: Locale, w: Words): NonNullable<CardField["note"]> {
   const c = field.contradiction;
   if (field.field === "account-currency" && c)
     return { to: "accounts", text: w("note.currency", { chosen: c.chosen, file: c.file.join(", ") }) };
-  return { to: "rules", text: w("note.rules") };
+  // The sentence names the button under it, which is the one «Правила розбору» has everywhere.
+  return { to: "rules", text: w("note.rules", { button: translate(locale, "importRules.open") }) };
 }
 
 function rowsAffected(fields: readonly OpenField[], reading: Reading): number {
@@ -294,22 +348,24 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   const answerable = open.filter((f) => f.variants.length > 0);
   const joint = sharedRows(answerable);
   const reopened = (f: OpenField) => ctx.reopened.has(fieldKey(f));
-  const single = (f: OpenField): CardField => ({
-    key: fieldKey(f),
-    heading: headingOf(f, w),
-    options: f.variants.length > 0 ? optionsOf(f, false, reading, ctx, w) : [],
-    remembered: f.variants[f.remembered ?? -1] ? f.remembered! : null,
-    reopened: reopened(f),
-    note: f.variants.length > 0 ? null : noteOf(f, w),
-  });
+  const single = (f: OpenField): CardField => {
+    const options = f.variants.length > 0 ? optionsOf(f, false, reading, ctx, w) : [];
+    return {
+      key: fieldKey(f),
+      heading: headingOf(f, w),
+      options,
+      remembered: rememberedOf([f], options, reading, ctx, w),
+      reopened: reopened(f),
+      note: f.variants.length > 0 ? null : noteOf(f, ctx.locale, w),
+    };
+  };
   const row = (): CardField => {
-    const first = answerable[0]!;
-    const filled = answerable.every((f) => f.remembered === first.remembered);
+    const options = optionsOf(answerable[0]!, true, reading, ctx, w);
     return {
       key: "row",
       heading: w("row.title"),
-      options: optionsOf(first, true, reading, ctx, w),
-      remembered: filled && first.variants[first.remembered ?? -1] ? first.remembered! : null,
+      options,
+      remembered: rememberedOf(answerable, options, reading, ctx, w),
       reopened: answerable.some(reopened),
       note: null,
     };
@@ -339,7 +395,9 @@ export function mergedAnswers(list: readonly Answers[]): Answers {
     out = { ...out, ...answers };
     for (const [key, t] of Object.entries(answers.tables ?? {})) {
       const before = tables[key];
-      const direction = [...(before?.direction ?? []), ...(t.direction ?? [])];
+      // Two fields of one row may carry the same answers: an entry goes once.
+      const entries = [...(before?.direction ?? []), ...(t.direction ?? [])];
+      const direction = entries.filter((e, i) => entries.findIndex((o) => sameAnswers(o, e)) === i);
       tables[key] = { ...before, ...t, ...(direction.length > 0 && { direction }) };
     }
   }

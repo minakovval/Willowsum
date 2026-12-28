@@ -24,7 +24,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ENG-08@engine FR 2, FR 8 and ENG-06@engine FR 8: what the confirmation card is shown from, on a real PostgreSQL
+ * ENG-08@engine FR 2 and ENG-06@engine FR 8: what the confirmation card is shown from, on a real PostgreSQL
  * through the real API, the real isolated workers and the space's real key. The flag is the test's port. Every file
  * here is invented.
  */
@@ -167,11 +167,10 @@ interface Reading {
     readonly blocks: boolean;
     readonly example: number | null;
     readonly variants: { answers: unknown; reads?: Read[] }[];
-    readonly remembered?: number;
   }[];
   readonly tables: {
     readonly rows: number;
-    readonly columns: { header: string | null; role: string | null; basis?: string }[];
+    readonly columns: { header: string | null; role: string | null }[];
   }[];
   readonly lines: { record: number; row: number; text: string | null }[];
 }
@@ -254,7 +253,6 @@ describe("ENG-08@engine FR 2: what the card is shown from", () => {
     expect(read.magnitude).toBe("10");
     expect(typeof read.amount).toBe("string");
     expect(view.tables.map((t) => t.rows)).toEqual([3]);
-    expect(view.open.every((o) => o.remembered === undefined)).toBe(true);
   });
 
   it("ENG-08@engine AC3: readings with the same operations ask nothing", async () => {
@@ -263,13 +261,12 @@ describe("ENG-08@engine FR 2: what the card is shown from", () => {
     expect((await shown(space, b)).open.map((o) => o.field)).not.toContain("date-order");
   });
 
-  it("ENG-08@engine AC5: the date order unanswered — the batch cannot be applied, and no variant is marked", async () => {
+  it("ENG-08@engine AC5: the date order unanswered — the batch cannot be applied", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS);
     const view = await shown(space, b);
     const date = view.open.find((o) => o.field === "date-order")!;
     expect(date.blocks).toBe(true);
-    expect(date.remembered).toBeUndefined();
     expect(await refusals(space, b)).toContain("engine-fields");
   });
 
@@ -288,7 +285,7 @@ describe("ENG-08@engine FR 2: what the card is shown from", () => {
 });
 
 describe("ENG-06@engine FR 8: the columns of a reading", () => {
-  it("ENG-06@engine AC4: a column of branch codes has no role, and every other column says its role and what it stands on", async () => {
+  it("ENG-06@engine FR 8: a column of branch codes has no role, and every other column says its role", async () => {
     const space = await newSpace();
     const b = await parsed(
       space,
@@ -306,7 +303,6 @@ describe("ENG-06@engine FR 8: the columns of a reading", () => {
     expect([null, "unused"]).toContain(column("Branch code").role);
     for (const header of ["Date", "Description", "Amount"]) {
       expect(column(header).role).not.toBeNull();
-      expect(["proof", "strong", "person", "open"]).toContain(column(header).basis);
     }
   });
 });

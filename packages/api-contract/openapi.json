@@ -56129,11 +56129,6 @@
                                       "additionalProperties": false
                                     }
                                   },
-                                  "remembered": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991
-                                  },
                                   "example": {
                                     "anyOf": [
                                       {
@@ -56312,10 +56307,6 @@
                                               "type": "null"
                                             }
                                           ]
-                                        },
-                                        "basis": {
-                                          "type": "string",
-                                          "x-extensible-enum": true
                                         }
                                       },
                                       "required": [

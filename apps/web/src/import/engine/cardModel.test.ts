@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plain } from "../../auth/testing.tsx";
 import { cardOf, mergedAnswers, type CardContext } from "./cardModel.ts";
-import { fieldD, readingOf, readOf, variantsOf } from "./fixtures.testing.ts";
+import { fieldD, memoryOf, readingOf, readOf, variantsOf } from "./fixtures.testing.ts";
 
 const context = (reading: ReturnType<typeof readingOf>): CardContext => ({
   locale: "uk",
@@ -84,6 +84,55 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(card.questions).toBe(1);
     expect(card.fields[0]!.note).toBeNull();
     expect(new Set(card.fields[0]!.options.map((o) => o.label)).size).toBe(2);
+  });
+
+  const dates = [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }];
+  const fieldOf = (reading: ReturnType<typeof readingOf>) => cardOf(reading, context(reading))!.fields[0]!;
+
+  it.each(["as-previous", "format-changed", "conflict"] as const)(
+    "ENG-08@engine FR8: a remembered field marked %s stays open and carries the sentence of the variant with those answers",
+    (mark) => {
+      // The same answers with the keys in another order.
+      const answers = { tables: { "0": { dateOrder: "mdy" as const } } };
+      const reading = readingOf(dates, memoryOf({ field: "date-order", mark, answers }));
+      const field = fieldOf(reading);
+      expect(field.remembered).toMatchObject({ mark, answers });
+      expect(field.remembered!.lines).toEqual(field.options[1]!.lines);
+      expect(field.options).toHaveLength(2);
+    },
+  );
+
+  it("ENG-08@engine FR8: remembered answers no variant has are said in words; unknown ones are named as the previous file's", () => {
+    const words = (answers: Parameters<typeof memoryOf>[0]["answers"]) =>
+      fieldOf(
+        readingOf(dates, memoryOf({ field: "date-order", mark: "as-previous", answers })),
+      ).remembered!.lines.map((line) => line.map((s) => s.text).join(""));
+    expect(words({ tables: { "0": { number: "dot" } } })).toEqual(["крапка відокремлює копійки"]);
+    expect(words({ tables: { "0": { year: 2024 } } })).toEqual(["відповідь із попереднього файлу"]);
+  });
+
+  it("ENG-08@engine FR8: a row two fields share is filled only when both are remembered, and one conflict marks it", () => {
+    const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
+    const fields = [
+      { field: "date-order", variants: shared },
+      { field: "direction", variants: shared },
+    ];
+    const answers = shared[2]!.answers;
+    const date = { field: "date-order", mark: "as-previous" as const, answers };
+    const sign = { field: "direction", mark: "format-changed" as const, answers };
+    const row = (...known: Parameters<typeof memoryOf>) => fieldOf(readingOf(fields, memoryOf(...known)));
+    expect(row(date).remembered).toBeNull();
+    expect(row(date, sign).remembered).toMatchObject({ mark: "format-changed", answers });
+    expect(row(date, sign).remembered!.lines).toEqual(row().options[2]!.lines);
+    expect(row({ ...date, mark: "conflict" }).remembered).toMatchObject({ mark: "conflict" });
+  });
+
+  it("ENG-08@engine FR2: the note of a field without variants names the button it shows, «Виправити правила»", () => {
+    const reading = readingOf([{ field: "fee", variants: [] }]);
+    expect(fieldOf(reading).note).toEqual({
+      to: "rules",
+      text: "Готових варіантів тут немає. Натисніть «Виправити правила» й уточніть це там.",
+    });
   });
 
   it("ENG-08@engine FR8: the answers of several filled fields are one request that keeps every direction", () => {
