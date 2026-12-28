@@ -1573,6 +1573,21 @@ describe("/gallery/tokens: CMP-21@poc Dialog section", () => {
     expect(within(at("live")).getByRole("button", { name: "вер. 2026" })).toBeTruthy();
     expect(within(at("segmented")).getByRole("radio", { name: "З порівнянням" })).toBeTruthy();
   });
+
+  it("CMP-72@poc AC1 gallery: a quarter or a year chosen in the picker names the field", () => {
+    const { container } = renderDemo("g-period-picker", "gallery.periodPicker.title", <PeriodPickerDemo />);
+    const live = within(container.querySelector<HTMLElement>('[data-case="live"]')!);
+    const field = () => container.querySelector<HTMLElement>('[data-case="live"] .ws-period-button')!;
+    for (const [type, name] of [
+      ["Квартал", "IV квартал 2026"],
+      ["Рік", "2026"],
+    ] as const) {
+      fireEvent.click(field());
+      fireEvent.click(live.getByRole("radio", { name: type }));
+      fireEvent.click(live.getByRole("option", { name }));
+      expect(norm(field().textContent)).toBe(name);
+    }
+  });
 });
 
 describe("/gallery/tokens: CMP-10@poc and CMP-64@poc header and chip section", () => {

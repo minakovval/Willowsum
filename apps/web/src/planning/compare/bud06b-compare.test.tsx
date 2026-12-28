@@ -691,6 +691,10 @@ describe("CMP-72@poc: the period picker", () => {
     expect(screen.getByRole("button", { name: "Наступний рік" }).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Попередній рік" }));
     expect(option("Грудень 2025").getAttribute("aria-disabled")).toBeNull();
+    // The history begins later than January 2025: the month has no data and a press does nothing.
+    expect(option("Січень 2025").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(option("Січень 2025"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.click(option("Грудень 2025"));
     await waitFor(() => expect(lastAsk().searchParams.get("period")).toBe("2025-12"));
   });

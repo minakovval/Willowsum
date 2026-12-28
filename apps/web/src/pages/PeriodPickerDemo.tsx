@@ -50,7 +50,7 @@ function Picker({
         types={types}
         type={type}
         period={period}
-        periodLabel={label(period)}
+        periodLabel={types.find((x) => x.id === type)!.cell(period).name}
         periodListLabel={t("planning.compare.picker.list")}
         prevLabel={t("planning.compare.picker.prev")}
         nextLabel={t("planning.compare.picker.next")}
