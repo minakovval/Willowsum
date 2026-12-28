@@ -147,6 +147,22 @@ describe("marks on an overdrawn account", () => {
   });
 });
 
+describe("a printed plus beside the marks", () => {
+  it("ENG-06@engine FR 3: a plus on the money in does not let one row answer turn the other rows", () => {
+    const lines = new TextDecoder().decode(marked(RED, "D", "C")).replace(/;([\d.]+);C;/g, ";+$1;C;");
+    const file = new TextEncoder().encode(lines);
+    const before = read(file);
+    expect(asked(before)).toEqual(["direction"]);
+    expect(before.open[0]!.variants.map(({ answers }) => answers)).toEqual([
+      rule("as-marked"),
+      rule("reversed"),
+    ]);
+    const after = read(file, { tables: { 1: { direction: [{ field: "row", row: 1, value: "out" }] } } });
+    expect(amounts(after)).toEqual(nothing);
+    expect(amounts(read(file, rule("as-marked")))).toEqual(signed());
+  });
+});
+
 /** The rows with the mark of some turned or blank, a row left out, or other amounts. */
 const flawed = (
   start: number,
@@ -269,8 +285,8 @@ describe("marks that only some rows contradict", () => {
   });
 });
 
-/** Styles 1…5: a red stored minus, a minus, DR, CR and a format with letters nobody knows. */
-const FORMATS = ["0.00;[Red]-0.00", '"-"0.00', '0.00" DR"', '0.00" CR"', '0.00" XY"'];
+/** Styles 1…6: a red stored minus, a minus, DR, CR, letters nobody knows and brackets. */
+const FORMATS = ["0.00;[Red]-0.00", '"-"0.00', '0.00" DR"', '0.00" CR"', '0.00" XY"', "(0.00)"];
 type Cell = readonly [cents: number, style: number];
 /** A book of the same rows; `balance` null leaves the column out. */
 const bookOf = (start: number, amount: (c: number) => Cell, balance: ((c: number) => Cell) | null) => {
@@ -293,11 +309,15 @@ const bookOf = (start: number, amount: (c: number) => Cell, balance: ((c: number
 const stored = (cents: number): Cell => [cents, 0];
 const redStored = (cents: number): Cell => [cents, 1];
 const minusShown = (cents: number): Cell => [Math.abs(cents), cents < 0 ? 2 : 0];
+const bracketed = (cents: number): Cell => [Math.abs(cents), cents < 0 ? 6 : 0];
 const lettered = (cents: number): Cell => [Math.abs(cents), cents < 0 ? 3 : 4];
 
 describe("signs that only a number format shows", () => {
-  it("ENG-13@engine AC4: a shown minus signs each row and marks the column", () => {
-    const reading = read(bookOf(BLACK, minusShown, stored));
+  it.each([
+    ["minus", minusShown],
+    ["bracket", bracketed],
+  ])("ENG-13@engine AC4: a shown %s signs each row and marks the column", (_, shown) => {
+    const reading = read(bookOf(BLACK, shown, stored));
     expect(asked(reading)).toEqual([]);
     expect(amounts(reading)).toEqual(signed());
     expect(printed(reading)).toEqual(balances(BLACK));
@@ -342,6 +362,12 @@ describe("signs that only a number format shows", () => {
 
   it("ENG-13@engine edge case 7: a format that cannot be told leaves the direction open", () => {
     const reading = read(bookOf(BLACK, (cents) => [cents, 5], stored));
+    expect(asked(reading)).toEqual(["direction"]);
+    expect(amounts(reading)).toEqual(nothing);
+  });
+
+  it("ENG-13@engine edge case 7: so does such a format in the balance column", () => {
+    const reading = read(bookOf(BLACK, stored, (cents) => [cents, 5]));
     expect(asked(reading)).toEqual(["direction"]);
     expect(amounts(reading)).toEqual(nothing);
   });

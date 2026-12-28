@@ -73,4 +73,34 @@ describe("marks against unsigned balances", () => {
     ]);
     expect([turned.opening!.toFixed(), turned.closing!.toFixed()]).toEqual(["-2000", "-1938"]);
   });
+
+  it("ENG-06@engine FR 3: marks that too few rows prove are not adopted", () => {
+    const few = {
+      ...input(1000),
+      rows: input(1000).rows.slice(0, 2),
+      dateColumns: [[["2026-05-10", "2026-05-11"]]],
+    };
+    expect(marksAgainstBalance(few, [{ marks: ["D", "D"], beside: true }], true)).toBeNull();
+  });
+
+  /** Two debits whose balances rise from the first row to the second. */
+  const two = (more: readonly object[], dates: readonly string[]): DirectionInput => ({
+    ...input(0),
+    rows: [100, 110].map((balance, i) => ({
+      cells: [{ value: dec(10), sign: null, word: "Debit" }],
+      type: null,
+      balance: dec(balance),
+      ...more[i],
+    })),
+    dateColumns: [[dates]],
+  });
+
+  it("ENG-06@engine FR 3: without an order of the dates one of the two orders does not refute the marks", () => {
+    expect(marksAgainstBalance(two([], ["2026-05-10", "2026-05-10"]), [], true)).toBeNull();
+  });
+
+  it("ENG-06@engine FR 3: a step between the balances of two accounts tells nothing about the marks", () => {
+    const parts = two([{ part: "a" }, { part: "b" }], ["2026-05-10", "2026-05-11"]);
+    expect(marksAgainstBalance(parts, [], true)).toBeNull();
+  });
 });

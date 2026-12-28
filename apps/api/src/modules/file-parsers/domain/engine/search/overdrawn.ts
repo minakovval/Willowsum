@@ -53,7 +53,10 @@ function read(input: DirectionInput, adopts: boolean): Marked | null {
 /** A balance or an amount with a sign of its own: the marks are then not the only thing that tells. */
 const signed = ({ rows }: DirectionInput): boolean =>
   rows.some(({ balance }) => balance?.isNegative() && !balance.isZero()) ||
-  rows.some(({ cells: [cell] }) => cell && (cell.sign !== null || cell.value.isNegative()));
+  rows.some(
+    ({ cells: [cell] }) =>
+      cell && ((cell.sign !== null && cell.sign !== "plus-sign") || cell.value.isNegative()),
+  );
 
 /**
  * The side each row is marked with: by its own words, else by a column of marks, one beside the amount first. A row may
@@ -66,7 +69,9 @@ export function markedSides(
 ): readonly (Side | null)[] | null {
   if (direction.balanceMeans === null || direction.headers.length !== 1 || signed(direction)) return null;
   const own = direction.rows.map((row) => sideIn(row.cells[0]?.word ?? row.type, sideOfWord));
-  if (own.some(Boolean)) return own;
+  // A printed plus is a side of its own: no row turns it without a question.
+  const plus = direction.rows.map((row): Side | null => (row.cells[0]?.sign === "plus-sign" ? "in" : null));
+  if (own.some(Boolean)) return own.map((side, i) => side ?? plus[i]!);
   // Mostly marks among the filled cells is enough: one odd cell, or one side left blank, must not let a row turn its
   // mark unasked.
   const mostly = ({ marks }: MarkColumn) => {
@@ -74,7 +79,8 @@ export function markedSides(
     return 2 * filled.filter((mark) => sided(mark, sideOfBalanceMark)).length > filled.length;
   };
   const column = columns.find((one) => one.beside && mostly(one)) ?? columns.find(mostly);
-  return column ? column.marks.map((mark) => sideIn(mark, sideOfBalanceMark)) : null;
+  if (column) return column.marks.map((mark, i) => sideIn(mark, sideOfBalanceMark) ?? plus[i]!);
+  return plus.some(Boolean) ? plus : null;
 }
 
 /**
