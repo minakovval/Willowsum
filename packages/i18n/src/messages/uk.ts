@@ -6287,6 +6287,7 @@ export const uk = {
   "importCard.mark.format-changed": "вигляд файлу змінився",
   "importCard.mark.conflict": "у файлі інакше, ніж раніше",
   "importCard.change": "Змінити",
+  "importCard.change.of": "Змінити: {heading}",
   "importCard.confirm": "Підтвердити",
   "importCard.again": "потрібно підтвердити знову",
   "importCard.saving": "Зберігаємо відповідь…",

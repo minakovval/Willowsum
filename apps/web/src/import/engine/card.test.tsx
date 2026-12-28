@@ -477,7 +477,8 @@ describe("ENG-08@engine: rows, sums and fields of the same name", () => {
     const { client, calls } = api({ reading: two });
     show(client);
     const c = await card();
-    expect(within(c).getAllByRole("button", { name: "Змінити" })).toHaveLength(2);
+    // Two fields of one heading are told apart by their number.
+    for (const n of [1, 2]) within(c).getByRole("button", { name: `Змінити: Чи пройшла операція? (${n})` });
     await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
     await user.click(within(c).getByRole("button", { name: "Підтвердити" }));
     await waitFor(() =>
@@ -772,6 +773,27 @@ describe("ENG-08@engine: the states and the ways out", () => {
       expect(asked).toContain("error");
     },
   );
+
+  it("ENG-08@engine: after «Змінити» the focus is on the first variant of its field", async () => {
+    const user = userEvent.setup();
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf({ field: "date-order", mark: "as-previous", answers: fieldD("mdy").answers }),
+    );
+    show(api({ reading }).client);
+    const c = await card();
+    await user.click(within(c).getByRole("button", { name: "Змінити" }));
+    const group = within(c).getByRole("group");
+    expect(document.activeElement).toBe(within(group).getAllByRole("button")[0]);
+  });
+
+  it("ENG-08@engine: after an answer that failed the focus is on «Спробувати ще раз»", async () => {
+    const user = userEvent.setup();
+    show(api({ reading: joint(), answer: () => problem(500, "INTERNAL") }).client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[1]!);
+    const retry = await screen.findByRole("button", { name: "Спробувати ще раз" });
+    await waitFor(() => expect(document.activeElement).toBe(retry));
+  });
 
   it("ENG-08@engine: while the card waits the original offers no row to be typed in", async () => {
     const user = userEvent.setup();

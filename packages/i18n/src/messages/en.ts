@@ -6345,6 +6345,7 @@ export const en: Messages = {
   "importCard.mark.format-changed": "the file looks different",
   "importCard.mark.conflict": "the file says otherwise",
   "importCard.change": "Change",
+  "importCard.change.of": "Change: {heading}",
   "importCard.confirm": "Confirm",
   "importCard.again": "needs confirming again",
   "importCard.saving": "Saving the answer…",

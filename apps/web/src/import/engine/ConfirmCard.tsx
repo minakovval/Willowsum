@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Badge, Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
@@ -91,6 +91,20 @@ export function ConfirmCard(props: {
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const [sent, setSent] = useState<Answers | null>(null);
   const id = (field: string) => `engine:${fileId}:${field}-h`;
+  // The button that had the focus is gone or was taken from it: the focus goes to what replaces it.
+  const opened = useRef<string | null>(null);
+  const retryBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (opened.current === null) return;
+    document.getElementById(`engine:${fileId}:${opened.current}`)?.querySelector("button")?.focus();
+    opened.current = null;
+  }, [editing, fileId]);
+  useEffect(() => {
+    const button = retryBox.current?.querySelector("button");
+    const at = document.activeElement;
+    // A person who has gone elsewhere meanwhile is left there.
+    if (button && (at === document.body || button.closest("section")!.contains(at))) button.focus();
+  }, [failed]);
   const answer = (answers: Answers) => {
     if (posting) return;
     setSent(answers);
@@ -111,6 +125,12 @@ export function ConfirmCard(props: {
       />
     ) : null;
 
+  const changeName = (f: CardField) => {
+    const alike = model.fields.filter((x) => x.heading === f.heading);
+    const heading = alike.length > 1 ? `${f.heading} (${alike.indexOf(f) + 1})` : f.heading;
+    return t("importCard.change.of", { heading });
+  };
+
   const body = (f: CardField) => {
     if (filled(f))
       return (
@@ -120,7 +140,11 @@ export function ConfirmCard(props: {
           <Button
             variant="quiet"
             label={t("importCard.change")}
-            onClick={() => setEditing(new Set([...editing, f.key]))}
+            {...(several && { ariaLabel: changeName(f) })}
+            onClick={() => {
+              opened.current = f.key;
+              setEditing(new Set([...editing, f.key]));
+            }}
           />
         </div>
       );
@@ -167,7 +191,7 @@ export function ConfirmCard(props: {
           <FileRow key={row} batchId={batchId} fileId={fileId} row={row} />
         ))}
       {model.fields.map((f) => (
-        <div key={f.key} className="imp-card-field">
+        <div key={f.key} id={`engine:${fileId}:${f.key}`} className="imp-card-field">
           {several ? (
             <h4 id={id(f.key)} tabIndex={-1} data-engine-next={f.note ? undefined : true}>
               {f.heading}
@@ -184,16 +208,18 @@ export function ConfirmCard(props: {
       </p>
       {failed?.conflict ? <Banner tone="warning" title={t("importCard.conflict")} /> : null}
       {failed && !failed.conflict ? (
-        <Banner
-          tone="error"
-          title={t(failed.failure.network ? "importCard.failed.network" : "importCard.failed.server")}
-          text={
-            failed.failure.supportId
-              ? t("importCard.failed.code", { code: failed.failure.supportId })
-              : undefined
-          }
-          action={sent ? { label: t("importCard.retry"), onAction: () => answer(sent) } : undefined}
-        />
+        <div ref={retryBox}>
+          <Banner
+            tone="error"
+            title={t(failed.failure.network ? "importCard.failed.network" : "importCard.failed.server")}
+            text={
+              failed.failure.supportId
+                ? t("importCard.failed.code", { code: failed.failure.supportId })
+                : undefined
+            }
+            action={sent ? { label: t("importCard.retry"), onAction: () => answer(sent) } : undefined}
+          />
+        </div>
       ) : null}
       <div className="imp-q-foot">
         {remembered.length > 0 ? (
