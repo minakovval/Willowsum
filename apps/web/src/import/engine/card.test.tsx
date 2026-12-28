@@ -738,6 +738,41 @@ describe("ENG-08@engine: the states and the ways out", () => {
     expect(screen.queryByRole("button", { name: /Пропустити/ })).toBeNull();
   });
 
+  it.each([
+    ["no typed row", [], []],
+    [
+      "a typed row",
+      [{ decision: { kind: "row-fields", fileId: F1, row: 2, fields: { amount: "-1" } } }],
+      ["error"],
+    ],
+  ])(
+    "ENG-08@engine: a file whose card waits pages through no error rows but for %s, and reads them once answered",
+    async (_name, decisions, waiting) => {
+      const user = userEvent.setup();
+      const asked: string[] = [];
+      show(
+        api(
+          { reading: joint() },
+          {
+            [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
+              status: 200,
+              body: { decisions, nextCursor: null },
+            }),
+            [`GET ${FILE}/review/rows`]: (_c, u) => {
+              asked.push(u.searchParams.get("filter")!);
+              return { status: 200, body: { items: [], nextCursor: null } };
+            },
+          },
+        ).client,
+      );
+      const c = await card();
+      expect(asked.filter((f) => f === "error" || f === "excluded")).toEqual(waiting);
+      await user.click(within(c).getAllByRole("button", { name: /Netflix/ })[0]!);
+      await waitFor(() => expect(asked).toContain("excluded"));
+      expect(asked).toContain("error");
+    },
+  );
+
   it("ENG-08@engine: while the card waits the original offers no row to be typed in", async () => {
     const user = userEvent.setup();
     show(api({ reading: joint() }).client);
