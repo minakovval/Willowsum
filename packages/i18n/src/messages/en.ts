@@ -6195,27 +6195,8 @@ export const en: Messages = {
   "txDetail.type.externalHint": "A one-sided transfer: not counted as an expense or income",
   "txDetail.menu.merge": "Merge merchant with…",
   "txDetail.menu.unmerge": "Unmerge",
-  // ENG-08@engine: the confirmation card of a file read by the new engine, and its columns (ENG-06@engine FR 8).
-  "importCard.title": "Tell us a few things about this row",
+  // ENG-08@engine: what a card says of a file read by the new engine, and its columns (ENG-06@engine FR 8).
   "importCard.row.title": "How is this row read correctly?",
-  "importCard.row.text":
-    "Pick the variant that matches your statement. The other rows are read the same way.",
-  "importCard.text": "Pick what matches your statement.",
-  "importCard.affects": "The answer affects {rows}.",
-  "importCard.inFile": "In the file:",
-  "importCard.mark.as-previous": "as in the previous file",
-  "importCard.mark.format-changed": "the file looks different",
-  "importCard.mark.conflict": "the file says otherwise",
-  "importCard.change": "Change",
-  "importCard.confirm": "Confirm",
-  "importCard.again": "needs confirming again",
-  "importCard.saving": "Saving the answer…",
-  "importCard.conflict": "The file was read again meanwhile. Check the variants and pick again.",
-  "importCard.failed.network": "The answer was not saved: no connection to the server.",
-  "importCard.failed.server": "The answer was not saved: the server could not take it.",
-  "importCard.failed.code": "Code: {code}",
-  "importCard.retry": "Try again",
-  "importCard.to.accounts": "Accounts",
   "importCard.note.currency":
     "You chose an account in {chosen}, but the file has {file}. Check the account you chose.",
   "importCard.note.rules": "There are no ready variants here. Press “{button}” and settle it there.",

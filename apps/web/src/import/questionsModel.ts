@@ -1,5 +1,4 @@
 import type { Readiness } from "./api.ts";
-import type { Reading } from "./engine/readingApi.ts";
 import type { Duplicate, DecisionInput, FileReview, ReviewRow } from "./reviewApi.ts";
 import type { ReviewFile } from "./reviewModel.ts";
 
@@ -144,8 +143,6 @@ export type Question =
 /** What the step reads about one file besides the batch's readiness. */
 export interface FileData {
   readonly review: FileReview;
-  /** The new engine's reading of a file with an open field (ENG-08@engine FR 2). */
-  readonly reading?: Reading | null;
   readonly duplicates: readonly Duplicate[];
   /** The first rows with a clarification (a page), for the number question's sample. */
   readonly clarifying: readonly ReviewRow[];
@@ -288,13 +285,11 @@ export function questionsOf(
         choices: waiting?.choices ?? ["update", "keep"],
       });
     }
-    // IMP-08@engine FR 3: of a file read by the new engine the date order, the number and the sign are asked by its
-    // confirmation card alone.
-    const date = file.engine ? null : dateQuestion(file, review, d);
+    const date = dateQuestion(file, review, d);
     if (date) out.push(date);
-    const number = file.engine ? null : numberQuestion(file, review, d);
+    const number = numberQuestion(file, review, d);
     if (number) out.push(number);
-    if (!file.engine && review.signGroup.rows > 0)
+    if (review.signGroup.rows > 0)
       out.push({
         id: `sign:${file.fileId}`,
         kind: "sign",
@@ -324,8 +319,7 @@ export function questionsOf(
     const skipped = d.decisions.filter(
       (x) => x.kind === "row" && x.fileId === file.fileId && x.action === "exclude",
     ).length;
-    // While the card waits, no row is read yet: rows that wait for the answer are not rows that cannot be imported.
-    if (!file.engine?.length && (errors > 0 || (skipped > 0 && d.firstError)))
+    if (errors > 0 || (skipped > 0 && d.firstError))
       out.push({
         id: `errors:${file.fileId}`,
         kind: "errors",

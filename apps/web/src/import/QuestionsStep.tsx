@@ -27,8 +27,6 @@ import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
-import { ConfirmCard } from "./engine/ConfirmCard.tsx";
-import { cardOf } from "./engine/cardModel.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
 import { blockerOf } from "./readiness.ts";
 import {
@@ -156,30 +154,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     const want = focusBlock.current;
     if (!want || view === want.from || view.kind !== "ready") return;
     focusBlock.current = null;
-    // After an answer of the card: its next open question, else the heading of the step.
-    if (want.id === "engine-next")
-      (
-        document.querySelector<HTMLElement>("[data-engine-next]") ?? document.getElementById("imp-q-title")
-      )?.focus();
-    else document.getElementById(want.id)?.focus();
+    document.getElementById(want.id)?.focus();
   }, [view]);
-
-  // ENG-08@engine FR 4: one card per file, on this one screen.
-  const cards = useMemo(() => {
-    if (view.kind !== "ready") return [];
-    return view.files.flatMap((f) => {
-      const reading = view.data.get(f.fileId)?.reading;
-      const model = reading
-        ? cardOf(reading, {
-            locale,
-            currency: f.currency,
-            asked: f.engine ?? [],
-            reopened: step.reopened.get(f.fileId) ?? new Set(),
-          })
-        : null;
-      return model ? [{ file: f, parseId: reading!.parseId, model }] : [];
-    });
-  }, [view, locale, step.reopened]);
 
   const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
   const head = (
@@ -251,11 +227,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const blocked = blockerOf(view.readiness.refusals);
   const noAccounts = blocked?.blocker === "accounts";
   // A refusal no question below answers is named above, with a way on.
-  const unasked =
-    blocked !== null &&
-    !noAccounts &&
-    !questions.some((q) => q.blocking) &&
-    !(blocked.refusal.code === "engine-fields" && cards.length > 0);
+  const unasked = blocked !== null && !noAccounts && !questions.some((q) => q.blocking);
   // The rows of the duplicate preview that stand for an operation already recorded.
   const recordedOf = (fileId: string): ReadonlySet<number> =>
     new Set(
@@ -269,7 +241,6 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
   // A skipped question is answered: the heading counts what still needs the person.
   const asking = questions.filter((q) => !(q.kind === "errors" && q.excluded));
-  const count = asking.length + cards.reduce((n, c) => n + c.model.questions, 0);
   const errorRows = questions.reduce((n, q) => n + (q.kind === "errors" && !q.excluded ? q.rows : 0), 0);
   const typeable = questions.some(
     (x) =>
@@ -618,16 +589,16 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   return (
     <div className="imp" aria-busy={step.deciding || undefined}>
       {head}
-      {count > 0 || !blocked ? (
-        <h2 id="imp-q-title" tabIndex={-1} className="imp-q-title">
-          {count > 0
-            ? t("importQ.title", { questions: questionsText(t, locale, count) })
+      {asking.length > 0 || !blocked ? (
+        <h2 className="imp-q-title">
+          {asking.length > 0
+            ? t("importQ.title", { questions: questionsText(t, locale, asking.length) })
             : t("importQ.none.title")}
         </h2>
       ) : null}
       {/* Rows of accounts not decided yet are not all checked, and of a file with no currency column none are: no count
           of rows «without a doubt» then. */}
-      {noAccounts || step.clear === 0 || (count === 0 && (questions.length > 0 || blocked)) ? null : (
+      {noAccounts || step.clear === 0 || (asking.length === 0 && (questions.length > 0 || blocked)) ? null : (
         <p className="imp-note">
           {typedClear > 0
             ? [
@@ -635,7 +606,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                   rows: rowsText(t, locale, step.clear - typedClear),
                   typed: num(typedClear),
                 }),
-                count > 0
+                asking.length > 0
                   ? reason === null && !questions.some((q) => q.kind === "errors")
                     ? t("importQ.counts.chosen")
                     : null
@@ -645,7 +616,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               ]
                 .filter(Boolean)
                 .join(" ")
-            : count > 0
+            : asking.length > 0
               ? // «Можна застосувати й так» only when «Застосувати» below really is available.
                 t(
                   reason === null && !questions.some((q) => q.kind === "errors")
@@ -753,26 +724,6 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       />
       <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
         <div className="imp-q-list">
-          {cards.map(({ file, parseId, model }) => (
-            <ConfirmCard
-              key={file.fileId}
-              batchId={batchId}
-              fileId={file.fileId}
-              file={file.name}
-              model={model}
-              posting={step.posting === file.fileId}
-              failed={step.cardFailures.get(file.fileId) ?? null}
-              accountsHref={stepHref(batchId, "accounts")}
-              rulesHref={hrefFor(rulesPath(batchId, file.fileId, null, "review"))}
-              onOpen={(row) => setOpen({ fileId: file.fileId, row })}
-              onAnswer={(answers) => {
-                const from = view;
-                void step.answerCard(file.fileId, parseId, answers).then((ok) => {
-                  if (ok) focusBlock.current = { id: "engine-next", from };
-                });
-              }}
-            />
-          ))}
           {questions.map((q) => (
             <div key={q.id}>
               {card(q)}
@@ -835,8 +786,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               fileId={open.fileId}
               selected={open.row}
               // Columns of several accounts hold several rows of the review in one row of the file: not offered there.
-              {...(view.files.find((f) => f.fileId === open.fileId)?.wide ||
-              view.files.find((f) => f.fileId === open.fileId)?.engine?.length
+              {...(view.files.find((f) => f.fileId === open.fileId)?.wide
                 ? {}
                 : { onType: (row: number) => setTyping({ fileId: open.fileId, row, label: row }) })}
             />
