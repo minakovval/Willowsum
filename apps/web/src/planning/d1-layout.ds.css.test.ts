@@ -79,7 +79,11 @@ describe("row D1: planning screens in design v2", () => {
     expect(list).toContain("solid var(--ws-line)");
     expect(list).toContain("border-radius: var(--ws-radius-card");
     expect(list).toContain("background: var(--ws-surface-200)");
-    expect(rule(ui, `${V2} .ws-list-card .ws-datalist__cards > li + li`)).toContain("solid var(--ws-line)");
+    // DS-01 (density): equal rows of the card are not ruled off.
+    expect(rule(ui, `${V2} .ws-list-card .ws-datalist__cards > li + li .ws-list-row`)).toContain(
+      "border-block-start: 0",
+    );
+    expect(rule(ui, `${V2} .ws-list-card .ws-datalist__cards > li + li`)).toBe("");
     expect(rule(ui, `${V2} .ws-list-card .ws-pagination`)).toContain("margin-block-start: var(--ws-space-3)");
     expect(file("../debts/DebtsList.tsx")).toContain('className="debts-list ws-list-card"');
   });

@@ -19,6 +19,7 @@ import {
   SortHeader,
   SortLiveRegion,
   useSortAnnouncement,
+  useDesign,
 } from "@willowsum/ui";
 import { GroupMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
@@ -129,6 +130,7 @@ export function CategoriesCard({
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
+  const [design, designRef] = useDesign();
   const [failed, setFailed] = useState(false);
   /** FR 7: the group whose «Додати категорію» row is open, and the categories «Нова категорія…» made meanwhile. */
   const [adding, setAdding] = useState<string | null>(null);
@@ -376,7 +378,7 @@ export function CategoriesCard({
   const label = (row: Row) => row.name || t("planning.budget.uncategorized");
 
   return (
-    <section className="ws-card bud-card" aria-labelledby="bud-cat-title">
+    <section ref={designRef} className="ws-card bud-card" aria-labelledby="bud-cat-title">
       <div className="bud-cat-head">
         <h2 id="bud-cat-title" className="ws-text-heading-3 bud-card-title">
           {t("planning.budget.categories.title")}
@@ -461,24 +463,32 @@ export function CategoriesCard({
         </thead>
         {sections.map((s) => (
           <tbody key={s.id} data-group={s.id}>
-            <tr className="bud-group">
-              <th
-                scope="colgroup"
-                colSpan={editable && s.id !== "none" ? columns.length : columns.length + 1}
-              >
-                {s.name}
-              </th>
-              {editable && s.id !== "none" ? (
-                <td className="bud-group-add">
+            {(() => {
+              const menu =
+                editable && s.id !== "none" ? (
                   <GroupMenu
                     group={s.name}
                     onAdd={() => startAdding(s.id)}
                     onRename={() => actions.renameGroup(s.id, s.name)}
                     onReorder={actions.reorderGroups}
                   />
-                </td>
-              ) : null}
-            </tr>
+                ) : null;
+              // Design v2: «…» stands beside the group's name; the name alone is the header's accessible name.
+              const beside = design === "v2" && menu !== null;
+              return (
+                <tr className="bud-group">
+                  <th
+                    scope="colgroup"
+                    aria-label={beside ? s.name : undefined}
+                    colSpan={menu && !beside ? columns.length : columns.length + 1}
+                  >
+                    {s.name}
+                    {beside ? menu : null}
+                  </th>
+                  {menu && !beside ? <td className="bud-group-add">{menu}</td> : null}
+                </tr>
+              );
+            })()}
             {/* FR 7 (owner, 2026-11-26): the row to add is the first of the group, right under its heading. */}
             {adding === s.id ? (
               <AddRow

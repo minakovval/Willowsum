@@ -238,3 +238,13 @@
 [data-design="v2"] .flow-columns:not(:has(> .flow-side)) {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Design v2 (DS-01 density and alignment): equal rows are not ruled off, only the total is; the band's total ends where
+   the amounts of its rows do (the «›» slot and its gap). */
+[data-design="v2"] :is(.flow-legend li, .flow-calc-row:not(:has(+ .flow-calc-total)), .flow-side-list li) {
+  border-block-end: 0;
+}
+
+[data-design="v2"] .flow-band-total {
+  padding-inline-end: calc(var(--ws-space-5) + var(--ws-space-3));
+}

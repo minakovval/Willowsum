@@ -32,6 +32,7 @@ export {
   useTheme,
 } from "./theme/ThemeProvider.tsx";
 export type { ThemePreference } from "./theme/ThemeProvider.tsx";
+export { useDesign } from "./theme/useDesign.ts";
 export { ThemeSwitch } from "./theme/ThemeSwitch.tsx";
 export {
   Amount,

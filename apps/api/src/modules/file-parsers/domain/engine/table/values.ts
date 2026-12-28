@@ -1,6 +1,7 @@
 // What a cell of a date, amount or balance column means (ENG-02 FR 8, FR 9), before any reader sees it. No language
 // word: the «no value» marks are the fixed list of the requirement.
 import { TABLE_LIMITS } from "../../table.ts";
+import { asSigns } from "../currency/beside.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { isDateCell } from "./records.ts";
 import { cellShape, MAX_SHAPED_CHARS, type CellShape } from "./shape.ts";
@@ -51,7 +52,7 @@ export function looksCutAt(cells: readonly string[], column: number): boolean {
   const amount = stripInvisible((cells[column] ?? "").slice(0, MAX_SHAPED_CHARS)).trim();
   return (
     amount.length <= 12 &&
-    SHORT_INTEGER.test(amount) &&
+    SHORT_INTEGER.test(asSigns(amount)) &&
     THREE_DIGITS.test(stripInvisible((cells[column + 1] ?? "").slice(0, MAX_SHAPED_CHARS)).trim())
   );
 }
