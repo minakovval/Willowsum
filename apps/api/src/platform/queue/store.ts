@@ -222,8 +222,8 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
 
     completeMany: (job, owner, limit, work) =>
       db.inHousehold(job.householdId, async (q) => {
-        // The claimed row first, before any other lock: the space's erasure (DELETE of every job) then waits for the
-        // whole batch or goes before it, and never deadlocks with it.
+        // The claimed row first, before any other lock. A module's erasure also locks its queue rows first
+        // (`adapters/db/erasure.ts`), so it waits for the whole batch or goes before it.
         const own = await q.query(
           `SELECT 1 FROM jobs WHERE household_id = $1 AND id = $2 AND state = 'running' AND lease_owner = $3 FOR UPDATE`,
           [q.householdId, job.id, owner],

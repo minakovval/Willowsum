@@ -14,6 +14,8 @@ export async function eraseHouseholdGoals(
   readonly jobs: number;
 }> {
   return db.inHousehold(householdId, async (q) => {
+    // The queue rows first, as a batch of jobs takes them (platform/queue/store.ts, `completeMany`).
+    await q.query(`SELECT 1 FROM jobs WHERE household_id = $1 FOR UPDATE`, [householdId]);
     const spends = await q.query(`DELETE FROM spends WHERE household_id = $1`, [householdId]);
     const contributions = await q.query(`DELETE FROM contributions WHERE household_id = $1`, [householdId]);
     const goals = await q.query(`DELETE FROM goals WHERE household_id = $1`, [householdId]);

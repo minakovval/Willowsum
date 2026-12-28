@@ -10,6 +10,8 @@ export async function eraseHouseholdCategorization(
   householdId: string,
 ): Promise<{ readonly transactionCategories: number; readonly jobs: number }> {
   return db.inHousehold(householdId, async (q) => {
+    // The queue rows first, as a batch of jobs takes them (platform/queue/store.ts, `completeMany`).
+    await q.query(`SELECT 1 FROM jobs WHERE household_id = $1 FOR UPDATE`, [householdId]);
     const rows = await q.query(`DELETE FROM transaction_categories WHERE household_id = $1`, [householdId]);
     // FIN-03 FR 11: what «Роз'єднати» takes off the bank's transactions (ids and versions only).
     await q.query(`DELETE FROM carried_categories WHERE household_id = $1`, [householdId]);
