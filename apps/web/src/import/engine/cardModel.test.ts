@@ -258,6 +258,21 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(fieldOf(readingOf(dates, memory)).remembered).toBeNull();
   });
 
+  it("ENG-08@engine AC2: a field of the whole file is filled from the memory kept under the first table", () => {
+    const variants = ["utf-8", "windows-1251"].map((encoding) => ({ answers: { encoding } }));
+    const answers = { encoding: "windows-1251" };
+    const memory = memoryOf({ field: "encoding", mark: "as-previous", answers });
+    const field = fieldOf(readingOf([{ field: "encoding", table: null, variants }], memory));
+    expect(field.remembered).toMatchObject({ mark: "as-previous", answers });
+  });
+
+  it("ENG-08@engine FR8: a field of a table never takes the memory of another table", () => {
+    const answers = { tables: { "0": { dateOrder: "mdy" as const } } };
+    const memory = memoryOf({ field: "date-order", mark: "as-previous", answers });
+    const other = { remembered: memory.remembered!.map((r) => ({ ...r, table: 5 })) };
+    expect(fieldOf(readingOf(dates, other)).remembered).toBeNull();
+  });
+
   it("ENG-08@engine FR8: remembered answers no variant has are said in words; unknown ones are named as the previous file's", () => {
     const words = (answers: Parameters<typeof memoryOf>[0]["answers"]) =>
       fieldOf(

@@ -217,11 +217,10 @@ function rememberedOf(
   const found = fields.map((f) => {
     // Of two fields of one name (two state words) each takes only the memory that one of its variants carries.
     const twin = reading.open.filter((o) => fieldKey(o) === fieldKey(f)).length > 1;
+    // ENG-09@engine: what is of the whole file (no table) the server keeps under a table of it, the first one.
     return reading.remembered
-      ?.find((r) => r.table === f.table)
-      ?.fields.find(
-        (x) => x.field === f.field && (!twin || f.variants.some((v) => holds(v.answers, x.answers))),
-      );
+      ?.flatMap((r) => (f.table === null || r.table === f.table ? r.fields : []))
+      .find((x) => x.field === f.field && (!twin || f.variants.some((v) => holds(v.answers, x.answers))));
   });
   const known = found.filter((x) => x !== undefined);
   const filling =
