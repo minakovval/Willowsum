@@ -8,12 +8,14 @@ import {
 } from "../../../../platform/queue/index.ts";
 import {
   applyHandOff,
+  applyHandOffs,
+  type BatchHandOffDeps,
   type HandOffDeps,
   type TransactionHandOff,
   type TransactionRows,
 } from "../../application/index.ts";
 import { eraseDeletedCopy, eraseExpiredCopies } from "../db/deleted.ts";
-import { transactionsTx } from "../db/store.ts";
+import { lockAllFree, transactionsTx } from "../db/store.ts";
 import { ERASE_DELETED_JOB, HAND_OFF_JOB, TAG_AUDIT_JOB } from "./job.ts";
 
 /**
@@ -44,7 +46,7 @@ export function transactionRows(
  * The worker's transactions queue (src/wiring.ts): the store in the transactions schema and the hand-off's handler,
  * which runs in the worker's transactions transaction and calls the other modules through their public interfaces.
  */
-export function transactionsWorkerQueue(db: ModuleDatabase, deps: HandOffDeps): WorkerQueue {
+export function transactionsWorkerQueue(db: ModuleDatabase, deps: BatchHandOffDeps): WorkerQueue {
   return {
     store: postgresJobStore(db),
     handlers: [
@@ -56,6 +58,20 @@ export function transactionsWorkerQueue(db: ModuleDatabase, deps: HandOffDeps): 
             transactionRows((work) => work(q)),
             job.householdId,
             job.payload,
+          ),
+        // NFR-04: a batch only when no row of it is held (or gone); else its jobs run one at a time.
+        batchable: (jobs, q) =>
+          lockAllFree(
+            q,
+            jobs[0]!.householdId,
+            jobs.map((j) => j.payload.transactionId),
+          ),
+        runMany: (jobs, q) =>
+          applyHandOffs(
+            deps,
+            transactionRows((work) => work(q)),
+            jobs[0]!.householdId,
+            jobs.map((j) => j.payload),
           ),
       }),
       // BUD-13 FR 2: a tag's audit entry, by its key (written once).
