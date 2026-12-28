@@ -34,7 +34,7 @@ export const NBU_BASE_URL = "https://bank.gov.ua/NBUStatService/v1/statdirectory
  */
 export const NBU_RANGE_BASE_URL = "https://bank.gov.ua/NBU_Exchange";
 /** Limits of the range request alone (3 years: 12.4 MB, ~57k rows, ~5 s); no HTTP retries, the schedule retries. */
-export const NBU_RANGE_MAX_BYTES = 32 * 1024 * 1024;
+export const NBU_RANGE_MAX_BYTES = 16 * 1024 * 1024;
 export const NBU_RANGE_TIMEOUT_MS = 60_000;
 
 export interface NbuFeedOptions {
@@ -121,10 +121,12 @@ export function parseNbuRange(text: string, from: string, to: string): PivotRate
       ? { numberText: context.source }
       : value,
   );
-  const items = z.array(rangeItem).min(1).parse(body);
+  // Rows are checked one by one: a broken answer of up to 16 MiB stops at its first row, not with an error for each.
+  const items = z.array(z.unknown()).min(1).parse(body);
   const rates: PivotRate[] = [];
   const seen = new Set<string>();
-  for (const it of items) {
+  for (const raw of items) {
+    const it = rangeItem.parse(raw);
     // Unknown units (the SDR «XDR», «___») are skipped; the hryvnia is the pivot itself.
     if (!isCurrencyCode(it.cc) || it.cc === PIVOT_CURRENCY) continue;
     const [day, month, year] = it.exchangedate.split(".");

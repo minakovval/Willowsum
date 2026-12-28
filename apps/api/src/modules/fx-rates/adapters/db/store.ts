@@ -13,30 +13,26 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
   return {
     async saveUpdate({ rates, feed, requestedDate, completedAt, keepStoredBefore }) {
       const at = new Date(completedAt);
-      const past = (date: string) => keepStoredBefore !== undefined && date < keepStoredBefore;
       await db.transaction(async (q) => {
         for (const base of ["UAH", "EUR"] as const) {
           const ofBase = rates.filter((r) => (r.base ?? "UAH") === base);
-          for (const keep of [true, false]) {
-            const group = ofBase.filter((r) => past(r.date) === keep);
-            const onConflict = keep
-              ? "DO NOTHING"
-              : "DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at";
-            for (let i = 0; i < group.length; i += WRITE_PORTION) {
-              const part = group.slice(i, i + WRITE_PORTION);
-              await q.query(
-                `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
-                 SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
-                 ON CONFLICT (rate_date, currency) ${onConflict}`,
-                [
-                  part.map((r) => r.date),
-                  part.map((r) => r.currency),
-                  part.map((r) => r.rate.toFixed()),
-                  part.map((r) => r.source),
-                  at,
-                ],
-              );
-            }
+          for (let i = 0; i < ofBase.length; i += WRITE_PORTION) {
+            const part = ofBase.slice(i, i + WRITE_PORTION);
+            await q.query(
+              `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
+               SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
+               ON CONFLICT (rate_date, currency)
+               DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at
+               WHERE $6::date IS NULL OR EXCLUDED.rate_date >= $6::date`,
+              [
+                part.map((r) => r.date),
+                part.map((r) => r.currency),
+                part.map((r) => r.rate.toFixed()),
+                part.map((r) => r.source),
+                at,
+                keepStoredBefore ?? null,
+              ],
+            );
           }
         }
         // The currencies of the update, not its rows: a loaded past has many dates of each.

@@ -37,7 +37,7 @@ export interface EcbFeedOptions {
  * Limits of the history file alone (8.3 MB in 2026, all days since 1999): a larger answer and a longer wait than
  * the daily file's, and no HTTP retries — a failed load is retried by the schedule, for today only.
  */
-export const ECB_HISTORY_MAX_BYTES = 32 * 1024 * 1024;
+export const ECB_HISTORY_MAX_BYTES = 16 * 1024 * 1024;
 export const ECB_HISTORY_TIMEOUT_MS = 60_000;
 
 /** Plausibility bound of «1 EUR = x currency»: the file spans about 0.7 to 30 000 (an inverted bound check). */

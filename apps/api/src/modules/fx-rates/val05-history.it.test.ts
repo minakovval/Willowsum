@@ -1,5 +1,5 @@
 import { Decimal } from "@willowsum/domain-kernel";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { recordingFetch } from "../../platform/adapters/testing.ts";
 import { setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { combinedRateFeed, databaseFxRateStore, ecbRateFeed, nbuRateFeed } from "./adapters/index.ts";
@@ -137,6 +137,27 @@ describe("VAL-05@accounts: the past 3 years come with the daily update (real Pos
       "2024-11-15",
     );
     expect([old.rate.rate.toFixed(), old.rate.date]).toEqual(["40", "2024-11-15"]);
+  });
+
+  it("VAL-05@accounts FR 1: the scheduler's own live feed asks for the past", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (request: Request) => {
+      asked.push(new URL(request.url).pathname.split("/").at(-1)!);
+      return sources(new URL(request.url));
+    });
+    try {
+      const loop = startFxRatesRefresh({
+        db: db.databases.for("fx-rates"),
+        mode: "live",
+        clock,
+        report: () => undefined,
+      });
+      await expect(loop.attempt()).resolves.toBe("updated");
+      await loop.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(asked.sort()).toEqual(["eurofxref-hist.xml", "exchange_site"]);
   });
 
   it("VAL-05@accounts FR 2: then only today is asked, and after missed days the range starts at the first of them", async () => {
