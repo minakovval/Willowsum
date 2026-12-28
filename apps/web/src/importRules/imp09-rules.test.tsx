@@ -113,6 +113,8 @@ interface Over {
   link?: Handler;
   /** The file's format in the parse view (IMP-09 FR 8, AC5); absent — the field is left out (an older server). */
   fileFormat?: Record<string, unknown> | null;
+  /** The reading of a file the new engine read (ENG-06@engine FR 8); absent — read the old way. */
+  engine?: Record<string, unknown>;
 }
 function api(o: Over = {}) {
   const recipeId = o.recipeFormat ? TPL : null;
@@ -159,7 +161,7 @@ function api(o: Over = {}) {
             accountId: ACCOUNT,
             engineVersion: "1",
             rowCount: 186,
-            checks: null,
+            checks: o.engine ? { engine: { open: [] } } : null,
             history: null,
             previousFileId: null,
           },
@@ -185,6 +187,7 @@ function api(o: Over = {}) {
         },
       },
     },
+    [`GET ${BASE}/reading`]: { status: 200, body: { reading: o.engine ?? null } },
     [`GET ${BASE}/review/table`]: o.table ?? windowAt,
     [`POST ${BASE}/reparse/rows`]: o.rows ?? { status: 200, body: liveBody() },
     [`POST ${BASE}/reparse/preview`]: o.check ?? { status: 200, body: checkBody() },
@@ -1281,4 +1284,55 @@ describe("IMP-09@main-flows FR 2 — the reading block shows the person's own ro
     expect(within(item("A")).getByText("Ігнорувати")).toBeTruthy();
     expect(within(item("A")).queryByText("Частина дати: день")).toBeNull();
   }, 15_000);
+});
+
+describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () => {
+  const column = (column: number, header: string | null, role: string) => ({ column, header, role });
+  const engine = {
+    tables: [
+      {
+        firstRecord: 0,
+        rows: 3,
+        columns: [
+          column(0, "Date", "date"),
+          column(1, "Posted", "posting-date"),
+          column(2, "Branch code", "unused"),
+        ],
+      },
+    ],
+  };
+
+  it("ENG-06@engine FR 8: each column shows its role, and the one without a role says «не використано»", async () => {
+    const { client } = api({ engine });
+    await open(client);
+    const list = (await screen.findByRole("heading", { name: "Як система прочитала колонки" })).closest(
+      "section",
+    )!;
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((li) => [...li.querySelectorAll(":scope > span")].map((x) => x.textContent)),
+    ).toEqual([
+      ["ADate", "дата"],
+      ["BPosted", "дата проведення"],
+      ["CBranch code", "не використано"],
+    ]);
+  });
+
+  it("ENG-06@engine FR 8: with two tables each column says its table, the letters repeating", async () => {
+    const { client } = api({
+      engine: { tables: [engine.tables[0], { ...engine.tables[0], firstRecord: 9 }] },
+    });
+    await open(client);
+    await screen.findByRole("heading", { name: "Як система прочитала колонки" });
+    expect(screen.getAllByText("таблиця 1")).toHaveLength(3);
+    expect(screen.getAllByText("таблиця 2")).toHaveLength(3);
+  });
+
+  it("ENG-06@engine FR 8: a file read the old way asks for no reading", async () => {
+    const { client, calls } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    expect(calls.filter((c) => c.path === `${BASE}/reading`)).toEqual([]);
+  });
 });
