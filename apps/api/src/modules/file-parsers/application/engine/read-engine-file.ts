@@ -21,6 +21,7 @@ import {
   splitTable,
   TABLE_DELIMITERS,
   hasOverlongRun,
+  isSummarySheet,
   narrowed,
   widened,
   withoutEndMark,
@@ -276,6 +277,24 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
   return finish(notProven(tried[0]!.reading), tried[0]!.candidate);
 }
 
+/**
+ * The tables of a book without those of its summary sheets: such a sheet is then told as skipped, and its rows that
+ * print money stay unplaced. A book of summaries only keeps them all, so that it is asked about and not found empty.
+ */
+function withoutSummaries(
+  { tables, sheetStarts }: ReturnType<typeof findSheetTables>,
+  cells: Source["cells"],
+): readonly FoundTable[] {
+  const sheetOf = ({ firstRecord }: FoundTable) => sheetStarts.findLastIndex((start) => start <= firstRecord);
+  const summaries = new Set(
+    [...new Set(tables.map(sheetOf))].filter((sheet) =>
+      isSummarySheet(cells.slice(sheetStarts[sheet]!, sheetStarts[sheet + 1])),
+    ),
+  );
+  const kept = tables.filter((table) => !summaries.has(sheetOf(table)));
+  return kept.length > 0 ? kept : tables;
+}
+
 function readBook(
   bytes: Uint8Array,
   input: EngineInput,
@@ -308,7 +327,7 @@ function readBook(
     cells: shown.cells,
     signs: shown.signs,
     sheets: book.sheets.map((sheet, at) => ({ name: sheet.name, start: found.sheetStarts[at]! })),
-    tables: found.tables,
+    tables: withoutSummaries(found, shown.cells),
     excel,
     numeric: (record, column) => kinds[record]?.[column] === CELL_KINDS.number,
     unvalued: places.unvalued,

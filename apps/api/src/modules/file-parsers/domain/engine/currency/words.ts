@@ -96,6 +96,10 @@ export const SHORT_FORMS: ReadonlyMap<string, readonly string[]> = new Map([
   ["лв", ["BGN"]],
   ["zl", ["PLN"]],
   ["Kc", ["CZK"]],
+  ["TL", ["TRY"]],
+  ["ден", ["MKD"]],
+  ["дин", ["RSD"]],
+  ["din", ["RSD"]],
 ]);
 
 /**
@@ -103,6 +107,18 @@ export const SHORT_FORMS: ReadonlyMap<string, readonly string[]> = new Map([
  * bare «FR» or «ft» is a country, a day or a length.
  */
 export const ANY_CASE_WITHOUT_DOT: ReadonlySet<string> = new Set(["sfr", "kc", "zl"]);
+
+/**
+ * Names and the sign word «kr» as banks print them beside a number, in the printed letter cases, with or without a final
+ * dot. What each means is said by the names and signs here: this list only lets the number be read. Short forms stand
+ * beside a number too. No single letter: it may be a direction mark or a thousand.
+ */
+export const NAMES_BESIDE: ReadonlySet<string> = new Set(
+  "zł Zł ZŁ Kč KČ kr Kr KR lei Lei LEI грн Грн ГРН".split(" "),
+);
+
+/** The letters a bank prints before «$» to say whose dollar it is. The sign stays a sign: they prove nothing. */
+export const DOLLAR_PREFIXES: readonly string[] = ["US", "CA", "AU", "NZ", "HK", "SG", "MX", "C", "A"];
 
 /** A sign proves nothing, not even one only one currency prints: it orders the variants. */
 export const SIGNS: Readonly<Record<string, readonly string[]>> = {
