@@ -6,7 +6,7 @@ import {
   type Locale,
   type MessageKey,
 } from "@willowsum/i18n";
-import type { Answers, OpenField, Read, Reading, Remembered } from "./readingApi.ts";
+import type { Answers, OpenField, Read, Reading } from "./readingApi.ts";
 
 /** ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: a file's confirmation card. Pure; money stays text.
  * No text names an encoding, a format, a role, a column letter or a field code. */
@@ -33,7 +33,7 @@ export interface CardField {
   readonly key: string;
   readonly heading: string;
   readonly options: readonly Option[];
-  /** ENG-08@engine FR 8, AC 2: the memory's answer; the field stays open, and `conflict` fills nothing. */
+  /** ENG-08@engine FR 8, ENG-09@engine FR 4: what the memory says; only `as-previous` fills the field. */
   readonly remembered: {
     readonly mark: Mark;
     readonly answers: Answers;
@@ -46,7 +46,7 @@ export interface CardField {
   readonly note: { readonly to: "accounts" | "rules"; readonly text: string } | null;
 }
 
-type Mark = Remembered["fields"][number]["mark"];
+type Mark = "as-previous" | "format-changed" | "conflict";
 
 export interface CardModel {
   readonly joint: boolean;
@@ -203,10 +203,10 @@ function holds(all: unknown, part: unknown): boolean {
   return Object.entries(part).every(([k, v]) => holds((all as Record<string, unknown>)[k], v));
 }
 
-/** Of several marks of one card field the one that asks the most of the person. */
-const MARKS: readonly Mark[] = ["conflict", "format-changed", "as-previous"];
+/** The marks that fill nothing, the one that asks the most of the person first. */
+const UNFILLING = ["conflict", "format-changed"] as const;
 
-/** The memory's answer: the joint row needs every field remembered; one conflict leaves it unfilled. */
+/** The memory's say: one unfilling mark speaks for the joint row; it fills only with every field as-previous. */
 function rememberedOf(
   fields: readonly OpenField[],
   options: readonly Option[],
@@ -224,8 +224,12 @@ function rememberedOf(
       );
   });
   const known = found.filter((x) => x !== undefined);
-  const mark = MARKS.find((m) => known.some((x) => x.mark === m));
-  if (!mark || (mark !== "conflict" && known.length < fields.length)) return null;
+  const filling =
+    known.length === fields.length &&
+    known.every((x) => x.mark === "as-previous" && Object.keys(x.answers).length > 0);
+  const mark: Mark | undefined =
+    UNFILLING.find((m) => known.some((x) => x.mark === m)) ?? (filling ? "as-previous" : undefined);
+  if (!mark) return null;
   const answers = mergedAnswers(known.map((x) => x.answers));
   const [variant, another] = options.filter((o) => holds(o.answers, answers));
   if (variant && !another) return { mark, answers, lines: variant.lines };

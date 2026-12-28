@@ -253,6 +253,11 @@ describe("ENG-08@engine: the words of a card", () => {
     },
   );
 
+  it("ENG-08@engine FR8: an as-previous offer with no answers fills nothing", () => {
+    const memory = memoryOf({ field: "date-order", mark: "as-previous", answers: {} });
+    expect(fieldOf(readingOf(dates, memory)).remembered).toBeNull();
+  });
+
   it("ENG-08@engine FR8: remembered answers no variant has are said in words; unknown ones are named as the previous file's", () => {
     const words = (answers: Parameters<typeof memoryOf>[0]["answers"]) =>
       fieldOf(
@@ -273,8 +278,19 @@ describe("ENG-08@engine: the words of a card", () => {
     const sign = { field: "direction", mark: "format-changed" as const, answers };
     const row = (...known: Parameters<typeof memoryOf>) => fieldOf(readingOf(fields, memoryOf(...known)));
     expect(row(date).remembered).toBeNull();
-    expect(row(date, sign).remembered).toMatchObject({ mark: "format-changed", answers });
-    expect(row(date, sign).remembered!.lines).toEqual(row().options[2]!.lines);
+    expect(row(date, { ...sign, mark: "as-previous" }).remembered).toMatchObject({
+      mark: "as-previous",
+      answers,
+    });
+    expect(row(date, { ...sign, mark: "as-previous" }).remembered!.lines).toEqual(row().options[2]!.lines);
+    // One field of a changed column leaves the whole row unfilled; a conflict is said before it.
+    expect(row(date, { ...sign, answers: {} }).remembered).toMatchObject({ mark: "format-changed" });
+    expect(row({ ...date, mark: "conflict" }, sign).remembered).toMatchObject({ mark: "conflict" });
+    expect(row(sign).remembered).toMatchObject({ mark: "format-changed" });
+    expect(row(date, { ...sign, mark: "from-a-newer-server" }).remembered).toBeNull();
+    expect(row({ ...date, mark: "from-a-newer-server" }, sign).remembered).toMatchObject({
+      mark: "format-changed",
+    });
     expect(row({ ...date, mark: "conflict" }).remembered).toMatchObject({ mark: "conflict" });
   });
 

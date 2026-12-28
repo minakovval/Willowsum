@@ -96,8 +96,7 @@ export function ConfirmCard(props: {
     setSent(answers);
     onAnswer(answers);
   };
-  const filled = (f: CardField) =>
-    f.remembered !== null && f.remembered.mark !== "conflict" && !editing.has(f.key);
+  const filled = (f: CardField) => f.remembered?.mark === "as-previous" && !editing.has(f.key);
   const remembered = model.fields.filter(filled).map((f) => f.remembered!.answers);
   // A note's own «Виправити правила» is not repeated in the footer.
   const rulesNoted = model.fields.some((f) => f.note?.to === "rules" && !filled(f));
@@ -176,7 +175,7 @@ export function ConfirmCard(props: {
           ) : null}
           {f.row !== null ? <FileRow batchId={batchId} fileId={fileId} row={f.row} /> : null}
           {f.reopened ? <Badge tone="attention" label={t("importCard.again")} /> : null}
-          {f.remembered?.mark === "conflict" ? markOf(f) : null}
+          {f.remembered && f.remembered.mark !== "as-previous" ? markOf(f) : null}
           {body(f)}
         </div>
       ))}
