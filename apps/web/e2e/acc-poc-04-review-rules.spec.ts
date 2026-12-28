@@ -150,6 +150,10 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // and a click at the position Playwright checked for stability lands on that line (CI, #1549 and #1599: no request
     // was sent, the trace's click point was inside the new line).
     await expect(row.getByText(/^Застосується до\s+\d+\s+так/)).toBeVisible();
+    // The same for the parts below it: while «Чому …» and the group's transactions load, the panel changes its height
+    // and the page may scroll under the pointer (CI of #2694).
+    await expect(row.getByRole("region", { name: `Чому ${merchant}` })).toBeVisible();
+    await expect(row.getByRole("list", { name: `Транзакції групи «${merchant}»` })).toBeVisible();
     await row.getByRole("button", { name: "Запам’ятати й підтвердити групу" }).click();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)
