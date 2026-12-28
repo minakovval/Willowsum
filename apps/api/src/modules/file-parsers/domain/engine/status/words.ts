@@ -29,6 +29,18 @@ const known = new Set([...BALANCE_PHRASES, ...addedWords("balance")]);
 export const OPENING_PHRASES = OPENING.filter((phrase) => known.has(phrase));
 export const CLOSING_PHRASES = CLOSING.filter((phrase) => known.has(phrase));
 
+/**
+ * A balance that does not say which end of the statement it is: only a date beside it tells (ENG-07 FR 4). Available
+ * balances and limits are left out: their words are unknown here, so such a label names nothing.
+ */
+// prettier-ignore
+export const DATED_BALANCE_PHRASES = [
+  "залишок", "залишок коштів", "сальдо", "обліковий залишок", "balance", "account balance", "ledger balance",
+  "book balance", "booked balance", "saldo", "saldo contable", "saldo contabile", "saldo contábil",
+  "saldo contabilístico", "saldo księgowe", "solde", "solde comptable", "kontostand", "buchsaldo", "zůstatek",
+  "účetní zůstatek", "zostatok", "účtovný zostatok", "sold", "sold contabil", "egyenleg", "boekingssaldo",
+];
+
 /** Totals of a part of the table: they are never the turnover of the whole file. */
 const SUBTOTALS = new Set([
   "subtotal",
@@ -43,12 +55,26 @@ export const TURNOVER_WORDS = [...TOTAL_PHRASES, ...addedWords("total"), "turnov
   (words) => !SUBTOTALS.has(words),
 );
 export const COUNT_WORDS = ["кількість", "count", "number", "anzahl", "nombre", "número", "liczba"];
+/** What a count of all operations must name: a bare «number» may be that of a statement or an account. */
+// prettier-ignore
+export const OPERATION_NOUNS = [
+  "операцій", "transactions", "operations", "transaktionen", "buchungen", "transacciones", "operaciones",
+  "transazioni", "operazioni", "opérations", "transakcji", "operacji", "transacties",
+];
+/** In the singular only beside «count»: «transaction number» is the number of one transaction. */
+export const SINGLE_OPERATION_NOUNS = ["transaction", "operation"];
+export const ALL_COUNT_WORDS = ["загальна"];
+/** A turnover by direction with no word of a total: only in a line that holds no date. */
+export const BARE_TURNOVERS_IN = ["money in", "paid in"];
+export const BARE_TURNOVERS_OUT = ["money out", "paid out"];
+/** «Charges» are fees as often as purchases: their total is compared with nothing. */
+export const NOT_TOTALLED = ["charges"];
 /** Cases of the direction words that a heading of a turnover uses. */
-export const MORE_IN = ["кредиту", "кредитом"];
-export const MORE_OUT = ["дебету", "дебетом"];
+export const MORE_IN = ["кредиту", "кредитом", "зараховано", "gutschriften"];
+export const MORE_OUT = ["дебету", "дебетом", "списано", "belastungen"];
 /** Words that join the others and change nothing. */
 // prettier-ignore
 export const JOINING_WORDS = [
   "по", "за", "на", "of", "for", "the", "as", "at", "on", "станом", "період", "періоду", "period", "операцій",
-  "операції", "transactions", "operations",
+  "операції", "transactions", "operations", "de", "d", "am",
 ];

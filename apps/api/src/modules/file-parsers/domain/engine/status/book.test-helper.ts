@@ -8,7 +8,7 @@ export const d = (value: string | number) => new Decimal(value);
 /** A row: amount (null when unknown), printed balance, date. */
 export type RowSpec = readonly [amount: string | null, balance?: string | null, date?: string | null];
 
-type FigureName = "opening" | "closing" | "turnoverIn" | "turnoverOut" | "countIn" | "countOut";
+type FigureName = "opening" | "closing" | "turnoverIn" | "turnoverOut" | "countIn" | "countOut" | "countAll";
 
 export interface GroupSpec extends Partial<Omit<StatusGroup, "figures" | "operations">> {
   readonly rows: readonly RowSpec[];

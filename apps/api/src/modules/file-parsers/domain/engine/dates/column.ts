@@ -356,6 +356,12 @@ function monthAndYear(cells: readonly string[], period: Period | null): boolean 
   return trailing.length > 0 && trailing.every((n) => years.has(n));
 }
 
+/** The statement period as the two dates the file writes; null where it does not read in one way (ENG-04 FR 5). */
+export const statementPeriod = (
+  period: readonly [string, string],
+  uploadedOn: string,
+): { readonly from: string; readonly to: string } | null => periodOf({ columns: [], uploadedOn, period });
+
 /** A period is written unambiguously when every way to read its two ends gives the same two dates. */
 function periodOf(input: DatesInput): Period | null {
   if (!input.period) return null;

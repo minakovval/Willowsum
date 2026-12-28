@@ -15,6 +15,7 @@ export const CHECK_KINDS = [
   "count-out",
   "previous-closing-balance",
   "printed-total",
+  "count-all",
 ] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
 export type CheckState = "passed" | "failed" | "impossible";

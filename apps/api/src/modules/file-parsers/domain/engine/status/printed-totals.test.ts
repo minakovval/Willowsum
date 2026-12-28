@@ -1,0 +1,339 @@
+// The printed totals of a statement (ENG-07 FR 3, FR 4): the count of all operations, a balance on a date, several
+// figures in a line and labels above their numbers. Invented data.
+import { describe, expect, it } from "vitest";
+
+import { zlibUnzip } from "../../../adapters/excel/unzip.ts";
+import { readEngineFile } from "../../../application/engine/read-engine-file.ts";
+import type { EngineInput } from "../../../application/engine/types.ts";
+import { statusOf } from "./book.test-helper.ts";
+import type { GroupStatus } from "./decide.ts";
+import { figureLines, kindOfLabel, printedFigures } from "./figures.ts";
+
+const input: EngineInput = {
+  uploadedOn: "2026-12-01",
+  account: { id: "a", currency: "EUR", holds: "money" },
+};
+const AMOUNTS = ["-10.00", "-5.00", "100.00", "-20.00", "-7.50", "-3.00", "40.00", "-8.00"];
+/** 13.05 – 20.05.2026; from 1000.00 the rows end at 1086.50; 140.00 in, 53.50 out. */
+const ROWS = AMOUNTS.map((amount, i) => `${13 + i}.05.2026;Shop ${"ABCDEFGH"[i]};${amount}`);
+const HEADER = "Date;Description;Amount";
+const OPENING = "Opening balance;;1000.00";
+const CLOSING = "Closing balance;;1086.50";
+/** The same rows with the balance after each: the chain proves the amounts. */
+const CHAINED = AMOUNTS.map((amount, i) => {
+  const balance = AMOUNTS.slice(0, i + 1).reduce((all, one) => all + Math.round(Number(one) * 100), 100_000);
+  return `${13 + i}.05.2026;Shop ${"ABCDEFGH"[i]};${amount};${(balance / 100).toFixed(2)}`;
+});
+const chained = (above: readonly string[]) => read([...above, `${HEADER};Balance`, ...CHAINED]);
+const PERIOD = "Statement period: 01.05.2026 - 31.05.2026";
+
+const read = (lines: readonly string[], own: EngineInput = input) =>
+  readEngineFile(new TextEncoder().encode(lines.join("\n")), own, {}, zlibUnzip);
+const file = (above: readonly string[], below: readonly string[] = [], rows: readonly string[] = ROWS) =>
+  read([...above, HEADER, ...rows, ...(below.length > 0 ? ["", ...below] : [])]);
+const statusOfFile = (...args: Parameters<typeof file>) => file(...args).status.status;
+const kindsOf = (...rows: string[]) =>
+  figureLines(
+    rows.map((row) => row.split(";")),
+    rows.keys(),
+  ).map((line) => line.kind);
+
+describe("labels", () => {
+  it.each([
+    ["Кількість операцій", "countAll"],
+    ["Загальна кількість операцій", "countAll"],
+    ["Number of transactions", "countAll"],
+    ["Total number of transactions", "countAll"],
+    ["Transaction count", "countAll"],
+    ["Anzahl Transaktionen", "countAll"],
+    ["Número de operaciones", "countAll"],
+    ["Number of credit transactions", "countIn"],
+    ["Кількість операцій за дебетом", "countOut"],
+    ["Money in", "turnoverIn"],
+    ["Paid out", "turnoverOut"],
+    ["Total credits", "turnoverIn"],
+    ["Total money out", "turnoverOut"],
+    ["Оборот за дебетом", "turnoverOut"],
+    ["Всього зараховано", "turnoverIn"],
+    ["Залишок на", "balanceOn"],
+    ["Обліковий залишок", "balanceOn"],
+    ["Ledger balance as at", "balanceOn"],
+  ])("ENG-07@engine FR 4: «%s» is %s", (label, kind) => {
+    expect(kindOfLabel(label)).toBe(kind);
+  });
+
+  it.each([
+    "Number",
+    "Count",
+    "Total count",
+    "Transaction number",
+    "Номер операції",
+    "Number of pending transactions",
+    "Available balance",
+    "Доступний залишок",
+    "Credit limit",
+    "Кредитний ліміт",
+    "Minimum payment",
+    "Page total",
+    "Разом на сторінці",
+    "Total fees",
+    "Total interest",
+    "Total charges",
+    "Balance in",
+    "Total balance",
+    "Credits",
+    "Сума кредиту",
+  ])("ENG-07@engine FR 4: «%s» names no figure", (label) => {
+    expect(kindOfLabel(label)).toBeNull();
+  });
+});
+
+describe("shapes of figure lines", () => {
+  it("ENG-07@engine FR 4: a row of label and number pairs gives each figure", () => {
+    expect(kindsOf("Opening balance;100.00;Closing balance;200.00")).toEqual(["opening", "closing"]);
+    expect(kindsOf("Opening balance: 100.00;Closing balance: 200.00")).toEqual(["opening", "closing"]);
+    expect(kindsOf("Credit count;3;Credit turnover;500.00")).toEqual(["countIn", "turnoverIn"]);
+  });
+
+  it("ENG-07@engine FR 4: one label with two numbers and an unknown label among pairs stay as one line", () => {
+    const [line] = figureLines([["Total credits", "3", "500.00"]], [0]);
+    expect(line).toMatchObject({ kind: "turnoverIn", number: null, column: null });
+    expect(kindsOf("Opening balance;100.00;Card limit;200.00")).toEqual([]);
+    expect(kindsOf("Opening balance;100.00;200.00;Closing balance")).toEqual([]);
+  });
+
+  it("ENG-07@engine FR 4: labels in one row, numbers right under them", () => {
+    const rows = [
+      ["Opening balance", "", "Money in", "Money out"],
+      ["100.00", "", "50.00", "30.00"],
+    ];
+    expect(figureLines(rows, [0, 1])).toMatchObject([
+      { record: 1, above: 0, kind: "opening", column: 0 },
+      { record: 1, above: 0, kind: "turnoverIn", column: 2 },
+      { record: 1, above: 0, kind: "turnoverOut", column: 3 },
+    ]);
+  });
+
+  it.each([
+    ["an unknown label", "Opening balance;Card limit", "100.00;500.00"],
+    ["other columns", "Opening balance;Closing balance;", ";100.00;200.00"],
+    ["a number missing", "Opening balance;Closing balance", "100.00"],
+    ["a date for a number", "Opening balance;Closing balance", "01.05.2026;100.00"],
+    ["a label with a number", "Opening balance 1;Closing balance", "100.00;200.00"],
+    ["one label", "Money in", "100.00"],
+  ])("ENG-07@engine FR 4: %s under labels gives nothing", (_, labels, numbers) => {
+    expect(figureLines([labels.split(";"), numbers.split(";")], [0, 1]).filter((l) => l.number)).toEqual([]);
+  });
+
+  it("ENG-07@engine FR 4: a balance on a date needs one day, read in one way, and one number", () => {
+    const on = (row: string) => figureLines([row.split(";")], [0])[0]?.on;
+    expect(on("Balance on 30.04.2026;1000.00")).toBe("2026-04-30");
+    expect(on("Balance on 30 April 2026: 1000.00")).toBe("2026-04-30");
+    expect(on("Ledger balance;30.04.2026;1000.00")).toBe("2026-04-30");
+    expect(on("Залишок на 2026-04-30;1000.00")).toBe("2026-04-30");
+    for (const row of [
+      "Balance;1000.00",
+      "Balance on 03/04/2026;1000.00",
+      "Balance on 30.04.26;1000.00",
+      "Balance on 30 April;1000.00",
+      "Balance 01.04.2026 - 30.04.2026;1000.00",
+      "Balance;01.04.2026;30.04.2026;1000.00",
+      "Balance on 30.04.2026;1000.00;2000.00",
+      "30.04.2026;Balance;1000.00",
+      "Available balance on 30.04.2026;1000.00",
+    ]) {
+      expect(on(row), row).toBeUndefined();
+    }
+  });
+
+  it("ENG-07@engine FR 4: a sum shaped like a date is a number", () => {
+    const [line] = figureLines([["Closing balance", "5.00"]], [0]);
+    expect(line).toMatchObject({ kind: "closing", column: 1 });
+    expect(line!.number).not.toBeNull();
+  });
+
+  it("ENG-07@engine FR 4: «paid in» beside a date may be an operation and is no total", () => {
+    expect(kindsOf("13.05.2026;Paid in;50.00")).toEqual([]);
+    expect(kindsOf("Paid in;50.00")).toEqual(["turnoverIn"]);
+  });
+
+  it("ENG-07@engine FR 4: a large hostile file is read in bounded time", () => {
+    const long = `Balance ${"1 April 2026 ".repeat(2_000)}`;
+    const wide = Array.from({ length: 500 }, (_, i) => (i % 2 ? "1.00" : "Opening balance"));
+    const rows = Array.from({ length: 600 }, (_, i) =>
+      i % 3 === 0 ? [long] : i % 3 === 1 ? wide : ["a-1 ".repeat(3_000), "1".repeat(3_000)],
+    );
+    const started = performance.now();
+    figureLines(rows, rows.keys());
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+});
+
+describe("the count of all operations", () => {
+  const rows = [["-10.00"], ["0.00"], ["5.00"]] as const;
+
+  it("ENG-07@engine FR 4: it is compared with every operation, zeros too", () => {
+    const group = statusOf({ rows, figures: { countAll: "3" } });
+    expect(group.checks.find((c) => c.kind === "count-all")).toMatchObject({ state: "passed" });
+  });
+
+  it("ENG-07@engine AC21: a row missing from the table is a mismatch of the count", () => {
+    const read = Array.from({ length: 19 }, () => ["-1.00"] as const);
+    const group = statusOf({ rows: read, figures: { countAll: "20" } });
+    expect(group).toMatchObject({ status: "mismatch", difference: { kind: "count-all", value: "1" } });
+  });
+
+  it("ENG-07@engine edge case 4: a count that agrees verifies nothing", () => {
+    const group = statusOf({ rows, figures: { countAll: "3" } });
+    expect(group).toMatchObject({ status: "unverified", reason: "not-covered" });
+  });
+
+  it("ENG-07@engine FR 4: an unknown amount leaves the count untold", () => {
+    const group = statusOf({ rows: [["-10.00"], [null]], figures: { countAll: "2" } });
+    expect(group.checks.find((c) => c.kind === "count-all")).toMatchObject({ state: "impossible" });
+  });
+
+  it("ENG-07@engine FR 4: from the file, a printed count catches a missing row", () => {
+    expect(chained([OPENING, "Number of transactions;;8"]).status.status).toBe("verified");
+    const short = chained([OPENING, "Number of transactions;;9"]).status;
+    expect(short.status).toBe("mismatch");
+    expect(short.groups[0]!.difference).toEqual({ kind: "count-all", value: "1" });
+    expect(chained(["Number of transactions;;8"]).status.status).toBe("unverified");
+    expect(chained([OPENING, "Number: 12345", "Count;9"]).status.status).toBe("verified");
+  });
+});
+
+describe("a balance on a date", () => {
+  const on = (date: string, value: string) => `Balance on ${date};;${value}`;
+  const closingOn = (date: string, value = "1086.50", above: string[] = [PERIOD]) =>
+    chained([...above, OPENING, on(date, value)]).status.status;
+
+  it("ENG-07@engine AC22: without a printed closing balance, the one at the end of the period verifies", () => {
+    expect(closingOn("31.05.2026")).toBe("verified");
+    expect(closingOn("31.05.2026", "1087.50")).toBe("mismatch");
+  });
+
+  it.each([
+    ["the last operation", "20.05.2026", "mismatch"],
+    ["the end of the period", "31.05.2026", "mismatch"],
+    ["the day after the period", "2026-06-01", "verified"],
+    ["a day before the last operation", "19.05.2026", "verified"],
+  ])("ENG-07@engine FR 4: as a closing balance, on %s: %s", (_, date, status) => {
+    expect(closingOn(date, "1087.50")).toBe(status);
+  });
+
+  it.each([
+    ["the day before the period", "2026-04-30", "mismatch"],
+    ["the start of the period", "2026-05-01", "mismatch"],
+    ["the day before the first operation", "2026-05-12", "mismatch"],
+    ["the first operation", "2026-05-13", "unverified"],
+    ["two days before the period", "2026-04-29", "unverified"],
+  ])("ENG-07@engine FR 4: as an opening balance, on %s: %s", (_, date, status) => {
+    const told = (value: string) => chained([PERIOD, on(date, value), CLOSING]).status.status;
+    expect(told("999.00")).toBe(status);
+    expect(told("1000.00")).toBe(status === "mismatch" ? "verified" : "unverified");
+  });
+
+  it("ENG-07@engine FR 4: a date that reads two ways is not used", () => {
+    expect(chained([PERIOD, on("01.05.2026", "999.00"), CLOSING]).status.status).toBe("unverified");
+  });
+
+  it("ENG-07@engine FR 4: without a period it closes only on the date of the last operation", () => {
+    expect(closingOn("20.05.2026", "1086.50", [])).toBe("verified");
+    expect(closingOn("21.05.2026", "1087.50", [])).toBe("verified");
+    expect(chained([on("2026-05-12", "999.00"), CLOSING]).status.status).toBe("unverified");
+  });
+
+  it("ENG-07@engine FR 4: the printed closing balance wins", () => {
+    expect(chained([PERIOD, OPENING, on("31.05.2026", "1.00"), CLOSING]).status.status).toBe("verified");
+    expect(
+      chained([PERIOD, OPENING, on("31.05.2026", "1086.50"), "Closing balance;;1.00"]).status.status,
+    ).toBe("mismatch");
+  });
+
+  it("ENG-07@engine FR 4: two balances on dates that differ are unreadable", () => {
+    const told = chained([PERIOD, on("31.05.2026", "1086.50"), on("30.05.2026", "5.00")]);
+    expect(told.status.status).toBe("unverified");
+    expect(told.status.groups[0]!.reason).toBe("figure-unreadable");
+  });
+
+  it("ENG-07@engine edge case 12: the available balance and the credit limit are compared with nothing", () => {
+    for (const line of ["Available balance;;7000.00", "Credit limit;;5000.00"]) {
+      const told = chained([PERIOD, line]).status;
+      expect(told.status, line).toBe("unverified");
+      expect(
+        (told.groups[0] as GroupStatus).checks.every(
+          (c) => c.kind === "balance-chain" || c.state !== "passed",
+        ),
+      ).toBe(true);
+      expect((told.groups[0] as GroupStatus).checks.every((c) => c.state !== "failed")).toBe(true);
+    }
+  });
+
+  it("ENG-07@engine FR 4: on a debt account the balances on dates count the debt", () => {
+    const debt: EngineInput = { ...input, account: { id: "a", currency: "EUR", holds: "debt" } };
+    const rows = AMOUNTS.map((amount, i) => {
+      const owed = AMOUNTS.slice(0, i + 1).reduce((all, one) => all - Math.round(Number(one) * 100), 100_000);
+      return `${13 + i}.05.2026;Shop ${"ABCDEFGH"[i]};${amount};${(owed / 100).toFixed(2)}`;
+    });
+    const told = (value: string) =>
+      readEngineFile(
+        new TextEncoder().encode(
+          [PERIOD, on("2026-04-30", "1000.00"), on("31.05.2026", value), `${HEADER};Balance`, ...rows].join(
+            "\n",
+          ),
+        ),
+        debt,
+        { tables: { "4": { moneyOrDebt: "debt" } } },
+        zlibUnzip,
+      ).status.status;
+    expect(told("913.50")).toBe("verified");
+    expect(told("914.50")).toBe("mismatch");
+  });
+
+  it("ENG-07@engine FR 2: with two currencies a balance belongs only when its line names one", () => {
+    const lines = figureLines(
+      [
+        ["Balance on 31.05.2026", "1.00", ""],
+        ["Balance on 30.04.2026", "1000.00", "EUR"],
+      ],
+      [0, 1],
+    );
+    const scope = { mark: "dot", operations: new Set([5]), currency: "EUR", several: true } as const;
+    const days = {
+      first: "2026-05-13",
+      last: "2026-05-20",
+      period: { from: "2026-05-01", to: "2026-05-31" },
+    };
+    const figures = printedFigures(lines, scope, days);
+    expect(figures.opening).toMatchObject({ record: 1 });
+    expect(figures.closing).toBeUndefined();
+  });
+});
+
+describe("totals in other shapes, from the file", () => {
+  it("ENG-07@engine FR 4: pairs in one line verify", () => {
+    expect(statusOfFile(["Opening balance;1000.00;Closing balance;1086.50"])).toBe("verified");
+    expect(chained(["Money in;140.00;Money out;53.50"]).status.status).toBe("verified");
+    expect(chained(["Money in;141.00;Money out;53.50"]).status.status).toBe("mismatch");
+  });
+
+  it("ENG-07@engine FR 4: labels above their numbers verify", () => {
+    const block = ["Opening balance;Closing balance", "1000.00;1086.50"];
+    expect(statusOfFile(block)).toBe("verified");
+    expect(chained(["Total credits;Total debits", "140.00;53.50"]).status.status).toBe("verified");
+  });
+
+  it("ENG-07@engine FR 4: rows set aside by their state leave a count of all operations untold", () => {
+    const header = `${HEADER};Balance;Status`;
+    const rows = [...CHAINED.map((row) => `${row};Completed`), "21.05.2026;Shop J;-2.00;1086.50;Declined"];
+    const answered = readEngineFile(
+      new TextEncoder().encode([OPENING, "Number of transactions;;9", header, ...rows].join("\n")),
+      input,
+      { tables: { "1": { states: [{ value: "Declined", meaning: "void" }] } } },
+      zlibUnzip,
+    );
+    expect(answered.status.status).toBe("unverified");
+    expect(answered.status.groups[0]!.reason).toBe("state-figure");
+  });
+});

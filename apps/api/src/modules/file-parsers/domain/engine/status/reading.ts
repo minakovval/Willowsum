@@ -21,7 +21,7 @@ import {
   type StatusGroup,
   type StatusOperation,
 } from "./decide.ts";
-import { figureValue, printedFigures, type FigureLine } from "./figures.ts";
+import { daysOf, figureValue, printedFigures, type Days, type FigureLine } from "./figures.ts";
 
 /** What the search shows, as far as the status reads it. */
 interface ShownReading {
@@ -145,6 +145,8 @@ export interface ReadingStatusInput {
   /** A column of marks or types tells the direction of the amounts. */
   readonly marked: boolean;
   readonly mark: DecimalMark | null;
+  /** The statement period, where the file prints one that reads in one way. */
+  readonly period?: Days["period"];
   /** Rows that print no amount of the account. */
   readonly setAside: readonly number[];
   readonly account: string | null;
@@ -181,7 +183,7 @@ export function brokenStatus(
 
 export const placeOfBreak = ({ from, to }: Broken): readonly number[] => [from, to];
 
-const isEnd = (kind: string): boolean => kind === "opening" || kind === "closing";
+const isEnd = (kind: string): boolean => kind === "opening" || kind === "closing" || kind === "balanceOn";
 
 /** The opening and closing figures below zero where the balances of the rows are. */
 function sunk(figures: PrintedFigures, { below }: ReadingStatusInput): PrintedFigures {
@@ -207,7 +209,13 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
   const several = currencies.length > 1;
   const operationRecords = new Set(byRecord.keys());
   // A line that reads as a figure of the statement and as an operation: its amount is not taken for money.
-  const doubtful = new Set(lines.map((line) => line.record).filter((record) => operationRecords.has(record)));
+  // A balance on a date or under its label is no figure in a row of an operation, so it doubts nothing.
+  const doubtful = new Set(
+    lines
+      .filter((line) => line.kind !== "balanceOn" && line.above === undefined)
+      .map((line) => line.record)
+      .filter((record) => operationRecords.has(record)),
+  );
   // The records the checks name, by their index in the file.
   const records: LedgerRecord[] = [];
   for (const record of reading.ledger.records) records[record.index] = record;
@@ -236,7 +244,17 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
       operations,
       balancePlace: placed ? placeOf(operations, balanceMeans) : null,
       balanceMeans,
-      figures: sunk(printedFigures(lines, { mark, operations: operationRecords, currency, several }), input),
+      figures: sunk(
+        printedFigures(
+          lines,
+          { mark, operations: operationRecords, currency, several },
+          daysOf(
+            operations.map(({ date }) => date),
+            input.period ?? null,
+          ),
+        ),
+        input,
+      ),
       // While the account is not known, no statement is the previous one of it.
       previous: account === null ? null : input.previous,
       unmatched: several || unread.length > 0 ? [] : wrongTotals(input),

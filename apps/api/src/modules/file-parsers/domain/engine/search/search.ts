@@ -19,6 +19,7 @@ import {
   yearQuestion,
   type DateDecision,
   type MainDates,
+  statementPeriod,
 } from "../dates/column.ts";
 import { parseDate, type DateOrder } from "../dates/parse.ts";
 import { rowOrder, type DateColumn } from "../direction/chain.ts";
@@ -74,10 +75,12 @@ import { CURRENCY_WORDS } from "../currency/words.ts";
 import { dateRole } from "../words/hints.ts";
 import { balanceSignOf } from "./balance-sign.ts";
 import {
+  daysOf,
   endsShareCurrency,
   figureLines,
   mentionWithBeside,
   printedFigures,
+  type Days,
   type FigureLine,
 } from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
@@ -361,6 +364,9 @@ interface Context {
   readonly orderUnknown: boolean;
   /** The lines that print a figure, in the table and `around` it: read once. */
   readonly figureLines: readonly FigureLine[];
+  readonly main: ReturnType<typeof mainDates> | null;
+  /** The printed period as the date code reads it. */
+  readonly period: Days["period"];
 }
 
 /**
@@ -528,17 +534,22 @@ function readSet(
   const at = <T>(column: readonly (T | null)[]) =>
     rows.map((row) => (row === undefined ? null : column[row]!));
   const figures = [...table.figures.values()];
-  const ends = printedFigures(context.figureLines, {
-    mark: markOf(table, set),
-    operations: new Set(operations.map((record) => record.index)),
-    currency: undefined,
-    several: false,
-  });
+  const days = daysAmong(context, operations);
+  const ends = printedFigures(
+    context.figureLines,
+    {
+      mark: markOf(table, set),
+      operations: new Set(operations.map((record) => record.index)),
+      currency: undefined,
+      several: false,
+    },
+    days,
+  );
   const [opening, closing] = [ends.opening, ends.closing].map((end) =>
     end && "value" in end ? end.value : null,
   );
   // Ends in two currencies are not the two ends of one balance.
-  const both = !!opening && !!closing && endsShareCurrency(context.figureLines, null);
+  const both = !!opening && !!closing && endsShareCurrency(context.figureLines, null, [], days);
   const parts = partsFor(table, set);
   const direction: DirectionInput = {
     rows: operations.map((record, i) => ({
@@ -577,6 +588,17 @@ function readSet(
   const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
   const read = { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
   return none ? read : byMarks(context, bySignOfBalance(context, read));
+}
+
+/** The days the rows run between, where their dates are read in one way. */
+function daysAmong({ table, main, readings, period }: Context, operations: RecordLedger["records"]) {
+  const read = main ? readings[main.column] : undefined;
+  if (!main || read?.length !== 1) return null;
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  return daysOf(
+    operations.map(({ index }) => read[0]![rowOf.get(index) ?? -1]),
+    period,
+  );
 }
 
 /** An amount or balance cell as the direction takes it. */
@@ -1004,7 +1026,8 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   const { set, direction, operations, clean, feeOpen } = only;
   if (!clean || feeOpen || operations.length === 0 || direction.balanceMeans === null) return null;
   if (!direction.opening || !direction.closing) return null;
-  if (!endsShareCurrency(context.figureLines, null, rowMentions(context, only))) return null;
+  const days = daysAmong(context, only.operations);
+  if (!endsShareCurrency(context.figureLines, null, rowMentions(context, only), days)) return null;
   const read = whole(context, only);
   const decided = decideAny(read.direction);
   const proven = decided.rows.every((row) => row.amount !== null);
@@ -1392,6 +1415,7 @@ function contextOf(
     readDate,
     sides: table.headers.map(sideOfHeader),
     figureLines: (work.figures ??= figureLines(input.cells, speaking(input))),
+    period: dates && input.period ? statementPeriod(input.period, input.uploadedOn) : null,
     classes: new Map(),
     meanings: new Map((input.answers?.states ?? []).map(({ value, meaning }) => [value, meaning])),
     orderUnknown: !main,
@@ -1980,6 +2004,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
       context.figureLines,
       currencies[0] ?? null,
       currencies[0] || !read ? [] : rowMentions(context, read),
+      read && daysAmong(context, read.operations),
     );
   if (own && !ends) {
     direction = directionOf(context, chosen, false);
@@ -2118,6 +2143,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     amountColumns: columnsOfAmount(read!.set.amount),
     marked: table.marks !== null,
     mark: markOf(table, read!.set),
+    period: context.period,
     setAside: own!.money.typable,
     account,
     balanceMeans: input.balanceMeans,
