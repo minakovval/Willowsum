@@ -126,6 +126,42 @@ describe("ENG-05@engine FR 5, 8, 11: account lines and columns", () => {
   });
 });
 
+describe("ENG-05@engine FR 12: whose a row of money not read is", () => {
+  const [MAIN, OTHER] = [["Account: 00123456"], ["Account: GB82WEST12345698765432"]];
+  /** The rows without an amount wait; every block as its end digits, and the rows waiting in it. */
+  const waiting = (...rows: (readonly string[])[]) => {
+    const input = book(one(HEADER, ...rows));
+    const unread = rows.flatMap((row, i) => (["wait", "line"].includes(row[1]!) ? [i + 1] : []));
+    const records = input.ledger.records.map((record, i) =>
+      unread.includes(i) ? { ...record, class: "unrecognised" as const, amount: null } : record,
+    );
+    const given = { ...input, ledger: { records }, waiting: new Set(unread) };
+    return decideAccounts(given).blocks.map((block) => [block.last4, block.waiting]);
+  };
+  const WAIT = ["2026-01-01", "wait", "", ""];
+
+  it("a row above the line of an account is not that account's", () => {
+    expect(waiting(MAIN, WAIT, OTHER, ROW)).toEqual([["5432", []]]);
+    expect(waiting(WAIT, OTHER, ROW)).toEqual([["5432", []]]);
+    expect(waiting(MAIN, ROW, ["Account: Savings"], WAIT, OTHER, ROW)).toEqual([
+      ["3456", []],
+      ["5432", []],
+    ]);
+  });
+
+  it("a row below it is, and a line that names no other account takes it from none", () => {
+    expect(waiting(OTHER, WAIT, ROW)).toEqual([["5432", [2]]]);
+    expect(waiting(MAIN, WAIT, MAIN, ROW)).toEqual([["3456", [2]]]);
+    // The line itself goes with the account it names.
+    expect(waiting(MAIN, WAIT, [OTHER[0]!, "line"], ROW)).toEqual([["5432", [3]]]);
+    expect(waiting(MAIN, WAIT, ["Card: **** 1234"], ROW)).toEqual([["3456", [2]]]);
+    expect(waiting(MAIN, ROW, WAIT, OTHER, ROW)).toEqual([
+      ["3456", [3]],
+      ["5432", []],
+    ]);
+  });
+});
+
 describe("ENG-05@engine FR 9: what balances join", () => {
   const first = sheet("500", 1);
   const next = sheet(first.closing, 20);

@@ -15,6 +15,7 @@ import {
   auditedAnswers,
   engineAnswersPurpose,
   reopenedByAccount,
+  reopenedByBlocks,
   reopenedByColumns,
   type AccountTold,
   withAnswer,
@@ -1406,6 +1407,10 @@ async function answerGated(
   const columns = amountColumns(cur.sealed.engine!.tables).filter(
     ({ table }) => !change.set?.tables?.[table]?.roles,
   );
+  const otherBlocks =
+    stored.accounts?.split !== answers.accounts?.split ||
+    stored.encoding !== answers.encoding ||
+    stored.delimiter !== answers.delimiter;
   let next: Awaited<ReturnType<typeof readFor>>;
   for (let reads = 1; ; reads++) {
     next = await readFor(ctx, cur, { kind: "answers", answers }, review, reviews, decisions, batchId);
@@ -1417,8 +1422,13 @@ async function answerGated(
     const refused = change.set?.balance && rejected.find((r) => r.field === "balance");
     if (refused) throw new AnswersRefused([{ path: "set.balance", issue: refused.code }]);
     const unused = without(answers, rejected);
-    const left =
+    const byColumns =
       unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);
+    // With another split, encoding or delimiter the kept owners are gone already: those given are of the new blocks.
+    const left =
+      byColumns.dropped.length > 0 || otherBlocks
+        ? byColumns
+        : reopenedByBlocks(answers, cur.sealed.engine!, next.engine!);
     if (left.dropped.length === 0) break;
     if (reads === ANSWER_READS) throw new ParseRefused("CORRUPTED");
     answers = left.answers;

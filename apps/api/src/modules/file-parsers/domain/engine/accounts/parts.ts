@@ -223,6 +223,14 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       if (list) list.push({ record, section });
       else waiting.set(k, [{ record, section }]);
     };
+    // A line names the account of the rows below it alone: the waiting rows above it are not the next operation's.
+    const naming = (index: number, found: AccountRef) => {
+      const last = head.refs.at(-1);
+      const nothingNew = last && (last.key === found.key || (found.card && !last.card));
+      // The line itself may wait too, and is of the account it names.
+      if (!nothingNew) ahead = ahead.slice(-1).filter(({ record }) => record === index);
+      head.refs.push(found);
+    };
     let unread = false;
     let blank = true;
     let unreadLine = false;
@@ -261,10 +269,10 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       if (record.class === "continuation" && (cells[0] ?? "").trim() === "") continue;
       const found = lineAccount(cells);
       const loose = found ? undefined : unreadAccountLine(cells);
-      if (found) head.refs.push(found);
+      if (found) naming(index, found);
       else if (loose && isOwn(input, loose.number)) {
         // The chosen account's number names the rows below; rows above that are not named by it still ask.
-        head.refs.push(loose);
+        naming(index, loose);
         if (section && !isOwn(input, section.ref?.number)) unreadLine = true;
       } else if (loose !== undefined) unreadLine = true;
       const text = cells.join(" ").slice(0, 400);

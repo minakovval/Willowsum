@@ -7,7 +7,7 @@ import { isolatedStatementParser, type EngineAnswers, type EngineReading } from 
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts, type SealedParse } from "./parse.ts";
-import { AnswersRefused } from "./engine-answers.ts";
+import { AnswersRefused, reopenedByAccount } from "./engine-answers.ts";
 import { applyAnswers, createReparseGate, type AnswersRequest, type ReparseContext } from "./reparse.ts";
 import { reviewRows, reviewRowsOf } from "./review-rows.ts";
 import { readiness, type Decided, type FileReview } from "./review.ts";
@@ -253,6 +253,59 @@ describe("a debited sum calculated at the app's rate", () => {
     expect(gbp(w)).toMatchObject({ legs: [{ amount: "-14.06" }], rateDate: "2026-04-10" });
   });
 
+  describe("ENG-05@engine FR 12: a skipped account when a sum is typed", () => {
+    const book = new TextEncoder().encode(
+      [
+        "Date;Description;Original amount;Original currency;Billing amount;Account",
+        "13.04.2026;t;-12,00;GBP;;00111111",
+        "14.04.2026;e;-20,00;EUR;-20,00;00222222",
+        "15.04.2026;e;-21,00;GBP;;00222222",
+        "16.04.2026;s;-7,00;EUR;-7,00;00333333",
+      ].join("\n"),
+    );
+    const accounts = { split: "several", owners: { "1": "skip" } } as const;
+    const debited = (record: number, value: string) => ({
+      set: { tables: { "1": { debited: [{ record, value }] } } },
+    });
+    const skipping = async () => {
+      const w = await world(book, { rates: {} });
+      await w.answer({ set: { ...BILLED.set, accounts } } as Omit<AnswersRequest, "parseId">);
+      return w;
+    };
+    const skipped = (w: Awaited<ReturnType<typeof world>>) =>
+      w.sealed().engine!.blocks.flatMap(({ last4, owner }) => (owner.value === "skip" ? [last4] : []));
+
+    it("the skip is of the account it was given to", async () => {
+      expect(skipped(await skipping())).toEqual(["3333"]);
+    });
+
+    it("a sum of an account already told moves no number: the skip stays", async () => {
+      const w = await skipping();
+      await w.answer(debited(3, "-21.00"));
+      expect(skipped(w)).toEqual(["3333"]);
+    });
+
+    it("a sum that makes one more account: the skip never passes to another, it is asked again", async () => {
+      const w = await skipping();
+      const { result } = await w.answer(debited(1, "-14.00"));
+      expect(result.reopened).toEqual([{ table: null, field: "owners" }]);
+      expect(skipped(w)).toEqual([]);
+      expect(amounts(w)).toEqual(["-14", "-20", null, "-7"]);
+      expect(w.sealed().engine!.blocks.every(({ owner }) => owner.basis === "open")).toBe(true);
+    });
+  });
+
+  it("ENG-05@engine FR 12: the owners are asked again with a typed sum that another currency drops", () => {
+    const accounts = { split: "several", owners: { "1": "skip" } } as const;
+    const row = { record: 1, value: "-14.00" };
+    const was = { currency: "EUR", holds: null };
+    const now = { currency: "USD", holds: null };
+    const left = reopenedByAccount({ accounts, tables: { "1": { debited: [row] } } }, was, now);
+    expect(left.answers).toEqual({ accounts: { split: "several" } });
+    // Nothing typed is dropped: no number moves.
+    expect(reopenedByAccount({ accounts }, was, now).answers).toEqual({ accounts });
+  });
+
   it("ENG-06@engine FR 9: a rate date is the app's to say: a client's answer with one is refused", async () => {
     const w = await answered();
     const claimed = { record: 2, value: "-99.00", rateDate: "2026-04-14" };
@@ -306,38 +359,44 @@ describe("a debited sum calculated at the app's rate", () => {
     expect((await w.rows()).map((r) => r.state)).toEqual(["ok", "ok", "ok"]);
   });
 
-  it("ENG-06@engine FR 9: the bank's totals are neither proven nor broken by a calculated sum", async () => {
-    const totals = new TextEncoder().encode(
-      ["Opening balance;100,00", "Closing balance;66,90", new TextDecoder().decode(CARD)].join("\n"),
-    );
-    for (const rate of ["1.17", "1.175"]) {
-      const w = await world(totals, { rates: { "2026-04-14": [rate, "2026-04-14"] } });
-      await w.answer({
-        set: { tables: { "3": BILLED.set.tables["1"] } },
-      });
+  // The bank debited 14.10 for the GBP purchase: 66.90 is the true closing balance.
+  describe.each(["1.17", "1.175"])("with a rate of %s that is not the bank's", (rate) => {
+    const rates = { "2026-04-14": [rate, "2026-04-14"] } as const;
+    const above = (...rows: string[]) =>
+      new TextEncoder().encode([...rows, new TextDecoder().decode(CARD)].join("\n"));
+
+    it("ENG-06@engine FR 9: the bank's totals are neither proven nor broken by a calculated sum", async () => {
+      const w = await world(above("Opening balance;100,00", "Closing balance;66,90"), { rates });
+      await w.answer({ set: { tables: { "3": BILLED.set.tables["1"] } } });
       expect(w.events().filter((event) => event.rateDate)).toHaveLength(1);
       expect(w.sealed().engine!.status.groups).toMatchObject([{ status: "unverified" }]);
-    }
-  });
+    });
 
-  it("ENG-07@engine FR 12: a typed balance is neither proven nor broken by a calculated sum", async () => {
-    const opened = new TextEncoder().encode(
-      ["Opening balance;100,00", new TextDecoder().decode(CARD)].join("\n"),
-    );
-    // The bank debited 14.10 for the GBP purchase: 66.90 is the true closing balance.
-    for (const rate of ["1.17", "1.175"]) {
-      const w = await world(opened, { rates: { "2026-04-14": [rate, "2026-04-14"] } });
+    const opened = async () => {
+      const w = await world(above("Opening balance;100,00"), { rates });
       const table = String(w.sealed().engine!.tables[0]!.firstRecord);
       await w.answer({ set: { tables: { [table]: BILLED.set.tables["1"] } } });
+      return { w, table };
+    };
+
+    it("ENG-07@engine FR 12: with a calculated sum no balance is asked for", async () => {
+      const { w } = await opened();
       expect(w.events().filter((event) => event.rateDate)).toHaveLength(1);
       expect(w.sealed().engine!.balanceEntry).toBeNull();
+    });
+
+    it("ENG-07@engine FR 12: a typed balance is neither proven nor broken by a calculated sum", async () => {
+      const { w } = await opened();
       await w.answer({ set: { balance: { closing: "66.90", opening: "100.00" } } }).catch(() => {});
       expect(w.sealed().engine!.status.status).toBe("unverified");
-      // The bank's own sum typed: the balance is offered again.
-      const record = Number(table) + 1;
-      await w.answer({ set: { tables: { [table]: { debited: [{ record, value: "-14.50" }] } } } });
+    });
+
+    it("ENG-07@engine FR 12: the bank's own sum typed: the balance is offered again", async () => {
+      const { w, table } = await opened();
+      const debited = [{ record: Number(table) + 1, value: "-14.50" }];
+      await w.answer({ set: { tables: { [table]: { debited } } } });
       expect(w.sealed().engine!.balanceEntry).not.toBeNull();
-    }
+    });
   });
 
   it("ENG-06@engine FR 9: a sum that rounds to nothing is none, and takes no other row's away", async () => {
