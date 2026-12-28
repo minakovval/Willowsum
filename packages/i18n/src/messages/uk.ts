@@ -1457,6 +1457,8 @@ export const uk = {
   "planning.spend.income.note": "план {plan} · факт {actual} · більше з двох",
   "planning.spend.spent.note": "разом із «Поза планом», без витрат із цілей",
   "planning.spend.regular.note": "ще не сплачено, разом із простроченими",
+  "planning.spend.regular.note.paidLoans":
+    "ще не сплачено, разом із простроченими, а також сплачені платежі за кредитами цього місяця",
   "planning.spend.mandatory": "Обов’язкові категорії: ще потрібно {amount}",
   "planning.spend.goals.title": "Внески в цілі",
   "planning.spend.goals.note": "заплановано на {month}",
@@ -1464,6 +1466,7 @@ export const uk = {
   "planning.spend.go": "Перейти: {source}",
   "planning.spend.item.payment": "Регулярний платіж",
   "planning.spend.item.loan": "Кредит",
+  "planning.spend.item.paid": "сплачено",
   "planning.spend.item.goal": "Ціль",
   "planning.spend.item.debt": "Борг",
   "planning.spend.error.title": "Помилка. Не вдалося розрахувати суму",

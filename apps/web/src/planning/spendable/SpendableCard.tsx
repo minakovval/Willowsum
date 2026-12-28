@@ -322,7 +322,12 @@ function Breakdown({
         amount={deducted(figures.regularPayments.total, money)}
         note={
           <>
-            {t("planning.spend.regular.note")} {approx(a.obligations)}
+            {t(
+              figures.regularPayments.items.some((i) => i.kind === "loan" && i.paid)
+                ? "planning.spend.regular.note.paidLoans"
+                : "planning.spend.regular.note",
+            )}{" "}
+            {approx(a.obligations)}
           </>
         }
         go={{
@@ -343,7 +348,7 @@ function Breakdown({
             : {
                 key: `loan-${i.accountId}`,
                 label: nameOf(names?.accounts, i.accountId, "planning.spend.item.loan"),
-                status: null,
+                status: i.paid ? <span className="ws-muted">{t("planning.spend.item.paid")}</span> : null,
                 amount: money(i.amount),
               },
         )}

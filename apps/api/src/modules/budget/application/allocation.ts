@@ -264,7 +264,17 @@ export async function wizardSpendable(
     currency,
   );
   const figures = periodFigures(a.plan, categories, counted.amounts);
+  const loanInterest = await paidLoanInterest(
+    deps,
+    householdId,
+    accountIds,
+    a.period,
+    currency,
+    a.from ?? undefined,
+    a.obligations,
+  );
   const result = spendable({
+    loanInterest,
     today: current ? today : periodDays(a.period).from,
     period: a.period,
     incomePlan: a.plan.incomePlan,
@@ -280,6 +290,23 @@ export async function wizardSpendable(
     plannedSavings: contributions.plannedSavings,
   });
   return { period: a.period, amount: result.amount, missing: [] };
+}
+
+/**
+ * BUD-03@PoC FR 5 (owner decision 2026-12-28): the interest to take off what the month's paid loans hold — read only
+ * when something is held. One rule for the card and the wizard's «≈ M».
+ */
+export async function paidLoanInterest(
+  deps: Pick<BudgetDeps, "reads">,
+  householdId: string,
+  accountIds: readonly string[],
+  period: Period,
+  currency: string,
+  from: string | undefined,
+  obligations: PeriodObligations,
+): Promise<ReadonlyMap<string, Money>> {
+  if (!deps.reads.loanInterest || !obligations.debtMinimums.some((d) => d.held)) return new Map();
+  return deps.reads.loanInterest(householdId, accountIds, period, currency, from);
 }
 
 /**

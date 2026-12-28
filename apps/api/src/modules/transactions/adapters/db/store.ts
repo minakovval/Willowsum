@@ -1558,6 +1558,28 @@ export async function accountsPaidIn(
   return new Set(rows.map((r) => r.account_id));
 }
 
+/** BUD-03@PoC FR 5: what `accountsPaidIn` counts, summed by account and currency in the database (NUMERIC). */
+export async function accountPaymentTotals(
+  q: ModuleQueryRunner,
+  householdId: string,
+  accountIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<Map<string, Money[]>> {
+  const totals = new Map<string, Money[]>();
+  if (accountIds.length === 0) return totals;
+  const { rows } = await q.query<{ account_id: string; total: string; currency: string }>(
+    `SELECT account_id, currency, SUM(amount)::text AS total FROM transactions
+      WHERE household_id = $1 AND account_id = ANY($2::uuid[]) AND NOT hidden AND merged_into IS NULL
+        AND amount > 0 AND occurred_on BETWEEN $3::date AND $4::date
+      GROUP BY account_id, currency`,
+    [householdId, [...accountIds], from, to],
+  );
+  for (const r of rows)
+    totals.set(r.account_id, [...(totals.get(r.account_id) ?? []), Money.of(r.total, r.currency)]);
+  return totals;
+}
+
 /**
  * BUD-07@PoC FR 16 as module recurring reads it: the payments to these accounts (a loan's) in the dates (YYYY-MM-DD, both
  * included) — shown transactions with a positive amount, a side of a transfer too, as `accountsPaidIn` counts them —

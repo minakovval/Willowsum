@@ -24,6 +24,11 @@ export interface SpendableInput {
   readonly outsidePlan: Money;
   /** FR 5: the month's regular payments and loans' monthly payments (port `BudgetObligations`). */
   readonly obligations: PeriodObligations;
+  /**
+   * FR 5 (owner decision 2026-12-28): the interest of the month already in the spending, by loan account (positive) —
+   * taken off what a paid loan holds; left out — none.
+   */
+  readonly loanInterest?: ReadonlyMap<string, Money>;
   /** FR 6: the planned goal contributions of the month less what is already contributed, each not below 0. */
   readonly goalContributions: Money;
   /** FR 6: one-off expenses planned in the period (the debt payoff plan's «Додати до запланованих витрат»). */
@@ -45,8 +50,10 @@ export interface Spendable {
   };
   /** «Уже витрачене»: in the categories with a limit and outside them. */
   readonly spent: Money;
-  /** FR 5: the unpaid regular payments of the period and the unpaid loans' monthly payments. */
+  /** FR 5: the unpaid regular payments of the period, the unpaid loans' monthly payments and `paidLoans`. */
   readonly regularPayments: Money;
+  /** FR 5, FR 8: the paid loans' payments still held back, each above 0. */
+  readonly paidLoans: readonly { readonly accountId: string; readonly amount: Money }[];
   readonly goalContributions: Money;
   readonly plannedExpenses: Money;
   /** FR 14: Σ over the mandatory categories of max(0, limit − spent − their own unpaid payments). */
@@ -87,12 +94,21 @@ export function spendable(input: SpendableInput): Spendable {
     input.goalContributions,
     input.plannedExpenses,
     input.plannedSavings,
+    ...input.obligations.debtMinimums.flatMap((d) => (d.held ? [d.held] : [])),
+    ...(input.loanInterest?.values() ?? []),
   ]);
   const days = daysLeft(input.today, input.period);
   if (days < 1 || input.today < periodDays(input.period).from)
     throw new RangeError("today is not in the period");
   const summary = categoriesSummary(input.lines, currency, input.obligations);
-  const regularPayments = summary.unpaidRecurring!;
+  // FR 5 (owner decision 2026-12-28): a paid payment is a transfer, not spending — it stays held, less the interest of
+  // it that the spending has already, so paying does not raise the sum.
+  const paidLoans = input.obligations.debtMinimums.flatMap((d) => {
+    if (!d.held) return [];
+    const rest = d.held.minus(input.loanInterest?.get(d.accountId) ?? zero);
+    return rest.isNegative() || rest.isZero() ? [] : [{ accountId: d.accountId, amount: rest }];
+  });
+  const regularPayments = paidLoans.reduce((t, l) => t.plus(l.amount), summary.unpaidRecurring!);
   // FR 14: the mandatory rest less each category's own unpaid payments (they are in `regularPayments` already).
   const mandatory = summary.mandatoryRest;
   const spent = summary.spent.plus(input.outsidePlan);
@@ -119,6 +135,7 @@ export function spendable(input: SpendableInput): Spendable {
     income: { plan: input.incomePlan, actual: input.incomeActual, expected, value: income, pending },
     spent,
     regularPayments,
+    paidLoans,
     goalContributions: input.goalContributions,
     plannedExpenses: input.plannedExpenses,
     mandatory,

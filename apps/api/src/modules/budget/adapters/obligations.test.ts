@@ -68,6 +68,7 @@ function adapter(o: {
       },
     },
     payments: {
+      totalsIn: async () => new Map(),
       paidIn: async (householdId, ids, from, to) => {
         asked.push(["paidIn", householdId, ids, from, to]);
         return new Set(ids.filter((id) => o.paid?.includes(id)));
@@ -288,7 +289,7 @@ describe("#651: a regular income still expected at the nearest rate", () => {
       recurring: { chargesIn: async () => charges },
       credit: { list: async () => [] },
       liabilities: { forAccount: async () => null },
-      payments: { paidIn: async () => new Set<string>() },
+      payments: { paidIn: async () => new Set<string>(), totalsIn: async () => new Map() },
       fx: nearestFx as never,
     });
     return {
