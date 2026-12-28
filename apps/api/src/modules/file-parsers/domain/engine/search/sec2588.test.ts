@@ -68,7 +68,7 @@ describe("a true set is not dropped in silence", () => {
     expect(seen.amounts).toContain(3);
   });
 
-  it.each([" Ft", " kr", " Kč", "Ft"])(
+  it.each([" zz", " pts", "zz"])(
     "ENG-06@engine FR 3: whole amounts with «%s» are told as money that is not read",
     (unit) => {
       let balance = 400_000;

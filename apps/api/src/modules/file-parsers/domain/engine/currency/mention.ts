@@ -4,6 +4,7 @@ import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
 
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { stripInvisible } from "../text/clean.ts";
+import { shortForm } from "./beside.ts";
 import * as data from "./words.ts";
 
 /** The pinned ISO 4217 table of the kernel is the only one (ENG-05 FR 1). */
@@ -28,6 +29,8 @@ const SHARED: ReadonlyMap<string, readonly string[]> = new Map(
 );
 const MAX_NAME_WORDS = 3;
 const SIGN = /\p{Sc}|(?<![\p{L}\p{N}])kr(?![\p{L}])/giu;
+/** The letters right before a «$», where they stand on their own: at most two. */
+const DOLLAR_LETTERS = /(?<!\p{L})[A-Z]{1,2}$/u;
 const WORD = /\p{L}+/gu;
 
 /** Candidates of a sign nobody lists, or of the part of a text past the bound: no code fits them. */
@@ -38,20 +41,6 @@ const MAX_LINE_CHARS = 512;
 const plain = (text: string, bound: number = MAX_LINE_CHARS): string =>
   stripInvisible(text.slice(0, bound)).normalize("NFC").trim();
 
-const SHORT_IN_ANY_CASE: ReadonlyMap<string, readonly string[]> = new Map(
-  [...data.SHORT_FORMS].map(([form, codes]) => [form.toLowerCase(), codes] as const),
-);
-
-/** The candidates of a text that is a short form and nothing else. Another letter case narrows as the listed one does. */
-function shortForm(seen: string): readonly string[] | undefined {
-  const form = seen.replace(/\.$/u, "");
-  const listed = data.SHORT_FORMS.get(form);
-  if (listed) return listed;
-  const lower = form.toLowerCase();
-  const counts = form !== seen || data.ANY_CASE_WITHOUT_DOT.has(lower);
-  return counts ? SHORT_IN_ANY_CASE.get(lower) : undefined;
-}
-
 export function mentionOf(text: string, place: MentionPlace): Mention {
   const bound = place === "cell" ? MAX_SHAPED_CHARS : MAX_LINE_CHARS;
   const seen = plain(text, bound);
@@ -60,7 +49,12 @@ export function mentionOf(text: string, place: MentionPlace): Mention {
   if (short) return { codes: [], shared: [short] };
   const codes = new Set<string>();
   const shared: (readonly string[])[] = text.length > bound ? [UNKNOWN] : [];
-  for (const [sign] of seen.matchAll(SIGN)) shared.push(data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
+  for (const { 0: sign, index } of seen.matchAll(SIGN)) {
+    const letters =
+      sign === "$" ? DOLLAR_LETTERS.exec(seen.slice(Math.max(0, index - 3), index))?.[0] : undefined;
+    const own = letters === undefined ? undefined : data.DOLLAR_PREFIXES.get(letters);
+    shared.push(own ?? data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
+  }
   if (place === "cell" && seen.length === 3 && isCurrencyCode(seen.toUpperCase())) {
     return { codes: [seen.toUpperCase()], shared };
   }
