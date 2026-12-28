@@ -2,7 +2,7 @@
  * The change gate (ENG-12@engine FR 4, FR 5): the report against the committed baseline. Per-file entries only for the
  * named groups, totals for the rest, so a red check never names a file of a hidden group.
  */
-import type { Rates } from "./limits.ts";
+import type { ControlRates, Rates } from "./limits.ts";
 import { NAMED_GROUPS, type Group } from "./marks.ts";
 import type { Counts, Ending, RunReport } from "./run.ts";
 
@@ -15,6 +15,8 @@ export interface FileEntry {
   readonly other: number;
   /** Transformations that change the operations read: known failures. */
   readonly transforms: readonly string[];
+  /** «Перевірено», for a working file in the balance rate of FR 10; absent for every other. */
+  readonly verified?: boolean;
 }
 
 export interface GroupEntry {
@@ -30,8 +32,10 @@ export interface Baseline {
   readonly totals: Readonly<Partial<Record<Group, GroupEntry>>>;
   /** Damaged files that got «Перевірено», per kind of damage. */
   readonly damaged: Counts;
-  /** The rates of FR 10, which must not fall (`engine-gate.ts`). */
+  /** The rates of FR 10 over this set; what must not fall is compared over common files (`limits.ts`). */
   readonly rates: Rates;
+  /** The control group as a whole; absent with no file in it. */
+  readonly control?: ControlRates;
 }
 
 export interface Verdict {
@@ -58,6 +62,7 @@ export function baselineOf(report: RunReport): Baseline {
           unproven: f.unproven,
           other: f.other,
           transforms: [...f.transforms].sort(),
+          ...(f.group === "working" && f.balances && f.knownFormat ? { verified: f.verified } : {}),
         },
       ]),
     ),
@@ -77,6 +82,7 @@ export function baselineOf(report: RunReport): Baseline {
     ),
     damaged: Object.fromEntries(Object.entries(report.damaged).map(([kind, d]) => [kind, d.verified])),
     rates: report.rates,
+    ...(report.control === undefined ? {} : { control: report.control }),
   };
 }
 
@@ -140,6 +146,8 @@ export function gate(base: Baseline, now: Baseline): Verdict {
       problems.push(`${file}: not in the baseline — ${rewrite}`);
       continue;
     }
+    if ((was.verified === undefined) !== (is.verified === undefined))
+      problems.push(`${file}: in or out of the balance rate — ${rewrite}`);
     for (const kind of grown(was.silent, is.silent)) problems.push(`${file}: new silent error: ${kind}`);
     const fixed = fallen(was.silent, is.silent);
     if (fixed.length > 0 && is.ending !== "not-read" && is.ending !== "rules" && askedForProof(was, is))
@@ -165,6 +173,10 @@ export function gate(base: Baseline, now: Baseline): Verdict {
     for (const t of fallen(was.transforms, is.transforms))
       problems.push(`group ${group}: transformation fixed (${t}) — ${rewrite}`);
   }
+  // Other files in the same number; another number is already said above.
+  const files = (b: Baseline): number => b.totals["new-held-out"]?.files ?? 0;
+  if (base.control?.composition !== now.control?.composition && files(base) === files(now))
+    problems.push(`group new-held-out: composition changed — ${rewrite}`);
   for (const kind of grown(base.damaged, now.damaged))
     problems.push(`damaged files that got «Перевірено»: ${kind}`);
   for (const kind of fallen(base.damaged, now.damaged))

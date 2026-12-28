@@ -1,15 +1,20 @@
 /**
  * The fixed defects of today's engine (ENG-12@engine FR 15): `import-corpus/fixed-defects.json`. Each has an invented
- * file and, once the new engine exists, a test of the new engine on it; a defect without one makes the check red.
+ * file and, once the new engine exists, a test of the new engine on it; a defect without one makes the check red. A test
+ * counts only if it runs, so its file is read as code; no symbolic link is followed; every file of `defects/` is of a
+ * defect and marked there as invented.
  */
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join, normalize, sep } from "node:path";
+import ts from "typescript";
 
 export interface Defect {
   readonly issue: number;
   readonly title: string;
   /** Of `import-corpus/`: a corpus file or an invented fixture under `defects/`. */
   readonly file: string;
+  /** Of a file under `defects/`, which the corpus check does not see (FR 7). */
+  readonly origin?: { readonly kind: "invented" };
   /** Of `apps/api/`: the test file and the whole name of its test; absent until the new engine exists. */
   readonly newEngineTest?: { readonly file: string; readonly name: string };
 }
@@ -21,17 +26,159 @@ export interface DefectCheck {
 }
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
-const fileIn = (root: string, path: unknown): path is string =>
-  filled(path) &&
-  !isAbsolute(path) &&
-  !normalize(path).startsWith(`..${sep}`) &&
-  existsSync(join(root, path)) &&
-  statSync(join(root, path)).isFile();
 
-/** The test is declared in the file under that very name, and not skipped. */
+/** A plain file below the root, with no symbolic link anywhere on the way down to it. */
+function fileIn(root: string, path: unknown): path is string {
+  if (!filled(path) || isAbsolute(path)) return false;
+  const parts = normalize(path).split(sep);
+  if (parts[0] === "..") return false;
+  let at = root;
+  return parts.every((part, i) => {
+    at = join(at, part);
+    const found = lstatSync(at, { throwIfNoEntry: false });
+    return found !== undefined && (i === parts.length - 1 ? found.isFile() : found.isDirectory());
+  });
+}
+
+const TESTS: ReadonlySet<string> = new Set(["it", "test"]);
+const SUITES: ReadonlySet<string> = new Set(["describe", "suite"]);
+/** Modifiers under which everything declared still runs; any other one counts as not running. */
+const RUNS: ReadonlySet<string> = new Set(["each", "for", "concurrent", "sequential", "shuffle"]);
+
+interface Call {
+  readonly base: string;
+  readonly modifiers: readonly string[];
+  /** The table of `each` or `for`; absent for a tagged one, whose rows are its text. */
+  readonly table?: ts.Expression | undefined;
+}
+
+/** `it`, `describe.skip`, `test.each(rows)` or ``it.each`a|b` `` as its base name and modifiers. */
+function calleeOf(node: ts.Expression): Call | null {
+  if (ts.isIdentifier(node)) return { base: node.text, modifiers: [] };
+  if (ts.isPropertyAccessExpression(node)) {
+    const of = calleeOf(node.expression);
+    return of && { ...of, modifiers: [...of.modifiers, node.name.text] };
+  }
+  if (ts.isTaggedTemplateExpression(node)) return calleeOf(node.tag);
+  if (ts.isCallExpression(node)) {
+    const of = calleeOf(node.expression);
+    return of && { ...of, table: node.arguments[0] };
+  }
+  return null;
+}
+
+const isFunction = (node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression =>
+  ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+
+/** Options that leave the test running: written out, and `skip`, `todo`, `fails`, `only` absent or `false`. */
+const harmless = (node: ts.Expression): boolean =>
+  ts.isNumericLiteral(node) ||
+  (ts.isObjectLiteralExpression(node) &&
+    node.properties.every(
+      (p) =>
+        ts.isPropertyAssignment(p) &&
+        (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
+        (!["skip", "todo", "fails", "only"].includes(p.name.text) ||
+          p.initializer.kind === ts.SyntaxKind.FalseKeyword),
+    ));
+
+/** The body skips itself through its context: `ctx.skip()` or a destructured `skip()`. */
+function skipsItself(body: ts.ArrowFunction | ts.FunctionExpression): boolean {
+  const context = new Set<string>();
+  for (const { name } of body.parameters)
+    if (ts.isIdentifier(name)) context.add(`${name.text}.skip`);
+    else if (ts.isObjectBindingPattern(name))
+      for (const e of name.elements)
+        if ((e.propertyName ?? e.name).getText() === "skip") context.add(e.name.getText());
+  const visit = (node: ts.Node): true | undefined =>
+    (ts.isCallExpression(node) && context.has(node.expression.getText())) || ts.forEachChild(node, visit)
+      ? true
+      : undefined;
+  return visit(body.body) === true;
+}
+
+/** The `it` or `test` of this call runs, and so does a suite: its modifiers, table, callback and options allow it. */
+function running(call: ts.CallExpression, { modifiers, table }: Call): ts.FunctionLikeDeclaration | null {
+  if (!modifiers.every((m) => RUNS.has(m))) return null;
+  const parametrised = modifiers.includes("each") || modifiers.includes("for");
+  // `it.each("name", fn)` declares nothing, and an empty table no test.
+  const tagged = ts.isTaggedTemplateExpression(call.expression);
+  if (parametrised && !tagged && table === undefined) return null;
+  if (table && ts.isArrayLiteralExpression(table) && table.elements.length === 0) return null;
+  const rest = call.arguments.slice(1);
+  const body = rest.find(isFunction);
+  return body && rest.every((a) => a === body || harmless(a)) ? body : null;
+}
+
+const onlyOption = (node: ts.Expression): boolean =>
+  ts.isObjectLiteralExpression(node) &&
+  node.properties.some(
+    (p) =>
+      p.name?.getText() === "only" &&
+      !(ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.FalseKeyword),
+  );
+
+/** An `.only`, or `{ only: true }`, anywhere in the file leaves every other test out. */
+function hasOnly(node: ts.Node): boolean {
+  if (ts.isCallExpression(node)) {
+    const base = calleeOf(node.expression)?.base ?? "";
+    if ((TESTS.has(base) || SUITES.has(base)) && node.arguments.some(onlyOption)) return true;
+  }
+  if (ts.isPropertyAccessExpression(node) && node.name.text === "only") {
+    const base = calleeOf(node.expression)?.base ?? "";
+    if (TESTS.has(base) || SUITES.has(base)) return true;
+  }
+  return ts.forEachChild(node, (child) => hasOnly(child) || undefined) === true;
+}
+
+/**
+ * The file declares a test of that very title that runs: at the top of the file or of a running suite. A test made by a
+ * helper, a loop or a condition is not seen, so it does not count.
+ */
 function declares(source: string, name: string): boolean {
-  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![.\\w])(?:it|test)\\(\\s*(["'\`])${literal}\\1`).test(source);
+  const file = ts.createSourceFile("t.test.ts", source, ts.ScriptTarget.Latest, true);
+  if (hasOnly(file)) return false;
+  const found = (node: ts.Node): boolean => {
+    const expression = ts.isExpressionStatement(node) ? node.expression : node;
+    if (!ts.isCallExpression(expression)) return false;
+    const call = calleeOf(expression.expression);
+    if (call === null || !(TESTS.has(call.base) || SUITES.has(call.base))) return false;
+    const body = running(expression, call);
+    if (body === null) return false;
+    if (SUITES.has(call.base)) {
+      const inner = body.body!;
+      return ts.isBlock(inner) ? inner.statements.some(found) : found(inner);
+    }
+    const [title] = expression.arguments;
+    return (
+      title !== undefined &&
+      ts.isStringLiteralLike(title) &&
+      title.text === name &&
+      !skipsItself(body as ts.ArrowFunction)
+    );
+  };
+  return file.statements.some(found);
+}
+
+/**
+ * The files of `defects/` are outside the corpus check: each must be a plain file that some defect uses, and every defect
+ * that uses it must mark it as invented.
+ */
+export function fixtureProblems(list: unknown, corpus: string): string[] {
+  const entries = (Array.isArray(list) ? list : []) as readonly (Partial<Defect> | null)[];
+  const walk = (folder: string): string[] => {
+    const found = lstatSync(join(corpus, folder), { throwIfNoEntry: false });
+    if (found === undefined) return [];
+    if (found.isSymbolicLink()) return [`${folder}: a symbolic link`];
+    if (found.isDirectory())
+      return readdirSync(join(corpus, folder))
+        .sort()
+        .flatMap((name) => walk(`${folder}/${name}`));
+    const uses = entries.filter((e) => filled(e?.file) && normalize(e.file) === normalize(folder));
+    if (uses.length === 0) return [`${folder}: no defect uses it`];
+    return uses.every((e) => e!.origin?.kind === "invented") ? [] : [`${folder}: not marked as invented`];
+  };
+  return walk("defects");
 }
 
 export function checkDefects(

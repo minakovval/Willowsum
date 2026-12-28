@@ -22,7 +22,7 @@ const files = (n: number, over: Partial<RatedFile> = {}): RatedFile[] =>
 
 const row = { date: "2026-03-01", amount: "-10.00", currency: "EUR", description: "Cafe" };
 /** Invented files; the content of each is its name, which tells the fake engine what to answer. */
-function folder(spec: Record<string, number>): string {
+function folder(spec: Record<string, number>, marks: Record<string, object> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "ws-limits-"));
   dirs.push(dir);
   for (const [group, n] of Object.entries(spec))
@@ -38,22 +38,22 @@ function folder(spec: Record<string, number>): string {
           origin: { kind: "invented" },
           group,
           conditions: { account: null, previousStatement: null, memory: null, uploadDate: "2026-03-06" },
+          ...marks[name],
         }),
       );
     }
   return dir;
 }
 
+const operation: Reading["operations"][number] = { ...row, account: null, declined: false, covers: [] };
+const wrong = { ...operation, amount: "-11.00" };
 const answer = (over: Partial<Reading> = {}): Reading => ({
   read: true,
-  operations: [
-    { ...row, account: null, declined: false, covers: [] } satisfies Reading["operations"][number],
-  ],
+  operations: [operation],
   covers: [],
   outcome: "none",
   balance: "verified",
-  knownFormat: true,
-  profileFirst: true,
+  offered: [[operation]],
   ...over,
 });
 /** Reads every file right and proven; `answers` by the file's name. */
@@ -114,7 +114,7 @@ describe("the limits", () => {
       file(),
       file({ verified: false }),
       file({ knownFormat: false, verified: false }),
-      file({ balances: false, knownFormat: null, verified: false }),
+      file({ balances: false, verified: false }),
     ];
     expect(balanceRate(list)).toEqual({ part: 1, whole: 2 });
     expect(profileRate([file(), file({ profileFirst: false })])).toEqual({ part: 1, whole: 2 });
@@ -137,7 +137,6 @@ describe("the limits", () => {
   });
 
   it("ENG-12@engine FR 10: a rate an engine does not report on every file is not measured", () => {
-    expect(balanceRate([...files(3), file({ knownFormat: null })])).toBeNull();
     expect(profileRate([...files(3), file({ profileFirst: null })])).toBeNull();
     expect(ratesOf([])).toEqual({ balance: null, profile: null });
     expect(rateText(null)).toBe("«не міряється»");
@@ -157,7 +156,7 @@ describe("the limits", () => {
     const dir = folder({ working: 3, "new-held-out": 1 });
     const was = registry();
     const is = registry({
-      today: engine("today", (n) => (n === "new-held-out-0.csv" ? { profileFirst: false } : {})),
+      today: engine("today", (n) => (n === "new-held-out-0.csv" ? { offered: [[wrong]] } : {})),
     });
     const { base, reports, verdict } = await checked(dir, was, is);
     expect(verdict.problems).toEqual(["profile first fell: 100,0 % (1/1) → 0,0 % (0/1)"]);
@@ -166,12 +165,12 @@ describe("the limits", () => {
 
   it("ENG-12@engine FR 10: before the switch a missed limit is printed as not yet met, after it the check is red", async () => {
     const dir = folder({ working: 2 });
-    const silent = engine("next", () => ({ knownFormat: null, profileFirst: null }));
+    const silent = engine("next", () => ({ balance: "unverified", offered: null }));
     const off = registry({ next: silent });
     const before = await checked(dir, off, off);
     expect(before.verdict.problems).toEqual([]);
     const misses = [
-      "next: balance reconciled «не міряється», at least 97 % wanted",
+      "next: balance reconciled 0,0 % (0/2), at least 97 % wanted",
       "next: profile first «не міряється», at least 93 % wanted",
     ];
     expect(before.verdict.pending).toEqual(misses);
@@ -180,8 +179,8 @@ describe("the limits", () => {
   });
 
   it("ENG-12@engine FR 10: a switched-on engine with no file to count is red", async () => {
-    const dir = folder({ working: 1 });
-    const on = registry({ next: engine("next", () => ({ knownFormat: false })), switchedOn: true });
+    const dir = folder({ working: 1 }, { "working-0.csv": { knownFormat: false } });
+    const on = registry({ next: engine("next"), switchedOn: true });
     expect((await checked(dir, on, on)).verdict.problems).toEqual([
       "next: balance reconciled немає файлів, at least 97 % wanted",
       "next: profile first «не міряється», at least 93 % wanted",
@@ -248,5 +247,128 @@ describe("the limits", () => {
       "next: in the baseline, not in the registry",
     ]);
     await expect(measureEngines(dir, registry({ next: engine("today") }))).rejects.toThrow("two engines");
+  });
+});
+
+describe("what an engine does not say about itself", () => {
+  it.each([
+    ["the first offered reading is wrong, a later one right", [[wrong], [operation]], 0],
+    ["nothing is offered", [], 0],
+    ["a row is missing from the first", [[]], 0],
+    ["the first is right but for its marks", [[{ ...operation, covers: ["amount" as const] }]], 1],
+    ["a wrong first is marked as doubtful", [[{ ...wrong, covers: ["amount" as const] }]], 0],
+  ])("ENG-12@engine FR 10: the measure compares the first reading itself: %s", async (_, offered, part) => {
+    const dir = folder({ "new-held-out": 1 });
+    const reports = await measureEngines(dir, registry({ today: engine("today", () => ({ offered })) }));
+    expect(reports.today!.rates.profile).toEqual({ part, whole: 1 });
+  });
+
+  it("ENG-12@engine AC8: an engine cannot shrink the known formats: only a file's own mark does", async () => {
+    const failing = engine("today", (n) => (n === "working-0.csv" ? { balance: "unverified" } : {}));
+    const rate = async (marks: Record<string, object>) =>
+      (await measureEngines(folder({ working: 2 }, marks), registry({ today: failing }))).today!.rates
+        .balance;
+    expect(await rate({})).toEqual({ part: 1, whole: 2 });
+    expect(await rate({ "working-0.csv": { knownFormat: false } })).toEqual({ part: 1, whole: 1 });
+  });
+
+  it.each(["false", null, 0])(
+    "ENG-12@engine FR 10: the mark knownFormat %j is red and named",
+    async (bad) => {
+      const dir = folder({ working: 1 }, { "working-0.csv": { knownFormat: bad } });
+      await expect(measureEngines(dir, registry())).rejects.toThrow(
+        "working-0.csv: knownFormat is neither true nor false",
+      );
+    },
+  );
+});
+
+describe("the rates over the files of both sets", () => {
+  const failing = (names: readonly string[]) => engine("today", unverified(names));
+  /** The baseline of one folder and engine, then the check of another. */
+  async function across(was: string, before: Engine, is: string, after: Engine) {
+    const empty = { files: {}, totals: {}, damaged: {}, rates: { balance: null, profile: null } };
+    const old = registry({ today: before });
+    const base = rewriteOf(empty, old, await measureEngines(was, old)).written;
+    const now = registry({ today: after });
+    const reports = await measureEngines(is, now);
+    return { base, check: checkEngines(base, now, reports), rewrite: rewriteOf(base, now, reports) };
+  }
+  const fall = (lines: readonly string[]) => lines.filter((l) => l.includes(" fell: "));
+
+  it("ENG-12@engine FR 10: a harder file added is no fall and does not refuse the rewrite", async () => {
+    const after = failing(["working-2.csv"]);
+    const got = await across(folder({ working: 2 }), failing([]), folder({ working: 3 }), after);
+    expect(got.check.problems).toEqual(["working-2.csv: not in the baseline — rewrite the baseline"]);
+    expect(got.rewrite.refused).toEqual([]);
+  });
+
+  it("ENG-12@engine FR 10: a fall on the common files is red though added or removed files hide it", async () => {
+    const after = failing(["working-1.csv"]);
+    for (const [was, is] of [
+      [3, 6],
+      [6, 3],
+    ] as const) {
+      const got = await across(folder({ working: was }), failing([]), folder({ working: is }), after);
+      const line = "balance reconciled fell: 100,0 % (3/3) → 66,6 % (2/3)";
+      expect(fall(got.check.problems)).toEqual([line]);
+      expect(got.rewrite.refused).toEqual([line]);
+    }
+  });
+
+  it("ENG-12@engine FR 2: the control group is compared as a whole and no file of it is in the baseline", async () => {
+    const dir = () => folder({ working: 1, "new-held-out": 2 });
+    const same = await across(dir(), failing([]), dir(), failing(["new-held-out-1.csv"]));
+    expect(fall(same.check.problems)).toEqual(["balance reconciled fell: 100,0 % (3/3) → 66,6 % (2/3)"]);
+    expect(JSON.stringify(same.base)).not.toContain("new-held-out-");
+    expect(same.check.notes).toEqual([]);
+  });
+
+  it.each([3, 1])(
+    "ENG-12@engine FR 2: a control group of another composition (%i files) is not compared, and it is said",
+    async (n) => {
+      const after = engine("today", (name) =>
+        name.startsWith("new-held-out") ? { offered: [], balance: "unverified" } : {},
+      );
+      const got = await across(
+        folder({ working: 1, "new-held-out": 2 }),
+        failing([]),
+        folder({ working: 1, "new-held-out": n }),
+        after,
+      );
+      expect(fall(got.check.problems)).toEqual([]);
+      expect(got.rewrite.refused).toEqual([]);
+      const note = [
+        "group new-held-out: composition changed, its rates are not compared: " +
+          `balance reconciled 100,0 % (2/2) → 0,0 % (0/${n}), profile first 100,0 % (2/2) → 0,0 % (0/${n})`,
+      ];
+      expect(got.check.notes).toEqual(note);
+      expect(got.rewrite.notes).toEqual(note);
+    },
+  );
+
+  it("ENG-12@engine FR 2: a file of the control group replaced by another is red until a rewrite", async () => {
+    const other = folder({ "new-held-out": 1 }, { "new-held-out-0.csv": {} });
+    writeFileSync(join(other, "new-held-out-0.csv"), "new-held-out-9");
+    const got = await across(folder({ "new-held-out": 1 }), failing([]), other, failing([]));
+    expect(got.check.problems).toEqual(["group new-held-out: composition changed — rewrite the baseline"]);
+  });
+
+  it("ENG-12@engine FR 10: a profile rate no longer measured is a fall even in a changed control group", async () => {
+    const got = await across(
+      folder({ "new-held-out": 1 }),
+      failing([]),
+      folder({ "new-held-out": 2 }),
+      engine("today", () => ({ offered: null })),
+    );
+    expect(fall(got.check.problems)).toEqual(["profile first fell: 100,0 % (1/1) → «не міряється»"]);
+  });
+
+  it("ENG-12@engine FR 10: a working file that enters or leaves the balance rate needs a rewrite", async () => {
+    const marked = folder({ working: 1 }, { "working-0.csv": { knownFormat: false } });
+    const got = await across(marked, failing([]), folder({ working: 1 }), failing([]));
+    expect(got.check.problems).toEqual([
+      "working-0.csv: in or out of the balance rate — rewrite the baseline",
+    ]);
   });
 });
