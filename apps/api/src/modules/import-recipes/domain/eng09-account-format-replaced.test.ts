@@ -42,6 +42,15 @@ describe("ENG-09 fields a confirmation replaced", () => {
     expect(replaced(confirmed({ states: words(["Declined", "void"]) }))).toEqual([]);
   });
 
+  it("ENG-09 requirement FR-7: debit and credit swapped are a correction of the sum", () => {
+    const of = table("Дата", "Опис", "Витрата", "Дохід");
+    const sum = (out: number, into: number) => confirmed({ amount: person("debit-credit", out, into) }, of);
+    const before = contentOf(sum(3, 4));
+    const next = nextFormat(before, sum(4, 3));
+    expect(next.kind).toBe("version");
+    if (next.kind !== "same") expect(replacedFields(before, sum(4, 3), next.content)).toEqual(["amount"]);
+  });
+
   it("ENG-09 requirement FR-7: an answer about a renamed column corrects nothing", () => {
     const renamed = table("Дата", "Опис", "Разом", "Стан");
     expect(replaced(confirmed({ direction: person({ rule: "reversed" }, 3) }, renamed))).toEqual([]);

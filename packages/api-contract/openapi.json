@@ -47899,7 +47899,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             }
           }
         ],
@@ -47941,7 +47941,8 @@
                           "transactions": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 9007199254740991,
+                            "description": "The count of the whole import (batch), also when the row is one of its files"
                           },
                           "cancellable": {
                             "type": "boolean"
@@ -50795,7 +50796,7 @@
     "/v1/import/batches/{batchId}/affected-imports": {
       "get": {
         "operationId": "listImportsAffectedByBatch",
-        "summary": "The earlier applied imports affected by the rules corrected in this batch's card (ENG-09 FR 7); never the batch itself",
+        "summary": "The earlier applied imports affected by the rules corrected in this batch's card (ENG-09 FR 7); never the batch itself, so none of its own files is listed",
         "tags": [
           "import-sessions"
         ],
@@ -50856,7 +50857,8 @@
                           "transactions": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 9007199254740991,
+                            "description": "The count of the whole import (batch), also when the row is one of its files"
                           },
                           "cancellable": {
                             "type": "boolean"

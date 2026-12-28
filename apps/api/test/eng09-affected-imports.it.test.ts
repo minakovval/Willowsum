@@ -33,7 +33,8 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  * API, workers and key on a real PostgreSQL. The engine's flag is the test's port. Every file here is invented.
  */
 const WEB = "http://localhost:5173";
-const now = Date.parse("2026-12-28T10:00:00Z");
+/** Moved only by the test of the apply order, which puts it back. */
+let now = Date.parse("2026-12-28T10:00:00Z");
 const clock = { now: () => now };
 
 let db: RealModulesDatabase;
@@ -146,6 +147,12 @@ const SECOND = csv("Date;Description;Amount", [
   "02.05.2026;D;-11.00",
   "04.05.2026;E;-6.00",
   "06.05.2026;F;90.00",
+]);
+
+const THIRD = csv("Date;Description;Amount", [
+  "08.06.2026;G;-12.00",
+  "10.06.2026;H;-7.00",
+  "11.06.2026;I;80.00",
 ]);
 
 interface Batch {
@@ -444,6 +451,30 @@ describe("ENG-09 affected imports after a correction in a later file's card", ()
   });
 });
 
+describe("ENG-09 affected imports: the order of applies", () => {
+  it("ENG-09 requirement FR-13: an import applied later than the batch asked about is not in that batch's list", async () => {
+    const space = await newSpace();
+    const earlier = await applied(space, FIRST);
+    // Applied by the old rule and dated an hour past the correction, as two applies running together can leave it.
+    const at = now;
+    let later: Batch;
+    now = at + 3_600_000;
+    try {
+      later = await applied(space, THIRD);
+    } finally {
+      now = at;
+    }
+    const correction = await applied(space, SECOND, MONTH_FIRST);
+    expect((await items(space, byBatch(correction.batchId))).map((i) => i.batchId)).toEqual([
+      earlier.batchId,
+    ]);
+    // By the format itself it is affected: only its time keeps it out of the batch's list.
+    const { id, version } = await formatOf(space);
+    const all = await items(space, byFormat(space.eur, id, "dateOrder", version));
+    expect(all.map((i) => i.batchId)).toEqual([later.batchId, earlier.batchId]);
+  });
+});
+
 describe("ENG-09 affected imports: the engine off and a failed write", () => {
   it("ENG-09 requirement FR-7: with the engine off both routes answer not found and nothing is written", async () => {
     const space = await newSpace();
@@ -473,5 +504,65 @@ describe("ENG-09 affected imports: the engine off and a failed write", () => {
     } finally {
       await db.owner.query(`ALTER TABLE import_sessions.batch_format_uses DROP CONSTRAINT refuse_all`);
     }
+  });
+});
+
+describe("SEC-2709 affected imports show only what the caller sees", () => {
+  let space: Space;
+  let first: Batch;
+  let second: Batch;
+  let format: Format;
+
+  beforeAll(async () => {
+    space = await newSpace();
+    first = await applied(space, FIRST);
+    second = await applied(space, SECOND, MONTH_FIRST);
+    format = await formatOf(space);
+  }, 60_000);
+
+  it("ENG-09 requirement EC-3: a correction in an account that is not seen lists nothing by its batch", async () => {
+    expect((await items(space, byBatch(second.batchId))).map((i) => i.batchId)).toEqual([first.batchId]);
+    const key = `${space.householdId}/${space.eur}`;
+    const account = accountsOf.get(key)!;
+    accountsOf.delete(key);
+    try {
+      const res = await call(space, "GET", byBatch(second.batchId));
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toEqual({ items: [], more: false });
+    } finally {
+      accountsOf.set(key, account);
+    }
+  });
+
+  it("ENG-09 requirement EC-3: another member's draft answers as an unknown batch", async () => {
+    const other = await newSpace();
+    const draft = await parsed(other, FIRST);
+    const member = { userId: randomUUID(), role: "admin" };
+    const unknown = await refusal(other, byBatch(randomUUID()), member);
+    expect(unknown.status).toBe(404);
+    expect(await refusal(other, byBatch(draft.batchId), member)).toEqual(unknown);
+    expect((await call(other, "GET", byBatch(draft.batchId))).statusCode).toBe(200);
+  });
+
+  it("ENG-09 requirement FR-7: «cancellable» is told for the caller, not for the author", async () => {
+    const url = byFormat(space.eur, format.id, "dateOrder", format.version);
+    const told = async (who: Parameters<typeof call>[4]) =>
+      ((await call(space, "GET", url, undefined, who)).json().items as Item[]).map((i) => i.cancellable);
+    expect(await told({})).toEqual([true]);
+    expect(await told({ role: "viewer" })).toEqual([false]);
+    expect(await told({ userId: randomUUID(), role: "editor" })).toEqual([false]);
+  });
+
+  it("ENG-09 requirement FR-7: a stored row holds names of memory fields and nothing of the file", async () => {
+    const { ACCOUNT_FORMAT_FIELDS } = await import("../src/modules/import-recipes/index.ts");
+    const stored = await rows(space.householdId);
+    expect(stored).toHaveLength(2);
+    for (const name of stored.flatMap((r) => [...r.fields, ...r.corrected]))
+      expect(ACCOUNT_FORMAT_FIELDS).toContain(name);
+  });
+
+  it("ENG-09 requirement FR-13: a version past the column's type is refused, not a server error", async () => {
+    const url = byFormat(space.eur, format.id, "dateOrder", 2_147_483_648);
+    expect((await call(space, "GET", url)).statusCode).toBe(400);
   });
 });

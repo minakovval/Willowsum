@@ -474,7 +474,12 @@ export function replacedFields(
     if (!confirmed.fields[name] || !was || "empty" in was) return false;
     const now = next.fields[name];
     if (!now || "undistinguished" in now) return true;
-    return !sameColumns(was.columns, now.columns) || !keepsValue(was.value, now.value);
+    // Debit and credit keep their order: swapped, every sum of the table changes its side.
+    const unmoved =
+      name === "amount"
+        ? canonicalJson(was.columns) === canonicalJson(now.columns)
+        : sameColumns(was.columns, now.columns);
+    return !unmoved || !keepsValue(was.value, now.value);
   });
 }
 

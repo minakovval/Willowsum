@@ -1743,7 +1743,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The earlier applied imports affected by the rules corrected in this batch's card (ENG-09 FR 7); never the batch itself */
+        /** The earlier applied imports affected by the rules corrected in this batch's card (ENG-09 FR 7); never the batch itself, so none of its own files is listed */
         get: operations["listImportsAffectedByBatch"];
         put?: never;
         post?: never;
@@ -22039,6 +22039,7 @@ export interface operations {
                             /** Format: uuid */
                             fileId: string;
                             fileName: string;
+                            /** @description The count of the whole import (batch), also when the row is one of its files */
                             transactions: number;
                         }[];
                         more: boolean;
@@ -23271,6 +23272,7 @@ export interface operations {
                             /** Format: uuid */
                             fileId: string;
                             fileName: string;
+                            /** @description The count of the whole import (batch), also when the row is one of its files */
                             transactions: number;
                         }[];
                         more: boolean;

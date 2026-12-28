@@ -38,7 +38,11 @@ const response = {
           fileName: z.string(),
           accountId: z.uuid(),
           appliedAt: z.string(),
-          transactions: z.number().int().min(0),
+          transactions: z
+            .number()
+            .int()
+            .min(0)
+            .describe("The count of the whole import (batch), also when the row is one of its files"),
           /** Whether the caller may cancel the import now; only then can the file be read again. */
           cancellable: z.boolean(),
         }),
@@ -80,7 +84,8 @@ export const listAffectedImportsByFormatRoute = defineRoute({
     params: z.object({ accountId: z.uuid(), formatId: z.uuid() }),
     query: z.object({
       field: z.enum(ACCOUNT_FORMAT_FIELDS),
-      version: z.coerce.number().int().min(1),
+      /** Within the column's type: a greater one is refused before the database. */
+      version: z.coerce.number().int().min(1).max(2_147_483_647),
     }),
   },
   response,
@@ -101,7 +106,7 @@ export const listAffectedImportsByBatchRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/affected-imports",
   operationId: "listImportsAffectedByBatch",
   summary:
-    "The earlier applied imports affected by the rules corrected in this batch's card (ENG-09 FR 7); never the batch itself",
+    "The earlier applied imports affected by the rules corrected in this batch's card (ENG-09 FR 7); never the batch itself, so none of its own files is listed",
   access: READ,
   request: { params: z.object({ batchId: z.uuid() }) },
   response,
