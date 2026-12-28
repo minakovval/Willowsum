@@ -1681,7 +1681,7 @@ export const transferRateRoute = defineRoute({
   path: "/v1/transactions/transfer-rate",
   operationId: "transferQuote",
   summary:
-    "The official NBU rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36)",
+    "The rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36)",
   access: { permission: "household.data.read", feature: TRANSFERS_FLAG },
   request: {
     query: z.object({

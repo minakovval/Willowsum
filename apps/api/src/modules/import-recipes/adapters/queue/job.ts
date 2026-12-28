@@ -8,8 +8,9 @@ import {
   type RecipeHandOff,
 } from "../../application/index.ts";
 
-// Versions, counts, field names and grounds only: never a name, a rule or a value of a file.
-const value = z.string().max(64).nullable();
+// Versions, counts, field names, grounds and a remembered field's description (`describeField`): never a name, a rule
+// or a word of a file.
+const value = z.string().max(1000).nullable();
 
 /** The payload of `import-recipes.hand-off` (application/recipes.ts `RecipeHandOff`), checked when enqueued and run. */
 const handOffSchema = z.strictObject({

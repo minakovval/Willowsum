@@ -23,11 +23,39 @@ export interface FxRateFeed {
 /** The currency a stored rate is quoted in: the hryvnia (NBU, the default) or the euro (ECB; VAL-05@accounts FR 3). */
 export type RateBase = "UAH" | "EUR";
 
+/** A table `ratesOnOrBeforeEach` reads: the official ones, or the third source's (euro base; VAL-05@accounts FR 8). */
+export type ReadBase = RateBase | "BLENDED";
+
 /** Rates of one date and source, by currency: UAH per 1 unit (NBU), or units per 1 EUR as published (ECB). */
 export interface RatesOfDate {
   readonly date: string;
   readonly source: string;
   readonly rates: ReadonlyMap<string, Decimal>;
+  /** Official reads only: the newest day the same table has, for any currency, on or before the asked date. */
+  readonly latest?: string;
+}
+
+/**
+ * The third source of rates (VAL-05@accounts FR 6): every day it has from `from` to `to`, in one request, «1 EUR =
+ * rate currency»; never a date before `from` or after `to`.
+ */
+export interface BlendedRateFeed {
+  readonly name: string;
+  ratesBetween(from: string, to: string): Promise<readonly PivotRate[]>;
+}
+
+/** The stored history of the third source and its own successful updates (VAL-05@accounts FR 7). */
+export interface BlendedRateStore {
+  /** The oldest and newest stored dates, or null when nothing is stored. */
+  storedRange(): Promise<{ readonly first: string; readonly last: string } | null>;
+  /** All or none; a stored rate dated before `settlingFrom` is never changed. */
+  save(rates: readonly PivotRate[], settlingFrom: string): Promise<void>;
+  recordUpdate(update: {
+    readonly requestedDate: string;
+    readonly currencies: number;
+    readonly completedAt: number;
+  }): Promise<void>;
+  lastSuccessAt(): Promise<number | null>;
 }
 
 /** The rate history in the module's own schema (VAL-05: history with source and date). */
@@ -60,8 +88,8 @@ export interface FxRateStore {
     requests: readonly {
       readonly currencies: readonly string[];
       readonly date: string;
-      /** The table read: the NBU's to the hryvnia (default) or the ECB's to the euro; one query for both. */
-      readonly base?: RateBase;
+      /** The table read: the NBU's to the hryvnia (default), the ECB's or the third source's to the euro. */
+      readonly base?: ReadBase;
     }[],
   ): Promise<(RatesOfDate | null)[]>;
   /**

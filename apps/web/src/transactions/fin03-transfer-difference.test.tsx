@@ -147,3 +147,16 @@ describe("FIN-03@poc FR 8, AC31 and IMP-03@poc FR 21: the difference of a transf
     expect(block()).toBeNull();
   });
 });
+
+describe("VAL-05@accounts: a difference at an average central-bank rate", () => {
+  it.each([
+    ["-30.00", "Втрата за середнім курсом центробанків"],
+    ["30.00", "Виграш за середнім курсом центробанків"],
+  ])("VAL-05@accounts AC17: %s at a FRANKFURTER rate is never called the NBU's", async (amount, label) => {
+    const row = withDifference(amount);
+    const rate = { ...TRANSFER.rate, source: "FRANKFURTER" };
+    await open(tx({ ...row, transfer: { ...row.transfer, rate } }));
+    expect(within(block()!).getByText(label)).toBeTruthy();
+    expect(block()!.textContent).not.toContain("НБУ");
+  });
+});

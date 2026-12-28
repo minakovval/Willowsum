@@ -24,11 +24,13 @@ const APP = "../app.css";
 const BUDGET = "./budget/budget.css";
 
 describe("DS-01@poc: the cards of design v2", () => {
-  it("DS-01@poc: a payment is «name — amount» with «date · status» in one muted line", () => {
+  it("DS-01@poc: a payment is «name — amount» with the date and the status in one muted line, one dot between them", () => {
     const areas = rule(BUDGET, `${V2} .bud-recurring-list li`).replace(/\s+/g, " ");
     expect(areas).toContain('"name amount" "meta meta"');
     expect(rule(BUDGET, `${V2} .bud-recurring-meta`)).toContain("color: var(--ws-ink-muted)");
     expect(rule(BUDGET, `${V2} .bud-recurring-meta`)).toContain("flex-wrap: wrap");
+    // The status mark brings its own dot: the date adds no «·» before it.
+    expect(rule(BUDGET, `${V2} .bud-recurring-date::after`)).toBe("");
   });
 
   it("DS-01@poc: equal rows are not ruled off; only the row before the total keeps its line", () => {

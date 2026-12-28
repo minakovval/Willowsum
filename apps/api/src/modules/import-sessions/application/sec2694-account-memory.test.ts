@@ -17,6 +17,7 @@ const table = (firstRecord: number, name = "h"): EngineTable => ({
 const reading = (tables: EngineTable[]): EngineReading =>
   ({
     tables,
+    blocks: [],
     rejected: [],
     entered: false,
     status: { status: "unchecked", groups: [], outOfMovement: [] },

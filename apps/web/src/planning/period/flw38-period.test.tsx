@@ -632,7 +632,7 @@ describe("FLW-38@poc BUD-02 FR 16: the page «Бюджет» shows the summary f
       "GET /v1/budget/periods/2026-11": { status: 200, body: periodBody("current") },
     });
     renderAt("#/planning/budget", fake.client);
-    await screen.findByText("План доходу");
+    await screen.findByText(/^Отримано з /);
     expect(fake.calls.some((c) => c.path.endsWith("/summary"))).toBe(false);
     expect(document.querySelector("[data-plan-region='summary']")).toBeNull();
   });
