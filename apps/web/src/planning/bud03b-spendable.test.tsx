@@ -236,6 +236,13 @@ const sourceOf = (dialog: HTMLElement, label: string) => {
   return plain(s.querySelector(".bud-spend-source-amount")?.textContent);
 };
 
+/** DS-01@poc AC36: the text behind the «i» in `scope` — what a screen reader says for the button. */
+const about = (scope: HTMLElement, name: string) =>
+  plain(
+    document.getElementById(within(scope).getByRole("button", { name }).getAttribute("aria-describedby")!)!
+      .textContent,
+  );
+
 describe("BUD-03@poc b) S-121, JRN-05 FR 1: the card «Можна витратити»", () => {
   it("BUD-03@poc AC1, FR 13: the card shows 1 300,00 € to the end of the period and 68,42 € a day with 19 days, today included (FLW-34@poc FR 7) (FLW-35@poc FR 1)", async () => {
     const fake = await open();
@@ -332,7 +339,9 @@ describe("BUD-03@poc b) the breakdown", () => {
     const row = (await within(dialog).findByText("Автокредит")).closest("li")!;
     expect(plain(row.textContent)).toContain("сплачено");
     expect(plain(row.textContent)).toContain("200 €");
-    expect(plain(dialog.textContent)).toContain("а також сплачені платежі за кредитами цього місяця");
+    expect(about(dialog, "Пояснення: Регулярні платежі")).toContain(
+      "а також сплачені платежі за кредитами цього місяця",
+    );
   });
 
   it("BUD-03@poc FR 8: a source account past the first page of accounts is named in the breakdown", async () => {
@@ -466,7 +475,7 @@ describe("BUD-03@poc b) the breakdown", () => {
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
     expect(sourceOf(dialog, "Витрачено")).toBe("−1 700 €");
-    expect(plain(dialog.textContent)).toContain("без витрат із цілей");
+    expect(about(dialog, "Пояснення: Витрачено")).toContain("без витрат із цілей");
   });
 });
 

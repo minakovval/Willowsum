@@ -21,6 +21,7 @@ import {
   type TableColumn,
   type TableRow,
   Icon,
+  IconButton,
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad, type Load } from "../../recurring/data.ts";
@@ -207,7 +208,7 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
               : undefined
           }
         />
-        <Kpi title={t("flow.kpi.net")} value={money(totals.netFlow)} hint={t("flow.kpi.net.hint")} />
+        <Kpi title={t("flow.kpi.net")} value={money(totals.netFlow)} about={t("flow.kpi.net.hint")} />
         <Kpi
           title={t("flow.kpi.rate")}
           value={rate(totals.savingsRate)}
@@ -216,8 +217,9 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
               ? t("flow.kpi.rate.noIncome")
               : monthly && totals.averageMonthlyRate !== null
                 ? t("flow.kpi.average", { rate: rate(totals.averageMonthlyRate) })
-                : t("flow.kpi.rate.hint")
+                : undefined
           }
+          about={t("flow.kpi.rate.hint")}
         />
       </section>
 
@@ -261,10 +263,25 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
 /** «Дохід · 2026», «Дохід · III квартал 2026»: the period after the name. */
 const periodShort = (_s: FlowState, label: string): string => label;
 
-function Kpi({ title, value, hint }: { title: string; value: string; hint?: string | undefined }) {
+function Kpi({
+  title,
+  value,
+  hint,
+  about,
+}: {
+  title: string;
+  value: string;
+  /** Data or a reason, visible; `about` is how the figure is calculated, behind the «i» (DS-01 FR 35). */
+  hint?: string | undefined;
+  about?: string | undefined;
+}) {
+  const { t } = useI18n();
   return (
     <div className="flow-kpi">
-      <span className="ws-muted">{title}</span>
+      <span className="ws-muted ws-with-info">
+        {title}
+        {about ? <IconButton icon="info" label={t("info.about", { name: title })} tooltip={about} /> : null}
+      </span>
       <b className="flow-kpi-value ws-tabular">{value}</b>
       {hint ? <span className="ws-muted flow-kpi-hint">{hint}</span> : null}
     </div>
@@ -308,7 +325,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
     .map((g) => t("flow.calc.goals.parts", { goal: data.goals.get(g.goalId)!, amount: money(g.amount) }));
   const loans = report.loansWithoutRate.map((id) => data.accounts.get(id)).filter((n): n is string => !!n);
   const calc: CalcRow[] = [
-    { id: "income", label: t("flow.kpi.income"), hint: t("flow.calc.income.hint"), amount: m.income },
+    { id: "income", label: t("flow.kpi.income"), about: t("flow.calc.income.hint"), amount: m.income },
     { id: "expenses", op: "minus", label: t("flow.where.expenses"), amount: m.expenses },
     {
       id: "net",
@@ -327,7 +344,8 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
       id: "goals",
       op: "minus",
       label: t("flow.where.goals"),
-      hint: goalParts.length > 0 ? goalParts.join(" · ") : t("flow.calc.goals.hint"),
+      hint: goalParts.length > 0 ? goalParts.join(" · ") : undefined,
+      about: t("flow.calc.goals.hint"),
       amount: f.goalContributions.total,
     },
     ...(showInvestments
@@ -336,14 +354,10 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
             id: "investments",
             op: "minus" as const,
             label: t("flow.where.investments"),
-            hint: [
-              t("flow.calc.investments.hint"),
-              isNonZero(f.investmentWithdrawals)
-                ? t("flow.calc.investments.withdrawn", { amount: money(f.investmentWithdrawals) })
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+            hint: isNonZero(f.investmentWithdrawals)
+              ? t("flow.calc.investments.withdrawn", { amount: money(f.investmentWithdrawals) })
+              : undefined,
+            about: t("flow.calc.investments.hint"),
             amount: f.investmentContributions,
           },
         ]
@@ -352,12 +366,8 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
       id: "debt",
       op: "minus",
       label: t("flow.where.debt"),
-      hint: [
-        t("flow.calc.debt.hint"),
-        loans.length > 0 ? t("flow.calc.debt.noRate", { loans: loans.join(", ") }) : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      hint: loans.length > 0 ? t("flow.calc.debt.noRate", { loans: loans.join(", ") }) : undefined,
+      about: t("flow.calc.debt.hint"),
       amount: f.debtRepayment,
       open: { href: hrefFor(DEBTS.path), label: t("flow.where.debt.open") },
     },
@@ -446,6 +456,8 @@ interface CalcRow {
   readonly op?: "minus" | "equals";
   readonly label: string;
   readonly hint?: string | undefined;
+  /** How it is calculated or what it means: behind the «i» after the label (DS-01 FR 35). */
+  readonly about?: string;
   readonly amount: Money;
   readonly total?: boolean;
   readonly open?: { href: string; label: string };
@@ -464,7 +476,12 @@ function CalcLine({ row, money }: { row: CalcRow; money: (m: Money) => string })
         </span>
       ) : null}
       <span className="flow-calc-text">
-        <span className="flow-calc-name">{row.label}</span>
+        <span className="flow-calc-name ws-with-info">
+          {row.label}
+          {row.about ? (
+            <IconButton icon="info" label={t("info.about", { name: row.label })} tooltip={row.about} />
+          ) : null}
+        </span>
         {row.hint ? <span className="ws-muted flow-calc-hint">{row.hint}</span> : null}
       </span>
       <b className="ws-tabular flow-calc-amount">{money(row.amount)}</b>

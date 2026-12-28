@@ -107,7 +107,7 @@ export function GoalCard({
   const account = goal.part.accountId !== null ? accounts.get(goal.part.accountId) : undefined;
   const shortfall = shortfallOf(goal, goals);
   const num = (v: string) => formatNumber(locale, v);
-  const rows: { key: MessageKey; hint?: string; value: string }[] = [];
+  const rows: { key: MessageKey; hint?: string; about?: string; value: string }[] = [];
 
   rows.push({
     key: "planning.goals.date",
@@ -132,7 +132,7 @@ export function GoalCard({
     rows.push({
       key: "planning.goals.forecast",
       value: formatDate(locale, goal.forecastDate),
-      hint: t("planning.goals.forecastHint"),
+      about: t("planning.goals.forecastHint"),
     });
   if (goal.pace !== null)
     rows.push({
@@ -223,6 +223,9 @@ export function GoalCard({
             <dd>
               <b>{r.value}</b>
               {r.hint ? <span className="ws-muted">{r.hint}</span> : null}
+              {r.about ? (
+                <IconButton icon="info" label={t("info.about", { name: t(r.key) })} tooltip={r.about} />
+              ) : null}
             </dd>
           </div>
         ))}

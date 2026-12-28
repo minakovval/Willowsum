@@ -301,7 +301,12 @@ describe("BUD-02@PoC AC29: «Поза планом»", () => {
     await open(mount());
     const outside = document.querySelector<HTMLElement>("tbody[data-group='outside']")!;
     expect(outside).toBeTruthy();
-    expect(within(outside.querySelector("tr.bud-group")!).queryAllByRole("button")).toEqual([]);
+    // The only button of the row is the «i» that explains the group (DS-01@poc AC36): no rename, no «+».
+    expect(
+      within(outside.querySelector("tr.bud-group")!)
+        .queryAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Пояснення: Поза планом"]);
     expect(screen.queryByRole("button", { name: /(Перейменувати: |в групу )Поза планом/ })).toBeNull();
     // The direct request is refused by the server (GROUP_OUTSIDE_PLAN_FIXED, 409): apps/api `BUD-02@PoC AC29`.
   });

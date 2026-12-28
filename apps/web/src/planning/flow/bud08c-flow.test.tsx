@@ -189,6 +189,13 @@ const ready = () => screen.findByText("Куди пішов дохід");
 const row = (id: string) => document.querySelector(`[data-row="${id}"]`) as HTMLElement;
 const legend = (id: string) => document.querySelector(`.flow-legend [data-part="${id}"]`) as HTMLElement;
 
+/** DS-01@poc AC36: the text behind the «i» in `scope` — what a screen reader says for the button. */
+const about = (scope: HTMLElement, name: string) =>
+  plain(
+    document.getElementById(within(scope).getByRole("button", { name }).getAttribute("aria-describedby")!)!
+      .textContent,
+  );
+
 describe("BUD-08@poc FR 1: the period and the view", () => {
   it("BUD-08@poc AC5: the types are «Місяць», «Квартал», «З початку року» and «Рік»; «Власний» is absent", async () => {
     open();
@@ -258,6 +265,10 @@ describe("BUD-08@poc FR 2: the view «Місяць»", () => {
     expect(kpis).toContain("4 500 €");
     expect(kpis).toContain("1 500 €");
     expect(kpis).toContain("25,0 %");
+    // DS-01@poc AC36: the formulas of the two KPIs are behind their «i».
+    const strip = document.querySelector<HTMLElement>(".flow-kpis")!;
+    expect(about(strip, "Пояснення: Чистий потік")).toBe("дохід − витрати");
+    expect(about(strip, "Пояснення: Норма заощаджень")).toBe("(дохід − витрати) ÷ дохід");
     expect(plain(legend("goals").textContent)).toContain("500 €");
     expect(legend("investments")).toBeNull();
     expect(plain(legend("left").textContent)).toContain("1 000 €");
@@ -396,7 +407,9 @@ describe("BUD-08@poc FR 6: «Внески в інвестиції» (owner, 2026
     });
     await ready();
     expect(legend("investments")).toBeTruthy();
-    expect(plain(row("investments").textContent)).toContain("переказ на брокерський рахунок");
+    expect(about(row("investments"), "Пояснення: Внески в інвестиції")).toBe(
+      "переказ на брокерський рахунок",
+    );
   });
 
   it("BUD-08@poc FR 6: a brokerage account past the first page of accounts counts too", async () => {
@@ -458,7 +471,7 @@ describe("BUD-08@poc FR 7: the loan payment", () => {
     });
     await ready();
     expect(plain(legend("debt").textContent)).toContain("230 €");
-    expect(plain(row("debt").textContent)).toContain("тіло кредитів");
+    expect(about(row("debt"), "Пояснення: Погашення боргу")).toBe("тіло кредитів");
     expect(plain(row("net").textContent)).toContain("25,0 %");
   });
 

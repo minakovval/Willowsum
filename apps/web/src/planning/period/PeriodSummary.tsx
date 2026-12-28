@@ -9,7 +9,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Button, Disclosure, formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
+import { Button, Disclosure, formatPeriodRange, Icon, Skeleton, StatusMark, IconButton } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { chargeMark } from "../../recurring/status.tsx";
@@ -168,18 +168,29 @@ function Figures({ summary }: { summary: Summary }) {
         </span>
       </div>
       <div className="per-figure" data-figure="net">
-        <span className="ws-muted">{t("flow.kpi.net")}</span>
+        <span className="ws-muted ws-with-info">
+          {t("flow.kpi.net")}
+          <IconButton
+            icon="info"
+            label={t("info.about", { name: t("flow.kpi.net") })}
+            tooltip={t("flow.kpi.net.hint")}
+          />
+        </span>
         <b className="per-value ws-tabular">{money(summary.netFlow)}</b>
-        <span className="ws-muted per-hint">{t("flow.kpi.net.hint")}</span>
       </div>
       <div className="per-figure" data-figure="rate">
-        <span className="ws-muted">{t("flow.kpi.rate")}</span>
+        <span className="ws-muted ws-with-info">
+          {t("flow.kpi.rate")}
+          <IconButton
+            icon="info"
+            label={t("info.about", { name: t("flow.kpi.rate") })}
+            tooltip={t("flow.kpi.rate.hint")}
+          />
+        </span>
         <b className="per-value ws-tabular">
           {rate === null ? t("flow.kpi.rate.none") : formatPercent(locale, rate, { digits: 1 })}
         </b>
-        <span className="ws-muted per-hint">
-          {rate === null ? t("flow.kpi.rate.noIncome") : t("flow.kpi.rate.hint")}
-        </span>
+        {rate === null ? <span className="ws-muted per-hint">{t("flow.kpi.rate.noIncome")}</span> : null}
       </div>
     </section>
   );

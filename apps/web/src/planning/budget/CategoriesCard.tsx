@@ -20,6 +20,7 @@ import {
   SortLiveRegion,
   useSortAnnouncement,
   useDesign,
+  IconButton,
 } from "@willowsum/ui";
 import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
@@ -562,7 +563,11 @@ export function CategoriesCard({
             <tr className="bud-group">
               <th scope="colgroup" colSpan={columns.length + 1}>
                 <StatusMark id="v.outOfPlan" />
-                <span className="bud-sub">{t("planning.budget.outside.note")}</span>
+                <IconButton
+                  icon="info"
+                  label={t("info.about", { name: t("status.v.outOfPlan") })}
+                  tooltip={t("planning.budget.outside.note")}
+                />
               </th>
             </tr>
             {outside.map((row) => (

@@ -89,7 +89,7 @@ export function placeTooltip(
 export function useTooltip(
   text: string,
   enabled = true,
-): { triggerProps: TooltipTriggerProps | null; tooltip: ReactNode } {
+): { triggerProps: TooltipTriggerProps | null; tooltip: ReactNode; show: () => void } {
   const id = useId();
   const portalRoot = usePortalRoot();
   const trigger = useRef<HTMLElement | null>(null);
@@ -104,6 +104,25 @@ export function useTooltip(
   // user scrolling the page, so it must not close the tooltip the focus has just opened.
   const revealing = useRef(false);
   const open = enabled && (hover || focus) && !dismissed;
+  // Opened by a press (a tap has no hover to take away), so a press elsewhere closes it.
+  const [tapped, setTapped] = useState(false);
+  const show = () => {
+    setDismissed(false);
+    setHover(true);
+    setTapped(true);
+  };
+
+  useEffect(() => {
+    if (!open || !tapped) return;
+    const outside = (event: Event) => {
+      const target = event.target as Node;
+      if (trigger.current?.contains(target) || tipRef.current?.contains(target)) return;
+      setHover(false);
+      setTapped(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open, tapped]);
 
   // When the element stops needing a tooltip (e.g. its text now fits), forget the hover and focus it had, so
   // the tooltip does not open by itself if it is needed again later (state adjusted during render).
@@ -174,7 +193,7 @@ export function useTooltip(
     trigger.current = el;
   }, []);
 
-  if (!enabled) return { triggerProps: null, tooltip: null };
+  if (!enabled) return { triggerProps: null, tooltip: null, show };
 
   const triggerProps: TooltipTriggerProps = {
     ref: setTrigger,
@@ -239,7 +258,7 @@ export function useTooltip(
           portalRoot,
         );
 
-  return { triggerProps, tooltip };
+  return { triggerProps, tooltip, show };
 }
 
 function assignRef(ref: Ref<HTMLElement> | undefined, el: HTMLElement | null) {
@@ -263,6 +282,7 @@ interface TriggerChildProps {
   onFocus?: (e: FocusEvent<HTMLElement>) => void;
   onBlur?: (e: FocusEvent<HTMLElement>) => void;
   onMouseDown?: (e: MouseEvent<HTMLElement>) => void;
+  onClick?: ((e: MouseEvent<HTMLElement>) => void) | undefined;
 }
 
 /**
@@ -270,8 +290,17 @@ interface TriggerChildProps {
  * an icon-only button. The element keeps the full text in its accessible name (`aria-label`); the tooltip
  * describes it. Text only, never actions.
  */
-export function Tooltip({ text, children }: { text: string; children: ReactElement<TriggerChildProps> }) {
-  const { triggerProps, tooltip } = useTooltip(text, text !== "");
+export function Tooltip({
+  text,
+  openOnPress = false,
+  children,
+}: {
+  text: string;
+  /** A press (a tap, Enter) opens it too: for the «i» button, whose only action is to show the text (DS-01 FR 35). */
+  openOnPress?: boolean | undefined;
+  children: ReactElement<TriggerChildProps>;
+}) {
+  const { triggerProps, tooltip, show } = useTooltip(text, text !== "");
   const own = children.props;
   const ref = (el: HTMLElement | null) => {
     triggerProps?.ref(el);
@@ -288,6 +317,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactEleme
         onFocus: both(own.onFocus, triggerProps?.onFocus),
         onBlur: both(own.onBlur, triggerProps?.onBlur),
         onMouseDown: both(own.onMouseDown, triggerProps?.onMouseDown),
+        ...(openOnPress ? { onClick: both(own.onClick, show) } : {}),
       })}
       {tooltip}
     </>
