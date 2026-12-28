@@ -307,6 +307,42 @@ describe("ENG-06@engine FR 8: the columns of a reading", () => {
   });
 });
 
+describe("ENG-06@engine FR 7: the basis of each column's role", () => {
+  it("ENG-06@engine AC4: the reading says each role's basis through the API — by the numbers, by the look, and «person» after an answer — and nothing else of the rule", async () => {
+    const space = await newSpace();
+    const b = await parsed(
+      space,
+      "Date;Branch code;Description;Amount;Balance\r\n21.04.2026;0412;A;-10.00;90.00\r\n23.04.2026;0877;B;-5.00;85.00\r\n25.04.2026;0412;C;40.00;125.00\r\n26.04.2026;0877;D;-1.00;124.00\r\n27.04.2026;0412;E;-2.00;122.00\r\n28.04.2026;0877;F;-3.00;119.00\r\n29.04.2026;0412;G;-4.00;115.00\r\n",
+    );
+    const columnsOf = async () => {
+      const [table] = (await shown(space, b)).tables;
+      return new Map(table!.columns.map((c) => [c.header, c]));
+    };
+    const read = await columnsOf();
+    expect(read.get("Amount")).toEqual({
+      column: 3,
+      header: "Amount",
+      role: "amount",
+      basis: "proof",
+      because: "balance-chain",
+    });
+    expect(read.get("Date")).toMatchObject({ role: "date", basis: "proof", because: "cell-shape" });
+    expect(read.get("Description")).toMatchObject({ role: "description", basis: "strong" });
+    const before = await shown(space, b);
+    const roles = { amount: 3, balance: 4 };
+    const res = await call(space, "POST", answers(b), {
+      parseId: before.parseId,
+      set: { tables: { [(await shown(space, b)).tables[0]!.firstRecord]: { roles } } },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await columnsOf()).get("Amount")).toMatchObject({
+      role: "amount",
+      basis: "person",
+      because: "person-answer",
+    });
+  });
+});
+
 describe("the answer on a long file (timing is told, not asserted: no item is covered here)", () => {
   it("5000 rows with an unproven date order are read again with the answer through the API", async () => {
     const space = await newSpace();

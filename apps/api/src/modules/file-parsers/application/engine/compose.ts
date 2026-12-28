@@ -619,7 +619,9 @@ function tableOf(
       column,
       header: header === null ? null : masked(cells[header]![column] ?? ""),
       role: rule.value,
+      // ENG-06@engine FR 7: how the role is known; the rejected and other live roles stay inside.
       basis: rule.basis,
+      because: rule.because,
       look: looks[column]!,
       // The number format of a book adds a sign or letters to the column (ENG-13 FR 7).
       ...(marked?.has(column) && { formatSign: true as const }),

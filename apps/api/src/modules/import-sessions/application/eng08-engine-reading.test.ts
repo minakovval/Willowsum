@@ -524,7 +524,9 @@ describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown 
     const view = await w.view();
     const [shown] = view!.reading!.tables;
     expect(shown).not.toHaveProperty("facts");
-    for (const column of shown!.columns) expect(Object.keys(column)).toEqual(["column", "header", "role"]);
+    // Only how the role is known is told beside it (ENG-06@engine FR 7).
+    for (const column of shown!.columns)
+      expect(Object.keys(column)).toEqual(["column", "header", "role", "basis", "because"]);
   });
 
   it("ENG-08@engine FR 6: the reading shown keeps only the last 4 characters of a card or an IBAN", async () => {
@@ -913,6 +915,58 @@ describe("ENG-07@engine FR 9: the answers route and the look", () => {
     expect(w.sealed().engine!.status.groups.map((g) => g.status)).toEqual(["unverified"]);
     expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("engine-fields");
     expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("review-rows");
+  });
+});
+
+describe("ENG-06@engine FR 7: the basis of a column's role", () => {
+  const columns = async (w: Awaited<ReturnType<typeof world>>) =>
+    (await w.view())!.reading.tables[0]!.columns;
+  /** Words and numbers that must not leave, and enough rows for the balances to prove the amount. */
+  const PROVEN = encode(
+    [
+      "Date;Description;Amount;Balance",
+      "03.04.2026;Secretshop;-10.00;90.00",
+      "05.04.2026;Secretname;-5.00;85.00",
+      `07.04.2026;${IBAN};100.00;185.00`,
+      `09.04.2026;${CARD};-1.00;184.00`,
+      "11.04.2026;E;-2.00;182.00",
+      "13.04.2026;F;-3.00;179.00",
+      "15.04.2026;G;-4.00;175.00",
+    ].join("\n"),
+  );
+
+  it("ENG-06@engine FR 7: a used column carries its basis, and no variant, rejected role or cell of the file", async () => {
+    const w = await world(PROVEN);
+    const read = await columns(w);
+    expect(read.find((c) => c.header === "Amount")).toMatchObject({ role: "amount", basis: "proof" });
+    for (const column of read)
+      expect(Object.keys(column).sort()).toEqual(["basis", "because", "column", "header", "role"]);
+    for (const secret of ["Secretshop", "Secretname", CARD, IBAN])
+      expect(JSON.stringify(read)).not.toContain(secret);
+  });
+
+  it("ENG-06@engine FR 7: a role the person chose says «person»", async () => {
+    const w = await world(PROVEN);
+    const [table] = (await w.view())!.reading.tables;
+    await w.answer({ set: { tables: { [table!.firstRecord]: { roles: { amount: 2, balance: 3 } } } } });
+    expect((await columns(w)).find((c) => c.header === "Amount")).toMatchObject({
+      role: "amount",
+      basis: "person",
+      because: "person-answer",
+    });
+  });
+
+  it("ENG-06@engine FR 7: a reading stored before the basis was kept is shown with its roles alone", async () => {
+    const w = await world(PROVEN);
+    const old = w.sealed();
+    for (const column of old.engine!.tables[0]!.columns as { basis?: string; because?: string }[]) {
+      delete column.basis;
+      delete column.because;
+    }
+    (w.parse() as { rowsSealed: Uint8Array }).rowsSealed = encode(JSON.stringify(old));
+    const read = await columns(w);
+    expect(read.find((c) => c.header === "Amount")).toMatchObject({ role: "amount" });
+    for (const column of read) expect(Object.keys(column).sort()).toEqual(["column", "header", "role"]);
   });
 });
 

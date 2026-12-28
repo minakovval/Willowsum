@@ -1319,6 +1319,41 @@ describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () 
     ]);
   });
 
+  it("ENG-06@engine AC4: a column without a role says «не використано» with no reason, every other one its role and why", async () => {
+    const based = (at: number, header: string, role: string | null, basis: string, because: string) => ({
+      column: at,
+      header,
+      role,
+      basis,
+      because,
+    });
+    const columns = [
+      based(0, "Date", "date", "proof", "cell-shape"),
+      based(1, "Amount", "amount", "proof", "balance-chain"),
+      based(2, "Details", "description", "strong", "cell-shape"),
+      based(3, "Balance", "balance", "person", "person-answer"),
+      based(4, "Код філії", "unused", "strong", "same-in-all-rows"),
+      based(5, "Other", null, "open", "no-proof"),
+    ];
+    const { client } = api({ engine: { tables: [{ firstRecord: 0, rows: 3, columns }] } });
+    await open(client);
+    const list = (await screen.findByRole("heading", { name: "Як система прочитала колонки" })).closest(
+      "section",
+    )!;
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((li) => [...li.querySelectorAll(":scope > span")].map((x) => x.textContent)),
+    ).toEqual([
+      ["ADate", "дата", "за назвою або виглядом колонки"],
+      ["BAmount", "сума", "визначено за числами файлу"],
+      ["CDetails", "опис", "за назвою або виглядом колонки"],
+      ["DBalance", "залишок", "ви так вибрали"],
+      ["EКод філії", "не використано"],
+      ["FOther", "не використано", "ще питаємо на картці"],
+    ]);
+  });
+
   it("ENG-06@engine FR 8: with two tables each column says its table, the letters repeating", async () => {
     const { client } = api({
       engine: { tables: [engine.tables[0], { ...engine.tables[0], firstRecord: 9 }] },
