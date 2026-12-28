@@ -37,16 +37,15 @@ export function formatsTx(q: HouseholdQueryRunner): FormatsTx {
       return rows.map(storedFormat);
     },
     async candidates(accountId, keys) {
-      const newest = (column: "look_key" | "names_key", at: string) =>
-        `(SELECT max(o.version) FROM account_format_versions o
-           WHERE o.household_id = f.household_id AND o.format_id = f.id AND o.${column} = ${at})`;
       const { rows } = await q.query<FormatRow & { candidate: number; content_sealed: Buffer }>(
         `SELECT f.id, f.number, f.version, f.confirmed_at, f.confirmed_sources,
                 v.version AS candidate, v.content_sealed
          FROM account_formats f
          JOIN account_format_versions v ON v.household_id = f.household_id AND v.format_id = f.id
          WHERE f.household_id = $1 AND f.account_id = $2
-           AND v.version IN (f.version, COALESCE(${newest("look_key", "$3")}, ${newest("names_key", "$4")}))
+           AND (v.version = f.version OR (v.names_key = $4 AND v.version >= COALESCE(
+             (SELECT max(o.version) FROM account_format_versions o
+              WHERE o.household_id = f.household_id AND o.format_id = f.id AND o.look_key = $3), 1)))
          ORDER BY f.number, v.version`,
         [h, accountId, keys.look, keys.names],
       );

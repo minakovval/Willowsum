@@ -83,8 +83,9 @@ export interface FormatsTx {
   lockAccount(accountId: string): Promise<void>;
   formats(accountId: string): Promise<StoredFormat[]>;
   /**
-   * For each format of the account, in one statement (one state of the data): its newest version and the newest one of
-   * the same look as the table, or, without one, of the same column names.
+   * For each format of the account, in one statement (one state of the data): its newest version, the newest one of the
+   * same look as the table and every later one of the same column names (without that look, all of these names): an
+   * unknown part of a look is no change, so a later one may be the same look and hold a correction.
    */
   candidates(accountId: string, keys: StructureKeys): Promise<CandidateVersion[]>;
   insertFormat(accountId: string, format: StoredFormat, actorId: string): Promise<void>;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { alignName, contentOf } from "./account-format.ts";
 
-/** Security review of #2689: account and card numbers in a file's words (ENG-09@engine FR 14). Synthetic values. */
+/** Security review of #2689: account and card numbers in a file's words (ENG-09). Synthetic values. */
 const look = { type: null, dateOrder: null, decimalMark: null, signNotation: null };
 const digits = "1234567890".repeat(2).slice(0, 16);
 const groups = digits.match(/.{4}/g)!;

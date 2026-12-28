@@ -125,6 +125,46 @@ describe("ENG-09 account memory storage", () => {
     });
   });
 
+  it("account memory, ENG-09 requirement FR-5, FR-13: a partly known look does not bring back a corrected answer", async () => {
+    const dated = (dateOrder: "dmy" | "mdy" | null, ...headers: string[]): FileTable => ({
+      headed: true,
+      columns: headers.map((header, i) => ({
+        header,
+        look: { type: null, dateOrder: i === 0 ? dateOrder : null, decimalMark: null, signNotation: null },
+      })),
+    });
+    const answer = (t: FileTable, value: "as-marked" | "reversed"): Confirmed => ({
+      table: t,
+      fields: { direction: { ground: "person", value: { rule: value }, columns: [2] } },
+    });
+    const partly = dated(null, "a", "b", "c");
+    // The last version of these names may be of another look: the corrected one is between.
+    for (const later of [[], [answer(dated("mdy", "a", "b", "c"), "as-marked")]]) {
+      const s = await newSpace();
+      await remember(s, answer(partly, "as-marked"));
+      await remember(s, answer(dated("dmy", "a", "b", "c"), "reversed"));
+      for (const c of later) await remember(s, c);
+      await remember(s, answer(dated("dmy", "a", "b", "c", "d"), "reversed"));
+      const file = later.length === 0 ? partly : dated("dmy", "a", "b", "c");
+      expect((await memory.find(s.householdId, s.account, file))!.recall.direction).toMatchObject({
+        value: { rule: "reversed" },
+      });
+    }
+  });
+
+  it("account memory, ENG-09 requirement FR-8: the open hashes of one table differ between accounts and spaces", async () => {
+    const [a, b] = [await newSpace(), await newSpace()];
+    await remember(a, confirmed(T));
+    await remember({ ...a, account: randomUUID() }, confirmed(T));
+    await remember({ ...b, account: a.account }, confirmed(T));
+    const found = await rows(
+      `SELECT names_key, look_key FROM import_recipes.account_format_versions WHERE household_id = ANY($1::uuid[])`,
+      [a.householdId, b.householdId],
+    );
+    expect(found).toHaveLength(3);
+    for (const key of ["names_key", "look_key"]) expect(new Set(found.map((r) => r[key])).size).toBe(3);
+  });
+
   it("account memory, ENG-09 requirement FR-5: the words of an old look are built on, not those of another look", async () => {
     const s = await newSpace();
     const old = table("a", "b", "s");
@@ -155,7 +195,7 @@ describe("ENG-09 account memory storage", () => {
     await writer;
   }, 60_000);
 
-  it("account memory, ENG-09 requirement FR-5: a search opens at most two versions of a format", async () => {
+  it("account memory, ENG-09 requirement FR-5: a search opens only the newest version and the newest of the same look", async () => {
     const s = await newSpace();
     for (let i = 0; i < 6; i++) await remember(s, confirmed(T, `word ${i}`));
     await remember(s, confirmed(table("Секретна колонка", "Інша колонка", "Ще колонка", "Kategorie")));
