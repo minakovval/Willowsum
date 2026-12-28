@@ -3,7 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import type { EngineAnswers, EngineReading, FormatSignature } from "../../file-parsers/index.ts";
 import { accountFor, maskCells } from "../domain/index.ts";
-import type { RememberedField, RememberedTable } from "./account-memory.ts";
+import { contradicting, type RememberedField, type RememberedTable } from "./account-memory.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { without } from "./engine-answers.ts";
 import { parsePurpose, storedAnswers, type SealedParse } from "./parse.ts";
@@ -108,7 +108,8 @@ const lastWord = (answers: EngineAnswers, table: number) =>
 
 /**
  * ENG-09@engine FR 3, FR 4, FR 9: the offers of fields the person sees open; a table left with none is not told. «Differs
- * this time» is told also where its answer is settled inside another field's variants (AC 10: the direction).
+ * this time» is told also where its answer is settled inside another field's variants (AC 10: the direction). A field
+ * the file contradicts memory in is told though it is not open (FR 3, FR 4).
  */
 export function shownRemembered(
   open: EngineReading["open"],
@@ -116,7 +117,7 @@ export function shownRemembered(
 ): ShownRemembered[] {
   return remembered.flatMap(({ fields, format, number, ...header }) => {
     const served = new Map(
-      fields.flatMap(({ field, answers, mark }) => {
+      fields.flatMap(({ field, answers, mark, contradicts }) => {
         const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
         const seen = open.some(
           (o) =>
@@ -131,7 +132,7 @@ export function shownRemembered(
           );
         const offer = { field, answers, mark };
         // Several words of a changed column are one mark.
-        return seen || inside ? [[JSON.stringify(offer), offer] as const] : [];
+        return seen || inside || contradicts ? [[JSON.stringify(offer), offer] as const] : [];
       }),
     );
     return served.size > 0
@@ -333,7 +334,7 @@ export async function engineReadingOf(
         marks: block.marks,
       })),
       skippedSheets: engine.skippedSheets,
-      review: engine.review,
+      review: engine.review || contradicting(remembered ?? []).length > 0,
       counts: classCounts(engine),
       tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,

@@ -163,7 +163,10 @@ const readingSchema = z.object({
   /** The rows named by `open[].example` and by the variants' reads: the review's row number and its words. */
   lines: z.array(z.object({ record: z.number().int(), row: z.number().int(), text: z.string().nullable() })),
   review: z.boolean(),
-  /** ENG-09@engine FR 3: what account memory offers for open fields, by table; a field stays open until answered. */
+  /**
+   * ENG-09@engine FR 3: what account memory offers for open fields, by table; a field stays open until answered. A
+   * `conflict` or `format-changed` mark may also name a proven field that memory contradicts: `review` is then true.
+   */
   remembered: z
     .array(
       z.object({
@@ -173,7 +176,7 @@ const readingSchema = z.object({
         similarity: z.number(),
         /** Columns of the file that changed or appeared, from 0. */
         changedColumns: z.array(z.number().int()),
-        /** `answers` are sent as they are to answer the field; empty for `format-changed` and `differs-this-time`. */
+        /** `answers` are sent as they are to answer the field; empty for every mark but `as-previous`. */
         fields: z.array(z.object({ field: code, answers: answersSchema, mark: code })),
         /** ENG-09@engine FR 9: false — «not checked against previous operations». */
         checked: z.boolean().optional(),

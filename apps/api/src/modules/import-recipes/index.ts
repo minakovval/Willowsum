@@ -375,6 +375,7 @@ export type {
   Confirmed,
   EmptyReason,
   FileTable,
+  Held,
   Recall,
   Recalled,
   TableColumn,
