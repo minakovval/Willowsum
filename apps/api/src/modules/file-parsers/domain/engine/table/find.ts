@@ -319,18 +319,28 @@ function finish(table: Draft, cells: Cells, info: readonly Info[], from: number,
       doubts.push({ kind: "possible-header", record });
     }
   }
+  // How many records that fit have each number of cells: their missing ones are counted, never walked.
+  const lengths = new Array<number>(columns + 1).fill(0);
   let otherWidth: number | null = null;
   let reported: number | null = null;
   for (let i = first; i <= last; i++) {
     const record = info[i]!;
     if (headers.has(i) || record.filled === 0) continue;
-    if (fits(record)) shapes.forEach((shape, column) => shape[valueShape(cells[i]![column] ?? "")]++);
+    if (fits(record)) {
+      const own = Math.min(cells[i]!.length, columns);
+      for (let column = 0; column < own; column++) shapes[column]![valueShape(cells[i]![column]!)]++;
+      lengths[own]!++;
+    }
     const other = record.data && !fits(record) ? record.length : null;
     if (other !== null && other === otherWidth && reported !== other) {
       doubts.push({ kind: "other-width-run", record: i });
       reported = other;
     }
     otherWidth = other;
+  }
+  for (let column = 0, short = 0; column < columns; column++) {
+    short += lengths[column]!;
+    shapes[column]!.empty += short;
   }
   return { headerRecords: table.headers, firstRecord: first, lastRecord: last, columns, shapes, doubts };
 }

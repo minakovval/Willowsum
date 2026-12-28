@@ -156,12 +156,13 @@ function numeric(core: string): ParsedDate | null {
 export function parseDate(cell: string): ParsedDate | null {
   if (cell.length > MAX_SHAPED_CHARS) return null;
   // Direction marks around a cell are dropped; inside it they could join or part digits.
-  const trimmed = cell.trim();
+  // By code points: a tag character takes two code units.
+  const chars = Array.from(cell.trim());
   let start = 0;
-  let end = trimmed.length;
-  while (start < end && stripInvisible(trimmed[start]!).trim() === "") start++;
-  while (end > start && stripInvisible(trimmed[end - 1]!).trim() === "") end--;
-  const inner = trimmed.slice(start, end);
+  let end = chars.length;
+  while (start < end && stripInvisible(chars[start]!).trim() === "") start++;
+  while (end > start && stripInvisible(chars[end - 1]!).trim() === "") end--;
+  const inner = chars.slice(start, end).join("");
   if (stripInvisible(inner) !== inner) return null;
   const core = unmarkedText(inner).normalize("NFC").replace(TIME, "").replace(YEAR_WORD, "");
   return yearFirst(core) ?? numeric(core) ?? named(core);

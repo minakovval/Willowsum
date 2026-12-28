@@ -519,6 +519,8 @@ export function splitByDelimiter(
           marks.add("stray-quote");
           opened = row.length;
         } else {
+          // Unquoting halves a value at most: a longer one is refused before it takes memory (ENG-02 FR 3).
+          if (close - open - 1 > 2 * TABLE_LIMITS.maxCellChars) return "cell-too-long";
           value = text.slice(open + 1, close).replaceAll('""', '"');
           if (last > line) {
             width ??= usualWidth(text, lines, delimiter);

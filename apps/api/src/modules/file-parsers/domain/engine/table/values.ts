@@ -1,5 +1,6 @@
 // What a cell of a date, amount or balance column means (ENG-02 FR 8, FR 9), before any reader sees it. No language
 // word: the «no value» marks are the fixed list of the requirement.
+import { TABLE_LIMITS } from "../../table.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { isDateCell } from "./records.ts";
 import { cellShape, MAX_SHAPED_CHARS, type CellShape } from "./shape.ts";
@@ -119,11 +120,35 @@ export function looksLikeRow(cells: readonly string[]): boolean {
   );
 }
 
+/** How much of the start and of the end of a long text is parted: a row has its date and amount at the ends. */
+const HEAD_CHARS = 1_000;
+const TAIL_CHARS = 200;
+const YEAR = /^\s*(?:19|20)\d\d\s*$/;
+
+const endsOf = (text: string): string =>
+  text.length > HEAD_CHARS + TAIL_CHARS ? text.slice(0, HEAD_CHARS) + text.slice(-TAIL_CHARS) : text;
+
+/** A date and an amount and nothing else; the year of «5 March, 2026» is no amount. */
+const isDateAndAmount = (parts: readonly string[]): boolean =>
+  parts.length === 2 &&
+  parts.some((part) => rowShape(part) === "date") &&
+  parts.some((part) => rowShape(part) === "figure" && !YEAR.test(part));
+
 /** A row of another delimiter, in one cell or parted at the commas of its text: other readings of the file may split it. */
 export const looksUnsplit = (cells: readonly string[]): boolean =>
   [...cells, cells.join(",")]
-    .flatMap((cell) => [";", ",", "|", "\t", ":", / {2,}/].map((by) => cell.slice(0, 1_000).split(by, 64)))
-    .some((parts) => parts.length > 2 && looksLikeRow(parts));
+    .flatMap((cell) => {
+      const seen = endsOf(cell);
+      const parted = [";", ",", "|", "\t", / {2,}/].map((by) => ({
+        parts: seen.split(by, 64),
+        timed: false,
+      }));
+      // A colon also parts the hours of a time, so two parts of it say nothing.
+      return [...parted, { parts: seen.split(":", 64), timed: true }];
+    })
+    .some(
+      ({ parts, timed }) => (parts.length > 2 && looksLikeRow(parts)) || (!timed && isDateAndAmount(parts)),
+    );
 
 /**
  * Whether a record outside every table may be a lost row: a cell is a date or a figure, or the record is one cell (a
@@ -132,8 +157,12 @@ export const looksUnsplit = (cells: readonly string[]): boolean =>
 export function looksLikeData(cells: readonly string[]): boolean {
   const isFigureOrDate = (shape: CellShape) => shape === "date" || shape === "figure";
   if (cells.some((cell) => isFigureOrDate(cells.length > 1 ? rowShape(cell) : cellShape(cell)))) return true;
-  if (cells.length !== 1) return false;
+  // A cell longer than a table may have is not walked.
+  if (cells.length !== 1 || cells[0]!.length > TABLE_LIMITS.maxCellChars) return false;
   const shapes = new Set<CellShape>();
-  for (const [word] of cells[0]!.matchAll(/[^\s]+/g)) shapes.add(cellShape(word));
-  return shapes.has("date") && shapes.has("figure");
+  for (const [word] of cells[0]!.matchAll(/[^\s]+/g)) {
+    shapes.add(cellShape(word));
+    if (shapes.has("date") && shapes.has("figure")) return true;
+  }
+  return false;
 }

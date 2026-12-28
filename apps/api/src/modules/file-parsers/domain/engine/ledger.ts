@@ -279,7 +279,12 @@ function classifyRow(
   cells: readonly string[],
   row: Row,
   layout: TableLayout,
-  context: { undated: number; dateAbove: string | null; operationAbove: number | null },
+  context: {
+    undated: number;
+    dateAbove: string | null;
+    operationAbove: number | null;
+    wording: FigureRecord["wording"];
+  },
 ): Verdict {
   if (row.fault !== null) return plain("unrecognised", row.fault);
   const operation = (reason: RecordReason, date: string | null, marks: RecordMark[]): Verdict => ({
@@ -300,7 +305,9 @@ function classifyRow(
     return operation("date-of-row-above", context.dateAbove, ["date-from-row-above"]);
   }
   const hasText = layout.descriptionColumns.some((column) => (cells[column] ?? "").trim() !== "");
-  if (row.date === null && row.balance === null && hasText && context.operationAbove !== null) {
+  // «Total debits» with no amount is a total that cannot be checked, not a second line of a description.
+  const text = hasText && context.wording !== "total";
+  if (row.date === null && row.balance === null && text && context.operationAbove !== null) {
     return { ...plain("continuation", "text-of-operation-above"), continuationOf: context.operationAbove };
   }
   return plain("unrecognised", "no-amount");
@@ -565,7 +572,10 @@ function accountFor(
       verdict = plain("unrecognised", "outside-table");
     else if (outside && before) verdict = plain("intro", "before-table");
     else if (outside) verdict = plain("footer", "after-table");
-    else verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove });
+    else {
+      const wording = wordings.get(index)!;
+      verdict = classifyRow(record, row!, layout!, { undated, dateAbove, operationAbove, wording });
+    }
     if (unvalued && layout && ["intro", "header", "footer"].includes(verdict.class)) {
       const under = [layout.lastRecord, span.previous?.lastRecord, lastUnder].includes(index - 1);
       // A line between two tables may be a lost row of the one above, whose columns differ.

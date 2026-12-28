@@ -20,16 +20,18 @@ export type {
 export { OPERATION_OUTCOMES, OutcomeError, settleOutcomes } from "./outcomes.ts";
 export type { LedgerResults, OperationOutcome, RecordOutcome } from "./outcomes.ts";
 export { stripInvisible } from "./text/clean.ts";
-export { MAX_TEXT_BYTES, readText, tableRefusal } from "./text/read-text.ts";
+export { MAX_TEXT_BYTES, readText, tableRefusal, withoutEndMark } from "./text/read-text.ts";
+export { hasOverlongRun } from "./text/long-cells.ts";
+export { narrowed, widened } from "./text/width.ts";
 export type { FileText, TextBasis, TextReading, TextRefusal } from "./text/read-text.ts";
 export type { TextEncoding } from "./text/tables.ts";
-export { splitTable, type SplitCandidate, type TableSplit } from "./table/split.ts";
+export { splitTable, TABLE_DELIMITERS, type SplitCandidate, type TableSplit } from "./table/split.ts";
 export { chooseReading, readingOf } from "./table/choose.ts";
 export type { Reading, ReadingChoice, ReadingOperation } from "./table/choose.ts";
 export { findSheetTables, findTables, layoutOf } from "./table/find.ts";
 export type { FoundTable, SheetTables, TableDoubt, TableRoles } from "./table/find.ts";
 export type { SplitRecord } from "./table/records.ts";
-export { NO_VALUE_MARKS } from "./table/values.ts";
+export { looksUnsplit, NO_VALUE_MARKS } from "./table/values.ts";
 export { checkBalanceChain, CHECK_KINDS, compareFigures, isPassed } from "./facts/checks.ts";
 export type {
   BalancePlace,

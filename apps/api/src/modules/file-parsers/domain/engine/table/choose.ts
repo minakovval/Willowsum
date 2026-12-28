@@ -19,6 +19,8 @@ export interface Reading {
   readonly operations: readonly ReadingOperation[];
   /** Equalities of the file's numbers cover every operation, or an empty period, and nothing is left unread. */
   readonly proven: boolean;
+  /** Lines of operations the proof takes on trust: the oldest running balance has nothing printed before it. */
+  readonly unchecked?: readonly number[];
 }
 
 export type ReadingChoice =
@@ -85,6 +87,21 @@ function exampleOf(variants: readonly Reading[]) {
   return { line: found, reads: lines.map((byLine) => byLine.get(found)?.[0] ?? null) };
 }
 
+/** Whether another reading differs from the proven one only where its proof checked nothing. */
+function differsOnlyUnchecked(proven: Reading, others: readonly Reading[]): boolean {
+  const unchecked = new Set(proven.unchecked);
+  if (unchecked.size === 0) return false;
+  // Figures only: other words elsewhere must not let a different oldest row pass without a question.
+  const checked = ({ operations }: Reading) =>
+    countsOf(
+      operations
+        .filter(({ line }) => !unchecked.has(line))
+        .map((operation) => ({ ...operation, description: "" })),
+    );
+  const own = checked(proven);
+  return others.some((other) => sameCounts(own, checked(other)));
+}
+
 /** `readings` of one file, best first. A reading without operations counts beside others only when that is proven. */
 export function chooseReading(readings: readonly Reading[]): ReadingChoice {
   if (readings.every(({ operations }) => operations.length === 0)) {
@@ -108,7 +125,10 @@ export function chooseReading(readings: readonly Reading[]): ReadingChoice {
     return { kind: "decided", reading: variants[0]!.index, reason };
   }
   const proven = variants.filter((variant) => variant.proven);
-  if (proven.length === 1) return { kind: "decided", reading: proven[0]!.index, reason: "proven" };
+  const others = variants.filter((variant) => !variant.proven).map(({ index }) => readings[index]!);
+  if (proven.length === 1 && !differsOnlyUnchecked(readings[proven[0]!.index]!, others)) {
+    return { kind: "decided", reading: proven[0]!.index, reason: "proven" };
+  }
   return {
     kind: "open",
     variants: variants.map(({ index }) => index),
@@ -135,6 +155,8 @@ function coverByBalances(
   operations: readonly LedgerRecord[],
   checkpoints: readonly Checkpoint[],
   covered: Set<number>,
+  /** Takes the oldest operation where its own running balance is all that stands for it. */
+  assumed: Set<number>,
 ): boolean {
   if (checkpoints.length < 2 || checkpoints.some(({ value }) => value === null)) return true;
   let fits = false;
@@ -159,7 +181,11 @@ function coverByBalances(
     for (const at of between) covered.add(operations[at]!.index);
     // The oldest running balance stands for its own row: nothing is printed before it.
     const oldest = checkpoints[newestFirst ? checkpoints.length - 1 : 0]!;
-    if (oldest.isOperation) covered.add(operations[oldest.at]!.index);
+    if (oldest.isOperation) {
+      const { index } = operations[oldest.at]!;
+      if (!covered.has(index)) assumed.add(index);
+      covered.add(index);
+    }
     return true;
   }
   return fits;
@@ -190,7 +216,7 @@ function coverByTotal(total: Decimal, segment: ReturnType<typeof emptySegment>, 
 }
 
 /** Every operation of one table that an equality of its figures reaches; false when its balances do not fit. */
-function coverTable(records: readonly LedgerRecord[], covered: Set<number>): boolean {
+function coverTable(records: readonly LedgerRecord[], covered: Set<number>, assumed: Set<number>): boolean {
   const operations: LedgerRecord[] = [];
   const checkpoints: Checkpoint[] = [];
   let segment = emptySegment();
@@ -212,11 +238,11 @@ function coverTable(records: readonly LedgerRecord[], covered: Set<number>): boo
       closed = true;
     }
   }
-  return coverByBalances(operations, checkpoints, covered);
+  return coverByBalances(operations, checkpoints, covered, assumed);
 }
 
 /** Records left unread, failed checks and open choices leave a reading unproven: nothing is dropped to make sums fit. */
-function isProven(ledger: RecordLedger, tables: readonly TableLayout[]): boolean {
+function isProven(ledger: RecordLedger, tables: readonly TableLayout[], assumed: Set<number>): boolean {
   const { counts, failedChecks, openChoices, balances } = ledger;
   if (counts.unrecognised > 0 || failedChecks.length > 0 || openChoices.length > 0) return false;
   if (counts.operation === 0) {
@@ -230,7 +256,7 @@ function isProven(ledger: RecordLedger, tables: readonly TableLayout[]): boolean
   let fits = true;
   tables.forEach((table, k) => {
     const to = k === tables.length - 1 ? ledger.records.length : table.lastRecord + 1;
-    fits = coverTable(ledger.records.slice(from, to), covered) && fits;
+    fits = coverTable(ledger.records.slice(from, to), covered, assumed) && fits;
     from = to;
   });
   return fits && covered.size === counts.operation;
@@ -267,5 +293,7 @@ export function readingOf(
       pending: record.marks.includes("pending"),
     });
   }
-  return { operations, proven: isProven(ledger, layouts) };
+  const assumed = new Set<number>();
+  const proven = isProven(ledger, layouts, assumed);
+  return { operations, proven, unchecked: [...assumed].map((index) => records[index]!.line) };
 }
