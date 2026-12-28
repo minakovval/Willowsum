@@ -498,6 +498,13 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     // A few filled cells may be the purchases abroad: they only order the choices (IMP-06 FR 3).
     proven = sole(rowCodes);
   }
+  // A balance chain proves no code against what stands beside the figures themselves: «грн» in some rows and «€» in
+  // others is two monies, whatever the balance column or the chosen account says (ENG-05 FR 2, FR 3).
+  const besides = chain ? [...records.flatMap((record) => besideA(record) ?? []), ...balanceSaid] : [];
+  // A sign the list does not know («₼», «₡») names no money, so it contradicts none.
+  const namesMoney = ({ mention }: Said) =>
+    mention.codes.length > 0 || mention.shared.some((own) => own.length > 0);
+  if (proven !== null && besides.some((text) => namesMoney(text) && !allows(text, proven!))) proven = null;
 
   // The choices of the field, the likelier first; none is chosen.
   const hasRowCodes = records.some((record) => ownTexts(record).length > 0);

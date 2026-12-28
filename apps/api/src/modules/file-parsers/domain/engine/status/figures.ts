@@ -3,6 +3,7 @@
 // for a number or a figure among the operations give no figure. Lines are read once; the cells are file content.
 import type { Decimal } from "@willowsum/domain-kernel";
 
+import { isCurrencyBeside, shortForm } from "../currency/beside.ts";
 import { isCurrencyText, mentionOf, type Mention } from "../currency/mention.ts";
 import { parseDate } from "../dates/parse.ts";
 import { monthOfName } from "../dates/month-names.ts";
@@ -89,8 +90,17 @@ export function kindOfLabel(label: string): FigureKind | null {
   return seen.has("count") ? `count${side}` : `turnover${side}`;
 }
 
-const CURRENCY_BESIDE = /^(?:\p{Sc}|[A-Z]{3}|грн\.?)$/u;
-const numberOf = (text: string) => parseNumber(text, (beside) => CURRENCY_BESIDE.test(beside.trim()));
+const numberOf = (text: string) => parseNumber(text, (beside) => isCurrencyBeside(beside.trim()));
+
+/**
+ * What a line and the texts beside its number say of a currency. A short form («Ft», «TL») counts only right beside a
+ * number: in running text it may be any word.
+ */
+export function mentionWithBeside(line: string, beside: readonly (string | null | undefined)[]): Mention {
+  const said = mentionOf(line, "line");
+  const short = beside.flatMap((text) => shortForm(text?.trim() ?? "") ?? []);
+  return short.length === 0 ? said : { codes: said.codes, shared: [...said.shared, short] };
+}
 const DATE = /(?<![\d.,])(?:\d{1,2}([./-])\d{1,2}\1\d{2,4}|\d{4}-\d{2}-\d{2})(?![\d.,]*\d)/g;
 /** «Closing balance: 1 000,00»: a label, then what is written after it. */
 const LABELLED = /^([^\d]*?)\s*[:=]?\s*((?:[-−+(]\s*)?(?:\p{Sc}\s*)?\d.*)$/su;
@@ -128,7 +138,7 @@ export function figureLines(cells: readonly (readonly string[])[], records: Iter
       kind,
       column: one?.column ?? null,
       number: one?.number ?? null,
-      mention: mentionOf(row.join(" "), "line"),
+      mention: mentionWithBeside(row.join(" "), [one?.number?.before, one?.number?.after]),
     });
   }
   return found;

@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, PeriodPicker, Skeleton, StatusMark, Toast } from "@willowsum/ui";
+import { Banner, Button, PeriodPicker, Skeleton, StatusMark, Toast, useDesign } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -357,6 +357,8 @@ const sumOf = (figures: readonly (Decimal | null)[]): Decimal | null =>
  */
 function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => void }) {
   const { t, locale } = useI18n();
+  // Design v2 puts «…» beside the name, so the sums and shares keep one right edge (DS-01 alignment).
+  const [design, designRef] = useDesign();
   // FR 21: «Перейменувати» of an income category row, the rename of «Налаштування → Категорії».
   const actions = useCategoryActions({ tree: view.tree, onChanged, onCreated: () => onChanged() });
   const categories = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c]));
@@ -390,7 +392,7 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
       : []),
   ].join("; ");
   return (
-    <section className="bud-card" aria-labelledby="bud-income-title">
+    <section ref={designRef} className="bud-card" aria-labelledby="bud-income-title">
       <div className="bud-card-head">
         <h2 id="bud-income-title" className="ws-text-heading-3 bud-card-title">
           {t("planning.budget.income.title")}
@@ -427,9 +429,13 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
                   ? t("planning.budget.income.reached")
                   : t("planning.budget.income.expected");
               const share = shareText(t, locale, figureOf(c, future), total);
+              const menu = category ? <IncomeRowMenu category={category} actions={actions} /> : null;
               return (
                 <li key={c.categoryId} data-state={mark ?? undefined}>
-                  <span className="bud-name">{names.get(c.categoryId) ?? ""}</span>
+                  <span className="bud-name">
+                    {names.get(c.categoryId) ?? ""}
+                    {design === "v2" ? menu : null}
+                  </span>
                   <span className="bud-income-figures">
                     {c.actual ? <strong className="bud-income-sum">{money(c.actual)}</strong> : null}{" "}
                     <span className="ws-muted bud-income-plan">
@@ -442,7 +448,7 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
                           {mark === "reached" ? "✓" : "…"}
                         </span>
                       ) : null}
-                      {category ? <IncomeRowMenu category={category} actions={actions} /> : null}
+                      {design === "v2" ? null : menu}
                     </span>
                   </span>
                 </li>

@@ -2,6 +2,7 @@
 // header words. Header words never prove a role and never remove the only candidate.
 import type { Decimal } from "@willowsum/domain-kernel";
 
+import { isCurrencyBeside } from "../currency/beside.ts";
 import { headerKind, mentionOf } from "../currency/mention.ts";
 import {
   allowsDirectionMark,
@@ -70,9 +71,8 @@ const MAX_QUANTITY = 10;
 const ONLY_SIGNS = /^[^\p{L}\p{N}]+$/u;
 /** A text that begins as money does: digits with two places. The sign owns its spaces: a cell of spaces stays linear. */
 const MONEY_LIKE = /^\s*(?:[-+(]\s*)?\d[\d\s.,']*[.,]\d{2}(?!\d)/;
-const CURRENCY_TEXT = /^(?:\p{Sc}|[A-Z]{3}|грн\.?)$/u;
 /** What may stand beside an amount: a direction mark or a currency. */
-const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || CURRENCY_TEXT.test(text);
+const allows: TextAllowed = (text, side) => allowsDirectionMark(text, side) || isCurrencyBeside(text);
 
 export interface HeaderHint {
   readonly contradicts: boolean;
@@ -179,7 +179,7 @@ export function besideOf(cell: string): string | null {
   const parsed = parseNumber(cell, allows);
   const found = [parsed?.before, parsed?.after].find((text) => {
     const own = text?.trim();
-    return !!own && CURRENCY_TEXT.test(own) && !allowsDirectionMark(own, "after");
+    return !!own && isCurrencyBeside(own) && !allowsDirectionMark(own, "after");
   });
   return found?.trim() ?? null;
 }
@@ -187,7 +187,7 @@ export function besideOf(cell: string): string | null {
 /** A figure with a currency beside it is money. */
 export function currencyMarked(cell: string): boolean {
   const parsed = parseNumber(cell, allows);
-  return [parsed?.before, parsed?.after].some((text) => !!text && CURRENCY_TEXT.test(text.trim()));
+  return [parsed?.before, parsed?.after].some((text) => !!text && isCurrencyBeside(text.trim()));
 }
 
 const FEE_WORDS = [
@@ -493,7 +493,7 @@ export function readTable(
     const hint = wordsOf(column);
     const known = hint.other || hint.amount || hint.balance || hint.credit || hint.debit || hint.fee;
     if (!known && (mostly(own, isStateWord) || isStateList(heldBy(column)))) stateColumns.push(column);
-    if (mostly(own, (cell) => CURRENCY_TEXT.test(cell.trim()))) {
+    if (mostly(own, (cell) => isCurrencyBeside(cell.trim()))) {
       currencies.push(column);
       continue;
     }
@@ -674,11 +674,10 @@ export function readTable(
       const { codes, shared } = mentionOf(text, place);
       return [...codes.map((code) => [code]), ...shared];
     });
-  const beside = (column: number) =>
-    mentions(
-      [headers[column]!, ...(figureCells.get(column)?.map((cell) => besideOf(cell) ?? "") ?? [])],
-      "header",
-    );
+  const beside = (column: number) => [
+    ...mentions([headers[column]!], "header"),
+    ...mentions(figureCells.get(column)?.map((cell) => besideOf(cell) ?? "") ?? [], "cell"),
+  ];
   // A column of currencies, by its cells («EUR») or its name («eur», «Euro»), tells those of the amounts or of the fee.
   const currencyColumns = [...currencies, ...texts.filter((column) => namesCurrency(headers[column]!))].map(
     (column) => ({
@@ -707,7 +706,7 @@ export function readTable(
     [
       ...mentions(
         fees.map((column) => besideOf(figureCells.get(column)?.[row] ?? "") ?? ""),
-        "header",
+        "cell",
       ),
       ...mentions(
         ofRow.map((column) => cells[record]![column] ?? ""),
