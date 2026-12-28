@@ -1,7 +1,7 @@
 /**
  * The new engine behind the neutral interface (ENG-12@engine FR 9, FR 13), as the product calls it: the upload check,
  * the old reading for the words and the country, the engine's reading of the whole file and the statement made of both.
- * In process: this measure reads invented files only. The engine takes no memory, so what is remembered is not passed;
+ * In process, with no limit of time: a large folder is measured under an outer `timeout`. The engine takes no memory, so what is remembered is not passed;
  * it is given no currency, only the kind of the chosen account.
  *
  * A mark or an open field covers only what it is about. An unknown code stops the measure: it must neither cover nothing
@@ -195,12 +195,12 @@ export function nextReading(reading: EngineReading, { parsed }: Statement): Read
   shown.operations.forEach((o, i) => taken(own[i]!, o));
 
   const rowAt = new Map(events.map((e, i) => [e.row, i]));
-  const mark = (row: number, codes: readonly string[]): void => {
+  const mark = (row: number, codes: readonly string[], inNoReading = false): void => {
     const at = rowAt.get(row);
     for (const code of codes) {
       const about = MARK_COVERS_NEXT[known(MARK_COVERS_NEXT, code)];
       // A lost row can be on no operation: only the file can say so.
-      if (about.includes("missing")) file.other.add("missing");
+      if (inNoReading && about.includes("missing")) file.other.add("missing");
       if (at === undefined) continue;
       const on = UNPROVEN_MARKS.has(code) ? own[at]!.proof : own[at]!.other;
       add(
@@ -211,7 +211,7 @@ export function nextReading(reading: EngineReading, { parsed }: Statement): Read
   };
   const operations = reading.tables.flatMap((t) => t.operations.map((o) => ({ ...o, table: t.firstRecord })));
   for (const o of operations) mark(o.row, o.marks);
-  for (const line of reading.report) mark(line.row, line.marks);
+  for (const line of reading.report) mark(line.row, line.marks, true);
   for (const block of reading.blocks) for (const code of block.marks) known(BLOCK_COVERS, code);
   // The measure withholds the account's currency, so a row without one claims none, whatever else is wrong with it.
   events.forEach((e, i) => {
@@ -235,7 +235,7 @@ export function nextReading(reading: EngineReading, { parsed }: Statement): Read
       add(file[kind], about);
       // The judge looks for a mark on a description on its row alone.
       if (about.includes("text")) own.forEach((o) => o[kind].add("text"));
-    } else if (emptied) add(file[kind], [...about, "missing"]);
+    } else if (emptied) add(file[kind], ["missing"]);
     else {
       if (about.includes("missing")) file[kind].add("missing");
       for (const o of scoped) {
@@ -291,11 +291,27 @@ const REFUSED: Reading = { ...NOT_READ, offered: [] };
 
 type Old = Awaited<ReturnType<typeof parseStatement>>;
 
+/** The engine's reading and its statement; null — it failed on the file, which the product then refuses. */
+function engineOf(
+  bytes: Uint8Array,
+  input: NextInput,
+  old: Old,
+  answers: EngineAnswers,
+): { engine: EngineReading; statement: ReturnType<typeof statementOfEngine> } | null {
+  try {
+    const engine = readEngineFile(bytes, input, answers, zlibUnzip);
+    return { engine, statement: statementOfEngine(old, engine, input.account?.holds ?? null, false, null) };
+  } catch {
+    return null;
+  }
+}
+
 function attempt(bytes: Uint8Array, input: NextInput, old: Old, answers: EngineAnswers): Attempt {
-  const engine = readEngineFile(bytes, input, answers, zlibUnzip);
+  const made = engineOf(bytes, input, old, answers);
+  if (made === null) return { reading: REFUSED };
+  const { engine, statement } = made;
   const accounts = engine.blocks.filter(({ owner }) => owner.value !== "skip");
   if (engine.refused || accounts.length > MAX_FILE_ACCOUNTS) return { reading: REFUSED };
-  const statement = statementOfEngine(old, engine, input.account?.holds ?? null, false, null);
   // The old reading names more accounts than the new one sees: the product goes on with the old one.
   const events = (statement?.parsed ?? old).events.events;
   if (events.length === 0) return { reading: REFUSED };

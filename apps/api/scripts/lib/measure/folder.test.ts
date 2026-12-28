@@ -54,4 +54,12 @@ describe("ENG-12@engine FR 2: the measure of a folder", () => {
     expect(said).toContain("the measure did not run");
     expect(said).not.toMatch(/hushbank|quietbank/i);
   });
+
+  it("ENG-12@engine FR 2: a folder with no file is refused, not measured as zeros", () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-folder-"));
+    made.push(dir);
+    const { status, said } = run(dir);
+    expect(status).toBe(1);
+    expect(said).toContain("the measure did not run");
+  });
 });

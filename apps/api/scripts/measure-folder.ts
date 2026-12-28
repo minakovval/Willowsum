@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { measureFolder } from "./lib/measure/folder.ts";
+import { FolderError, measureFolder } from "./lib/measure/folder.ts";
 
 const [dir] = process.argv.slice(2);
 if (!dir) {
@@ -28,12 +28,24 @@ function codeLine(): string[] {
   }
 }
 
+// An error or a warning outside the awaited work would be printed by Node with its text.
+const stopped = (): never => {
+  process.stderr.write("the measure stopped on an error outside its files (no text is printed)\n");
+  process.exit(1);
+};
+process.on("uncaughtException", stopped);
+process.on("unhandledRejection", stopped);
+process.removeAllListeners("warning");
+
 try {
   process.stdout.write([...codeLine(), ...(await measureFolder(resolve(dir)))].join("\n") + "\n");
-} catch {
+} catch (error) {
   process.stderr.write(
-    "the measure did not run: every file needs its `.expected.json` with complete marks, and every entry must be " +
-      "readable (no names or error text are printed)\n",
+    error instanceof FolderError
+      ? "the measure did not run: the folder needs at least one file, each beside its `.expected.json` with complete " +
+          "marks, and every entry must be readable (no names or error text are printed)\n"
+      : "the measure stopped: the marks of the folder are complete, but an engine or the measure failed, as on a code " +
+          "of the engine it does not know (no names or error text are printed)\n",
   );
   process.exit(1);
 }

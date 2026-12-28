@@ -5,6 +5,7 @@
 import { measureEngines, sideBySide } from "./engine-gate.ts";
 import { REGISTRY, type Registry } from "./engines.ts";
 import { rateText } from "./limits.ts";
+import { checkCorpus } from "./marks.ts";
 import { reportLines, type RunReport } from "./run.ts";
 
 /** A type is the end of a file's name: any other than these could be a part of the name itself. */
@@ -38,7 +39,21 @@ const silenced = async <T>(work: () => Promise<T>): Promise<T> => {
   }
 };
 
+/** The folder cannot be measured: it is not there, is empty, or a file has no complete marks. */
+export class FolderError extends Error {}
+
+function requireMarked(dir: string): void {
+  let check: ReturnType<typeof checkCorpus>;
+  try {
+    check = checkCorpus(dir);
+  } catch {
+    throw new FolderError();
+  }
+  if (check.files.length === 0 || check.named.length > 0 || check.unnamed > 0) throw new FolderError();
+}
+
 export async function measureFolder(dir: string, registry: Registry = REGISTRY): Promise<string[]> {
+  requireMarked(dir);
   const reports = await silenced(() => measureEngines(dir, registry));
   const out: string[] = [];
   for (const [name, report] of Object.entries(reports))

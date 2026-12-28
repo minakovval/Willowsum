@@ -88,10 +88,19 @@ describe("ENG-12@engine FR 13: the marks of the new engine cover only what they 
     expect(added("record-class", { example: -1 })).toEqual([]);
   });
 
-  it("ENG-12@engine FR 13: a question that left its table with no operation covers the missing rows too", async () => {
+  it("ENG-12@engine FR 13: a question that left its table with no operation covers only the missing rows", async () => {
     const { reading, statement } = await parts(DATES);
     const elsewhere = { ...reading, open: [field({ field: "date-order", table: 999 })] };
-    expect(nextReading(elsewhere, statement).covers).toEqual(expect.arrayContaining(["date", "missing"]));
+    expect(nextReading(elsewhere, statement).covers).toEqual(["missing"]);
+  });
+
+  it("ENG-12@engine FR 13: a mark on a kept operation covers no lost row", async () => {
+    const { reading, statement } = await parts(DATES);
+    const tables = reading.tables.map((t) => ({
+      ...t,
+      operations: t.operations.map((o) => ({ ...o, marks: ["possible-total"] })),
+    })) as unknown as EngineReading["tables"];
+    expect(nextReading({ ...reading, tables }, statement).covers).not.toContain("missing");
   });
 });
 
