@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-28T04:05:51.503Z",
-  "sha": "756da391ec45f8a5dfd0c1c93ce6c905b0a5de55",
+  "generatedAt": "2026-12-28T04:49:40.111Z",
+  "sha": "19a7a01d4211f110497062e2b3c59ba51de0cb32",
   "releases": [
     {
       "release": "PoC",
@@ -108,7 +108,7 @@
       "release": "accounts",
       "slices": 69,
       "FR": {
-        "covered": 596,
+        "covered": 597,
         "total": 699
       },
       "AC": {
@@ -120,7 +120,7 @@
         "total": 83
       },
       "items": {
-        "covered": 1125,
+        "covered": 1126,
         "total": 1340
       }
     },
@@ -208,7 +208,7 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 391,
+        "covered": 392,
         "total": 1240
       },
       "AC": {
@@ -220,7 +220,7 @@
         "total": 337
       },
       "items": {
-        "covered": 895,
+        "covered": 896,
         "total": 2858
       }
     },
@@ -488,7 +488,7 @@
       "release": "mobile-apps",
       "slices": 88,
       "FR": {
-        "covered": 98,
+        "covered": 99,
         "total": 988
       },
       "AC": {
@@ -500,7 +500,7 @@
         "total": 290
       },
       "items": {
-        "covered": 219,
+        "covered": 220,
         "total": 2191
       }
     },
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3883,
-    "mentions": 23234
+    "covered": 3884,
+    "mentions": 23251
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -4521,6 +4521,7 @@
     "NFR-01:f390d60534bf5269",
     "NFR-03:819e906cbfc5a674",
     "NFR-03:ffc2fbfd9f4bb605",
+    "NFR-04:15906e60e3e83401",
     "NFR-05:236049341af2831e",
     "NFR-05:27abbec85a7f2ef6",
     "NFR-05:365135cef1872625",
@@ -8661,7 +8662,7 @@
     "slice": "accounts",
     "slices": 69,
     "FR": {
-      "covered": 596,
+      "covered": 597,
       "total": 699
     },
     "AC": {
@@ -8673,7 +8674,7 @@
       "total": 83
     },
     "items": {
-      "covered": 1125,
+      "covered": 1126,
       "total": 1340
     },
     "features": [
@@ -10134,7 +10135,7 @@
         "sectionName": "Нефункціональні вимоги",
         "block": "platform",
         "FR": {
-          "covered": 0,
+          "covered": 1,
           "total": 5
         },
         "AC": {
@@ -10146,11 +10147,11 @@
           "total": 1
         },
         "items": {
-          "covered": 0,
+          "covered": 1,
           "total": 8
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "NFR-07",
