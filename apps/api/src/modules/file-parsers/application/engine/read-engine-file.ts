@@ -21,7 +21,7 @@ import {
   splitTable,
   TABLE_DELIMITERS,
   hasOverlongRun,
-  isSummarySheet,
+  summaryRows,
   narrowed,
   widened,
   withoutEndMark,
@@ -284,15 +284,20 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
 function withoutSummaries(
   { tables, sheetStarts }: ReturnType<typeof findSheetTables>,
   cells: Source["cells"],
-): readonly FoundTable[] {
+): { readonly tables: readonly FoundTable[]; readonly told: ReadonlySet<number> } {
   const sheetOf = ({ firstRecord }: FoundTable) => sheetStarts.findLastIndex((start) => start <= firstRecord);
-  const summaries = new Set(
-    [...new Set(tables.map(sheetOf))].filter((sheet) =>
-      isSummarySheet(cells.slice(sheetStarts[sheet]!, sheetStarts[sheet + 1])),
-    ),
+  const summaries = new Map(
+    [...new Set(tables.map(sheetOf))].flatMap((sheet) => {
+      const start = sheetStarts[sheet]!;
+      const rows = summaryRows(cells.slice(start, sheetStarts[sheet + 1]));
+      return rows ? [[sheet, rows.map((record) => start + record)] as const] : [];
+    }),
   );
   const kept = tables.filter((table) => !summaries.has(sheetOf(table)));
-  return kept.length > 0 ? kept : tables;
+  // Every number of a skipped sheet is told, however it is written: it may be an operation.
+  return kept.length > 0
+    ? { tables: kept, told: new Set([...summaries.values()].flat()) }
+    : { tables, told: new Set() };
 }
 
 function readBook(
@@ -327,7 +332,7 @@ function readBook(
     cells: shown.cells,
     signs: shown.signs,
     sheets: book.sheets.map((sheet, at) => ({ name: sheet.name, start: found.sheetStarts[at]! })),
-    tables: withoutSummaries(found, shown.cells),
+    ...withoutSummaries(found, shown.cells),
     excel,
     numeric: (record, column) => kinds[record]?.[column] === CELL_KINDS.number,
     unvalued: places.unvalued,

@@ -84,3 +84,10 @@ describe("printed ends of a file without a balance column", () => {
     asksAmount(read(lines));
   });
 });
+
+describe("printed ends and a short currency form", () => {
+  it("ENG-07@engine FR 5: rows in «Ft» and «€» prove nothing", () => {
+    const rows = ROWS.map((row, i) => `${row}${i % 2 ? " Ft" : " €"}`);
+    asksAmount(read([HEADER, ...rows, OPENING, CLOSING]));
+  });
+});

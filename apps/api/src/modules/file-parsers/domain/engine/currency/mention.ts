@@ -29,6 +29,8 @@ const SHARED: ReadonlyMap<string, readonly string[]> = new Map(
 );
 const MAX_NAME_WORDS = 3;
 const SIGN = /\p{Sc}|(?<![\p{L}\p{N}])kr(?![\p{L}])/giu;
+/** The letters right before a «$», where they stand on their own: at most two. */
+const DOLLAR_LETTERS = /(?<!\p{L})[A-Z]{1,2}$/u;
 const WORD = /\p{L}+/gu;
 
 /** Candidates of a sign nobody lists, or of the part of a text past the bound: no code fits them. */
@@ -47,7 +49,12 @@ export function mentionOf(text: string, place: MentionPlace): Mention {
   if (short) return { codes: [], shared: [short] };
   const codes = new Set<string>();
   const shared: (readonly string[])[] = text.length > bound ? [UNKNOWN] : [];
-  for (const [sign] of seen.matchAll(SIGN)) shared.push(data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
+  for (const { 0: sign, index } of seen.matchAll(SIGN)) {
+    const letters =
+      sign === "$" ? DOLLAR_LETTERS.exec(seen.slice(Math.max(0, index - 3), index))?.[0] : undefined;
+    const own = letters === undefined ? undefined : data.DOLLAR_PREFIXES.get(letters);
+    shared.push(own ?? data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
+  }
   if (place === "cell" && seen.length === 3 && isCurrencyCode(seen.toUpperCase())) {
     return { codes: [seen.toUpperCase()], shared };
   }

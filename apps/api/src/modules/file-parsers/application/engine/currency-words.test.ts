@@ -217,3 +217,15 @@ describe("a currency word beside an amount", () => {
     (cell) => expect(cellShape(cell)).toBe("text"),
   );
 });
+
+describe("a sign the list does not know", () => {
+  it.each([
+    ["₼", "AZN"],
+    ["₡", "CRC"],
+    ["₮", "MNT"],
+  ])("ENG-05@engine FR 2: «%s» does not unprove the code of its rows", (sign, code) => {
+    const [head, ...rows] = file(after(sign));
+    const reading = read([`${head};Currency`, ...rows.map((row) => `${row};${code}`)], code);
+    expect(currencies(reading)).toEqual([code]);
+  });
+});

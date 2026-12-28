@@ -92,3 +92,32 @@ describe("a summary sheet beside the operations", () => {
     expect(reading.skippedSheets).not.toContainEqual({ name: "Summary", reason: "no-operations" });
   });
 });
+
+describe("the numbers of a skipped sheet", () => {
+  it.each([
+    ["in brackets", ["(13)", "(9)", "(4)"]],
+    ["with one decimal", ["13,5", "9,5", "4,0"]],
+    ["grouped by a comma", ["2,500", "1,250", "1,250"]],
+  ])("ENG-07@engine FR 7: written %s are all told as unread rows", (_, [total, first, second]) => {
+    const lines = [
+      ["Total expenses", total!],
+      ["Shop", first!],
+      ["Cafe", second!],
+    ];
+    const reading = read(operations, sheet("Summary", lines));
+    expect(reading.unplaced).toHaveLength(3);
+    expect(reading.review).toBe(true);
+  });
+});
+
+describe("a summary sheet printed with currency words", () => {
+  it.each(["zł", "грн", "kr"])("ENG-02@engine FR 7: with «%s» is skipped", (word) => {
+    const lines = [
+      ["Total income", `140,00 ${word}`],
+      ["Total expenses", `-53,00 ${word}`],
+    ];
+    const reading = read(operations, sheet("Summary", lines));
+    expect(reading.skippedSheets).toEqual([{ name: "Summary", reason: "no-operations" }]);
+    expect(reading.unplaced).toHaveLength(2);
+  });
+});

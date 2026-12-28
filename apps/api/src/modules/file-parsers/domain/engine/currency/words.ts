@@ -117,8 +117,21 @@ export const NAMES_BESIDE: ReadonlySet<string> = new Set(
   "zł Zł ZŁ Kč KČ kr Kr KR lei Lei LEI грн Грн ГРН".split(" "),
 );
 
-/** The letters a bank prints before «$» to say whose dollar it is. The sign stays a sign: they prove nothing. */
-export const DOLLAR_PREFIXES: readonly string[] = ["US", "CA", "AU", "NZ", "HK", "SG", "MX", "C", "A"];
+/**
+ * The letters a bank prints before «$» to say whose dollar it is. As weak as a sign, they prove no currency, but another
+ * one does not fit: «CA$» is no money of an account in USD.
+ */
+export const DOLLAR_PREFIXES: ReadonlyMap<string, readonly string[]> = new Map([
+  ["US", ["USD"]],
+  ["CA", ["CAD"]],
+  ["AU", ["AUD"]],
+  ["NZ", ["NZD"]],
+  ["HK", ["HKD"]],
+  ["SG", ["SGD"]],
+  ["MX", ["MXN"]],
+  ["C", ["CAD", "NIO"]],
+  ["A", ["AUD"]],
+]);
 
 /** A sign proves nothing, not even one only one currency prints: it orders the variants. */
 export const SIGNS: Readonly<Record<string, readonly string[]>> = {

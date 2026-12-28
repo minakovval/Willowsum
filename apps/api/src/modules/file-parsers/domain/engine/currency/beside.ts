@@ -17,7 +17,7 @@ export function shortForm(seen: string): readonly string[] | undefined {
 }
 
 const SIGN_OR_CODE = new RegExp(
-  String.raw`^(?:(?:${data.DOLLAR_PREFIXES.join("|")})\$|\p{Sc}|[A-Z]{3})$`,
+  String.raw`^(?:(?:${[...data.DOLLAR_PREFIXES.keys()].join("|")})\$|\p{Sc}|[A-Z]{3})$`,
   "u",
 );
 

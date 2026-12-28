@@ -71,12 +71,18 @@ import { mentionOf } from "../currency/mention.ts";
 import { CURRENCY_WORDS } from "../currency/words.ts";
 import { dateRole } from "../words/hints.ts";
 import { balanceSignOf } from "./balance-sign.ts";
-import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
+import {
+  endsShareCurrency,
+  figureLines,
+  mentionWithBeside,
+  printedFigures,
+  type FigureLine,
+} from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
-import { directionCell, namesFee, readTable, type Table } from "./roles.ts";
+import { besideOf, directionCell, namesFee, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
 import {
   knownMeaning,
@@ -958,6 +964,16 @@ function choose(context: Context, found: Enumeration): Chosen {
   return { read, amount: best.set.amount, balance, rivals: live, live: sets, asked };
 }
 
+/** What each operation prints of a currency: its whole line, and the text right beside its amount. */
+const rowMentions = ({ input }: Context, { set, operations }: Read) =>
+  operations.map(({ index }) => {
+    const cells = input.cells[index]!;
+    return mentionWithBeside(
+      cells.join(" "),
+      columnsOfAmount(set.amount).map((column) => besideOf(cells[column] ?? "")),
+    );
+  });
+
 /**
  * A file without a balance column that prints both ends of one balance (ENG-07 FR 2, FR 4): they stand in for the chain,
  * only where one set of columns can be the amount at all, every record is read and no other money stands beside it. The
@@ -969,16 +985,16 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   if (context.figureLines.length === 0 || live.length > 0 || found.survivors.length > 0) return null;
   // Two figure columns are a question of their own, and a column named a balance holds no amounts.
   if (found.amounts.length !== 1 || typeof amount !== "number") return null;
-  if (context.table.figures.get(amount)!.hint.balance) return null;
+  const { hint } = context.table.figures.get(amount)!;
+  if (hint.balance || hint.fee || hint.contradicts || hint.quantity) return null;
+  // `uncheckedMoney` looks beside a balance and there is none: money that is not read may be the amounts themselves.
+  if (context.table.unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
   const only = judgeFee(context, { amount, balance: null }, true);
   if (!only || context.work.cut) return null;
   const { set, direction, operations, clean, feeOpen } = only;
   if (!clean || feeOpen || operations.length === 0 || direction.balanceMeans === null) return null;
   if (!direction.opening || !direction.closing) return null;
-  if (uncheckedMoney(context.table, set).length > 0 || strangeBalances(context.table, set).length > 0)
-    return null;
-  const rows = operations.map((r) => mentionOf(context.input.cells[r.index]!.join(" "), "line"));
-  if (!endsShareCurrency(context.figureLines, null, rows)) return null;
+  if (!endsShareCurrency(context.figureLines, null, rowMentions(context, only))) return null;
   const read = whole(context, only);
   const decided = decideAny(read.direction);
   const proven = decided.rows.every((row) => row.amount !== null);
@@ -1937,9 +1953,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     endsShareCurrency(
       context.figureLines,
       currencies[0] ?? null,
-      currencies[0] || !read
-        ? []
-        : read.operations.map((r) => mentionOf(input.cells[r.index]!.join(" "), "line")),
+      currencies[0] || !read ? [] : rowMentions(context, read),
     );
   if (own && !ends) {
     direction = directionOf(context, chosen, false);
