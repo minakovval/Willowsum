@@ -14,10 +14,12 @@ import {
   createFxRateReader,
   createFxReportingReader,
   createMarketPriceReader,
+  refreshBlendedRates,
   refreshMarketPrices,
   startDailyRefresh,
   startFxRefresh,
   withMarketRates,
+  type BlendedRateFeed,
   type FxClock,
   type FxRateFeed,
   type FxRates,
@@ -27,12 +29,21 @@ import {
   type MarketPriceFeed,
   type MarketPrices,
 } from "../application/index.ts";
+import { databaseBlendedRateStore } from "./db/blended-store.ts";
 import { databaseMarketPriceStore } from "./db/market-store.ts";
 import { databaseFxRateStore } from "./db/store.ts";
+import { blendedRateFeed } from "./feeds/frankfurter.ts";
 import { fxRateFeed } from "./feeds/index.ts";
 import { marketPriceFeed } from "./feeds/market.ts";
 
+export { databaseBlendedRateStore } from "./db/blended-store.ts";
 export { databaseFxRateStore } from "./db/store.ts";
+export {
+  BLENDED_RATES_PORT,
+  FRANKFURTER_BASE_URL,
+  frankfurterRateFeed,
+  parseFrankfurterRates,
+} from "./feeds/frankfurter.ts";
 export { MARKET_PRICES_PORT, marketPriceFeed, syntheticMarketFeed } from "./feeds/market.ts";
 export {
   ECB_BASE_URL,
@@ -153,6 +164,40 @@ export function startFxRatesRefresh(options: {
       report: options.report,
       ...(options.run ? { run: options.run } : {}),
       ...(options.alertMail ? { alert: mailAlert(options.alertMail) } : {}),
+    },
+    options.firstDelayMs !== undefined ? { firstDelayMs: options.firstDelayMs } : {},
+  );
+}
+
+/**
+ * The daily load of the third source (VAL-05@accounts FR 6, FR 7), a loop of its own with the same retries: its
+ * failure never delays or fails the official update, and vice versa. No alert letter. Null in the synthetic mode:
+ * nothing is asked.
+ */
+export function startBlendedRatesRefresh(options: {
+  db: ModuleDatabase;
+  mode: ProviderMode;
+  report: FxRefreshDeps["report"];
+  feed?: BlendedRateFeed;
+  clock?: FxClock;
+  firstDelayMs?: number;
+}): FxRefreshLoop | null {
+  const feed = options.feed ?? blendedRateFeed(options.mode);
+  if (feed === null) return null;
+  const store = databaseBlendedRateStore(options.db);
+  const clock = options.clock ?? systemClock;
+  const deps = { feed, store, clock, report: options.report };
+  return startDailyRefresh(
+    {
+      work: (stopping) => refreshBlendedRates(deps, stopping),
+      // No alert letter (as the market feed): the claims are never made.
+      store: {
+        lastSuccessAt: () => store.lastSuccessAt(),
+        claimStaleAlert: async () => false,
+        releaseStaleAlert: async () => undefined,
+      },
+      clock,
+      report: options.report,
     },
     options.firstDelayMs !== undefined ? { firstDelayMs: options.firstDelayMs } : {},
   );

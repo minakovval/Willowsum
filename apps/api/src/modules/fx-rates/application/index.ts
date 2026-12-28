@@ -11,6 +11,9 @@ export type {
 } from "./reporting.ts";
 export { FIRST_ATTEMPT_DELAY_MS, refreshRates, startFxRefresh } from "./refresh.ts";
 export type { FxAttemptOutcome, FxRefreshDeps, FxRefreshLoop } from "./refresh.ts";
+export { refreshBlendedRates } from "./blended.ts";
+export type { BlendedRefreshDeps } from "./blended.ts";
+export type { BlendedRateFeed, BlendedRateStore, ReadBase } from "./ports.ts";
 export type { FxClock, FxRateFeed, FxRateStore, FxRefreshEvent, FxStaleAlert, RatesOfDate } from "./ports.ts";
 export { startDailyRefresh } from "./refresh.ts";
 export type { DailyRefreshDeps } from "./refresh.ts";

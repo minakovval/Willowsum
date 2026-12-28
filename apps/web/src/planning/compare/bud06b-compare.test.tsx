@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
@@ -254,12 +256,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BUD-06@poc FR 1: the table of categories", () => {
+  it("BUD-06@poc FR 1: the percent of a difference is a second line under the amount without « · »; the spoken form keeps both", async () => {
+    open(api());
+    const expenses = await screen.findByRole("table", { name: "Витрати" });
+    const cell = within(rowOf(expenses, "Кафе і ресторани")).getByText(/^▲ 298,60 €$/);
+    expect(seen(cell.closest(".cmp-tone")!)).not.toContain("·");
+    expect(plain(cell.querySelector(".cmp-percent")!.textContent)).toBe("149,3 %");
+    const spoken = cell.closest(".cmp-tone")!.querySelector(".ws-visually-hidden")!.textContent;
+    expect(plain(spoken)).toContain("149,3 %");
+    const css = readFileSync(join(process.cwd(), "src/planning/compare/compare.css"), "utf8");
+    expect(css).toMatch(/\.cmp-percent \{\s*display: block;/);
+  });
+
   it("BUD-06@poc AC9: «План» of a category with a limit and «± до плану» in the strong red; a category without a limit has «–»", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
     const cafe = rowOf(expenses, "Кафе і ресторани");
     expect(cells(cafe)).toContain("200 €");
-    const diff = within(cafe).getByText(/^▲ 298,60 € · 149,3 %$/);
+    const diff = within(cafe).getByText(/^▲ 298,60 €$/);
     expect(diff.closest(".cmp-tone")?.className).toContain("cmp-tone--loss");
     expect(diff.closest(".cmp-tone")?.className).not.toContain("soft");
     const travel = rowOf(expenses, "Подорожі");
@@ -269,11 +283,14 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
   it("BUD-06@poc AC15: base «Сер. за 3 міс.» — soft red, strong red and soft green by the API's tone; one cell, no percent column", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
-    const tone = (name: string, text: RegExp) =>
-      within(rowOf(expenses, name)).getByText(text).closest(".cmp-tone")!.className;
-    expect(tone("Продукти", /^▲ 36,42 € · 5,2 %$/)).toContain("cmp-tone--loss-soft");
-    expect(tone("Кафе і ресторани", /^▲ 240,00 € · 92,8 %$/)).toMatch(/cmp-tone--loss(?!-)/);
-    expect(tone("Пальне", /^▼ 11,83 € · 6,6 %$/)).toContain("cmp-tone--gain-soft");
+    const tone = (name: string, amount: RegExp, percent: string) => {
+      const value = within(rowOf(expenses, name)).getByText(amount);
+      expect(plain(value.querySelector(".cmp-percent")?.textContent)).toBe(percent);
+      return value.closest(".cmp-tone")!.className;
+    };
+    expect(tone("Продукти", /^▲ 36,42 €$/, "5,2 %")).toContain("cmp-tone--loss-soft");
+    expect(tone("Кафе і ресторани", /^▲ 240,00 €$/, "92,8 %")).toMatch(/cmp-tone--loss(?!-)/);
+    expect(tone("Пальне", /^▼ 11,83 €$/, "6,6 %")).toContain("cmp-tone--gain-soft");
     const h = heads(expenses);
     expect(h).toContain("Сер. за 3 міс.");
     expect(h).toContain("± до сер.");
@@ -451,7 +468,7 @@ describe("BUD-06@poc: the base, the window and the approximate counts", () => {
       await screen.findByText("Базу порівняння не можна показати: за її дати немає даних."),
     ).toBeTruthy();
     const cafe = rowOf(tableOf("Витрати"), "Кафе і ресторани");
-    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 298,60 € · 149,3 %", "–", "–"]);
+    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 298,60 €149,3 %", "–", "–"]);
     expect(screen.queryByRole("region", { name: "Найбільші зміни" })).toBeNull();
   });
 
