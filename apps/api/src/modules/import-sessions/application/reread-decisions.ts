@@ -1,5 +1,6 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { severalOf } from "./account-currency.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import { underFill } from "./fill-amount.ts";
 import { checkDecision, DecisionRefused, slotOf, type Decided, type FileReview } from "./review.ts";
 import { rowFacts } from "./typed-fields.ts";
@@ -35,6 +36,15 @@ export function carryReread(
   const fileId = after.batchFileId;
   const rows = new Map(events.map((e) => [e.row, rowFacts(e)]));
   const files = new Map([...reviews, after].map((r) => [r.batchFileId, r]));
+  // A listed account is told by its block, and is the same one only while its name and its days are.
+  const listed = ({ checks }: FileReview, key: string) => {
+    const one = checks.accounts?.accounts.find((a) => a.key === key);
+    return one && JSON.stringify([one.name, one.period]);
+  };
+  const same = (key: string) => {
+    const one = listed(before, key);
+    return one !== undefined && one === listed(after, key);
+  };
   const several = severalOf(decisions.map((d) => d.decision));
   // The choice of a column first: the directions it leaves unconfirmed are rows other decisions name.
   const ordered = [...decisions].sort(
@@ -44,14 +54,18 @@ export function carryReread(
   for (const d of ordered) {
     const stored = d.decision;
     if ((d.fileId !== null && d.fileId !== fileId) || held.has(d.slot)) continue;
-    // Rows are looked at anew (ENG-07@engine FR 14), `recordChecks` keeps the accounts', a taken-back choice is nothing.
-    if (["rows-reviewed", "file-account", "account-currency"].includes(stored.kind)) continue;
+    // Rows are looked at anew (ENG-07@engine FR 14), `recordChecks` keeps an own account's, a taken-back choice is nothing.
+    if (stored.kind === "rows-reviewed") continue;
+    const own = "account" in stored && stored.account === OWN_ACCOUNT;
+    if (own && !after.checks.accounts) continue;
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
     try {
       const gone = "row" in stored && !rows.has(stored.row);
       const stale =
         stored.kind === "account" ||
+        ("account" in stored && !same(stored.account)) ||
+        (stored.kind === "file-account" && stored.into !== undefined && !same(stored.into)) ||
         (stored.kind === "row" && stored.action === "import-anyway") ||
         (stored.kind === "balance" && !(before.accountId === after.accountId && sameMismatch(before, after)));
       if (gone || stale) throw new DecisionRefused("NOT_IN_CHECKS", 0);
@@ -67,7 +81,12 @@ export function carryReread(
         several,
         new Map([[fileId, rows]]),
       );
-      carried.push({ ...d, slot: slotOf(stored), decision });
+      // #2379: `checkDecision` takes no server's note from its input.
+      const note =
+        stored.kind === "file-account" && stored.heldCurrency !== undefined
+          ? { heldCurrency: stored.heldCurrency }
+          : {};
+      carried.push({ ...d, slot: slotOf(stored), decision: { ...decision, ...note } as Decided["decision"] });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;
       lost.push(d);

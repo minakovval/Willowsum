@@ -8,6 +8,7 @@ import { isolatedStatementParser, type EngineAnswers } from "../../file-parsers/
 import { fileRows } from "./apply.ts";
 import type { BatchFile } from "./batches.ts";
 import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts, type SealedParse } from "./parse.ts";
+import { carryReread, countedByKind } from "./reread-decisions.ts";
 import { readiness, slotOf, type Decided, type DecisionInput, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
@@ -274,6 +275,56 @@ describe("ENG-05@engine: the accounts of a file read by the new engine", () => {
     // The old reading's sealed column examples are its own, unchanged here.
     const kept = JSON.stringify([file.checks, file.events, file.sealed.engine]);
     for (const iban of [first, second]) expect(kept).not.toContain(iban.slice(4, -4));
+  });
+
+  it("ENG-05@engine FR 10: a re-read keeps what was decided of an account that is still the same one", async () => {
+    const file = await parse(two(), { accountId: null });
+    const mine = into("a0", MINE);
+    const noted = { ...mine, decision: { ...mine.decision, heldCurrency: "EUR" } } as Decided;
+    const merged = decided({
+      kind: "file-account",
+      fileId: FILE,
+      account: "a1",
+      action: "merge",
+      into: "a0",
+    });
+    const coin = decided({
+      kind: "account-currency",
+      fileId: FILE,
+      account: "a1",
+      currency: "EUR",
+      multiCurrency: false,
+    });
+    const reread = (after: FileReview) =>
+      carryReread(file.review, after, [file.review], [noted, merged, coin], file.events, new Set());
+    const same = reread(file.review);
+    expect(same.lost).toEqual([]);
+    expect(same.carried).toEqual([noted, merged, coin]);
+
+    // The block that took the key is another account: nothing decided of the first goes to it, nor is merged into it.
+    const { accounts } = file.checks;
+    const [first, second] = accounts!.accounts;
+    const other = (one: object): FileReview => ({
+      ...file.review,
+      checks: {
+        ...file.checks,
+        accounts: { ...accounts!, accounts: [{ ...first!, ...one }, second!] },
+      } as FileReview["checks"],
+    });
+    for (const one of [{ name: "Travel" }, { period: null }]) {
+      const { carried, lost } = reread(other(one));
+      expect(carried).toEqual([coin]);
+      expect(countedByKind(lost)).toBe("file-account:2");
+    }
+
+    // One account before, several now: its own decision has no place, and that is told.
+    const single = {
+      ...file.review,
+      checks: { ...file.checks, accounts: undefined },
+    } as unknown as FileReview;
+    const own = into("own", MINE);
+    const now = carryReread(single, file.review, [single], [own], file.events, new Set());
+    expect(countedByKind(now.lost)).toBe("file-account:1");
   });
 
   it("ENG-05@engine FR 12: off — a file with two accounts' sheets is read byte for byte the old way", async () => {
