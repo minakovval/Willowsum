@@ -65,6 +65,18 @@ describe("ENG-08@engine: the words of a card", () => {
     },
   );
 
+  it("ENG-08@engine FR2: the side of one row is asked in words, whatever was answered before it", () => {
+    const before = [
+      { field: "table", value: "as-marked" },
+      { field: "row", row: 3, value: "out" },
+    ] as const;
+    const variants = (["out", "in"] as const).map((value) => ({
+      answers: { tables: { "0": { direction: [...before, { field: "row", row: 4, value }] } } },
+    })) as OpenField["variants"];
+    const [got] = labels(readingOf([{ field: "direction", variants }]));
+    expect(got).toEqual(["витрата", "надходження"]);
+  });
+
   it("ENG-08@engine FR2: a field no row shows does not ask the rows' question twice", () => {
     const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
     const state = (["passed", "pending"] as const).map((meaning) => ({

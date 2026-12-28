@@ -159,6 +159,8 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     if (a.number === "comma" || a.number === "dot") out.push(w(`answer.${a.number}`));
     const sign = a.direction?.find((d) => d.field === "table")?.value;
     if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
+    for (const d of a.direction ?? [])
+      if (d.field === "row" && (d.value === "out" || d.value === "in")) out.push(w(`flow.${d.value}`));
     if (a.currency?.kind === "one" && a.currency.code)
       out.push(w("answer.oneCurrency", { code: a.currency.code }));
     if (a.currency?.kind === "by-row")
@@ -229,7 +231,12 @@ function ownAnswers(variants: OpenField["variants"], at: number): Answers {
   if (variants.length < 2 || !mine.tables) return mine;
   const tables = Object.entries(mine.tables).map(([key, table]) => {
     const all = variants.map((v) => ({ ...v.answers.tables?.[key] }) as Record<string, unknown>);
-    const own = Object.entries(table).filter(([name, x]) => !all.every((a) => sameAnswers(a[name], x)));
+    const given = (name: string, item: unknown) =>
+      all.every((a) => Array.isArray(a[name]) && a[name].some((x) => sameAnswers(x, item)));
+    const own = Object.entries(table)
+      .filter(([name, x]) => !all.every((a) => sameAnswers(a[name], x)))
+      // Of a list only the item this question adds is its own: the others were answered before.
+      .map(([name, x]) => [name, Array.isArray(x) ? x.filter((item) => !given(name, item)) : x]);
     return [key, Object.fromEntries(own)];
   });
   return { ...mine, tables: Object.fromEntries(tables) };
