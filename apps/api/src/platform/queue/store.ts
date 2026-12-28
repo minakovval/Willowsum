@@ -138,7 +138,14 @@ interface JobRow {
   traceparent: string | null;
 }
 
-export function postgresJobStore(db: ModuleDatabase): JobStore {
+/**
+ * `jobRowFirst`: a job that runs alone locks its row before its work, as a batch does. For the modules whose erasure
+ * locks the queue rows first (`adapters/db/erasure.ts`): otherwise the two take the row and the records in opposite order.
+ */
+export function postgresJobStore(
+  db: ModuleDatabase,
+  options: { readonly jobRowFirst?: boolean } = {},
+): JobStore {
   return {
     module: db.module,
 
@@ -211,6 +218,13 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
 
     complete: (job, owner, work) =>
       db.inHousehold(job.householdId, async (q) => {
+        if (options.jobRowFirst) {
+          const own = await q.query(
+            `SELECT 1 FROM jobs WHERE household_id = $1 AND id = $2 AND state = 'running' AND lease_owner = $3 FOR UPDATE`,
+            [q.householdId, job.id, owner],
+          );
+          if (own.rowCount !== 1) throw new LeaseLostError();
+        }
         await work(q);
         const done = await q.query(
           `UPDATE jobs SET state = 'done', finished_at = now(), lease_owner = NULL, lease_until = NULL

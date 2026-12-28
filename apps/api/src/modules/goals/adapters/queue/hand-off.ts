@@ -22,7 +22,7 @@ export function goalsWorkerQueue(
   ledger: Pick<Ledger, "liveEntries">,
 ): WorkerQueue {
   return {
-    store: postgresJobStore(db),
+    store: postgresJobStore(db, { jobRowFirst: true }),
     handlers: [
       defineJobHandler({
         job: HAND_OFF_JOB,

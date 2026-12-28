@@ -149,7 +149,7 @@ export function reportsWorkerQueue(
   dayEnd?: SnapshotSources["dayEnd"],
 ): WorkerQueue {
   return {
-    store: postgresJobStore(db),
+    store: postgresJobStore(db, { jobRowFirst: true }),
     handlers: [
       defineJobHandler({
         job: REFRESH_JOB,

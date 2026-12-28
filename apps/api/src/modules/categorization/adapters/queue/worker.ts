@@ -158,7 +158,7 @@ export function categorizationWorkerQueue(
   transactions?: Pick<TransactionHoldPort, "holding">,
 ): WorkerQueue {
   return {
-    store: postgresJobStore(db),
+    store: postgresJobStore(db, { jobRowFirst: true }),
     handlers: [
       defineJobHandler({
         job: HAND_OFF_JOB,
