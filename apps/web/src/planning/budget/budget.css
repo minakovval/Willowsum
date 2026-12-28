@@ -754,7 +754,7 @@
   white-space: normal;
 }
 
-/* Design v2 (DS-01 density): «name — amount», then «date · status» as one muted line. */
+/* Design v2 (DS-01 density): «name — amount», then the date and the status as one muted line. */
 [data-design="v2"] .bud-recurring-list li {
   grid-template-areas:
     "name amount"
@@ -768,10 +768,6 @@
   align-items: baseline;
   column-gap: var(--ws-space-2);
   color: var(--ws-ink-muted);
-}
-
-[data-design="v2"] .bud-recurring-date::after {
-  content: " ·";
 }
 
 .bud-recurring-more {
