@@ -6,7 +6,7 @@ import {
   type Locale,
   type MessageKey,
 } from "@willowsum/i18n";
-import type { Answers, OpenField, Read, Reading, Remembered } from "./readingApi.ts";
+import type { Answers, OpenField, Read, Reading } from "./readingApi.ts";
 
 /** ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: a file's confirmation card. Pure; money stays text.
  * No text names an encoding, a format, a role, a column letter or a field code. */
@@ -33,7 +33,7 @@ export interface CardField {
   readonly key: string;
   readonly heading: string;
   readonly options: readonly Option[];
-  /** ENG-08@engine FR 8, AC 2: the memory's answer; the field stays open, and `conflict` fills nothing. */
+  /** ENG-08@engine FR 8, ENG-09@engine FR 4: what the memory says; only `as-previous` fills the field. */
   readonly remembered: {
     readonly mark: Mark;
     readonly answers: Answers;
@@ -46,7 +46,7 @@ export interface CardField {
   readonly note: { readonly to: "accounts" | "rules"; readonly text: string } | null;
 }
 
-type Mark = Remembered["fields"][number]["mark"];
+type Mark = "as-previous" | "format-changed" | "conflict";
 
 export interface CardModel {
   readonly joint: boolean;
@@ -162,6 +162,7 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     if (a.dateOrder === "dmy" || a.dateOrder === "mdy") out.push(w(`answer.${a.dateOrder}`));
     if (a.primaryDate !== undefined) out.push(dateWords(a.primaryDate, key, reading, w));
     if (a.number === "comma" || a.number === "dot") out.push(w(`answer.${a.number}`));
+    if (a.feeIncluded !== undefined) out.push(w(a.feeIncluded ? "answer.feeIn" : "answer.feeOver"));
     const sign = a.direction?.find((d) => d.field === "table")?.value;
     if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
     for (const d of a.direction ?? [])
@@ -177,6 +178,11 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     const kind = a.recordClasses?.at(-1)?.value;
     if (kind === "operation" || kind === "total" || kind === "balance") out.push(w(`answer.class.${kind}`));
   }
+  // The engine offers a block of the file two ways: left out, or written to the account chosen on «Рахунки».
+  const { split, owners } = answers.accounts ?? {};
+  if (split === "one" || split === "several") out.push(w(`answer.split.${split}`));
+  const owner = Object.values(owners ?? {}).at(-1);
+  if (owner !== undefined) out.push(w(owner === "skip" ? "answer.owner.leaveOut" : "answer.owner.account"));
   return [...new Set(out)];
 }
 
@@ -197,10 +203,10 @@ function holds(all: unknown, part: unknown): boolean {
   return Object.entries(part).every(([k, v]) => holds((all as Record<string, unknown>)[k], v));
 }
 
-/** Of several marks of one card field the one that asks the most of the person. */
-const MARKS: readonly Mark[] = ["conflict", "format-changed", "as-previous"];
+/** The marks that fill nothing, the one that asks the most of the person first. */
+const UNFILLING = ["conflict", "format-changed"] as const;
 
-/** The memory's answer: the joint row needs every field remembered; one conflict leaves it unfilled. */
+/** The memory's say: one unfilling mark speaks for the joint row; it fills only with every field as-previous. */
 function rememberedOf(
   fields: readonly OpenField[],
   options: readonly Option[],
@@ -211,15 +217,18 @@ function rememberedOf(
   const found = fields.map((f) => {
     // Of two fields of one name (two state words) each takes only the memory that one of its variants carries.
     const twin = reading.open.filter((o) => fieldKey(o) === fieldKey(f)).length > 1;
+    // ENG-09@engine: what is of the whole file (no table) the server keeps under a table of it, the first one.
     return reading.remembered
-      ?.find((r) => r.table === f.table)
-      ?.fields.find(
-        (x) => x.field === f.field && (!twin || f.variants.some((v) => holds(v.answers, x.answers))),
-      );
+      ?.flatMap((r) => (f.table === null || r.table === f.table ? r.fields : []))
+      .find((x) => x.field === f.field && (!twin || f.variants.some((v) => holds(v.answers, x.answers))));
   });
   const known = found.filter((x) => x !== undefined);
-  const mark = MARKS.find((m) => known.some((x) => x.mark === m));
-  if (!mark || (mark !== "conflict" && known.length < fields.length)) return null;
+  const filling =
+    known.length === fields.length &&
+    known.every((x) => x.mark === "as-previous" && Object.keys(x.answers).length > 0);
+  const mark: Mark | undefined =
+    UNFILLING.find((m) => known.some((x) => x.mark === m)) ?? (filling ? "as-previous" : undefined);
+  if (!mark) return null;
   const answers = mergedAnswers(known.map((x) => x.answers));
   const [variant, another] = options.filter((o) => holds(o.answers, answers));
   if (variant && !another) return { mark, answers, lines: variant.lines };

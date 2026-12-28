@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useAuthApi } from "../auth/api.ts";
+import type { CardFailure } from "./engine/ConfirmCard.tsx";
+import { fieldKey } from "./engine/cardModel.ts";
+import { loadReading, sendAnswer, type Answers } from "./engine/readingApi.ts";
 import {
   loadBatch,
   loadParse,
@@ -53,6 +56,25 @@ function decidedKeys(decisions: readonly DecisionInput[], fileId: string): Reado
   return new Set([...chosen, ...added.map((x) => x.account)]);
 }
 
+/**
+ * The server names the answer it dropped (its `DEPENDENTS` and refused answers), the reading names the field that asks
+ * it again (ENG-08@engine FR 7). A name not here is the same on both sides.
+ */
+const OPENED_BY: Readonly<Record<string, readonly string[]>> = {
+  // The second name: the same question of a debt account.
+  moneyOrDebt: ["money-or-debt", "balance-sign"],
+  roles: ["amount", "balance"],
+  states: ["state"],
+  recordClasses: ["record-class"],
+  dateOrder: ["date-order"],
+  oldYear: ["old-year"],
+  primaryDate: ["primary-date"],
+  currency: ["currency", "row-currency"],
+  debited: ["row-amount"],
+  feeIncluded: ["fee"],
+  split: ["accounts-split"],
+  owners: ["owner"],
+};
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The pages of the file's rows read to find the date question's example row. */
 const VALUE_PAGES = 30;
@@ -122,9 +144,20 @@ export function useQuestionsStep(batchId: string) {
   const [round, setRound] = useState(0);
   const [deciding, setDeciding] = useState(false);
   const [decisionFailure, setDecisionFailure] = useState<Failure | null>(null);
+  // ENG-08@engine: the card being answered, the answer that failed and the fields an answer opened again, by file.
+  const [posting, setPosting] = useState<ReadonlySet<string>>(new Set());
+  // Answered, and held as posting until a read started after the answer has ended: its parse is the one to answer next.
+  const answered = useRef(new Set<string>());
+  const release = useCallback((ids: readonly string[]) => {
+    for (const id of ids) answered.current.delete(id);
+    setPosting((s) => new Set([...s].filter((id) => !ids.includes(id))));
+  }, []);
+  const [cardFailures, setCardFailures] = useState<ReadonlyMap<string, CardFailure>>(new Map());
+  const [reopened, setReopened] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
 
   useEffect(() => {
     let live = true;
+    const reread = [...answered.current];
     void (async () => {
       for (;;) {
         const b = await bounded(loadBatch(api, batchId));
@@ -186,12 +219,15 @@ export function useQuestionsStep(batchId: string) {
         );
         const entries = await Promise.all(
           listed.map(async (f): Promise<readonly [string, FileData] | Failed> => {
-            const [review, dups, clarifying, signs] = await Promise.all([
+            // Only a file whose new reading left something open: with the engine off no request is added.
+            const [engine, review, dups, clarifying, signs] = await Promise.all([
+              f.engine?.length ? bounded(loadReading(api, batchId, f.fileId)) : null,
               bounded(loadReview(api, batchId, f.fileId)),
               bounded(loadDuplicates(api, batchId, f.fileId)),
               bounded(loadReviewRows(api, batchId, f.fileId, "needs-clarification", null)),
               bounded(loadReviewRows(api, batchId, f.fileId, "sign-unconfirmed", null)),
             ]);
+            if (engine && !engine.ok) return engine;
             if (!review.ok) return review;
             const dateRow = async (fileId: string, r: typeof review.data) => {
               const ex = dateExample(r);
@@ -216,6 +252,7 @@ export function useQuestionsStep(batchId: string) {
               f.fileId,
               {
                 review: shown,
+                reading: engine?.data.reading ?? null,
                 duplicates: dups.data.items,
                 clarifying: clarifying.ok ? clarifying.data.items : [],
                 firstError: first ? { row: first.row } : null,
@@ -243,11 +280,13 @@ export function useQuestionsStep(batchId: string) {
         });
         return;
       }
-    })();
+    })().then(() => {
+      if (live && reread.length > 0) release(reread);
+    });
     return () => {
       live = false;
     };
-  }, [api, batchId, round]);
+  }, [api, batchId, round, release]);
 
   const questions: readonly Question[] = useMemo(
     () => (view.kind === "ready" ? questionsOf(view.files, view.data, view.readiness) : []),
@@ -275,6 +314,31 @@ export function useQuestionsStep(batchId: string) {
     [api, batchId],
   );
 
+  /** ENG-08@engine FR 5, FR 7: one tap of the card — the answer to the reading shown, then the step is read again. */
+  const answerCard = useCallback(
+    async (fileId: string, parseId: string, set: Answers) => {
+      setPosting((s) => new Set(s).add(fileId));
+      const without = (m: ReadonlyMap<string, CardFailure>) =>
+        new Map([...m].filter(([id]) => id !== fileId));
+      setCardFailures(without);
+      const o = await bounded(sendAnswer(api, batchId, fileId, parseId, set));
+      const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
+      if (o.ok) {
+        const again = o.data.reopened.flatMap(({ table, field }) =>
+          (OPENED_BY[field] ?? [field]).map((name) => fieldKey({ table, field: name })),
+        );
+        setReopened((m) => new Map(m).set(fileId, new Set(again)));
+      } else setCardFailures((m) => new Map(m).set(fileId, { conflict, failure: failureOf(o) }));
+      if (o.ok || conflict) {
+        answered.current.add(fileId);
+        setRound((n) => n + 1);
+      } else release([fileId]);
+      // Both draw a new card: the caller gives it the focus the pressed button lost.
+      return o.ok || conflict;
+    },
+    [api, batchId, release],
+  );
+
   const reload = useCallback(() => {
     setView({ kind: "loading" });
     setRound((n) => n + 1);
@@ -283,5 +347,19 @@ export function useQuestionsStep(batchId: string) {
   // Reads the step again in place (no «loading» view): decisions were saved outside `answer`.
   const refresh = useCallback(() => setRound((n) => n + 1), []);
 
-  return { view, questions, clear, round, refresh, answer, deciding, decisionFailure, reload };
+  return {
+    view,
+    questions,
+    clear,
+    round,
+    refresh,
+    answer,
+    deciding,
+    decisionFailure,
+    reload,
+    answerCard,
+    posting,
+    cardFailures,
+    reopened,
+  };
 }
