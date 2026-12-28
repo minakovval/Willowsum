@@ -140,6 +140,37 @@ export interface EngineByRateRow {
   readonly into: string;
 }
 
+/** How a column's values look: the vocabulary of account memory (ENG-09@engine FR 2). Null — not known. */
+export interface EngineLook {
+  readonly type: "date" | "number" | "text" | null;
+  readonly dateOrder: "dmy" | "mdy" | "ymd" | null;
+  readonly decimalMark: "." | "," | null;
+  readonly signNotation: "minus" | "trailing-minus" | "parentheses" | "word" | "unsigned" | null;
+}
+
+/** A proven or a person's value and the columns (from 0) it is about. */
+export interface EngineFact<V> {
+  readonly value: V;
+  readonly basis: "proof" | "person";
+  readonly columns: readonly number[];
+}
+
+/**
+ * What the file proves of one table (ENG-09@engine FR 12): codes and column numbers only, never content. An absent
+ * entry is not proven.
+ */
+export interface EngineFacts {
+  readonly amount?: EngineFact<"single" | "debit-credit">;
+  readonly balance?: EngineFact<"printed" | "none">;
+  readonly dateOrder?: EngineFact<"dmy" | "mdy" | "ymd">;
+  /** `undistinguished`: the date columns are the same in all rows. */
+  readonly primaryDate?: EngineFact<null> | { readonly undistinguished: true };
+  readonly number?: EngineFact<"." | ",">;
+  /** A rule by type words is not told: its words are content of the file. */
+  readonly direction?: EngineFact<{ readonly rule: "as-marked" | "reversed" | "columns" }>;
+  readonly fee?: EngineFact<"included" | "separate">;
+}
+
 export interface EngineTable {
   /** Absent where there is nothing to convert. */
   readonly byRate?: readonly EngineByRateRow[];
@@ -149,7 +180,11 @@ export interface EngineTable {
     readonly header: string | null;
     readonly role: string | null;
     readonly formatSign?: true;
+    /** Of the role. This, `look` and `facts` are absent in a reading stored before they were told. */
+    readonly basis?: "proof" | "strong" | "person" | "open";
+    readonly look?: EngineLook;
   }[];
+  readonly facts?: EngineFacts;
   readonly roles: {
     readonly amount: RoleSet["amount"] | null;
     readonly balance: RoleSet["balance"];
