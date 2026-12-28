@@ -32,6 +32,8 @@ export interface EngineInput {
   readonly country?: string | null;
   /** The account of the app the person imports into. */
   readonly account: EngineAccount | null;
+  /** ENG-05@engine FR 10: the account's currency the person chose; given, it stands for `account.currency`. */
+  readonly chosenCurrency?: string | null;
   readonly previous?: EnginePrevious | null;
 }
 
@@ -56,6 +58,12 @@ export interface EngineTableAnswers {
   readonly feeIncluded?: boolean;
 }
 
+/** ENG-07@engine FR 12: the bank's balance as typed, exact decimal texts; `opening` only when no start is known. */
+export interface EngineBalance {
+  readonly closing: string;
+  readonly opening?: string;
+}
+
 export interface EngineAnswers {
   readonly encoding?: string;
   readonly delimiter?: string;
@@ -66,6 +74,7 @@ export interface EngineAnswers {
   };
   /** «Рік правильний»: the years the file's `old-year` fields show; a list once there are several. */
   readonly oldYear?: number | readonly number[];
+  readonly balance?: EngineBalance;
   /** By the first record of the table. */
   readonly tables?: Readonly<Record<string, EngineTableAnswers>>;
 }
@@ -95,6 +104,8 @@ export interface EngineOpenField {
   /** A record to show. */
   readonly example: number | null;
   readonly unshown: number;
+  /** ENG-05@engine FR 10: the chosen currency against what the file proves: codes only. */
+  readonly contradiction?: { readonly chosen: string; readonly file: readonly string[] };
 }
 
 export interface EngineOperation {
@@ -151,6 +162,10 @@ export interface EngineGroup {
   readonly reason: string;
   readonly difference: { readonly kind: string; readonly value: string } | null;
   readonly review: readonly number[];
+  /** The printed closing balance, as `GroupStatus.closing`. */
+  readonly closing: string | null;
+  /** The printed opening balance, as `GroupStatus.opening`. */
+  readonly opening: string | null;
 }
 
 export interface EngineStatus {
@@ -164,6 +179,8 @@ export interface EngineReading {
   readonly engineVersion: string;
   /** Why the file is not read; every list below is then empty. */
   readonly refused: string | null;
+  /** What a text file's records were cut by, answered or not (null: aligned columns); absent for a book. */
+  readonly delimiter?: string | null;
   readonly tables: readonly EngineTable[];
   readonly open: readonly EngineOpenField[];
   readonly blocks: readonly EngineBlock[];
@@ -185,5 +202,9 @@ export interface EngineReading {
   readonly replaced: readonly number[];
   readonly rejected: readonly EngineRejected[];
   readonly status: EngineStatus;
+  /** ENG-07@engine FR 12: what may be typed for the file now; absent or null — nothing. Set after the worker. */
+  readonly balanceEntry?: "closing" | "closing-and-opening" | null;
+  /** The typed balance the status stands on; `startConfirmed` — the start is printed or the statement before's. */
+  readonly entered?: { readonly closing: string; readonly startConfirmed: boolean };
   readonly review: boolean;
 }

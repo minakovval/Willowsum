@@ -113,6 +113,8 @@ export function compose(
   const rejected: EngineRejected[] = [];
   const work = newWork();
   const account = input.account;
+  const chosenCurrency =
+    input.chosenCurrency !== undefined ? input.chosenCurrency : (account?.currency ?? null);
   const sheetEnd = (record: number) => sheets.find(({ start }) => start > record)?.start ?? cells.length;
   const sheetStart = (record: number) => sheets.findLast(({ start }) => start <= record)!.start;
   const inTable = new Set(
@@ -145,7 +147,7 @@ export function compose(
           excel: source.excel(table),
           lines: joined(cells, beside[at]!.above),
           around: beside[at]!.around,
-          chosenCurrency: account?.currency ?? null,
+          chosenCurrency,
           country: input.country ?? null,
           account: account?.id ?? null,
           previous,
@@ -384,7 +386,11 @@ function accountsOf(
     sheets,
     tables: listed,
     currencies,
-    chosen: own && { id: own.id, number: own.number ?? null, currency: own.currency ?? null },
+    chosen: own && {
+      id: own.id,
+      number: own.number ?? null,
+      currency: input.chosenCurrency !== undefined ? input.chosenCurrency : (own.currency ?? null),
+    },
   };
   let kept: AccountsAnswers = {};
   let reading = decideAccounts(given, kept);
@@ -555,7 +561,24 @@ function openOf(read: TableRead): EngineOpenField[] {
         unshown: own?.unshown ?? 0,
       });
     });
-  return [...money, ...rest];
+  return [...money, ...rest, ...contradictedBy(table, result)];
+}
+
+/** ENG-05@engine FR 10, AC 11: both facts and a row that prints the other currency; neither is taken silently. */
+function contradictedBy(table: number, result: SearchResult): EngineOpenField[] {
+  const contradiction = result.money?.contradiction;
+  if (!contradiction) return [];
+  // The search's own `example` is a place among the rows it read, not a record.
+  const operations = result.reading?.operations ?? [];
+  const other =
+    operations.find((one) => one.currency !== null && one.currency !== contradiction.chosen) ?? operations[0];
+  return [
+    openField("account-currency", {
+      table,
+      example: other?.record ?? null,
+      contradiction: { chosen: contradiction.chosen, file: [...contradiction.file] },
+    }),
+  ];
 }
 
 function oldYearOf(

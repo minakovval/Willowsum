@@ -14,6 +14,7 @@ import {
   bankDirectory,
   createAccountCandidates,
   createAccountDirectory,
+  createStartBalances,
   createAccountNames,
   createAccountList,
   createAccountsServices,
@@ -1044,6 +1045,10 @@ const server = buildServer({
                           flags.isEnabled(householdId, "import.legacy-currencies"),
                         // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
                         newEngine: () => Promise.resolve(false),
+                        startBalances: createStartBalances(
+                          databases.for("accounts"),
+                          createLedger(databases.for("ledger")),
+                        ),
                         readEngine: (bytes, input, answers) =>
                           apiParser!.readEngine(() => Promise.resolve(bytes), input, answers),
                         readBoth: (bytes, statement, input, answers) =>

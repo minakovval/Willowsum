@@ -425,6 +425,18 @@ describe("IMP-08@main-flows FR 7: the existing account a row is offered, and why
     ]);
   });
 
+  it("ENG-07@engine FR 12: a closing balance the person typed for the last statement proposes no account", async () => {
+    const space = await newSpace();
+    await imported(space, statement(BANK, JANUARY), "79.00", "Основний");
+    const { rowCount } = await db.owner.query(
+      `UPDATE import_sessions.file_checks SET checks = jsonb_set(checks, '{bounds,closingEntered}', 'true')
+        WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(rowCount).toBe(1);
+    expect(await proposedFor(space, statement("Інший Банк", AFTER))).toEqual([null]);
+  });
+
   it("IMP-08@main-flows AC58: three matching operations are a guess and two are nothing", async () => {
     const space = await newSpace();
     const account = await imported(space, statement(BANK, JANUARY), "79.00", "Основний");

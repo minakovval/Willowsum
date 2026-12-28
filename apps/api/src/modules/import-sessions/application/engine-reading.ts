@@ -26,6 +26,8 @@ export interface EngineReadingView {
   readonly reading: Pick<EngineReading, "status" | "open" | "blocks" | "skippedSheets" | "review" | "tables">;
   /** The answers the reading used. */
   readonly answers: EngineAnswers;
+  /** ENG-07@engine FR 12: what may be typed now; the computed balance itself is in no view. */
+  readonly balanceEntry: NonNullable<EngineReading["balanceEntry"]> | null;
 }
 
 /** Null — the space is not on the new engine, or the file's parse has no reading of it. Nothing is written. */
@@ -52,8 +54,11 @@ export async function engineReadingOf(
   const plain = await ctx.open(parsePurpose(batchFileId, parseId), found.rowsSealed);
   const { engine } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   if (!engine) return null;
+  // An answer a later parse of the file could not use stays kept, and is not told as in force.
+  const { balance, ...answers } = without(found.answers, engine.rejected).answers;
   return {
     parseId,
+    balanceEntry: engine.balanceEntry ?? null,
     reading: maskedAll({
       status: engine.status,
       open: engine.open,
@@ -68,7 +73,7 @@ export async function engineReadingOf(
         chronological: null,
       })),
     }),
-    // An answer a later parse of the file could not use stays kept, and is not told as in force.
-    answers: maskedAll(without(found.answers, engine.rejected).answers),
+    // The typed figures go back as typed: they are the person's own, and masking would change them.
+    answers: { ...maskedAll(answers), ...(balance && { balance }) },
   };
 }

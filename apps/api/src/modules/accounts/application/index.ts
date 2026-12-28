@@ -122,3 +122,4 @@ export {
   type CreditCardView,
   type SaveStatementResult,
 } from "./credit-cards.ts";
+export { balanceBeforeDay } from "./start-balance.ts";

@@ -5,21 +5,25 @@ import {
   type EngineRejected,
   type ReadOptions,
 } from "../../file-parsers/index.ts";
-import { readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
+import { choiceOver, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
+import { chosenCurrencyOf, readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
 import {
   answersPlain,
+  amountColumns,
   AnswersRefused,
   ANSWERS_MAX_BYTES,
-  amountColumns,
   auditedAnswers,
   engineAnswersPurpose,
+  reopenedByAccount,
   reopenedByColumns,
+  type AccountTold,
   withAnswer,
   without,
   type AnswerField,
   type AnswersChange,
 } from "./engine-answers.ts";
 import { rowFacts } from "./typed-fields.ts";
+import { carryReread, sameMismatch } from "./reread-decisions.ts";
 import { underFill } from "./fill-amount.ts";
 import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
 import {
@@ -124,6 +128,8 @@ export type ReparseRecipe =
 interface AnswersChoice {
   readonly kind: "answers";
   readonly answers: EngineAnswers;
+  /** ENG-05@engine FR 10: the decisions to read under, where they are not yet the stored ones (a preview). */
+  readonly decisions?: readonly Decided[];
 }
 
 /** What a file is read again with: a recipe, or the answers. */
@@ -148,7 +154,8 @@ export interface ReparseRowSide {
 
 /** The decisions of one kind the new reading loses, to be made again. */
 export interface LostDecisions {
-  readonly kind: DecisionInput["kind"];
+  /** A look at the rows is never «lost»: every reading asks for its own. */
+  readonly kind: Exclude<DecisionInput["kind"], "rows-reviewed">;
   readonly count: number;
   /** For `file-account`: the accounts, as the old reading named them; empty — the file's one account. */
   readonly accounts: readonly { readonly name: string; readonly currency: string | null }[];
@@ -309,8 +316,11 @@ function inputOf(d: Decided, row: number | undefined, accounts: AccountMatch): D
 /** The lost decisions by kind, in the order of their first one; `file-account` with the accounts' names. */
 function lostByKind(lost: readonly Decided[], before: FileReview): readonly LostDecisions[] {
   const found = new Map(before.checks.accounts?.accounts.map((a) => [a.key, a]));
-  const kinds = new Map<DecisionInput["kind"], Decided[]>();
-  for (const d of lost) kinds.set(d.decision.kind, [...(kinds.get(d.decision.kind) ?? []), d]);
+  const kinds = new Map<LostDecisions["kind"], Decided[]>();
+  for (const d of lost) {
+    const { kind } = d.decision;
+    if (kind !== "rows-reviewed") kinds.set(kind, [...(kinds.get(kind) ?? []), d]);
+  }
   return [...kinds].map(([kind, of]) => ({
     kind,
     count: of.length,
@@ -363,6 +373,13 @@ export function carryDecisions(
     // IMP-05@main-flows FR 7: taking typed fields back leaves nothing to carry, and nothing to lose.
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
+    // ENG-07@engine FR 14: the rows looked at were the ones of the reading before.
+    if (stored.kind === "rows-reviewed") continue;
+    // IMP-17@engine FR 1, FR 2: the choice about the balance answers the mismatch it was made on, not another one.
+    if (stored.kind === "balance" && after && !sameMismatch(before, after)) {
+      lost.push(d);
+      continue;
+    }
     // ENG-08@engine FR 7: an answer may change a row's date, sign or currency; what the person left out stays out.
     const numbered = sameNumbers && stored.kind === "row" && stored.action !== "import-anyway";
     const at = (one: number) => (!numbered ? pairs.get(one) : rowsOfEvents.has(one) ? one : undefined);
@@ -697,7 +714,7 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: Reread): Pro
     cur.parse.asStatement ?? false,
     (await ctx.ports.legacyCurrencies?.(ctx.householdId)) ?? false,
   );
-  if (choice.kind === "answers") return readAnswered(ctx, cur, bytes, account, statement, choice.answers);
+  if (choice.kind === "answers") return readAnswered(ctx, cur, bytes, account, statement, choice);
   const recipe: ParseRecipe =
     choice.kind === "template"
       ? choice.recipe
@@ -721,16 +738,18 @@ async function readAnswered(
   bytes: Uint8Array,
   account: ParseAccount | null,
   statement: Parameters<typeof withRecipe>[3],
-  answers: EngineAnswers,
+  { answers, decisions }: AnswersChoice,
 ): Promise<NewReading> {
   const { ports, householdId } = ctx;
   const used = cur.parse.usedRecipeId ? await ports.recipe(householdId, cur.parse.usedRecipeId) : null;
   const previous = {
     previousStatement: (id: string, batchId: string) => ctx.run((tx) => tx.previousStatement(id, batchId)),
+    decisions: async (batchId: string) => decisions ?? ctx.run((tx) => tx.decisions(batchId)),
   };
   const file = {
     householdId,
     batchId: cur.parse.batchId,
+    fileId: cur.parse.batchFileId,
     bytes,
     uploadedAt: cur.uploadedAt,
     accountId: account ? cur.parse.accountId : null,
@@ -890,6 +909,97 @@ async function previewGated(
     recipeFormat: next.recipeFormat,
   };
 }
+
+/**
+ * ENG-05@engine FR 10, AC 10: the preview of another account currency. A file the new engine read, and is told another
+ * currency by the choice, is read again with it, under the re-parse gate; the rest show their stored rows. Nothing is
+ * stored, and no transaction is open while the worker reads.
+ */
+export async function previewCurrencyChoice(
+  ctx: ReparseContext,
+  walletsOf: Parameters<typeof previewAccountCurrency>[2],
+  batchId: string,
+  input: Parameters<typeof previewAccountCurrency>[4],
+): Promise<
+  CurrencyPreview & {
+    readonly reopened?: readonly AnswerField[];
+    readonly decisionsLost?: readonly LostDecisions[];
+  }
+> {
+  const shown = (tx: ParseBatchesTx, rereads?: ReadonlyMap<string, RereadRows>) =>
+    previewAccountCurrency(tx, ctx.open, walletsOf, batchId, input, rereads);
+  if (!ctx.ports.readEngine || !(await ctx.ports.newEngine?.(ctx.householdId))) return ctx.run(shown);
+  const before = await ctx.run(async (tx) => {
+    // Every refusal of the choice and of the batch's state comes first: a refused choice reads nothing.
+    const plain = await shown(tx);
+    const reviews = await tx.reviews(batchId);
+    const decisions = await tx.decisions(batchId);
+    const chosen = choiceOver(input, reviews, decisions);
+    const files = [];
+    for (const review of chosen.files) {
+      if (!review.checks.engine) continue;
+      const cur = await current(tx, ctx.open, batchId, review.batchFileId, true);
+      const stored = await storedAnswers(tx, ctx.ports, ctx.householdId, review.batchFileId);
+      files.push({ cur, stored, review });
+    }
+    const slot = slotOf(chosen.chosen);
+    return { plain, reviews, decisions, next: chosen.next, slot, files };
+  });
+  const changed: ((typeof before.files)[number] & {
+    readonly was: AccountTold;
+    readonly now: AccountTold;
+  })[] = [];
+  for (const file of before.files) {
+    const { accountId, batchFileId } = file.cur.parse;
+    const account = accountId ? await ctx.ports.account(ctx.householdId, accountId) : null;
+    // The account stays, so only the currency chosen for it may be another.
+    const told = (decisions: readonly Decided[]): AccountTold => ({
+      currency: chosenCurrencyOf(batchFileId, account, decisions),
+      holds: null,
+    });
+    const [was, now] = [told(before.decisions), told(before.next)];
+    if (was.currency !== now.currency) changed.push({ ...file, was, now });
+  }
+  if (changed.length === 0) return before.plain;
+  return gated(ctx, async () => {
+    const rereads = new Map<string, RereadRows>();
+    const reopened: AnswerField[] = [];
+    const lost = new Map<string, Decided>();
+    for (const { cur, stored, review, was, now } of changed) {
+      const read = (answers: EngineAnswers) =>
+        readAgain(ctx, cur, { kind: "answers", answers, decisions: before.next });
+      const asked = reopenedByAccount(stored, was, now);
+      let next = await read(asked.answers);
+      // The re-read may take another amount column: what was answered about the old one is asked again.
+      const columns = reopenedByColumns(
+        asked.answers,
+        amountColumns(cur.sealed.engine!.tables),
+        next.engine!.tables,
+      );
+      if (columns.dropped.length > 0) next = await read(columns.answers);
+      reopened.push(...asked.dropped, ...columns.dropped);
+      const after = { ...review, checks: maskedChecks(await checksOf(ctx, next.parsed, batchId)) };
+      const events = next.parsed.events.events;
+      const carry = carryReread(review, after, before.reviews, before.next, events, new Set([before.slot]));
+      for (const d of carry.lost) lost.set(d.slot, d);
+      rereads.set(cur.parse.batchFileId, {
+        events: next.parsed.events.events,
+        analysis: next.parsed.analysis,
+      });
+    }
+    const result = await ctx.run(async (tx) => {
+      for (const { cur } of changed) {
+        const now = await current(tx, ctx.open, batchId, cur.parse.batchFileId, true);
+        if (now.parse.parseId !== cur.parse.parseId) throw new BatchStateErrorFor(now.state);
+      }
+      return shown(tx, rereads);
+    });
+    const decisionsLost = lostByKind([...lost.values()], changed[0]!.review);
+    return { ...result, reopened, decisionsLost };
+  });
+}
+
+type CurrencyPreview = Awaited<ReturnType<typeof previewAccountCurrency>>;
 
 /** IMP-09@PoC FR 6: rows of the live preview — as many as the raw table's window (default 200, at most 500). */
 export const REPARSE_ROWS_LIMITS = { rows: 200, maxRows: 500, textChars: 200 } as const;
@@ -1147,10 +1257,11 @@ async function writeReading(
       { events: cur.sealed.events.events, analysis: cur.sealed.analysis, review, decisions },
       { events: next.parsed.events.events, analysis: next.parsed.analysis, review: recorded.result },
       filesWith(reviews, recorded.result),
-      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold.
+      // Records are cut by the encoding and the delimiter alone: without a change of them the numbers hold. The
+      // delimiter is the one each reading used: any answer may settle it where the file leaves it open.
       answered !== undefined &&
         answered.stored.encoding === answered.answers.encoding &&
-        answered.stored.delimiter === answered.answers.delimiter,
+        cur.sealed.engine?.delimiter === next.engine?.delimiter,
     );
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);
@@ -1298,6 +1409,9 @@ async function answerGated(
     // An encoding or a delimiter the file does not read in is a refusal, never dropped: the tables went with it.
     if (rejected.some((r) => (r.field === "encoding" || r.field === "delimiter") && change.set?.[r.field]))
       throw new ParseRefused("CORRUPTED");
+    // ENG-07@engine FR 12: a balance sent now that cannot be used is refused with its reason, and nothing is written.
+    const refused = change.set?.balance && rejected.find((r) => r.field === "balance");
+    if (refused) throw new AnswersRefused([{ path: "set.balance", issue: refused.code }]);
     const unused = without(answers, rejected);
     const left =
       unused.dropped.length > 0 ? unused : reopenedByColumns(answers, columns, next.engine!.tables);

@@ -1,6 +1,6 @@
 // The person's answers at the boundary (ENG-08 FR 6, FR 9): their shape is checked, and one that no longer fits is
 // listed as rejected and read without, never thrown and never dropped in silence.
-import { Decimal, DomainError } from "@willowsum/domain-kernel";
+import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal, DomainError } from "@willowsum/domain-kernel";
 
 import {
   DATE_ORDERS,
@@ -11,7 +11,7 @@ import {
   type TableAnswers,
 } from "../../domain/engine/index.ts";
 import { plain } from "./plain.ts";
-import type { EngineAnswers, EngineRejected, EngineTableAnswers } from "./types.ts";
+import type { EngineAnswers, EngineBalance, EngineRejected, EngineTableAnswers } from "./types.ts";
 
 type Check = (value: unknown) => boolean;
 
@@ -42,6 +42,20 @@ const isoDate: Check = (value) =>
 /** An account of the app or «skip»: an id, never free text. */
 const id: Check = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const decimal: Check = (value) => typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value);
+
+const amount: Check = (value) => {
+  const parts = typeof value === "string" ? /^-?(0|[1-9]\d*)(?:\.(\d+))?$/.exec(value) : null;
+  return (
+    parts !== null &&
+    parts[1]!.length <= AMOUNT_MAX_INTEGER_DIGITS &&
+    (parts[2]?.length ?? 0) <= AMOUNT_MAX_SCALE
+  );
+};
+const balance: Check = (value) =>
+  record(value) &&
+  Object.keys(value).every((key) => key === "closing" || key === "opening") &&
+  amount(value["closing"]) &&
+  (value["opening"] === undefined || amount(value["opening"]));
 
 /** In the order they are tried: an answer about amounts is read once the columns are settled. */
 const TABLE_FIELDS = {
@@ -127,6 +141,7 @@ export function shapedAnswers(given: unknown, rejected: EngineRejected[]): Engin
       owners: taken(owners, "owners", (value) => record(value) && Object.values(value).every(id)) as
         Record<string, string> | undefined,
     },
+    balance: taken(given["balance"], "balance", balance) as EngineBalance | undefined,
     tables,
   });
 }

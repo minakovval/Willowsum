@@ -152,6 +152,7 @@ export type {
   AccountEvidence,
   BatchFlag,
   BatchFlagCode,
+  EngineChecks,
   MismatchReason,
   Severity,
   StatementChecks,

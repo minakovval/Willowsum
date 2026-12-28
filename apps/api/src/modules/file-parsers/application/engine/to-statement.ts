@@ -5,6 +5,7 @@ import { isReadRow, type StatementEvent } from "../../domain/events.ts";
 import type { BatchFlag } from "../../domain/review.ts";
 import { FLAG_SEVERITY } from "../../domain/review.ts";
 import type { StatementParse } from "../parse-statement.ts";
+import { engineChecksOf } from "./review-rule.ts";
 import { textDigest } from "./text.ts";
 import type { EngineAccount, EngineOperation, EngineReading } from "./types.ts";
 
@@ -148,15 +149,20 @@ function unread(line: Line, old: StatementEvent | undefined): StatementEvent {
   };
 }
 
-/** The last printed balance of the one table, and only where the engine proved it. */
-function closingOf({ tables, status }: EngineReading, holds: EngineAccount["holds"] | null): string | null {
+/**
+ * The printed closing balance of the one table: where the engine proved it, or found that it does not agree — then the
+ * person chooses whether the account takes it (IMP-17@engine FR 2).
+ */
+function closingOf(
+  { tables, status, entered }: EngineReading,
+  holds: EngineAccount["holds"] | null,
+): string | null {
   // How a printed debt is signed is not proven here.
   if (holds === "debt" || tables.length !== 1 || status.groups.length !== 1) return null;
-  if (!status.groups[0]!.status.startsWith("verified")) return null;
-  const [{ operations, chronological }] = tables as [EngineReading["tables"][number]];
-  const last = chronological?.at(-1);
-  const operation = operations.find(({ record }) => record === last);
-  return operation?.balance ?? null;
+  const [group] = status.groups as [EngineReading["status"]["groups"][number]];
+  if (!group.status.startsWith("verified") && group.status !== "mismatch") return null;
+  // ENG-07@engine FR 12: the typed figure is the bank's closing balance.
+  return entered?.closing ?? group.closing;
 }
 
 const KEPT_FLAGS = new Set<BatchFlag["code"]>(["formula-cells", "hidden-sheets", "foreign-account"]);
@@ -186,14 +192,19 @@ export function statementOfEngine(
   old: StatementParse,
   reading: EngineReading,
   holds: EngineAccount["holds"] | null,
+  /** The person's answers in force are not empty (ENG-07@engine FR 9). */
+  answered = false,
+  /** ENG-05@engine FR 10: the currency the person chose for the account, a new one's too. */
+  chosen: string | null = null,
 ): EngineStatement | null {
   const owned = reading.blocks.filter((block) => block.owner.value !== "skip");
   if ((old.checks.accounts?.accounts.length ?? 0) > 1 || owned.length > 1) return null;
   const before = new Map(old.events.events.map((event) => [event.row, event]));
   const operations = reading.tables.flatMap((table) => table.operations);
   const counted = new Set(operations.map(({ record }) => record));
-  // No account, or a currency the file leaves open: nothing is lent.
-  const unsettled = holds === null || reading.open.some(({ field }) => field === "currency");
+  // No account and no chosen currency, or a currency the file leaves open: nothing is lent.
+  const unsettled =
+    (holds === null && chosen === null) || reading.open.some(({ field }) => field === "currency");
   const events = [
     ...operations.map((operation) => eventOf(operation, before.get(operation.row), unsettled)),
     ...reading.report.flatMap((line) =>
@@ -204,12 +215,24 @@ export function statementOfEngine(
   const currency = currencies.length === 1 ? currencies[0]! : null;
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
   const closing = closingOf(reading, holds);
-  const review = reading.review || reading.open.length > 0 || !reading.status.status.startsWith("verified");
+  const engine = engineChecksOf(reading, answered);
+  const review = engine.review !== null || engine.open.length > 0;
+  const mismatch = reading.status.status === "mismatch";
+  const difference = reading.status.groups.find(({ status }) => status === "mismatch")?.difference?.value;
   const flags: BatchFlag[] = [
     ...old.checks.flags.filter(({ code }) => KEPT_FLAGS.has(code)),
-    ...(closing === null
-      ? [{ code: "balance-not-checked" as const, severity: FLAG_SEVERITY["balance-not-checked"] }]
-      : []),
+    // IMP-17@engine FR 1: a mismatch waits for the balance choice, whether or not a balance can be set.
+    ...(mismatch
+      ? [
+          {
+            code: "checksum-mismatch" as const,
+            severity: FLAG_SEVERITY["checksum-mismatch"],
+            ...(difference !== undefined && { difference }),
+          },
+        ]
+      : closing === null
+        ? [{ code: "balance-not-checked" as const, severity: FLAG_SEVERITY["balance-not-checked"] }]
+        : []),
   ];
   const { card, detected, account, userColumns, sheets } = old.checks;
   return {
@@ -236,6 +259,8 @@ export function statementOfEngine(
           opening: null,
           closing,
           currency,
+          // A person's figure is no evidence for another file.
+          ...(reading.entered && closing !== null && { closingEntered: true as const }),
         },
         account,
         signs: { rows: [], unconfirmed: [], card: null },
@@ -252,7 +277,7 @@ export function statementOfEngine(
         ...(detected && { detected: withCurrency(detected, currency) }),
         ...(userColumns && { userColumns }),
         ...(sheets && { sheets }),
-        ...(review && { engineReview: true as const }),
+        engine,
       },
     },
     engine: {
