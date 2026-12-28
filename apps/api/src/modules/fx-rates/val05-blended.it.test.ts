@@ -370,6 +370,33 @@ describe("VAL-05@accounts: which source serves a pair (real PostgreSQL)", () => 
     expect(before).toEqual({ rate: "150", date: "2026-04-02", source: "ECB" });
   });
 
+  it("VAL-05@accounts AC16: a past hole of a whole source keeps the older official rate after the source goes on", async () => {
+    // Nothing from 2026-12-11 to 2026-12-27; a later day must not make the earlier ones look dropped.
+    await seed("rates", [
+      ["2026-12-10", "KZT", "0.08"],
+      [TODAY, "USD", "40"],
+    ]);
+    await seed("eur_rates", [
+      ["2026-12-10", "ISK", "150"],
+      [TODAY, "USD", "1.1"],
+    ]);
+    await blended([
+      ["2026-12-20", "KZT", "500"],
+      ["2026-12-20", "UAH", "50"],
+      ["2026-12-20", "ISK", "160"],
+    ]);
+    expect(await read("KZT", "UAH", "2026-12-20")).toEqual({
+      rate: "0.08",
+      date: "2026-12-10",
+      source: "NBU",
+    });
+    expect(await read("EUR", "ISK", "2026-12-20")).toEqual({
+      rate: "150",
+      date: "2026-12-10",
+      source: "ECB",
+    });
+  });
+
   it("VAL-05@accounts AC15: HRK has no third-source rate from 2023, only the fixed one", async () => {
     await blended([
       [TODAY, "HRK", "7"],

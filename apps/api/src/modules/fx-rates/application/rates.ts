@@ -92,8 +92,7 @@ const publishes = (day: RatesOfDate | null): boolean =>
 
 /**
  * Official sources first (VAL-05@accounts FR 8). The third source serves a pair only when neither the NBU nor the
- * ECB has a day for it, or each that has one no longer publishes it and the third source's day is newer. An official
- * source that lags as a whole keeps the pair.
+ * ECB has a day for it, or each that has one no longer publishes it and the third source's day is newer.
  */
 function choose(
   ecb: RatesOfDate | null,
