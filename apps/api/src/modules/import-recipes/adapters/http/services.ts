@@ -5,6 +5,7 @@ import type { AuditLog } from "../../../audit/index.ts";
 import {
   applyHandOff,
   RECIPE_ENTITY,
+  type FormatsDeps,
   type RecipeHandOff,
   type RecipesAudit,
   type RecipesDeps,
@@ -33,11 +34,20 @@ export interface ImportRecipesServices {
   readonly [BRAND]: true;
   readonly deps: RecipesDeps;
   readonly audit: RecipesAudit;
+  /** ENG-09: the account memory's routes — only where the new engine is on; null — no byte keys, so no routes. */
+  readonly memory: {
+    readonly enabled: (householdId: string) => Promise<boolean>;
+    readonly keys: FormatsDeps["keys"];
+  } | null;
 }
 
 export function createImportRecipesServices(options: {
-  /** The space keys (household's `createSpaceKeys`): only `seal` is used. */
-  readonly keys: { seal(householdId: string, field: string, plaintext: string): Promise<string> };
+  /** The space keys (household's `createSpaceKeys`): `seal` for a recipe, the byte pair for the account memory. */
+  readonly keys: { seal(householdId: string, field: string, plaintext: string): Promise<string> } & Partial<
+    FormatsDeps["keys"]
+  >;
+  /** ENG-08@engine FR 16: whether the space is on the new engine; left out — off, the memory's routes are 404. */
+  readonly newEngine?: (householdId: string) => Promise<boolean>;
   readonly audit: Pick<AuditLog, "record">;
   readonly clock: { now(): number };
   readonly newId: () => string;
@@ -53,6 +63,8 @@ export function createImportRecipesServices(options: {
   };
 }): ImportRecipesServices {
   const accounts = options.accounts;
+  const { newEngine, keys } = options;
+  const { sealBytes, openBytes } = keys;
   return {
     [BRAND]: true,
     deps: {
@@ -67,6 +79,13 @@ export function createImportRecipesServices(options: {
         : {}),
     },
     audit: recipesAudit(options.audit),
+    memory:
+      newEngine && sealBytes && openBytes
+        ? {
+            enabled: newEngine,
+            keys: { sealBytes: sealBytes.bind(keys), openBytes: openBytes.bind(keys) },
+          }
+        : null,
   };
 }
 

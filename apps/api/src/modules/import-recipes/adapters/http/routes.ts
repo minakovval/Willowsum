@@ -26,6 +26,7 @@ import {
 } from "../../application/index.ts";
 import { isStaleSchema, RECIPE_LIMITS, recipeSchema, unsafeText } from "../../domain/index.ts";
 import { recipesTx } from "../db/store.ts";
+import { accountFormatRoutes } from "./account-format-routes.ts";
 import { handOffNow, importRecipesServices } from "./services.ts";
 
 /**
@@ -457,4 +458,5 @@ export const importRecipesRoutes = [
   deleteImportRecipeRoute,
   listImportRecipeVersionsRoute,
   restoreImportRecipeVersionRoute,
+  ...accountFormatRoutes,
 ];

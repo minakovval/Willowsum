@@ -504,3 +504,81 @@ export function nextFormat(saved: AccountFormat | null, confirmed: Confirmed): N
   );
   return { kind: "version", content, fields: changedFields };
 }
+
+type StoredField = NonNullable<AccountFormatFields[AccountFormatField]>;
+
+/** What a person sets a remembered field to (FR 13). */
+export type FieldChange =
+  { readonly value: unknown; readonly columns: readonly number[] } | { readonly undistinguished: true };
+
+const repeats = (list: readonly unknown[]) => new Set(list).size !== list.length;
+
+/**
+ * The format with one field as a person set it (FR 13), the ground «person», every other field as it was; null — it
+ * says the same as before. A value the schema does not take, a column the format has not, a column or a word named
+ * twice — `AccountFormatError`.
+ */
+export function changeField(
+  saved: AccountFormat,
+  name: AccountFormatField,
+  change: FieldChange,
+): AccountFormat | null {
+  const was = saved.fields[name];
+  const withGround = (ground: "proof" | "person") =>
+    accountFormatSchema.safeParse({
+      ...saved,
+      fields: {
+        ...saved.fields,
+        [name]:
+          "undistinguished" in change
+            ? { undistinguished: true }
+            : { ground, value: change.value, columns: change.columns },
+      },
+    });
+  const parsed = withGround("person");
+  if (!parsed.success || Buffer.byteLength(JSON.stringify(parsed.data)) > ACCOUNT_FORMAT_LIMITS.bytes)
+    throw new AccountFormatError();
+  if (!("undistinguished" in change)) {
+    const value = parsed.data.fields[name] as { value: unknown };
+    const words =
+      name === "states"
+        ? (value.value as { value: string }[])
+        : ((value.value as { types?: { value: string }[] } | null)?.types ?? []);
+    if (repeats(change.columns) || repeats(words.map((w) => w.value))) throw new AccountFormatError();
+  }
+  // With the ground it had, the same answer is the same content.
+  const ground = was && "ground" in was ? was.ground : "person";
+  if (was && canonical(withGround(ground).data!) === canonical(saved)) return null;
+  return parsed.data;
+}
+
+const counted = (keys: readonly string[]): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const key of keys) out[key] = (out[key] ?? 0) + 1;
+  return out;
+};
+
+/** The audit log's longest value. */
+const DESCRIPTION_MAX = 1000;
+
+/**
+ * A field as the audit log holds it (FR 14), without anything of a file: columns by number, the words of states and
+ * types only counted by their meaning, everything else from a closed list; null — not remembered.
+ */
+export function describeField(field: StoredField | undefined): string | null {
+  if (!field) return null;
+  if ("undistinguished" in field) return JSON.stringify({ undistinguished: true });
+  let value: unknown = field.value;
+  const typed = value as { rule?: string; types?: { side: string }[] } | null;
+  if (Array.isArray(value) && typeof value[0] === "object")
+    value = counted((value as { meaning: string }[]).map((s) => s.meaning));
+  else if (typed?.types) value = { rule: typed.rule, ...counted(typed.types.map((t) => t.side).sort()) };
+  const text = JSON.stringify({ ground: field.ground, value, columns: field.columns });
+  if (text.length <= DESCRIPTION_MAX) return text;
+  // Only the columns, and the roles beside them, grow: both are then told by their number.
+  return JSON.stringify({
+    ground: field.ground,
+    value: Array.isArray(value) ? counted(value as string[]) : value,
+    columns: field.columns.length,
+  });
+}
