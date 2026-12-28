@@ -42,44 +42,63 @@ export const REFRESH_JOB = defineJob({ name: "reports.refresh-snapshots", schema
 /** Every snapshot kind: a change of the journal moves them all (net worth and its history; the «report» kind waits for RPT-01, capital-1). */
 export const ALL_KINDS: readonly SnapshotKind[] = ["net-worth", "history"];
 
+/** NFR-04: a batch of marks is one mark, so an import's hundreds of events cost a few. */
+const MARK_BATCH = 50;
+
 /**
  * «Проводку записано» of module ledger (`ledger.entry-recorded` v1), one job per event: the space's snapshots become
  * stale. Light; dead jobs go back daily (`createReportsRecovery`).
  */
-export const ENTRY_RECORDED_JOB = defineJob({ name: "reports.entry-recorded", schema: entryRecorded.schema });
+export const ENTRY_RECORDED_JOB = defineJob({
+  name: "reports.entry-recorded",
+  schema: entryRecorded.schema,
+  batch: MARK_BATCH,
+});
 
 /** «Рахунки net worth змінились» of module accounts (`accounts.net-worth-changed` v1): the same mark. */
 export const ACCOUNTS_CHANGED_JOB = defineJob({
   name: "reports.accounts-changed",
   schema: netWorthAccountsChanged.schema,
+  batch: MARK_BATCH,
 });
 
 /** «Категорії транзакцій змінились» (categorization): the accrued loan interest may have moved (#2212). */
 export const CATEGORIES_CHANGED_JOB = defineJob({
   name: "reports.categories-changed",
   schema: categoriesChanged.schema,
+  batch: MARK_BATCH,
 });
 
 /** «Пари повернень і холдів змінились» (transfer-matching): the proposed transfer pairs may have moved (#2212). */
-export const PAIRS_CHANGED_JOB = defineJob({ name: "reports.pairs-changed", schema: pairsChanged.schema });
+export const PAIRS_CHANGED_JOB = defineJob({
+  name: "reports.pairs-changed",
+  schema: pairsChanged.schema,
+  batch: MARK_BATCH,
+});
 
 /** A transaction's change that moves the proposed pairs and writes nothing to the journal (transactions, #2212). */
 export const PAIRING_CHANGED_JOB = defineJob({
   name: "reports.pairing-changed",
   schema: transactionPairingChanged.schema,
+  batch: MARK_BATCH,
 });
 
 /** The terms of a liability changed (liabilities): a loan's rate moves its accrued interest (#2212). */
 export const TERMS_CHANGED_JOB = defineJob({
   name: "reports.terms-changed",
   schema: liabilityTermsChanged.schema,
+  batch: MARK_BATCH,
 });
 
 /**
  * The space's day ended: the values computed for it are yesterday's (ARC-03 FR 7). Queued by the pass for the moment
  * «today» of the space passes the date it computed; one per date and moment.
  */
-export const DAY_TURN_JOB = defineJob({ name: "reports.day-turn", schema: z.strictObject({}) });
+export const DAY_TURN_JOB = defineJob({
+  name: "reports.day-turn",
+  schema: z.strictObject({}),
+  batch: MARK_BATCH,
+});
 
 /** The jobs that only mark the space's snapshots stale. */
 const MARK_JOBS = [
@@ -174,7 +193,11 @@ export function reportsWorkerQueue(
       // The time of the mark is the time the event is handled, never the entry's own: a recomputation that began before
       // the mark read the journal before the entry was handed over, so the mark must come after its start to be seen.
       ...MARK_JOBS.map((job) =>
-        defineJobHandler({ job, run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now) }),
+        defineJobHandler({
+          job,
+          run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
+          runMany: (_jobs, q) => markSnapshotsStale(q, ALL_KINDS, now),
+        }),
       ),
     ],
   };

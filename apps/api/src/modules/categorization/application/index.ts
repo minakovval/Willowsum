@@ -32,6 +32,7 @@ export {
   checkRule,
   createRule,
   deleteRule,
+  flagsOnly,
   listRules,
   matchingTransactions,
   memoized,

@@ -72,12 +72,17 @@ export interface NewJob {
   readonly runAfter?: Date;
 }
 
-export async function insertJob(q: HouseholdQueryRunner, job: NewJob): Promise<boolean> {
-  if (job.key.length < 1 || job.key.length > DEDUPE_KEY_MAX)
+function checkKey(key: string): void {
+  if (key.length < 1 || key.length > DEDUPE_KEY_MAX)
     throw new Error(`A job key has 1–${DEDUPE_KEY_MAX} characters`);
+}
+
+export async function insertJob(q: HouseholdQueryRunner, job: NewJob): Promise<boolean> {
+  checkKey(job.key);
+  // The clock, not the transaction's start: the jobs one transaction (a batch) enqueues keep their order.
   const result = await q.query(
-    `INSERT INTO jobs (household_id, name, dedupe_key, payload, heavy, traceparent, run_after)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, coalesce($7::timestamptz, now()))
+    `INSERT INTO jobs (household_id, name, dedupe_key, payload, heavy, traceparent, run_after, created_at)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, coalesce($7::timestamptz, clock_timestamp()), clock_timestamp())
      ON CONFLICT (household_id, name, dedupe_key) DO NOTHING`,
     [
       q.householdId,
@@ -91,4 +96,28 @@ export async function insertJob(q: HouseholdQueryRunner, job: NewJob): Promise<b
   );
   if (result.rowCount === 1) await wake(q);
   return result.rowCount === 1;
+}
+
+/**
+ * `insertJob` for many jobs in one statement: the same conflict rule and one wake-up if a row was inserted. Their times
+ * are a microsecond apart, ending now, so they are taken in the given order.
+ */
+export async function insertJobs(q: HouseholdQueryRunner, jobs: readonly NewJob[]): Promise<void> {
+  if (jobs.length === 0) return;
+  for (const job of jobs) checkKey(job.key);
+  const result = await q.query(
+    `INSERT INTO jobs (household_id, name, dedupe_key, payload, heavy, traceparent, run_after, created_at)
+     SELECT $1::uuid, j->>'name', j->>'key', j->'payload', (j->>'heavy')::boolean, j->>'traceparent',
+            coalesce((j->>'runAfter')::timestamptz, t.at), t.at
+       FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS a(j, n)
+       CROSS JOIN LATERAL (SELECT now() - ($3::int - n) * interval '1 microsecond' AS at) t
+      ORDER BY n
+     ON CONFLICT (household_id, name, dedupe_key) DO NOTHING`,
+    [
+      q.householdId,
+      JSON.stringify(jobs.map((job) => ({ ...job, payload: job.payload ?? null }))),
+      jobs.length,
+    ],
+  );
+  if ((result.rowCount ?? 0) > 0) await wake(q);
 }

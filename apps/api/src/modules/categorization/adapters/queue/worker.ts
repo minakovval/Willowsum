@@ -14,6 +14,7 @@ import {
   carryImportMerged,
   takeCarriedBack,
   derivationJob,
+  flagsOnly,
   moveRulesToCategory,
   runPart,
   RUN_PART_SIZE,
@@ -25,7 +26,7 @@ import {
   type TransactionHoldPort,
 } from "../../application/index.ts";
 import { derivationsRun } from "../db/derivations.ts";
-import { rulesTx } from "../db/rules.ts";
+import { rulesTx, shareRules } from "../db/rules.ts";
 import { runsTx } from "../db/runs.ts";
 import { categorizationTx } from "../db/store.ts";
 import {
@@ -58,6 +59,35 @@ async function holdsJob(q: HouseholdQueryRunner, householdId: string, id: string
     id,
   ]);
   return (rowCount ?? 0) > 0;
+}
+
+/**
+ * NFR-04: whether the jobs of new transactions may share one transaction, with the same result as one by one. Not
+ * - while a queued one carries a category the user's file names: «як раніше» of the other rows reads it, so the order in
+ *   which they commit would show;
+ * - while an enabled rule adds tags or flags a transfer: both are written by module transactions, which may then wait for
+ *   a row whose holder waits for a category the batch has written — a wait no database sees.
+ * The rules stay as read until the batch ends.
+ */
+async function newTransactionsBatchable(
+  q: HouseholdQueryRunner,
+  deps: RuleDeps,
+  householdId: string,
+): Promise<boolean> {
+  await shareRules(q);
+  const { rowCount } = await q.query(
+    `SELECT 1 FROM jobs WHERE household_id = $1 AND name = $2 AND state IN ('queued', 'running')
+       AND payload ? 'fileCategoryId' LIMIT 1`,
+    [householdId, TRANSACTION_CREATED_JOB.name],
+  );
+  if ((rowCount ?? 0) > 0) return false;
+  const tx = rulesTx(q);
+  const rules = (await (tx.rulesForNew ?? tx.rules).call(tx, householdId)).filter((r) => r.enabled);
+  if (deps.tags && rules.some((r) => r.tags.length > 0)) return false;
+  if (deps.transfers)
+    for (const categoryId of new Set(rules.map((r) => r.categoryId)))
+      if (await flagsOnly(deps, householdId, { categoryId })) return false;
+  return true;
 }
 
 /**
@@ -148,6 +178,7 @@ export function categorizationWorkerQueue(
       }),
       defineJobHandler({
         job: TRANSACTION_CREATED_JOB,
+        batchable: (jobs, q) => newTransactionsBatchable(q, rules.deps, jobs[0]!.householdId),
         run: async (job, q) => {
           // The routes answer 404 with the flag off, so nobody could switch a rule off: no rule applies either.
           const outcome = (await rules.enabled(job.householdId))
