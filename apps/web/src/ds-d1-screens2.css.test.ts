@@ -80,8 +80,10 @@ describe("design v2 layout, third batch", () => {
 
   it("lines up the comparison's pickers", () => {
     const css = read("planning/compare/compare.css");
-    expect(rule(css, `${V2} .cmp-toolbar`)).toMatch(/align-items:\s*flex-end/);
-    expect(rule(css, `${V2} .cmp-base`)).toMatch(/inline-size:/);
+    // CMP-72: in both designs the label stands left of the list and the row is centred
+    expect(rule(css, ".cmp-toolbar")).toMatch(/align-items:\s*center/);
+    expect(rule(css, ".cmp-base .ws-select")).toMatch(/flex-direction:\s*row/);
+    expect(rule(css, ".cmp-base .ws-select-box")).toMatch(/inline-size:/);
   });
 
   it("draws the native controls of a regular payment as those of v2", () => {
