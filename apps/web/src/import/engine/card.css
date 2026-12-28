@@ -25,3 +25,22 @@
   border-radius: var(--ws-radius-md);
   background: var(--ws-tint-info);
 }
+/* ENG-08@engine FR 11: the facts and the rows of a file, plain lists under one another. */
+.imp-read-facts,
+.imp-read-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.imp-read-facts {
+  display: grid;
+  gap: var(--ws-space-1);
+}
+.imp-read-list {
+  display: grid;
+  padding-inline-start: var(--ws-space-6);
+  gap: var(--ws-space-4);
+}
+.imp-read-list p {
+  margin: 0;
+}
