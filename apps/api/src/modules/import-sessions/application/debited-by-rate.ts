@@ -2,7 +2,12 @@
 // the app's rate. A calculated sum is no answer of the person: it is never stored and is calculated at every read.
 import { Money, convert, type ExchangeRate } from "@willowsum/domain-kernel";
 
-import type { EngineAnswers, EngineReading, EngineTableAnswers } from "../../file-parsers/index.ts";
+import {
+  ANSWER_LIST_MAX,
+  type EngineAnswers,
+  type EngineReading,
+  type EngineTableAnswers,
+} from "../../file-parsers/index.ts";
 
 type Debited = NonNullable<EngineTableAnswers["debited"]>;
 
@@ -24,24 +29,32 @@ async function calculated(
     const table = String(firstRecord);
     const typed = new Set(answers.tables?.[table]?.debited?.map(({ record }) => record));
     // A sum the person typed wins; a row without a date has no day to take a rate of.
-    return byRate.flatMap(({ date, ...row }) =>
+    const open = byRate.flatMap(({ date, ...row }) =>
       date === null || typed.has(row.record) ? [] : [{ ...row, date, table }],
     );
+    // An answer with a longer list would be refused whole: no rate is asked for it.
+    return typed.size + open.length > ANSWER_LIST_MAX ? [] : open;
   });
   if (rows.length === 0) return null;
+  const keyOf = ({ currency, into, date }: (typeof rows)[number]) => `${currency} ${into} ${date}`;
+  const asked = new Map(
+    rows.map((row) => [keyOf(row), { from: row.currency, to: row.into, date: row.date }]),
+  );
   // A rate service that fails leaves the rows without a sum, as a day without a rate does: the file is read.
-  const found = await rates(
-    rows.map(({ currency, into, date }) => ({ from: currency, to: into, date })),
-  ).catch(() => []);
+  const found = await rates([...asked.values()]).catch(() => []);
+  const rateOf = new Map([...asked.keys()].map((key, at) => [key, found[at]]));
   const given = new Map<string, Debited[number][]>();
-  rows.forEach(({ table, record, date, amount, currency }, at) => {
-    const rate = found[at];
-    if (!rate) return;
+  for (const row of rows) {
+    const { table, record, date, amount, currency } = row;
+    const rate = rateOf.get(keyOf(row));
+    if (!rate) continue;
     // The product's rounding to the currency's minor units, as `Money` shows any sum.
     const value = convert(Money.of(amount, currency), rate, date).to.toDisplayDecimal();
-    if (value.isZero()) return;
-    given.set(table, [...(given.get(table) ?? []), { record, value: value.toFixed(), rateDate: rate.date }]);
-  });
+    if (value.isZero()) continue;
+    const list = given.get(table) ?? [];
+    list.push({ record, value: value.toFixed(), rateDate: rate.date });
+    given.set(table, list);
+  }
   if (given.size === 0) return null;
   const tables: Record<string, EngineTableAnswers> = { ...answers.tables };
   for (const [table, debited] of given) {

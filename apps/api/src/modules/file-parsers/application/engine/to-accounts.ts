@@ -36,9 +36,20 @@ export function keptOf(reading: EngineReading): EngineReading {
 export const accountKey = (block: number): string => `a${block}`;
 
 export function accountsOfBlocks(blocks: readonly Block[], events: readonly StatementEvent[]): FileAccounts {
+  // One pass over the rows, however many accounts there are.
+  const dates = new Map<string, string[]>();
+  const firsts = new Map<string, number>();
+  for (const { account, date, row } of events) {
+    if (account === undefined) continue;
+    firsts.set(account, Math.min(row, firsts.get(account) ?? row));
+    if (!date) continue;
+    const list = dates.get(account);
+    if (list) list.push(date);
+    else dates.set(account, [date]);
+  }
   const accounts = blocks.map((block) => {
     const key = accountKey(block.id);
-    const days = events.flatMap((e) => (e.account === key && e.date ? [e.date] : [])).sort();
+    const days = (dates.get(key) ?? []).sort();
     const name =
       block.name ??
       (block.last4 === null ? block.sheets.join(", ") || `#${block.id + 1}` : `…${block.last4}`);
@@ -49,6 +60,7 @@ export function accountsOfBlocks(blocks: readonly Block[], events: readonly Stat
       currency: block.currency,
       period: days.length > 0 ? { from: days[0]!, to: days.at(-1)! } : null,
       rowCount: 0,
+      ...(firsts.has(key) && { firstRow: firsts.get(key)! }),
     };
   });
   const unassigned = events.filter((e) => e.account === undefined).length;

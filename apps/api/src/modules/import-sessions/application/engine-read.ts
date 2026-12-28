@@ -13,6 +13,7 @@ import {
   type StatementOptions,
   type StatementParse,
 } from "../../file-parsers/index.ts";
+import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
@@ -170,6 +171,9 @@ function answerOf(
   asked: boolean,
 ): EngineAnswer {
   if (reading.refused !== null) return { refusal: REFUSALS[reading.refused] ?? "CORRUPTED" };
+  // IMP-15@main-flows FR 4: refused before the accounts are made, which costs a pass over the rows.
+  if (reading.blocks.filter((block) => block.owner.value !== "skip").length > MAX_FILE_ACCOUNTS)
+    return { refusal: "TOO_MANY_ACCOUNTS" };
   return { made: statementOfEngine(old, reading, holds, asked, input.chosenCurrency ?? null) };
 }
 

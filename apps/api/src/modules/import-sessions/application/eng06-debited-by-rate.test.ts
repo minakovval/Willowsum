@@ -3,13 +3,14 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
-import { isolatedStatementParser } from "../../file-parsers/index.ts";
+import { isolatedStatementParser, type EngineAnswers, type EngineReading } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
-import type { DailyRates } from "./debited-by-rate.ts";
+import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts, type SealedParse } from "./parse.ts";
+import { AnswersRefused } from "./engine-answers.ts";
 import { applyAnswers, createReparseGate, type AnswersRequest, type ReparseContext } from "./reparse.ts";
-import { reviewRowsOf } from "./review-rows.ts";
-import type { Decided, FileReview } from "./review.ts";
+import { reviewRows, reviewRowsOf } from "./review-rows.ts";
+import { readiness, type Decided, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
 const BATCH = "00000000-0000-4000-8000-000000000002";
@@ -196,6 +197,7 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
     audit,
     events,
     sealed,
+    review: () => reviews[0]!,
     reads: () => reads,
     stored: () => (answers ? (JSON.parse(new TextDecoder().decode(answers)) as unknown) : null),
     answer: (change: Omit<AnswersRequest, "parseId">) =>
@@ -249,6 +251,15 @@ describe("a debited sum calculated at the app's rate", () => {
   it("ENG-06@engine FR 9: the nearest previous rate is told by its own date, rounded half to even", async () => {
     const w = await answered(CARD, { rates: { "2026-04-14": ["1.17125", "2026-04-10"] } });
     expect(gbp(w)).toMatchObject({ legs: [{ amount: "-14.06" }], rateDate: "2026-04-10" });
+  });
+
+  it("ENG-06@engine FR 9: a rate date is the app's to say: a client's answer with one is refused", async () => {
+    const w = await answered();
+    const claimed = { record: 2, value: "-99.00", rateDate: "2026-04-14" };
+    await expect(w.answer({ set: { tables: { "1": { debited: [claimed] } } } })).rejects.toThrow(
+      AnswersRefused,
+    );
+    expect(gbp(w)).toMatchObject({ legs: [{ amount: "-14.04" }] });
   });
 
   it("ENG-06@engine edge case 13: with no rate the row is no operation, stays visible and takes a typed sum", async () => {
@@ -309,6 +320,71 @@ describe("a debited sum calculated at the app's rate", () => {
     }
   });
 
+  it("ENG-07@engine FR 12: a typed balance is neither proven nor broken by a calculated sum", async () => {
+    const opened = new TextEncoder().encode(
+      ["Opening balance;100,00", new TextDecoder().decode(CARD)].join("\n"),
+    );
+    // The bank debited 14.10 for the GBP purchase: 66.90 is the true closing balance.
+    for (const rate of ["1.17", "1.175"]) {
+      const w = await world(opened, { rates: { "2026-04-14": [rate, "2026-04-14"] } });
+      const table = String(w.sealed().engine!.tables[0]!.firstRecord);
+      await w.answer({ set: { tables: { [table]: BILLED.set.tables["1"] } } });
+      expect(w.events().filter((event) => event.rateDate)).toHaveLength(1);
+      expect(w.sealed().engine!.balanceEntry).toBeNull();
+      await w.answer({ set: { balance: { closing: "66.90", opening: "100.00" } } }).catch(() => {});
+      expect(w.sealed().engine!.status.status).toBe("unverified");
+      // The bank's own sum typed: the balance is offered again.
+      const record = Number(table) + 1;
+      await w.answer({ set: { tables: { [table]: { debited: [{ record, value: "-14.50" }] } } } });
+      expect(w.sealed().engine!.balanceEntry).not.toBeNull();
+    }
+  });
+
+  it("ENG-06@engine FR 9: a sum that rounds to nothing is none, and takes no other row's away", async () => {
+    const two = lines(
+      "13.04.2026;a;-12,00;EUR;-12,00",
+      "14.04.2026;b;-12,00;GBP;",
+      "15.04.2026;c;-7,00;GBP;",
+    );
+    const rates = { "2026-04-14": ["1.17", "2026-04-14"], "2026-04-15": ["0.0001", "2026-04-15"] } as const;
+    expect(amounts(await answered(two, { rates }))).toEqual(["-12", "-14.04", null]);
+  });
+
+  it("ENG-06@engine FR 9: calculated sums the reading refuses never cost the person's own", async () => {
+    const row = { record: 2, amount: new Decimal("-12"), currency: "GBP", date: "2026-04-14", into: "EUR" };
+    const first = {
+      refused: null,
+      tables: [{ firstRecord: 1, byRate: [row] }],
+      rejected: [],
+      status: { groups: [] },
+    } as unknown as EngineReading;
+    // The whole list of the table is refused, the sums the person typed in it too.
+    const rejected = [{ code: "ANSWER_INVALID", table: 1, field: "debited" }];
+    const rates: DailyRates = async (requests) =>
+      requests.map(({ from, to, date }) => ({
+        base: from,
+        quote: to,
+        rate: new Decimal("1.17"),
+        date,
+        source: "NBU",
+      }));
+    let reads = 0;
+    const read = async () => ({ ...first, rejected: (reads++, rejected) });
+    expect(await readAtRates(rates, first, {}, read)).toBe(first);
+    expect(reads).toBe(1);
+  });
+
+  it("IMP-06@engine FR 3: a sum typed over a calculated one in the review carries no mark", async () => {
+    const w = await answered();
+    const review = w.review();
+    const event = gbp(w);
+    const marked = (e: object) =>
+      reviewRows([e as typeof event], w.sealed().analysis, review, [], readiness([review], []).files[0]!)[0]!
+        .byRate;
+    expect(marked(event)).toMatchObject({ rateDate: "2026-04-14" });
+    expect(marked({ ...event, typed: { fields: { amount: "-15.00" }, read: event } })).toBeUndefined();
+  });
+
   it("ENG-06@engine FR 9: the file is read once more only where there is something to calculate", async () => {
     const readsOf = async (file: Uint8Array) => {
       const w = await world(file);
@@ -326,5 +402,49 @@ describe("a debited sum calculated at the app's rate", () => {
     expect(w.reads()).toBe(0);
     expect(w.asked).toEqual([]);
     expect(w.events().some((event) => "rateDate" in event)).toBe(false);
+  });
+});
+
+describe("ENG-06@engine FR 9: how the rates are asked", () => {
+  const table = (firstRecord: number, dates: readonly string[]) => ({
+    firstRecord,
+    byRate: dates.map((date, at) => ({
+      record: firstRecord + at,
+      date,
+      amount: "-12",
+      currency: "GBP",
+      into: "EUR",
+    })),
+  });
+
+  it("ENG-06@engine FR 9: once per currency pair and day; a list too long for an answer is not asked about", async () => {
+    const tables = [
+      table(1, ["2026-04-14", "2026-04-15", "2026-04-14"]),
+      table(2000, Array<string>(1001).fill("2026-04-16")),
+    ];
+    const first = { refused: null, rejected: [], tables, status: { status: "unverified", groups: [] } };
+    const asked: string[] = [];
+    const given: EngineAnswers[] = [];
+    await readAtRates(
+      async (requests) => {
+        asked.push(...requests.map(({ date }) => date));
+        return requests.map(({ from, to, date }) => ({
+          base: from,
+          quote: to,
+          rate: new Decimal("1.17"),
+          date,
+          source: "NBU",
+        }));
+      },
+      first as unknown as EngineReading,
+      {},
+      async (answers) => {
+        given.push(answers);
+        return first as unknown as EngineReading;
+      },
+    );
+    expect(asked).toEqual(["2026-04-14", "2026-04-15"]);
+    expect(Object.keys(given[0]!.tables!)).toEqual(["1"]);
+    expect(given[0]!.tables!["1"]!.debited).toHaveLength(3);
   });
 });

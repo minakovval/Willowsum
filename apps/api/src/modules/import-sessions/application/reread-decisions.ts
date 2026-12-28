@@ -36,10 +36,10 @@ export function carryReread(
   const fileId = after.batchFileId;
   const rows = new Map(events.map((e) => [e.row, rowFacts(e)]));
   const files = new Map([...reviews, after].map((r) => [r.batchFileId, r]));
-  // A listed account is told by its block, and is the same one only while its name and its days are.
+  // A listed account is told by its key, and is the same one only while its name, days, currency and first row are.
   const listed = ({ checks }: FileReview, key: string) => {
     const one = checks.accounts?.accounts.find((a) => a.key === key);
-    return one && JSON.stringify([one.name, one.period]);
+    return one && JSON.stringify([one.name, one.period, one.currency, one.firstRow]);
   };
   const same = (key: string) => {
     const one = listed(before, key);

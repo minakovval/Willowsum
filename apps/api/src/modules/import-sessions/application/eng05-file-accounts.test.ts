@@ -4,7 +4,8 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
 import { namedWorkbook } from "../../../../test/xlsx.test-helper.ts";
-import { isolatedStatementParser, type EngineAnswers } from "../../file-parsers/index.ts";
+import { isolatedStatementParser, type EngineAnswers, type EngineReading } from "../../file-parsers/index.ts";
+import { eventsInAccountCurrency } from "./account-currency.ts";
 import { fileRows } from "./apply.ts";
 import type { BatchFile } from "./batches.ts";
 import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts, type SealedParse } from "./parse.ts";
@@ -57,6 +58,10 @@ interface Given {
   readonly flag?: boolean | "absent";
   /** The account the person chose at the upload; null — none. */
   readonly accountId?: string | null;
+  /** The app's rate of every currency and day; null — there is none. */
+  readonly rate?: string | null;
+  /** Lays another reading over the worker's. */
+  readonly read?: (reading: EngineReading) => EngineReading;
 }
 
 /** The parse step over one file of one batch. */
@@ -113,7 +118,20 @@ async function parse(bytes: Uint8Array, given: Given = {}) {
     recordUse: async () => {},
     ...(given.flag !== "absent" && {
       newEngine: async () => given.flag !== false,
-      readEngine: (from, input) => parser.readEngine(() => Promise.resolve(from), input, given.answers ?? {}),
+      // What the step adds to the person's answers (the calculated sums) is laid over them, table by table.
+      readEngine: (from, input, held) => {
+        const tables = { ...given.answers?.tables };
+        for (const [at, one] of Object.entries(held.tables ?? {})) tables[at] = { ...tables[at], ...one };
+        const answers = { ...given.answers, ...held, ...(Object.keys(tables).length > 0 && { tables }) };
+        const read = parser.readEngine(() => Promise.resolve(from), input, answers);
+        return given.read ? read.then(given.read) : read;
+      },
+    }),
+    ...(given.rate !== undefined && {
+      rates: async (requests) =>
+        requests.map(({ from, to, date }) =>
+          given.rate ? { base: from, quote: to, rate: new Decimal(given.rate), date, source: "NBU" } : null,
+        ),
     }),
   };
   let id = 0;
@@ -122,7 +140,8 @@ async function parse(bytes: Uint8Array, given: Given = {}) {
     batchFileId: FILE,
     parseId: PARSE,
   });
-  const sealed = JSON.parse(new TextDecoder().decode(own.rowsSealed!)) as SealedParse;
+  if (!own.rowsSealed) throw new Error(`refused: ${own.refusalCode}`);
+  const sealed = JSON.parse(new TextDecoder().decode(own.rowsSealed)) as SealedParse;
   const review = reviews.at(-1)!;
   return { parse: own, review, sealed, events: sealed.events.events, checks: review.checks };
 }
@@ -145,9 +164,10 @@ const refusalOf = (file: Parsed, decisions: readonly Decided[], code: string) =>
 function taken(file: Parsed, decisions: readonly Decided[]) {
   const plan = readiness([file.review], decisions).files[0]!;
   const parts = plan.accounts ?? [{ key: undefined, accountId: MINE }];
+  const events = eventsInAccountCurrency(file.events, file.review, decisions, file.sealed.analysis);
   return parts.map(({ key, accountId }) => {
     const part = fileRows(
-      file.events,
+      events,
       { ...plan, ...(key !== undefined && { accounts: [{ key, accountId }] }) },
       { accountCurrency: "EUR", checks: file.checks, accountId },
     );
@@ -311,7 +331,15 @@ describe("ENG-05@engine: the accounts of a file read by the new engine", () => {
         accounts: { ...accounts!, accounts: [{ ...first!, ...one }, second!] },
       } as FileReview["checks"],
     });
-    for (const one of [{ name: "Travel" }, { period: null }]) {
+    // Two nameless blocks of one period that changed places differ by their rows alone.
+    expect([first!.firstRow, second!.firstRow]).toEqual([3, 13]);
+    const moved = [
+      { name: "Travel" },
+      { period: null },
+      { currency: "USD" },
+      { firstRow: second!.firstRow! },
+    ];
+    for (const one of moved) {
       const { carried, lost } = reread(other(one));
       expect(carried).toEqual([coin]);
       expect(countedByKind(lost)).toBe("file-account:2");
@@ -327,10 +355,89 @@ describe("ENG-05@engine: the accounts of a file read by the new engine", () => {
     expect(countedByKind(now.lost)).toBe("file-account:1");
   });
 
+  /** Two card statements on two sheets: the GBP purchase of the second prints no sum of the account. */
+  const cards = () => {
+    const sheet = (...rows: string[]) =>
+      ["Date;Description;Original amount;Original currency;Billing amount", ...rows].map((l) => l.split(";"));
+    return namedWorkbook([
+      {
+        name: "Everyday",
+        rows: sheet("13.04.2026;a;-12,00;EUR;-12,00", "15.04.2026;b;-8,00;EUR;-8,00"),
+      },
+      {
+        name: "Savings",
+        rows: sheet(
+          "13.05.2026;c;-12,00;EUR;-12,00",
+          "14.05.2026;d;-12,00;GBP;",
+          "15.05.2026;e;-7,00;EUR;-7,00",
+        ),
+      },
+    ]);
+  };
+  const billed = {
+    roles: { amount: 4, balance: null },
+    currency: { kind: "one", code: "EUR" },
+    direction: [{ field: "table", value: "as-marked" }],
+  };
+  const billedCards = (second: string) =>
+    ({ ...owners(MINE, second), tables: { "1": billed, "4": billed } }) as EngineAnswers;
+  const gbpRow = (file: Parsed) => file.events.find((e) => e.row === 6);
+  const all = [into("a0", MINE), into("a1", CASH), looked];
+
+  it("ENG-06@engine FR 9, ENG-05@engine FR 12: a sum calculated at the app's rate goes into its row's account", async () => {
+    const file = await parse(cards(), { answers: billedCards(CASH), rate: "1.17" });
+    expect(gbpRow(file)).toMatchObject({ account: "a1", legs: [{ amount: "-14.04" }] });
+    expect(taken(file, all).map((part) => part.total)).toEqual(["-20.00", "-33.04"]);
+  });
+
+  it("ENG-05@engine AC 14: nor is a calculated sum of a skipped account taken", async () => {
+    const file = await parse(cards(), { answers: billedCards("skip"), rate: "1.17" });
+    expect(gbpRow(file)).toBeUndefined();
+    expect(taken(file, [looked])).toMatchObject([{ total: "-20.00" }]);
+  });
+
+  it("ENG-06@engine edge case 13, ENG-05@engine FR 12: with no rate the row keeps its account, and a sum typed in the review is taken there", async () => {
+    const file = await parse(cards(), { answers: billedCards(CASH), rate: null });
+    expect(gbpRow(file)).toMatchObject({ account: "a1", legs: [] });
+    const fields = { date: "2026-05-14", amount: "-14.00", currency: "EUR" };
+    const sum = decided({
+      kind: "row-fields",
+      fileId: FILE,
+      row: gbpRow(file)!.row,
+      fields,
+    } as DecisionInput);
+    expect(taken(file, [...all, sum]).map((part) => part.total)).toEqual(["-20.00", "-33.00"]);
+  });
+
+  it("ENG-05@engine AC 14: with no rate the row of a skipped account stays out of the chosen one", async () => {
+    const file = await parse(cards(), { answers: billedCards("skip"), rate: null });
+    expect(gbpRow(file)).toBeUndefined();
+    expect(taken(file, [looked])).toMatchObject([{ total: "-20.00" }]);
+  });
+
   it("ENG-05@engine FR 12: off — a file with two accounts' sheets is read byte for byte the old way", async () => {
     const [absent, off] = [await parse(two(), { flag: "absent" }), await parse(two(), { flag: false })];
     expect(off.sealed).toEqual(absent.sealed);
     expect(off.review).toEqual(absent.review);
     expect(off.sealed.engine).toBeUndefined();
+  });
+});
+
+describe("IMP-15@main-flows FR 4: too many accounts of the new reading", () => {
+  it("IMP-15@main-flows FR 4: the file is refused before any of them is made", async () => {
+    let named = 0;
+    const many = (reading: EngineReading): EngineReading => ({
+      ...reading,
+      blocks: Array.from({ length: 201 }, (_, id) => ({
+        ...reading.blocks[0]!,
+        id,
+        get name() {
+          named += 1;
+          return null;
+        },
+      })),
+    });
+    await expect(parse(await two(), { read: many })).rejects.toThrow("refused: TOO_MANY_ACCOUNTS");
+    expect(named).toBe(0);
   });
 });

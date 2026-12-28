@@ -284,6 +284,7 @@ describe("ENG-08@engine FR 16: the new reading as a statement", () => {
 });
 
 describe("ENG-05@engine AC 14: the lines of a skipped account", () => {
+  const OWNER_OPEN = { field: "owner", table: null, blocks: true };
   const bytes = encode(PROVEN);
   const old = parseStatement(bytes);
   const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
@@ -311,6 +312,22 @@ describe("ENG-05@engine AC 14: the lines of a skipped account", () => {
     expect(made.parsed.checks.accounts).toBeUndefined();
   });
 
+  it("ENG-05@engine FR 12: the one printed closing balance is given to none of several accounts", () => {
+    expect(statementOfEngine(old, reading, "money")!.parsed.checks.bounds.closing).toBe("1062");
+    const several = { ...reading, blocks: [block, { ...block, id: 1 }] };
+    const made = statementOfEngine(old, several, "money")!;
+    expect(made.parsed.checks.accounts!.accounts).toHaveLength(2);
+    expect(made.parsed.checks.bounds.closing).toBeNull();
+  });
+
+  it("IMP-15@engine FR 2: whose a single account is stays asked, «Рахунки» asks it of several only", () => {
+    const open = [OWNER_OPEN] as unknown as EngineReading["open"];
+    const fields = (blocks: EngineReading["blocks"]) =>
+      statementOfEngine(old, { ...reading, open, blocks }, "money")!.parsed.checks.engine!.open;
+    expect(fields([block])).toMatchObject([{ field: "owner" }]);
+    expect(fields([block, { ...block, id: 1 }])).toEqual([]);
+  });
+
   it("IMP-15@engine FR 2: more accounts in the old reading than the new one sees — the old one stands", () => {
     const account = { name: "Card", source: "wide" as const, currency: null, period: null, rowCount: 8 };
     const wide = {
@@ -328,5 +345,26 @@ describe("ENG-05@engine AC 14: the lines of a skipped account", () => {
       },
     };
     expect(statementOfEngine(wide, reading, "money")).toBeNull();
+  });
+});
+
+describe("ENG-06@engine FR 9: a calculated sum in the variants", () => {
+  it("ENG-06@engine FR 9: an open field's ready answers give no calculated sum back", () => {
+    const bytes = encode([
+      "Date;Description;Original amount;Original currency;Billing amount",
+      "13.04.2026;a;-12,00;EUR;-12,00",
+      "14.04.2026;b;-12,00;GBP;",
+    ]);
+    const own = {
+      currency: { kind: "one" as const, code: "EUR" },
+      direction: [{ field: "table" as const, value: "as-marked" as const }],
+      debited: [{ record: 2, value: "-14.04", rateDate: "2026-04-14" }],
+    };
+    const reading = readEngineFile(bytes, INPUT, { tables: { "1": own } }, zlibUnzip);
+    const given = reading.open.flatMap((field) =>
+      field.variants.map((variant) => variant.answers.tables?.["1"]),
+    );
+    expect(given.length).toBeGreaterThan(0);
+    expect(given.flatMap((answers) => answers?.debited ?? [])).toEqual([]);
   });
 });

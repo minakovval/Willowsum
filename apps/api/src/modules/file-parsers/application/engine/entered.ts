@@ -35,6 +35,8 @@ export function balanceTarget(
   const operations = reading.tables[0]!.operations.filter(({ pending }) => !pending);
   if (operations.length === 0 || operations.some(({ amount, date }) => amount === null || date === null))
     return null;
+  // ENG-06@engine FR 9: a sum calculated at the app's rate proves nothing and breaks nothing, a typed balance too.
+  if (operations.some(({ rateDate }) => rateDate !== undefined)) return null;
   return {
     currency,
     firstDay: operations.map(({ date }) => date!).sort()[0]!,

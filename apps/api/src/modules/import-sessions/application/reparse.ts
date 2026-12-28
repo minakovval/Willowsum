@@ -1340,6 +1340,9 @@ export async function applyAnswers(
   const set = shapedAnswers(request.set ?? {}, misshaped);
   if (misshaped.length > 0)
     throw new AnswersRefused(misshaped.map((r) => ({ path: `set.${r.field}`, issue: r.code })));
+  // ENG-06@engine FR 9: that a sum was calculated, and at which day's rate, only the app says.
+  if (Object.values(set.tables ?? {}).some((t) => t.debited?.some((row) => row.rateDate !== undefined)))
+    throw new AnswersRefused([{ path: "set.tables", issue: "ANSWER_INVALID" }]);
   const change: AnswersChange = { set, ...(request.clear && { clear: request.clear }) };
   return gated(ctx, () => answerGated(ctx, actorId, batchId, batchFileId, request.parseId, change));
 }
