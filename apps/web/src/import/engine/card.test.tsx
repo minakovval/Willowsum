@@ -172,7 +172,7 @@ const joint = () =>
 beforeEach(() => {
   resetAuthState();
   resetNavigationSession();
-  installMatchMedia(1280);
+  installMatchMedia({ width: 1280 });
   POLLING.ms = 1;
 });
 afterEach(cleanup);
