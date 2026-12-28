@@ -5,7 +5,15 @@
  */
 import type { Registry } from "./engines.ts";
 import { baselineOf, gate, refusals, type Baseline, type Verdict } from "./gate.ts";
-import { absoluteMisses, balanceRate, controlChanged, fallenRates, profileRate, rateText } from "./limits.ts";
+import {
+  absoluteMisses,
+  agreeRate,
+  balanceRate,
+  controlChanged,
+  fallenRates,
+  profileRate,
+  rateText,
+} from "./limits.ts";
 import { NAMED_GROUPS } from "./marks.ts";
 import type { Engine } from "./reading.ts";
 import { runCorpus, type Ending, type FileResult, type RunReport } from "./run.ts";
@@ -116,6 +124,13 @@ const ROWS: readonly (readonly [string, (files: readonly FileResult[]) => string
   ["balance reconciled", (files) => rateText(balanceRate(files))],
   ["profile first", (files) => rateText(profileRate(files))],
 ];
+
+/** Beside «Перевірено», and never in its place: a file without an opening balance stays «Не перевірено» (ENG-07 FR 2). */
+export const agreeLines = (reports: Reports): string[] =>
+  Object.entries(reports).map(
+    ([name, { files }]) =>
+      `${name}: every printed balance check agrees, status «Перевірено» or not: ${rateText(agreeRate(files))}`,
+  );
 
 /** The engines beside each other, per named group. */
 export function sideBySide(reports: Reports): string[] {

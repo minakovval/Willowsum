@@ -3,286 +3,479 @@
     "issue": 694,
     "title": "a zero commission makes the MCC code the amount",
     "file": "defects/d694-mono-mcc.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #694: a zero commission makes the MCC code the amount"
+    }
   },
   {
     "issue": 1124,
     "title": "summary rows «Обороти» and «Вихідний залишок» are read as operations",
     "file": "defects/d1124-turnover-rows.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #1124: summary rows «Обороти» and «Вихідний залишок» are read as operations"
+    }
   },
   {
     "issue": 1125,
     "title": "rows of the state REVERTED are imported as expenses",
     "file": "defects/d1125-reverted-rows.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #1125: rows of the state REVERTED are imported as expenses"
+    }
   },
   {
     "issue": 1723,
     "title": "a workbook with a sheet for each account is read from the first sheet only",
     "file": "defects/d1723-sheet-per-account.xlsx",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-files.test.ts",
+      "name": "ENG-12@engine FR 15 #1723: a workbook with a sheet for each account is read from the first sheet only"
+    }
   },
   {
     "issue": 1730,
     "title": "account sheets with different columns are read from the first sheet only",
     "file": "defects/d1730-sheets-different-columns.xlsx",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-files.test.ts",
+      "name": "ENG-12@engine FR 15 #1730: account sheets with different columns are read from the first sheet only"
+    }
   },
   {
     "issue": 2205,
     "title": "UTF-8 without BOM in another script is read as a legacy encoding",
     "file": "defects/d2205-utf8-no-bom.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-files.test.ts",
+      "name": "ENG-12@engine FR 15 #2205: UTF-8 without BOM in another script is read as a legacy encoding"
+    }
   },
   {
     "issue": 2278,
     "title": "three decimals with a comma beside balances with a dot are read 1000 times larger",
     "file": "defects/d2278-three-decimals.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2278: three decimals with a comma beside balances with a dot are read 1000 times larger"
+    }
   },
   {
     "issue": 2282,
     "title": "a fee is taken off an amount that is already net",
     "file": "defects/d2282-net-amount-fee.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2282: a fee is taken off an amount that is already net"
+    }
   },
   {
     "issue": 2283,
     "title": "payouts vanish under columns named NET_CREDIT_AMOUNT and NET_DEBIT_AMOUNT",
     "file": "defects/d2283-credit-debit-amount.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2283: payouts vanish under columns named NET_CREDIT_AMOUNT and NET_DEBIT_AMOUNT"
+    }
   },
   {
     "issue": 2287,
     "title": "an amount with Indian digit grouping becomes 0.00 with no mark",
     "file": "defects/d2287-indian-grouping.tsv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2287: an amount with Indian digit grouping becomes 0.00 with no mark"
+    }
   },
   {
     "issue": 2290,
     "title": "«₹ 450» is not read and an operation number becomes the sum",
     "file": "defects/d2290-rupee-sign.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2290: «₹ 450» is not read and an operation number becomes the sum"
+    }
   },
   {
     "issue": 2291,
     "title": "«Debit» beside a positive sum is ignored and spending becomes income",
     "file": "defects/d2291-debit-word.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2291: «Debit» beside a positive sum is ignored and spending becomes income"
+    }
   },
   {
     "issue": 2292,
     "title": "on an account of the kind credit-card, purchases of a file without a type column become income with no mark",
     "file": "defects/d2292-card-no-type.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2292: on an account of the kind credit-card, purchases of a file without a type column become income with no mark"
+    }
   },
   {
     "issue": 2293,
     "title": "a second table silently displaces every operation of the first",
     "file": "defects/d2293-second-table.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2293: a second table silently displaces every operation of the first"
+    }
   },
   {
     "issue": 2294,
     "title": "operations on a second sheet are not read behind a summary sheet",
     "file": "defects/d2294-summary-sheet-first.xlsx",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-files.test.ts",
+      "name": "ENG-12@engine FR 15 #2294: operations on a second sheet are not read behind a summary sheet"
+    }
   },
   {
     "issue": 2296,
     "title": "the transfer mark is lost in a «Type» column with more than 12 values",
     "file": "defects/d2296-transfer-type.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "outsideNewEngine": "позначку переказу читає лише імпорт файлу історії, якого новий рушій не замінює",
+    "oldEngineTest": {
+      "file": "src/modules/file-parsers/application/bud21-history-transfer-flag.test.ts",
+      "name": "BUD-21@poc FR 31: more than 50 different values, a rare «Transfer» — it stays among the values shown and suggested"
+    }
   },
   {
     "issue": 2303,
     "title": "a cheque number 203 is read as the currency CZK",
     "file": "defects/d2303-cheque-number.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2303: a cheque number 203 is read as the currency CZK"
+    }
   },
   {
     "issue": 2305,
     "title": "a purchase currency abroad becomes the currency of every operation",
     "file": "defects/d2305-header-currency.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2305: a purchase currency abroad becomes the currency of every operation"
+    }
   },
   {
     "issue": 2310,
     "title": "a fee is taken twice off a net sum named in one word",
     "file": "defects/d2310-net-one-word.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2310: a fee is taken twice off a net sum named in one word"
+    }
   },
   {
     "issue": 2318,
     "title": "«13.300» EUR is read as 13300 with no mark",
     "file": "defects/d2318-trailing-zero.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2318: «13.300» EUR is read as 13300 with no mark"
+    }
   },
   {
     "issue": 2327,
     "title": "every sum is 0 beside a column «Intl.Amount» of zeros",
     "file": "defects/d2327-zero-column.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2327: every sum is 0 beside a column «Intl.Amount» of zeros"
+    }
   },
   {
     "issue": 2336,
     "title": "a converted sum is written with the currency of the purchase",
     "file": "defects/d2336-converted-sum.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2336: a converted sum is written with the currency of the purchase"
+    }
   },
   {
     "issue": 2341,
     "title": "the debited sum is written with the currency of the purchase",
     "file": "defects/d2341-debited-currency.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2341: the debited sum is written with the currency of the purchase"
+    }
   },
   {
     "issue": 2375,
     "title": "a fee is taken twice off a net sum whose name hides «net» inside one word",
     "file": "defects/d2375-net-inside-word.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2375: a fee is taken twice off a net sum whose name hides «net» inside one word"
+    }
   },
   {
     "issue": 2391,
     "title": "a sum of the operation column alone is not asked about and becomes -8400",
     "file": "defects/d2391-operation-column.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2391: a sum of the operation column alone is not asked about and becomes -8400"
+    }
   },
   {
     "issue": 2392,
     "title": "accepting the signs also closes the question about the sum of the same row",
     "file": "defects/d2392-sign-and-sum.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2392: accepting the signs also closes the question about the sum of the same row"
+    }
   },
   {
     "issue": 2408,
     "title": "a history file writes the purchase sum with the currency of the account",
     "file": "defects/d2408-history-pair.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2408: a history file writes the purchase sum with the currency of the account"
+    }
   },
   {
     "issue": 2410,
     "title": "a currency written another way in the sum's name is ignored",
     "file": "defects/d2410-header-sign.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2410: a currency written another way in the sum's name is ignored"
+    }
   },
   {
     "issue": 2427,
     "title": "an unread sum is replaced by a transfer number",
     "file": "defects/d2427-unread-sum.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2427: an unread sum is replaced by a transfer number"
+    }
   },
   {
     "issue": 2432,
     "title": "one row with sums on both sides switches the pair off for the whole file",
     "file": "defects/d2432-both-sides-row.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2432: one row with sums on both sides switches the pair off for the whole file"
+    }
   },
   {
     "issue": 2435,
     "title": "«Debit»/«Credit» beside «Transaction Currency» silently take the account's currency",
     "file": "defects/d2435-debit-credit-currency.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2435: «Debit»/«Credit» beside «Transaction Currency» silently take the account's currency"
+    }
   },
   {
     "issue": 2446,
     "title": "a sum of the operation column is 1000 times larger when the card column proved the mark",
     "file": "defects/d2446-operation-mark.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2446: a sum of the operation column is 1000 times larger when the card column proved the mark"
+    }
   },
   {
     "issue": 2459,
     "title": "«Money out»/«Money in» beside «Transaction Currency» take the account's currency",
     "file": "defects/d2459-money-out-in.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2459: «Money out»/«Money in» beside «Transaction Currency» take the account's currency"
+    }
   },
   {
     "issue": 2462,
     "title": "a sign several currencies share gives a row of another currency the account's",
     "file": "defects/d2462-shared-sign.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2462: a sign several currencies share gives a row of another currency the account's"
+    }
   },
   {
     "issue": 2464,
     "title": "a fee named in another currency is taken off the sum",
     "file": "defects/d2464-fee-currency.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2464: a fee named in another currency is taken off the sum"
+    }
   },
   {
     "issue": 2465,
     "title": "with one side only an operation number becomes the sum",
     "file": "defects/d2465-one-side-number.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2465: with one side only an operation number becomes the sum"
+    }
   },
   {
     "issue": 2470,
     "title": "a pair with an empty receipts column is not read",
     "file": "defects/d2470-empty-side.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2470: a pair with an empty receipts column is not read"
+    }
   },
   {
     "issue": 2471,
     "title": "the card column's comma makes a sum of the operation column 1000 times larger",
     "file": "defects/d2471-operation-comma.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2471: the card column's comma makes a sum of the operation column 1000 times larger"
+    }
   },
   {
     "issue": 2472,
     "title": "a cheque number beside one side becomes the sum",
     "file": "defects/d2472-cheque-one-side.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2472: a cheque number beside one side becomes the sum"
+    }
   },
   {
     "issue": 2477,
     "title": "a history file with many empty debited sums gives the purchase the debited currency",
     "file": "defects/d2477-history-many-empty.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2477: a history file with many empty debited sums gives the purchase the debited currency"
+    }
   },
   {
     "issue": 2487,
     "title": "a balance that is a debt or a running total proves the opposite sign",
-    "file": "files/gb-card-debt.csv"
+    "file": "files/gb-card-debt.csv",
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-signs.test.ts",
+      "name": "ENG-12@engine FR 15 #2487: a balance that is a debt or a running total proves the opposite sign"
+    }
   },
   {
     "issue": 2491,
     "title": "a statement with several empty charged sums gives the purchase the charged currency",
     "file": "defects/d2491-empty-charge.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2491: a statement with several empty charged sums gives the purchase the charged currency"
+    }
   },
   {
     "issue": 2492,
     "title": "a running total or a card's debt is offered as the account's balance",
-    "file": "files/ua-own-running-total.csv"
+    "file": "files/ua-own-running-total.csv",
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-balance.test.ts",
+      "name": "ENG-12@engine FR 15 #2492: a running total or a card's debt is offered as the account's balance"
+    }
   },
   {
     "issue": 2494,
     "title": "a history file with words in several charged sums gives the purchase the charged currency",
     "file": "defects/d2494-text-charge.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2494: a history file with words in several charged sums gives the purchase the charged currency"
+    }
   },
   {
     "issue": 2510,
     "title": "an unnamed column of numbers becomes the sum beside a column of expenses",
     "file": "defects/d2510-running-total-beside-expenses.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2510: an unnamed column of numbers becomes the sum beside a column of expenses"
+    }
   },
   {
     "issue": 2458,
     "title": "a history file with a «Foreign amount» takes the purchase sum with the account's currency",
     "file": "defects/d2458-history-foreign-amount.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2458: a history file with a «Foreign amount» takes the purchase sum with the account's currency"
+    }
   },
   {
     "issue": 2378,
     "title": "a balance chain of rows in reverse order proves thousands and the sum is read 1000 times larger",
     "file": "defects/d2378-chain-reversed-thousands.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-sums.test.ts",
+      "name": "ENG-12@engine FR 15 #2378: a balance chain of rows in reverse order proves thousands and the sum is read 1000 times larger"
+    }
   },
   {
     "issue": 2460,
     "title": "a short UTF-8 file with only a currency sign in a column name is read as Windows-1251",
     "file": "defects/d2460-yen-only-utf8.csv",
-    "origin": { "kind": "invented" }
+    "origin": { "kind": "invented" },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-files.test.ts",
+      "name": "ENG-12@engine FR 15 #2460: a short UTF-8 file with only a currency sign in a column name is read as Windows-1251"
+    }
   }
 ]
