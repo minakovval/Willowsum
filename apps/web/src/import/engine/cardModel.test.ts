@@ -355,6 +355,29 @@ describe("ENG-08@engine: the words of a card", () => {
     },
   );
 
+  it("ENG-08@engine FR2: date columns with no name and no role yet are each called by their own place", () => {
+    const variants = [1, 2].map((primaryDate) => ({ answers: { tables: { "0": { primaryDate } } } }));
+    // The engine gives a column no role while the question about it is open; the sum's column is open too.
+    const columns = [0, 1, 2].map((column) => ({ column, header: null, role: null }));
+    const reading = readingOf([{ field: "primary-date", variants }], {
+      tables: [{ firstRecord: 0, rows: 3, columns }],
+    });
+    expect(labels(reading)[0]!.map(plain)).toEqual(["дата 1 у рядку", "дата 2 у рядку"]);
+  });
+
+  it("ENG-08@engine EC 1: the years of two old-year fields are both sent", () => {
+    const reading = readingOf(
+      [2019, 2018].map((year, at) => ({
+        field: "old-year",
+        table: null,
+        example: at + 1,
+        variants: [{ answers: { oldYear: year } }],
+      })),
+    );
+    const card = cardOf(reading, { ...context(reading), asked: [{ field: "old-year", table: null }] })!;
+    expect(mergedAnswers(card.fields.map((f) => f.options[0]!.answers)).oldYear).toEqual([2019, 2018]);
+  });
+
   it("ENG-08@engine FR2: variants with no row read that differ in two answers name both", () => {
     const variants = (["dmy", "mdy"] as const).flatMap((dateOrder) =>
       (["comma", "dot"] as const).map((number) => ({ answers: { tables: { "0": { dateOrder, number } } } })),

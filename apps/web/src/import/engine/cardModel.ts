@@ -136,11 +136,17 @@ const joined = (parts: readonly Sentence[]): Sentence =>
   parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
 
 /** The column of the date in words; equal headers are told apart by their place from the left. */
-function dateWords(column: number, table: Reading["tables"][number] | undefined, w: Words): string {
-  const columns = table?.columns ?? [];
+function dateWords(column: number, key: string, reading: Reading, w: Words): string {
+  const columns = reading.tables.find((t) => String(t.firstRecord) === key)?.columns ?? [];
+  // While the main date is asked, its columns have no role yet: the variants name them.
+  const asked = new Set(
+    reading.open.flatMap((f) => f.variants.map((v) => v.answers.tables?.[key]?.primaryDate)),
+  );
   const name = columns.find((c) => c.column === column)?.header;
   const alike = columns.filter((c) =>
-    name ? c.header === name : c.column === column || c.role === "date" || c.role === "posting-date",
+    name
+      ? c.header === name
+      : c.column === column || asked.has(c.column) || c.role === "date" || c.role === "posting-date",
   );
   const n = alike.findIndex((c) => c.column === column) + 1;
   if (!name) return w("answer.date", { n });
@@ -153,9 +159,8 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
   if (answers.oldYear !== undefined)
     out.push(w("answer.oldYear", { year: [answers.oldYear].flat().at(-1)! }));
   for (const [key, a] of Object.entries(answers.tables ?? {})) {
-    const table = reading.tables.find((t) => String(t.firstRecord) === key);
     if (a.dateOrder === "dmy" || a.dateOrder === "mdy") out.push(w(`answer.${a.dateOrder}`));
-    if (a.primaryDate !== undefined) out.push(dateWords(a.primaryDate, table, w));
+    if (a.primaryDate !== undefined) out.push(dateWords(a.primaryDate, key, reading, w));
     if (a.number === "comma" || a.number === "dot") out.push(w(`answer.${a.number}`));
     const sign = a.direction?.find((d) => d.field === "table")?.value;
     if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
@@ -430,8 +435,11 @@ export function mergedAnswers(list: readonly Answers[]): Answers {
   const tables: Record<string, Record<string, unknown>> = {};
   let out: Answers = {};
   for (const answers of list) {
-    const before = out.accounts;
+    const { accounts: before, oldYear } = out;
     out = { ...out, ...answers };
+    // Each «is the year right» is a field of its own, and they share one answer: every year confirmed is sent.
+    if (oldYear !== undefined && answers.oldYear !== undefined)
+      out = { ...out, oldYear: [...new Set([oldYear, answers.oldYear].flat())] };
     if (before && answers.accounts) {
       const owners = { ...before.owners, ...answers.accounts.owners };
       out = { ...out, accounts: { ...before, ...answers.accounts, owners } };
