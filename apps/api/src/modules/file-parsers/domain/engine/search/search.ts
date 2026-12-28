@@ -71,12 +71,18 @@ import { mentionOf } from "../currency/mention.ts";
 import { CURRENCY_WORDS } from "../currency/words.ts";
 import { dateRole } from "../words/hints.ts";
 import { balanceSignOf } from "./balance-sign.ts";
-import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from "../status/figures.ts";
+import {
+  endsShareCurrency,
+  figureLines,
+  mentionWithBeside,
+  printedFigures,
+  type FigureLine,
+} from "../status/figures.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
-import { directionCell, namesFee, readTable, type Table } from "./roles.ts";
+import { besideOf, directionCell, namesFee, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
 import {
   knownMeaning,
@@ -955,6 +961,16 @@ function choose(context: Context, found: Enumeration): Chosen {
   const read = whole(context, best);
   return { read, amount: best.set.amount, balance, rivals: live, live: sets, asked };
 }
+
+/** What each operation prints of a currency: its whole line, and the text right beside its amount. */
+const rowMentions = ({ input }: Context, { set, operations }: Read) =>
+  operations.map(({ index }) => {
+    const cells = input.cells[index]!;
+    return mentionWithBeside(
+      cells.join(" "),
+      columnsOfAmount(set.amount).map((column) => besideOf(cells[column] ?? "")),
+    );
+  });
 
 const signsOf = (direction: Direction): string =>
   direction.rows.map((row) => row.amount?.toString() ?? "?").join(";");
@@ -1907,9 +1923,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     endsShareCurrency(
       context.figureLines,
       currencies[0] ?? null,
-      currencies[0] || !read
-        ? []
-        : read.operations.map((r) => mentionOf(input.cells[r.index]!.join(" "), "line")),
+      currencies[0] || !read ? [] : rowMentions(context, read),
     );
   if (own && !ends) {
     direction = directionOf(context, chosen, false);

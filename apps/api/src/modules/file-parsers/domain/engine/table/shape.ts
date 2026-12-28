@@ -1,5 +1,6 @@
 // The coarse shape of a cell (ENG-02 FR 1): what it looks like, never its value. No language word, no date or number
 // reading: those belong to the parts that have the whole column.
+import { asSigns } from "../currency/beside.ts";
 import { stripInvisible } from "../text/clean.ts";
 
 export type CellShape = "empty" | "date" | "figure" | "currency" | "text";
@@ -37,6 +38,7 @@ export function cellShape(cell: string): CellShape {
   const seen = stripInvisible(cell).trim();
   if (seen === "") return "empty";
   if (DATE.test(unmarkedText(seen))) return "date";
-  if (FIGURE.test(seen)) return "figure";
-  return CURRENCY.test(seen) ? "currency" : "text";
+  const signed = asSigns(seen);
+  if (FIGURE.test(signed)) return "figure";
+  return CURRENCY.test(signed) ? "currency" : "text";
 }
