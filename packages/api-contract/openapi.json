@@ -57267,6 +57267,332 @@
                             "review": {
                               "type": "boolean"
                             },
+                            "remembered": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "table": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "format": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "version": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "number": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "version",
+                                      "number"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "similarity": {
+                                    "type": "number"
+                                  },
+                                  "changedColumns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "fields": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "x-extensible-enum": true
+                                        },
+                                        "answers": {
+                                          "type": "object",
+                                          "properties": {
+                                            "encoding": {
+                                              "type": "string"
+                                            },
+                                            "delimiter": {
+                                              "type": "string"
+                                            },
+                                            "accounts": {
+                                              "type": "object",
+                                              "properties": {
+                                                "split": {
+                                                  "type": "string",
+                                                  "x-extensible-enum": true
+                                                },
+                                                "owners": {
+                                                  "type": "object",
+                                                  "propertyNames": {
+                                                    "type": "string"
+                                                  },
+                                                  "additionalProperties": {
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              },
+                                              "additionalProperties": false
+                                            },
+                                            "oldYear": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "integer",
+                                                    "minimum": -9007199254740991,
+                                                    "maximum": 9007199254740991
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "balance": {
+                                              "type": "object",
+                                              "properties": {
+                                                "closing": {
+                                                  "type": "string"
+                                                },
+                                                "opening": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "closing"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "tables": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string"
+                                              },
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "moneyOrDebt": {
+                                                    "type": "string",
+                                                    "x-extensible-enum": true
+                                                  },
+                                                  "roles": {
+                                                    "type": "object",
+                                                    "propertyNames": {
+                                                      "type": "string"
+                                                    },
+                                                    "additionalProperties": {
+                                                      "anyOf": [
+                                                        {
+                                                          "type": "integer",
+                                                          "minimum": -9007199254740991,
+                                                          "maximum": 9007199254740991
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "propertyNames": {
+                                                            "type": "string"
+                                                          },
+                                                          "additionalProperties": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        {
+                                                          "type": "null"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "number": {
+                                                    "type": "string",
+                                                    "x-extensible-enum": true
+                                                  },
+                                                  "states": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "value": {
+                                                          "type": "string"
+                                                        },
+                                                        "meaning": {
+                                                          "type": "string",
+                                                          "x-extensible-enum": true
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "value",
+                                                        "meaning"
+                                                      ],
+                                                      "additionalProperties": false
+                                                    }
+                                                  },
+                                                  "recordClasses": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "record": {
+                                                          "type": "integer",
+                                                          "minimum": -9007199254740991,
+                                                          "maximum": 9007199254740991
+                                                        },
+                                                        "value": {
+                                                          "type": "string",
+                                                          "x-extensible-enum": true
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "record",
+                                                        "value"
+                                                      ],
+                                                      "additionalProperties": false
+                                                    }
+                                                  },
+                                                  "dateOrder": {
+                                                    "type": "string",
+                                                    "x-extensible-enum": true
+                                                  },
+                                                  "year": {
+                                                    "type": "integer",
+                                                    "minimum": -9007199254740991,
+                                                    "maximum": 9007199254740991
+                                                  },
+                                                  "primaryDate": {
+                                                    "type": "integer",
+                                                    "minimum": -9007199254740991,
+                                                    "maximum": 9007199254740991
+                                                  },
+                                                  "currency": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "kind": {
+                                                        "type": "string",
+                                                        "x-extensible-enum": true
+                                                      },
+                                                      "code": {
+                                                        "type": "string"
+                                                      },
+                                                      "rest": {
+                                                        "type": [
+                                                          "string",
+                                                          "null"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "kind"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  },
+                                                  "debited": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "record": {
+                                                          "type": "integer",
+                                                          "minimum": -9007199254740991,
+                                                          "maximum": 9007199254740991
+                                                        },
+                                                        "value": {
+                                                          "type": "string"
+                                                        },
+                                                        "rateDate": {
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "record",
+                                                        "value"
+                                                      ],
+                                                      "additionalProperties": false
+                                                    }
+                                                  },
+                                                  "direction": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "field": {
+                                                          "type": "string",
+                                                          "x-extensible-enum": true
+                                                        },
+                                                        "type": {
+                                                          "type": "string"
+                                                        },
+                                                        "row": {
+                                                          "type": "integer",
+                                                          "minimum": -9007199254740991,
+                                                          "maximum": 9007199254740991
+                                                        },
+                                                        "value": {
+                                                          "type": "string",
+                                                          "x-extensible-enum": true
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "field",
+                                                        "value"
+                                                      ],
+                                                      "additionalProperties": false
+                                                    }
+                                                  },
+                                                  "feeIncluded": {
+                                                    "type": "boolean"
+                                                  }
+                                                },
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "mark": {
+                                          "type": "string",
+                                          "x-extensible-enum": true
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "answers",
+                                        "mark"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "table",
+                                  "format",
+                                  "similarity",
+                                  "changedColumns",
+                                  "fields"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
                             "answers": {
                               "type": "object",
                               "properties": {

@@ -25696,6 +25696,75 @@ export interface operations {
                             }[];
                             /** Format: uuid */
                             parseId: string;
+                            remembered?: {
+                                changedColumns: number[];
+                                fields: {
+                                    answers: {
+                                        accounts?: {
+                                            owners?: {
+                                                [key: string]: string;
+                                            };
+                                            split?: string;
+                                        };
+                                        balance?: {
+                                            closing: string;
+                                            opening?: string;
+                                        };
+                                        delimiter?: string;
+                                        encoding?: string;
+                                        oldYear?: number | number[];
+                                        tables?: {
+                                            [key: string]: {
+                                                currency?: {
+                                                    code?: string;
+                                                    kind: string;
+                                                    rest?: string | null;
+                                                };
+                                                dateOrder?: string;
+                                                debited?: {
+                                                    rateDate?: string;
+                                                    record: number;
+                                                    value: string;
+                                                }[];
+                                                direction?: {
+                                                    field: string;
+                                                    row?: number;
+                                                    type?: string;
+                                                    value: string;
+                                                }[];
+                                                feeIncluded?: boolean;
+                                                moneyOrDebt?: string;
+                                                number?: string;
+                                                primaryDate?: number;
+                                                recordClasses?: {
+                                                    record: number;
+                                                    value: string;
+                                                }[];
+                                                roles?: {
+                                                    [key: string]: number | {
+                                                        [key: string]: number;
+                                                    } | null;
+                                                };
+                                                states?: {
+                                                    meaning: string;
+                                                    value: string;
+                                                }[];
+                                                year?: number;
+                                            };
+                                        };
+                                    };
+                                    field: string;
+                                    mark: string;
+                                }[];
+                                format: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    number: number;
+                                    version: number;
+                                };
+                                similarity: number;
+                                table: number;
+                            }[];
                             review: boolean;
                             skippedSheets: {
                                 name: string;
