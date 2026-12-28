@@ -68,6 +68,43 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // ENG-09: one remembered format per space; its content is sealed only (here a byte nothing opens).
+    table: "import_recipes.account_formats",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "format", i),
+          account_id: key(household.id, "bank-account", i),
+          number: "1",
+          version: "1",
+          confirmed_at: "2026-10-15T10:00:00Z",
+          confirmed_sources: "{}",
+          created_by: key(household.id, "account", 0),
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  defineSyntheticTable({
+    table: "import_recipes.account_format_versions",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          format_id: key(household.id, "format", i),
+          version: "1",
+          content_sealed: "\\x00",
+          names_key: "0".repeat(64),
+          look_key: "0".repeat(64),
+          source: key(household.id, "batch-file", i),
+          saved_by: key(household.id, "account", 0),
+          saved_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  defineSyntheticTable({
     table: "import_recipes.idempotency_keys",
     perHousehold: 1,
     *rows({ household, rng, count }) {

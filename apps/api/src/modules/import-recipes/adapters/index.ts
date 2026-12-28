@@ -6,3 +6,5 @@ export { createImportRecipesServices, recipesAudit, type ImportRecipesServices }
 export { recipesWorkerQueue, requeueDeadHandOffs } from "./queue/hand-off.ts";
 export { HAND_OFF_JOB } from "./queue/job.ts";
 export { libraryForFormat, libraryStore, libraryUsed } from "./db/library.ts";
+export { formatsTx } from "./db/account-formats.ts";
+export { handOffNow } from "./http/services.ts";

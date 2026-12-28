@@ -4,6 +4,7 @@ import {
   EVENT_TYPES,
   assertBalanced,
   balanceMovements,
+  dailyMovements,
   conversionsFor,
   LedgerError,
   naturalBalance,
@@ -18,6 +19,7 @@ import {
   type LedgerEventType,
   type Posting,
   type PostingLeg,
+  type DayMovement,
   type ServiceAccount,
 } from "../domain/index.ts";
 
@@ -146,6 +148,8 @@ export interface LedgerTx {
   ): Promise<LedgerAccount>;
   entry(id: string): Promise<Entry | null>;
   entryByKey(idempotencyKey: string): Promise<Entry | null>;
+  /** The entries that exist among the idempotency keys. */
+  entriesByKeys(idempotencyKeys: readonly string[]): Promise<(Entry & { readonly idempotencyKey: string })[]>;
   /** The id of the entry that reverses `entryId`, if any. */
   reversalOf(entryId: string): Promise<string | null>;
   /** The latest operation date of an entry with a posting on the account; null when it has none. */
@@ -154,6 +158,8 @@ export interface LedgerTx {
   earliestOperationDate(accountId: string, except: readonly string[]): Promise<string | null>;
   /** The source's entries of one event type that no entry reverses, in the order they were recorded. */
   liveEntries(source: EntrySource, eventType: string): Promise<Entry[]>;
+  /** `liveEntries` of many records of one module at once. */
+  liveEntriesOf(sourceModule: string, sourceIds: readonly string[], eventType: string): Promise<Entry[]>;
   /** Whether an entry in effect (neither a reversal nor reversed) of another event type has a posting on the account. */
   hasLiveEntries(accountId: string, exceptEventTypes: readonly string[]): Promise<boolean>;
   /** The entries in effect of the event types given with a posting on the account, in the order recorded. */
@@ -171,6 +177,16 @@ export interface LedgerTx {
   /** False when an entry with this idempotency key already exists (nothing is written then). */
   insertEntry(entry: NewEntry): Promise<boolean>;
   insertPostings(entryId: string, postings: readonly StoredPosting[]): Promise<void>;
+  /** `insertEntry` of many entries in one statement; the keys of those inserted. */
+  insertEntries(entries: readonly NewEntry[]): Promise<readonly string[]>;
+  /** The postings and rates of many entries of this transaction, each kind in one statement. */
+  insertLines(
+    lines: readonly {
+      readonly entryId: string;
+      readonly postings: readonly StoredPosting[];
+      readonly conversions: readonly EntryConversion[];
+    }[],
+  ): Promise<void>;
   /** The rates of a cross-currency entry, with the entry and its postings in this transaction. */
   insertConversions(entryId: string, conversions: readonly EntryConversion[]): Promise<void>;
   /**
@@ -178,6 +194,8 @@ export interface LedgerTx {
    * the entry commits. Never called for an idempotent repeat, which writes nothing.
    */
   recorded(entry: Entry): Promise<void>;
+  /** `recorded` of many entries: one event each, in their order. */
+  recordedMany(entries: readonly Entry[]): Promise<void>;
   /** Debit and credit totals of an account over entries dated up to `date`, recorded up to `asKnownAt`. */
   totals(
     accountId: string,
@@ -208,6 +226,8 @@ export interface LedgerTx {
     debits: Money,
     credits: Money,
   ): Promise<boolean>;
+  /** `moveBalance` of one account over many days at once, under one version check and one new version. */
+  moveBalanceDays(accountId: string, expected: number | null, days: readonly DayMovement[]): Promise<boolean>;
   /** The space's accounts, all of them (`accountId` null) or the one given; ids in ascending order. */
   accountIds(accountId: string | null): Promise<string[]>;
   /** Rebuilds an account's cache from its postings under a new version; the number of days it holds. */
@@ -313,14 +333,29 @@ async function resolve(
   for (const a of found) resolved.set(refKey({ account: a.id }), a);
   if (found.length !== ids.length)
     throw new LedgerError("UNKNOWN_ACCOUNT", "An account of the event does not exist in this space");
+  // In one order (kind and currency), so two transactions making them for the first time never wait on each other.
+  const services = new Map<string, { kind: ServiceAccount; currency: string }>();
   for (const p of postings)
     for (const ref of [p.debit, p.credit])
-      if ("service" in ref && !resolved.has(sideKey(ref, p)))
-        resolved.set(
-          sideKey(ref, p),
-          await tx.ensureServiceAccount(ref.service, p.amount.currency, deps.newId()),
-        );
+      if ("service" in ref) services.set(sideKey(ref, p), { kind: ref.service, currency: p.amount.currency });
+  for (const [key, { kind, currency }] of [...services].sort(([a], [b]) => (a < b ? -1 : 1)))
+    resolved.set(key, await tx.ensureServiceAccount(kind, currency, deps.newId()));
   return resolved;
+}
+
+/** The postings on the accounts found, once every side is in the posting's currency. */
+function storedPostings(
+  accounts: ReadonlyMap<string, LedgerAccount>,
+  postings: readonly Posting[],
+): StoredPosting[] {
+  const account = (ref: AccountRef, p: Posting) => accounts.get(sideKey(ref, p))!;
+  assertBalanced(postings, (ref, p) => account(ref, p).currency);
+  return postings.map((p) => ({
+    debitAccountId: account(p.debit, p).id,
+    creditAccountId: account(p.credit, p).id,
+    amount: p.amount,
+    ...(p.leg ? { leg: p.leg } : {}),
+  }));
 }
 
 /** Writes one entry with its postings, or returns the entry already made with the same idempotency key. */
@@ -336,18 +371,10 @@ async function write(
   assertSource(header.source);
   const existing = await tx.entryByKey(header.idempotencyKey);
   if (existing) return existing;
-  const accounts = await resolve(tx, deps, postings);
-  const account = (ref: AccountRef, p: Posting) => accounts.get(sideKey(ref, p))!;
-  assertBalanced(postings, (ref, p) => account(ref, p).currency);
+  const stored = storedPostings(await resolve(tx, deps, postings), postings);
   const id = deps.newId();
   if (!(await tx.insertEntry({ ...header, id, rulesVersion: RULES_VERSION })))
     return (await tx.entryByKey(header.idempotencyKey))!;
-  const stored = postings.map((p): StoredPosting => ({
-    debitAccountId: account(p.debit, p).id,
-    creditAccountId: account(p.credit, p).id,
-    amount: p.amount,
-    ...(p.leg ? { leg: p.leg } : {}),
-  }));
   await tx.insertPostings(id, stored);
   if (conversions.length > 0) await tx.insertConversions(id, conversions);
   await moveBalances(tx, header.operationDate, stored);
@@ -365,41 +392,93 @@ export const BALANCE_ATTEMPTS = 5;
  * the cache first — is retried on the fresh version, so concurrent entries never lose each other's amounts.
  */
 async function moveBalances(tx: LedgerTx, day: string, postings: readonly StoredPosting[]): Promise<void> {
-  for (const m of balanceMovements(postings)) {
-    let moved = false;
-    for (let attempt = 0; attempt < BALANCE_ATTEMPTS && !moved; attempt++)
-      moved = await tx.moveBalance(
-        m.accountId,
-        await tx.balanceVersion(m.accountId),
-        day,
-        m.debits,
-        m.credits,
-      );
-    if (!moved)
-      throw new LedgerError("BALANCE_CONFLICT", "The balance of an account kept changing; try again");
-  }
+  for (const m of balanceMovements(postings))
+    await withVersion(tx, m.accountId, (expected) =>
+      tx.moveBalance(m.accountId, expected, day, m.debits, m.credits),
+    );
 }
 
-async function postIn(tx: LedgerTx, deps: JournalDeps, input: PostInput): Promise<Entry> {
+/** One account's cache update under the version check, tried again on a conflict. */
+async function withVersion(
+  tx: LedgerTx,
+  accountId: string,
+  move: (expected: number | null) => Promise<boolean>,
+): Promise<void> {
+  for (let attempt = 0; attempt < BALANCE_ATTEMPTS; attempt++)
+    if (await move(await tx.balanceVersion(accountId))) return;
+  throw new LedgerError("BALANCE_CONFLICT", "The balance of an account kept changing; try again");
+}
+
+/** The entry's header and postings by the rules; everything `post` refuses before it reads anything. */
+function prepare(input: PostInput) {
   // An event without a rule is refused before anything is read or written (ARC-11).
   const postings = postingsFor(input.event);
   assertKey(input.idempotencyKey);
   assertDate(input.operationDate);
   // A cross-currency event keeps its explicit dated rate on the entry (FIN-04 EC1, ARC-11).
   const conversions = conversionsFor(input.event, input.operationDate);
-  return write(
-    tx,
-    deps,
-    {
-      source: input.source,
-      eventType: input.event.type,
-      operationDate: input.operationDate,
-      idempotencyKey: input.idempotencyKey,
-      reversesEntryId: null,
-    },
-    postings,
-    conversions,
-  );
+  assertSource(input.source);
+  const header = {
+    source: input.source,
+    eventType: input.event.type,
+    operationDate: input.operationDate,
+    idempotencyKey: input.idempotencyKey,
+    reversesEntryId: null,
+  };
+  return { header, postings, conversions };
+}
+
+async function postIn(tx: LedgerTx, deps: JournalDeps, input: PostInput): Promise<Entry> {
+  const { header, postings, conversions } = prepare(input);
+  return write(tx, deps, header, postings, conversions);
+}
+
+/**
+ * NFR-04: `post` of many events in one transaction — the same entries, idempotency keys and events as posting them one
+ * by one in this order, with the entries and postings written together and each account's balance cache changed once.
+ * A key already used, or repeated among the inputs, gives the entry made for it. One refused event refuses them all.
+ */
+export async function postMany(
+  deps: JournalDeps,
+  householdId: string,
+  inputs: readonly PostInput[],
+): Promise<Entry[]> {
+  const prepared = inputs.map(prepare);
+  if (prepared.length === 0) return [];
+  return deps.store.inHousehold(householdId, async (tx) => {
+    const keys = prepared.map((p) => p.header.idempotencyKey);
+    const byKey = new Map<string, Entry>();
+    for (const e of await tx.entriesByKeys(keys)) byKey.set(e.idempotencyKey, e);
+    const fresh = new Map<string, (typeof prepared)[number]>();
+    for (const p of prepared)
+      if (!byKey.has(p.header.idempotencyKey) && !fresh.has(p.header.idempotencyKey))
+        fresh.set(p.header.idempotencyKey, p);
+    const accounts = await resolve(
+      tx,
+      deps,
+      [...fresh.values()].flatMap((p) => p.postings),
+    );
+    const made = [...fresh.values()].map((p) => ({
+      entry: { ...p.header, id: deps.newId(), rulesVersion: RULES_VERSION },
+      postings: storedPostings(accounts, p.postings),
+      conversions: p.conversions,
+    }));
+    const inserted = new Set(await tx.insertEntries(made.map((m) => m.entry)));
+    const written = made.filter((m) => inserted.has(m.entry.idempotencyKey));
+    // Every posting before any balance: an account's first cache is built from the postings (`moveBalanceDays`), and
+    // then holds all of them already.
+    await tx.insertLines(written.map((m) => ({ ...m, entryId: m.entry.id })));
+    const movements = dailyMovements(
+      written.map((m) => ({ day: m.entry.operationDate, postings: m.postings })),
+    );
+    for (const m of movements)
+      await withVersion(tx, m.accountId, (expected) => tx.moveBalanceDays(m.accountId, expected, m.days));
+    const read = await tx.entriesByKeys([...fresh.keys()]);
+    for (const e of read) byKey.set(e.idempotencyKey, e);
+    // One event per entry this call made, in the order of the inputs.
+    await tx.recordedMany(written.map((m) => byKey.get(m.entry.idempotencyKey)!));
+    return keys.map((key) => byKey.get(key)!);
+  });
 }
 
 async function reverseIn(
@@ -509,6 +588,21 @@ export async function liveEntries(
   if (!(EVENT_TYPES as readonly string[]).includes(eventType))
     throw new LedgerError("UNKNOWN_EVENT_TYPE", "No posting rule for this event type");
   return deps.store.inHousehold(householdId, (tx) => tx.liveEntries(source, eventType));
+}
+
+/** `liveEntries` of many records of one module in one read (NFR-04). Reads only. */
+export async function liveEntriesOf(
+  deps: JournalDeps,
+  householdId: string,
+  sourceModule: string,
+  sourceIds: readonly string[],
+  eventType: string,
+): Promise<Entry[]> {
+  for (const id of sourceIds) assertSource({ module: sourceModule, id });
+  if (!(EVENT_TYPES as readonly string[]).includes(eventType))
+    throw new LedgerError("UNKNOWN_EVENT_TYPE", "No posting rule for this event type");
+  if (sourceIds.length === 0) return [];
+  return deps.store.inHousehold(householdId, (tx) => tx.liveEntriesOf(sourceModule, sourceIds, eventType));
 }
 
 /**

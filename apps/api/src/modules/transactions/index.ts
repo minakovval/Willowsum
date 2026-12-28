@@ -151,6 +151,7 @@ import {
   settleImport,
   writeImport,
   type ImportWriteDeps,
+  type BatchHandOffDeps,
   type HandOffDeps,
   type ImportCounts,
   type TransactionHandOff,
@@ -222,7 +223,7 @@ export function createTransactionsWorkerQueue(
   db: ModuleDatabase,
   ports: {
     readonly accounts: HandOffDeps["accounts"];
-    readonly ledger: HandOffDeps["ledger"];
+    readonly ledger: BatchHandOffDeps["ledger"];
     readonly audit: Pick<AuditLog, "record">;
   },
 ): WorkerQueue {

@@ -15,7 +15,7 @@ export {
   type JobDefinition,
   type JobHandler,
 } from "./define.ts";
-export { QUEUE_TABLES_SQL, enqueueJob, publishEvent } from "./outbox.ts";
+export { QUEUE_TABLES_SQL, enqueueJob, publishEvent, publishEvents } from "./outbox.ts";
 export {
   LEASE_EXPIRED,
   LeaseLostError,

@@ -41,6 +41,34 @@ export async function publishEvent<S extends z.ZodType>(
 }
 
 /**
+ * `publishEvent` of many events of one kind in one statement: one row each, a microsecond apart and ending now, so they
+ * are dispatched in the given order.
+ */
+export async function publishEvents<S extends z.ZodType>(
+  q: HouseholdQueryRunner,
+  event: EventDefinition<S>,
+  payloads: readonly z.infer<S>[],
+): Promise<void> {
+  if (payloads.length === 0) return;
+  const checked = payloads.map((p): unknown => event.schema.parse(p));
+  await q.query(
+    `INSERT INTO outbox_events (household_id, event_name, event_version, payload, traceparent, created_at)
+     SELECT $1::uuid, $2, $3, a.payload, $4, now() - ($6::int - a.n) * interval '1 microsecond'
+       FROM jsonb_array_elements($5::jsonb) WITH ORDINALITY AS a(payload, n)
+      ORDER BY a.n`,
+    [
+      q.householdId,
+      event.name,
+      event.version,
+      jobTraceCarrier()?.traceparent ?? null,
+      JSON.stringify(checked),
+      checked.length,
+    ],
+  );
+  await wake(q);
+}
+
+/**
  * ARC-04 FR 3: enqueues a job in the caller's own transaction (the module's `jobs` table). The same key for the
  * same job in the same household is one job: a second enqueue does nothing and returns false.
  */

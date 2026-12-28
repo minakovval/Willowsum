@@ -1,13 +1,19 @@
 import { z } from "zod";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { defineJob, enqueueJob } from "../../../../platform/queue/index.ts";
-import { HAND_OFF_ACTIONS, handOffKey, type RecipeHandOff } from "../../application/index.ts";
+import {
+  ACCOUNT_FORMAT_ENTITY,
+  HAND_OFF_ACTIONS,
+  handOffKey,
+  type RecipeHandOff,
+} from "../../application/index.ts";
 
-// Versions and counts only: never a recipe's name or rules.
+// Versions, counts, field names and grounds only: never a name, a rule or a value of a file.
 const value = z.string().max(64).nullable();
 
 /** The payload of `import-recipes.hand-off` (application/recipes.ts `RecipeHandOff`), checked when enqueued and run. */
 const handOffSchema = z.strictObject({
+  entityType: z.literal(ACCOUNT_FORMAT_ENTITY).optional(),
   entityId: z.uuid(),
   actorAccountId: z.uuid(),
   action: z.enum(HAND_OFF_ACTIONS),
@@ -20,7 +26,7 @@ const handOffSchema = z.strictObject({
         after: value,
       }),
     )
-    .max(4),
+    .max(20),
 }) satisfies z.ZodType<RecipeHandOff>;
 
 /**

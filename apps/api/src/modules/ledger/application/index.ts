@@ -17,9 +17,11 @@ export {
   earliestOperationDate,
   debitedBetween,
   liveEntries,
+  liveEntriesOf,
   liveEntriesOn,
   openAccount,
   post,
+  postMany,
   rebuildBalances,
   reverse,
 } from "./journal.ts";
