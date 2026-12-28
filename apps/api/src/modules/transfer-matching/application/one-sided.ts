@@ -127,18 +127,30 @@ export async function flagOneSidedTransfers(
   return flagged;
 }
 
-/** `items` without those that are a side of a scored candidate: their pair may wait for «Підтвердити». */
+/**
+ * `items` without those that are a side of a scored candidate: their pair may wait for «Підтвердити». A read capped at
+ * `CANDIDATES_MAX` pairs cannot tell that for every id, so the ids are read in halves until each read is whole; one id
+ * whose pairs alone pass the cap has a pair and gets no flag.
+ */
 async function unproposed<T extends { readonly transactionId: string }>(
   deps: ProposalDeps,
   householdId: string,
   items: readonly T[],
 ): Promise<readonly T[]> {
-  const { candidates } = await listProposals(
+  const { candidates, more } = await listProposals(
     deps,
     householdId,
     undefined,
     items.map((i) => i.transactionId),
   );
+  if (more) {
+    if (items.length === 1) return [];
+    const half = Math.ceil(items.length / 2);
+    return [
+      ...(await unproposed(deps, householdId, items.slice(0, half))),
+      ...(await unproposed(deps, householdId, items.slice(half))),
+    ];
+  }
   const proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
   return items.filter((i) => !proposed.has(i.transactionId));
 }

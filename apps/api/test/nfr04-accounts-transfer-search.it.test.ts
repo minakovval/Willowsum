@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { exchangeRate } from "@willowsum/domain-kernel";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { holdCandidates } from "../src/modules/transactions/adapters/db/hold-reads.ts";
+import { refundCandidates } from "../src/modules/transactions/adapters/db/refund-reads.ts";
 import { createTransferCandidates } from "../src/modules/transactions/index.ts";
 import {
   CARD_PAYMENT_WORDS,
@@ -10,6 +12,7 @@ import {
   oneSidedEvidence,
   OWN_ACCOUNT_WORDS,
   TRANSFER_WORDS,
+  type OwnAccountNumber,
 } from "../src/modules/transfer-matching/domain/index.ts";
 import { createCardPaymentTransfers } from "../src/modules/transfer-matching/index.ts";
 import { createCardAccounts } from "../src/wiring.ts";
@@ -82,7 +85,12 @@ interface Run {
 async function run(
   household: string,
   ids: readonly string[],
-  options: { whole?: boolean; today?: string; paired?: ReadonlySet<string> } = {},
+  options: {
+    whole?: boolean;
+    today?: string;
+    paired?: ReadonlySet<string>;
+    numbers?: readonly OwnAccountNumber[];
+  } = {},
 ): Promise<Run> {
   const candidates = createTransferCandidates(db.databases.for("transactions"));
   const cards = createCardAccounts(db.databases.for("accounts"));
@@ -124,6 +132,7 @@ async function run(
         return items.length;
       },
       today: async () => options.today ?? "2026-10-20",
+      ownNumbers: async () => options.numbers ?? [],
     },
   }).markFor(household, randomUUID(), { transactionIds: ids });
   return { marks: marks.sort(), flags: flags.sort() };
@@ -141,19 +150,26 @@ function random(seed: number) {
 }
 
 const REPAID = "Payment received - thank you";
+const IBAN = "UA213223130000026007233566001";
 const OWN = "Переказ на власний рахунок";
 const day = (n: number) => `2026-10-${String(n).padStart(2, "0")}`;
 
 /** `count` debits and as many equal credits of one day, all candidates of each other's amount once. */
-async function manyPairs(household: string, from: string, to: string, count: number): Promise<void> {
+async function manyPairs(
+  household: string,
+  from: string,
+  to: string,
+  count: number,
+  debitText = "Синтетичний рядок",
+): Promise<void> {
   await db.owner.query(
     `INSERT INTO transactions.transactions
        (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
      SELECT $1, gen_random_uuid(), side.account, gen_random_uuid(), side.sign * (1000 + n), 'EUR',
-            date '2025-01-01' + (n % 300), 'Синтетичний рядок'
+            date '2025-01-01' + (n % 300), CASE WHEN side.sign < 0 THEN $5 ELSE 'Синтетичний рядок' END
        FROM generate_series(1, $4::int) AS n,
             (VALUES ($2::uuid, -1), ($3::uuid, 1)) AS side(account, sign)`,
-    [household, from, to, count],
+    [household, from, to, count, debitText],
   );
 }
 
@@ -404,5 +420,61 @@ describe("after a new transaction only what is needed is read", () => {
     const found = await run(household, [out]);
     expect(found.marks).toEqual([`${out}>${inn}`]);
     expect(found.flags.filter((f) => f.startsWith(waiting))).toEqual([]);
+  });
+
+  it("NFR-04@accounts IMP-03@PoC FR 14: no side of a pair is flagged when the pairs of the flaggable rows pass 500", async () => {
+    const household = randomUUID();
+    const current = await account(household);
+    const card = await account(household, "credit-card");
+    await add(household, { account: current, amount: "-8.00", date: "2024-03-01", counterparty: OWN });
+    await add(household, { account: card, amount: "8.00", date: "2024-03-01", counterparty: "Кава" });
+    await manyPairs(household, current, card, 600, OWN);
+    const fresh = await add(household, { account: current, amount: "-3.00", date: day(19) });
+    expect((await run(household, [fresh])).flags).toEqual([]);
+  });
+
+  it("NFR-04@accounts IMP-03@PoC FR 15: a card credit naming an own IBAN is not marked while its pair is past the cap", async () => {
+    const household = randomUUID();
+    const current = await account(household);
+    const card = await account(household, "credit-card");
+    const numbers = [{ accountId: current, last4: null, full: IBAN }];
+    const credit = await add(household, {
+      account: card,
+      amount: "8.00",
+      date: "2024-03-01",
+      counterparty: `${REPAID} ${IBAN}`,
+    });
+    const fresh = await add(household, { account: current, amount: "-3.00", date: day(19) });
+    // Without a debit of its own it is marked at once.
+    expect((await run(household, [fresh], { numbers })).flags).toEqual([
+      `${credit}:card-payment+own-account-number`,
+    ]);
+    await add(household, { account: current, amount: "-8.00", date: "2024-03-01", counterparty: "Кава" });
+    await manyPairs(household, current, card, 600, OWN);
+    expect((await run(household, [fresh], { numbers })).flags).toEqual([]);
+  });
+
+  it("NFR-04@accounts: refunds and holds of given ids reach the edge of their window", async () => {
+    const household = randomUUID();
+    const a = await account(household);
+    const put = (amount: string, date: string) =>
+      add(household, { account: a, amount, date, counterparty: "Кава" });
+    const debit = await put("-20.00", day(1));
+    const refund = await put("20.00", day(4));
+    const hold = await put("-500.00", day(10));
+    await db.owner.query("UPDATE transactions.transactions SET status = 'pending' WHERE id = $1", [hold]);
+    const charge = await put("-500.00", day(13));
+    await db.owner.query("SET search_path = transactions");
+    try {
+      const q = db.owner as never;
+      for (const id of [debit, refund])
+        expect(await refundCandidates(q, household, { windowDays: 3, limit: 9, ids: [id] })).toHaveLength(1);
+      for (const id of [hold, charge])
+        expect(
+          await holdCandidates(q, household, { windowDays: 3, maxShare: "0.4", limit: 9, ids: [id] }),
+        ).toHaveLength(1);
+    } finally {
+      await db.owner.query("RESET search_path");
+    }
   });
 });
