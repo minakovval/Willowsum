@@ -359,6 +359,19 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     ).toEqual(["Операція", "Сума", "Залишок"]);
   });
 
+  it("ENG-08@engine FR11: a row to look at says its mark beside it", async () => {
+    const items = [row(1), row(2), row(3, { marks: ["fee-unchecked"] })];
+    show(
+      api(
+        { reading: gap(), mismatch: true, look: [2] },
+        rowsRoute(() => ({ items })),
+      ).client,
+    );
+    const c = await card(/^Не сходиться на/);
+    const word = await within(c).findByText("комісію не звірено");
+    expect(word.closest("tr")!.textContent).toContain("Purchase 3");
+  });
+
   it("ENG-08@engine FR11: sums the server masked are shown as they came and not compared", async () => {
     const masked = gap();
     const [group] = masked.status.groups;

@@ -19,6 +19,7 @@ import { gapsOf, type Break } from "./gap.ts";
 import {
   countOut,
   FileStatus,
+  Marks,
   ofBalance,
   Rows,
   useAnswers,
@@ -398,6 +399,7 @@ function NearRows({ found, title }: { found: Around; title: string }) {
                   t("importRead.row", { row: formatNumber(locale, String(r.row ?? r.record)) })
                 )}
                 {r.date ? <span className="imp-note">{formatDate(locale, r.date)}</span> : null}
+                <Marks row={r} />
                 {balances ? null : note(r)}
               </span>
             ),

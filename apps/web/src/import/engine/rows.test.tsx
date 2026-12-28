@@ -348,6 +348,20 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     expect(within(s).queryByRole("button", { name: /Це операція/ })).toBeNull();
   });
 
+  it("ENG-08@engine FR11: an operation with a mark says in words why it is to be looked at", async () => {
+    const marks = ["no-code-in-row", "currency-open", "rate-mismatch", "a-mark-to-come"];
+    show(
+      api(
+        { reading: counted() },
+        rowsRoute(() => ({ items: [row(1, { marks })] })),
+      ).client,
+    );
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    const why = await within(s).findByText(/у рядку не видно валюти/);
+    expect(why.textContent).toBe("у рядку не видно валюти; суми в різних валютах не сходяться за курсом");
+  });
+
   it("ENG-08@engine AC14 FR7: the operations show the new dates, and the answer can be changed from the same view", async () => {
     const { client, calls } = api(
       {
