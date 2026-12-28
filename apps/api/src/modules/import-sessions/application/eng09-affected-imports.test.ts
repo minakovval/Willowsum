@@ -41,12 +41,16 @@ describe("ENG-09 affected imports", () => {
       applied({ fileId: `f${i}`, appliedAt: new Date(now.getTime() - i) }),
     );
     const found = affectedImports([...uses, ...uses], [correction, correction], owner, now);
-    expect(found.map((i) => i.fileId)).toEqual(uses.slice(0, AFFECTED_IMPORTS_MAX).map((u) => u.fileId));
+    expect(found.items.map((i) => i.fileId)).toEqual(
+      uses.slice(0, AFFECTED_IMPORTS_MAX).map((u) => u.fileId),
+    );
+    expect(found.more).toBe(true);
+    expect(affectedImports(uses.slice(5), [correction], owner, now).more).toBe(false);
   });
 
   it("ENG-09 requirement FR-7: cancellable is the rollback's own rule of who and how long", () => {
     const cancellable = (caller: typeof owner, appliedAt = now) =>
-      affectedImports([applied({ appliedAt })], [correction], caller, now)[0]!.cancellable;
+      affectedImports([applied({ appliedAt })], [correction], caller, now).items[0]!.cancellable;
     expect(cancellable(owner)).toBe(true);
     expect(cancellable({ userId: "u1", role: "editor", scoped: false })).toBe(true);
     expect(cancellable({ userId: "u2", role: "editor", scoped: false })).toBe(false);

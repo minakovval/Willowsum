@@ -47958,10 +47958,14 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "more"
                   ],
                   "additionalProperties": false
                 }
@@ -50869,10 +50873,14 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "more"
                   ],
                   "additionalProperties": false
                 }

@@ -6,8 +6,8 @@ import { mayCancelImport, rollbackUntil } from "./rollback.ts";
 import { transactionsWritten } from "./record.ts";
 
 export const AFFECTED_IMPORTS_MAX = 100;
-/** The newest uses of a format that are looked through. */
-export const FORMAT_USES_READ = 1000;
+/** One past what is shown, so that «more» is known. */
+export const AFFECTED_IMPORTS_READ = AFFECTED_IMPORTS_MAX + 1;
 
 /** A use with its batch and file as they are now. */
 export interface AppliedUse extends FormatUse {
@@ -22,8 +22,16 @@ export interface AppliedUse extends FormatUse {
 export interface FormatUsesTx {
   recordUse(use: FormatUse): Promise<void>;
   usesOfBatch(batchId: string): Promise<FormatUse[]>;
-  /** The uses of a format by batches whose apply finished, newest apply first. */
-  appliedUses(formatId: string, limit: number): Promise<AppliedUse[]>;
+  /**
+   * The uses a correction affects (`affects`), newest apply first; with `than`, only those of other batches applied no
+   * later than it.
+   */
+  affectedUses(correction: Correction, limit: number, than?: EarlierThan): Promise<AppliedUse[]>;
+}
+
+export interface EarlierThan {
+  readonly batchId: string;
+  readonly appliedAt: Date;
 }
 
 /** Some of `fields` of a format were corrected, and the format's version from then on is `version`. */
@@ -53,16 +61,16 @@ export interface AffectedImport {
   readonly cancellable: boolean;
 }
 
-/** The affected files among `uses`, each once, newest apply first. */
+/** The affected files among `uses`, each once, newest apply first; `more` — there are others past the bound. */
 export function affectedImports(
   uses: readonly AppliedUse[],
   corrections: readonly Correction[],
   caller: Parameters<typeof mayCancelImport>[0],
   now: Date,
-): AffectedImport[] {
+): { items: AffectedImport[]; more: boolean } {
   const found = new Map<string, AppliedUse>();
   for (const use of uses) if (corrections.some((c) => affects(use, c))) found.set(use.fileId, use);
-  return [...found.values()]
+  const items = [...found.values()]
     .sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime() || a.fileId.localeCompare(b.fileId))
     .slice(0, AFFECTED_IMPORTS_MAX)
     .map((u) => ({
@@ -74,4 +82,5 @@ export function affectedImports(
       transactions: transactionsWritten(u.counts),
       cancellable: mayCancelImport(caller, u) && now <= rollbackUntil(u.appliedAt),
     }));
+  return { items, more: found.size > items.length };
 }

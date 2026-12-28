@@ -252,7 +252,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `version` — та, що відповів `PUT`) і `GET /v1/import/batches/{batchId}/affected-imports` (після виправлення в картці
   пізнішого файлу; лише раніші партії): застосовані й не відкочені імпорти, що підтвердили це поле старшою версією, —
   `batchId`, `fileId`, `fileName`, `accountId`, `appliedAt`, `transactions`, `cancellable` (правило відкату IMP-16 FR 1),
-  новіші перші, не більше 100. Самі імпорти не змінюються. Права `household.data.read`, `data.import`; учасник із
+  новіші перші, не більше 100; `more` каже, що є ще. Самі імпорти не змінюються. Права `household.data.read`, `data.import`; учасник із
   обмеженою видимістю, чужий чи невідомий рахунок, формат або партія та вимкнений `newEngine` — 404.
 - ENG-07@engine FR 12 (той самий порт `newEngine`): у `set` і `answers` є `balance: {closing, opening?}` — залишок банку,
   набраний людиною; `GET …/reading` каже лише `balanceEntry` (`closing` / `closing-and-opening` / `null`), обчислений

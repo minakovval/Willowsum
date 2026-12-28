@@ -22041,6 +22041,7 @@ export interface operations {
                             fileName: string;
                             transactions: number;
                         }[];
+                        more: boolean;
                     };
                 };
             };
@@ -23272,6 +23273,7 @@ export interface operations {
                             fileName: string;
                             transactions: number;
                         }[];
+                        more: boolean;
                     };
                 };
             };

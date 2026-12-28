@@ -5,8 +5,8 @@ import { defineRoute, type ProtectedContext } from "../../../../platform/http/ro
 import { ACCOUNT_FORMAT_FIELDS } from "../../../import-recipes/index.ts";
 import {
   AFFECTED_IMPORTS_MAX,
+  AFFECTED_IMPORTS_READ,
   affectedImports,
-  FORMAT_USES_READ,
   type AffectedImport,
   type AppliedUse,
   type Correction,
@@ -44,10 +44,13 @@ const response = {
         }),
       )
       .max(AFFECTED_IMPORTS_MAX),
+    /** Whether older affected imports are left out of the list. */
+    more: z.boolean(),
   }),
 };
 
-const present = (items: readonly AffectedImport[]) => ({
+const present = ({ items, more }: { items: readonly AffectedImport[]; more: boolean }) => ({
+  more,
   items: items.map((i) => ({ ...i, appliedAt: i.appliedAt.toISOString() })),
 });
 
@@ -86,8 +89,8 @@ export const listAffectedImportsByFormatRoute = defineRoute({
     const { accountId, formatId } = params;
     if (!(await seen(accountId)) || !(await memory.has?.(ctx.principal.householdId, accountId, formatId)))
       throw new ApiProblem("NOT_FOUND");
-    const uses = await inSpace(ctx, (q) => formatUsesTx(q).appliedUses(formatId, FORMAT_USES_READ));
     const correction = { formatId, fields: [query.field], version: query.version };
+    const uses = await inSpace(ctx, (q) => formatUsesTx(q).affectedUses(correction, AFFECTED_IMPORTS_READ));
     return present(affectedImports(uses, [correction], ctx.principal, now));
   },
 });
@@ -117,14 +120,15 @@ export const listAffectedImportsByBatchRoute = defineRoute({
     for (const u of own.uses)
       if (u.corrected.length > 0 && (await seen(u.accountId)))
         corrections.push({ formatId: u.formatId, fields: u.corrected, version: u.formatVersion });
-    const uses: AppliedUse[] = [];
-    await inSpace(ctx, async (q) => {
-      for (const formatId of new Set(corrections.map((c) => c.formatId)))
-        uses.push(...(await formatUsesTx(q).appliedUses(formatId, FORMAT_USES_READ)));
-    });
     // Earlier ones only: what was applied after this batch was read with its correction in memory.
-    const others = uses.filter((u) => u.batchId !== batchId && u.appliedAt <= own.appliedAt!);
-    return present(affectedImports(others, corrections, ctx.principal, now));
+    const than = own.appliedAt && { batchId, appliedAt: own.appliedAt };
+    const uses: AppliedUse[] = [];
+    if (than)
+      await inSpace(ctx, async (q) => {
+        for (const c of corrections)
+          uses.push(...(await formatUsesTx(q).affectedUses(c, AFFECTED_IMPORTS_READ, than)));
+      });
+    return present(affectedImports(uses, corrections, ctx.principal, now));
   },
 });
 

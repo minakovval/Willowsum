@@ -67,7 +67,7 @@ export function formatUsesTx(q: HouseholdQueryRunner): FormatUsesTx {
       );
       return rows.map(storedUse);
     },
-    async appliedUses(formatId, limit) {
+    async affectedUses({ formatId, fields, version }, limit, than) {
       const { rows } = await q.query<AppliedRow>(
         `SELECT ${COLUMNS}, b.state, a.in_progress, a.applied_at, b.created_by, f.file_name,
                 coalesce(a.result->'counts', '{}'::jsonb) AS counts
@@ -76,10 +76,12 @@ export function formatUsesTx(q: HouseholdQueryRunner): FormatUsesTx {
            JOIN batch_applications a ON a.household_id = u.household_id AND a.batch_id = u.batch_id
            JOIN batch_files f ON f.household_id = u.household_id AND f.id = u.file_id
           WHERE u.household_id = $1 AND u.format_id = $2
+            AND u.format_version < $3 AND u.fields && $4::text[]
             AND b.state = 'applied' AND b.deleting_at IS NULL AND NOT a.in_progress
+            AND ($5::uuid IS NULL OR (u.batch_id <> $5 AND a.applied_at <= $6::timestamptz))
           ORDER BY a.applied_at DESC, u.file_id
-          LIMIT $3`,
-        [h, formatId, limit],
+          LIMIT $7`,
+        [h, formatId, version, fields, than?.batchId ?? null, than?.appliedAt ?? null, limit],
       );
       return rows.map(applied);
     },
