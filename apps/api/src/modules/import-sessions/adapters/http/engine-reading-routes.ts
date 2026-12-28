@@ -72,6 +72,22 @@ const answersSchema = z.object({
   tables: z.record(z.string(), tableAnswers).optional(),
 });
 
+/** ENG-08@engine FR 3: a row as one variant reads it; money is exact decimal text. */
+const variantRead = z.object({
+  record: z.number().int(),
+  date: z.string().nullable(),
+  amount: z.string().nullable(),
+  /** The amount without a sign: what is read of a row whose direction is still open. */
+  magnitude: z.string().nullable(),
+  fee: z.string().nullable(),
+  balance: z.string().nullable(),
+  currency: z.string().nullable(),
+  original: z.object({ amount: z.string(), currency: z.string().nullable() }).nullable(),
+  marks: z.array(code),
+  pending: z.boolean().optional(),
+  rateDate: z.string().optional(),
+});
+
 const readingSchema = z.object({
   parseId: z.uuid(),
   status: z.object({
@@ -96,7 +112,12 @@ const readingSchema = z.object({
       block: z.number().int().nullable(),
       /** Changes an amount, date, sign, currency, account or the number of operations. */
       blocks: z.boolean(),
-      variants: z.array(z.object({ answers: answersSchema, reads: z.array(z.unknown()).optional() })),
+      /** `reads` are aligned with the rows shown; null — this variant reads no operation in that row. */
+      variants: z.array(
+        z.object({ answers: answersSchema, reads: z.array(variantRead.nullable()).optional() }),
+      ),
+      /** The variant filled from the account's memory (ENG-08 FR 8): nothing fills it until wave-20 rows 16–18. */
+      remembered: z.number().int().optional(),
       example: z.number().int().nullable(),
       unshown: z.number().int(),
       /** ENG-05@engine AC 11: field `account-currency` — the chosen code and the file's. */
@@ -125,8 +146,12 @@ const readingSchema = z.object({
           role: code.nullable(),
         }),
       ),
+      /** How many rows of the table an answer about it touches. */
+      rows: z.number().int(),
     }),
   ),
+  /** The rows named by `open[].example` and by the variants' reads: the review's row number and its words. */
+  lines: z.array(z.object({ record: z.number().int(), row: z.number().int(), text: z.string().nullable() })),
   review: z.boolean(),
   answers: answersSchema,
   /** ENG-07@engine FR 12: what may be typed for the file now; null — nothing. */

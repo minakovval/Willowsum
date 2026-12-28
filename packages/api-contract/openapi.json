@@ -56017,7 +56017,110 @@
                                         },
                                         "reads": {
                                           "type": "array",
-                                          "items": {}
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "record": {
+                                                    "type": "integer",
+                                                    "minimum": -9007199254740991,
+                                                    "maximum": 9007199254740991
+                                                  },
+                                                  "date": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "amount": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "magnitude": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "fee": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "balance": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "currency": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "original": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "amount": {
+                                                            "type": "string"
+                                                          },
+                                                          "currency": {
+                                                            "type": [
+                                                              "string",
+                                                              "null"
+                                                            ]
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "amount",
+                                                          "currency"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "marks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string",
+                                                      "x-extensible-enum": true
+                                                    }
+                                                  },
+                                                  "pending": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "rateDate": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "record",
+                                                  "date",
+                                                  "amount",
+                                                  "magnitude",
+                                                  "fee",
+                                                  "balance",
+                                                  "currency",
+                                                  "original",
+                                                  "marks"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
                                         }
                                       },
                                       "required": [
@@ -56025,6 +56128,11 @@
                                       ],
                                       "additionalProperties": false
                                     }
+                                  },
+                                  "remembered": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   },
                                   "example": {
                                     "anyOf": [
@@ -56213,11 +56321,47 @@
                                       ],
                                       "additionalProperties": false
                                     }
+                                  },
+                                  "rows": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "firstRecord",
-                                  "columns"
+                                  "columns",
+                                  "rows"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "lines": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "record": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "text": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "record",
+                                  "row",
+                                  "text"
                                 ],
                                 "additionalProperties": false
                               }
@@ -56493,6 +56637,7 @@
                             "blocks",
                             "skippedSheets",
                             "tables",
+                            "lines",
                             "review",
                             "answers",
                             "balanceEntry"

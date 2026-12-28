@@ -21,9 +21,48 @@ function maskedAll<T>(value: T): T {
   return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, maskedAll(inner)])) as T;
 }
 
+/** ENG-08@engine FR 2: a row the card shows, by the engine's record; `row` is the number the review uses. */
+export interface EngineShownLine {
+  readonly record: number;
+  readonly row: number;
+  readonly text: string | null;
+}
+
+type Table = EngineReading["tables"][number];
+
+/** The rows named by an example or a variant's reads. A record the reading keeps no row of is left out. */
+function linesOf({ open, tables, report }: EngineReading): EngineShownLine[] {
+  const named = new Set<number>();
+  for (const field of open) {
+    if (field.example !== null) named.add(field.example);
+    for (const variant of field.variants)
+      for (const read of (variant.reads ?? []) as readonly ({ record: number } | null)[])
+        if (read) named.add(read.record);
+  }
+  const known = new Map<number, EngineShownLine>();
+  for (const { record, row, text } of [...report, ...tables.flatMap((table) => table.operations)])
+    if (named.has(record)) known.set(record, { record, row, text: text ?? known.get(record)?.text ?? null });
+  return [...known.values()].sort((a, b) => a.record - b.record);
+}
+
+/**
+ * ENG-08@engine FR 2: how many rows an answer about a table touches. While a field is open some rows are in no
+ * operation yet, so the report's operation and unrecognised rows of the table count too.
+ */
+function rowsOf(table: Table, { tables, report }: EngineReading): number {
+  const next = Math.min(...tables.map((t) => t.firstRecord).filter((first) => first > table.firstRecord));
+  const records = new Set(table.operations.map((operation) => operation.record));
+  for (const line of report)
+    if (line.record >= table.firstRecord && line.record < next)
+      if (line.class === "operation" || line.class === "unrecognised") records.add(line.record);
+  return records.size;
+}
+
 export interface EngineReadingView {
   readonly parseId: string;
-  readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review" | "tables"> & {
+  readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review"> & {
+    readonly tables: readonly (Table & { readonly rows: number })[];
+    readonly lines: readonly EngineShownLine[];
     readonly blocks: readonly Omit<EngineReading["blocks"][number], "name">[];
   };
   /** The answers the reading used. */
@@ -76,13 +115,15 @@ export async function engineReadingOf(
       })),
       skippedSheets: engine.skippedSheets,
       review: engine.review,
-      tables: engine.tables.map(({ firstRecord, columns, roles }) => ({
-        firstRecord,
-        columns,
-        roles,
+      tables: engine.tables.map((table) => ({
+        firstRecord: table.firstRecord,
+        columns: table.columns,
+        roles: table.roles,
+        rows: rowsOf(table, engine),
         operations: [],
         chronological: null,
       })),
+      lines: linesOf(engine),
     }),
     // The typed figures go back as typed: they are the person's own, and masking would change them.
     answers: { ...maskedAll(answers), ...(balance && { balance }) },
