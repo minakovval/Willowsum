@@ -82,7 +82,7 @@ import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput }
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
-import { besideOf, directionCell, namesFee, readTable, type Table } from "./roles.ts";
+import { besideOf, directionCell, mayBeMoney, namesFee, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
 import {
   knownMeaning,
@@ -953,6 +953,8 @@ function choose(context: Context, found: Enumeration): Chosen {
     strangeBalances(context.table, best.set).length > 0 ||
     uncheckedMoney(context.table, best.set).length > 0
   ) {
+    const printed = best ? null : byPrintedEnds(context, found, live);
+    if (printed) return printed;
     const stuck = live.length === 0 ? reads.find((read) => read.stuck === "mismatch") : undefined;
     return { ...nothing, live: sets, asked: askedByAll(live), stuck: stuck && whole(context, stuck) };
   }
@@ -971,6 +973,37 @@ const rowMentions = ({ input }: Context, { set, operations }: Read) =>
       columnsOfAmount(set.amount).map((column) => besideOf(cells[column] ?? "")),
     );
   });
+
+/**
+ * A file without a balance column that prints both ends of one balance (ENG-07 FR 2, FR 4): they stand in for the chain,
+ * only where one set of columns can be the amount at all, every record is read and no other money stands beside it. The
+ * ends must then prove every sign, or add up under neither (the difference is told); ends that fit both ways, another
+ * currency than the rows or an account whose kind is unknown leave the fields open.
+ */
+function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read[]): Chosen | null {
+  const [amount] = found.amounts;
+  if (context.figureLines.length === 0 || live.length > 0 || found.survivors.length > 0) return null;
+  // Two figure columns are a question of their own, and a column named a balance holds no amounts.
+  if (found.amounts.length !== 1 || typeof amount !== "number") return null;
+  const { hint } = context.table.figures.get(amount)!;
+  if (hint.balance || hint.fee || hint.contradicts || hint.quantity) return null;
+  // `uncheckedMoney` looks beside a balance and there is none: money that is not read may be the amounts themselves.
+  const { data, headers, texts, unreadColumns } = context.table;
+  if (unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
+  const cellsOf = (column: number) => data.map((record) => context.input.cells[record]![column] ?? "");
+  if (texts.some((column) => mayBeMoney(headers[column]!, cellsOf(column), hint.amount))) return null;
+  const only = judgeFee(context, { amount, balance: null }, true);
+  if (!only || context.work.cut) return null;
+  const { set, direction, operations, clean, feeOpen } = only;
+  if (!clean || feeOpen || operations.length === 0 || direction.balanceMeans === null) return null;
+  if (!direction.opening || !direction.closing) return null;
+  if (!endsShareCurrency(context.figureLines, null, rowMentions(context, only))) return null;
+  const read = whole(context, only);
+  const decided = decideAny(read.direction);
+  const proven = decided.rows.every((row) => row.amount !== null);
+  if (!proven && endsOff(read, decided) === null) return null;
+  return { read, amount: set.amount, balance: null, rivals: [read], live: [set], asked: askedByAny([read]) };
+}
 
 const signsOf = (direction: Direction): string =>
   direction.rows.map((row) => row.amount?.toString() ?? "?").join(";");
