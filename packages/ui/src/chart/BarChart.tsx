@@ -24,7 +24,17 @@ import {
   type MarkerShape,
   type TipRow,
   ChartAlternative,
+  wholeMoney,
 } from "./shared.tsx";
+import {
+  TARGET_MAX_BAR,
+  covers,
+  markHalf,
+  overOf,
+  placeTargets,
+  type ColumnTarget,
+  type TargetPlacement,
+} from "./target.tsx";
 
 export interface BarCategory {
   id: string;
@@ -74,6 +84,8 @@ export interface BarChartProps extends ChartStateProps {
   categories: readonly BarCategory[];
   series: readonly BarSeries[];
   lines?: readonly ChartLine[];
+  /** A target over each column of a one-series chart: the mark, the part above it and the labels on the chart. */
+  target?: ColumnTarget;
   /** `stacked`: segments of one column 2 px apart; `percent`: every column is 100 %. Default: `stacked` for several series, else a single bar. */
   mode?: "single" | "stacked" | "percent";
   /** ISO currency code of all values, or `%` when they are per cent (a rate): then they are shown as «25,0 %». */
@@ -195,7 +207,11 @@ interface Segment {
  * on the chart or in the legend. No appearance animation (CHT-00 «Бізнес-правила»).
  */
 export function BarChart(props: BarChartProps) {
-  const values = [...props.series.flatMap((s) => s.values), ...(props.lines ?? []).flatMap((l) => l.values)];
+  const values = [
+    ...props.series.flatMap((s) => s.values),
+    ...(props.lines ?? []).flatMap((l) => l.values),
+    ...(props.target?.values ?? []),
+  ];
   if (!allDecimal(values)) return <InvalidChart height={props.height ?? 300} />;
   return <BarChartView {...props} />;
 }
@@ -205,6 +221,7 @@ function BarChartView({
   categories,
   series: given,
   lines = [],
+  target,
   mode,
   currency,
   height = 300,
@@ -234,8 +251,9 @@ function BarChartView({
   const n = categories.length;
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const band = n ? plotW / n : 0;
-  const barW = Math.min(MAX_BAR, band * 0.6);
-  const top = PAD.top;
+  const barW = Math.min(target ? TARGET_MAX_BAR : MAX_BAR, band * 0.6);
+  // Room for two lines of labels above the highest column.
+  const top = target ? 2 * PAD.top : PAD.top;
   const bottom = height - PAD.bottom;
 
   const model = useMemo(() => {
@@ -256,12 +274,14 @@ function BarChartView({
     else {
       const all = [
         ...stacks.flatMap((s) => [s.pos, s.neg]),
-        ...lines.flatMap((l) => l.values.filter((v): v is string => v !== null).map(toNumber)),
+        ...[...lines, ...(target ? [target] : [])].flatMap((l) =>
+          l.values.filter((v): v is string => v !== null).map(toNumber),
+        ),
       ];
       scale = niceScale(all, true);
     }
     return { stacks, scale };
-  }, [categories, series, lines, kind]);
+  }, [categories, series, lines, target, kind]);
 
   const { scale, stacks } = model;
   const y = (v: number) => bottom - ((v - scale.min) / (scale.max - scale.min)) * (bottom - top);
@@ -318,7 +338,7 @@ function BarChartView({
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categories, series, kind, band, barW, scale.min, scale.max, height]);
+  }, [categories, series, kind, band, barW, scale.min, scale.max, height, top]);
 
   const altId = useId();
   // CHT-00 FR 6, AC3: the text summary and the table of all the given series (not the collapsed «Інші · N»).
@@ -376,7 +396,7 @@ function BarChartView({
 
   // DS-16 FR 3: the value labels never cover each other or a bar and never leave the plot. When they would, all lose
   // the currency sign; when they still would, none is drawn (the tooltip and the table keep every amount).
-  const valuesWanted = showValues ?? (kind !== "percent" && n <= 6);
+  const valuesWanted = !target && (showValues ?? (kind !== "percent" && n <= 6));
   const symbol = currency === CHART_PERCENT ? "" : currencySymbolOf(locale, currency);
   const valueLabels = categories.map((_c, i) => {
     const sum = valueTipSum(i);
@@ -395,6 +415,9 @@ function BarChartView({
       band - barW / 2 - GAP,
     );
   const valueForm = !valuesWanted ? null : fitting("full") ? "full" : fitting("bare") ? "bare" : null;
+
+  const overAt = (c: number): string | null =>
+    target ? overOf(series[0]?.values[c] ?? null, target.values[c] ?? null) : null;
 
   const tipRows = (c: number): TipRow[] => [
     ...series.map((s, i) => ({
@@ -419,8 +442,28 @@ function BarChartView({
       previous: c > 0 ? (l.values[c - 1] ?? null) : null,
       goodWhen: l.goodWhen,
     })),
+    ...(target
+      ? [
+          {
+            key: "target",
+            kind: "line" as const,
+            name: target.name,
+            tone: "ink" as ChartTone,
+            value: target.values[c] ?? null,
+            previous: c > 0 ? (target.values[c - 1] ?? null) : null,
+          },
+          {
+            key: "over",
+            kind: "bar" as const,
+            name: target.overName,
+            tone: "loss" as ChartTone,
+            value: overAt(c),
+            previous: c > 0 ? overAt(c - 1) : null,
+          },
+        ]
+      : []),
   ];
-  const tableTip = series.length > 1 || lines.length > 0;
+  const tableTip = series.length > 1 || lines.length > 0 || target !== undefined;
   const needsTip = (c: number): boolean =>
     tableTip ||
     valueForm !== "full" ||
@@ -431,6 +474,53 @@ function BarChartView({
     });
 
   const open = active !== null && !dismissed && needsTip(active);
+
+  const targetLabels = (() => {
+    if (!target) return null;
+    const half = markHalf(barW, band);
+    const bare = (v: string) => {
+      const text = wholeMoney(locale, v, currency);
+      return symbol ? text.replace(symbol, "").trim() : text;
+    };
+    const form = (amount: (v: string) => string, planLabel: (amount: string) => string = target.label) => {
+      const plan = categories.map((_c, i) => {
+        const v = target.values[i];
+        return v == null ? "" : planLabel(amount(v));
+      });
+      const over = categories.map((_c, i) => {
+        const v = overAt(i);
+        return v === null ? "" : target.overLabel(amount(v));
+      });
+      const widths = (texts: string[]) => texts.map((x) => (x ? labelWidth(x) : 0));
+      const place = placeTargets(widths(plan), widths(over), {
+        band,
+        half,
+        left: PAD.left,
+        right: PAD.left + plotW,
+      });
+      return { plan, over, place };
+    };
+    const full = form((v) => wholeMoney(locale, v, currency));
+    const fits = (f: typeof full) => f.place.plan === "beside" && f.place.over;
+    const short = fits(full) ? full : form(bare);
+    // The currency sign stays where the long form still stands somewhere and the short one stands no better.
+    let chosen = full.place.plan !== "none" && !fits(short) && full.place.over ? full : short;
+    // A narrow column has no room for «план 1 700»: the number alone stands over its mark, the legend names the mark.
+    if (chosen.place.plan === "none") chosen = form(bare, (amount) => amount);
+    // The amounts inside the columns: all with the currency sign, all without it, or none.
+    const inside = (amount: (v: string) => string): string[] | null => {
+      const texts = categories.map((_c, i) => {
+        const v = series[0]?.values[i];
+        return v == null ? "" : amount(v);
+      });
+      return texts.every((x) => labelWidth(x) <= barW - 4) ? texts : null;
+    };
+    return {
+      half,
+      ...chosen,
+      inside: inside((v) => wholeMoney(locale, v, currency)) ?? inside(bare),
+    };
+  })();
   const clickable = onBarClick !== undefined;
   const select = (c: number) => {
     if (c !== active) setDismissed(false);
@@ -507,7 +597,25 @@ function BarChartView({
   return (
     <div className="ws-chart" ref={box} data-chart="bar" onKeyDown={onKey}>
       <ChartShell height={height} empty={empty} {...stateProps}>
-        {legend ? (
+        {legend && target ? (
+          // The names only: the amounts stand on the chart.
+          <ul className="ws-chart-legend">
+            {series.map((s, i) => (
+              <li key={s.id} className="ws-chart-legend-item">
+                <Swatch kind="bar" tone={toneOf(s, i)} />
+                <span className="ws-muted">{s.name}</span>
+              </li>
+            ))}
+            <li className="ws-chart-legend-item">
+              <Swatch kind="bar" tone="loss" />
+              <span className="ws-muted">{target.overName}</span>
+            </li>
+            <li className="ws-chart-legend-item">
+              <Swatch kind="line" tone="ink" />
+              <span className="ws-muted">{target.name}</span>
+            </li>
+          </ul>
+        ) : legend ? (
           <ul className="ws-chart-legend">
             {series.map((s, i) => (
               <LegendItem
@@ -621,11 +729,17 @@ function BarChartView({
               </g>
             ))}
             {segments.map((s) => {
-              const name = t("chart.series.aria", {
-                series: s.series.name,
-                category: columnNames(s.category),
-                value: money(locale, s.value, currency),
-              });
+              const plan = target?.values[s.category] ?? null;
+              const over = overAt(s.category);
+              const name = [
+                t("chart.series.aria", {
+                  series: s.series.name,
+                  category: columnNames(s.category),
+                  value: money(locale, s.value, currency),
+                }),
+                ...(target && plan !== null ? [target.label(money(locale, plan, currency))] : []),
+                ...(target && over !== null ? [target.overLabel(money(locale, over, currency))] : []),
+              ].join(", ");
               const common = {
                 tabIndex: 0,
                 "aria-label": name,
@@ -639,14 +753,38 @@ function BarChartView({
               };
               const patterned = s.series.hatched || s.series.dotted;
               const fill = patterned ? `url(#${patternId}-${s.series.id})` : toneVar(s.tone);
-              const path = (
-                <path
-                  d={barPath(s.x, s.y, s.w, s.h, s.round)}
-                  fill={fill}
-                  stroke={patterned ? toneVar(s.tone) : undefined}
-                  strokeWidth={patterned ? 1 : undefined}
-                />
-              );
+              // A column above its target: the planned part up to the mark, the rest over it in `loss`.
+              const markY = over !== null && plan !== null ? y(Math.max(0, toNumber(plan))) : null;
+              const toned = { ["--ws-chart-tone" as string]: toneVar(s.tone) };
+              const path =
+                markY === null ? (
+                  <path
+                    d={barPath(s.x, s.y, s.w, s.h, s.round)}
+                    fill={target ? undefined : fill}
+                    stroke={patterned ? toneVar(s.tone) : undefined}
+                    strokeWidth={patterned ? 1 : undefined}
+                    className={target ? "ws-chart-target-fill" : undefined}
+                    style={target ? toned : undefined}
+                  />
+                ) : (
+                  <>
+                    <path
+                      d={barPath(s.x, markY, s.w, Math.max(0, zeroY - markY), "none")}
+                      className="ws-chart-target-fill"
+                      style={toned}
+                    />
+                    <path
+                      d={barPath(
+                        s.x,
+                        Math.min(s.y, markY - GAP - MIN_BAR),
+                        s.w,
+                        Math.max(MIN_BAR, markY - GAP - s.y),
+                        "top",
+                      )}
+                      className="ws-chart-over"
+                    />
+                  </>
+                );
               return clickable ? (
                 <g
                   key={`${s.series.id}-${s.category}`}
@@ -710,6 +848,18 @@ function BarChartView({
                   );
                 })
               : null}
+            {target && targetLabels ? (
+              <TargetOverlay
+                target={target}
+                labels={targetLabels}
+                widthOf={labelWidth}
+                values={series[0]?.values ?? []}
+                centre={centre}
+                y={y}
+                zeroY={zeroY}
+                over={overAt}
+              />
+            ) : null}
             {lines.map((l) => (
               <LineOverlay
                 key={l.id}
@@ -753,7 +903,12 @@ function BarChartView({
             id={altId}
             summary={altSummary()}
             caption={t("chart.alt.caption", { label })}
-            head={[t("chart.alt.category"), ...given.map((s) => s.name), ...lines.map((l) => l.name)]}
+            head={[
+              t("chart.alt.category"),
+              ...given.map((s) => s.name),
+              ...lines.map((l) => l.name),
+              ...(target ? [target.name, target.overName] : []),
+            ]}
             rows={categories.map((_c, c) => [
               colName(c),
               ...given.map((s) => {
@@ -764,11 +919,110 @@ function BarChartView({
                 const v = l.values[c];
                 return v == null ? t("chart.dash") : money(locale, v, currency);
               }),
+              ...(target
+                ? [target.values[c] ?? null, overAt(c)].map((v) =>
+                    v === null ? t("chart.dash") : money(locale, v, currency),
+                  )
+                : []),
             ])}
           />
         )}
       </ChartShell>
     </div>
+  );
+}
+
+function TargetOverlay({
+  target,
+  labels,
+  widthOf,
+  values,
+  centre,
+  y,
+  zeroY,
+  over,
+}: {
+  target: ColumnTarget;
+  labels: {
+    half: number;
+    plan: string[];
+    over: string[];
+    place: { plan: TargetPlacement; over: boolean };
+    inside: string[] | null;
+  };
+  widthOf: (text: string) => number;
+  values: readonly (string | null)[];
+  centre: (i: number) => number;
+  y: (v: number) => number;
+  zeroY: number;
+  over: (i: number) => string | null;
+}) {
+  const { plan, over: overShown } = labels.place;
+  const at = values.map((value, i) => {
+    const planned = target.values[i] ?? null;
+    const x = centre(i);
+    const markY = planned === null ? null : y(toNumber(planned));
+    const barTop = value === null ? zeroY : Math.min(zeroY, y(toNumber(value)));
+    const above = Math.min(barTop, markY ?? barTop) - 6;
+    const planText = markY === null || plan === "none" ? "" : (labels.plan[i] ?? "");
+    const planAt = plan === "beside" ? { x: x + labels.half + 6, y: (markY ?? 0) + 4 } : { x, y: above };
+    const overY =
+      plan === "above" && planText
+        ? above - 15
+        : Math.min(barTop - 6, (markY ?? barTop) - (plan === "beside" ? 12 : 6));
+    return { x, markY, barTop, planText, planAt, overY };
+  });
+  const box = (x: number, baseline: number, text: string, start = false) => {
+    const w = widthOf(text);
+    const x0 = start ? x : x - w / 2;
+    return { x0, x1: x0 + w, y: baseline };
+  };
+  const taken = at.flatMap((a) =>
+    a.planText ? [box(a.planAt.x, a.planAt.y, a.planText, plan === "beside")] : [],
+  );
+  return (
+    <g className="ws-chart-targets" aria-hidden="true">
+      {at.map(({ x, markY, barTop, planText, planAt, overY }, i) => {
+        // The planned part starts at the mark when the column is above it.
+        const bodyTop = over(i) !== null && markY !== null ? markY : barTop;
+        const inside = zeroY - bodyTop >= 22 ? labels.inside?.[i] : undefined;
+        const overText = overShown ? (labels.over[i] ?? "") : "";
+        const overFree = overText !== "" && !taken.some((other) => covers(box(x, overY, overText), other));
+        return (
+          <g key={i}>
+            {markY === null ? null : (
+              <line
+                className="ws-chart-target-mark"
+                x1={x - labels.half}
+                x2={x + labels.half}
+                y1={markY}
+                y2={markY}
+              />
+            )}
+            {inside ? (
+              <text x={x} y={bodyTop + 16} textAnchor="middle" className="ws-chart-target-inside ws-tabular">
+                {inside}
+              </text>
+            ) : null}
+            {planText ? (
+              <text
+                x={planAt.x}
+                y={planAt.y}
+                textAnchor={plan === "beside" ? "start" : "middle"}
+                className="ws-chart-target-label ws-tabular"
+              >
+                {planText}
+              </text>
+            ) : null}
+            {overFree ? (
+              <text x={x} y={overY} textAnchor="middle" className="ws-chart-target-over ws-tabular">
+                {overText}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
+    </g>
   );
 }
 
