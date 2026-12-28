@@ -8,10 +8,19 @@ import type { FxRateFeed } from "../../application/index.ts";
  */
 export function combinedRateFeed(feeds: readonly FxRateFeed[]): FxRateFeed {
   if (feeds.length === 0) throw new Error("A combined feed needs a source");
-  return {
+  const feed: FxRateFeed = {
     name: feeds.map((f) => f.name).join("+"),
     async dailyRates(date) {
       const parts = await Promise.all(feeds.map((f) => f.dailyRates(date)));
+      return parts.flat();
+    },
+  };
+  // The past only when every source has it: a history of one source would look complete and is not.
+  if (!feeds.every((f) => f.ratesBetween)) return feed;
+  return {
+    ...feed,
+    async ratesBetween(from, to) {
+      const parts = await Promise.all(feeds.map((f) => f.ratesBetween!(from, to)));
       return parts.flat();
     },
   };

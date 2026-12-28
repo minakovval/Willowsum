@@ -56,7 +56,7 @@
 - [billing] Сценарії: UC-VAL-17, UC-VAL-18, UC-VAL-19, UC-VAL-20
 - [capital-1] Модуль: fx-rates, market-data
 - [лише poc] Перевіряється: apps/api/src/modules/fx-rates/fx-rates.it.test.ts, apps/api/src/modules/fx-rates/application/refresh.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/nbu.test.ts, apps/api/src/modules/fx-rates/domain/rates.test.ts, apps/api/src/modules/fx-rates/sec120-rates.it.test.ts, apps/api/src/modules/fx-rates/application/sec120-refresh.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec120-nbu.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec121-nbu.test.ts, apps/api/src/platform/config/config-val05.test.ts
-- [accounts] Перевіряється: apps/api/src/modules/fx-rates/adapters/feeds/ecb.test.ts, apps/api/src/modules/fx-rates/domain/val05-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec1119-ecb.test.ts, apps/api/src/modules/fx-rates/sec1119.it.test.ts
+- [accounts] Перевіряється: apps/api/src/modules/fx-rates/adapters/feeds/ecb.test.ts, apps/api/src/modules/fx-rates/domain/val05-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec1119-ecb.test.ts, apps/api/src/modules/fx-rates/sec1119.it.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/val05-history.test.ts, apps/api/src/modules/fx-rates/application/val05-history.test.ts, apps/api/src/modules/fx-rates/val05-history.it.test.ts
 
 [poc…accounts] **Мета.** Як користувач із рахунками в кількох валютах, я хочу, щоб курси валют оновлювалися автоматично, щоб не вводити їх вручну.
 [capital-1] **Мета.** Як власник акцій, криптовалюти та активів у валюті, я хочу, щоб ціни та курси оновлювалися автоматично, щоб не вводити їх вручну.

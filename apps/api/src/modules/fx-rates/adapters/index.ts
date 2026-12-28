@@ -146,7 +146,8 @@ export function startFxRatesRefresh(options: {
 }): FxRefreshLoop {
   return startFxRefresh(
     {
-      feed: options.feed ?? fxRateFeed(options.mode),
+      // The scheduler also loads the past (VAL-05@accounts); the synthetic feed has none.
+      feed: options.feed ?? fxRateFeed(options.mode, () => ({ history: true })),
       store: databaseFxRateStore(options.db),
       clock: options.clock ?? systemClock,
       report: options.report,
