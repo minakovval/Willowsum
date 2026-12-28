@@ -14,6 +14,7 @@ import {
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -159,6 +160,35 @@ const every = (account: string, format: string): [Method, string, unknown?][] =>
 ];
 
 describe("ENG-09 account memory routes", () => {
+  it("account memory, ENG-09 requirement FR-13, AC-12: a field that stands on 300 columns does not keep the memory from being erased", async () => {
+    const s = await newSpace();
+    const headers = Array.from({ length: 300 }, (_, i) => `c${i}`);
+    const columns = headers.map((_, i) => i + 1);
+    const states = {
+      ground: "person",
+      value: [{ value: "Zurueckgestellt", meaning: "void" }],
+      columns,
+    } as const;
+    const { formatId } = await remember(s, s.account, { table: table(...headers), fields: { states } });
+    const put = await call(s, "PUT", fieldUrl(s.account, formatId, "primaryDate"), {
+      expectedVersion: 1,
+      value: null,
+      columns,
+    });
+    expect(put.statusCode, put.body).toBe(200);
+    const res = await call(s, "DELETE", formatsUrl(s.account));
+    expect(res.json()).toEqual({ deleted: 1 });
+    expect(await versionCount(s)).toBe(0);
+    const gone = (await entries(s)).at(-1)!;
+    expect(gone.changes).toContainEqual(
+      expect.objectContaining({
+        field: "states",
+        before: '{"ground":"person","value":{"void":1},"columns":300}',
+      }),
+    );
+    expect(JSON.stringify(gone)).not.toContain("Zurueckgestellt");
+  });
+
   it("account memory, ENG-09 requirement FR-6 and FR-13: the list shows every format with each remembered field", async () => {
     const s = await newSpace();
     const { formatId } = await remember(s);
@@ -352,7 +382,7 @@ describe("ENG-09 account memory routes", () => {
       for (const [method, url, body] of every(s.account, formatId)) {
         const res = await call(s, method, url, body, { role, scoped: true });
         expect(res.statusCode, `${role} ${method} ${url}`).toBe(method === "GET" ? 404 : 403);
-        expect(res.body).not.toContain(formatId);
+        expect(leakText(res.body)).not.toContain(formatId);
       }
     expect(await versionCount(s)).toBe(1);
   });

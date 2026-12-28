@@ -575,10 +575,10 @@ export function describeField(field: StoredField | undefined): string | null {
   else if (typed?.types) value = { rule: typed.rule, ...counted(typed.types.map((t) => t.side).sort()) };
   const text = JSON.stringify({ ground: field.ground, value, columns: field.columns });
   if (text.length <= DESCRIPTION_MAX) return text;
-  // Only the roles' lists grow with the columns.
+  // Only the columns, and the roles beside them, grow: both are then told by their number.
   return JSON.stringify({
     ground: field.ground,
-    value: counted(value as string[]),
+    value: Array.isArray(value) ? counted(value as string[]) : value,
     columns: field.columns.length,
   });
 }
