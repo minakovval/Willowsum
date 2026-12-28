@@ -3,12 +3,13 @@
  * for the working group and «from-imports»; every other group has totals only, so nothing downstream can name a file of
  * it. With `variants`, every file is also read transformed and damaged (FR 5).
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { upperBound } from "./bound.ts";
 import { same } from "./compare.ts";
-import { judge, type Judgement } from "./judge.ts";
-import { ratesOf, type RatedFile, type Rates } from "./limits.ts";
+import { isRight, judge, type Judgement } from "./judge.ts";
+import { controlOf, ratesOf, type ControlRates, type RatedFile, type Rates } from "./limits.ts";
 import { checkCorpus, checkLines, GROUPS, NAMED_GROUPS, type CorpusFile, type Group } from "./marks.ts";
 import type { Engine, EngineInput, Outcome, Property, Reading } from "./reading.ts";
 import { damaged, transformations, type Damage, type Transformation } from "./variants.ts";
@@ -78,6 +79,8 @@ export interface GroupTotals {
 export interface RunReport {
   /** Totals over the files FR 10 is about, hidden groups among them: no names. */
   readonly rates: Rates;
+  /** The control group as a whole, for the comparison with the baseline; absent with no file in it. */
+  readonly control?: ControlRates;
   readonly groups: Readonly<Partial<Record<Group, GroupTotals>>>;
   readonly files: readonly FileResult[];
   /** Per kind of damage: the damaged files and those of them «Перевірено». */
@@ -172,6 +175,15 @@ const openOf = (reading: Reading): { unproven: number; other: number } => {
   return { unproven, other: sum(marks, (m) => m.covers.length) - unproven };
 };
 
+const sha256 = (data: Uint8Array | string): string => createHash("sha256").update(data).digest("hex");
+
+/** Null — the engine offers no readings. An empty list, or a file not read, has no right one first. */
+function firstRight(truth: CorpusFile, { read, offered }: Reading): boolean | null {
+  if (offered === null) return null;
+  const first = offered[0];
+  return read && first !== undefined && isRight(truth, first);
+}
+
 export async function runCorpus(
   dir: string,
   engine: Engine,
@@ -182,11 +194,15 @@ export async function runCorpus(
   if (problems.length > 0) throw new Error(`corpus marks are incomplete:\n${problems.join("\n")}`);
   const bytesOf = (name: string): Uint8Array => new Uint8Array(readFileSync(join(dir, name)));
   const judged: Judged[] = [];
+  const controlDigests: string[] = [];
   const harmed: Partial<Record<Damage, { files: number; verified: number }>> = {};
   for (const truth of check.files) {
     const { account, previousStatement, memory, uploadDate } = truth.conditions;
     try {
       const bytes = bytesOf(truth.file);
+      // With its truth: a changed mark or balance would otherwise move the group's rates unseen.
+      if (truth.group === "new-held-out")
+        controlDigests.push(sha256(bytes) + sha256(bytesOf(`${truth.file}.expected.json`)));
       const input: EngineInput = {
         accountKind: account?.kind ?? null,
         previousStatement: previousStatement === null ? null : bytesOf(previousStatement),
@@ -215,8 +231,8 @@ export async function runCorpus(
           balances: truth.opening !== undefined || truth.closing !== undefined,
           // The balance of the file as given is proven.
           verified: reading.read && reading.balance === "verified",
-          knownFormat: reading.knownFormat,
-          profileFirst: reading.profileFirst,
+          knownFormat: truth.knownFormat ?? true,
+          profileFirst: firstRight(truth, reading),
         },
       });
     } catch (error) {
@@ -240,8 +256,13 @@ export async function runCorpus(
       types: by(list, (t) => /\.([^.]+)$/.exec(t.file)?.[1] ?? "none"),
     };
   }
+  const rated = judged.map((j) => ({ ...j.result, group: j.truth.group }));
   return {
-    rates: ratesOf(judged.map((j) => ({ ...j.result, group: j.truth.group }))),
+    rates: ratesOf(rated),
+    ...(controlDigests.length === 0
+      ? {}
+      : // Of all the group's files and truths at once: it tells that the group changed, and names no file.
+        { control: controlOf(rated, sha256(controlDigests.sort().join())) }),
     groups,
     files: judged
       .filter((j) => NAMED_GROUPS.has(j.truth.group))

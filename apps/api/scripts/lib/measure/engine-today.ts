@@ -122,8 +122,7 @@ const NOT_READ: Reading = {
   covers: [],
   outcome: "none",
   balance: "no-balances",
-  knownFormat: null,
-  profileFirst: null,
+  offered: null,
 };
 
 export function todayEngine(
@@ -191,9 +190,8 @@ export function todayEngine(
         unproven: unprovenOf(fileMarks),
         outcome: outcomeOf(fileMarks, rowMarks),
         balance: balanceOf(checks.controls),
-        // Today's engine names no format and offers no ordered readings.
-        knownFormat: null,
-        profileFirst: null,
+        // Today's engine offers no ordered readings.
+        offered: null,
         operations: events.map((e, i) => ({
           date: e.date,
           amount: e.legs[0]?.amount ?? null,

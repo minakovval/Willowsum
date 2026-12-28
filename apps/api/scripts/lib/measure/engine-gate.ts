@@ -1,11 +1,11 @@
 /**
  * Every engine of the registry through one measure (ENG-12@engine FR 10, FR 14): each has its section of the baseline,
- * with the ratchet of `gate.ts`, and its rates must not fall. Today's section is the top of the file, the others are
+ * with the ratchet of `gate.ts`, and its rates must not fall over the files of both sets. Today's section is the top of the file, the others are
  * under `engines`, by the engine's name. Messages about another engine than today's start with its name.
  */
 import type { Registry } from "./engines.ts";
 import { baselineOf, gate, refusals, type Baseline, type Verdict } from "./gate.ts";
-import { absoluteMisses, balanceRate, fallenRates, profileRate, rateText } from "./limits.ts";
+import { absoluteMisses, balanceRate, controlChanged, fallenRates, profileRate, rateText } from "./limits.ts";
 import { NAMED_GROUPS } from "./marks.ts";
 import type { Engine } from "./reading.ts";
 import { runCorpus, type Ending, type FileResult, type RunReport } from "./run.ts";
@@ -43,12 +43,15 @@ const orphans = (file: BaselineFile, registry: Registry): string[] =>
 export interface EnginesVerdict extends Verdict {
   /** Absolute limits the new engine does not meet yet: it is not switched on. */
   readonly pending: readonly string[];
+  /** Rates that could not be compared. */
+  readonly notes: readonly string[];
 }
 
 export function checkEngines(file: BaselineFile, registry: Registry, reports: Reports): EnginesVerdict {
   const problems = orphans(file, registry);
   const excused: string[] = [];
   const pending: string[] = [];
+  const notes: string[] = [];
   if (registry.switchedOn && registry.next === null)
     problems.push("the new engine is switched on and absent");
   for (const { name } of enginesOf(registry)) {
@@ -58,8 +61,9 @@ export function checkEngines(file: BaselineFile, registry: Registry, reports: Re
     if (base === undefined) problems.push(named("not in the baseline — rewrite the baseline"));
     else {
       const verdict = gate(base, now);
-      problems.push(...[...verdict.problems, ...fallenRates(base.rates, now.rates)].map(named));
+      problems.push(...[...verdict.problems, ...fallenRates(base, now)].map(named));
       excused.push(...verdict.excused.map(named));
+      notes.push(...controlChanged(base, now).map(named));
     }
     if (name === registry.next?.name) {
       const misses = absoluteMisses(now.rates, now.files).map(named);
@@ -67,7 +71,7 @@ export function checkEngines(file: BaselineFile, registry: Registry, reports: Re
       else pending.push(...misses);
     }
   }
-  return { problems, excused, pending };
+  return { problems, excused, pending, notes };
 }
 
 /** The new file of the baseline, and why it may not be written. */
@@ -75,22 +79,26 @@ export function rewriteOf(
   file: BaselineFile,
   registry: Registry,
   reports: Reports,
-): { readonly refused: readonly string[]; readonly written: BaselineFile } {
+): {
+  readonly refused: readonly string[];
+  readonly written: BaselineFile;
+  readonly notes: readonly string[];
+} {
   const refused = orphans(file, registry);
+  const notes: string[] = [];
   const others: Record<string, Baseline> = {};
   for (const { name } of enginesOf(registry)) {
     const now = baselineOf(reports[name]!);
     const base = sectionOf(file, registry, name);
-    if (base !== undefined)
-      refused.push(
-        ...[...refusals(base, now), ...fallenRates(base.rates, now.rates)].map(
-          (line) => prefix(registry, name) + line,
-        ),
-      );
+    const named = (line: string): string => prefix(registry, name) + line;
+    if (base !== undefined) {
+      refused.push(...[...refusals(base, now), ...fallenRates(base, now)].map(named));
+      notes.push(...controlChanged(base, now).map(named));
+    }
     if (name !== registry.today.name) others[name] = now;
   }
   const today = baselineOf(reports[registry.today.name]!);
-  return { refused, written: registry.next === null ? today : { ...today, engines: others } };
+  return { refused, written: registry.next === null ? today : { ...today, engines: others }, notes };
 }
 
 const ENDINGS: readonly Ending[] = ["none", "one-tap", "several", "rules", "not-read"];

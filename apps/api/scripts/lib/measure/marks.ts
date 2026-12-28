@@ -46,6 +46,8 @@ export interface CorpusFile extends Truth {
   readonly origin: Origin;
   readonly group: Group;
   readonly conditions: Conditions;
+  /** False — the format is not a known one, so the file is out of the balance rate (FR 10); absent — it is known. */
+  readonly knownFormat?: boolean;
   readonly country?: string;
   readonly region?: string;
   /** Where one format makes several files; else each file is a format of its own. */
@@ -110,6 +112,8 @@ export function markProblems(truth: unknown, names: ReadonlySet<string>): string
   const { group, origin } = truth;
   const out = [...originProblems(origin), ...conditionProblems(truth.conditions, truth.rows, names)];
   if (!Array.isArray(truth.rows)) out.push("missing rows");
+  if (truth.knownFormat !== undefined && typeof truth.knownFormat !== "boolean")
+    out.push("knownFormat is neither true nor false");
   if (!(GROUPS as readonly unknown[]).includes(group)) out.push("missing group");
   else if (object(origin) && REAL_GROUPS.has(String(group)) !== (origin.kind === "open-source"))
     out.push("group and origin.kind disagree: real groups are the open-source files");

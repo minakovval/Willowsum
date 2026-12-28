@@ -218,3 +218,20 @@ export function judge(truth: Truth, reading: Reading): Judgement {
     rightMarked,
   };
 }
+
+/**
+ * The offered reading is the truth in money and facts (FR 10): compared as `judge` compares, with no mark to excuse
+ * anything. The description is no part of it.
+ */
+export function isRight(truth: Truth, operations: readonly ReadOperation[]): boolean {
+  const unmarked = operations.map((o) => ({ ...o, covers: [], unproven: [] }));
+  const reading: Reading = {
+    read: true,
+    operations: unmarked,
+    covers: [],
+    outcome: "none",
+    balance: "no-balances",
+    offered: null,
+  };
+  return judge(truth, reading).silent.length === 0;
+}
