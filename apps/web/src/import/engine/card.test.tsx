@@ -26,7 +26,7 @@ interface Model {
   /** The reading after an answer; default: nothing left open. */
   after?: Reading;
   reopened?: { table: number; field: string }[];
-  answer?: () => Reply;
+  answer?: (() => Reply) | undefined;
   errors?: number;
   /** The account the file is bound to; default: none. */
   account?: string;
@@ -793,6 +793,33 @@ describe("ENG-08@engine: the states and the ways out", () => {
     await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[1]!);
     const retry = await screen.findByRole("button", { name: "Спробувати ще раз" });
     await waitFor(() => expect(document.activeElement).toBe(retry));
+  });
+
+  it.each([
+    ["the badge of a reopened field", undefined, "потрібно підтвердити знову"],
+    [
+      "the word of a file read again",
+      () => problem(409, "BATCH_STATE_CONFLICT"),
+      /Файл тим часом перечитано/,
+    ],
+  ])("ENG-08@engine: loading the step anew drops %s", async (_name, answer, old) => {
+    const user = userEvent.setup();
+    let reads = 0;
+    show(
+      api(
+        { reading: joint(), after: joint(), reopened: [{ table: 0, field: "direction" }], answer },
+        {
+          [`GET /v1/import/batches/${BATCH}/decisions`]: () =>
+            ++reads === 2
+              ? problem(500, "INTERNAL")
+              : { status: 200, body: { decisions: [], nextCursor: null } },
+        },
+      ).client,
+    );
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await user.click(await screen.findByRole("button", { name: "Спробувати ще раз" }));
+    await card();
+    expect(screen.queryByText(old)).toBeNull();
   });
 
   it("ENG-08@engine: while the card waits the original offers no row to be typed in", async () => {

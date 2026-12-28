@@ -384,6 +384,8 @@ export function useQuestionsStep(batchId: string) {
 
   const reload = useCallback(() => {
     setView({ kind: "loading" });
+    setReopened(new Map());
+    setCardFailures(new Map());
     setRound((n) => n + 1);
   }, []);
 
