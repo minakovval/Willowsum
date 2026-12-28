@@ -97,16 +97,25 @@ function isLabel(cell: string): boolean {
 /** Neighbouring cells of one row that hold only dates and known words. */
 type Block = readonly Item[];
 
-function blocksOf(row: readonly string[], budget: Budget, headed: boolean): Block[] {
+/** The blocks of a row, and whether the label in the line above took dates of it. */
+function blocksOf(
+  row: readonly string[],
+  budget: Budget,
+  headed: boolean,
+): { blocks: Block[]; refused: boolean } {
   const filled = row.slice(0, MAX_CELLS).filter((cell) => cell.trim() !== "");
   const blocks: Block[] = [];
   let open: Item[] = [];
   let before: string | null = null;
+  let refused = false;
   const close = () => {
     // Without a word that names the period, a label of something else before the dates takes them.
     const named = open.some((item) => !isDate(item) && PERIOD_NOUNS.has(item.word));
     const taken = before === null ? headed : isLabel(before);
-    if (open.some(isDate) && (named || !taken)) blocks.push(open);
+    if (open.some(isDate)) {
+      if (named || !taken) blocks.push(open);
+      else if (before === null) refused = true;
+    }
     open = [];
   };
   for (const cell of filled) {
@@ -118,7 +127,7 @@ function blocksOf(row: readonly string[], budget: Budget, headed: boolean): Bloc
     }
   }
   close();
-  return blocks;
+  return { blocks, refused };
 }
 
 type Ends = readonly [DateItem, DateItem];
@@ -166,13 +175,15 @@ export function printedPeriod(
   const budget: Budget = { left: MAX_DATE_TRIES };
   const found: Ends[] = [];
   let previous: { record: number; blocks: Block[] } | null = null;
-  // The last line with anything in it: a label there takes a bare range of the next one.
-  let heading: readonly string[] = [];
+  // A label in the last line with anything in it takes a bare range of the next one, and of every one right after that.
+  let headed = false;
   for (const record of looked) {
     const row = cells[record] ?? [];
-    const headed = heading.some((cell) => isLabel(cell) && itemsOf(cell, budget) === null);
-    const blocks = blocksOf(row, budget, headed);
-    if (row.some((cell) => cell.trim() !== "")) heading = row.slice(0, MAX_CELLS);
+    const { blocks, refused } = blocksOf(row, budget, headed);
+    if (row.some((cell) => cell.trim() !== "")) {
+      headed =
+        refused || row.slice(0, MAX_CELLS).some((cell) => isLabel(cell) && itemsOf(cell, budget) === null);
+    }
     found.push(...blocks.flatMap((block) => (rangeOf(block) ? [rangeOf(block)!] : [])));
     if (previous && previous.record === record - 1) {
       const from = endOf(previous.blocks, START_WORDS, END_WORDS);

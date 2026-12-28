@@ -91,6 +91,15 @@ describe("ENG-04@engine FR 1: what is no period", () => {
         ["01.04.2026 - 15.04.2026", "5%"],
       ],
     ],
+    ["two ranges under one label", ["Promo:", "01.03.2025 - 31.03.2025", "01.04.2025 - 30.04.2025"]],
+    [
+      "two ranges under a column head",
+      [
+        ["Interest period", "Rate"],
+        ["01.03.2025 - 31.03.2025", "5%"],
+        ["01.04.2025 - 30.04.2025", "6%"],
+      ],
+    ],
     [
       "balances with dates in the label",
       [
