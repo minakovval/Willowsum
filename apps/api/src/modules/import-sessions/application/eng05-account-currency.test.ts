@@ -546,8 +546,8 @@ describe("ENG-08@engine FR 7: the balance typed for the file", () => {
     expect(reopenedByAccount(kept, was, now).dropped).toEqual(dropped);
   });
 
-  it("ENG-05@engine AC10: a re-read the engine finds several accounts in is a 422, not a 500", async () => {
-    const refused = new AnswersRefused([{ path: "set.accounts", issue: "SEVERAL_ACCOUNTS" }]);
+  it("ENG-05@engine AC10: an answer about an account the reading does not have is a 422, not a 500", async () => {
+    const refused = new AnswersRefused([{ path: "set.accounts.owners", issue: "UNKNOWN_ACCOUNT" }]);
     await expect(reparseGuarded(() => Promise.reject(refused))).rejects.toMatchObject({
       code: "IMPORT_PARSE_INVALID",
     });

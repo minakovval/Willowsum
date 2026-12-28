@@ -15,7 +15,7 @@ describe("ENG-12@engine FR 15: the balance of the account", () => {
       for (const { reading } of readings) {
         expect(reading.status.status.startsWith("verified")).toBe(false);
         // What the product takes from the reading for the account's balance.
-        expect(statementOfEngine(old, reading, holds, true)!.parsed.checks.bounds?.closing).toBeNull();
+        expect(statementOfEngine(old, reading, holds, true).parsed.checks.bounds?.closing).toBeNull();
       }
     }
   });

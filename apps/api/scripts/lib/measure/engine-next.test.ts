@@ -39,7 +39,7 @@ async function parts(bytes: Uint8Array) {
     answers = merged(answers, next.variants[0].answers);
     reading = read();
   }
-  return { reading, statement: statementOfEngine(old, reading, null, true)! };
+  return { reading, statement: statementOfEngine(old, reading, null, true) };
 }
 
 const field = (over: Partial<Record<keyof EngineOpenField, unknown>>) =>

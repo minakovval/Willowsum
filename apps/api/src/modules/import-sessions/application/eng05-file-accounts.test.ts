@@ -441,3 +441,120 @@ describe("IMP-15@main-flows FR 4: too many accounts of the new reading", () => {
     expect(named).toBe(0);
   });
 });
+
+// Every parse starts the isolated reader, and a case reads its file several times.
+describe("ENG-08@engine FR 16: no return to the old reading", { timeout: 30_000 }, () => {
+  const MOVES = ["-10.00", "-5.00", "100.00", "-20.00", "-7.00", "15.00", "-3.00", "-8.00"];
+  const ROWS = [2, 3, 4, 5, 6, 7, 8, 9];
+  const table = (header: string, cells: (move: string, at: number) => readonly string[]) =>
+    new TextEncoder().encode(
+      [
+        header,
+        ...MOVES.map((move, at) => [`${13 + at}.05.2026`, `Shop ${at}`, ...cells(move, at)].join(";")),
+      ].join("\n"),
+    );
+  /** Money out and money in of one account in two columns. */
+  const sides = (header: string) =>
+    table(header, (move) => (move.startsWith("-") ? [move.slice(1), ""] : ["", move]));
+  /** One running balance from 1000.00, and `of` naming the account of each row. */
+  const named = (heading: string, of: readonly [string, string]) => {
+    let balance = 100000;
+    return table(`Date;Description;${heading};Amount;Balance`, (move, at) => {
+      balance += Number(move.replace(".", ""));
+      return [of[at % 2]!, move, (balance / 100).toFixed(2)];
+    });
+  };
+  /** How many accounts the previous engine names: what the same parse step gives with the flag off. */
+  const oldAccounts = async (bytes: Uint8Array) =>
+    (await parse(bytes, { flag: false })).checks.accounts?.accounts.length;
+  const fields = (file: Parsed) => file.checks.engine!.open.map((one) => one.field);
+  const sums = (file: Parsed) => file.events.map((e) => e.legs[0]?.amount ?? null);
+
+  /** The card's questions answered one after another by the first variant of each. */
+  async function answered(bytes: Uint8Array) {
+    let answers: EngineAnswers = {};
+    let reading: EngineReading | undefined;
+    const asked: string[] = [];
+    for (;;) {
+      const file = await parse(bytes, { answers, read: (one) => (reading = one) });
+      const next = reading!.open.find(
+        (one) => one.blocks && one.variants.length > 0 && !asked.includes(one.field),
+      );
+      if (!next) return { file, asked };
+      asked.push(next.field);
+      const more = next.variants[0]!.answers;
+      answers = {
+        ...answers,
+        ...more,
+        tables: { ...answers.tables, ...more.tables },
+        accounts: { ...answers.accounts, ...more.accounts },
+      };
+    }
+  }
+
+  it.each([
+    ["a column of account names", named("Wallet", ["Main", "Savings"])],
+    ["two cards in one table", named("Card", ["5168 **** **** 0042", "4149 **** **** 0043"])],
+  ])("ENG-08@engine AC 20: %s — the new reading asks one account or several", async (_, bytes) => {
+    expect(await oldAccounts(bytes)).toBe(2);
+    const first = await parse(bytes);
+    expect(sums(first)).toEqual(MOVES.map((move) => new Decimal(move).toString()));
+    expect(first.events.every((e) => e.account === undefined)).toBe(true);
+    expect(first.checks.accounts).toBeUndefined();
+    expect(fields(first)).toContain("accounts-split");
+    expect(readiness([first.review], [looked]).ready).toBe(false);
+
+    const several = await parse(bytes, { answers: { accounts: { split: "several" } } });
+    expect(several.events.map((e) => [e.row, e.account])).toEqual(
+      ROWS.map((row) => [row, row % 2 === 0 ? "a0" : "a1"]),
+    );
+    expect(readiness([several.review], [looked]).ready).toBe(false);
+    const decisions = [into("a0", MINE), into("a1", CASH), looked];
+    expect(readiness([several.review], decisions).ready).toBe(true);
+    expect(taken(several, decisions)).toEqual([
+      { accountId: MINE, rows: [2, 4, 6, 8], total: "80.00", issues: [] },
+      { accountId: CASH, rows: [3, 5, 7, 9], total: "-18.00", issues: [] },
+    ]);
+
+    const one = await parse(bytes, { answers: { accounts: { split: "one" } } });
+    expect(one.checks.accounts).toBeUndefined();
+    expect(readiness([one.review], [looked]).ready).toBe(true);
+    expect(taken(one, [looked])).toEqual([{ accountId: MINE, rows: ROWS, total: "62.00", issues: [] }]);
+  });
+
+  it("ENG-08@engine AC 20: a wide table — nothing is ready before the answers, no row is lost after them", async () => {
+    const bytes = table("Date;Text;Cash;Card", (move, at) => (at % 2 === 0 ? [move, ""] : ["", move]));
+    expect(await oldAccounts(bytes)).toBe(2);
+    const first = await parse(bytes);
+    expect(first.events.map((e) => e.row)).toEqual(ROWS);
+    expect(sums(first)).toEqual(ROWS.map(() => null));
+    expect(fields(first)).toEqual(["amount"]);
+    expect(readiness([first.review], [looked]).ready).toBe(false);
+
+    const { file, asked } = await answered(bytes);
+    expect(asked).toEqual(["amount", "direction", "accounts-split"]);
+    expect(file.checks.accounts).toBeUndefined();
+    // Each row is an operation or a line the card lists as not read: the sums of one column are not taken.
+    expect(file.events.map((e) => e.row)).toEqual(ROWS);
+    const unread = file.events.filter((e) => e.legs.length === 0).map((e) => e.row);
+    expect(unread).toHaveLength(4);
+    expect(file.checks.engine!.review!.rows).toEqual(unread);
+  });
+
+  it.each(["Date;Text;Dare;Avere", "Date;Text;Ut fra konto;Inn på konto"])(
+    "ENG-08@engine AC 20: %s, taken for accounts by the old reading — one account and no account question",
+    async (header) => {
+      const bytes = sides(header);
+      expect(await oldAccounts(bytes)).toBe(2);
+      const first = await parse(bytes);
+      expect(sums(first)).toEqual(ROWS.map(() => null));
+      expect(readiness([first.review], [looked]).ready).toBe(false);
+
+      const { file, asked } = await answered(bytes);
+      expect(asked).toEqual(["amount", "direction"]);
+      expect(file.checks.accounts).toBeUndefined();
+      expect(file.events.map((e) => e.row)).toEqual(ROWS);
+      expect(file.events.every((e) => e.account === undefined && e.legs.length === 1)).toBe(true);
+    },
+  );
+});

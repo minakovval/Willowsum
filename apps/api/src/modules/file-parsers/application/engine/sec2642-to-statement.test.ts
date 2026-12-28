@@ -32,7 +32,7 @@ describe("ENG-08@engine FR 16: the guards of the kept reading", () => {
     ]);
     const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
     expect(reading.report.some(({ cells }) => cells !== undefined)).toBe(true);
-    const made = statementOfEngine(parseStatement(bytes), reading, "money")!;
+    const made = statementOfEngine(parseStatement(bytes), reading, "money");
     expect(JSON.stringify(made)).not.toContain('"cells"');
   });
 
@@ -47,7 +47,7 @@ describe("ENG-08@engine FR 16: the guards of the kept reading", () => {
     const block = { name: null, last4: null, sheets: [], currency: "EUR", records: 1, marks: [] };
     const owner = { value: "acc-1", basis: "chosen" };
     const two: typeof reading = { ...reading, blocks: [0, 1].map((id) => ({ ...block, id, owner })) };
-    const made = statementOfEngine(parseStatement(bytes), two, "money")!;
+    const made = statementOfEngine(parseStatement(bytes), two, "money");
     expect(made.parsed.checks.accounts?.accounts.map(({ key }) => key)).toEqual(["a0", "a1"]);
   });
 
@@ -63,7 +63,7 @@ describe("ENG-08@engine FR 16: the guards of the kept reading", () => {
     const old = parseStatement(bytes);
     const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
     vi.mocked(createHash).mockClear();
-    expect(statementOfEngine(old, reading, "money")!.parsed.events.events).toHaveLength(8);
+    expect(statementOfEngine(old, reading, "money").parsed.events.events).toHaveLength(8);
     expect(vi.mocked(createHash).mock.calls.length).toBeLessThan(8 * 40);
   });
 
@@ -80,7 +80,7 @@ describe("ENG-08@engine FR 16: the guards of the kept reading", () => {
       const read = parseStatement(bytes);
       const old = { ...read, checks: { ...read.checks, detected: { currency: "GBP" } } };
       const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
-      return statementOfEngine(old, reading, "money")!.parsed.checks.detected?.currency;
+      return statementOfEngine(old, reading, "money").parsed.checks.detected?.currency;
     };
     expect(detected("EUR")).toBe("EUR");
     // Another currency than the account's: the new reading asks, so none is detected.
