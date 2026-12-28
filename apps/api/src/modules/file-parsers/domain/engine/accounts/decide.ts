@@ -166,7 +166,7 @@ function splitting(input: AccountsInput, several: boolean, isPeriod: (part: Part
     // What cannot be split is only confirmed as one.
     const splittable = groups.length > 1 || SPLITTABLE.some((mark) => read.marks.has(mark));
     const periods = groups.every((group) => !named(group) && group.every(isPeriod));
-    const oneFirst = groups.length < 2 || periods;
+    const oneFirst = groups.length < 2 || periods || read.marks.has("several-cards");
     const alive: Split[] = !splittable ? ["one"] : oneFirst ? ["one", "several"] : ["several", "one"];
     rule = makeRule<Split>({ field, value: null, basis: "open", because: "no-proof", alive });
   }

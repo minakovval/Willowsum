@@ -105,10 +105,10 @@ function isBalanceOf(
   cells: readonly (readonly string[])[],
   rows: readonly number[],
   column: number,
-  others: readonly number[],
+  rowCents: ReadonlyMap<number, bigint>,
 ): boolean {
   const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
-  const moved = (row: number) => others.reduce((sum, one) => sum + at(row, one), 0n);
+  const moved = (row: number) => rowCents.get(row)! - at(row, column);
   const follows = (newestFirst: boolean) =>
     rows.every((row, i) => {
       if (i === 0) return true;
@@ -136,14 +136,11 @@ export function columnPerAccount(
     return holdsMoney(cells, rows, column, undefined, 2) ? [column] : [];
   });
   if (found.length < 2) return false;
-  const balance = found.find((column) =>
-    isBalanceOf(
-      cells,
-      rows,
-      column,
-      found.filter((other) => other !== column),
-    ),
+  // Each row is summed once: a sum of the others for every column costs the square of the columns.
+  const rowCents = new Map(
+    rows.map((row) => [row, found.reduce((sum, one) => sum + centsOf(cells[row]![one] ?? ""), 0n)]),
   );
+  const balance = found.find((column) => isBalanceOf(cells, rows, column, rowCents));
   return found.length - (balance === undefined ? 0 : 1) > 1;
 }
 

@@ -16,7 +16,7 @@ import {
   type AccountRef,
 } from "./identity.ts";
 import { blockHeadings, columnPerAccount, DATE, doubtfulColumn, holdsMoney } from "./signs.ts";
-import { ACCOUNT_HEADERS } from "./words.ts";
+import { ACCOUNT_HEADERS, NUMBER_HEADER } from "./words.ts";
 
 /** A column with more values than this is not split into accounts (marked ✱ in the PR). */
 export const MAX_ACCOUNTS = 50;
@@ -151,6 +151,31 @@ interface Columns {
   readonly other?: boolean;
 }
 
+/** Whether the card columns of all tables print two or more different cards (ENG-05 FR 11). */
+function cardsInColumns(input: AccountsInput, tables: readonly AccountsTable[]): boolean {
+  const found = new Set<string>();
+  const known = new Set<string>();
+  for (const table of tables) {
+    const names = columnLine(table);
+    const headers = names >= 0 ? input.cells[names]! : [];
+    const columns = headers.flatMap((header, i) =>
+      doubtfulColumn(header, headerOf(header)) === "card" ? [i] : [],
+    );
+    for (let index = table.firstRecord; columns.length > 0 && index <= table.lastRecord; index++) {
+      if (input.ledger.records[index]!.class !== "operation") continue;
+      for (const column of columns) {
+        const text = input.cells[index]![column] ?? "";
+        if (known.has(text)) continue;
+        known.add(text);
+        const ref = accountOf(text, true);
+        if (ref) found.add(ref.last4 ?? ref.key);
+        if (found.size > 1) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Which columns of a table name the account of each row. */
 function accountColumns(
   input: AccountsInput,
@@ -158,6 +183,8 @@ function accountColumns(
   rows: readonly Row[],
   useDoubtful: boolean,
   marks: Set<FileMark>,
+  severalCards: boolean,
+  fileCards: Set<string>,
 ): Columns {
   const names = headers.map(headerOf);
   const own = names.flatMap((name, i) => (ACCOUNT_HEADERS.has(name) ? [i] : []));
@@ -165,7 +192,8 @@ function accountColumns(
   const cards = new Set<number>();
   const doubtful = names.flatMap((name, i) => {
     const kind = doubtfulColumn(headers[i]!, name);
-    if (kind === null || holdsMoney(input.cells, records, i, DATE)) return [];
+    if (kind === null) return [];
+    if (!NUMBER_HEADER.test(name) && holdsMoney(input.cells, records, i, DATE)) return [];
     if (kind === "card") cards.add(i);
     return [i];
   });
@@ -183,9 +211,13 @@ function accountColumns(
   if (found > MAX_ACCOUNTS) marks.add("too-many-accounts");
   if (found > 0) return { use: found > MAX_ACCOUNTS ? [] : own, known };
   const maybe = values(doubtful);
+  // The cards of the file, from the columns that may name accounts.
+  for (const [id, ref] of known) if (id.startsWith("\u0001") && ref) fileCards.add(ref.last4 ?? ref.key);
   const number = input.chosen?.number;
   const other = !!number && [...known.values()].some((ref) => ref !== null && isOtherNumber(ref, number));
-  if (maybe < 2 && !other) return { use: [], known };
+  // One card in each table, another in the next, is two cards of the file.
+  const apart = severalCards && cards.size > 0 && maybe > 0;
+  if (maybe < 2 && !other && !apart) return { use: [], known };
   marks.add(maybe > MAX_ACCOUNTS ? "too-many-accounts" : "doubtful-account-column");
   const use = useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [];
   return { use, known, cards, other: other && maybe === 1 };
@@ -218,6 +250,8 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
   const tables = sortedTables(input);
   // Once each: a table of repeated headers lists thousands of them.
   const columnLines = tables.map(columnLine);
+  const severalCards = cardsInColumns(input, tables);
+  const fileCards = new Set<string>();
   let t = 0;
   let sections = 0;
   let unplaced = false;
@@ -253,7 +287,10 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     // A line of another currency below rows of the section: the next rows may be of another account.
     let otherCurrency = false;
     const headings = blockHeadings(input.cells, input.ledger.records, sheet.start, end, columnLines);
-    if (headings.size > 0) marks.add("headed-blocks");
+    const headed = new Set([...headings.values()].map((text) => text.toLowerCase())).size;
+    // Too many headings are only confirmed as one, as too many values of a column are.
+    const byHeading = headed > 0 && headed <= MAX_ACCOUNTS;
+    if (headed > 0) marks.add(byHeading ? "headed-blocks" : "too-many-accounts");
     for (let index = sheet.start; index < end; index++) {
       const record: LedgerRecord = input.ledger.records[index]!;
       const cells = input.cells[index]!;
@@ -261,7 +298,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const table = tables[t];
       if (blank && cells.some((cell) => cell.trim() !== "")) blank = false;
       // The person said «several»: each heading starts the block of its account.
-      const heading = useDoubtful ? headings.get(index) : undefined;
+      const heading = useDoubtful && byHeading ? headings.get(index) : undefined;
       if (heading !== undefined) naming(index, accountOf(heading)!);
       if (record.class === "unrecognised") unread = true;
       if (record.class === "operation") {
@@ -332,7 +369,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const table = tables[k];
       const names = columnLines[k] ?? -1;
       const headers = names >= 0 ? input.cells[names]! : [];
-      const columns = accountColumns(input, headers, list, useDoubtful, marks);
+      const columns = accountColumns(input, headers, list, useDoubtful, marks, severalCards, fileCards);
       if (columns.other) unplaced = true;
       const read = () => [
         ...list.map(({ record }) => record),
@@ -348,6 +385,8 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const placeOf = ({ record, section }: Row, noted?: Set<FileMark>) => {
         const card = !byColumn && section.ref?.card === true;
         if (card && plain && cards.size <= MAX_ACCOUNTS) noted?.add("several-cards");
+        // Only a card that names the rows counts for the file: not one beside an account column.
+        if (card && noted) fileCards.add(section.ref!.last4 ?? section.ref!.key);
         const hidden = card && hideCards;
         const ref = byColumn
           ? withLine(
@@ -396,5 +435,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       }
     }
   });
+  // A card on one sheet and another on the next are two cards of the file, in lines or in columns (ENG-05 FR 11).
+  if (fileCards.size > 1) marks.add(fileCards.size > MAX_ACCOUNTS ? "too-many-accounts" : "several-cards");
   return { parts, marks, skipped, unplaced };
 }

@@ -144,6 +144,9 @@ export function accountOf(text: string, card = false): AccountRef | null {
   if (iban && last && last !== iban && isCurrencyCode(last)) iban = iban.slice(0, -last.length);
   if (iban) {
     const number = withoutWords(iban).replace(/ /g, "");
+    // «MC5555…», «№4111…»: a card number after two letters has the shape of an IBAN.
+    const inside = named || !isIban(number) ? cardIn(seen, named) : null;
+    if (inside) return ref("card", inside, { strong: true, last4: inside.slice(-4) });
     return ref("iban", number, { strong: true, number, last4: number.slice(-4) });
   }
   const full = cardIn(seen, named);
@@ -175,6 +178,9 @@ export function accountOf(text: string, card = false): AccountRef | null {
       name,
     });
   }
+  // Where a card is named, digits parted by letters or long gaps may still be its whole number.
+  const digits = digitsOf(seen);
+  if (named && digits.length >= 13) return ref("card", digits, { last4: digits.slice(-4) });
   return ref("name", seen.toLowerCase(), { name: shownText(seen) });
 }
 

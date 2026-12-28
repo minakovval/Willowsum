@@ -47,6 +47,9 @@ export const PERIOD_WORDS: ReadonlySet<string> = new Set(
   "q h fy рік year квартал quarter півріччя".split(" "),
 );
 
+/** A header that says its values are numbers or codes: «1200.01» or «20-10-05» under it is no sum and no date. */
+export const NUMBER_HEADER = /numm|num[eé]r|n[uú]mer|номер|(?<!\p{L})(?:no|nr|iban|code|код|sub)(?!\p{L})/u;
+
 /** Whole headers without an account word that may still name one: they only ask «one or several». */
 export const MAY_NAME_ACCOUNTS: ReadonlySet<string> = new Set([
   ..."wallet,гаманець,кошелек,кошелёк,portefeuille,cartera,portafoglio,portfel,geldbörse".split(","),
@@ -67,6 +70,9 @@ export const OTHER_FIGURES: readonly string[] = [
   ..."quantity,qty,кількість,количество,reference,ref,tip,tips,interest,відсотки,проценты".split(","),
   ..."discount,знижка,скидка,price,ціна,цена,value,gross,net,brutto,netto,limit,ліміт,лимит".split(","),
   ..."original,converted,spent,received,in,out,balance,залишок,остаток,баланс,sum,разом".split(","),
+  // The two directions of one account, and the parts of a loan payment.
+  ..."приход,расход,видаток,прибуток,списано,зараховано,ud,ind".split(","),
+  ..."purchases,refunds,payment,principal,escrow".split(","),
   ..."amount,сума,сумма,betrag,montant,importe,importo,valor,wartość,kwota,částka,summa,belopp,beløp".split(
     ",",
   ),

@@ -133,6 +133,62 @@ describe("ENG-05@engine edge case 10 (FR 11): two or more different cards ask", 
     expect(several().blocks.map((block) => block.last4)).toEqual(["1111", "2222"]);
   });
 
+  const cardSheets = (follow: boolean) => {
+    const first = statement("900", ["-5", "-6", "-7"], 1);
+    const second = statement(follow ? first.closing : "40", ["-5", "-6", "-7"], 4);
+    return [first, second].map((sheet) => sheet.rows);
+  };
+  const inColumn = (name: string, card: string, rows: Rows) => ({
+    name,
+    rows: [["Date", "Card", ...HEADER.slice(1)], ...rows.map(([date, ...rest]) => [date!, card, ...rest])],
+  });
+  const inLine = (name: string, card: string, rows: Rows) => ({
+    name,
+    rows: [[`Card: ${card}`], HEADER, ...rows],
+  });
+
+  it.each([
+    ["columns, balances that follow", inColumn, inColumn, true],
+    ["columns, other balances", inColumn, inColumn, false],
+    ["lines, balances that follow", inLine, inLine, true],
+    ["lines, other balances", inLine, inLine, false],
+    ["a line and a column", inLine, inColumn, true],
+  ] as const)("a card on each sheet asks, «one» first: %s", (_, one, two, follow) => {
+    const [first, second] = cardSheets(follow);
+    const input = book([one("A", "**** 1111", first!), two("B", "**** 2222", second!)], {
+      chosen: { id: "a" },
+    });
+    const reading = decideAccounts(input);
+    expect(reading.split).toMatchObject({ basis: "open", alive: ["one", "several"] });
+    expect(reading.blocks.every((block) => block.owner.value === null)).toBe(true);
+  });
+
+  it.each([
+    ["columns", inColumn],
+    ["lines", inLine],
+  ] as const)("a card on each sheet in %s: «several» gives a block for each", (_, sheet) => {
+    const [first, second] = cardSheets(true);
+    const input = book([sheet("A", "**** 1111", first!), sheet("B", "**** 2222", second!)], {
+      chosen: { id: "a" },
+    });
+    const split = answerAccounts(input, decideAccounts(input), { field: "split", value: "several" });
+    expect(split.blocks.map((block) => block.last4)).toEqual(["1111", "2222"]);
+  });
+
+  it("cards beside an account column on each sheet ask nothing about cards", () => {
+    const sheet = (name: string, card: string, from: number) => ({
+      name,
+      rows: [
+        [`Card: ${card}`],
+        ["Date", "Account", "Amount"],
+        [day(from), "Main", "-5"],
+        [day(from + 1), "Main", "-6"],
+      ],
+    });
+    const reading = decideAccounts(book([sheet("A", "**** 1111", 0), sheet("B", "**** 2222", 2)]));
+    expect(reading.marks).not.toContain("several-cards");
+  });
+
   it("the same card again asks nothing", () => {
     asksNothing(cardBlocks("**** 1111", "**** 1111"));
     asksNothing(column("Card number", ["**** 1111"]));
@@ -152,6 +208,20 @@ describe("ENG-05@engine edge case 10 (FR 11): two or more different cards ask", 
 });
 
 describe("ENG-05@engine FR 5, 12: blocks headed by bare words ask", () => {
+  it("more headings than can be split are only confirmed as one", () => {
+    const rows = [
+      ["Date", "Amount"],
+      ...Array.from({ length: 60 }, (_, k) => [
+        [`Account ${"abcdefghij"[Math.floor(k / 10)]}${"abcdefghij"[k % 10]}`],
+        [day(k % 28), "-5"],
+      ]).flat(),
+    ];
+    const { reading } = read(rows);
+    expect(reading.marks).toContain("too-many-accounts");
+    expect(reading.marks).not.toContain("headed-blocks");
+    expect(reading.split.alive).toEqual(["one"]);
+  });
+
   it.each([
     ["Everyday", "Savings"],
     ["Everyday account", "Savings account"],
@@ -182,6 +252,7 @@ describe("ENG-05@engine FR 8: a column for each account asks, and nothing splits
     ["Cash", "Main card", "Savings"],
     ["Cash", "Bank"],
     ["Joint", "Personal"],
+    ["EUR", "USD"],
   ])("%s, %s", (...headers) => {
     const { reading } = read(wide(headers.filter((header) => typeof header === "string")));
     expect(reading.marks).toContain("columns-name-accounts");
@@ -206,6 +277,13 @@ describe("ENG-05@engine FR 8: a column for each account asks, and nothing splits
   });
 
   it.each([
+    ["Приход", "Расход"],
+    ["Видаток", "Прибуток"],
+    ["Списано", "Зараховано"],
+    ["Ud", "Ind"],
+    ["Purchases", "Refunds"],
+    ["Payment", "Principal"],
+    ["Principal", "Escrow"],
     ["Debit", "Credit"],
     ["Out", "In"],
     ["Spent", "Received", "Balance"],
