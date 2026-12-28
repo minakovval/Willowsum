@@ -6,6 +6,8 @@ import type { AuditLog } from "../audit/index.ts";
 import { signatureSimilarity, type FormatSignature } from "../file-parsers/index.ts";
 import {
   eraseHouseholdRecipes,
+  formatsTx,
+  handOffNow,
   importRecipesRoutes,
   libraryForFormat,
   libraryStore,
@@ -15,8 +17,18 @@ import {
   requeueDeadHandOffs,
   spaceTx,
 } from "./adapters/index.ts";
-import { loadLibrary, type LibraryLoadResult, type LibrarySource } from "./application/index.ts";
-import { isStaleSchema, type Recipe } from "./domain/index.ts";
+import {
+  findFormat,
+  forgetFormats,
+  loadLibrary,
+  rememberFormat,
+  type FormatsDeps,
+  type FoundFormat,
+  type LibraryLoadResult,
+  type LibrarySource,
+  type Remembered,
+} from "./application/index.ts";
+import { isStaleSchema, type Confirmed, type FileTable, type Recipe } from "./domain/index.ts";
 
 export const importRecipesModule = defineModule({
   name: "import-recipes",
@@ -275,3 +287,67 @@ export { LIBRARY_FIELD_LABELS, LIBRARY_STATUSES } from "./domain/index.ts";
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).
 export { importRecipesResealPart } from "./adapters/db/reseal.ts";
+
+/**
+ * Account memory (ENG-09@engine): what was confirmed about the statements of an account. The caller has checked that the
+ * person sees the account; every call reads and writes in the space's own transaction and row policy.
+ */
+export interface ImportRecipesAccountMemory {
+  /** The closest remembered format of the account for this table, with what it may fill; null — none from 0.5. */
+  find(householdId: string, accountId: string, table: FileTable): Promise<FoundFormat | null>;
+  /** After «apply»: `source` is the batch's file id, the same one again adds nothing. */
+  remember(
+    householdId: string,
+    accountId: string,
+    actorId: string,
+    source: string,
+    confirmed: Confirmed,
+  ): Promise<Remembered>;
+  /** Every format and version of the account; returns how many formats went. */
+  forget(householdId: string, accountId: string, actorId: string): Promise<number>;
+}
+
+/** `db` is the import-recipes module's own database; `keys` — the space keys (household's `createSpaceKeys`). */
+export function createImportRecipesAccountMemory(options: {
+  readonly db: ModuleDatabase;
+  readonly keys: FormatsDeps["keys"];
+  readonly audit: Pick<AuditLog, "record">;
+  readonly clock: { now(): number };
+  readonly newId: () => string;
+}): ImportRecipesAccountMemory {
+  const audit = recipesAudit(options.audit);
+  const deps: FormatsDeps = {
+    run: (householdId, work) => options.db.inHousehold(householdId, (q) => work(formatsTx(q))),
+    keys: options.keys,
+    newId: options.newId,
+    now: () => new Date(options.clock.now()),
+  };
+  return {
+    find: (householdId, accountId, table) => findFormat(deps, householdId, accountId, table),
+    async remember(householdId, accountId, actorId, source, confirmed) {
+      const done = await rememberFormat(deps, { householdId, accountId, actorId, source, confirmed });
+      await handOffNow(audit, householdId, done.handOffs);
+      return done.result;
+    },
+    async forget(householdId, accountId, actorId) {
+      const done = await forgetFormats(deps, { householdId, accountId, actorId });
+      await handOffNow(audit, householdId, done.handOffs);
+      return done.result;
+    },
+  };
+}
+
+export { ACCOUNT_FORMAT_FIELDS, AccountFormatError, alignName } from "./domain/index.ts";
+export type {
+  AccountFormatField,
+  ColumnChange,
+  ColumnLook,
+  Confirmed,
+  EmptyReason,
+  FileTable,
+  Recall,
+  Recalled,
+  TableColumn,
+} from "./domain/index.ts";
+export { FORMAT_VERSIONS_KEPT, FORMATS_PER_ACCOUNT } from "./application/index.ts";
+export type { FoundFormat, Remembered } from "./application/index.ts";

@@ -19,7 +19,7 @@ export function recipesAudit(audit: Pick<AuditLog, "record">): RecipesAudit {
       await audit.record(householdId, {
         actor: { kind: "user", id: handOff.actorAccountId },
         channel: "web",
-        entity: { type: RECIPE_ENTITY, id: handOff.entityId },
+        entity: { type: handOff.entityType ?? RECIPE_ENTITY, id: handOff.entityId },
         action: handOff.action,
         changes: handOff.changes.map((c) => ({ ...c, sensitive: false })),
         key,

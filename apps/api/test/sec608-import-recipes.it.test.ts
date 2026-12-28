@@ -190,6 +190,8 @@ describe("SEC-608: the row policy on every table of import_recipes", () => {
     );
     const tables = rows.filter((r) => !r.t.includes("migration"));
     expect(tables.map((r) => r.t)).toEqual([
+      "account_format_versions",
+      "account_formats",
       "idempotency_keys",
       "jobs",
       "library_templates",
