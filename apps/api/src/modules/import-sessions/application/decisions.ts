@@ -45,6 +45,7 @@ import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { maskedEngine } from "./engine-checks.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
+import type { ParseTx } from "./parse.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -482,7 +483,7 @@ function answersOfOldFill(
  */
 export async function decide(
   deps: BatchesDeps,
-  tx: ReviewBatchesTx,
+  tx: ReviewBatchesTx & Pick<ParseTx, "parses">,
   actorId: string,
   batchId: string,
   inputs: readonly DecisionInput[],
@@ -495,6 +496,13 @@ export async function decide(
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (!DECIDING.has(batch.state)) throw new BatchStateErrorFor(batch.state);
+  // ENG-08@engine FR 10: the parse the person looked at, compared under the batch's lock that a new reading takes.
+  const looked = inputs.flatMap((d) => ("parseId" in d && d.parseId ? [d] : []));
+  if (looked.length > 0) {
+    const parses = await tx.parses(batchId);
+    const now = new Map(parses.map((p) => [p.batchFileId, p.parseId]));
+    if (looked.some((d) => now.get(d.fileId) !== d.parseId)) throw new BatchStateErrorFor(batch.state);
+  }
   const reviews = await checkedFiles(tx, batchId);
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);

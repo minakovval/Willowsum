@@ -1,9 +1,16 @@
 import { z } from "zod";
 
+import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import { TABLE_ANSWER_KEYS } from "../../../file-parsers/index.ts";
-import { AnswersRefused, applyAnswers, engineReadingOf, FILE_ANSWER_KEYS } from "../../application/index.ts";
+import {
+  AnswersRefused,
+  applyAnswers,
+  engineReadingOf,
+  engineRowsOf,
+  FILE_ANSWER_KEYS,
+} from "../../application/index.ts";
 import {
   extensible,
   fileParams,
@@ -166,6 +173,12 @@ const readingSchema = z.object({
       }),
     )
     .optional(),
+  /** ENG-08@engine FR 11: the rows by what they became; `operations` and `skipped` are every row once. */
+  counts: z.object({
+    operations: z.number().int(),
+    skipped: z.array(z.object({ class: code, count: z.number().int() })),
+    unplaced: z.number().int(),
+  }),
   answers: answersSchema,
   /** ENG-07@engine FR 12: what may be typed for the file now; null — nothing. */
   balanceEntry: z.enum(["closing", "closing-and-opening"]).nullable(),
@@ -199,6 +212,68 @@ export const getImportEngineReadingRoute = defineRoute({
         answers: view.answers as unknown as z.input<typeof answersSchema>,
         balanceEntry: view.balanceEntry,
       },
+    };
+  },
+});
+
+const rowSchema = z.object({
+  record: z.number().int(),
+  /** The review's row number; null — the engine does not say which. */
+  row: z.number().int().nullable(),
+  class: code,
+  /** Why the row is no operation; null for one that was read. */
+  reason: code.nullable(),
+  marks: z.array(code),
+  text: z.string().nullable(),
+  date: z.string().nullable(),
+  amount: z.string().nullable(),
+  fee: z.string().nullable(),
+  balance: z.string().nullable(),
+  currency: z.string().nullable(),
+  original: z.object({ amount: z.string(), currency: z.string().nullable() }).nullable(),
+  pending: z.boolean(),
+  rateDate: z.string().nullable(),
+});
+
+const rowsCursor = z.object({ p: z.uuid(), r: z.number().int().min(0) });
+
+export const listImportEngineRowsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/reading/rows",
+  operationId: "listImportEngineRows",
+  summary:
+    "The rows of the new engine's reading of a parsed file (ENG-08 FR 10, FR 11), a page at a time in file order: `view=operations` — the operations read, `view=skipped` — every other row with its reason; `class` narrows either. Empty with `parseId` null when there is no reading; a cursor of another parse is 409 BATCH_STATE_CONFLICT. An IBAN or a card or account number keeps its last 4 characters",
+  access: WRITE,
+  list: true,
+  request: {
+    params: fileParams,
+    query: pageQuery.extend({
+      view: z.enum(["operations", "skipped"]),
+      class: z.string().max(40).optional(),
+    }),
+  },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: {
+    status: 200,
+    description: "A page of the reading's rows",
+    schema: pageOf(rowSchema).extend({ parseId: z.uuid().nullable() }),
+  },
+  handler: async ({ params, query }, ctx) => {
+    owner(ctx);
+    const cursor = query.cursor ? decodeCursor(query.cursor, rowsCursor) : null;
+    const page = await reparseGuarded(() =>
+      engineRowsOf(reparseContext(ctx), params.batchId, params.fileId, {
+        view: query.view,
+        ...(query.class !== undefined && { class: query.class }),
+        limit: query.limit,
+        after: cursor && { parseId: cursor.p, record: cursor.r },
+      }),
+    );
+    return {
+      parseId: page.parseId,
+      items: page.rows as unknown as z.input<typeof rowSchema>[],
+      nextCursor: page.more ? encodeCursor({ p: page.parseId!, r: page.rows.at(-1)!.record }) : null,
     };
   },
 });
@@ -291,4 +366,8 @@ export const answerImportEngineReadingRoute = defineRoute({
   },
 });
 
-export const importEngineReadingRoutes = [getImportEngineReadingRoute, answerImportEngineReadingRoute];
+export const importEngineReadingRoutes = [
+  getImportEngineReadingRoute,
+  listImportEngineRowsRoute,
+  answerImportEngineReadingRoute,
+];

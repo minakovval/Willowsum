@@ -4,7 +4,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";
 import { maskCells } from "../domain/index.ts";
 import type { RememberedField, RememberedTable } from "./account-memory.ts";
-import { BatchNotFoundError } from "./batches.ts";
+import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { without } from "./engine-answers.ts";
 import { parsePurpose, storedAnswers, type SealedParse } from "./parse.ts";
 import type { ReparseContext } from "./reparse.ts";
@@ -121,9 +121,109 @@ export function shownRemembered(
   });
 }
 
+/** One row of the reading, once: an operation read from it, or why it is none (the engine's codes). */
+export interface EngineRow {
+  readonly record: number;
+  /** The number the review uses; null — the engine names the record only as unplaced. */
+  readonly row: number | null;
+  readonly class: string;
+  /** Null for an operation that was read. */
+  readonly reason: string | null;
+  readonly marks: readonly string[];
+  readonly text: string | null;
+  readonly date: string | null;
+  readonly amount: string | null;
+  readonly fee: string | null;
+  readonly balance: string | null;
+  readonly currency: string | null;
+  readonly original: unknown;
+  readonly pending: boolean;
+  readonly rateDate: string | null;
+}
+
+export type EngineRowsView = "operations" | "skipped";
+
+/** The class and reason of a record the engine lists as unplaced and gives no line: it has none of its own. */
+const UNPLACED = "unplaced";
+const NO_FIGURES = {
+  date: null,
+  amount: null,
+  fee: null,
+  balance: null,
+  currency: null,
+  original: null,
+  pending: false,
+  rateDate: null,
+} as const;
+
+/**
+ * ENG-08@engine FR 10, FR 11: every row of the reading once, in file order — the operations read, the report's lines,
+ * and the unplaced records neither has, so that nothing disappears. No digest; the texts are not masked yet.
+ */
+export function rowsOfReading({ tables, report, unplaced }: EngineReading): EngineRow[] {
+  const found = new Map<number, EngineRow>();
+  for (const o of tables.flatMap((table) => table.operations))
+    found.set(o.record, {
+      record: o.record,
+      row: o.row,
+      class: "operation",
+      reason: null,
+      marks: o.marks,
+      text: o.text,
+      date: o.date,
+      amount: o.amount,
+      fee: o.fee,
+      balance: o.balance,
+      currency: o.currency,
+      original: o.original ?? null,
+      pending: o.pending ?? false,
+      rateDate: o.rateDate ?? null,
+    });
+  for (const { record, row, class: kind, reason, marks, text } of report)
+    if (!found.has(record))
+      found.set(record, { record, row, class: kind, reason, marks, text: text ?? null, ...NO_FIGURES });
+  for (const record of unplaced)
+    if (!found.has(record))
+      found.set(record, {
+        record,
+        row: null,
+        class: UNPLACED,
+        reason: UNPLACED,
+        marks: [],
+        text: null,
+        ...NO_FIGURES,
+      });
+  return [...found.values()].sort((a, b) => a.record - b.record);
+}
+
+/** An operation that was read; a report line of class `operation` is a row that may be one and is in none. */
+const isRead = (row: EngineRow) => row.reason === null;
+
+export interface EngineRowCounts {
+  readonly operations: number;
+  /** The other rows by the engine's class; with `operations` they are every row once. */
+  readonly skipped: readonly { readonly class: string; readonly count: number }[];
+  /** Records of money or operations in no reading, as the engine lists them; counted above too. */
+  readonly unplaced: number;
+}
+
+export function classCounts(reading: EngineReading): EngineRowCounts {
+  const skipped = new Map<string, number>();
+  let operations = 0;
+  for (const row of rowsOfReading(reading))
+    if (isRead(row)) operations++;
+    else skipped.set(row.class, (skipped.get(row.class) ?? 0) + 1);
+  return {
+    operations,
+    skipped: [...skipped].map(([kind, count]) => ({ class: kind, count })),
+    unplaced: reading.unplaced.length,
+  };
+}
+
 export interface EngineReadingView {
   readonly parseId: string;
   readonly reading: Pick<EngineReading, "status" | "open" | "skippedSheets" | "review"> & {
+    readonly counts: EngineRowCounts;
     readonly tables: readonly (Table & { readonly rows: number })[];
     readonly lines: readonly EngineShownLine[];
     readonly blocks: readonly Omit<EngineReading["blocks"][number], "name">[];
@@ -136,12 +236,10 @@ export interface EngineReadingView {
   readonly balanceEntry: NonNullable<EngineReading["balanceEntry"]> | null;
 }
 
+type ReadingContext = Pick<ReparseContext, "run" | "open" | "ports" | "householdId">;
+
 /** Null — the space is not on the new engine, or the file's parse has no reading of it. Nothing is written. */
-export async function engineReadingOf(
-  ctx: Pick<ReparseContext, "run" | "open" | "ports" | "householdId">,
-  batchId: string,
-  batchFileId: string,
-): Promise<EngineReadingView | null> {
+async function sealedReadingOf(ctx: ReadingContext, batchId: string, batchFileId: string) {
   const found = await ctx.run(async (tx) => {
     if (!(await tx.findBatch(batchId))) throw new BatchNotFoundError();
     if (!(await tx.files(batchId)).some((f) => f.id === batchFileId && f.fileId !== null))
@@ -159,8 +257,18 @@ export async function engineReadingOf(
   const { parseId } = found.parse;
   const plain = await ctx.open(parsePurpose(batchFileId, parseId), found.rowsSealed);
   const { engine, remembered } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  if (!engine) return null;
-  const offers = shownRemembered(engine.open, remembered ?? []);
+  return engine ? { parseId, engine, remembered: remembered ?? [], answers: found.answers } : null;
+}
+
+export async function engineReadingOf(
+  ctx: ReadingContext,
+  batchId: string,
+  batchFileId: string,
+): Promise<EngineReadingView | null> {
+  const found = await sealedReadingOf(ctx, batchId, batchFileId);
+  if (!found) return null;
+  const { parseId, engine } = found;
+  const offers = shownRemembered(engine.open, found.remembered);
   const rows = rowCounts(engine);
   // An answer a later parse of the file could not use stays kept, and is not told as in force.
   const { balance, ...answers } = without(found.answers, engine.rejected).answers;
@@ -185,6 +293,7 @@ export async function engineReadingOf(
       })),
       skippedSheets: engine.skippedSheets,
       review: engine.review,
+      counts: classCounts(engine),
       tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,
         columns: table.columns,
@@ -198,5 +307,47 @@ export async function engineReadingOf(
     }),
     // The typed figures go back as typed: they are the person's own, and masking would change them.
     answers: { ...maskedAll(answers), ...(balance && { balance }) },
+  };
+}
+
+export interface EngineRowsPage {
+  /** The parse the rows are of; null — there is no reading. */
+  readonly parseId: string | null;
+  readonly rows: readonly EngineRow[];
+  readonly more: boolean;
+}
+
+/**
+ * ENG-08@engine FR 10, FR 11: a page of the reading's rows of one view, masked as the reading is. `after` is the last
+ * row of the page before and the parse it was of: another one now is 409.
+ */
+export async function engineRowsOf(
+  ctx: ReadingContext,
+  batchId: string,
+  batchFileId: string,
+  page: {
+    readonly view: EngineRowsView;
+    readonly class?: string;
+    readonly limit: number;
+    readonly after: { readonly parseId: string; readonly record: number } | null;
+  },
+): Promise<EngineRowsPage> {
+  const found = await sealedReadingOf(ctx, batchId, batchFileId);
+  const { after, view } = page;
+  if (after && after.parseId !== found?.parseId) {
+    const state = await ctx.run(async (tx) => (await tx.findBatch(batchId))!.state);
+    throw new BatchStateErrorFor(state);
+  }
+  if (!found) return { parseId: null, rows: [], more: false };
+  const rest = rowsOfReading(found.engine).filter(
+    (row) =>
+      (!after || row.record > after.record) &&
+      isRead(row) === (view === "operations") &&
+      (page.class === undefined || row.class === page.class),
+  );
+  return {
+    parseId: found.parseId,
+    rows: maskedAll(plainMoney(rest.slice(0, page.limit))),
+    more: rest.length > page.limit,
   };
 }
