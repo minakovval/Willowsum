@@ -633,13 +633,13 @@ export interface ParsePorts extends NewEnginePorts {
     fingerprint: string,
     accountId: string | null,
   ): Promise<ParseRecipe | null>;
-  /** IMP-07 FR 7: the template of a similar format (not applied); absent — none is looked for. */
   /** IMP-07@engine FR 1: the templates that order the variants of a new-engine reading; absent — none do. */
   orderingTemplates?(
     householdId: string,
     signature: FormatSignature,
     accountId: string | null,
   ): Promise<readonly OrderingTemplate[]>;
+  /** IMP-07 FR 7: the template of a similar format (not applied); absent — none is looked for. */
   similarFormat?(
     householdId: string,
     signature: FormatSignature,
