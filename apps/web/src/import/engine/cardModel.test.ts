@@ -258,7 +258,7 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(fieldOf(readingOf(dates, memory)).remembered).toBeNull();
   });
 
-  it("ENG-08@engine AC2: a field of the whole file is filled from the memory kept under the first table", () => {
+  it("ENG-08@engine FR8: a field of the whole file is filled from the memory kept under the first table", () => {
     const variants = ["utf-8", "windows-1251"].map((encoding) => ({ answers: { encoding } }));
     const answers = { encoding: "windows-1251" };
     const memory = memoryOf({ field: "encoding", mark: "as-previous", answers });
