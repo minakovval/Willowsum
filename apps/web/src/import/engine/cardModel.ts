@@ -1,0 +1,341 @@
+import {
+  formatDate,
+  formatMoney,
+  formatNumber,
+  translate,
+  type Locale,
+  type MessageKey,
+} from "@willowsum/i18n";
+import type { Answers, OpenField, Read, Reading } from "./readingApi.ts";
+
+/**
+ * ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: what the confirmation card of one file says, from its reading. Pure.
+ * No text names an encoding, a format, a role, a column letter or a field code; money stays text to the formatter.
+ */
+export interface Segment {
+  readonly text: string;
+  readonly strong?: boolean;
+  /** Words of the file: their direction is their own (ENG-08@engine FR 15). */
+  readonly bdi?: boolean;
+}
+export type Sentence = readonly Segment[];
+
+export interface Option {
+  readonly answers: Answers;
+  /** One sentence per example row the variants differ on (ENG-08@engine EC 6). */
+  readonly lines: readonly Sentence[];
+  /** The sentences as one text: no two options of a field have the same. */
+  readonly label: string;
+}
+
+export interface CardField {
+  /** `row` for the joint choice of whole rows, else the table and the field. */
+  readonly key: string;
+  readonly heading: string;
+  readonly options: readonly Option[];
+  /** ENG-08@engine AC 2: the variant the account's memory filled, or null. */
+  readonly remembered: number | null;
+  readonly reopened: boolean;
+  /** A field with no variants: the sentence and where to go. */
+  readonly note: { readonly to: "accounts" | "rules"; readonly text: string } | null;
+}
+
+export interface CardModel {
+  readonly joint: boolean;
+  readonly fields: readonly CardField[];
+  /** IMP-08@engine FR 3: how many questions this card adds to the title of the step. */
+  readonly questions: number;
+  /** How many rows of the file an answer affects. */
+  readonly rows: number;
+  /** The rows of the file the sentences are about, as the review and the original number them. */
+  readonly examples: readonly number[];
+}
+
+export interface CardContext {
+  readonly locale: Locale;
+  /** The file's currency where a read names none. */
+  readonly currency: string | null;
+  /** The fields the parse says are to be asked here (`checks.engine.open`). */
+  readonly asked: readonly { readonly field: string; readonly table: number | null }[];
+  /** `${table}:${field}` of the fields an answer opened again (ENG-08@engine FR 7). */
+  readonly reopened: ReadonlySet<string>;
+}
+
+export const fieldKey = (f: { readonly table: number | null; readonly field: string }): string =>
+  `${f.table ?? ""}:${f.field}`;
+
+/** More whole readings than this are never offered as rows (ENG-08@engine FR 2). */
+const MAX_ROW_VARIANTS = 4;
+
+type Words = (key: string, params?: Record<string, string | number>) => string;
+type Part = "date" | "desc" | "flow" | "money" | "fee" | "original" | "account" | "balance";
+
+const HEADINGS: ReadonlySet<string> = new Set([
+  "date-order",
+  "year",
+  "old-year",
+  "primary-date",
+  "number",
+  "amount",
+  "direction",
+  "row-amount",
+  "currency",
+  "row-currency",
+  "account-currency",
+  "money-or-debt",
+  "fee",
+  "state",
+  "record-class",
+  "amount-role",
+  "debited",
+  "delimiter",
+  "encoding",
+  "accounts-split",
+  "owner",
+]);
+
+const money = (locale: Locale, value: string, currency: string | null): string => {
+  if (!currency) return formatNumber(locale, value);
+  // ENG-05@engine FR 5: «1,234» of a comma reading keeps its three digits instead of being rounded to the currency's.
+  const digits = value.split(".")[1]?.length ?? 0;
+  return formatMoney(locale, value, currency, digits > 2 ? { digits } : {});
+};
+
+const currencyOf = (read: Read, ctx: CardContext) => read.currency ?? ctx.currency;
+
+/** The words of one reading of one row, by part; a part the reading has nothing for is absent. */
+function partsOf(read: Read, text: string | null, ctx: CardContext, w: Words): Map<Part, Sentence> {
+  const out = new Map<Part, Sentence>();
+  const currency = currencyOf(read, ctx);
+  if (read.date) out.set("date", [{ text: formatDate(ctx.locale, read.date), strong: true }]);
+  if (text) out.set("desc", [{ text, bdi: true }]);
+  if (read.magnitude !== null) {
+    const sum = { text: money(ctx.locale, read.magnitude, currency), strong: true };
+    out.set("money", [sum]);
+    out.set(
+      "flow",
+      read.amount === null
+        ? [sum]
+        : [{ text: `${w(read.amount.startsWith("-") ? "flow.out" : "flow.in")} ` }, sum],
+    );
+  }
+  if (read.fee !== null)
+    out.set("fee", [{ text: w("part.fee", { sum: money(ctx.locale, read.fee, currency) }) }]);
+  if (read.original)
+    out.set("original", [
+      { text: w("part.original", { sum: money(ctx.locale, read.original.amount, read.original.currency) }) },
+    ]);
+  if (currency)
+    out.set("account", [
+      { text: currency === "EUR" ? w("part.accountEur") : w("part.account", { currency }) },
+    ]);
+  if (read.balance !== null)
+    out.set("balance", [{ text: w("part.balance", { sum: money(ctx.locale, read.balance, currency) }) }]);
+  return out;
+}
+
+const textOf = (s: Sentence): string => s.map((x) => x.text).join("");
+
+const joined = (parts: readonly Sentence[]): Sentence =>
+  parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
+
+/** What an answer says in words, for a variant no row shows. */
+function answerWords(answers: Answers, at: number, reading: Reading, ctx: CardContext, w: Words): string {
+  if (answers.oldYear !== undefined) {
+    const year = [answers.oldYear].flat().at(-1)!;
+    return w("answer.oldYear", { year });
+  }
+  for (const [table, a] of Object.entries(answers.tables ?? {})) {
+    const header = (column: number) =>
+      reading.tables.find((t) => String(t.firstRecord) === table)?.columns.find((c) => c.column === column)
+        ?.header;
+    if (a.dateOrder === "dmy" || a.dateOrder === "mdy") return w(`answer.${a.dateOrder}`);
+    if (a.primaryDate !== undefined) {
+      const name = header(a.primaryDate);
+      return name ? w("answer.column", { name }) : w("answer.date", { n: at + 1 });
+    }
+    if (a.number === "comma" || a.number === "dot") return w(`answer.${a.number}`);
+    const sign = a.direction?.find((d) => d.field === "table")?.value;
+    if (sign === "as-marked" || sign === "reversed") return w(`answer.${sign}`);
+    if (a.currency?.kind === "one" && a.currency.code)
+      return w("answer.oneCurrency", { code: a.currency.code });
+    if (a.currency?.kind === "by-row")
+      return w("answer.byRow", { rest: a.currency.rest ?? ctx.currency ?? "" });
+    if (a.moneyOrDebt === "money" || a.moneyOrDebt === "debt") return w(`answer.${a.moneyOrDebt}`);
+    const state = a.states?.at(-1);
+    if (state && ["passed", "pending", "void"].includes(state.meaning))
+      return w(`answer.state.${state.meaning}`);
+    const kind = a.recordClasses?.at(-1)?.value;
+    if (kind === "operation" || kind === "total" || kind === "balance") return w(`answer.class.${kind}`);
+  }
+  return w("answer.variant", { n: at + 1 });
+}
+
+/** Adds what tells apart the options whose words came out equal; the number of the option is the last resort. */
+function distinct(
+  options: readonly { answers: Answers; lines: Sentence[] }[],
+  fallbacks: readonly ((at: number) => Sentence | null)[],
+  w: Words,
+): Option[] {
+  const out = options.map((o) => ({ ...o, lines: [...o.lines] }));
+  const label = (o: { lines: readonly Sentence[] }) => o.lines.map(textOf).join("; ");
+  const clashing = () => {
+    const seen = new Map<string, number>();
+    for (const o of out) seen.set(label(o), (seen.get(label(o)) ?? 0) + 1);
+    return out.flatMap((o, i) => (seen.get(label(o))! > 1 || label(o) === "" ? [i] : []));
+  };
+  const last = (at: number): Sentence => [{ text: w("answer.variant", { n: at + 1 }) }];
+  for (const more of [...fallbacks, last]) {
+    for (const i of clashing()) {
+      const add = more(i);
+      if (!add) continue;
+      const lines = out[i]!.lines;
+      const head = lines[0] ?? [];
+      lines[0] = head.length === 0 ? add : [...head, { text: " (" }, ...add, { text: ")" }];
+    }
+  }
+  return out.map((o) => ({ ...o, label: label(o) }));
+}
+
+/** The records the variants show, in the order of their reads. */
+function recordsOf(field: OpenField): number[] {
+  const seen = new Set<number>();
+  for (const v of field.variants) for (const r of v.reads ?? []) if (r) seen.add(r.record);
+  return [...seen];
+}
+
+function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: CardContext, w: Words): Option[] {
+  const records = recordsOf(field);
+  const lineOf = new Map(reading.lines.map((l) => [l.record, l]));
+  const shown = field.variants.map((v) =>
+    records.map((record) => {
+      const read = v.reads?.find((r) => r?.record === record);
+      return read ? partsOf(read, lineOf.get(record)?.text ?? null, ctx, w) : null;
+    }),
+  );
+  const differs = (at: number, part: Part) =>
+    new Set(shown.map((rows) => textOf(rows[at]?.get(part) ?? []))).size > 1;
+  const chosen: Part[][] = records.map((_, at) => {
+    if (whole) return ["date", "desc", "flow", "fee", "original", "account"];
+    // «1,234 €» / «1 234,00 €» when only the number differs; «витрата…» / «надходження…» when the direction does.
+    const direction =
+      new Set(shown.map((r) => r[at]?.get("flow")?.[0]?.text)).size > 1 && differs(at, "flow");
+    const parts: Part[] = [];
+    if (differs(at, "date")) parts.push("date");
+    if (direction) parts.push("flow");
+    else if (differs(at, "money")) parts.push("money");
+    for (const p of ["fee", "original"] as const) if (differs(at, p)) parts.push(p);
+    return parts;
+  });
+  const options = field.variants.map((v, i) => ({
+    answers: v.answers,
+    lines: records.flatMap((_, at) => {
+      const row = shown[i]![at];
+      const parts = chosen[at]!;
+      if (!whole && parts.length === 0) return [];
+      if (!row) return [[{ text: w("answer.unread") }]];
+      // «3 травня, Netflix, витрата 12,50 €, рахунок у євро».
+      return [joined(parts.flatMap((p) => (row.has(p) ? [row.get(p)!] : [])))];
+    }),
+  }));
+  return distinct(
+    options,
+    [
+      (i) => shown[i]![0]?.get("balance") ?? null,
+      (i) => [{ text: answerWords(field.variants[i]!.answers, i, reading, ctx, w) }],
+    ],
+    w,
+  );
+}
+
+/** The one list of row readings every field with variants shares, so one tap closes all (ENG-08@engine AC 8). */
+function sharedRows(fields: readonly OpenField[]): boolean {
+  const [first] = fields;
+  if (!first || first.variants.length < 2 || first.variants.length > MAX_ROW_VARIANTS) return false;
+  if (!first.variants.every((v) => v.reads?.some((r) => r !== null))) return false;
+  const list = (f: OpenField) => JSON.stringify(f.variants.map((v) => v.answers));
+  return fields.every((f) => list(f) === list(first));
+}
+
+function headingOf(field: OpenField, w: Words): string {
+  return w(`heading.${HEADINGS.has(field.field) ? field.field : "unknown"}`);
+}
+
+function noteOf(field: OpenField, w: Words): NonNullable<CardField["note"]> {
+  const c = field.contradiction;
+  if (field.field === "account-currency" && c)
+    return { to: "accounts", text: w("note.currency", { chosen: c.chosen, file: c.file.join(", ") }) };
+  return { to: "rules", text: w("note.rules") };
+}
+
+function rowsAffected(fields: readonly OpenField[], reading: Reading): number {
+  const all = reading.tables.reduce((n, t) => n + t.rows, 0);
+  const of = (f: OpenField) => {
+    const tables = f.tables ?? (f.table === null ? null : [f.table]);
+    if (tables) return reading.tables.reduce((n, t) => n + (tables.includes(t.firstRecord) ? t.rows : 0), 0);
+    return f.block === null ? all : (reading.blocks.find((b) => b.id === f.block)?.records ?? all);
+  };
+  return Math.max(0, ...fields.map(of));
+}
+
+/** The card of a file, or null: nothing of it is open that changes what is written (ENG-08@engine FR 1, AC 11). */
+export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
+  const w: Words = (key, params) => translate(ctx.locale, `importCard.${key}` as MessageKey, params);
+  const open = reading.open.filter(
+    (f) => f.blocks && ctx.asked.some((a) => a.field === f.field && a.table === f.table),
+  );
+  if (open.length === 0) return null;
+  const answerable = open.filter((f) => f.variants.length > 0);
+  const joint = sharedRows(answerable);
+  const reopened = (f: OpenField) => ctx.reopened.has(fieldKey(f));
+  const single = (f: OpenField): CardField => ({
+    key: fieldKey(f),
+    heading: headingOf(f, w),
+    options: f.variants.length > 0 ? optionsOf(f, false, reading, ctx, w) : [],
+    remembered: f.variants[f.remembered ?? -1] ? f.remembered! : null,
+    reopened: reopened(f),
+    note: f.variants.length > 0 ? null : noteOf(f, w),
+  });
+  const row = (): CardField => {
+    const first = answerable[0]!;
+    const filled = answerable.every((f) => f.remembered === first.remembered);
+    return {
+      key: "row",
+      heading: w("row.title"),
+      options: optionsOf(first, true, reading, ctx, w),
+      remembered: filled && first.variants[first.remembered ?? -1] ? first.remembered! : null,
+      reopened: answerable.some(reopened),
+      note: null,
+    };
+  };
+  const fields = joint
+    ? [row(), ...open.filter((f) => f.variants.length === 0).map(single)]
+    : open.map(single);
+  const rowOf = new Map(reading.lines.map((l) => [l.record, l.row]));
+  const records = open.flatMap((f) => (f.variants.length > 0 ? recordsOf(f) : []));
+  const fallback = open.flatMap((f) => (f.example === null ? [] : [f.example]));
+  const examples = [
+    ...new Set(
+      (records.length > 0 ? records : fallback).flatMap((r) => {
+        const at = rowOf.get(r);
+        return at === undefined ? [] : [at];
+      }),
+    ),
+  ];
+  return { joint, fields, questions: fields.length, rows: rowsAffected(open, reading), examples };
+}
+
+/** The answers of several filled fields as one request (ENG-08@engine AC 2). */
+export function mergedAnswers(list: readonly Answers[]): Answers {
+  const tables: NonNullable<Answers["tables"]> = {};
+  let out: Answers = {};
+  for (const answers of list) {
+    out = { ...out, ...answers };
+    for (const [key, t] of Object.entries(answers.tables ?? {})) {
+      const before = tables[key];
+      const direction = [...(before?.direction ?? []), ...(t.direction ?? [])];
+      tables[key] = { ...before, ...t, ...(direction.length > 0 && { direction }) };
+    }
+  }
+  return Object.keys(tables).length > 0 ? { ...out, tables } : out;
+}
