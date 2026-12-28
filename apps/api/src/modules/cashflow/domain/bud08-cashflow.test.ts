@@ -94,7 +94,7 @@ describe("BUD-08@poc: income, spending, net flow, savings rate", () => {
     expect(merged!.uncategorizedInflows.count).toBe(0);
   });
 
-  it("BUD-08@poc FR 9: an uncategorized inflow lowers spending, not income, and is counted for the hint", () => {
+  it("BUD-08@poc FR 9: an uncategorized inflow is neither income nor spending, and is counted for the hint", () => {
     const [m] = monthFigures(
       ["2026-09"],
       [line("2026-09", "food", "-100"), line("2026-09", null, "30"), line("2026-09", null, "-10")],
@@ -102,7 +102,7 @@ describe("BUD-08@poc: income, spending, net flow, savings rate", () => {
       "EUR",
     );
     expect(m!.income.isZero()).toBe(true);
-    expect(m!.expenses.equals(eur("80"))).toBe(true);
+    expect(m!.expenses.equals(eur("110"))).toBe(true);
     expect(m!.uncategorizedInflows.count).toBe(1);
     expect(m!.uncategorizedInflows.amount.equals(eur("30"))).toBe(true);
   });
