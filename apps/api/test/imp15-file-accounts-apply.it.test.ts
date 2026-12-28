@@ -834,4 +834,90 @@ describe("IMP-04@poc FR 1, FR 3, FR 4: the duplicate list of a file with several
     expect((await preview(space, batch.batchId, batch.fileIds[0]!)).afterEarlierFile).toBe(false);
     expect((await preview(space, batch.batchId, batch.fileIds[1]!)).afterEarlierFile).toBe(true);
   });
+
+  it("IMP-04@poc FR 1: only the decided accounts of a file are planned; a file with several accounts has no accountId", async () => {
+    const space = await newSpace();
+    const cash = await extraAccount(space);
+    await appliedFirst(space, cash);
+    const next = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = next.fileIds[0]!;
+    await decide(space, next.batchId, [choose(file, "a0", space.eur)]);
+    const one = await preview(space, next.batchId, file);
+    expect(one.accountId).toBeNull();
+    expect(one.items.map((i) => i.row)).toEqual([2, 5]);
+    await decide(space, next.batchId, [choose(file, "a1", cash)]);
+    expect((await rowsOf(space, next.batchId, file)).map(([row]) => row)).toEqual([2, 3, 4, 5]);
+  });
+
+  it("IMP-04@poc FR 4: a credit card's overlapping statement — the list compares balances as a card's (#655)", async () => {
+    const space = await newSpace();
+    const card = randomUUID();
+    accountsOf.set(`${space.householdId}/${card}`, {
+      accountId: card,
+      kind: "credit-card",
+      status: "active",
+      subaccounts: [{ subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() }],
+    });
+    const onCard = { ...space, eur: card };
+    // The first statement's balances are stored negative (debt basis); the next one prints them positive.
+    const first = await parsedBatch(onCard, [
+      {
+        name: "kartka-1.csv",
+        bytes: text([
+          "Вхідний залишок:;100,00",
+          "Дата;Сума;Залишок;Опис",
+          "15.03.2026;-50,00;150,00;Магазин",
+          "20.03.2026;-20,00;170,00;Кафе",
+          "25.03.2026;30,00;140,00;Погашення",
+          "Кінцевий залишок:;140,00",
+        ]),
+      },
+    ]);
+    expect((await apply(onCard, first.batchId)).statusCode).toBe(200);
+    const second = await parsedBatch(onCard, [
+      {
+        name: "kartka-2.csv",
+        bytes: text([
+          "Вхідний залишок:;150,00",
+          "Дата;Сума;Залишок;Опис",
+          "20.03.2026;20,00;170,00;Кафе",
+          "25.03.2026;-30,00;140,00;Погашення",
+          "28.03.2026;5,00;145,00;Автобус",
+          "Кінцевий залишок:;145,00",
+        ]),
+      },
+    ]);
+    const file = second.fileIds[0]!;
+    const flipped = await decide(onCard, second.batchId, [
+      { kind: "group", fileId: file, group: "review", action: "flip-sign" },
+    ]);
+    expect(flipped.statusCode, flipped.body).toBe(200);
+    expect(await rowsOf(onCard, second.batchId, file)).toEqual([
+      [3, "duplicate"],
+      [4, "duplicate"],
+    ]);
+  });
+
+  it("IMP-04@poc FR 3 (security): a bound file applied before is listed as «уже імпортовано»; the list of an applied batch is refused", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Опис;Сума;Валюта",
+      "13.03.2026;Кава;-45.00;EUR",
+      "14.03.2026;Ринок;-120.50;EUR",
+      "16.03.2026;Аптека;-80.00;EUR",
+    ]);
+    const first = await parsedBatch(space, [{ name: "odyn.csv", bytes }]);
+    const done = await apply(space, first.batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    const again = await parsedBatch(space, [{ name: "odyn.csv", bytes }]);
+    const listed = await preview(space, again.batchId, again.fileIds[0]!);
+    expect(listed.accountId).toBe(space.eur);
+    expect(listed.items.map((i) => i.kind)).toEqual(Array(3).fill("already-imported"));
+    const late = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${first.batchId}/files/${first.fileIds[0]!}/duplicates`,
+    );
+    expect(late.statusCode, late.body).toBe(409);
+  });
 });

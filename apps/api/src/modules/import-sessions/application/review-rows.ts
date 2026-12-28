@@ -577,7 +577,8 @@ export interface PreviewPorts {
  * apply divides it (`accountParts`); a row of a skipped or not yet decided account is not planned. Read only: nothing
  * written or locked. The apply plans each file after the files before it are written: `afterEarlierFile` — an earlier
  * file of the batch goes to one of the same accounts, so its rows, not seen here, may match this file's rows too.
- * `accountId` is the one account the file goes to; null — none decided yet, or several.
+ * `accountId` is the one account the file goes to; null — none decided yet, or the file has several accounts (also
+ * when only one of them is decided, or all go to one account).
  */
 export async function duplicatePreviewOf(
   run: <T>(work: (tx: ApplyBatchesTx) => Promise<T>) => Promise<T>,
@@ -603,7 +604,8 @@ export async function duplicatePreviewOf(
         plans.find((p) => p.fileId === review.batchFileId)!,
         f.currencies,
       ) ?? [];
-    const own = partsOf(reviews.find((r) => r.batchFileId === batchFileId)!);
+    const review = reviews.find((r) => r.batchFileId === batchFileId)!;
+    const own = partsOf(review);
     const files = await tx.files(batchId);
     const position = files.find((x) => x.id === batchFileId)?.position ?? 0;
     const earlier = new Set(files.filter((x) => x.position < position).map((x) => x.id));
@@ -634,7 +636,11 @@ export async function duplicatePreviewOf(
         filledBefore: rows.some((r) => r.filled) ? filledBefore : [],
       });
     }
-    return { parts, afterEarlierFile: parts.some((p) => taken.has(p.accountId)) };
+    return {
+      parts,
+      several: (review.checks.accounts?.accounts.length ?? 0) > 1,
+      afterEarlierFile: parts.some((p) => taken.has(p.accountId)),
+    };
   });
   const found: (DuplicatePreview & { readonly importable: boolean })[] = [];
   for (const part of read.parts) {
@@ -661,7 +667,7 @@ export async function duplicatePreviewOf(
     );
   }
   return {
-    accountId: read.parts.length === 1 ? read.parts[0]!.accountId : null,
+    accountId: read.several ? null : (read.parts[0]?.accountId ?? null),
     afterEarlierFile: read.afterEarlierFile,
     rows: found.sort((a, b) => a.row - b.row),
   };

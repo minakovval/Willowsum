@@ -1490,4 +1490,35 @@ describe("IMP-16@poc FR 7, AC3: the restored rows get the counterparty the apply
       null,
     ]);
   });
+
+  it("IMP-16@poc AC3 (security): a file with a counterparty column keeps its own — an empty cell is not filled from the description", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const file = (...more: string[]) =>
+      Buffer.from(
+        [
+          "Дата;Контрагент;Опис;Сума;Валюта",
+          "13.04.2026;Пекарня Синтетична;Оплата хліба;-10.00;EUR",
+          "14.04.2026;;Книгарня Вигадана;-20.00;EUR",
+          "15.04.2026;Аптека Умовна;Оплата ліків;-30.00;EUR",
+          ...more,
+        ].join("\r\n") + "\r\n",
+        "utf8",
+      );
+    const batches: string[] = [];
+    for (const bytes of [file(), file("20.04.2026;Кіно Умовне;Квиток;-7.00;EUR")]) {
+      const id = await parsedBatch(space, `f${batches.length}.csv`, bytes);
+      const res = await call(space, "POST", `/v1/import/batches/${id}/apply`);
+      expect(res.statusCode, res.body).toBe(200);
+      batches.push(id);
+    }
+    expect((await rollback(space, batches[0]!)).statusCode).toBe(200);
+    await drain(space, { merchantsOf: async (_household, texts) => texts.map(() => "Чужий продавець") });
+    expect(await counterparties(space, batches[1]!)).toEqual([
+      "Аптека Умовна",
+      null,
+      "Пекарня Синтетична",
+      "Кіно Умовне",
+    ]);
+  });
 });
