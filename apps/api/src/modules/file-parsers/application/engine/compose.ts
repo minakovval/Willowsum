@@ -17,6 +17,7 @@ import {
   type SearchResult,
   type Variant,
   looksUnsplit,
+  type FormatSigns,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
 import { masked } from "./plain.ts";
@@ -40,6 +41,8 @@ export interface Source {
   readonly tables: readonly FoundTable[];
   /** Per table, the columns of numeric cells of a book. */
   readonly excel: (table: FoundTable) => ReadonlySet<number>;
+  /** What the number formats of a book add to the columns of a table. */
+  readonly signs?: (table: FoundTable) => FormatSigns;
   /** A cell that holds a number whatever its text looks like. */
   readonly numeric: (record: number, column: number) => boolean;
   /** A cell of a book whose value the file does not keep. */
@@ -151,6 +154,7 @@ export function compose(
           uploadedOn: input.uploadedOn,
           ...(input.period && { period: input.period }),
           excel: source.excel(table),
+          ...(source.signs && { formats: source.signs(table) }),
           lines: joined(cells, beside[at]!.above),
           around: beside[at]!.around,
           chosenCurrency,
@@ -481,13 +485,15 @@ function reportOf(
 const WORDS = new Set<string | null>([null, "description", "unused"]);
 
 function tableOf(
-  { cells, rowOf }: Source,
+  { cells, rowOf, tables, signs }: Source,
   read: TableRead & { readonly header: number | null },
   blockOf: ReadonlyMap<number, number>,
 ): unknown {
   const result = read.result!;
   const table = result.table;
   const header = read.header;
+  const found = tables.find((one) => one.firstRecord === table);
+  const marked = found && signs?.(found).marked;
   // ENG-06@engine FR 9: the rows the caller may convert at its rate, each with the day of the operation.
   const into = result.money?.currency.value;
   const byRate =
@@ -505,6 +511,8 @@ function tableOf(
       column,
       header: header === null ? null : masked(cells[header]![column] ?? ""),
       role: rule.value,
+      // The number format of a book adds a sign or letters to the column (ENG-13 FR 7).
+      ...(marked?.has(column) && { formatSign: true as const }),
     })),
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
     chronological: result.reading?.chronological ?? null,

@@ -148,6 +148,7 @@ export interface EngineTable {
     readonly column: number;
     readonly header: string | null;
     readonly role: string | null;
+    readonly formatSign?: true;
   }[];
   readonly roles: {
     readonly amount: RoleSet["amount"] | null;

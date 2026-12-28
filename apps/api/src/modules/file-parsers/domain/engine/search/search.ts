@@ -20,8 +20,10 @@ import {
 } from "../dates/column.ts";
 import { parseDate, type DateOrder } from "../dates/parse.ts";
 import { rowOrder, type DateColumn } from "../direction/chain.ts";
+import type { FormatSigns } from "../excel/shown.ts";
 import {
   answerDirection,
+  askAgainstMarks,
   chainOf,
   decideDirection,
   DirectionError,
@@ -73,6 +75,7 @@ import { endsShareCurrency, figureLines, printedFigures, type FigureLine } from 
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
+import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
 import { directionCell, namesFee, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
 import {
@@ -126,6 +129,8 @@ export interface SearchInput {
   readonly period?: readonly [string, string];
   /** Columns of numeric cells of a book. */
   readonly excel?: ReadonlySet<number>;
+  /** What the number formats of a book add to the columns (ENG-13 FR 7). */
+  readonly formats?: FormatSigns;
   /** What the printed balance counts; null: the chain proves no direction. */
   readonly balanceMeans: BalanceMeaning | null;
   /** The account line and the file header above the table. */
@@ -401,6 +406,12 @@ interface Read {
   readonly clean: boolean;
   /** A column of marks may be the sign of the balance: the balance proves no direction. */
   readonly unsure?: boolean;
+  /** The side each row is marked with, beside balances printed without a sign. */
+  readonly sides?: NonNullable<ReturnType<typeof markedSides>>;
+  /** The marks say the opposite of what the unsigned balances prove: one question for the table, on these rows. */
+  readonly overdrawn?: DirectionInput;
+  /** The person has taken those marks: the balances are below zero. The rows as printed, for money or debt. */
+  readonly below?: DirectionInput;
   /** The fee is taken off beside the amount. */
   readonly separate: boolean;
   /** Only what the sets are compared by is kept; `whole` reads the set again. */
@@ -416,7 +427,7 @@ interface Read {
 
 /** What `choose` tells the sets apart by; the rows are read again where they are needed. */
 const slimRead = (read: Read, rival: boolean): Read => {
-  const { set, ledger, chain, clean, stuck, separate, feeOpen, twin, unsure } = read;
+  const { set, ledger, chain, clean, stuck, separate, feeOpen, twin, unsure, overdrawn, sides } = read;
   return {
     set,
     ledger: { openChoices: ledger.openChoices } as RecordLedger,
@@ -429,6 +440,8 @@ const slimRead = (read: Read, rival: boolean): Read => {
     slim: { twin: !!twin, ...(rival && { signs: [signsBoth(read, true), signsBoth(read, false)] }) },
     ...(stuck && { stuck }),
     ...(unsure && { unsure }),
+    ...(overdrawn && { overdrawn }),
+    ...(sides && { sides }),
     ...(feeOpen && { feeOpen }),
   };
 };
@@ -521,9 +534,7 @@ function readSet(
     rows: operations.map((record, i) => ({
       // A line taken for a header has no row: it goes with the row of the operation before it.
       ...(parts && { part: parts[rows[i] ?? rows[i - 1] ?? 0]! }),
-      cells: amounts.map((column) =>
-        directionCell(table.figures.get(column)!, cells[record.index]![column] ?? ""),
-      ),
+      cells: amounts.map((column) => figureCell(context, column, record.index)),
       type: table.marks === null ? null : (cells[record.index]![table.marks] ?? ""),
       balance: record.balance,
       fee: separate ? (feeCell(table, rowOf.get(record.index) ?? -1)?.fee ?? null) : null,
@@ -555,7 +566,54 @@ function readSet(
   const none = out.size > 0 && operations.filter((record) => record.balance !== null).length < 2;
   const chain: ChainState = none ? { state: "unknown", evidential: false, holding: [] } : chainOf(direction);
   const read = { set, ledger, operations, aside, direction, chain, clean: !unread, separate };
-  return none ? read : bySignOfBalance(context, read);
+  return none ? read : byMarks(context, bySignOfBalance(context, read));
+}
+
+/** An amount or balance cell as the direction takes it. */
+const figureCell = ({ input, table }: Context, column: ColumnIndex, record: number) =>
+  directionCell(
+    table.figures.get(column)!,
+    input.cells[record]![column] ?? "",
+    input.formats?.word(record, column) ?? null,
+  );
+
+/** Marks of the amounts beside balances printed without a sign (`overdrawn.ts`). */
+function byMarks({ input, table }: Context, read: Read): Read {
+  const { set, direction } = read;
+  if (set.balance === null || typeof set.amount !== "number") return read;
+  const beside = table.marksBeside.get(set.amount) ?? [];
+  const columns = table.texts.map((column) => ({
+    marks: read.operations.map((record) => input.cells[record.index]![column] ?? ""),
+    beside: beside.includes(column),
+  }));
+  const found = marksAgainstBalance(direction, columns, !read.unsure);
+  if (found?.says === "against") return { ...read, overdrawn: found.input };
+  const sides = markedSides(direction, columns);
+  const own = sides ? { ...read, sides } : read;
+  return found ? { ...own, direction: found.input, chain: found.chain } : own;
+}
+
+/** The person has taken the marks: the balances they were printed against are below zero. */
+function asMarked({ input }: Context, chosen: Chosen): Chosen {
+  const { read } = chosen;
+  const answer = input.answers?.direction?.findLast(({ field }) => field === "table");
+  if (!read?.overdrawn || answer?.value !== "as-marked") return chosen;
+  const direction = belowZero(read.overdrawn);
+  const record = <T extends RecordLedger["records"][number]>(own: T): T =>
+    own.balance && !own.balance.isNegative() ? { ...own, balance: own.balance.negated() } : own;
+  return {
+    ...chosen,
+    read: {
+      ...read,
+      below: read.direction,
+      overdrawn: direction,
+      direction,
+      chain: chainOf(direction),
+      operations: read.operations.map(record),
+      aside: read.aside.map(record),
+      ledger: { ...read.ledger, records: read.ledger.records.map(record) },
+    },
+  };
 }
 
 /** A column of marks beside the balance may be its sign (`balance-sign.ts`): the balances are then signed by it. */
@@ -587,15 +645,14 @@ function bySignOfBalance({ input, table }: Context, read: Read): Read {
  * read by its size, so the chain would run backwards and turn every sign round: it proves nothing then.
  */
 function balanceTurned(
-  { input, table }: Context,
+  context: Context,
   balance: ColumnIndex | null,
   operations: RecordLedger["records"],
 ): boolean {
   if (balance === null) return false;
-  const figure = table.figures.get(balance)!;
-  const against = input.balanceMeans === "debt" ? "in" : "out";
+  const against = context.input.balanceMeans === "debt" ? "in" : "out";
   return operations.some(({ index }) => {
-    const cell = directionCell(figure, input.cells[index]![balance] ?? "");
+    const cell = figureCell(context, balance, index);
     return !!cell?.word && !cell.value.isZero() && sideOfWord(cell.word) === against;
   });
 }
@@ -988,10 +1045,16 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   const safe = read.clean && !read.unsure && new Set(decided).size === 1;
   const unproven =
     read.direction.balanceMeans === null ? read.direction : { ...read.direction, balanceMeans: null };
-  let direction = decideAny(safe ? read.direction : unproven);
+  // A format that cannot be told may hide the signs: nothing is proven (ENG-13 edge case 7).
+  const columns = [...columnsOfAmount(read.set.amount), read.set.balance];
+  const hidden = columns.some((column) => column !== null && context.input.formats?.unknown.has(column));
+  let direction = decideAny(
+    read.overdrawn ? marksAlone(read.overdrawn) : safe && !hidden ? read.direction : unproven,
+  );
   // Whoever has told a row has told the signs: the answer is held against the proof.
   const told = context.input.answers?.direction?.some((answer) => answer.field === "row");
-  if (!told && againstSigns(read.direction, direction)) direction = decideAny(unproven);
+  if (!told && !read.overdrawn && againstSigns(read.direction, direction)) direction = decideAny(unproven);
+  if (read.sides && !read.overdrawn) direction = askAgainstMarks(direction, read.sides);
   for (const answer of context.input.answers?.direction ?? []) {
     // A row outside the direction takes its answer where its amount is signed.
     if (answer.field === "row" && read.aside.some((record) => record.index === answer.row)) continue;
@@ -1000,6 +1063,15 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   }
   return direction;
 }
+
+/** The rows with their marks and no balance to prove them: the whole table is one question, «as marked» first. */
+const marksAlone = (input: DirectionInput): DirectionInput => ({
+  ...input,
+  rows: input.rows.map((row) => ({ ...row, balance: null })),
+  balanceMeans: null,
+  opening: null,
+  closing: null,
+});
 
 /** A row answer goes to the operation of its record, wherever the re-read has put it. */
 function answerRow(
@@ -1290,17 +1362,12 @@ function rowStates({ table, meanings }: Context, read: Read | null): RowStates {
 }
 
 /** The signed amount of every operation by record, those outside the direction from their own marks. */
-function signedOf(
-  { input, table }: Context,
-  read: Read,
-  direction: Direction,
-): ReadonlyMap<number, Decimal | null> {
+function signedOf(context: Context, read: Read, direction: Direction): ReadonlyMap<number, Decimal | null> {
+  const { input, table } = context;
   const signed = new Map(read.operations.map((record, i) => [record.index, direction.rows[i]!.amount]));
   const amounts = columnsOfAmount(read.set.amount);
   const rows = read.aside.map((record) => ({
-    cells: amounts.map((column) =>
-      directionCell(table.figures.get(column)!, input.cells[record.index]![column] ?? ""),
-    ),
+    cells: amounts.map((column) => figureCell(context, column, record.index)),
     type: table.marks === null ? null : (input.cells[record.index]![table.marks] ?? ""),
   }));
   const own = signOutside(read.direction.rows, [...signed.values()], rows);
@@ -1826,7 +1893,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
   const unanswered = contextOf(input, table, work);
   const context = { ...unanswered, classes: recordClasses(unanswered, seen) };
   const { dates, main } = context;
-  const chosen = choose(context, seen);
+  const chosen = asMarked(context, choose(context, seen));
   const { read, balance } = chosen;
   let direction = directionOf(context, chosen);
   const states = rowStates(context, read);
@@ -1977,6 +2044,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     cells: input.cells,
     reading: movedOf(reading, states),
     lines: context.figureLines,
+    ...(read!.below && { below: true as const }),
     amountColumns: columnsOfAmount(read!.set.amount),
     marked: table.marks !== null,
     mark: markOf(table, read!.set),
@@ -2020,7 +2088,8 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     direction,
     directionRecords: records,
     rowsRead: read && {
-      input: read.direction,
+      // Money or debt is asked of the figures as the file prints them.
+      input: read.below ?? read.direction,
       descriptions: records.map((record) =>
         table.texts.map((column) => input.cells[record]![column] ?? "").join(" "),
       ),

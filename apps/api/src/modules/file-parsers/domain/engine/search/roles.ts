@@ -795,13 +795,18 @@ function twinsDiffer(
 }
 
 /** A cell as `decideDirection` takes it. */
-export function directionCell(figure: Figure, cell: string): DirectionCell | null {
+export function directionCell(
+  figure: Figure,
+  cell: string,
+  /** The letters the number format of a book shows beside the value. */
+  shown: string | null = null,
+): DirectionCell | null {
   const { reading } = readNumberCell(figure.number, cell);
   if (reading.kind !== "value") return null;
   const parsed = figure.number.excel ? null : parseNumber(cell, allows);
   const word = [parsed?.before, parsed?.after].find((text) => !!text && allowsDirectionMark(text, "after"));
   const sign = parsed ? parsed.sign : reading.value.isNegative() ? "minus" : null;
-  return { value: reading.value, sign, word: word ?? null };
+  return { value: reading.value, sign, word: shown ?? word ?? null };
 }
 
 /** Whether the cell has money or an unread text. */

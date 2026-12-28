@@ -17,6 +17,7 @@ import {
   QUESTION,
   type FileStatus,
   type PreviousStatement,
+  type PrintedFigures,
   type StatusGroup,
   type StatusOperation,
 } from "./decide.ts";
@@ -138,6 +139,8 @@ export interface ReadingStatusInput {
   readonly cells: readonly (readonly string[])[];
   readonly reading: ShownReading;
   readonly lines: readonly FigureLine[];
+  /** The balances are below zero and printed without a sign, the figure lines with them (`search/overdrawn.ts`). */
+  readonly below?: true;
   readonly amountColumns: readonly number[];
   /** A column of marks or types tells the direction of the amounts. */
   readonly marked: boolean;
@@ -177,6 +180,16 @@ export function brokenStatus(
 }
 
 export const placeOfBreak = ({ from, to }: Broken): readonly number[] => [from, to];
+
+const isEnd = (kind: string): boolean => kind === "opening" || kind === "closing";
+
+/** The opening and closing figures below zero where the balances of the rows are. */
+function sunk(figures: PrintedFigures, { below }: ReadingStatusInput): PrintedFigures {
+  if (!below) return figures;
+  const under = (figure: PrintedFigures["opening"]) =>
+    figure && "value" in figure ? { ...figure, value: figure.value.abs().negated() } : figure;
+  return { ...figures, opening: under(figures.opening) ?? null, closing: under(figures.closing) ?? null };
+}
 
 export function statusOf(input: ReadingStatusInput): FileStatus {
   const { reading, lines, mark, account, balanceMeans } = input;
@@ -223,7 +236,7 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
       operations,
       balancePlace: placed ? placeOf(operations, balanceMeans) : null,
       balanceMeans,
-      figures: printedFigures(lines, { mark, operations: operationRecords, currency, several }),
+      figures: sunk(printedFigures(lines, { mark, operations: operationRecords, currency, several }), input),
       // While the account is not known, no statement is the previous one of it.
       previous: account === null ? null : input.previous,
       unmatched: several || unread.length > 0 ? [] : wrongTotals(input),
@@ -232,7 +245,8 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
   });
   const values = new Map(
     lines.flatMap((line) => {
-      const value = figureValue(line, mark);
+      const printed = figureValue(line, mark);
+      const value = printed && input.below && isEnd(line.kind) ? printed.abs().negated() : printed;
       return value ? [[`${line.record}:${line.column}`, value] as const] : [];
     }),
   );
