@@ -96,6 +96,8 @@ export const synthetic = [
           format_id: key(household.id, "format", i),
           version: "1",
           content_sealed: "\\x00",
+          names_key: "0".repeat(64),
+          look_key: "0".repeat(64),
           source: key(household.id, "batch-file", i),
           saved_by: key(household.id, "account", 0),
           saved_at: "2026-10-15T10:00:00Z",
