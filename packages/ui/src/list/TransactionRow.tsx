@@ -427,7 +427,9 @@ export function TransactionRow({
           <TransactionCategoryCell review={review} category={category} />
         </span>
         {withAsset && <span className="ws-tx-cell ws-tx-cell-text">{asset ?? "—"}</span>}
-        <span className="ws-tx-cell ws-tx-cell-text">{account ?? "—"}</span>
+        <span className="ws-tx-cell ws-tx-cell-text">
+          <AccountName account={account} />
+        </span>
         <TransactionWhen date={date} time={time} className="ws-tx-cell" />
         <TypeCell type={type} />
         <RowAmount
@@ -746,6 +748,25 @@ function TransactionWhen({
   );
 }
 
+/** The trailing «··4417» of an account label. */
+const ACCOUNT_MASK = /^(.*\S) (··\S{1,8})$/;
+
+/**
+ * DS-01@poc: an account in a table cell. The number goes to a second muted line under the name, like the time under
+ * the date; a label without a number stays one line. The text content stays «name ··4417», so it reads as one phrase.
+ */
+export function AccountName({ account }: { account?: string | undefined }) {
+  if (account === undefined) return <>—</>;
+  const [, name, mask] = ACCOUNT_MASK.exec(account) ?? [];
+  if (!name || !mask) return <>{account}</>;
+  return (
+    <span className="ws-tx-account">
+      <span className="ws-tx-account-name">{name}</span>{" "}
+      <span className="ws-tx-account-mask ws-muted">{mask}</span>
+    </span>
+  );
+}
+
 /**
  * The cells of one transaction for the CMP-26 Table, by the keys of `useTransactionTableColumns` (DAT-01@PoC FR 1):
  * the same parts as CMP-28's table row — the merchant with its marks and the link that opens the record, the category
@@ -756,7 +777,7 @@ export function transactionTableCells(props: TransactionRowProps): Record<Transa
     merchant: <TransactionWho {...props} />,
     category: <TransactionCategoryCell review={props.review} category={props.category} />,
     asset: props.asset ?? "—",
-    account: props.account ?? "—",
+    account: <AccountName account={props.account} />,
     when: <TransactionWhen date={props.date} time={props.time} />,
     type: <TypeCell type={props.type} />,
     amount: <TransactionAmount {...props} />,

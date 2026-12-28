@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import {
   formatMoneyWhole,
   formatNumber,
@@ -7,7 +7,9 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { displayAmount, Disclosure, Icon, StatusMark } from "@willowsum/ui";
+import { displayAmount, Disclosure, IconButton, Popover, StatusMark } from "@willowsum/ui";
+import { accountSettingsPath } from "../../routing/routes.ts";
+import { hrefFor } from "../../routing/useHashPath.ts";
 import { NO_VALUE, PlanCellInput } from "./PlanCellInput.tsx";
 import type { Money, PlanCell, PlanRow, PlanSection, PlanView, RowLabel } from "./model.ts";
 
@@ -205,11 +207,7 @@ function SectionRows({
                 {item.row.currency !== view.currency ? (
                   <span className="plan-currency">{item.row.currency}</span>
                 ) : null}
-                {item.row.locked ? (
-                  <span className="plan-lock" role="img" aria-label={t("planning.plan.locked")}>
-                    <Icon name="lock" size={16} />
-                  </span>
-                ) : null}
+                {item.row.locked ? <PlanLock row={item.row} /> : null}
               </div>
             </th>
             {item.row.cells.map((cell) => {
@@ -233,5 +231,38 @@ function SectionRows({
         ),
       )}
     </tbody>
+  );
+}
+
+/**
+ * BUD-17 business rules: the lock of a debt row explains itself — a button (touch and keyboard, not hover only) that
+ * opens where the amount comes from and a link to the settings where it is changed.
+ */
+function PlanLock({ row }: { row: PlanRow }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  // The popover takes the focus to a field or a button; here the only control is the link.
+  const focusLink = useCallback((el: HTMLAnchorElement | null) => el?.focus(), []);
+  if (row.accountId === undefined || row.label.kind === "name" || row.label.kind === "savings") return null;
+  const { kind, name } = row.label;
+  return (
+    <span className="ws-popover-host plan-lock">
+      <IconButton
+        ref={button}
+        compact
+        icon="lock"
+        label={t("planning.plan.locked")}
+        expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      />
+      <Popover open={open} onClose={close} anchor={button} align="start" label={labelText(t, row.label)}>
+        <p>{t(kind === "debtMinimum" ? "planning.plan.locked.minimum" : "planning.plan.locked.extra")}</p>
+        <a ref={focusLink} href={hrefFor(accountSettingsPath(row.accountId))}>
+          {t("planning.plan.locked.open", { name })}
+        </a>
+      </Popover>
+    </span>
   );
 }

@@ -77,7 +77,7 @@ describe("UX-09@poc item 5, № 2: «…» replaces the gear of «Бюджет»
   };
 
   it.each(["#/planning/budget", "#/planning/budget/plan"])(
-    "UX-09@poc item 5: %s has no gear link; «Ще дії» opens «Рахунки в бюджеті…» and «Видалити бюджет…»",
+    "UX-09@poc item 5: %s has no gear link; «Ще дії» opens «Рахунки в бюджеті» and «Видалити бюджет»",
     async (hash) => {
       renderAt(hash, fakeApi(handlers).client);
       await screen.findByRole("tab", { name: "План" });
@@ -85,7 +85,7 @@ describe("UX-09@poc item 5, № 2: «…» replaces the gear of «Бюджет»
       await waitFor(() => expect(screen.getByRole("button", { name: "Ще дії" })).toBeTruthy());
       fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
       const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-      expect(items.map((i) => i.textContent)).toEqual(["Рахунки в бюджеті…", "Видалити бюджет…"]);
+      expect(items.map((i) => i.textContent)).toEqual(["Рахунки в бюджеті", "Видалити бюджет"]);
       expect(items[0]!.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
     },
   );
@@ -99,17 +99,17 @@ describe("UX-09@poc item 5, № 2: «…» replaces the gear of «Бюджет»
     expect(document.activeElement).toBe(more);
   });
 
-  it("UX-09@poc item 5: «Видалити бюджет…» asks over the page, «Скасувати» closes it, the confirmation sends DELETE /v1/budget", async () => {
+  it("UX-09@poc item 5: «Видалити бюджет» asks over the page, «Скасувати» closes it, the confirmation sends DELETE /v1/budget", async () => {
     const api = fakeApi({ ...handlers, "DELETE /v1/budget": { status: 200, body: { deleted: true } } });
     renderAt("#/planning/budget/trend", api.client);
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити бюджет" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет" }));
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити бюджет" }),
     );
@@ -123,7 +123,7 @@ describe("UX-09@poc item 5, № 2: «…» replaces the gear of «Бюджет»
     const api = fakeApi({ ...handlers, "DELETE /v1/budget": { status: 500, body: {} } });
     renderAt("#/planning/budget/trend", api.client);
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити бюджет" }));
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити бюджет" }),
     );

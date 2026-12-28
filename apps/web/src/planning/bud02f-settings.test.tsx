@@ -112,16 +112,19 @@ describe("BUD-02@poc f) S-128 «Рахунки бюджету»", () => {
     expect(screen.queryByText(/Режим без бюджету|Новий старт|Метод|Період/)).toBeNull();
   });
 
-  it("CMP-01@poc AC5: nothing changed — the disabled «Зберегти зміни» is the primary button at 35 %, «Скасувати» stands before it, and no explanation text (the reason is obvious) is beside it", async () => {
+  it("CMP-01@poc AC5: nothing changed — the disabled «Зберегти зміни» is the primary button, «Скасувати» stands before it, and «Змін ще немає» beside it names the reason", async () => {
     mount("accounts", {});
     await screen.findByRole("table");
     const save = screen.getByRole("button", { name: "Зберегти зміни" });
     const cancel = screen.getByRole("button", { name: "Скасувати" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
     expect(save.className).toContain("ws-button-primary");
-    expect(save.getAttribute("aria-describedby")).toBeNull();
-    expect(save.closest(".bud-settings-actions")!.textContent).not.toMatch(/Змін немає/);
+    const reason = screen.getByText("Змін ще немає");
+    expect(save.getAttribute("aria-describedby")).toBe(reason.id);
     expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(switchOf("Ощадний"));
+    expect(screen.queryByText("Змін ще немає")).toBeNull();
+    expect(save.getAttribute("aria-describedby")).toBeNull();
   });
 
   it("BUD-02@poc AC14: «Зберегти зміни» sends one PUT per changed account and nothing else; «Скасувати» drops the draft", async () => {
@@ -175,7 +178,7 @@ describe("BUD-02@poc f) S-288 «Загальне»", () => {
   it("BUD-02@poc FR 17: BUD-02@poc AC13: the tab holds only the danger zone «Видалити бюджет» — no «Режим без бюджету», no «Новий старт»", async () => {
     mount("general");
     expect(await screen.findByRole("heading", { name: "Видалити бюджет" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Видалити бюджет…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Видалити бюджет" })).toBeTruthy();
     expect(document.body.textContent).toContain("Транзакції, рахунки й цілі залишаться");
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText(/Режим без бюджету|Новий старт/)).toBeNull();
@@ -183,7 +186,7 @@ describe("BUD-02@poc f) S-288 «Загальне»", () => {
 
   it("BUD-02@poc AC13: «Видалити бюджет» asks first, then sends DELETE /v1/budget and returns to «Бюджет»", async () => {
     const api = mount("general", { "DELETE /v1/budget": { status: 200, body: { deleted: true } } });
-    fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет" }));
     expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити бюджет" }));
@@ -193,7 +196,7 @@ describe("BUD-02@poc f) S-288 «Загальне»", () => {
 
   it("BUD-02@poc AC13: «Скасувати» in the confirmation deletes nothing and stays on the page", async () => {
     const api = mount("general", { "DELETE /v1/budget": { status: 200, body: { deleted: true } } });
-    fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -203,7 +206,7 @@ describe("BUD-02@poc f) S-288 «Загальне»", () => {
 
   it("BUD-02@poc AC13: a refused delete keeps the dialog open with the reason", async () => {
     mount("general", { "DELETE /v1/budget": problem(403, "FORBIDDEN") });
-    fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити бюджет" }));
     // CMP-21@poc AC6: the message inside the dialog starts with «Помилка».
@@ -228,7 +231,7 @@ describe("BUD-02@poc f) the way in", () => {
     );
     expect(screen.queryByRole("link", { name: /Налаштування бюджету/ })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
-    const item = screen.getByRole("menuitem", { name: "Рахунки в бюджеті…" });
+    const item = screen.getByRole("menuitem", { name: "Рахунки в бюджеті" });
     expect(item.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
   });
 

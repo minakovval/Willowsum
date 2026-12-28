@@ -588,7 +588,7 @@ export function CategoriesCard({
           </tbody>
         ) : null}
         <tfoot>
-          <tr className="bud-total">
+          <tr className="bud-total ws-total-row">
             <th scope="row">{t("planning.budget.total")}</th>
             {columns.slice(1).map((c) => (
               <td key={c.key} data-col={c.key}>

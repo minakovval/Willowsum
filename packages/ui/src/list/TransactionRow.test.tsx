@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { HideAmountsProvider } from "../privacy/HideAmounts.tsx";
 import {
+  AccountName,
   merchantInitials,
   ReviewAnnouncement,
   TransactionRow,
@@ -655,5 +656,18 @@ describe("DAT-01@poc FR 1: a transaction in the shared CMP-26 Table", () => {
   it("DAT-01@poc FR 1: a row that needs review shows «! Перевірити» in the category cell", () => {
     render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false, review: true }} />));
     expect(screen.getByRole("cell", { name: /Перевірити/ })).toBeTruthy();
+  });
+});
+
+describe("DS-01@poc: the account of a table cell", () => {
+  it("DS-01@poc: the number goes to a second muted line; an account without a number stays one line", () => {
+    const { container } = render(wrap(<AccountName account="Поточний ··4417" />));
+    expect(container.querySelector(".ws-tx-account-name")!.textContent).toBe("Поточний");
+    expect(container.querySelector(".ws-tx-account-mask")!.textContent).toBe("··4417");
+    expect(container.textContent).toBe("Поточний ··4417");
+    cleanup();
+    const cash = render(wrap(<AccountName account="Гаманець" />));
+    expect(cash.container.querySelector(".ws-tx-account")).toBeNull();
+    expect(cash.container.textContent).toBe("Гаманець");
   });
 });

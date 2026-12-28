@@ -211,7 +211,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by in
     expect(plain(rowOf("Фриланс").textContent)).toContain("598 €");
     expect((within(rowOf("Фриланс")).getByRole("textbox") as HTMLInputElement).value).toContain("600");
     expect(within(section).getByRole("button", { name: "Додати категорію доходу" })).toBeTruthy();
-    expect(screen.getByText("категорія доходу без плану або «Нова категорія доходу…»")).toBeTruthy();
+    expect(screen.getByText("категорія доходу без плану або «Нова категорія доходу»")).toBeTruthy();
 
     type(/План доходу: Фриланс/, "700");
     expect(incomeSum()).toBe("сума категорій доходу 5 700 €");
@@ -255,7 +255,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by in
     expect(Object.keys(postBody(calls)).sort()).toEqual(["firstPeriod", "limits", "proportional"]);
   });
 
-  it("BUD-02@poc FR 21: «Додати категорію доходу» adds an editable row — a list of income categories without a plan, then «Нова категорія доходу…», a sum, ✓ and ✕", async () => {
+  it("BUD-02@poc FR 21: «Додати категорію доходу» adds an editable row — a list of income categories without a plan, then «Нова категорія доходу», a sum, ✓ and ✕", async () => {
     mount();
     await toLimits();
     fireEvent.click(within(rowOf("Фриланс")).getByRole("button", { name: "Прибрати: Фриланс" }));
@@ -263,7 +263,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by in
     const select = screen.getByRole("combobox", { name: "Категорія доходу" }) as HTMLSelectElement;
     expect([...select.options].filter((o) => o.value !== "").map((o) => o.textContent)).toEqual([
       "Фриланс",
-      "Нова категорія доходу…",
+      "Нова категорія доходу",
     ]);
     // ✕ closes the row without a change.
     fireEvent.click(
@@ -282,7 +282,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by in
     expect(incomeSum()).toBe("сума категорій доходу 5 450 €");
   });
 
-  it("BUD-02@poc AC18, BUD-01@poc AC21: «Нова категорія доходу…» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
+  it("BUD-02@poc AC18, BUD-01@poc AC21: «Нова категорія доходу» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
     const created = { id: id(9), name: "Репетиторство" };
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
@@ -417,14 +417,14 @@ describe("BUD-02@poc i) wizard «Ліміти»: the owner's corrections of 2026
 });
 
 describe("BUD-02@poc i) the actions of a category in the wizard", () => {
-  it("BUD-02@poc FR 22: every row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію…»; «Прибрати з бюджету» empties the limit", async () => {
+  it("BUD-02@poc FR 22: every row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію»; «Прибрати з бюджету» empties the limit", async () => {
     const { calls } = mount();
     await toLimits();
     expect(menuItems(openMenu("Продукти"))).toEqual([
       "Обов’язкова",
       "Перейменувати",
       "Прибрати з бюджету",
-      "Видалити категорію…",
+      "Видалити категорію",
     ]);
     expect((within(rowOf("Продукти")).getByRole("textbox") as HTMLInputElement).value).toContain("400");
     fireEvent.click(screen.getByRole("menuitem", { name: "Прибрати з бюджету" }));
@@ -501,7 +501,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
     await waitFor(() => expect(document.activeElement).toBe(more));
   });
 
-  it("BUD-02@poc FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
+  it("BUD-02@poc FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія»; the new category gets its row with the limit typed (AC20)", async () => {
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
         state.cats.push({
@@ -566,7 +566,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
     PRODUCTS.name = "Продукти";
   });
 
-  it("BUD-02@poc FR 23: «Видалити категорію…» of an empty custom category asks to confirm, deletes it, and its row is gone with its limit", async () => {
+  it("BUD-02@poc FR 23: «Видалити категорію» of an empty custom category asks to confirm, deletes it, and its row is gone with its limit", async () => {
     const { calls, state } = mount({
       [`DELETE /v1/categories/${PRODUCTS.id}`]: () => {
         state.cats = state.cats.filter((c) => c.id !== PRODUCTS.id);
@@ -574,7 +574,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
       },
     });
     await toLimits();
-    fireEvent.click(within(openMenu("Продукти")).getByRole("menuitem", { name: "Видалити категорію…" }));
+    fireEvent.click(within(openMenu("Продукти")).getByRole("menuitem", { name: "Видалити категорію" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити категорію «Продукти»?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
     await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Продукти" })).toBeNull());
@@ -589,7 +589,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
     expect(postBody(calls).limits.map((l) => l.categoryId)).toEqual([TRANSPORT.id]);
   });
 
-  it("BUD-02@poc AC19: «Видалити категорію…» of a category with transactions offers «Приховати» and «Об’єднати з іншою…»; hiding takes it out of the step", async () => {
+  it("BUD-02@poc AC19: «Видалити категорію» of a category with transactions offers «Приховати» and «Об’єднати з іншою»; hiding takes it out of the step", async () => {
     const { calls, state } = mount({
       [`PATCH /v1/categories/${TRANSPORT.id}`]: () => {
         state.cats = state.cats.map((c) => (c.id === TRANSPORT.id ? { ...c, hidden: true } : c));
@@ -597,22 +597,22 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
       },
     });
     await toLimits();
-    fireEvent.click(within(openMenu("Транспорт")).getByRole("menuitem", { name: "Видалити категорію…" }));
+    fireEvent.click(within(openMenu("Транспорт")).getByRole("menuitem", { name: "Видалити категорію" }));
     const dialog = await screen.findByRole("dialog", { name: "Видалити категорію «Транспорт»?" });
     expect(within(dialog).getByText(/не можна видалити/)).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою…" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Приховати" }));
     await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Транспорт" })).toBeNull());
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ hidden: true });
   });
 
-  it("BUD-02@poc AC19: «Об’єднати з іншою…» of the dialog opens the merge of BUD-01 into the chosen category", async () => {
+  it("BUD-02@poc AC19: «Об’єднати з іншою» of the dialog opens the merge of BUD-01 into the chosen category", async () => {
     mount();
     await toLimits();
-    fireEvent.click(within(openMenu("Транспорт")).getByRole("menuitem", { name: "Видалити категорію…" }));
+    fireEvent.click(within(openMenu("Транспорт")).getByRole("menuitem", { name: "Видалити категорію" }));
     const dialog = await screen.findByRole("dialog", { name: "Видалити категорію «Транспорт»?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати з іншою…" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати з іншою" }));
     expect(
       await screen.findByRole("dialog", { name: "Об’єднати «Транспорт» з іншою категорією" }),
     ).toBeTruthy();
@@ -808,7 +808,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(plain(card.textContent)).not.toContain("план виконано");
   });
 
-  it("BUD-02@poc FR 7: every limited row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію…»; a row of «Поза планом» has no «Прибрати з бюджету»", async () => {
+  it("BUD-02@poc FR 7: every limited row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію»; a row of «Поза планом» has no «Прибрати з бюджету»", async () => {
     open();
     await screen.findByRole("table");
     const rowFor = (name: string) =>
@@ -820,14 +820,14 @@ describe("BUD-02@poc i) «Бюджет»", () => {
       "Обов’язкова",
       "Перейменувати",
       "Прибрати з бюджету",
-      "Видалити категорію…",
+      "Видалити категорію",
     ]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(within(rowFor("Подорожі")).getByRole("button", { name: "Ще дії: Подорожі" }));
     expect(menuItems(screen.getByRole("menu", { name: "Дії категорії «Подорожі»" }))).toEqual([
       "Обов’язкова",
       "Перейменувати",
-      "Видалити категорію…",
+      "Видалити категорію",
     ]);
   });
 
@@ -975,12 +975,12 @@ describe("BUD-02@poc i) «Бюджет»", () => {
   });
   const askDelete = async (name: string) => {
     fireEvent.click(within(rowFor(name)).getByRole("button", { name: `Ще дії: ${name}` }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити категорію…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити категорію" }));
     // The same dialog is a plain one while it reads the usage and an alert one when it asks for the confirmation.
     return (await screen.findByText(`Видалити категорію «${name}»?`)).closest("dialog")!;
   };
 
-  it("BUD-02@poc AC19: «Видалити категорію…» of «Транспорт» with 12 transactions names the reason «12 транзакцій» and offers «Приховати» and «Об’єднати з іншою…»; its limit is no reason", async () => {
+  it("BUD-02@poc AC19: «Видалити категорію» of «Транспорт» with 12 transactions names the reason «12 транзакцій» and offers «Приховати» and «Об’єднати з іншою»; its limit is no reason", async () => {
     const api = open({
       [`GET /v1/categories/${TRANSPORT.id}/usage`]: usage({
         transactions: 12,
@@ -1000,12 +1000,12 @@ describe("BUD-02@poc i) «Бюджет»", () => {
       `#/money/transactions?category=${TRANSPORT.id}`,
     );
     expect(within(dialog).getByRole("button", { name: "Приховати" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою…" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
     expect(api.calls.some((c) => c.path === `/v1/categories/${TRANSPORT.id}/usage`)).toBe(true);
   });
 
-  it("BUD-01@poc AC20: «Транспорт» with 40 transactions — the dialog has the reason, «Показати транзакції» to the list of the category, and «Об’єднати з іншою…»; a category without transactions has no link", async () => {
+  it("BUD-01@poc AC20: «Транспорт» with 40 transactions — the dialog has the reason, «Показати транзакції» to the list of the category, and «Об’єднати з іншою»; a category without transactions has no link", async () => {
     open({
       [`GET /v1/categories/${TRANSPORT.id}/usage`]: usage({ transactions: 40 }),
       [`GET /v1/categories/${SALARY.id}/usage`]: usage({ recurringPayments: 1 }),
@@ -1015,7 +1015,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     const link = await within(dialog).findByRole("link", { name: "Показати транзакції" });
     expect(link.getAttribute("href")).toBe(`#/money/transactions?category=${TRANSPORT.id}`);
     expect(plain(dialog.textContent)).toContain("40 транзакцій");
-    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою…" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
   });
 
@@ -1084,7 +1084,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     count = null;
     const dialog = await asked();
     expect(within(dialog).getByRole("button", { name: "Приховати" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою…" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
     expect(plain(dialog.textContent)).toContain("Категорію не можна видалити: її використовують");
     expect(dialog.querySelectorAll("li")).toHaveLength(0);
   });
@@ -1392,7 +1392,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(plain(limit.placeholder)).not.toContain("сер.");
   });
 
-  it("BUD-02@poc FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія…»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {
+  it("BUD-02@poc FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {
     const api = open({
       "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN, HIDDEN]) },
       "GET /v1/budget/wizard": averages,
@@ -1406,7 +1406,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(row.previousElementSibling).toBe(row.closest("tbody")!.querySelector(".bud-group"));
     expect(row.closest("tbody")!.querySelector("tr:not(.bud-group)")).toBe(row);
     expect(row.closest("tbody")!.getAttribute("data-group")).toBe(G_DAILY);
-    // The list of the app with search (CMP-03), not the browser's: groups with their headings, «Нова категорія…» last.
+    // The list of the app with search (CMP-03), not the browser's: groups with their headings, «Нова категорія» last.
     expect(row.querySelector("select")).toBeNull();
     fireEvent.click(within(row).getByRole("button", { name: /^Категорія/ }));
     const panel = await screen.findByRole("listbox");
@@ -1418,7 +1418,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
       ["Поза планом · є витрати", ["Подорожі96 €"]],
       ["Без ліміту", ["Розваги"]],
     ]);
-    expect(screen.getByRole("option", { name: "Нова категорія…" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Нова категорія" })).toBeTruthy();
     fireEvent.click(within(panel).getByRole("option", { name: /Розваги/ }));
     const limit = within(row).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
     await waitFor(() => expect(plain(limit.placeholder)).toBe("сер. 112 €"));
@@ -1451,7 +1451,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
-  it("BUD-02@poc FR 23: «Нова категорія…» of the add row creates a custom expense category in that group and chooses it in the row at once", async () => {
+  it("BUD-02@poc FR 23: «Нова категорія» of the add row creates a custom expense category in that group and chooses it in the row at once", async () => {
     const NEW_ID = id(20);
     const NEW_CAT = {
       ...category({ id: NEW_ID, name: "Обіди на роботі", kind: "expense", deletable: true }, G_DAILY),
@@ -1465,7 +1465,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     fireEvent.click(within(row).getByRole("button", { name: /^Категорія/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Нова категорія…" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Нова категорія" }));
     const dialog = await screen.findByRole("dialog", { name: "Нова категорія" });
     expect((within(dialog).getByRole("combobox", { name: /Група/ }) as HTMLSelectElement).value).toBe(
       G_DAILY,

@@ -1142,3 +1142,13 @@ describe("FLW-44@poc EC1: a debt in another currency", () => {
     expect(screen.queryByText(/€/)).toBeNull();
   });
 });
+
+describe("BUD-19@poc: the rate field of «План погашення»", () => {
+  it("BUD-19@poc: the rate is aligned to the end with «%» where the amounts have «€», and the label does not repeat it", async () => {
+    renderTab("plan", planApi().client);
+    await screen.findByText("Погашення через 26 міс.");
+    const rate = screen.getByRole("textbox", { name: "Ставка річних" });
+    const box = rate.closest(".debts-rate")!;
+    expect(box.querySelector(".ws-field-suffix")!.textContent).toBe("%");
+  });
+});

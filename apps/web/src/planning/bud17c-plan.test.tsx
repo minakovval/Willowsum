@@ -462,7 +462,7 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     const loan = screen.getByRole("textbox", { name: "Автокредит · мінімум, листопад" });
     expect(loan.getAttribute("readonly")).not.toBeNull();
     expect(
-      within(screen.getByRole("row", { name: /Автокредит · мінімум/ })).getByRole("img", {
+      within(screen.getByRole("row", { name: /Автокредит · мінімум/ })).getByRole("button", {
         name: "лише для читання",
       }),
     ).toBeTruthy();
@@ -632,5 +632,21 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     expect(long).toBeTruthy();
     expect(screen.getByTitle(LONG_NAME).classList.contains("plan-label")).toBe(true);
     expect(screen.getAllByRole("rowheader").length).toBeGreaterThan(5);
+  });
+});
+
+describe("BUD-17@poc: the lock of a debt row", () => {
+  it("BUD-17@poc: the lock is a button that says where the amount comes from and links to the account settings; Esc closes it and returns the focus", async () => {
+    show(api().client);
+    const lock = await screen.findByRole("button", { name: "лише для читання" });
+    fireEvent.click(lock);
+    const dialog = screen.getByRole("dialog", { name: /Автокредит/ });
+    expect(dialog.textContent).toContain("Мінімальний платіж береться з умов боргу. Змінити його можна там.");
+    const link = within(dialog).getByRole("link", { name: "Налаштування: Автокредит" });
+    expect(link.getAttribute("href")).toContain(LOAN);
+    expect(document.activeElement).toBe(link);
+    fireEvent.keyDown(link, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(lock);
   });
 });

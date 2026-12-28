@@ -157,6 +157,20 @@
   color: var(--ws-ink-muted);
 }
 
+/* The lock's explanation hangs over the cells and above its row: the sticky name cell clips and stacks by itself. */
+.plan-table th.plan-name:has(.ws-popover) {
+  z-index: var(--ws-layer-tooltip);
+  overflow: visible;
+}
+
+.plan-lock .ws-popover {
+  inset-block: auto calc(100% + var(--ws-space-1));
+  white-space: normal;
+  text-align: start;
+  font-size: var(--ws-text-body-sm-size);
+  font-weight: 400;
+}
+
 /* BUD-17 business rules: a row in another currency than the budget's names it; its sums are «≈». */
 .plan-currency {
   flex: none;

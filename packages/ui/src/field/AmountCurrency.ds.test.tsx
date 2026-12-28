@@ -33,7 +33,7 @@ function Changeable({
 const amount = () => screen.getByRole("textbox", { name: /Сума|Amount/ }) as HTMLInputElement;
 
 describe("CMP-02@ds FR 3, AC 16: the currency zone", () => {
-  it("CMP-02@ds AC16, FR 3: the zone «€» with a chevron opens «Останні» with a check by euro and «Усі валюти…»; choosing «₴ · UAH · гривня» keeps «120,50» and shows «₴»", () => {
+  it("CMP-02@ds AC16, FR 3: the zone «€» with a chevron opens «Останні» with a check by euro and «Усі валюти»; choosing «₴ · UAH · гривня» keeps «120,50» and shows «₴»", () => {
     const { container } = render(<Changeable />);
     const zone = screen.getByRole("button", { name: "Валюта: євро" });
     expect(zone.getAttribute("aria-haspopup")).toBe("listbox");
@@ -58,7 +58,7 @@ describe("CMP-02@ds FR 3, AC 16: the currency zone", () => {
     expect(rows[0]!.getAttribute("aria-selected")).toBe("true");
     expect(rows[0]!.querySelector(".ws-select-option__check")).not.toBeNull();
     const options = within(list).getAllByRole("option");
-    expect(options.at(-1)!.textContent).toBe("Усі валюти…");
+    expect(options.at(-1)!.textContent).toBe("Усі валюти");
     expect(options.at(-1)!.closest(".ws-currency-all")).not.toBeNull();
 
     fireEvent.click(rows[2]!);
@@ -69,7 +69,7 @@ describe("CMP-02@ds FR 3, AC 16: the currency zone", () => {
     expect(document.activeElement).toBe(next);
   });
 
-  it("CMP-02@ds FR 3: the keyboard — ↓ opens the list on the current currency, ↓ and Enter choose, Esc closes and gives the focus back; «Усі валюти…» hands over to the form", () => {
+  it("CMP-02@ds FR 3: the keyboard — ↓ opens the list on the current currency, ↓ and Enter choose, Esc closes and gives the focus back; «Усі валюти» hands over to the form", () => {
     const onAll = vi.fn();
     render(<Changeable onAll={onAll} />);
     const zone = screen.getByRole("button", { name: "Валюта: євро" });

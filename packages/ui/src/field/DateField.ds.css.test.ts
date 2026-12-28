@@ -102,7 +102,7 @@ describe("CMP-02@ds FR 3, AC 16: the currency zone of an amount field (styleshee
     expect(start["border-inline-start"]).toBe("0");
   });
 
-  it("CMP-02@ds AC16, FR 3: the list rows are 36 px, «Усі валюти…» stands after a 1 px line; the focus ring is around the whole field", () => {
+  it("CMP-02@ds AC16, FR 3: the list rows are 36 px, «Усі валюти» stands after a 1 px line; the focus ring is around the whole field", () => {
     expect(rule(".ws-currency-list .ws-select-option")["min-block-size"]).toBe(
       "calc(var(--ws-touch-target) - var(--ws-space-2))",
     );

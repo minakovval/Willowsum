@@ -54,7 +54,7 @@ export function RecurringCard({ view }: { view: BudgetView }) {
         </h2>
         <Tooltip text={open}>
           <a className="ws-icon-button" href={hrefFor(RECURRING.path)} aria-label={open}>
-            <Icon name="chevron-right" size={20} />
+            <Icon name="chevron-right" size={16} />
           </a>
         </Tooltip>
       </div>

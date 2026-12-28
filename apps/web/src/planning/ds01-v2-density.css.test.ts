@@ -38,6 +38,12 @@ describe("DS-01@poc: the cards of design v2", () => {
     expect(rule(FLOW, rows)).toContain("border-block-end: 0");
   });
 
+  it("DS-01@poc: a line stands before the «Разом» row of the budget categories", () => {
+    const ui = "../../../../packages/ui/src/styles/components.css";
+    const total = rule(ui, `${V2} .ws-total-row > :is(th, td)`);
+    expect(total).toContain("border-block-start: 1px solid var(--ws-line)");
+  });
+
   it("DS-01@poc: the glyph of a card header button ends at the content edge", () => {
     const bud = `${V2} :is(.bud-card-head, .bud-card-head > .ws-popover-host) > .ws-icon-button`;
     expect(rule(APP, bud)).toContain("margin-inline-end: calc(");
