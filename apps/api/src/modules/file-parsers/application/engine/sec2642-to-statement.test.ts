@@ -86,4 +86,13 @@ describe("ENG-08@engine FR 16: the guards of the kept reading", () => {
     // Another currency than the account's: the new reading asks, so none is detected.
     expect(detected("USD")).toBeUndefined();
   });
+
+  it("ENG-08@engine FR 16: the bank and the account number of the header are kept beside the new reading", () => {
+    const bytes = encode(["Date;Description;Amount", "13.05.2026;Shop 0;-10.00", "14.05.2026;Shop 1;-5.00"]);
+    const read = parseStatement(bytes);
+    const kept = { bank: "Test Bank", mask: "…0015", iban: "DE00TEST" };
+    const old = { ...read, checks: { ...read.checks, detected: { ...kept, currency: "EUR" } } };
+    const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
+    expect(statementOfEngine(old, reading, "money").parsed.checks.detected).toMatchObject(kept);
+  });
 });
