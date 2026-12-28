@@ -212,7 +212,7 @@ test.describe("FLW-38@poc FR 2: «Порівняння»", () => {
     // The type of the period, inside the calendar of the field: a quarter, the year to date and the year are offered too.
     await main().locator(".ws-period-button").click();
     for (const name of ["Квартал", "З початку року", "Рік"])
-      await expect(p.getByRole("radio", { name })).toBeVisible();
+      await expect(p.getByRole("radio", { name, exact: true })).toBeVisible();
   });
 });
 
@@ -344,9 +344,9 @@ test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік
     // The type of the period: the four, no «Власний».
     await main().locator(".ws-period-button").click();
     for (const name of ["Місяць", "Квартал", "З початку року", "Рік"])
-      await expect(p.getByRole("radio", { name })).toBeVisible();
+      await expect(p.getByRole("radio", { name, exact: true })).toBeVisible();
     await expect(p.getByRole("radio", { name: "Власний" })).toHaveCount(0);
-    await p.getByRole("radio", { name: "Рік" }).click();
+    await p.getByRole("radio", { name: "Рік", exact: true }).click();
     await p.getByRole("option", { name: last.slice(0, 4) }).click();
     // A longer period reads month by month: the charts of net flow and savings rate and the table.
     await expect(main().getByRole("button", { name: "Вигляд: Стовпчики" })).toHaveAttribute(
