@@ -237,11 +237,8 @@ function Loaded({
         </Banner>
       ) : null}
 
-      {ctx.engine ? (
-        <EngineColumns tables={ctx.engine} />
-      ) : reading ? (
-        <ColumnReading columns={reading.columns} recipe={recipe} />
-      ) : null}
+      {ctx.engine ? <EngineColumns tables={ctx.engine} /> : null}
+      {reading && !ctx.engine ? <ColumnReading columns={reading.columns} recipe={recipe} /> : null}
       {reading ? <UnreadBlock unread={reading.unread} /> : null}
 
       <RulesGrid

@@ -14,12 +14,20 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const masked = (text: string): string =>
   ID.test(text) ? text : maskCells([text])[0]!.replace(/\d{12,}/g, (run) => `…${run.slice(-4)}`);
 
-/** Every text of a value masked; keys (field names, record numbers) stay. */
+const MONEY = new Set(["amount", "magnitude", "fee", "balance"]);
+const SUM = /^-?\d{1,11}\.\d+$/;
+
+/** Every text masked but a read's decimals with under 12 whole digits (longer may be a card's); keys stay. */
 function maskedAll<T>(value: T): T {
   if (typeof value === "string") return masked(value) as T;
   if (Array.isArray(value)) return value.map(maskedAll) as T;
   if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, maskedAll(inner)])) as T;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      MONEY.has(key) && typeof inner === "string" && SUM.test(inner) ? inner : maskedAll(inner),
+    ]),
+  ) as T;
 }
 
 /** ENG-08@engine FR 2: a row the card shows, by the engine's record; `row` is the number the review uses. */
@@ -29,12 +37,8 @@ export interface EngineShownLine {
   readonly text: string | null;
 }
 
-const MONEY = new Set(["amount", "magnitude", "fee", "balance"]);
-
-/**
- * ENG-08@engine FR 2: a variant's read with every sum as plain decimal text — a sealed Decimal below 0.0000001 is
- * written with an exponent, which the screen's formatter does not take.
- */
+/** ENG-08@engine FR 2: a read's sums as plain decimal text — a sealed Decimal below 0.0000001 is written with
+ * an exponent, which the screen's formatter does not take. */
 export function plainMoney<T>(value: T): T {
   if (Array.isArray(value)) return value.map(plainMoney) as T;
   if (value === null || typeof value !== "object") return value;
@@ -63,17 +67,20 @@ function linesOf({ open, tables, report }: EngineReading): EngineShownLine[] {
   return [...known.values()].sort((a, b) => a.record - b.record);
 }
 
-/**
- * ENG-08@engine FR 2: how many rows an answer about a table touches. While a field is open some rows are in no
- * operation yet, so the report's operation and unrecognised rows of the table count too.
- */
-function rowsOf(table: Table, { tables, report }: EngineReading): number {
-  const next = Math.min(...tables.map((t) => t.firstRecord).filter((first) => first > table.firstRecord));
-  const records = new Set(table.operations.map((operation) => operation.record));
-  for (const line of report)
-    if (line.record >= table.firstRecord && line.record < next)
-      if (line.class === "operation" || line.class === "unrecognised") records.add(line.record);
-  return records.size;
+/** ENG-08@engine FR 2: rows an answer about each table touches — its operations and the report's operation and
+ * unrecognised rows. One pass: a hostile file holds tens of thousands of tables, and this runs in the API. */
+export function rowCounts({ tables, report }: EngineReading): number[] {
+  const found = new Map(tables.map((t) => [t.firstRecord, new Set(t.operations.map((o) => o.record))]));
+  const firsts = [...found.keys()].sort((a, b) => a - b);
+  const records = report.flatMap((l) =>
+    l.class === "operation" || l.class === "unrecognised" ? [l.record] : [],
+  );
+  let at = -1;
+  for (const record of records.sort((a, b) => a - b)) {
+    while (at + 1 < firsts.length && firsts[at + 1]! <= record) at++;
+    if (at >= 0) found.get(firsts[at]!)!.add(record);
+  }
+  return tables.map((t) => found.get(t.firstRecord)!.size);
 }
 
 export interface EngineReadingView {
@@ -113,6 +120,7 @@ export async function engineReadingOf(
   const plain = await ctx.open(parsePurpose(batchFileId, parseId), found.rowsSealed);
   const { engine } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   if (!engine) return null;
+  const rows = rowCounts(engine);
   // An answer a later parse of the file could not use stays kept, and is not told as in force.
   const { balance, ...answers } = without(found.answers, engine.rejected).answers;
   return {
@@ -136,11 +144,11 @@ export async function engineReadingOf(
       })),
       skippedSheets: engine.skippedSheets,
       review: engine.review,
-      tables: engine.tables.map((table) => ({
+      tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,
         columns: table.columns,
         roles: table.roles,
-        rows: rowsOf(table, engine),
+        rows: rows[at]!,
         operations: [],
         chronological: null,
       })),

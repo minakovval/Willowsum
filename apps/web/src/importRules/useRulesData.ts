@@ -98,7 +98,6 @@ export function useFileContext(batchId: string, fileId: string, templateId: stri
       if (!tpl.ok) return { kind: "error", failed: tpl };
       initial = tpl.data.recipe as Recipe;
     }
-    // The open `checks` of the parse name the engine only for a file it read.
     let engine: Reading["tables"] | null = null;
     if ((file.checks as { engine?: unknown } | null | undefined)?.engine) {
       const read = await settled(loadReading(api, batchId, fileId));

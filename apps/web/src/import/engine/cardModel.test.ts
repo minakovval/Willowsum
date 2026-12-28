@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plain } from "../../auth/testing.tsx";
 import { cardOf, mergedAnswers, type CardContext } from "./cardModel.ts";
+import type { OpenField } from "./readingApi.ts";
 import { fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
 
 const context = (reading: ReturnType<typeof readingOf>): CardContext => ({
@@ -43,6 +44,61 @@ describe("ENG-08@engine: the words of a card", () => {
       readingOf([{ field: "delimiter", variants: [{ answers: {} }, { answers: {} }] }]),
     );
     expect(numbered).toEqual(["Варіант 1", "Варіант 2"]);
+  });
+
+  it.each([
+    ["money-or-debt", { moneyOrDebt: "money" }, { moneyOrDebt: "debt" }, ["це гроші на рахунку", "це борг"]],
+    [
+      "state",
+      { states: [{ value: "X", meaning: "passed" }] },
+      { states: [{ value: "X", meaning: "void" }] },
+      ["операція пройшла", "скасована"],
+    ],
+  ] as const)(
+    "ENG-08@engine FR2: after the date order is answered, the options of %s say its own answers",
+    (field, one, other, words) => {
+      const variants = [one, other].map((own) => ({
+        answers: { tables: { "0": { dateOrder: "dmy" as const, ...own } } },
+      })) as OpenField["variants"];
+      const [got] = labels(readingOf([{ field, variants }]));
+      expect(got).toEqual(words);
+    },
+  );
+
+  it("ENG-08@engine FR2: a field no row shows does not ask the rows' question twice", () => {
+    const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
+    const state = (["passed", "pending"] as const).map((meaning) => ({
+      answers: { tables: { "0": { states: [{ value: "X", meaning }] } } },
+    }));
+    const reading = readingOf([
+      { field: "date-order", variants: shared },
+      { field: "state", variants: state },
+      { field: "amount", variants: shared },
+    ]);
+    const card = cardOf(reading, context(reading))!;
+    expect(card.fields.map((f) => [f.key, f.options.length])).toEqual([
+      ["row", 4],
+      ["0:state", 2],
+    ]);
+    expect(card.questions).toBe(2);
+  });
+
+  it.each([
+    ["1.25", "JPY", "1,25 ¥"],
+    ["100", "JPY", "100 ¥"],
+    ["12.5", "EUR", "12,50 €"],
+    ["…9012.50", "EUR", "…9012.50"],
+    ["…1111", "EUR", "…1111"],
+  ])("ENG-08@engine FR2: the sum %s in %s is said as «%s», and nothing throws", (sum, currency, said) => {
+    const variants = (["dmy", "mdy"] as const).map((order) => ({
+      answers: { tables: { "0": { dateOrder: order } } },
+      reads: [{ ...readOf(1, order === "dmy" ? "2024-04-03" : "2024-03-04", sum), currency, balance: sum }],
+    }));
+    const reading = readingOf([
+      { field: "date-order", variants },
+      { field: "direction", variants },
+    ]);
+    expect(plain(cardOf(reading, context(reading))!.fields[0]!.options[0]!.label)).toContain(said);
   });
 
   it("ENG-08@engine FR2: no text names a role, a column letter or a field code, an unknown field included", () => {
@@ -125,6 +181,35 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(row(date, sign).remembered).toMatchObject({ mark: "format-changed", answers });
     expect(row(date, sign).remembered!.lines).toEqual(row().options[2]!.lines);
     expect(row({ ...date, mark: "conflict" }).remembered).toMatchObject({ mark: "conflict" });
+  });
+
+  it("ENG-08@engine FR8: after a partial answer the remembered one still finds its variant", () => {
+    const variants = (["money", "debt"] as const).map((moneyOrDebt) => ({
+      answers: { tables: { "0": { dateOrder: "dmy" as const, moneyOrDebt } } },
+    }));
+    const answers = { tables: { "0": { moneyOrDebt: "debt" as const } } };
+    const memory = memoryOf({ field: "money-or-debt", mark: "as-previous", answers });
+    const field = fieldOf(readingOf([{ field: "money-or-debt", variants }], memory));
+    expect(field.remembered!.lines).toEqual(field.options[1]!.lines);
+  });
+
+  it("ENG-08@engine FR8: a remembered row no variant has is said with the answers of all its fields", () => {
+    const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
+    const known = (field: string, table: object) => ({
+      field,
+      mark: "as-previous" as const,
+      answers: { tables: { "0": table } },
+    });
+    const reading = readingOf(
+      [
+        { field: "date-order", variants: shared },
+        { field: "number", variants: shared },
+      ],
+      memoryOf(known("date-order", { dateOrder: "dmy" }), known("number", { number: "dot" })),
+    );
+    expect(fieldOf(reading).remembered!.lines.map((line) => line.map((s) => s.text).join(""))).toEqual([
+      "спочатку день, потім місяць, крапка відокремлює копійки",
+    ]);
   });
 
   it("ENG-08@engine FR2: the note of a field without variants names the button it shows, «Виправити правила»", () => {

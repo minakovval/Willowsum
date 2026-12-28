@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { reopenedByAccount, without } from "./engine-answers.ts";
-import { engineReadingOf, plainMoney } from "./engine-reading.ts";
+import { engineReadingOf, plainMoney, rowCounts } from "./engine-reading.ts";
 import {
   requestParse,
   rereadForKind,
@@ -892,5 +892,64 @@ describe("ENG-08@engine FR 2: the sums of a variant's read", () => {
       },
       null,
     ]);
+  });
+});
+
+describe("ENG-08@engine FR 2: what the view of a reading keeps and costs", () => {
+  const withEngine = async (w: Awaited<ReturnType<typeof world>>, change: object) => {
+    const sealed = w.sealed();
+    const rows = encode(JSON.stringify({ ...sealed, engine: { ...sealed.engine!, ...change } }));
+    await w.tx.upsertParse({ ...w.parse(), rowsSealed: rows });
+  };
+
+  it("ENG-08@engine FR 2: the words of a shown row keep only the last 4 of a card or an IBAN", async () => {
+    const w = await world(AMBIGUOUS);
+    const { report, tables } = w.sealed().engine!;
+    const text = `Held ${CARD} ${IBAN}`;
+    await withEngine(w, {
+      report: report.map((line) => ({ ...line, text })),
+      tables: tables.map((t) => ({ ...t, operations: t.operations.map((o) => ({ ...o, text })) })),
+    });
+    const { lines } = (await w.view())!.reading;
+    expect(lines.length).toBeGreaterThan(0);
+    for (const secret of [CARD, IBAN]) expect(JSON.stringify(lines)).not.toContain(secret);
+  });
+
+  it("ENG-08@engine FR 2: a sum with 18 decimals is shown whole, a card number read as a sum is not", async () => {
+    const w = await world(AMBIGUOUS);
+    const [first] = w.sealed().engine!.open;
+    const read = {
+      record: 1,
+      amount: "-0.123456789012345678",
+      magnitude: "1e-13",
+      fee: `${CARD}.5`,
+      balance: CARD,
+    };
+    await withEngine(w, { open: [{ ...first!, variants: [{ answers: {}, reads: [read] }] }] });
+    const [got] = (await w.view())!.reading.open[0]!.variants[0]!.reads as (typeof read)[];
+    expect(got).toMatchObject({
+      amount: "-0.123456789012345678",
+      magnitude: "0.0000000000001",
+      balance: "…1111",
+    });
+    expect(got!.fee).not.toContain(CARD);
+  });
+
+  it("ENG-08@engine FR 2: counting the rows of many tables reads each line a fixed number of times", () => {
+    let reads = 0;
+    const counted = <T extends object>(value: T): T =>
+      new Proxy(value, { get: (of, key) => (reads++, Reflect.get(of, key)) });
+    const many = 500;
+    const tables = Array.from({ length: many }, (_, at) =>
+      counted({ firstRecord: at * 3 + 1, operations: [] }),
+    );
+    const report = Array.from({ length: many * 3 }, (_, at) =>
+      counted({ class: "operation", record: at + 1 }),
+    );
+    expect(new Set(rowCounts({ tables, report } as unknown as Parameters<typeof rowCounts>[0]))).toEqual(
+      new Set([3]),
+    );
+    // Table by table it would be hundreds of reads for each line.
+    expect(reads).toBeLessThan(10 * (tables.length + report.length));
   });
 });

@@ -8,10 +8,8 @@ import {
 } from "@willowsum/i18n";
 import type { Answers, OpenField, Read, Reading, Remembered } from "./readingApi.ts";
 
-/**
- * ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: what the confirmation card of one file says, from its reading. Pure.
- * No text names an encoding, a format, a role, a column letter or a field code; money stays text to the formatter.
- */
+/** ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: a file's confirmation card. Pure; money stays text.
+ * No text names an encoding, a format, a role, a column letter or a field code. */
 export interface Segment {
   readonly text: string;
   readonly strong?: boolean;
@@ -33,14 +31,10 @@ export interface CardField {
   readonly key: string;
   readonly heading: string;
   readonly options: readonly Option[];
-  /**
-   * ENG-08@engine FR 8, AC 2: what the account's memory answered, or null. The field stays open; with `conflict` the
-   * file says otherwise and nothing is filled in.
-   */
+  /** ENG-08@engine FR 8, AC 2: the memory's answer; the field stays open, and `conflict` fills nothing. */
   readonly remembered: {
     readonly mark: Mark;
     readonly answers: Answers;
-    /** The words of the variant with these answers, else of the answers. */
     readonly lines: readonly Sentence[];
   } | null;
   readonly reopened: boolean;
@@ -88,10 +82,13 @@ const HEADINGS: ReadonlySet<string> = new Set(
 );
 
 const money = (locale: Locale, value: string, currency: string | null): string => {
+  // A sum the server masked (a number that may be a card's) is said as it came.
+  if (!/^-?\d+(\.\d+)?$/.test(value)) return value;
   if (!currency) return formatNumber(locale, value);
-  // ENG-05@engine FR 5: «1,234» of a comma reading keeps its three digits instead of being rounded to the currency's.
+  // ENG-05@engine FR 5: decimals beyond the currency's («1,234 €», «1,25 ¥») are shown, not rounded away.
   const digits = value.split(".")[1]?.length ?? 0;
-  return formatMoney(locale, value, currency, digits > 2 ? { digits } : {});
+  const own = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions();
+  return formatMoney(locale, value, currency, digits > own.maximumFractionDigits! ? { digits } : {});
 };
 
 const currencyOf = (read: Read, ctx: CardContext) => read.currency ?? ctx.currency;
@@ -181,13 +178,17 @@ function sameAnswers(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(y).length && keys.every((k) => k in y && sameAnswers(x[k], y[k]));
 }
 
+/** Whether `all` carries everything `part` says: a variant also carries the answers given before. */
+function holds(all: unknown, part: unknown): boolean {
+  if (Array.isArray(part)) return Array.isArray(all) && part.every((p) => all.some((a) => sameAnswers(a, p)));
+  if (!part || typeof part !== "object" || !all || typeof all !== "object") return all === part;
+  return Object.entries(part).every(([k, v]) => holds((all as Record<string, unknown>)[k], v));
+}
+
 /** Of several marks of one card field the one that asks the most of the person. */
 const MARKS: readonly Mark[] = ["conflict", "format-changed", "as-previous"];
 
-/**
- * What the memory answered for one card field: of the joint row every field must be remembered to fill it, and one
- * conflict is enough to leave it unfilled.
- */
+/** The memory's answer: the joint row needs every field remembered; one conflict leaves it unfilled. */
 function rememberedOf(
   fields: readonly OpenField[],
   options: readonly Option[],
@@ -202,9 +203,22 @@ function rememberedOf(
   const mark = MARKS.find((m) => known.some((x) => x.mark === m));
   if (!mark || (mark !== "conflict" && known.length < fields.length)) return null;
   const answers = mergedAnswers(known.map((x) => x.answers));
-  const variant = options.find((o) => sameAnswers(o.answers, answers));
-  const words = () => answerWords(answers, 0, reading, ctx, w, w("answer.remembered"));
-  return { mark, answers, lines: variant?.lines ?? [[{ text: words() }]] };
+  const [variant, another] = options.filter((o) => holds(o.answers, answers));
+  if (variant && !another) return { mark, answers, lines: variant.lines };
+  const words = known.map((x) => answerWords(x.answers, 0, reading, ctx, w, w("answer.remembered")));
+  return { mark, answers, lines: [[{ text: [...new Set(words)].join(", ") }]] };
+}
+
+/** A variant's answers without those every variant of the field carries: they were given before. */
+function ownAnswers(variants: OpenField["variants"], at: number): Answers {
+  const mine = variants[at]!.answers;
+  if (variants.length < 2 || !mine.tables) return mine;
+  const tables = Object.entries(mine.tables).map(([key, table]) => {
+    const all = variants.map((v) => ({ ...v.answers.tables?.[key] }) as Record<string, unknown>);
+    const own = Object.entries(table).filter(([name, x]) => !all.every((a) => sameAnswers(a[name], x)));
+    return [key, Object.fromEntries(own)];
+  });
+  return { ...mine, tables: Object.fromEntries(tables) };
 }
 
 /** Adds what tells apart the options whose words came out equal; the number of the option is the last resort. */
@@ -270,7 +284,6 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
       const parts = chosen[at]!;
       if (!whole && parts.length === 0) return [];
       if (!row) return [[{ text: w("answer.unread") }]];
-      // «3 травня, Netflix, витрата 12,50 €, рахунок у євро».
       return [joined(parts.flatMap((p) => (row.has(p) ? [row.get(p)!] : [])))];
     }),
   }));
@@ -278,7 +291,7 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
     options,
     [
       (i) => shown[i]![0]?.get("balance") ?? null,
-      (i) => [{ text: answerWords(field.variants[i]!.answers, i, reading, ctx, w) }],
+      (i) => [{ text: answerWords(ownAnswers(field.variants, i), i, reading, ctx, w) }],
     ],
     w,
   );
@@ -301,7 +314,6 @@ function noteOf(field: OpenField, locale: Locale, w: Words): NonNullable<CardFie
   const c = field.contradiction;
   if (field.field === "account-currency" && c)
     return { to: "accounts", text: w("note.currency", { chosen: c.chosen, file: c.file.join(", ") }) };
-  // The sentence names the button under it, which is the one «Правила розбору» has everywhere.
   return { to: "rules", text: w("note.rules", { button: translate(locale, "importRules.open") }) };
 }
 
@@ -329,7 +341,9 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   );
   if (open.length === 0) return null;
   const answerable = open.filter((f) => f.variants.length > 0);
-  const joint = sharedRows(answerable);
+  // A field no row shows (a state, «money or debt») is asked beside the joint row and does not split it.
+  const rowed = answerable.filter((f) => f.variants.some((v) => v.reads?.some((r) => r !== null)));
+  const joint = sharedRows(rowed);
   const reopened = (f: OpenField) => ctx.reopened.has(fieldKey(f));
   const single = (f: OpenField): CardField => {
     const options = f.variants.length > 0 ? optionsOf(f, false, reading, ctx, w) : [];
@@ -343,19 +357,17 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
     };
   };
   const row = (): CardField => {
-    const options = optionsOf(answerable[0]!, true, reading, ctx, w);
+    const options = optionsOf(rowed[0]!, true, reading, ctx, w);
     return {
       key: "row",
       heading: w("row.title"),
       options,
-      remembered: rememberedOf(answerable, options, reading, ctx, w),
-      reopened: answerable.some(reopened),
+      remembered: rememberedOf(rowed, options, reading, ctx, w),
+      reopened: rowed.some(reopened),
       note: null,
     };
   };
-  const fields = joint
-    ? [row(), ...open.filter((f) => f.variants.length === 0).map(single)]
-    : open.map(single);
+  const fields = joint ? [row(), ...open.filter((f) => !rowed.includes(f)).map(single)] : open.map(single);
   const rowOf = new Map(reading.lines.map((l) => [l.record, l.row]));
   const records = open.flatMap((f) => (f.variants.length > 0 ? recordsOf(f) : []));
   const fallback = open.flatMap((f) => (f.example === null ? [] : [f.example]));

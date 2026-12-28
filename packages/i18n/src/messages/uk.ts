@@ -6192,6 +6192,7 @@ export const uk = {
   "importCard.columns.title": "Як система прочитала колонки",
   "importCard.columns.lead": "Для кожної колонки — що в ній.",
   "importCard.columns.noHeader": "без назви",
+  "importCard.columns.table": "таблиця {n}",
   "importCard.role.date": "дата",
   "importCard.role.posting-date": "дата проведення",
   "importCard.role.description": "опис",

@@ -1319,6 +1319,16 @@ describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () 
     ]);
   });
 
+  it("ENG-06@engine FR 8: with two tables each column says its table, the letters repeating", async () => {
+    const { client } = api({
+      engine: { tables: [engine.tables[0], { ...engine.tables[0], firstRecord: 9 }] },
+    });
+    await open(client);
+    await screen.findByRole("heading", { name: "Як система прочитала колонки" });
+    expect(screen.getAllByText("таблиця 1")).toHaveLength(3);
+    expect(screen.getAllByText("таблиця 2")).toHaveLength(3);
+  });
+
   it("ENG-06@engine FR 8: a file read the old way asks for no reading", async () => {
     const { client, calls } = api();
     await open(client);
