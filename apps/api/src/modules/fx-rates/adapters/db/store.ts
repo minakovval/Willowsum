@@ -135,11 +135,15 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
           throw new Error("fx-rates: each request needs one or two currencies");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) throw new Error("fx-rates: a request date is YYYY-MM-DD");
         const base = r.base ?? "UAH";
-        if (base !== "UAH" && base !== "EUR") throw new Error("fx-rates: a request base is UAH or EUR");
+        if (base !== "UAH" && base !== "EUR" && base !== "BLENDED")
+          throw new Error("fx-rates: a request base is UAH, EUR or BLENDED");
         return { base, a: wanted[0]!, b: wanted[1] ?? null, date: r.date };
       });
       const key = (base: string, a: string, b: string | null, date: string) =>
         `${base}|${a}|${b ?? ""}|${date}`;
+      // The third source's requests (base BLENDED, VAL-05@accounts FR 8) are index lookups by (currency,
+      // rate_date), not a scan of its history (about a million rows): the latest day up to the asked date, for two
+      // currencies the latest day both have, looked for from the earlier of their two latest days.
       // One query for every request of both tables (security review of PR #129: no lookup per currency and day;
       // DAT-01@PoC FR 12: the ECB's rates of VAL-05@accounts FR 3 come in the same query). `src`: both rate tables,
       // each row with its base. `days`: the dates with rates of every currency of a pair from one source in the
@@ -162,7 +166,7 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
           `WITH req AS (
              SELECT DISTINCT base, a, b, d
              FROM unnest($1::text[], $2::text[], $3::text[], $4::date[]) AS t(base, a, b, d)),
-           pairs AS (SELECT DISTINCT base, a, b FROM req),
+           pairs AS (SELECT DISTINCT base, a, b FROM req WHERE base <> 'BLENDED'),
            src AS (
              SELECT 'UAH'::text AS base, rate_date, currency, rate, source FROM rates
              UNION ALL
@@ -178,7 +182,7 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
            marks AS (
              SELECT base, a, b, d AS at, NULL::date AS day, NULL::text AS source,
                     NULL::numeric AS ra, NULL::numeric AS rb, 1 AS kind
-             FROM req
+             FROM req WHERE base <> 'BLENDED'
              UNION ALL
              SELECT base, a, b, rate_date, rate_date, source, ra, rb, 0 FROM days),
            numbered AS (
@@ -191,7 +195,31 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
              FROM numbered WINDOW w AS (PARTITION BY base, a, b, grp))
            SELECT base, a, b, to_char(at, 'YYYY-MM-DD') AS asked, to_char(day, 'YYYY-MM-DD') AS d,
                   source AS s, ra::text AS ra, rb::text AS rb
-           FROM carried WHERE kind = 1`,
+           FROM carried WHERE kind = 1
+           UNION ALL
+           SELECT q.base, q.a, q.b, to_char(q.d, 'YYYY-MM-DD'), to_char(h.day, 'YYYY-MM-DD'), h.source,
+                  h.ra::text, h.rb::text
+           FROM req q
+           LEFT JOIN LATERAL (
+             (SELECT x.rate_date AS day, x.source, x.rate AS ra, NULL::numeric AS rb
+              FROM blended_rates x
+              WHERE q.b IS NULL AND x.currency = q.a AND x.rate_date <= q.d
+              ORDER BY x.rate_date DESC LIMIT 1)
+             UNION ALL
+             (SELECT x.rate_date, x.source, x.rate, y.rate
+              FROM blended_rates x
+              JOIN blended_rates y ON y.currency = q.b AND y.rate_date = x.rate_date
+              WHERE q.b IS NOT NULL AND x.currency = q.a
+                -- The earlier of the two latest days, null without one of them: a bound of the index scan.
+                AND x.rate_date <= (
+                  SELECT CASE WHEN count(m.day) = 2 THEN min(m.day) END
+                  FROM (VALUES
+                    ((SELECT max(rate_date) FROM blended_rates WHERE currency = q.a AND rate_date <= q.d)),
+                    ((SELECT max(rate_date) FROM blended_rates WHERE currency = q.b AND rate_date <= q.d))
+                  ) m(day))
+              ORDER BY x.rate_date DESC LIMIT 1)
+           ) h ON true
+           WHERE q.base = 'BLENDED'`,
           [keyed.map((k) => k.base), keyed.map((k) => k.a), keyed.map((k) => k.b), keyed.map((k) => k.date)],
         ),
       );

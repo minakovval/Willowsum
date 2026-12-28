@@ -659,7 +659,10 @@ export const uk = {
   "newTx.transfer.sameAccount": "Оберіть інший рахунок зарахування.",
   "newTx.transfer.rate.loading": "Завантажуємо курс НБУ…",
   "newTx.transfer.rate.ready": "Курс НБУ на {date}: 1 {from} = {rate} {to}",
+  "newTx.transfer.rate.readyAverage": "Середній курс центробанків на {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.approximate": "Курс НБУ приблизно, на {date}: 1 {from} = {rate} {to}",
+  "newTx.transfer.rate.approximateAverage":
+    "Середній курс центробанків приблизно, на {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.unavailable": "Курс недоступний. Введіть суму зарахування вручну.",
   "newTx.transfer.rate.forbidden": "Курс недоступний для вашої ролі. Введіть суму зарахування вручну.",
   "newTx.transfer.rate.invalid":
@@ -667,6 +670,8 @@ export const uk = {
   "newTx.transfer.rate.failed": "Не вдалося завантажити курс НБУ. Введіть суму зарахування вручну.",
   "newTx.transfer.deviation":
     "Курс за введеними сумами відрізняється від курсу НБУ на {percent} % — понад {threshold} %. Перевірте суми.",
+  "newTx.transfer.deviationAverage":
+    "Курс за введеними сумами відрізняється від середнього курсу центробанків на {percent} % — понад {threshold} %. Перевірте суми.",
   "newTx.error.rate": "На цю дату немає курсу НБУ. Дані у формі збережено — змініть дату і спробуйте ще раз.",
   "newTx.status": "Статус",
   "newTx.status.posted": "Проведена",
@@ -754,7 +759,9 @@ export const uk = {
   "txDetail.statement.row": "Рядок {row} виписки",
   "txDetail.transfer.title": "Різниця за курсом",
   "txDetail.transfer.loss": "Втрата за курсом НБУ",
+  "txDetail.transfer.lossAverage": "Втрата за середнім курсом центробанків",
   "txDetail.transfer.gain": "Виграш за курсом НБУ",
+  "txDetail.transfer.gainAverage": "Виграш за середнім курсом центробанків",
   "txDetail.transfer.budget": "У бюджеті",
   "txDetail.transfer.budget.expense": "Витрата · Комісії банку",
   "txDetail.transfer.budget.income": "Дохід · Комісії банку",
@@ -3014,9 +3021,11 @@ export const uk = {
   "accounts.moneyTogether.title": "Гроші разом",
   "accounts.moneyTogether.caption":
     "готівкові мінус кредитні · у валюті профілю {currency} · курс НБУ на {date}",
+  "accounts.moneyTogether.captionAverage":
+    "готівкові мінус кредитні · у валюті профілю {currency} · курс на {date} (зокрема середній курс центробанків)",
   "accounts.moneyTogether.captionNoRate": "готівкові мінус кредитні · у валюті профілю {currency}",
   "accounts.moneyTogether.breakdown": "За валютами",
-  "accounts.moneyTogether.unavailable": "Рахунки у валютах без курсу НБУ до суми не входять.",
+  "accounts.moneyTogether.unavailable": "Рахунки у валютах без курсу до суми не входять.",
   "accounts.legend.equivalent": "≈ {amount} · {percent} %",
   "accounts.legend.share": "{percent} %",
   "accounts.approx": "≈ {amount}",
@@ -3084,6 +3093,8 @@ export const uk = {
   "accounts.stale.title": "Частина даних не оновлена",
   "accounts.stale.body":
     "Курс НБУ на сьогодні ще не отримано. Суми у валюті профілю показано за курсом на {date}.",
+  "accounts.stale.bodyAverage":
+    "Курс на сьогодні ще не отримано. Суми у валюті профілю показано за курсом на {date}.",
   "accounts.stale.close": "Закрити банер",
   "accounts.addWay.recommended": "Рекомендовано",
   "accounts.addWay.import.text":

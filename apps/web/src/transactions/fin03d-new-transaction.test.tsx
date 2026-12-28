@@ -845,6 +845,31 @@ describe("FIN-03@poc AC30: «Переказ між рахунками» in «Н�
     expect(queries.some((q) => q["sent"] === "100.00" && q["received"] === "4600.00")).toBe(true);
   });
 
+  it("VAL-05@accounts AC17: an average central-bank rate is named as such, in the rate line and in the warning", async () => {
+    setup({
+      "GET /v1/transactions/transfer-rate": (async (_c: unknown, url: URL) =>
+        quote({
+          source: "FRANKFURTER",
+          deviation: url.searchParams.get("sent")
+            ? { percent: "5.75", exceeds: true, thresholdPercent: "5" }
+            : null,
+        })) as never,
+    });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() =>
+      expect(plain(dialog().textContent)).toContain(
+        "Середній курс центробанків на 2026-11-02: 1 EUR = 43.5 UAH",
+      ),
+    );
+    await waitFor(() =>
+      expect(plain(dialog().textContent)).toContain(
+        "від середнього курсу центробанків на 5,75 % — понад 5 %",
+      ),
+    );
+    expect(dialog().textContent).not.toContain("курсу НБУ");
+  });
+
   it("FIN-03@poc FR 37: no warning while the rate of the entered amounts is within the threshold", async () => {
     setup({
       "GET /v1/transactions/transfer-rate": (async (_c: unknown, url: URL) =>

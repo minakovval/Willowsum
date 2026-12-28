@@ -26,6 +26,13 @@ export {
   staleAlertMessage,
   stalePeriodKey,
 } from "./rates.ts";
+export {
+  BLENDED_HISTORY_START,
+  BLENDED_SETTLING_DAYS,
+  BLENDED_SOURCE,
+  blendedSettlingFrom,
+  calendarYears,
+} from "./blended.ts";
 export type { PivotRate, StoredHistory } from "./rates.ts";
 export {
   REPORTING_CURRENCY,

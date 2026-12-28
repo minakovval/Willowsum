@@ -3,6 +3,7 @@ import {
   ECB_BASE,
   PIVOT_CURRENCY,
   RateUnavailableError,
+  addDays,
   crossRate,
   ecbIsCurrent,
   fixedConversionRate,
@@ -11,6 +12,7 @@ import {
   rateIsStale,
   todayRateIsApproximate,
   STALE_AFTER_MS,
+  ECB_MAX_LAG_DAYS,
 } from "../domain/index.ts";
 import type { FxRateStore, RatesOfDate } from "./ports.ts";
 
@@ -82,6 +84,27 @@ function pick(ecb: RatesOfDate | null, nbu: RatesOfDate | null): { day: RatesOfD
   return nbu ? { day: nbu, pivot: PIVOT_CURRENCY } : null;
 }
 
+/** The currencies the third source must quote for a pair (its base is the euro; the hryvnia has a row). */
+const blendedNeeds = (from: string, to: string): string[] => [from, to].filter((c) => c !== ECB_BASE);
+
+/**
+ * Official sources first (VAL-05@accounts FR 8): the third source serves a pair only when neither the NBU nor the
+ * ECB has a day for it, or their newest day is more than 3 calendar days older than its day.
+ */
+function choose(
+  ecb: RatesOfDate | null,
+  nbu: RatesOfDate | null,
+  blended: RatesOfDate | null,
+): { day: RatesOfDate; pivot: string } | null {
+  const official = [ecb?.date, nbu?.date]
+    .filter((d) => d !== undefined)
+    .sort()
+    .at(-1);
+  if (blended && (official === undefined || !ecbIsCurrent(official, blended.date)))
+    return { day: blended, pivot: ECB_BASE };
+  return pick(ecb, nbu);
+}
+
 /** The amount at a quoted rate, with its marks for display. */
 export function conversionOf(amount: Money, quoted: QuotedRate, date: string): FxConversion {
   const { rate, ...fresh } = quoted;
@@ -114,7 +137,17 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
     );
     const ecbCurrencies = ecbNeeds(from, to);
     const ecb = ecbCurrencies ? await deps.store.ratesOnOrBefore(ecbCurrencies, date, "EUR") : null;
-    const picked = pick(ecb, nbu);
+    // An official day this recent cannot lose to the third source: it is then not read at all.
+    const recent = [ecb?.date, nbu?.date].some(
+      (d) => d !== undefined && d >= addDays(date, -ECB_MAX_LAG_DAYS),
+    );
+    const [blended] =
+      recent || from === to
+        ? [null]
+        : await deps.store.ratesOnOrBeforeEach([
+            { currencies: blendedNeeds(from, to), date, base: "BLENDED" },
+          ]);
+    const picked = choose(ecb, nbu, blended ?? null);
     if (!picked) throw new RateUnavailableError();
     return {
       rate: crossRate(from, to, picked.day.date, picked.day.source, picked.day.rates, picked.pivot),
@@ -130,7 +163,7 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       // Owner decision 2026-12-04 («1а»): a withdrawn currency's market rate only before its withdrawal (HRK).
       const closed = requests.map((r, i) => fixed[i] === null && !quotedOn(r.from, r.to, r.date));
       const open = requests.filter((_, i) => fixed[i] === null && !closed[i]);
-      // Pairs without the hryvnia also have the ECB's rates (VAL-05@accounts FR 3); both sources come from one read
+      // Pairs without the hryvnia also have the ECB's rates (VAL-05@accounts FR 3); all sources come from one read
       // (DAT-01@PoC FR 12: all the rates of a total in one query).
       const ecbAt = open.map((r) => ecbNeeds(r.from, r.to));
       const ecbOpen = ecbAt.flatMap((needs, i) =>
@@ -143,17 +176,27 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
           base: "UAH" as const,
         })),
         ...ecbOpen,
+        ...open.map((r) => ({
+          currencies: blendedNeeds(r.from, r.to),
+          date: r.date,
+          base: "BLENDED" as const,
+        })),
       ];
       const read = asked.length === 0 ? [] : await deps.store.ratesOnOrBeforeEach(asked);
       if (read.length !== asked.length) throw new Error("fx-rates: one day of rates per request expected");
       const nbuRead = read.slice(0, open.length);
-      const ecbRead = read.slice(open.length);
+      const ecbRead = read.slice(open.length, open.length + ecbOpen.length);
+      const blendedRead = read.slice(open.length + ecbOpen.length);
       let nextOpen = 0;
       let nextEcb = 0;
       const found = fixed.map((f, at) => {
         if (f !== null || closed[at]) return undefined;
         const i = nextOpen++;
-        return pick(ecbAt[i] ? (ecbRead[nextEcb++] ?? null) : null, nbuRead[i] ?? null);
+        return choose(
+          ecbAt[i] ? (ecbRead[nextEcb++] ?? null) : null,
+          nbuRead[i] ?? null,
+          blendedRead[i] ?? null,
+        );
       });
       return requests.map((r, i) => {
         const fixedRate = fixed[i];

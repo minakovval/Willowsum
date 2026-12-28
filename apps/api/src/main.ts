@@ -96,6 +96,7 @@ import {
   createFxRates,
   createFxReporting,
   officialDatedRates,
+  startBlendedRatesRefresh,
   startFxRatesRefresh,
   startMarketPriceRefresh,
 } from "./modules/fx-rates/index.ts";
@@ -1306,6 +1307,27 @@ if (config.role === "scheduler") {
     },
   });
   lifecycle.onStop(() => fx.stop());
+  // The third source of rates (VAL-05@accounts FR 6, FR 7): a loop of its own, so neither update waits for or fails
+  // the other. No alert letter; in the synthetic mode nothing starts.
+  const blended = startBlendedRatesRefresh({
+    db: databases.for("fx-rates"),
+    mode: config.providerMode,
+    report: (event) => {
+      const attributes = { "ws.module": "fx-rates", "ws.job.name": "fx-rates.blended-refresh" };
+      if (event.kind === "updated") {
+        logEvent("fx_rates.blended_updated", "info", { ...attributes, "ws.outcome": "success" });
+        void markReportsRatesChanged(reportsRates);
+      } else if (event.kind === "failed")
+        logEvent("fx_rates.blended_attempt_failed", "warn", {
+          ...attributes,
+          "error.type": event.errorClass,
+        });
+      else if (event.kind === "past-failed")
+        logEvent("fx_rates.blended_past_failed", "warn", { ...attributes, "error.type": event.errorClass });
+      else if (event.kind === "stale") logEvent("fx_rates.blended_stale", "error", attributes);
+    },
+  });
+  if (blended) lifecycle.onStop(() => blended.stop());
   // Closing prices (INV-02@accounts): off unless switched on; a blocked switch is loud, the source is never asked.
   const prices = startMarketPriceRefresh({
     db: databases.for("fx-rates"),
