@@ -1034,7 +1034,16 @@ function TransferReceived({
       case "ready": {
         const q = rateQuote.quote;
         if (q.status === "unavailable" || !q.rate) return t("newTx.transfer.rate.unavailable");
-        return t(q.approximate ? "newTx.transfer.rate.approximate" : "newTx.transfer.rate.ready", {
+        // VAL-05@accounts FR 9: an average central-bank rate is never called the NBU's.
+        const key =
+          q.source === "FRANKFURTER"
+            ? q.approximate
+              ? "newTx.transfer.rate.approximateAverage"
+              : "newTx.transfer.rate.readyAverage"
+            : q.approximate
+              ? "newTx.transfer.rate.approximate"
+              : "newTx.transfer.rate.ready";
+        return t(key, {
           date: q.rateDate ?? q.date,
           from,
           to,
@@ -1046,6 +1055,7 @@ function TransferReceived({
     }
   })();
   const deviation = deviationQuote.kind === "ready" ? deviationQuote.quote.deviation : null;
+  const average = deviationQuote.kind === "ready" && deviationQuote.quote.source === "FRANKFURTER";
   return (
     <>
       <AmountField
@@ -1063,7 +1073,7 @@ function TransferReceived({
       ) : null}
       {deviation?.exceeds ? (
         <p className="newtx-warning" role="status">
-          {t("newTx.transfer.deviation", {
+          {t(average ? "newTx.transfer.deviationAverage" : "newTx.transfer.deviation", {
             percent: formatNumber(locale, deviation.percent),
             threshold: formatNumber(locale, deviation.thresholdPercent),
           })}

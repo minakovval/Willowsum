@@ -308,6 +308,17 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(legend).toEqual(["UAH 829 680,00 ₴≈ 18 880,00 € · 62 %", "EUR 11 400,00 €38 %"]);
   });
 
+  it("VAL-05@accounts AC17: with an average central-bank rate the caption names it, not the NBU", async () => {
+    renderAt(
+      "#/money/accounts",
+      api([current, hryvnia], summary({ rate: { source: "FRANKFURTER", date: "2026-11-02" } })).client,
+    );
+    const card = await screen.findByRole("region", { name: "Гроші разом" });
+    await within(card).findByText(/30 280,00/);
+    expect(plain(card.textContent)).toContain("курс на 2 лист. 2026 р. (зокрема середній курс центробанків)");
+    expect(card.textContent).not.toContain("НБУ");
+  });
+
   it("FIN-01@poc FR 18: the profile currency has no equivalent in the legend; without any conversion the caption names no rate", async () => {
     const onlyEur = summary({
       rate: null,
@@ -332,6 +343,31 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(plain(card.textContent)).toContain("готівкові мінус кредитні · у валюті профілю EUR");
     expect(plain(card.textContent)).not.toContain("курс НБУ");
     expect(card.textContent).not.toContain("≈");
+  });
+
+  it("VAL-05@accounts AC17: the stale-rate banner of an average central-bank rate names it, not the NBU", async () => {
+    const stale = summary({
+      approximate: true,
+      staleRateCount: 1,
+      rate: { source: "FRANKFURTER", date: "2026-11-01" },
+      breakdown: [
+        {
+          currency: "UAH",
+          amount: uah("829680.00"),
+          equivalent: eur("18880.00"),
+          rateDate: "2026-11-01",
+          approximate: true,
+          restricted: false,
+          percent: 100,
+        },
+      ],
+    });
+    renderAt("#/money/accounts", api([hryvnia], stale).client);
+    const banner = await screen.findByText("Частина даних не оновлена");
+    const text = plain(banner.closest<HTMLElement>("[role]")!.textContent);
+    expect(text).toContain("Курс на сьогодні ще не отримано");
+    expect(text).toContain("1 лист. 2026 р.");
+    expect(text).not.toContain("НБУ");
   });
 
   it("FIN-01@poc EC1, DS-07@poc FR 3, DS-03@poc FR 10: no rate for today — the total and the converted amounts show «≈», and the polite «!» banner names the rate's date and closes with «Закрити банер»", async () => {

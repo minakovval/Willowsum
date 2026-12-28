@@ -41,7 +41,12 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
   const s = state.data;
   const m = s.moneyTogether;
   const caption = m.rate
-    ? t("accounts.moneyTogether.caption", { currency: s.currency, date: rateDate(locale, m.rate.date) })
+    ? t(
+        m.rate.source === "FRANKFURTER"
+          ? "accounts.moneyTogether.captionAverage"
+          : "accounts.moneyTogether.caption",
+        { currency: s.currency, date: rateDate(locale, m.rate.date) },
+      )
     : t("accounts.moneyTogether.captionNoRate", { currency: s.currency });
   const total = m.total ? money(locale, m.total) : "—";
   const short = m.total ? compactMoney(locale, m.total) : null;
@@ -163,7 +168,12 @@ export function RateBanner({ summary }: { summary: AccountsSummary }) {
     <Banner
       tone="warning"
       title={t("accounts.stale.title")}
-      text={t("accounts.stale.body", { date: rateDate(locale, stale) })}
+      text={t(
+        summary.moneyTogether.rate?.source === "FRANKFURTER"
+          ? "accounts.stale.bodyAverage"
+          : "accounts.stale.body",
+        { date: rateDate(locale, stale) },
+      )}
       onDismiss={() => setClosed(true)}
       closeLabel={t("accounts.stale.close")}
     />

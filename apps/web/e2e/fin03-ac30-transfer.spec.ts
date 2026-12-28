@@ -45,7 +45,7 @@ const sum = () => ({
   partial: false,
   noRateCount: 0,
 });
-const quote = (deviation: unknown) => ({
+const quote = (deviation: unknown, source: string) => ({
   status: "available",
   from: "EUR",
   to: "UAH",
@@ -53,11 +53,11 @@ const quote = (deviation: unknown) => ({
   rate: "43.5",
   rateDate: TODAY,
   approximate: false,
-  source: "nbu",
+  source,
   deviation,
 });
 
-async function answerApi(page: Page) {
+async function answerApi(page: Page, source = "nbu") {
   await page.route("**/v1/**", (route) => {
     const url = new URL(route.request().url());
     const name = url.pathname.split("/")[2] ?? "";
@@ -84,6 +84,7 @@ async function answerApi(page: Page) {
     else if (url.pathname === "/v1/transactions/transfer-rate")
       body = quote(
         url.searchParams.get("sent") ? { percent: "5.75", exceeds: true, thresholdPercent: "5" } : null,
+        source,
       );
     else if (url.pathname === "/v1/transactions")
       body = {
@@ -131,4 +132,27 @@ test("FIN-03@poc AC30: the transfer mode at 1280 × 720 with long names, the pre
   await expect(dialog.getByRole("radio", { name: "Переказ між рахунками" })).toBeChecked();
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/fin03-ac30-transfer-1280.png" });
   expect(height).toBeLessThanOrEqual(LIMIT);
+});
+
+test("VAL-05@accounts AC17: at an average central-bank rate the transfer names it, long names and the warning fit the dialog", async ({
+  page,
+}) => {
+  await answerApi(page, "FRANKFURTER");
+  await page.goto("/#/money/transactions/new");
+  const dialog = page.getByRole("dialog", { name: "Нова транзакція" });
+  await expect(dialog.getByRole("button", { name: /^Рахунок/ })).toContainText("Поточний");
+  await dialog.getByRole("radio", { name: "Переказ між рахунками" }).check({ force: true });
+  await dialog.getByRole("textbox", { name: /Сума списання/ }).fill("100,00");
+  const received = dialog.getByRole("textbox", { name: /Сума зарахування/ });
+  await expect(received).toHaveValue(/4\s?350,00/);
+  await received.fill("4600,00");
+  await received.blur();
+  await expect(dialog.getByText(/Середній курс центробанків на/)).toBeVisible();
+  const warning = dialog.getByText(/відрізняється від середнього курсу центробанків/);
+  await warning.scrollIntoViewIfNeeded();
+  await expect(warning).toBeVisible();
+  await expect(dialog.getByText(/курс[уі]? НБУ/i)).toHaveCount(0);
+  await page.screenshot({
+    path: process.env["WS_SHOT_AVERAGE"] ?? "test-results/val05-average-rate-1280.png",
+  });
 });
