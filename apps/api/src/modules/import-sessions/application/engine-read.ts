@@ -93,7 +93,12 @@ export interface EngineFile {
   readonly old: StatementParse;
   /** What memory offered the batch's earlier reading of the file (ENG-09@engine FR 5). */
   readonly remembered?: readonly RememberedTable[] | undefined;
+  /** The most extra readings of the file for memory's hints; absent — `HINT_READS`. */
+  readonly hintReads?: number;
 }
+
+/** The readings with hints of a file read by the parse task, which has no time limit of a request. */
+const HINT_READS = 4;
 
 export type EngineAnswer =
   | { readonly refusal: string }
@@ -231,6 +236,7 @@ async function withMemory(
       person,
       reading,
       prior: file.remembered,
+      reads: file.hintReads ?? HINT_READS,
     });
     return remembered.length > 0 ? { ...answer, remembered } : answer;
   } catch (error) {

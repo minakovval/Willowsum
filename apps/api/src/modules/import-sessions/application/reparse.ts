@@ -761,6 +761,8 @@ async function readAnswered(
     debt: account !== null && READ_BY_KIND.has(account.kind),
     // ENG-09@engine FR 5: the version of memory the batch already holds stays.
     remembered: cur.sealed.remembered,
+    // The route answers in the person's time: one more reading for hints at most.
+    hintReads: 1,
   };
   // FR 5: with no recipe one turn of the worker reads both; a recipe may hold an account binding, opened for its own.
   let read: { readonly old: StatementParse; readonly answer: EngineAnswer | null } | null = used

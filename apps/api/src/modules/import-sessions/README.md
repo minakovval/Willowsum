@@ -243,7 +243,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   відкритих полів; розбір не міняється (поля блокують далі), підказки лежать у запечатаному розборі `remembered`
   (тип `RememberedTable`) з версією формату, якої пізніші зміни пам'яті не зачіпають; поле зміненої колонки — без
   відповіді з міткою `format-changed`. Помилка пам'яті не ламає ні розбору, ні «Застосувати» (подія
-  `import_sessions.account_memory_{read,write}_failed`). Маршрути ще не віддають `remembered`.
+  `import_sessions.account_memory_{read,write}_failed`). Маршрути ще не віддають `remembered`. Після відповіді людини підказки партії не перечитують файл, а заради нової підказки читання з підказками одне (задача розбору — до чотирьох).
 - ENG-07@engine FR 12 (той самий порт `newEngine`): у `set` і `answers` є `balance: {closing, opening?}` — залишок банку,
   набраний людиною; `GET …/reading` каже лише `balanceEntry` (`closing` / `closing-and-opening` / `null`), обчислений
   залишок до набору не віддається. Порт `ParsePorts.startBalance?` (`startBalances` у складанні, модуль accounts).

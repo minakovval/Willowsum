@@ -22,8 +22,6 @@ import { without } from "./engine-answers.ts";
 /** The words of one list that are kept, and the different tables one file is searched for. */
 const WORDS = 50;
 const SEARCHES = 20;
-/** The readings with hints of one file. */
-const READS = 4;
 /** A state word the engine masked: only its record is told, so it names no word of another file. */
 const BY_RECORD = /^#\d+$/;
 
@@ -32,6 +30,8 @@ export interface RememberedField {
   readonly field: string;
   readonly answers: EngineAnswers;
   readonly mark: "as-previous" | "format-changed";
+  /** Open only once other hints are given: the reading a person sees does not show it yet. */
+  readonly underHints?: true;
 }
 
 /** What memory offers for one table of a parse; its version stays with the batch (FR 5). */
@@ -182,7 +182,10 @@ interface Hint {
   readonly field: OpenName;
   /** Null for an answer of the whole file. */
   readonly of: number | null;
-  readonly answers: EngineAnswers;
+  /** What is offered when the engine takes it. */
+  readonly offer: RememberedField;
+  /** The batch's earlier reading offered it: the engine has taken it once. */
+  readonly held: boolean;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -289,7 +292,7 @@ function openOf(
 }
 
 /** The person's answers with the hints laid over them; a list takes each hint's item beside the person's. */
-function withHints(person: EngineAnswers, hints: readonly Hint[]): EngineAnswers {
+function withHints(person: EngineAnswers, hints: readonly RememberedField[]): EngineAnswers {
   const file: Record<string, unknown> = {};
   const tables = structuredClone({ ...person.tables }) as Record<string, Record<string, unknown>>;
   for (const { answers } of hints) {
@@ -335,6 +338,8 @@ export interface FillInput {
   readonly reading: EngineReading;
   /** What this batch's earlier reading offered: its version stays (FR 5). */
   readonly prior?: readonly RememberedTable[] | undefined;
+  /** The most readings with hints: each is a whole reading of the file. */
+  readonly reads: number;
 }
 
 /**
@@ -361,7 +366,7 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
   const tried = new Set<string>();
 
   /** What memory has for the fields open in `current` and not tried yet. */
-  const candidates = async (current: EngineReading): Promise<Hint[]> => {
+  const candidates = async (current: EngineReading, underHints: boolean): Promise<Hint[]> => {
     const out: Hint[] = [];
     for (const [index, table] of current.tables.entries()) {
       const t = table.firstRecord;
@@ -392,23 +397,43 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
           continue;
         }
         const answers = before?.answers ?? (found && hintOf(field, t, found.recall));
+        // The batch already offers this answer, under the other field the roles answer.
+        if (!before && answers && prior?.fields.some((f) => same(f.answers, answers))) continue;
         if (!answers) continue;
         const file = name === "encoding" || name === "delimiter";
         // One roles answer may settle the amount and the balance: it is given once.
-        if (answers.tables?.[String(t)]?.roles && [...accepted, ...out].some((h) => same(h.answers, answers)))
+        if (
+          answers.tables?.[String(t)]?.roles &&
+          [...accepted, ...out].some((h) => same(h.offer.answers, answers))
+        )
           continue;
-        out.push({ id, table: t, field: name, of: file ? null : t, answers });
+        const offer: RememberedField = {
+          field: name,
+          answers,
+          mark: "as-previous",
+          ...(underHints && { underHints: true as const }),
+        };
+        out.push({ id, table: t, field: name, of: file ? null : t, offer, held: before !== undefined });
       }
     }
     return out;
   };
 
   let current = reading;
-  for (let reads = 0; reads < READS; reads++) {
-    const next = await candidates(current);
-    if (next.length === 0) break;
+  for (let reads = 0; ; reads++) {
+    const next = await candidates(current, reads > 0);
+    // The engine took the batch's own hints before: they alone ask for no reading.
+    if (reads >= input.reads || next.every((h) => h.held)) {
+      accepted.push(...next.filter((h) => h.held));
+      break;
+    }
     accepted.push(...next);
-    current = await input.read(withHints(person, accepted));
+    current = await input.read(
+      withHints(
+        person,
+        accepted.map((h) => h.offer),
+      ),
+    );
     for (let i = accepted.length - 1; i >= 0; i--) {
       const hint = accepted[i]!;
       if (current.rejected.some((r) => r.table === hint.of && r.field === answerKey(hint.field)))
@@ -416,14 +441,34 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
     }
   }
   if (accepted.length > 0 && (current.refused !== null || rows(current) < rows(reading))) return [];
+  // Without a reading a field opened by hints is not seen: it stays until the person answers it (FR 5).
+  for (const prior of input.prior ?? []) {
+    const header = tables.get(prior.table);
+    if (!header) continue;
+    for (const offer of prior.fields.filter((f) => f.underHints)) {
+      const field = offer.field as OpenName;
+      const own: Record<string, unknown> = { ...person.tables?.[String(prior.table)] };
+      // A state is one word of the list.
+      const word = field === "state" ? wordOf(offer.answers, prior.table)?.value : undefined;
+      const answered =
+        word === undefined
+          ? own[answerKey(field)] !== undefined
+          : (person.tables?.[String(prior.table)]?.states ?? []).some((s) => s.value === word);
+      const taken = accepted.some((h) => h.table === prior.table && same(h.offer.answers, offer.answers));
+      if (
+        !answered &&
+        !taken &&
+        !tried.has([prior.table, field, word].filter((x) => x !== undefined).join("|"))
+      )
+        accepted.push({ id: "", table: prior.table, field, of: prior.table, offer, held: true });
+    }
+  }
 
   return [...tables.values()]
     .map((header) => ({
       ...header,
       fields: [
-        ...accepted
-          .filter((h) => h.table === header.table)
-          .map((h): RememberedField => ({ field: h.field, answers: h.answers, mark: "as-previous" })),
+        ...accepted.filter((h) => h.table === header.table).map((h) => h.offer),
         ...[...marked.values()].filter((m) => m.table === header.table).map((m) => m.field),
       ],
     }))

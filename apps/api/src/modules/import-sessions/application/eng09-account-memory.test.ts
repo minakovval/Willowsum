@@ -64,6 +64,7 @@ async function offered(field: string, answers: EngineAnswers, variants: EngineAn
   const confirmed = told(answers)!;
   const read = vi.fn(async () => reading());
   const got = await fillFromMemory({
+    reads: 4,
     find: async () => found(confirmed),
     read,
     person: {},
@@ -198,6 +199,7 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
   it("is not offered for a field the person answered", async () => {
     const find = vi.fn(async () => found(memory));
     const got = await fillFromMemory({
+      reads: 4,
       find,
       read: async () => reading(),
       person: own({ dateOrder: "mdy" }),
@@ -209,6 +211,7 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
 
   it("a changed column's field has no answer (FR-4)", async () => {
     const got = await fillFromMemory({
+      reads: 4,
       find: async () =>
         found(memory, {
           changed: [{ column: 1, saved: null, name: "new" }],
@@ -226,6 +229,7 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
 
   it("an answer the engine rejects is not offered", async () => {
     const got = await fillFromMemory({
+      reads: 4,
       find: async () => found(memory),
       read: async () => reading({ rejected: [{ code: "X", table: 1, field: "dateOrder" }] }),
       person: {},
@@ -237,6 +241,7 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
   it("nothing is offered when the hints refuse the file or lose operations", async () => {
     for (const next of [reading({ refused: "no-transactions" }), reading({ tables: [] })]) {
       const got = await fillFromMemory({
+        reads: 4,
         find: async () => found(memory),
         read: async () => next,
         person: {},
@@ -259,7 +264,7 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
       });
     const read = vi.fn(async () => next());
     const find = vi.fn(async () => found(all));
-    const got = await fillFromMemory({ find, read, person: {}, reading: next() });
+    const got = await fillFromMemory({ find, read, person: {}, reading: next(), reads: 4 });
     expect(read).toHaveBeenCalledTimes(4);
     expect(find).toHaveBeenCalledTimes(1);
     expect(got[0]!.fields).toHaveLength(4);
@@ -280,9 +285,11 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
       null,
       found(memory, { version: 2, recall: { number: memory.fields.number as never } }),
     ]) {
+      const read = vi.fn(async () => reading());
       const got = await fillFromMemory({
+        reads: 1,
         find: async () => now,
-        read: async () => reading(),
+        read,
         person: {},
         reading: reading({
           open: [open("date-order", [own({ dateOrder: "dmy" })]), open("number", [own({ number: "," })])],
@@ -290,7 +297,63 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
         prior,
       });
       expect(got).toEqual(prior);
+      expect(read).not.toHaveBeenCalled();
     }
+  });
+
+  it("after an answer one more reading at most, and only for a new candidate (FR-5)", async () => {
+    const words = ["a", "b", "c"].map((value) => ({ value, meaning: "void" as const }));
+    const all = told(own({ states: words }))!;
+    let at = 0;
+    const next = () => reading({ open: [open("state", [own({ states: [words[at++]!] })])] });
+    const read = vi.fn(async () => next());
+    const got = await fillFromMemory({
+      find: async () => found(all),
+      read,
+      person: {},
+      reading: next(),
+      reads: 1,
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(got[0]!.fields).toHaveLength(1);
+  });
+
+  it("an answer to another field leaves a hint as it was, one found under hints too (FR-5)", async () => {
+    const all = told(
+      own({ dateOrder: "dmy", number: ",", moneyOrDebt: "debt" }),
+      reading({
+        tables: [table(1, { roles: { amount: 2, balance: 4, date: 0 } })],
+      }),
+    )!;
+    // The number's field opens only once the date order is answered.
+    const date = open("date-order", [own({ dateOrder: "dmy" })]);
+    const money = open("balance-meaning", [own({ moneyOrDebt: "debt" })]);
+    const number = open("number", [own({ number: "," })]);
+    const memory = {
+      ...all,
+      fields: { ...all.fields, number: { ground: "person", value: ",", columns: [3] } },
+    };
+    const find = async () => found(memory as Confirmed);
+    const first = await fillFromMemory({
+      find,
+      read: async (held) =>
+        reading({ open: held.tables?.["1"]?.dateOrder ? [date, money, number] : [date, money] }),
+      person: {},
+      reading: reading({ open: [date, money] }),
+      reads: 4,
+    });
+    expect(first[0]!.fields.map((f) => f.field)).toEqual(["date-order", "balance-meaning", "number"]);
+    const read = vi.fn(async () => reading());
+    const got = await fillFromMemory({
+      find,
+      read,
+      person: own({ moneyOrDebt: "money" }),
+      reading: reading({ open: [date] }),
+      prior: first,
+      reads: 1,
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(got).toEqual([{ ...first[0]!, fields: [first[0]!.fields[0], first[0]!.fields[2]] }]);
   });
 });
 
