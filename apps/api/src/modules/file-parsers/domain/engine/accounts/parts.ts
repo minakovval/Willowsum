@@ -99,7 +99,7 @@ const sameCells = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((cell, i) => cell === b[i]);
 
 /** The line with the column names: the last header line above the rows. */
-const columnLine = (table: AccountsTable): number =>
+export const columnLine = (table: Pick<AccountsTable, "headerRecords" | "firstRecord">): number =>
   table.headerRecords.reduce((at, index) => (index < table.firstRecord && index > at ? index : at), -1);
 
 /** The account a row's cells of the account columns name; null when they are all empty. */

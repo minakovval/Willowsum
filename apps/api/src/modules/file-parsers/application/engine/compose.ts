@@ -2,6 +2,8 @@
 // then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
 import {
   AccountsError,
+  columnLine,
+  columnsPerAccount,
   decideAccounts,
   figureLines,
   ENGINE_VERSION,
@@ -21,6 +23,7 @@ import {
   printedPeriod,
   type FormatSigns,
   wordingOf,
+  rowsOfTwoSums,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
 import { masked } from "./plain.ts";
@@ -251,7 +254,8 @@ export function compose(
       row.class === "operation" && !counted.has(row.record) ? [row.record] : [],
     );
   });
-  const unplaced = [...new Set([...outsideMoney, ...left])].sort((a, b) => a - b);
+  const halved = statements.flatMap((read) => twoSumRows(source, read));
+  const unplaced = [...new Set([...outsideMoney, ...left, ...halved])].sort((a, b) => a - b);
   const replaced = range(0, cells.length).filter((record) =>
     cells[record]!.some((cell) => cell.includes("\ufffd")),
   );
@@ -359,6 +363,23 @@ function countedTwice(
     }
   }
   return false;
+}
+
+/**
+ * ENG-08@engine AC 20: a table is not split by columns. Of an operation with money in two columns that may each be an
+ * account's, one sum is taken and the other is in no operation, so its row asks for a look.
+ */
+function twoSumRows({ cells, tables }: Source, read: TableRead): number[] {
+  const operations = read.result!.reading?.operations ?? [];
+  const header = columnLine(tables.find(({ firstRecord }) => firstRecord === read.first)!);
+  if (operations.length === 0 || header < 0) return [];
+  const counted = operations.map(({ record }) => record);
+  // The signs are looked for in the unread rows too: a sum of a row nobody read counts for its column.
+  const unreadRows = read.result!.report.flatMap((line) =>
+    line.class === "operation" || line.class === "unrecognised" ? [line.record] : [],
+  );
+  const rows = [...new Set([...counted, ...unreadRows])].sort((a, b) => a - b);
+  return rowsOfTwoSums(cells, counted, columnsPerAccount(cells[header]!, cells, rows));
 }
 
 const within = (table: FoundTable, record: number): boolean =>

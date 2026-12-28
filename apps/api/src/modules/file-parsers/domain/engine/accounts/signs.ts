@@ -123,26 +123,40 @@ function isBalanceOf(
  * A wide table (FR 8): two or more columns of money under names that are none of the known figures. A column with one
  * sum is not counted, nor a balance under a name no dictionary knows.
  */
-export function columnPerAccount(
+export function columnsPerAccount(
   headers: readonly string[],
   cells: readonly (readonly string[])[],
   rows: readonly number[],
-): boolean {
+): number[] {
   // With no header the dictionaries know (another language, a wrong encoding) no name is known to be an account's.
-  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return false;
+  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return [];
   const found = headers.flatMap((header, column) => {
     const name = header.trim();
     if (name === "" || name.length > LONGEST_HEADER || !/\p{L}/u.test(name) || namesFigure(name)) return [];
     return holdsMoney(cells, rows, column, undefined, 2) ? [column] : [];
   });
-  if (found.length < 2) return false;
+  if (found.length < 2) return [];
   // Each row is summed once: a sum of the others for every column costs the square of the columns.
   const rowCents = new Map(
     rows.map((row) => [row, found.reduce((sum, one) => sum + centsOf(cells[row]![one] ?? ""), 0n)]),
   );
   const balance = found.find((column) => isBalanceOf(cells, rows, column, rowCents));
-  return found.length - (balance === undefined ? 0 : 1) > 1;
+  const sums = found.filter((column) => column !== balance);
+  return sums.length > 1 ? sums : [];
 }
+
+export const columnPerAccount = (...table: Parameters<typeof columnsPerAccount>): boolean =>
+  columnsPerAccount(...table).length > 0;
+
+/** Of `rows`, those with money in two or more of `columns`. */
+export const rowsOfTwoSums = (
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  columns: readonly number[],
+): number[] =>
+  columns.length === 0
+    ? []
+    : rows.filter((row) => columns.filter((column) => centsOf(cells[row]![column] ?? "") !== 0n).length > 1);
 
 const SECTION: ReadonlySet<string> = new Set(
   [

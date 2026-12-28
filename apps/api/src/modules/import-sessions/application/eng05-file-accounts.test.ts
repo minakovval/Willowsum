@@ -559,6 +559,32 @@ describe("ENG-08@engine FR 16: no return to the old reading", { timeout: 30_000 
     expect(file.checks.engine!.review!.rows).toEqual(unread);
   });
 
+  it("ENG-08@engine AC 20: a wide table with sums in both columns of a row — a look at the named rows is required", async () => {
+    const bytes = new TextEncoder().encode(
+      [
+        "Date;Text;Cash;Card",
+        "13.05.2026;Shop 0;-10.00;-1.00",
+        "14.05.2026;Shop 1;-20.00;-2.00",
+        "15.05.2026;Shop 2;-30.00;-3.00",
+        "16.05.2026;Shop 3;100.00;4.00",
+      ].join("\n"),
+    );
+    let reading: EngineReading | undefined;
+    const early = { accounts: { split: "one" } } as EngineAnswers;
+    const first = await parse(bytes, { answers: early, read: (one) => (reading = one) });
+    expect(readiness([first.review], [looked]).ready).toBe(false);
+    const sum = reading!.open.find((one) => one.field === "amount")!.variants[0]!.answers;
+    const file = await parse(bytes, { answers: { ...early, ...sum } });
+    expect(sums(file)).toEqual(["-10", "-20", "-30", "100"]);
+    expect(file.checks.engine!.open).toEqual([]);
+    expect(file.checks.engine!.review).toEqual({ reason: "unrecognised", rows: [2, 3, 4, 5] });
+    expect(readiness([file.review], []).ready).toBe(false);
+    expect(readiness([file.review], [looked]).ready).toBe(true);
+    expect(taken(file, [looked])).toEqual([
+      { accountId: MINE, rows: [2, 3, 4, 5], total: "40.00", issues: [] },
+    ]);
+  });
+
   it.each(["Date;Text;Dare;Avere", "Date;Text;Ut fra konto;Inn på konto"])(
     "ENG-08@engine AC 20: %s, taken for accounts by the old reading — one account and no account question",
     async (header) => {

@@ -46,6 +46,7 @@ export function engineChecksOf(
       ...groups.flatMap((group) => group.review.flatMap((record) => rowOf.get(record) ?? [])),
       ...marked.map(({ row }) => row),
       ...unread.map(({ row }) => row),
+      ...reading.unplaced.flatMap((record) => rowOf.get(record) ?? []),
     ]),
   ].sort((a, b) => a - b);
   const reason = mismatch
