@@ -447,6 +447,42 @@ function joined<T extends { value: string }>(before: readonly T[], now: readonly
 const sameColumns = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && a.every((c) => b.includes(c));
 
+type Words = readonly { readonly value: string; readonly meaning?: string; readonly side?: string }[];
+
+/** Whether a new value keeps what an earlier one said: words that accumulate replace only by another meaning. */
+function keepsValue(was: unknown, now: unknown): boolean {
+  const words = (v: unknown): Words | null =>
+    Array.isArray(v) && typeof v[0] === "object" ? v : ((v as { types?: Words } | null)?.types ?? null);
+  const [before, after] = [words(was), words(now)];
+  if (!before || !after) return canonicalJson(was) === canonicalJson(now);
+  const said = new Map(after.map((w) => [w.value, w.meaning ?? w.side]));
+  return before.every((w) => !said.has(w.value) || said.get(w.value) === (w.meaning ?? w.side));
+}
+
+/**
+ * ENG-09@engine FR 7: the fields whose remembered value a confirmation replaced — `next` is what it saved over `saved`.
+ * A field the file did not confirm, had no value before or whose column changed is no correction.
+ */
+export function replacedFields(
+  saved: AccountFormat,
+  confirmed: Confirmed,
+  next: AccountFormat,
+): AccountFormatField[] {
+  const recalled: Recall = recallIn(saved, next);
+  return ACCOUNT_FORMAT_FIELDS.filter((name) => {
+    const was = recalled[name];
+    if (!confirmed.fields[name] || !was || "empty" in was) return false;
+    const now = next.fields[name];
+    if (!now || "undistinguished" in now) return true;
+    // Debit and credit keep their order: swapped, every sum of the table changes its side.
+    const unmoved =
+      name === "amount"
+        ? canonicalJson(was.columns) === canonicalJson(now.columns)
+        : sameColumns(was.columns, now.columns);
+    return !unmoved || !keepsValue(was.value, now.value);
+  });
+}
+
 export type NextFormat =
   | { readonly kind: "same" }
   | {

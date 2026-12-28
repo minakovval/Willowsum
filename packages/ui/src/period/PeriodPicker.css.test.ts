@@ -24,44 +24,28 @@ describe("CMP-72@poc PeriodPicker styles", () => {
     expect(px("touch-target") - px("space-2")).toBe(36);
   });
 
-  it("CMP-72@poc AC8: one group 36 px high (the same visible height as the search and «Фільтри · N») with a 1 px `border-control` (7B8494) border, radius 8 and `surface-200`; the two controls are divided by a 1 px `line`; each hit area is 44 px", () => {
-    const group = rule(".ws-period-picker");
-    expect(group).toContain("block-size: calc(var(--ws-touch-target) - var(--ws-space-2));");
-    expect(px("touch-target") - px("space-2")).toBe(36);
-    expect(group).toContain("border: 1px solid var(--ws-border-control);");
-    expect(group).toContain("border-radius: var(--ws-radius-md);");
-    expect(radii["radius-md"]).toBe(8);
-    expect(group).toContain("background: var(--ws-surface-200);");
-    expect(rule(".ws-period-current")).toContain("border-inline-start: 1px solid var(--ws-line);");
-    // The visible control is not taller than the group; the 44 px hit area is a pseudo-element, not the height.
-    expect(rule(".ws-period-button")).not.toContain("min-block-size: var(--ws-touch-target);");
-    expect(rule(".ws-period-button")).toContain("block-size: 100%;");
-    for (const selector of [".ws-period-button::after", ".ws-period-current .ws-icon-button::after"]) {
-      const hit = rule(selector);
-      expect(hit).toContain("width: max(100%, var(--ws-touch-target));");
-      expect(hit).toContain("height: max(100%, var(--ws-touch-target));");
-    }
-    expect(px("touch-target")).toBe(44);
-  });
-
-  it("CMP-72@poc AC9: on «Бюджет» the arrows are 36 × 36 px without a border, the period button is 36 px high with a 1 px `border-control` (7B8494) border, and the hit area of each of the three is at least 44 × 44 px", () => {
+  it("CMP-72@poc AC8: the main mode and «Бюджет» are one look — arrows 36 × 36 px without a border, the field 36 px high with a 1 px `border-control` (7B8494) border, radius 8 and `surface-200`", () => {
     const side = "calc(var(--ws-touch-target) - var(--ws-space-2))";
     expect(px("touch-target") - px("space-2")).toBe(36);
-    expect(rule(".ws-period-picker--budget")).toContain("border: 0;");
-    const arrow = rule(".ws-period-picker--budget .ws-period-current .ws-icon-button");
+    // No modifier of a mode in the stylesheet: the tabs of «Бюджет» cannot look different.
+    expect(css).not.toContain("ws-period-picker--");
+    expect(rule(".ws-period-picker")).not.toContain("border:");
+    const arrow = rule(".ws-period-current > .ws-icon-button");
     expect(arrow).toContain(`inline-size: ${side};`);
     expect(arrow).toContain(`block-size: ${side};`);
-    expect(arrow).toContain("position: relative;");
-    const button = rule(".ws-period-picker--budget .ws-period-button");
+    const button = rule(".ws-period-button");
     expect(button).toContain(`block-size: ${side};`);
     expect(button).toContain("border: 1px solid var(--ws-border-control);");
     expect(button).toContain("border-radius: var(--ws-radius-md);");
+    expect(radii["radius-md"]).toBe(8);
+    expect(button).toContain("background: var(--ws-surface-200);");
     expect(button).toContain("font-weight: 600;");
-    expect(button).toContain("position: relative;");
-    for (const selector of [
-      ".ws-period-picker--budget .ws-period-current .ws-icon-button::after",
-      ".ws-period-picker--budget .ws-period-button::after",
-    ]) {
+  });
+
+  it("CMP-72@poc AC9: the hit area of each of the three controls is at least 44 × 44 px", () => {
+    expect(rule(".ws-period-current > .ws-icon-button")).toContain("position: relative;");
+    expect(rule(".ws-period-button")).toContain("position: relative;");
+    for (const selector of [".ws-period-current > .ws-icon-button::after", ".ws-period-button::after"]) {
       const hit = rule(selector);
       expect(hit).toContain("width: max(100%, var(--ws-touch-target));");
       expect(hit).toContain("height: max(100%, var(--ws-touch-target));");

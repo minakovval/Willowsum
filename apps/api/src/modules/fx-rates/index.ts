@@ -11,6 +11,7 @@ export {
   createFxRates,
   createFxReporting,
   createMarketPrices,
+  startBlendedRatesRefresh,
   startFxRatesRefresh,
   startMarketPriceRefresh,
 } from "./adapters/index.ts";

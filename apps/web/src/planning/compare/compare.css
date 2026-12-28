@@ -20,8 +20,33 @@
   gap: var(--ws-space-3);
 }
 
+/* CMP-72: the label of a field of the row stands left of it, and the field is as high as the period field. */
+.cmp-base .ws-select {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+.cmp-base .ws-select-label {
+  flex: none;
+}
+
+.cmp-base .ws-select-box {
+  inline-size: calc(var(--ws-space-8) * 4);
+  max-inline-size: 100%;
+}
+
+.cmp-base .ws-select-control {
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+}
+
+.cmp-base .ws-select-box::after {
+  inset-block: calc(var(--ws-space-1) * -1);
+}
+
 .cmp-base {
-  min-inline-size: calc(var(--ws-space-8) * 5);
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .cmp-full {
@@ -99,6 +124,15 @@
   color: var(--ws-brand);
 }
 
+/* The percent of a difference: its own line under the amount, 12/16 px, muted (right-aligned with the amount cell). */
+.cmp-percent {
+  display: block;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-chart-axis-size);
+  line-height: var(--ws-text-chart-axis-line);
+  font-weight: 400;
+}
+
 .cmp-year {
   /* the visually hidden spoken forms are placed against this box, so they do not widen the page */
   position: relative;
@@ -122,22 +156,4 @@
 .cmp-year th {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-/*
- * Release ds, row D1 (design v2): the controls stand on one line (the list of the base has its label above), and the
- * list is as wide as what it holds. A control without a label is as high as the list, its content in the middle.
- */
-[data-design="v2"] .cmp-toolbar {
-  align-items: flex-end;
-}
-
-[data-design="v2"] .cmp-base {
-  min-inline-size: 0;
-  inline-size: calc(var(--ws-space-8) * 4);
-}
-
-[data-design="v2"] .cmp-toolbar > :not(.cmp-base) {
-  min-block-size: calc(var(--ws-touch-target) - var(--ws-space-1));
-  align-content: center;
 }

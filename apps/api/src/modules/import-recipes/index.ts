@@ -303,6 +303,8 @@ export interface ImportRecipesAccountMemory {
     source: string,
     confirmed: Confirmed,
   ): Promise<Remembered>;
+  /** Whether the account has this format (FR 13: the imports a change may have affected are asked by it). */
+  has(householdId: string, accountId: string, formatId: string): Promise<boolean>;
   /** Every format and version of the account; returns how many formats went. */
   forget(householdId: string, accountId: string, actorId: string): Promise<number>;
 }
@@ -324,6 +326,10 @@ export function createImportRecipesAccountMemory(options: {
   };
   return {
     find: (householdId, accountId, table) => findFormat(deps, householdId, accountId, table),
+    async has(householdId, accountId, formatId) {
+      const formats = await deps.run(householdId, (tx) => tx.formats(accountId));
+      return formats.some((f) => f.id === formatId);
+    },
     async remember(householdId, accountId, actorId, source, confirmed) {
       const done = await rememberFormat(deps, { householdId, accountId, actorId, source, confirmed });
       await handOffNow(audit, householdId, done.handOffs);

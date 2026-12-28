@@ -206,7 +206,7 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
     expect(offenders).toEqual([]);
   });
 
-  it("NFR-15@poc AC3: the hosts the server calls are the mail, CAPTCHA, breached-password and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
+  it("NFR-15@poc AC3: the hosts the server calls are the mail, CAPTCHA, breached-password and central-bank reference services only (NBU, ECB, Frankfurter) — public rates and the NBU registry, not an account of anyone", () => {
     const hosts = new Set<string>();
     for (const f of apiSources) {
       // A host built from the region is read whole, so that only Oracle's own domain passes after it.
@@ -220,6 +220,8 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
       "api.pwnedpasswords.com",
       "bank.gov.ua",
       "www.ecb.europa.eu",
+      // VAL-05@accounts FR 6: the public average of central banks' rates; only dates leave.
+      "api.frankfurter.dev",
       "bank.example",
       "host",
       "app.example.org",
