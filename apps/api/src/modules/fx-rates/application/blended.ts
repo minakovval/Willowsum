@@ -26,7 +26,7 @@ export async function refreshBlendedRates(
 ): Promise<number> {
   const now = deps.clock.now();
   // The source's days are UTC ones; nothing here is a space's «сьогодні» (ARC-03@poc FR 7).
-  const today = now.toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
   const settlingFrom = blendedSettlingFrom(today);
   const stored = await deps.store.storedRange();
   const from = stored ? blendedSettlingFrom(stored.last) : `${today.slice(0, 4)}-01-01`;
