@@ -17,11 +17,20 @@ export function combinedRateFeed(feeds: readonly FxRateFeed[]): FxRateFeed {
   };
   // The past only when every source has it: a history of one source would look complete and is not.
   if (!feeds.every((f) => f.ratesBetween)) return feed;
+  const limited = feeds.filter((f) => f.olderRates);
   return {
     ...feed,
     async ratesBetween(from, to) {
       const parts = await Promise.all(feeds.map((f) => f.ratesBetween!(from, to)));
       return parts.flat();
     },
+    ...(limited.length === 0
+      ? {}
+      : {
+          async olderRates(from: string, to: string) {
+            const parts = await Promise.all(limited.map((f) => f.olderRates!(from, to)));
+            return parts.flat();
+          },
+        }),
   };
 }

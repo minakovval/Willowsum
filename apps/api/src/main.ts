@@ -1299,6 +1299,8 @@ if (config.role === "scheduler") {
         void markReportsRatesChanged(reportsRates);
       } else if (event.kind === "failed")
         logEvent("fx_rates.attempt_failed", "warn", { ...attributes, "error.type": event.errorClass });
+      else if (event.kind === "past-failed")
+        logEvent("fx_rates.past_failed", "warn", { ...attributes, "error.type": event.errorClass });
       else if (event.kind === "alert-sent") logEvent("fx_rates.alert_sent", "info", attributes);
       else logEvent("fx_rates.alert_failed", "error", { ...attributes, "error.type": event.errorClass });
     },

@@ -168,22 +168,20 @@ export function ecbIsCurrent(ecbDate: string, nbuDate: string): boolean {
   return days(nbuDate) - days(ecbDate) <= ECB_MAX_LAG_DAYS;
 }
 
-/**
- * How far back past rates are loaded (VAL-05@accounts). The NBU's range endpoint refuses more than 3 years with all
- * currencies in one request, and the NBU is asked once a day (FR 2), so the whole past has to fit into one request.
- * A later change may add older portions, one a day, if the owner agrees.
- */
-export const HISTORY_YEARS = 3;
+/** How far back past rates are loaded (VAL-05@accounts; owner decision 2026-12-28). */
+export const HISTORY_YEARS = 12;
+/** The most the NBU's range endpoint gives with all currencies in one request. */
+export const NBU_RANGE_YEARS = 3;
 /** The history counts as loaded when it begins at most this many days after its edge (holidays, a passing day). */
 export const HISTORY_SLACK_DAYS = 7;
 
-const addDays = (date: string, days: number): string =>
+export const addDays = (date: string, days: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** The first day of the loaded history: today minus 3 years plus 1 day, so that the range is never longer. */
-export function historyStart(today: string): string {
-  const d = new Date(`${today}T00:00:00Z`);
-  d.setUTCFullYear(d.getUTCFullYear() - HISTORY_YEARS);
+/** The first day of `years` years ending on `to`: `to` minus the years plus 1 day, so never longer. */
+export function historyStart(to: string, years: number = HISTORY_YEARS): string {
+  const d = new Date(`${to}T00:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() - years);
   return addDays(d.toISOString().slice(0, 10), 1);
 }
 
@@ -198,13 +196,16 @@ export interface StoredHistory {
 }
 
 /**
- * From which day an update asks the sources, or null for today only: the history's edge while either source's
- * history does not reach it, else the first day missed (the server was off; the NBU sets a rate for every
- * calendar day).
+ * From which day an update asks the sources, or null for today only: 12 years back while the ECB's history does
+ * not reach that far (its one file has them all), 3 years while the NBU's newest part is missing, else the first
+ * day missed (the server was off; the NBU sets a rate for every calendar day). The NBU gives at most 3 years of
+ * the range; its older years are loaded after the update (`NBU_RANGE_YEARS`).
  */
 export function historyFrom(today: string, stored: StoredHistory): string | null {
-  const edge = historyStart(today);
-  const late = addDays(edge, HISTORY_SLACK_DAYS);
-  const reaches = (first: string | null) => first !== null && first <= late;
-  return reaches(stored.nbuFirst) && reaches(stored.ecbFirst) ? stored.nbuMissingFrom : edge;
+  const reaches = (first: string | null, edge: string) =>
+    first !== null && first <= addDays(edge, HISTORY_SLACK_DAYS);
+  const whole = historyStart(today);
+  const recent = historyStart(today, NBU_RANGE_YEARS);
+  if (!reaches(stored.ecbFirst, whole)) return whole;
+  return reaches(stored.nbuFirst, recent) ? stored.nbuMissingFrom : recent;
 }
