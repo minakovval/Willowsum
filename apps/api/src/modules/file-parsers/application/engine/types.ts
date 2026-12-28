@@ -1,6 +1,7 @@
 // What the composed reading of the new engine takes and returns (ENG-08). Plain JSON on both sides: it crosses the
 // isolated worker's boundary and a later step stores the answers. Money is a decimal string, never a number.
 import type {
+  Basis,
   DateOrder,
   DecimalMark,
   DirectionAnswer,
@@ -148,6 +149,8 @@ export interface EngineTable {
     readonly column: number;
     readonly header: string | null;
     readonly role: string | null;
+    /** ENG-06@engine FR 8: what the role stands on, as the rule says it; shown only, never read back. */
+    readonly basis?: Basis;
     readonly formatSign?: true;
   }[];
   readonly roles: {

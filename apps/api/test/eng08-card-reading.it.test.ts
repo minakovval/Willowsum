@@ -171,7 +171,7 @@ interface Reading {
   }[];
   readonly tables: {
     readonly rows: number;
-    readonly columns: { header: string | null; role: string | null }[];
+    readonly columns: { header: string | null; role: string | null; basis?: string }[];
   }[];
   readonly lines: { record: number; row: number; text: string | null }[];
 }
@@ -284,6 +284,30 @@ describe("ENG-08@engine FR 2: what the card is shown from", () => {
     const read = new Set(amount.variants.map((v) => v.reads![0]!.magnitude));
     expect([...read].sort()).toEqual(["10", "12"]);
     expect(await refusals(space, b)).toContain("engine-fields");
+  });
+});
+
+describe("ENG-06@engine FR 8: the columns of a reading", () => {
+  it("ENG-06@engine AC4: a column of branch codes has no role, and every other column says its role and what it stands on", async () => {
+    const space = await newSpace();
+    const b = await parsed(
+      space,
+      "Date;Branch code;Description;Amount;Balance\r\n21.04.2026;0412;A;-10.00;90.00\r\n23.04.2026;0877;B;-5.00;85.00\r\n25.04.2026;0412;C;40.00;125.00\r\n",
+    );
+    const before = await shown(space, b);
+    const amount = before.open.find((o) => o.field === "amount");
+    if (amount) {
+      const set = amount.variants[0]!.answers;
+      const res = await call(space, "POST", answers(b), { parseId: before.parseId, set });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+    const [table] = (await shown(space, b)).tables;
+    const column = (header: string) => table!.columns.find((c) => c.header === header)!;
+    expect([null, "unused"]).toContain(column("Branch code").role);
+    for (const header of ["Date", "Description", "Amount"]) {
+      expect(column(header).role).not.toBeNull();
+      expect(["proof", "strong", "person", "open"]).toContain(column(header).basis);
+    }
   });
 });
 

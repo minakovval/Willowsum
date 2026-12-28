@@ -25214,6 +25214,7 @@ export interface operations {
                             };
                             tables: {
                                 columns: {
+                                    basis?: string;
                                     column: number;
                                     header: string | null;
                                     role: string | null;

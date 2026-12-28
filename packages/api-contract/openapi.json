@@ -56312,6 +56312,10 @@
                                               "type": "null"
                                             }
                                           ]
+                                        },
+                                        "basis": {
+                                          "type": "string",
+                                          "x-extensible-enum": true
                                         }
                                       },
                                       "required": [

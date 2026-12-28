@@ -144,6 +144,8 @@ const readingSchema = z.object({
           column: z.number().int(),
           header: z.string().nullable(),
           role: code.nullable(),
+          /** ENG-06@engine FR 8: what the role stands on; absent for a parse sealed before it was kept. */
+          basis: code.optional(),
         }),
       ),
       /** How many rows of the table an answer about it touches. */
