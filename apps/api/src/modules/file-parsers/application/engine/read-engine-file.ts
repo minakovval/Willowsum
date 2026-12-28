@@ -21,6 +21,7 @@ import {
   splitTable,
   TABLE_DELIMITERS,
   hasOverlongRun,
+  summaryRows,
   narrowed,
   widened,
   withoutEndMark,
@@ -276,6 +277,33 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
   return finish(notProven(tried[0]!.reading), tried[0]!.candidate);
 }
 
+/**
+ * The tables of a book without those of its summary sheets: such a sheet is then told as skipped, and its rows that
+ * print money stay unplaced. A book of summaries only keeps them all, so that it is asked about and not found empty.
+ */
+function withoutSummaries(
+  { tables, sheetStarts }: ReturnType<typeof findSheetTables>,
+  cells: Source["cells"],
+  unvalued: (record: number, column: number) => boolean,
+): { readonly tables: readonly FoundTable[]; readonly told: ReadonlySet<number> } {
+  const sheetOf = ({ firstRecord }: FoundTable) => sheetStarts.findLastIndex((start) => start <= firstRecord);
+  const summaries = new Map(
+    [...new Set(tables.map(sheetOf))].flatMap((sheet) => {
+      const start = sheetStarts[sheet]!;
+      const own = cells.slice(start, sheetStarts[sheet + 1]);
+      // A formula without a stored value may be a sum nobody would tell of.
+      if (own.some((row, record) => row.some((_, column) => unvalued(start + record, column)))) return [];
+      const rows = summaryRows(own);
+      return rows ? [[sheet, rows.map((record) => start + record)] as const] : [];
+    }),
+  );
+  const kept = tables.filter((table) => !summaries.has(sheetOf(table)));
+  // Every number of a skipped sheet is told, however it is written: it may be an operation.
+  return kept.length > 0
+    ? { tables: kept, told: new Set([...summaries.values()].flat()) }
+    : { tables, told: new Set() };
+}
+
 function readBook(
   bytes: Uint8Array,
   input: EngineInput,
@@ -308,7 +336,7 @@ function readBook(
     cells: shown.cells,
     signs: shown.signs,
     sheets: book.sheets.map((sheet, at) => ({ name: sheet.name, start: found.sheetStarts[at]! })),
-    tables: found.tables,
+    ...withoutSummaries(found, shown.cells, places.unvalued),
     excel,
     numeric: (record, column) => kinds[record]?.[column] === CELL_KINDS.number,
     unvalued: places.unvalued,
