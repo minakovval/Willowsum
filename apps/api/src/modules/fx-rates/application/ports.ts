@@ -31,6 +31,8 @@ export interface RatesOfDate {
   readonly date: string;
   readonly source: string;
   readonly rates: ReadonlyMap<string, Decimal>;
+  /** Official reads only: the newest day the same table has, for any currency, on or before the asked date. */
+  readonly latest?: string;
 }
 
 /**

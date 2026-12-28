@@ -345,6 +345,31 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(card.textContent).not.toContain("≈");
   });
 
+  it("VAL-05@accounts AC17: the stale-rate banner of an average central-bank rate names it, not the NBU", async () => {
+    const stale = summary({
+      approximate: true,
+      staleRateCount: 1,
+      rate: { source: "FRANKFURTER", date: "2026-11-01" },
+      breakdown: [
+        {
+          currency: "UAH",
+          amount: uah("829680.00"),
+          equivalent: eur("18880.00"),
+          rateDate: "2026-11-01",
+          approximate: true,
+          restricted: false,
+          percent: 100,
+        },
+      ],
+    });
+    renderAt("#/money/accounts", api([hryvnia], stale).client);
+    const banner = await screen.findByText("Частина даних не оновлена");
+    const text = plain(banner.closest<HTMLElement>("[role]")!.textContent);
+    expect(text).toContain("Курс на сьогодні ще не отримано");
+    expect(text).toContain("1 лист. 2026 р.");
+    expect(text).not.toContain("НБУ");
+  });
+
   it("FIN-01@poc EC1, DS-07@poc FR 3, DS-03@poc FR 10: no rate for today — the total and the converted amounts show «≈», and the polite «!» banner names the rate's date and closes with «Закрити банер»", async () => {
     const stale = summary({
       approximate: true,

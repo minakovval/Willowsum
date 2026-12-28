@@ -23,7 +23,7 @@ export const BLENDED_RATES_PORT = defineProviderPort("blended-fx-rates", {
 export const FRANKFURTER_BASE_URL = "https://api.frankfurter.dev/v2";
 
 /** A year of about 200 quotes for every calendar day is 3 to 4.5 MB and takes up to 8 s. */
-export const FRANKFURTER_MAX_BYTES = 16 * 1024 * 1024;
+export const FRANKFURTER_MAX_BYTES = 8 * 1024 * 1024;
 export const FRANKFURTER_TIMEOUT_MS = 60_000;
 
 /**
@@ -34,14 +34,12 @@ export const FRANKFURTER_RATE_MIN = "0.000001";
 export const FRANKFURTER_RATE_MAX = "1000000000000";
 const RATE_RE = /^\d{1,30}(\.\d{1,30})?([eE][+-]?\d{1,2})?$/;
 
-const ROWS = z.array(
-  z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    base: z.string(),
-    quote: z.string().regex(/^[A-Z]{3,5}$/),
-    rate: z.object({ numberText: z.string().regex(RATE_RE) }),
-  }),
-);
+const ROW = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  base: z.string(),
+  quote: z.string().regex(/^[A-Z]{3,5}$/),
+  rate: z.object({ numberText: z.string().regex(RATE_RE) }),
+});
 
 /**
  * The answer is `[{"date","base":"EUR","quote","rate"}]`, «1 EUR = rate quote». Each rate is read from its text into
@@ -58,7 +56,9 @@ export function parseFrankfurterRates(text: string, from: string, to: string): P
   );
   const seen = new Set<string>();
   const rates: PivotRate[] = [];
-  for (const row of ROWS.parse(body)) {
+  // Rows are checked one by one: a broken answer stops at its first row, not with an error for each.
+  for (const raw of z.array(z.unknown()).parse(body)) {
+    const row = ROW.parse(raw);
     if (row.base !== ECB_BASE) throw new Error("A rate of another base");
     if (row.date > to) throw new Error("A rate of a later date than asked");
     const at = `${row.date}|${row.quote}`;

@@ -108,13 +108,14 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
           return rows[0] ? { date: rows[0].d, source: rows[0].s, rates: new Map() } : null;
         }
         // The nearest date on or before the requested one with every wanted currency from one source (FR 3).
-        const { rows } = await q.query<{ d: string; s: string; c: string; r: string }>(
+        const { rows } = await q.query<{ d: string; s: string; c: string; r: string; l: string }>(
           `WITH day AS (
              SELECT rate_date, source FROM ${table}
              WHERE currency = ANY($1::text[]) AND rate_date <= $2::date
              GROUP BY rate_date, source HAVING count(*) = $3
              ORDER BY rate_date DESC LIMIT 1)
-           SELECT to_char(r.rate_date, 'YYYY-MM-DD') AS d, r.source AS s, r.currency AS c, r.rate::text AS r
+           SELECT to_char(r.rate_date, 'YYYY-MM-DD') AS d, r.source AS s, r.currency AS c, r.rate::text AS r,
+                  (SELECT to_char(max(rate_date), 'YYYY-MM-DD') FROM ${table} WHERE rate_date <= $2::date) AS l
            FROM ${table} r JOIN day USING (rate_date, source) WHERE r.currency = ANY($1::text[])`,
           [wanted, date, wanted.length],
         );
@@ -122,6 +123,7 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
         return {
           date: rows[0]!.d,
           source: rows[0]!.s,
+          latest: rows[0]!.l,
           rates: new Map(rows.map((row) => [row.c, new Decimal(row.r)])),
         };
       });
@@ -162,6 +164,7 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
           s: string | null;
           ra: string | null;
           rb: string | null;
+          l: string | null;
         }>(
           `WITH req AS (
              SELECT DISTINCT base, a, b, d
@@ -194,11 +197,16 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
                     max(ra) OVER w AS ra, max(rb) OVER w AS rb
              FROM numbered WINDOW w AS (PARTITION BY base, a, b, grp))
            SELECT base, a, b, to_char(at, 'YYYY-MM-DD') AS asked, to_char(day, 'YYYY-MM-DD') AS d,
-                  source AS s, ra::text AS ra, rb::text AS rb
+                  source AS s, ra::text AS ra, rb::text AS rb,
+                  -- The table's newest day up to the asked one (VAL-05@accounts FR 8): the end of the key.
+                  to_char(CASE base
+                    WHEN 'UAH' THEN (SELECT max(rate_date) FROM rates WHERE rate_date <= at)
+                    ELSE (SELECT max(rate_date) FROM eur_rates WHERE rate_date <= at)
+                  END, 'YYYY-MM-DD') AS l
            FROM carried WHERE kind = 1
            UNION ALL
            SELECT q.base, q.a, q.b, to_char(q.d, 'YYYY-MM-DD'), to_char(h.day, 'YYYY-MM-DD'), h.source,
-                  h.ra::text, h.rb::text
+                  h.ra::text, h.rb::text, NULL
            FROM req q
            LEFT JOIN LATERAL (
              (SELECT x.rate_date AS day, x.source, x.rate AS ra, NULL::numeric AS rb
@@ -232,7 +240,9 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
         }
         found.set(
           key(row.base, row.a, row.b, row.asked),
-          rates.size === 0 ? null : { date: row.d!, source: row.s!, rates },
+          rates.size === 0
+            ? null
+            : { date: row.d!, source: row.s!, rates, ...(row.l === null ? {} : { latest: row.l }) },
         );
       }
       return keyed.map((k) => found.get(key(k.base, k.a, k.b, k.date)) ?? null);

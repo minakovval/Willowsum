@@ -657,7 +657,7 @@ export const uk = {
   "newTx.transfer.received": "Сума зарахування",
   "newTx.transfer.received.hint": "у валюті рахунку зарахування",
   "newTx.transfer.sameAccount": "Оберіть інший рахунок зарахування.",
-  "newTx.transfer.rate.loading": "Завантажуємо курс НБУ…",
+  "newTx.transfer.rate.loading": "Завантажуємо курс на дату…",
   "newTx.transfer.rate.ready": "Курс НБУ на {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.readyAverage": "Середній курс центробанків на {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.approximate": "Курс НБУ приблизно, на {date}: 1 {from} = {rate} {to}",
@@ -666,13 +666,13 @@ export const uk = {
   "newTx.transfer.rate.unavailable": "Курс недоступний. Введіть суму зарахування вручну.",
   "newTx.transfer.rate.forbidden": "Курс недоступний для вашої ролі. Введіть суму зарахування вручну.",
   "newTx.transfer.rate.invalid":
-    "Курс НБУ для цієї дати не знайдено. Перевірте дату або введіть суму зарахування вручну.",
-  "newTx.transfer.rate.failed": "Не вдалося завантажити курс НБУ. Введіть суму зарахування вручну.",
+    "Курс для цієї дати не знайдено. Перевірте дату або введіть суму зарахування вручну.",
+  "newTx.transfer.rate.failed": "Не вдалося завантажити курс на дату. Введіть суму зарахування вручну.",
   "newTx.transfer.deviation":
     "Курс за введеними сумами відрізняється від курсу НБУ на {percent} % — понад {threshold} %. Перевірте суми.",
   "newTx.transfer.deviationAverage":
     "Курс за введеними сумами відрізняється від середнього курсу центробанків на {percent} % — понад {threshold} %. Перевірте суми.",
-  "newTx.error.rate": "На цю дату немає курсу НБУ. Дані у формі збережено — змініть дату і спробуйте ще раз.",
+  "newTx.error.rate": "На цю дату немає курсу. Дані у формі збережено — змініть дату і спробуйте ще раз.",
   "newTx.status": "Статус",
   "newTx.status.posted": "Проведена",
   "newTx.status.pending": "Очікує",

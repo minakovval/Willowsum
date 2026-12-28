@@ -147,6 +147,54 @@ describe("VAL-05@accounts: loading the third source (real PostgreSQL)", () => {
     ]);
   });
 
+  it("VAL-05@accounts AC11: a year stored from its middle is asked again from 1 January to the day before", async () => {
+    await blended([
+      ["2024-06-15", "KES", "4"],
+      [TODAY, "KES", "4"],
+    ]);
+    const { feed, asked } = source();
+    await update(feed);
+    expect(asked.slice(1, 3)).toEqual([
+      ["2024-01-01", "2024-06-14"],
+      ["2023-01-01", "2023-12-31"],
+    ]);
+  });
+
+  it.each([
+    ["only its first day", (from: string) => [from]],
+    ["only its last day", (_: string, to: string) => [to]],
+  ])(
+    "VAL-05@accounts AC11: an older year answered with %s is not stored and is asked again",
+    async (_, days) => {
+      const partial = source(
+        "4",
+        () => false,
+        (from, to) => (from === "2025-01-01" ? days(from, to) : [...new Set([from, to])]),
+      );
+      expect(await update(partial.feed)).toEqual({ outcome: "updated", events: ["past-failed", "updated"] });
+      expect(await stored("2025-01-01")).toBeUndefined();
+      expect(await stored("2025-12-31")).toBeUndefined();
+      t += DAY;
+      const next = source();
+      await update(next.feed);
+      expect(next.asked[1]).toEqual(["2025-01-01", "2025-12-31"]);
+    },
+  );
+
+  it("VAL-05@accounts AC11: a past year of a gap answered in part fails the update and stores nothing of it", async () => {
+    await blended([
+      ["1999-01-04", "KES", "4"],
+      ["2025-11-10", "KES", "4"],
+    ]);
+    const { feed } = source(
+      "4",
+      () => false,
+      (from) => [from],
+    );
+    expect((await update(feed)).outcome).toBe("failed");
+    expect(await stored("2025-11-07")).toBeUndefined();
+  });
+
   it("VAL-05@accounts AC12: only the rates of the last 3 days and today's are replaced", async () => {
     await blended([["1999-01-01", "KES", "9"]]);
     await blended(daysOf("2026-12-22", TODAY).map((d) => [d, "KES", "9"]));
@@ -245,24 +293,81 @@ describe("VAL-05@accounts: which source serves a pair (real PostgreSQL)", () => 
     expect(await read("KES", "GEL", TODAY)).toBeNull();
   });
 
-  it("VAL-05@accounts AC16: an official rate more than 3 days older than the third source's gives way to it", async () => {
-    await seed("rates", [["2026-12-20", "KZT", "0.08"]]);
-    await blended([
-      ["2026-12-23", "KZT", "500"],
-      ["2026-12-23", "UAH", "50"],
+  it("VAL-05@accounts AC16: a whole NBU load 10 days behind keeps the NBU's rate and amount", async () => {
+    await seed("rates", [
+      ["2026-12-18", "USD", "40"],
+      ["2026-12-18", "KZT", "0.08"],
     ]);
+    const pairs = [
+      ["KZT", "UAH"],
+      ["USD", "UAH"],
+    ] as const;
+    const before = await Promise.all(pairs.map(([a, b]) => read(a, b, TODAY)));
+    await blended([
+      [TODAY, "USD", "1.5"],
+      [TODAY, "KZT", "500"],
+      [TODAY, "UAH", "60"],
+    ]);
+    expect(await Promise.all(pairs.map(([a, b]) => read(a, b, TODAY)))).toEqual(before);
+    expect(before).toEqual([
+      { rate: "0.08", date: "2026-12-18", source: "NBU" },
+      { rate: "40", date: "2026-12-18", source: "NBU" },
+    ]);
+  });
+
+  it("VAL-05@accounts AC16: a currency the NBU stopped publishing while USD goes on takes the third source", async () => {
+    await seed("rates", [
+      ["2026-12-20", "KZT", "0.08"],
+      ["2026-12-23", "USD", "40"],
+    ]);
+    await blended([
+      ["2026-12-27", "KZT", "500"],
+      ["2026-12-27", "UAH", "50"],
+    ]);
+    // 3 days behind the NBU's own newest day: still published.
     expect((await read("KZT", "UAH", TODAY))!.source).toBe("NBU");
-    await blended([
-      ["2026-12-24", "KZT", "500"],
-      ["2026-12-24", "UAH", "50"],
-    ]);
+    await seed("rates", [["2026-12-24", "USD", "40"]]);
     expect(await read("KZT", "UAH", TODAY)).toEqual({
       rate: "0.1",
-      date: "2026-12-24",
+      date: "2026-12-27",
       source: "FRANKFURTER",
     });
-    // Never a later date than asked: before the 24th the NBU's still serves.
+    // On a date before the source moved on, the NBU's still serves.
     expect((await read("KZT", "UAH", "2026-12-23"))!.source).toBe("NBU");
+  });
+
+  it("VAL-05@accounts AC16: a dropped currency keeps the official rate when the third source has nothing newer", async () => {
+    await seed("rates", [
+      ["2026-12-10", "KZT", "0.08"],
+      [TODAY, "USD", "40"],
+    ]);
+    await blended([
+      ["2026-12-10", "KZT", "500"],
+      ["2026-12-10", "UAH", "50"],
+    ]);
+    expect((await read("KZT", "UAH", TODAY))!.source).toBe("NBU");
+  });
+
+  it("VAL-05@accounts AC16: a currency the ECB stopped publishing while others go on takes the third source", async () => {
+    await seed("eur_rates", [
+      ["2026-12-20", "ISK", "150"],
+      [TODAY, "USD", "1.1"],
+    ]);
+    await blended([[TODAY, "ISK", "160"]]);
+    expect(await read("EUR", "ISK", TODAY)).toEqual({ rate: "160", date: TODAY, source: "FRANKFURTER" });
+  });
+
+  it("VAL-05@accounts AC16: over the ECB's Easter holidays its amount stays", async () => {
+    // Thursday before Good Friday; the next ECB day is after Easter Monday, 2026-04-06.
+    await seed("eur_rates", [
+      ["2026-04-02", "ISK", "150"],
+      ["2026-04-02", "USD", "1.1"],
+    ]);
+    await seed("rates", [["2026-04-06", "USD", "40"]]);
+    const before = await read("EUR", "ISK", "2026-04-06");
+    await blended([["2026-04-06", "ISK", "160"]]);
+    expect(await read("EUR", "ISK", "2026-04-06")).toEqual(before);
+    expect(before).toEqual({ rate: "150", date: "2026-04-02", source: "ECB" });
   });
 
   it("VAL-05@accounts AC15: HRK has no third-source rate from 2023, only the fixed one", async () => {

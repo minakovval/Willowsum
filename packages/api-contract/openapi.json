@@ -101994,7 +101994,7 @@
     "/v1/transactions/transfer-rate": {
       "get": {
         "operationId": "transferQuote",
-        "summary": "The official NBU rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36)",
+        "summary": "The rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36)",
         "tags": [
           "transactions"
         ],

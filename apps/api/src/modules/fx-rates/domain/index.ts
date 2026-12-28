@@ -27,6 +27,8 @@ export {
   stalePeriodKey,
 } from "./rates.ts";
 export {
+  stillPublishes,
+  coversYearPart,
   BLENDED_HISTORY_START,
   BLENDED_SETTLING_DAYS,
   BLENDED_SOURCE,

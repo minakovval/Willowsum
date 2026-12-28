@@ -3,7 +3,6 @@ import {
   ECB_BASE,
   PIVOT_CURRENCY,
   RateUnavailableError,
-  addDays,
   crossRate,
   ecbIsCurrent,
   fixedConversionRate,
@@ -12,7 +11,7 @@ import {
   rateIsStale,
   todayRateIsApproximate,
   STALE_AFTER_MS,
-  ECB_MAX_LAG_DAYS,
+  stillPublishes,
 } from "../domain/index.ts";
 import type { FxRateStore, RatesOfDate } from "./ports.ts";
 
@@ -87,22 +86,24 @@ function pick(ecb: RatesOfDate | null, nbu: RatesOfDate | null): { day: RatesOfD
 /** The currencies the third source must quote for a pair (its base is the euro; the hryvnia has a row). */
 const blendedNeeds = (from: string, to: string): string[] => [from, to].filter((c) => c !== ECB_BASE);
 
+/** Whether an official source has this day and still publishes it. */
+const publishes = (day: RatesOfDate | null): boolean =>
+  day !== null && stillPublishes(day.date, day.latest ?? day.date);
+
 /**
- * Official sources first (VAL-05@accounts FR 8): the third source serves a pair only when neither the NBU nor the
- * ECB has a day for it, or their newest day is more than 3 calendar days older than its day.
+ * Official sources first (VAL-05@accounts FR 8). The third source serves a pair only when neither the NBU nor the
+ * ECB has a day for it, or each that has one no longer publishes it and the third source's day is newer. An official
+ * source that lags as a whole keeps the pair.
  */
 function choose(
   ecb: RatesOfDate | null,
   nbu: RatesOfDate | null,
   blended: RatesOfDate | null,
 ): { day: RatesOfDate; pivot: string } | null {
-  const official = [ecb?.date, nbu?.date]
-    .filter((d) => d !== undefined)
-    .sort()
-    .at(-1);
-  if (blended && (official === undefined || !ecbIsCurrent(official, blended.date)))
-    return { day: blended, pivot: ECB_BASE };
-  return pick(ecb, nbu);
+  const official = pick(ecb, nbu);
+  if (publishes(ecb) || publishes(nbu)) return official;
+  if (blended && (!official || blended.date > official.day.date)) return { day: blended, pivot: ECB_BASE };
+  return official;
 }
 
 /** The amount at a quoted rate, with its marks for display. */
@@ -137,12 +138,9 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
     );
     const ecbCurrencies = ecbNeeds(from, to);
     const ecb = ecbCurrencies ? await deps.store.ratesOnOrBefore(ecbCurrencies, date, "EUR") : null;
-    // An official day this recent cannot lose to the third source: it is then not read at all.
-    const recent = [ecb?.date, nbu?.date].some(
-      (d) => d !== undefined && d >= addDays(date, -ECB_MAX_LAG_DAYS),
-    );
+    // While an official source publishes the pair, the third source is not read at all.
     const [blended] =
-      recent || from === to
+      publishes(ecb) || publishes(nbu) || from === to
         ? [null]
         : await deps.store.ratesOnOrBeforeEach([
             { currencies: blendedNeeds(from, to), date, base: "BLENDED" },

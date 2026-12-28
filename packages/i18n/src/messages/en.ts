@@ -660,7 +660,7 @@ export const en: Messages = {
   "newTx.transfer.received": "Amount received",
   "newTx.transfer.received.hint": "in the receiving account’s currency",
   "newTx.transfer.sameAccount": "Choose a different receiving account.",
-  "newTx.transfer.rate.loading": "Loading the NBU rate…",
+  "newTx.transfer.rate.loading": "Loading the rate for the date…",
   "newTx.transfer.rate.ready": "NBU rate on {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.readyAverage": "Average central-bank rate on {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.approximate": "NBU rate, approximate, on {date}: 1 {from} = {rate} {to}",
@@ -670,14 +670,14 @@ export const en: Messages = {
   "newTx.transfer.rate.forbidden":
     "The rate is not available for your role. Enter the amount received yourself.",
   "newTx.transfer.rate.invalid":
-    "No NBU rate was found for this date. Check the date or enter the amount received yourself.",
-  "newTx.transfer.rate.failed": "Could not load the NBU rate. Enter the amount received yourself.",
+    "No rate was found for this date. Check the date or enter the amount received yourself.",
+  "newTx.transfer.rate.failed": "Could not load the rate for the date. Enter the amount received yourself.",
   "newTx.transfer.deviation":
     "The rate of the entered amounts differs from the NBU rate by {percent} % — more than {threshold} %. Check the amounts.",
   "newTx.transfer.deviationAverage":
     "The rate of the entered amounts differs from the average central-bank rate by {percent} % — more than {threshold} %. Check the amounts.",
   "newTx.error.rate":
-    "There is no NBU rate for this date. Your entries are kept — change the date and try again.",
+    "There is no rate for this date. Your entries are kept — change the date and try again.",
   "newTx.status": "Status",
   "newTx.status.posted": "Posted",
   "newTx.status.pending": "Pending",

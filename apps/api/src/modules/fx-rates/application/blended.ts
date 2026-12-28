@@ -4,6 +4,7 @@ import {
   addDays,
   blendedSettlingFrom,
   calendarYears,
+  coversYearPart,
 } from "../domain/index.ts";
 import type { BlendedRateFeed, BlendedRateStore, FxClock, FxRefreshEvent } from "./ports.ts";
 
@@ -34,6 +35,8 @@ export async function refreshBlendedRates(
   for (const part of calendarYears(from < today ? from : settlingFrom, today)) {
     const rates = await deps.feed.ratesBetween(part.from, part.to);
     if (rates.length === 0) throw new Error("The feed returned no rates");
+    if (part.to < `${today.slice(0, 4)}-01-01` && !coversYearPart(rates, part.from, part.to))
+      throw new Error("A wrong older part");
     await deps.store.save(rates, settlingFrom);
     for (const r of rates) currencies.add(r.currency);
   }
@@ -62,7 +65,7 @@ async function loadOlderYears(
     while (to >= addDays(BLENDED_HISTORY_START, HISTORY_SLACK_DAYS) && !stopping()) {
       const from = `${to.slice(0, 4)}-01-01`;
       const rates = await deps.feed.ratesBetween(from, to);
-      if (rates.length === 0) throw new Error("A wrong older part");
+      if (!coversYearPart(rates, from, to)) throw new Error("A wrong older part");
       await deps.store.save(rates, settlingFrom);
       to = addDays(from, -1);
     }

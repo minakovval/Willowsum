@@ -938,7 +938,7 @@ describe("FIN-03@poc AC30: «Переказ між рахунками» in «Н�
     });
     await toTransfer();
     await typeAmount("100");
-    await waitFor(() => expect(plain(dialog().textContent)).toContain("Завантажуємо курс НБУ"));
+    await waitFor(() => expect(plain(dialog().textContent)).toContain("Завантажуємо курс на дату"));
     expect(disabled("Додати транзакцію")).toBe(true);
     await act(async () => {
       release();
@@ -961,7 +961,7 @@ describe("FIN-03@poc AC30: «Переказ між рахунками» in «Н�
     setup({ "GET /v1/transactions/transfer-rate": problem(422, "VALIDATION_FAILED") });
     await toTransfer();
     await typeAmount("100");
-    await waitFor(() => expect(dialog().textContent).toContain("Курс НБУ для цієї дати не знайдено"));
+    await waitFor(() => expect(dialog().textContent).toContain("Курс для цієї дати не знайдено"));
     expect(dialog().textContent).not.toContain("VALIDATION_FAILED");
   });
 
@@ -977,11 +977,11 @@ describe("FIN-03@poc AC30: «Переказ між рахунками» in «Н�
     expect(field(/Сума зарахування/).value).toBe("");
   });
 
-  it("FIN-03@poc FR 37: a failed quote request (network) is shown as «Не вдалося завантажити курс НБУ»", async () => {
+  it("FIN-03@poc FR 37: a failed quote request (network) is shown as «Не вдалося завантажити курс на дату»", async () => {
     setup({ "GET /v1/transactions/transfer-rate": "network" });
     await toTransfer();
     await typeAmount("100");
-    await waitFor(() => expect(dialog().textContent).toContain("Не вдалося завантажити курс НБУ"));
+    await waitFor(() => expect(dialog().textContent).toContain("Не вдалося завантажити курс на дату"));
   });
 
   it("FIN-03@poc FR 29: two accounts in one currency — no «Сума зарахування», no rate request, the credit is the same amount", async () => {
