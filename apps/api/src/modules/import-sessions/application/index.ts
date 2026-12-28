@@ -27,6 +27,8 @@ export * from "./original.ts";
 export * from "./origin.ts";
 export * from "./restore.ts";
 export * from "./record.ts";
+export * from "./affected-imports.ts";
+export * from "./format-use.ts";
 export * from "./error-file.ts";
 export * from "./statements.ts";
 export * from "./account-rows.ts";
