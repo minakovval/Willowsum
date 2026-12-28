@@ -1,11 +1,11 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
 import { fakeApi, plain, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
  * DS-01@poc (design v2, owner's notes of 2026-12-28): the rows of the cards of «Бюджет». A payment is «name — amount»
- * with «date · status» under it and at most six rows are shown; «…» of an income row and of a group stands beside the
+ * with «date · status» under it, three rows until «Ще N …» expands them, the totals are at the bottom of the cards; «…» of an income row and of a group stands beside the
  * name. Names and amounts are synthetic.
  */
 const id = (n: number) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -49,12 +49,15 @@ const payment = (n: number) => ({
   status: "expected",
   overdueDays: null,
   transactionId: null,
-  paidOn: null,
+  paidOn: null as string | null,
   counted: true,
   interest: null,
 });
 
-async function openBudget(payments: number) {
+type Payment = ReturnType<typeof payment>;
+const paid = (n: number) => ({ ...payment(n), status: "paid", paidOn: payment(n).dueOn });
+
+async function openBudget(payments: number | Payment[], extra: { hash?: string } = {}) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
   const api = fakeApi({
@@ -123,11 +126,13 @@ async function openBudget(payments: number) {
         month: "2026-11",
         from: "2026-11-01",
         to: "2026-11-30",
-        items: Array.from({ length: payments }, (_, i) => payment(i + 1)),
+        items: Array.isArray(payments)
+          ? payments
+          : Array.from({ length: payments }, (_, i) => payment(i + 1)),
       },
     },
   });
-  renderAt("#/planning/budget", api.client);
+  renderAt(extra.hash ?? "#/planning/budget", api.client);
   await screen.findByRole("table");
   return screen.findByRole("list", { name: "Регулярні платежі місяця" });
 }
@@ -158,19 +163,68 @@ describe("DS-01@poc: rows of the cards of «Бюджет» in design v2", () => 
     ]);
   });
 
-  it("DS-01@poc: six payments are all shown", async () => {
-    const list = await openBudget(6);
-    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
-    expect(card("recurring").querySelector(".bud-recurring-more")).toBeNull();
+  const region = () => card("recurring");
+  const more = () => within(region()).queryByRole("button", { name: /^(Ще \d|Згорнути)/ });
+  const all = () => within(region()).queryByRole("link", { name: "Усі платежі" });
+  const rows = (list: HTMLElement) => within(list).getAllByRole("listitem");
+
+  it("BUD-02@poc FR 9: three payments are all shown, with no button and no link", async () => {
+    const list = await openBudget(3);
+    expect(rows(list)).toHaveLength(3);
+    expect(more()).toBeNull();
+    expect(all()).toBeNull();
   });
 
-  it("DS-01@poc: more than six are five rows and «Ще N …» that opens «Регулярні платежі»", async () => {
+  it("BUD-02@poc FR 9: more than three are three rows and «Ще N …», which expands in place and keeps the focus", async () => {
     const list = await openBudget(8);
-    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
-    const more = card("recurring").querySelector<HTMLAnchorElement>("a.bud-recurring-more")!;
-    expect(plain(more.textContent)).toBe("Ще 3 платежі");
-    expect(more.getAttribute("href")).toContain("recurring");
-    expect(plain(card("recurring").textContent)).toContain("0 з 8");
+    expect(rows(list)).toHaveLength(3);
+    const button = more()!;
+    expect(plain(button.textContent)).toBe("Ще 5 платежів");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    button.focus();
+    fireEvent.click(button);
+    expect(rows(list)).toHaveLength(8);
+    expect(more()).toBe(button);
+    expect(plain(button.textContent)).toBe("Згорнути");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(button);
+    expect(all()).toBeNull();
+    // The neighbours keep the height the row had: the grid holds it while the card is expanded.
+    const grid = region().parentElement!;
+    expect(grid.dataset["budCards"]).toBe("expanded");
+    fireEvent.click(button);
+    expect(rows(list)).toHaveLength(3);
+    expect(grid.dataset["budCards"]).toBeUndefined();
+  });
+
+  it("BUD-02@poc FR 9: expanded shows at most eight rows, then «Усі платежі» to «Регулярні платежі»", async () => {
+    const list = await openBudget(11);
+    expect(all()).toBeNull();
+    expect(plain(more()!.textContent)).toBe("Ще 8 платежів");
+    fireEvent.click(more()!);
+    expect(rows(list)).toHaveLength(8);
+    expect(all()!.getAttribute("href")).toContain("recurring");
+  });
+
+  it("BUD-02@poc FR 9: unpaid charges stand first; a paid row has no date beside its status", async () => {
+    const list = await openBudget([paid(1), paid(2), paid(3), payment(4)]);
+    expect(rows(list).map((r) => r.querySelector(".bud-recurring-name")!.textContent)).toEqual([
+      "Платіж 4",
+      "Платіж 1",
+      "Платіж 2",
+    ]);
+    expect(rows(list)[0]!.querySelector(".bud-recurring-date")).not.toBeNull();
+    expect(rows(list)[1]!.querySelector(".bud-recurring-date")).toBeNull();
+  });
+
+  it("BUD-02@poc FR 9: the totals are the last line of «Дохід» and «Регулярні платежі»", async () => {
+    await openBudget(2);
+    const income = card("income").querySelector("section > :last-child")!;
+    expect(plain(income.textContent)).toBe("Отримано з 100 €100 €");
+    const left = region().querySelector("section > :last-child")!;
+    expect(plain(left.textContent)).toBe("Ще сплатити1 €");
+    expect(card("income").querySelector(".bud-figures")).toBeNull();
+    expect(region().querySelector(".bud-figures")).toBeNull();
   });
 
   it("DS-01@poc: the name of an income row and of a group is its rename button; «+» ends the group row", async () => {

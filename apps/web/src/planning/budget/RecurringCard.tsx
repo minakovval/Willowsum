@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
 import { Button, Icon, Skeleton, StatusMark, Tooltip, useDesign } from "@willowsum/ui";
 import type { MessageKey } from "@willowsum/i18n";
@@ -18,8 +18,9 @@ import { loadRecurringMonth, paidOf, type MonthCharge } from "./recurringMonth.t
  * under the budget's «Очікувані платежі» figure (BUD-02 FR 16, «—» when not known). States: loading (skeleton), error
  * (with «Спробувати ще раз»), empty («Цього місяця регулярних платежів немає»), `items: null` (no history for the month).
  *
- * In design v2 (DS-01 «щільність карток») a payment is «назва — сума» with «дата · статус» in one line under it, and at
- * most `ROWS` rows are shown: beyond that the first `ROWS - 1` and «Ще N …», which opens the page.
+ * In design v2 (BUD-02 FR 9) a payment is «назва — сума» with «дата · статус» in one line under it (a paid one only the
+ * status, which has the date), unpaid charges first. Three rows are shown; «Ще N …» expands the card in place (at most
+ * `MAX_ROWS`, then «Усі платежі»). The figure is the card's bottom line, «Ще сплатити».
  */
 export function RecurringCard({ view }: { view: BudgetView }) {
   const { t, locale } = useI18n();
@@ -33,21 +34,24 @@ export function RecurringCard({ view }: { view: BudgetView }) {
   );
   const { result, reload } = useLoad(load);
   const items = result.state === "ready" ? result.data.items : null;
+  const [design, designRef] = useDesign();
+  const v2 = design === "v2";
+  const known = expected === null || expected.categories.length > 0;
+  const sum =
+    expected === null
+      ? t("planning.budget.recurring.unknown")
+      : formatMoneyWhole(locale, expected.total.amount, expected.total.currency);
   const figure =
-    expected !== null && expected.categories.length === 0 ? null : (
+    !v2 && known ? (
       <dl className="bud-figures">
         <div>
           <dt>{t("planning.budget.recurring.expected")}</dt>
-          <dd>
-            {expected === null
-              ? t("planning.budget.recurring.unknown")
-              : formatMoneyWhole(locale, expected.total.amount, expected.total.currency)}
-          </dd>
+          <dd>{sum}</dd>
         </div>
       </dl>
-    );
+    ) : null;
   return (
-    <section className="bud-card" aria-labelledby="bud-recurring-title">
+    <section ref={designRef} className="bud-card" aria-labelledby="bud-recurring-title">
       <div className="bud-card-head">
         <h2 id="bud-recurring-title" className="ws-text-heading-3 bud-card-title">
           {title}
@@ -81,28 +85,63 @@ export function RecurringCard({ view }: { view: BudgetView }) {
       ) : items.length === 0 ? (
         <p className="ws-muted">{t("planning.budget.recurring.none")}</p>
       ) : (
-        <Charges items={items} />
+        <Charges items={items} v2={v2} />
       )}
+      {v2 && known ? (
+        <p className="bud-income-total bud-card-total">
+          <span>{t("planning.budget.recurring.left")}</span>
+          <strong>{sum}</strong>
+        </p>
+      ) : null}
     </section>
   );
 }
 
-/** As the card «Дохід» beside it (`INCOME_ROWS`). */
-const ROWS = 6;
+/** The rows of the closed card and the most rows of the expanded one (BUD-02 FR 9). */
+const ROWS = 3;
+const MAX_ROWS = 8;
 
-function Charges({ items }: { items: readonly MonthCharge[] }) {
+const unpaid = (c: MonthCharge) => c.status === "expected" || c.status === "overdue";
+const paid = (c: MonthCharge) => c.status === "paid" || c.status === "paid-late";
+
+/**
+ * While the card is expanded the other cards of its row keep the height the row had (`height`, px): the grid holds
+ * it and `budget.css` gives it to them where the cards stand side by side.
+ */
+function useRowHeight(list: { current: HTMLElement | null }, height: number | null) {
+  useLayoutEffect(() => {
+    const grid = list.current?.closest<HTMLElement>(".plan-grid");
+    if (height === null || !grid) return;
+    grid.dataset["budCards"] = "expanded";
+    grid.style.setProperty("--bud-cards-height", `${height}px`);
+    return () => {
+      delete grid.dataset["budCards"];
+      grid.style.removeProperty("--bud-cards-height");
+    };
+  }, [list, height]);
+}
+
+function Charges({ items, v2 }: { items: readonly MonthCharge[]; v2: boolean }) {
   const { t, locale } = useI18n();
-  const [design, designRef] = useDesign();
-  const v2 = design === "v2";
+  const list = useRef<HTMLUListElement>(null);
+  // The height of the row before the card expanded; `null` while it is closed.
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
+  useRowHeight(list, rowHeight);
+  const expanded = rowHeight !== null;
   const { settled, charges } = paidOf(items);
-  const shown = v2 && items.length > ROWS ? items.slice(0, ROWS - 1) : items;
-  const rest = items.length - shown.length;
+  const ordered = v2 ? [...items.filter(unpaid), ...items.filter((c) => !unpaid(c))] : items;
+  const shown = v2 ? ordered.slice(0, expanded ? MAX_ROWS : ROWS) : ordered;
+  const rest = items.length - ROWS;
+  const toggle = (e: MouseEvent<HTMLElement>) => {
+    const region = e.currentTarget.closest<HTMLElement>(".plan-region");
+    setRowHeight(expanded ? null : (region?.offsetHeight ?? 0));
+  };
   return (
     <>
       <p className="ws-muted bud-recurring-summary">
         {t("planning.budget.recurring.paidOf", { paid: settled, total: charges })}
       </p>
-      <ul ref={designRef} className="bud-recurring-list" aria-label={t("planning.budget.recurring.list")}>
+      <ul ref={list} className="bud-recurring-list" aria-label={t("planning.budget.recurring.list")}>
         {shown.map((c) => {
           const date = <span className="bud-recurring-date">{shortDate(locale, c.dueOn)}</span>;
           const name = <span className="bud-recurring-name">{c.name}</span>;
@@ -123,7 +162,7 @@ function Charges({ items }: { items: readonly MonthCharge[] }) {
                   {name}
                   {amount}
                   <span className="bud-recurring-meta">
-                    {date}
+                    {paid(c) ? null : date}
                     {status}
                   </span>
                 </>
@@ -139,12 +178,29 @@ function Charges({ items }: { items: readonly MonthCharge[] }) {
           );
         })}
       </ul>
-      {rest > 0 ? (
+      {v2 && expanded && items.length > MAX_ROWS ? (
         <a className="bud-recurring-more" href={hrefFor(RECURRING.path)}>
-          {t(`planning.budget.recurring.more.${new Intl.PluralRules(locale).select(rest)}` as MessageKey, {
-            count: String(rest),
-          })}
+          {t("planning.budget.recurring.all")}
         </a>
+      ) : null}
+      {v2 && rest > 0 ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          className="bud-recurring-more"
+          expanded={expanded}
+          label={
+            expanded
+              ? t("planning.budget.recurring.collapse")
+              : t(
+                  `planning.budget.recurring.more.${new Intl.PluralRules(locale).select(rest)}` as MessageKey,
+                  {
+                    count: String(rest),
+                  },
+                )
+          }
+          onClick={toggle}
+        />
       ) : null}
     </>
   );
