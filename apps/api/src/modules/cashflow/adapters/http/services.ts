@@ -66,7 +66,7 @@ export function cashflowReads(ports: CashflowPorts): CashflowReads {
     transactions: (householdId, accountIds, from, to) =>
       ports.transactions.inPeriod(householdId, accountIds, from, to),
     categoriesOf: (householdId, ids) => ports.categorization.categoriesOf(householdId, ids),
-    pendingTransferSides: (householdId) => ports.transfers.pendingSides(householdId),
+    pendingTransferSides: (householdId, into) => ports.transfers.pendingSides(householdId, into),
     // The cap before any sum or conversion: the rates' reader adds the amounts up itself (#567, #573). An amount over
     // 15 integer digits, before or after conversion, is left out and counted with the unavailable ones — never a 500.
     async convert(amounts, currency) {

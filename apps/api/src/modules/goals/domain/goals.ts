@@ -2,6 +2,7 @@ import {
   currencyInfo,
   Decimal,
   DomainError,
+  flowOf,
   isCalendarDate,
   isCurrencyAcceptedOn,
   isCurrencyCode,
@@ -347,30 +348,18 @@ export interface CushionCategory {
   readonly mergedInto: string | null;
 }
 
-/** A merged («retired») category counts in the one it went to; null — none in use (counted as uncategorised). */
-function resolveCategory(
-  categories: ReadonlyMap<string, CushionCategory>,
-  id: string | null,
-): CushionCategory | null {
-  let c = id === null ? undefined : categories.get(id);
-  for (let i = 0; c && c.state === "retired" && i < 8; i++)
-    c = c.mergedInto ? categories.get(c.mergedInto) : undefined;
-  return c && c.state !== "retired" ? c : null;
-}
-
 /**
  * FR 10: whether an amount counts in spending as the budget counts it (BUD-02@PoC FR 12, edge cases; BUD-01@PoC FR 1):
  * any amount of an expense category (an outflow adds, a refund takes away); an uncategorised outflow; never income or
- * service categories («Переказ», «Коригування») and never an uncategorised inflow.
+ * service categories («Переказ», «Коригування») and never an uncategorised inflow — the one rule `flowOf`.
  */
 export function countsAsSpending(
   categories: ReadonlyMap<string, CushionCategory>,
   categoryId: string | null,
   amount: Money,
+  asIncome?: boolean,
 ): boolean {
-  const c = resolveCategory(categories, categoryId);
-  if (c === null) return amount.isNegative();
-  return c.kind === "expense";
+  return flowOf(categories, categoryId, amount, asIncome).flow === "spending";
 }
 
 /**
@@ -378,12 +367,16 @@ export function countsAsSpending(
  * count ({@link countsAsSpending}); never below 0 (refunds beyond the window's spending).
  */
 export function cushionSpending(
-  amounts: readonly { readonly categoryId: string | null; readonly amount: Money }[],
+  amounts: readonly {
+    readonly categoryId: string | null;
+    readonly amount: Money;
+    readonly asIncome?: boolean;
+  }[],
   categories: ReadonlyMap<string, CushionCategory>,
   currency: string,
 ): Money {
   let total = Money.zero(currency);
   for (const a of amounts)
-    if (countsAsSpending(categories, a.categoryId, a.amount)) total = total.minus(a.amount);
+    if (countsAsSpending(categories, a.categoryId, a.amount, a.asIncome)) total = total.minus(a.amount);
   return total.isNegative() ? Money.zero(currency) : total;
 }
