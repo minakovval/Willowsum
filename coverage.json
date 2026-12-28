@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-28T20:11:22.178Z",
-  "sha": "950f49c908a5cebe2855f5818b9679478aea1f38",
+  "generatedAt": "2026-12-28T20:33:42.520Z",
+  "sha": "cadea6c5d797ed48d94f14492bca63987385ef0c",
   "releases": [
     {
       "release": "PoC",
@@ -108,20 +108,20 @@
       "release": "accounts",
       "slices": 69,
       "FR": {
-        "covered": 597,
-        "total": 700
+        "covered": 601,
+        "total": 704
       },
       "AC": {
-        "covered": 460,
-        "total": 560
+        "covered": 469,
+        "total": 569
       },
       "EC": {
         "covered": 71,
         "total": 83
       },
       "items": {
-        "covered": 1128,
-        "total": 1343
+        "covered": 1141,
+        "total": 1356
       }
     },
     {
@@ -268,20 +268,20 @@
       "release": "capital-1",
       "slices": 63,
       "FR": {
-        "covered": 21,
-        "total": 402
+        "covered": 25,
+        "total": 406
       },
       "AC": {
-        "covered": 17,
-        "total": 398
+        "covered": 26,
+        "total": 407
       },
       "EC": {
         "covered": 3,
         "total": 87
       },
       "items": {
-        "covered": 41,
-        "total": 887
+        "covered": 54,
+        "total": 900
       }
     },
     {
@@ -428,20 +428,20 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 166,
-        "total": 1073
+        "covered": 170,
+        "total": 1077
       },
       "AC": {
-        "covered": 186,
-        "total": 1032
+        "covered": 195,
+        "total": 1041
       },
       "EC": {
         "covered": 57,
         "total": 288
       },
       "items": {
-        "covered": 409,
-        "total": 2393
+        "covered": 422,
+        "total": 2406
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3901,
-    "mentions": 23698
+    "covered": 3914,
+    "mentions": 23741
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -4793,20 +4793,33 @@
     "VAL-04:bf160d2e5ce17382",
     "VAL-04:e82eb66c5a65de53",
     "VAL-05:025d7a151f247935",
+    "VAL-05:02c6d2ed057d07d1",
     "VAL-05:081cce39c8569683",
     "VAL-05:1a4ffa05e2d059c5",
     "VAL-05:2254ba377a93d59f",
     "VAL-05:2a761a192c951107",
+    "VAL-05:392accadb0de776f",
     "VAL-05:39eae0cc232bf757",
+    "VAL-05:3b4b425896c74c1d",
+    "VAL-05:4561c323770b0ead",
     "VAL-05:48e5dd9e98c3a453",
+    "VAL-05:538879feaa2e014e",
     "VAL-05:53eed5a0db75bd44",
+    "VAL-05:5417953fa043773d",
     "VAL-05:6b8c26bfd5d32bc2",
     "VAL-05:75934a98737e151b",
+    "VAL-05:76945b9ad4e72b78",
+    "VAL-05:865addf8abbbb522",
+    "VAL-05:87496098231e48a4",
+    "VAL-05:943c2068be52ca88",
+    "VAL-05:946715ac7f0b8923",
     "VAL-05:a30afd4081294b77",
     "VAL-05:bb59dbc43533e611",
     "VAL-05:cfc86b1505de7341",
     "VAL-05:d51f71666bb11a0c",
+    "VAL-05:e7838e624a5cbdd2",
     "VAL-05:f7f25bb710177e34",
+    "VAL-05:fae80a32b22b5864",
     "VAL-05:fdd9c99408c1cb1a"
   ],
   "blocks": [
@@ -8679,20 +8692,20 @@
     "slice": "accounts",
     "slices": 69,
     "FR": {
-      "covered": 597,
-      "total": 700
+      "covered": 601,
+      "total": 704
     },
     "AC": {
-      "covered": 460,
-      "total": 560
+      "covered": 469,
+      "total": 569
     },
     "EC": {
       "covered": 71,
       "total": 83
     },
     "items": {
-      "covered": 1128,
-      "total": 1343
+      "covered": 1141,
+      "total": 1356
     },
     "features": [
       {
@@ -10402,20 +10415,20 @@
         "sectionName": "Валідація",
         "block": "money",
         "FR": {
-          "covered": 5,
-          "total": 5
+          "covered": 9,
+          "total": 9
         },
         "AC": {
-          "covered": 8,
-          "total": 8
+          "covered": 17,
+          "total": 17
         },
         "EC": {
           "covered": 0,
           "total": 0
         },
         "items": {
-          "covered": 13,
-          "total": 13
+          "covered": 26,
+          "total": 26
         },
         "fingerprintErrors": 0,
         "status": "готово"
