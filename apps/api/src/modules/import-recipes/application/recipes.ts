@@ -66,10 +66,13 @@ export const RECIPE_NAME_MAX = 120;
 export const ACCOUNT_VALUE_FIELD = "importRecipes.accountValue";
 
 export const RECIPE_ENTITY = "import-recipes.recipe" as const;
+export const ACCOUNT_FORMAT_ENTITY = "import-recipes.account-format" as const;
 export const HAND_OFF_ACTIONS = ["create", "update", "delete"] as const;
 
 /** The audit entry of a recipe's change, carried by the hand-off job: ids, versions and counts only. */
 export interface RecipeHandOff {
+  /** Absent — a recipe. */
+  readonly entityType?: typeof ACCOUNT_FORMAT_ENTITY | undefined;
   readonly entityId: string;
   readonly actorAccountId: string;
   readonly action: (typeof HAND_OFF_ACTIONS)[number];
@@ -82,7 +85,7 @@ export interface RecipeHandOff {
 }
 
 export const handOffKey = (h: RecipeHandOff): string =>
-  `${RECIPE_ENTITY}:${h.action}:${h.entityId}:${h.changeId}`;
+  `${h.entityType ?? RECIPE_ENTITY}:${h.action}:${h.entityId}:${h.changeId}`;
 
 export interface RecipesTx {
   /** Serialises the space's saves for the rest of the transaction (the ceiling is counted under it). */

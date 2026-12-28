@@ -15,6 +15,7 @@ import {
   type OpenField,
   type PreviousStatement,
   type SearchResult,
+  type DirectionAnswer,
   type Variant,
   looksUnsplit,
   type FormatSigns,
@@ -49,6 +50,8 @@ export interface Source {
   readonly unvalued?: (record: number, column: number) => boolean;
   /** The number the old reading of the file gives the record's row. */
   readonly rowOf: (record: number) => number;
+  /** Records told as unread money whatever their notation: the numbered rows of a skipped summary sheet. */
+  readonly told?: ReadonlySet<number>;
 }
 
 const range = (from: number, to: number): number[] =>
@@ -226,6 +229,7 @@ export function compose(
   // A short whole number with words is told unless the words name a balance or a total.
   const outsideMoney = unread.filter(
     (record) =>
+      source.told?.has(record) ||
       printsMoney(source, record) ||
       (!figures.has(record) &&
         (looksUnsplit(cells[record]!) ||
@@ -570,8 +574,32 @@ function variantOf(table: number, kept: EngineTableAnswers, variant: Variant): E
   };
 }
 
+/** A row whose side only its own answer can give: neither a type nor a balance speaks for it. */
+function directionAsked(result: SearchResult) {
+  const { direction, directionRecords, money } = result;
+  if (!direction || result.balance !== null) return null;
+  const typable = new Set(money?.typable);
+  const at = direction.rows.findIndex(
+    (row, i) => row.amount === null && !!row.magnitude && !typable.has(directionRecords[i]!),
+  );
+  if (at < 0) return null;
+  const sides = direction.rows[at]!.rule.alive.filter((side) => side === "in" || side === "out");
+  const record = directionRecords[at]!;
+  const answers: DirectionAnswer[] = (sides.length > 0 ? sides : (["out", "in"] as const)).map((value) => ({
+    field: "row",
+    row: record,
+    value,
+  }));
+  return { record, answers };
+}
+
 /** The variants of a field the search shows no ready answers for. */
-function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField): EngineVariant[] {
+function plainVariants(
+  table: number,
+  kept: EngineTableAnswers,
+  field: OpenField,
+  result: SearchResult,
+): EngineVariant[] {
   const give = (more: EngineTableAnswers): EngineVariant => ({
     answers: { tables: { [table]: { ...kept, ...more } } },
   });
@@ -584,6 +612,11 @@ function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField
   if (field.field === "record-class") {
     return field.variants.map((value) =>
       give({ recordClasses: [...(kept.recordClasses ?? []), { record: field.record, value }] }),
+    );
+  }
+  if (field.field === "direction" && field.variants === null) {
+    return (directionAsked(result)?.answers ?? []).map((answer) =>
+      give({ direction: [...(kept.direction ?? []), answer] }),
     );
   }
   return [];
@@ -621,9 +654,12 @@ function openOf(read: TableRead): EngineOpenField[] {
         table,
         variants: ready.length
           ? ready.map((variant) => variantOf(table, kept, variant))
-          : plainVariants(table, kept, field),
+          : plainVariants(table, kept, field, result),
         example:
           exampleOf(field) ??
+          (field.field === "direction" && field.variants === null
+            ? directionAsked(result)?.record
+            : undefined) ??
           own?.examples[0] ??
           (shown.kind === "rows" ? (shown.examples[0] ?? null) : null),
         unshown: own?.unshown ?? 0,

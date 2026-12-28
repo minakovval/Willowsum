@@ -588,6 +588,10 @@
   justify-content: flex-end;
   gap: var(--ws-space-2);
 }
+.bud-wiz-order {
+  display: flex;
+  justify-content: flex-end;
+}
 .bud-wiz-group-add {
   text-align: end;
 }
@@ -694,21 +698,7 @@
   gap: var(--ws-space-1);
 }
 
-/* BUD-02@PoC FR 21: the «…» of a row of the card «Дохід» is compact (24 px is the minimum target of WCAG 2.2 AA; here 32 px), so it stays at the end of the figures. */
-.bud-income-figures .ws-icon-button {
-  min-inline-size: var(--ws-space-6);
-  min-block-size: var(--ws-space-6);
-  margin-block: calc(var(--ws-space-2) * -1);
-  vertical-align: middle;
-}
-
-/* DS-09@ds FR 4: in design v2 this 32 px «…» is a small icon button with `radius-sm`; design v1 keeps radius-md. */
-[data-design="v2"] .bud-income-figures .ws-icon-button {
-  border-radius: var(--ws-radius-sm);
-}
-
 /* The menu root is as wide as its button (the width: 100% of a menu root would take a whole line). */
-.bud-income-figures .ws-menu-root,
 .bud-row-actions .ws-menu-root {
   display: inline-flex;
   inline-size: auto;
@@ -894,26 +884,42 @@
   text-transform: none;
 }
 
-/* Design v2 (DS-01 alignment): «…» of an income row and of a group stands beside the name, so sums and shares keep one
-   right edge; the mark ✓ stands before the share. */
-[data-design="v2"] .bud-income-list .bud-name :is(.ws-menu-root, .ws-icon-button) {
-  display: inline-flex;
-  inline-size: auto;
-  vertical-align: middle;
-}
-
-[data-design="v2"] .bud-income-list .bud-name .ws-icon-button {
-  margin-block: calc(var(--ws-space-2) * -1);
-}
-
+/* Design v2 (DS-01 alignment): the mark ✓ stands before the share, so sums and shares keep one right edge. */
 [data-design="v2"] .bud-income-tail .bud-income-mark {
   order: -1;
 }
 
-[data-design="v2"] .bud-group th :is(.ws-menu-root, .ws-icon-button) {
+/* Owner, 2026-12-28: a name that renames on press. Plain text at rest; the pencil keeps its place, so hover and focus
+   move nothing. The hit area is 24 px high (WCAG 2.2 AA). */
+.bud-rename.ws-button {
   display: inline-flex;
-  inline-size: auto;
-  margin-inline-start: var(--ws-space-1);
-  margin-block: calc(var(--ws-space-2) * -1);
-  vertical-align: middle;
+  justify-content: flex-start;
+  gap: var(--ws-space-1);
+  min-inline-size: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+}
+.bud-rename.ws-button::after {
+  width: 100%;
+  height: calc(100% + var(--ws-space-1) * 2);
+}
+.bud-rename .ws-button-label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bud-rename .ws-button-slot {
+  flex: none;
+  order: 1;
+  color: var(--ws-ink-muted);
+  opacity: 0;
+}
+.bud-rename:hover .ws-button-slot,
+.bud-rename:focus-visible .ws-button-slot {
+  opacity: 1;
 }

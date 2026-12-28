@@ -1,5 +1,6 @@
 import { Money } from "@willowsum/domain-kernel";
 import { AUDIT_MASK } from "../../audit/index.ts";
+import { groupBy } from "../../../platform/lists/group-by.ts";
 import type { Entry, Ledger, PostInput } from "../../ledger/index.ts";
 import {
   splitAuditFields,
@@ -141,6 +142,11 @@ export interface HandOffDeps {
   };
   readonly ledger: Pick<Ledger, "post" | "correct" | "reverse" | "liveEntries">;
   readonly audit: TransactionAudit;
+}
+
+/** What `applyHandOffs` needs besides: the journal's bulk posting and reading. */
+export interface BatchHandOffDeps extends HandOffDeps {
+  readonly ledger: HandOffDeps["ledger"] & Pick<Ledger, "postMany" | "liveEntriesOf">;
 }
 
 export const SOURCE_MODULE = "transactions";
@@ -355,6 +361,56 @@ async function matchTransfers(
   }
 }
 
+/** The row's own event as it is posted, but for its key. */
+function ownInput(
+  transactionId: string,
+  ledgerAccountId: string,
+  own: OwnEvent,
+): Omit<PostInput, "idempotencyKey"> {
+  return {
+    source: source(transactionId),
+    operationDate: own.date,
+    event: {
+      type: EVENT,
+      account: ledgerAccountId,
+      amount: own.amount,
+      ...(own.fee ? { fee: own.fee } : {}),
+    },
+  };
+}
+
+/**
+ * The key of a row's event when none is in effect. The first event of a transaction posted from the start keeps the key
+ * of its create; a later one (posted after «Очікує», or again after going back to it, or after a transfer's mark is
+ * removed) the key of the row's version, so a reversed event is never reused (#264 item 8: the idempotency key returns
+ * the entry it made, reversed or not, so a later posting of the same transaction needs a key no earlier posting used —
+ * the row's version is new each time).
+ */
+const postingKey = (row: StoredTransaction, transactionId: string) =>
+  row.version === 1
+    ? `transactions.create:${transactionId}`
+    : `transactions.post:${transactionId}:${row.version}`;
+
+/**
+ * #257 item 2: a key already used returns its (reversed) entry and posts nothing; the old order could leave a row of
+ * version 1 whose only entry is reversed. Never report success then: the job fails and the recovery shows it.
+ */
+function assertInEffect(live: readonly Entry[], posted: Entry): void {
+  if (!live.some((entry) => entry.id === posted.id))
+    throw new Error("the transaction's journal event is reversed and was not posted again");
+}
+
+/** Whether the entry in effect is the row's event already. */
+function matches(inEffect: Entry, ledgerAccountId: string, own: OwnEvent): boolean {
+  // IMP-02 FR 5: the fee leg in effect is the row's fee (none — none).
+  const feeInEffect = inEffect.legs.find((l) => l.kind === "fee")?.amount ?? null;
+  return (
+    inEffect.operationDate === own.date &&
+    signedOn(inEffect, ledgerAccountId, own.amount.currency).equals(own.amount) &&
+    (own.fee ? feeInEffect !== null && feeInEffect.equals(own.fee) : feeInEffect === null)
+  );
+}
+
 /** The row's own `transaction` event made to match `own`: posted, corrected or reversed as needed. */
 async function matchOwnEvent(
   deps: HandOffDeps,
@@ -374,43 +430,17 @@ async function matchOwnEvent(
     await deps.ledger.reverse(householdId, extra.id, `transactions.delete:${extra.id}`);
   const inEffect = live.at(-1);
   const ledgerAccountId = await ledgerAccountOf(deps, householdId, row);
-  const replacement = {
-    source: source(transactionId),
-    operationDate: own.date,
-    event: {
-      type: EVENT,
-      account: ledgerAccountId,
-      amount: own.amount,
-      ...(own.fee ? { fee: own.fee } : {}),
-    },
-  } as const;
+  const replacement = ownInput(transactionId, ledgerAccountId, own);
   if (!inEffect) {
-    // The first event of a transaction posted from the start keeps the key of its create; a later one (posted after
-    // «Очікує», or again after going back to it, or after a transfer's mark is removed) the key of the row's version,
-    // so a reversed event is never reused (#264 item 8: the idempotency key returns the entry it made, reversed or not,
-    // so a later posting of the same transaction needs a key no earlier posting used — the row's version is new each time).
     const posted = await deps.ledger.post(householdId, {
       ...replacement,
-      idempotencyKey:
-        row.version === 1
-          ? `transactions.create:${transactionId}`
-          : `transactions.post:${transactionId}:${row.version}`,
+      idempotencyKey: postingKey(row, transactionId),
     });
-    // #257 item 2: a key already used returns its (reversed) entry and posts nothing; the old order could leave a row of
-    // version 1 whose only entry is reversed. Never report success then: the job fails and the recovery shows it.
-    const live = await deps.ledger.liveEntries(householdId, source(transactionId), EVENT);
-    if (!live.some((entry) => entry.id === posted.id))
-      throw new Error("the transaction's journal event is reversed and was not posted again");
+    assertInEffect(await deps.ledger.liveEntries(householdId, source(transactionId), EVENT), posted);
     return;
   }
-  // IMP-02 FR 5: the fee leg in effect is the row's fee (none — none).
-  const feeInEffect = inEffect.legs.find((l) => l.kind === "fee")?.amount ?? null;
-  const matches =
-    inEffect.operationDate === own.date &&
-    signedOn(inEffect, ledgerAccountId, own.amount.currency).equals(own.amount) &&
-    (own.fee ? feeInEffect !== null && feeInEffect.equals(own.fee) : feeInEffect === null);
   // Each entry in effect is corrected at most once, so its id makes the key.
-  if (!matches)
+  if (!matches(inEffect, ledgerAccountId, own))
     await deps.ledger.correct(householdId, inEffect.id, {
       ...replacement,
       idempotencyKey: `transactions.edit:${inEffect.id}`,
@@ -448,9 +478,22 @@ export async function applyHandOff(
   householdId: string,
   handOff: TransactionHandOff,
 ): Promise<void> {
-  await rows.whileLocked(householdId, handOff.transactionId, (row, find) =>
+  await journalOne(deps, rows, householdId, handOff);
+  await auditOne(deps, householdId, handOff);
+}
+
+function journalOne(
+  deps: HandOffDeps,
+  rows: TransactionRows,
+  householdId: string,
+  handOff: TransactionHandOff,
+): Promise<void> {
+  return rows.whileLocked(householdId, handOff.transactionId, (row, find) =>
     matchJournal(deps, householdId, handOff, row, find),
   );
+}
+
+async function auditOne(deps: HandOffDeps, householdId: string, handOff: TransactionHandOff): Promise<void> {
   if (handOff.grouped) return;
   await deps.audit.changed(
     householdId,
@@ -460,4 +503,72 @@ export async function applyHandOff(
     handOff.audit,
     auditKey(handOff),
   );
+}
+
+/** One reading of each account for the whole batch. */
+function readingAccountsOnce(accounts: HandOffDeps["accounts"]): HandOffDeps["accounts"] {
+  const read = new Map<string, Promise<PostingAccount | null>>();
+  return {
+    postingAccount(householdId, accountId) {
+      const key = `${householdId}:${accountId}`;
+      let account = read.get(key);
+      if (!account) read.set(key, (account = accounts.postingAccount(householdId, accountId)));
+      return account;
+    },
+  };
+}
+
+/**
+ * NFR-04: many hand-offs of one space with the same results as `applyHandOff` of each in turn. `rows` must keep every
+ * row locked until the whole batch ends. A «plain» transaction — its own event only: no transfer on the row or in any of
+ * its hand-offs, not reversed — that has no event yet is posted together with the others in one journal transaction,
+ * and one already matching needs nothing. Every other one (a transfer, a correction, a reversal) takes the single path,
+ * in the order given, after that posting has committed. The audit entries follow.
+ */
+export async function applyHandOffs(
+  deps: BatchHandOffDeps,
+  rows: TransactionRows,
+  householdId: string,
+  handOffs: readonly TransactionHandOff[],
+): Promise<void> {
+  const once = { ...deps, accounts: readingAccountsOnce(deps.accounts) };
+  const plain: { readonly id: string; readonly row: StoredTransaction; readonly own: OwnEvent }[] = [];
+  for (const [id, ofRow] of groupBy(handOffs, (h) => h.transactionId)) {
+    if (ofRow.some((h) => h.transferId !== undefined)) continue;
+    await rows.whileLocked(householdId, id, async (row, find) => {
+      if (row === null || row.transfer !== null) return;
+      const { own } = await desiredJournal(once, householdId, row, find);
+      if (own !== null) plain.push({ id, row, own });
+    });
+  }
+  const entries = await deps.ledger.liveEntriesOf(
+    householdId,
+    SOURCE_MODULE,
+    plain.map((p) => p.id),
+    EVENT,
+  );
+  const live = groupBy(entries, (e) => e.source.id);
+  const done = new Set<string>();
+  const posts: PostInput[] = [];
+  for (const { id, row, own } of plain) {
+    const [inEffect, ...extra] = live.get(id) ?? [];
+    if (extra.length > 0) continue;
+    const ledgerAccountId = await ledgerAccountOf(once, householdId, row);
+    if (!inEffect) posts.push({ ...ownInput(id, ledgerAccountId, own), idempotencyKey: postingKey(row, id) });
+    else if (!matches(inEffect, ledgerAccountId, own)) continue;
+    done.add(id);
+  }
+  if (posts.length > 0) {
+    const posted = await deps.ledger.postMany(householdId, posts);
+    const now = await deps.ledger.liveEntriesOf(
+      householdId,
+      SOURCE_MODULE,
+      posts.map((p) => p.source.id),
+      EVENT,
+    );
+    for (const entry of posted) assertInEffect(now, entry);
+  }
+  for (const handOff of handOffs)
+    if (!done.has(handOff.transactionId)) await journalOne(once, rows, householdId, handOff);
+  for (const handOff of handOffs) await auditOne(deps, householdId, handOff);
 }

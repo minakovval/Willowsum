@@ -29,6 +29,7 @@ export { splitTable, TABLE_DELIMITERS, type SplitCandidate, type TableSplit } fr
 export { chooseReading, readingOf } from "./table/choose.ts";
 export type { Reading, ReadingChoice, ReadingOperation } from "./table/choose.ts";
 export { findSheetTables, findTables, layoutOf } from "./table/find.ts";
+export { summaryRows } from "./table/summary.ts";
 export type { FoundTable, SheetTables, TableDoubt, TableRoles } from "./table/find.ts";
 export type { SplitRecord } from "./table/records.ts";
 export { looksUnsplit, NO_VALUE_MARKS } from "./table/values.ts";

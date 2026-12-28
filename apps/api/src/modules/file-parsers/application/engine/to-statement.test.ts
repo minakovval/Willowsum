@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
 import { book, oneSheet, row, text, num } from "../../domain/engine/excel/testing.ts";
+import { wideRow } from "../../domain/file-accounts.ts";
 import { parseStatement } from "../parse-statement.ts";
 import { readEngineFile } from "./read-engine-file.ts";
 import { statementOfEngine } from "./to-statement.ts";
@@ -280,6 +281,263 @@ describe("ENG-08@engine FR 16: the new reading as a statement", () => {
     } as unknown as typeof old;
     const reading: EngineReading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
     expect(statementOfEngine(several, reading, "money")).toBeNull();
+  });
+});
+
+describe("ENG-08@engine FR 16: a second account of the old reading that is the balance column", () => {
+  const bytes = encode(PROVEN);
+  const old = parseStatement(bytes);
+  const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
+  type Event = (typeof old.events.events)[number];
+  /** As the old reading of a wide table: each row once for the amounts and once for `second`, numbered so. */
+  const wide = (second: (event: Event, at: number) => Partial<Event>): typeof old => {
+    const account = { name: "Sum", source: "wide" as const, currency: null, period: null, rowCount: 8 };
+    const events = old.events.events.flatMap((event, at) => [
+      { ...event, row: wideRow(event.row - 1, 2, 0), balance: null, account: "a0" },
+      {
+        ...event,
+        row: wideRow(event.row - 1, 2, 1),
+        balance: null,
+        description: "wrong",
+        account: "a1",
+        ...second(event, at),
+      },
+    ]);
+    return {
+      ...old,
+      events: { ...old.events, events },
+      checks: {
+        ...old.checks,
+        ...(old.checks.card && { card: { ...old.checks.card, kind: "table" as const } }),
+        accounts: {
+          source: "wide" as const,
+          accounts: [
+            { key: "a0", ...account },
+            { key: "a1", ...account, name: "Rest" },
+          ],
+          unassigned: 0,
+        },
+      },
+    };
+  };
+  const sum = (amount: string) => ({ legs: [{ amount, currency: null }] });
+  /** The balance as the old reading may write it: more decimals, and here the other sign. */
+  const balanceOf = (event: Event) => sum(`-${event.balance}0`);
+
+  it("ENG-08@engine FR 16: every sum of it is the balance of its row — the new statement stands alone", () => {
+    const made = statementOfEngine(wide(balanceOf), reading, "money")!;
+    expect(made).not.toBeNull();
+    expect(pairs(made.parsed.events.events)).toEqual(EXPECTED);
+    expect(made.parsed.checks.accounts).toBeUndefined();
+    expect(made.parsed.events.events.every((e) => e.account === undefined)).toBe(true);
+    // The card says what the file is without the second account.
+    expect(made.parsed.checks.card!.kind).toBe("statement");
+  });
+
+  it.each([
+    ["one sum is another figure", (e: Event, at: number) => (at === 3 ? sum("5.00") : balanceOf(e))],
+    [
+      "one row is no operation",
+      (e: Event, at: number) => ({ ...balanceOf(e), ...(at === 3 && { row: wideRow(98, 2, 1) }) }),
+    ],
+    ["one event has no sum", (e: Event, at: number) => (at === 3 ? { legs: [] } : balanceOf(e))],
+    ["its sums are the amounts, not the balances", (e: Event) => sum(e.legs[0]!.amount)],
+  ])("ENG-08@engine FR 16: %s — the old reading stands", (_, second) => {
+    const two = wide(second);
+    // The first account holds the amounts, so it is never taken for the balance column.
+    expect(statementOfEngine(two, reading, "money")).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: accounts named by a cell or a head line are never the balance column", () => {
+    const table = wide(balanceOf);
+    const named = (source: "column" | "block"): typeof old => ({
+      ...table,
+      events: {
+        ...table.events,
+        events: old.events.events.map((e) => ({ ...e, ...balanceOf(e), account: "a1" })),
+      },
+      checks: { ...table.checks, accounts: { ...table.checks.accounts!, source } },
+    });
+    expect(statementOfEngine(named("column"), reading, "money")).toBeNull();
+    expect(statementOfEngine(named("block"), reading, "money")).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: a sum of it on a row without a printed balance — the old reading stands", () => {
+    const without = {
+      ...reading,
+      tables: reading.tables.map((table) => ({
+        ...table,
+        operations: table.operations.map((operation, at) =>
+          at === 4 ? { ...operation, balance: null } : operation,
+        ),
+      })),
+    };
+    // Every other sum is its row's balance; the running balance has no proof here either.
+    const off = wide((event, at) => (at === 4 ? sum("77.00") : balanceOf(event)));
+    expect(statementOfEngine(off, without, "money")).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: while the balance column is asked, nothing is explained by it", () => {
+    const open = [
+      { field: "balance", table: 0, blocks: false, variants: [] },
+    ] as unknown as EngineReading["open"];
+    expect(statementOfEngine(wide(balanceOf), { ...reading, open }, "money")).toBeNull();
+  });
+});
+
+describe("ENG-08@engine FR 16: a real account whose sums meet the balance", () => {
+  const MOVES = [50000, -1250, -3000, 20000, -4525, -800, 6000, -1900];
+  const file = (header: string, opening: number, line: (at: number, sum: string, rest: string) => string) => {
+    let balance = opening;
+    return encode([
+      header,
+      ...MOVES.map((move, at) => {
+        balance += move;
+        return `${10 + at}.05.2026;Shop ${at};${line(at, (move / 100).toFixed(2), (balance / 100).toFixed(2))}`;
+      }),
+    ]);
+  };
+
+  it.each(["Wallet", "Card", "Картка"])(
+    "ENG-08@engine FR 16: one operation of an account named in the column %s — the old reading stands",
+    (name) => {
+      // One running balance for both, from zero: the first operation is its row's balance.
+      const { old, reading, made } = both(
+        file(`Date;Text;${name};Amount;Balance`, 0, (at, sum, rest) =>
+          [at === 0 ? "Savings" : "Main", sum, rest].join(";"),
+        ),
+      );
+      expect(old.checks.accounts).toMatchObject({ source: "column", accounts: [{}, {}] });
+      expect(reading.blocks).toHaveLength(1);
+      expect(made).toBeNull();
+    },
+  );
+
+  it("ENG-08@engine FR 16: a column with one sum, equal to the balance of its row — the old reading stands", () => {
+    const { old, reading, made } = both(
+      file("Date;Text;Cash;Reserve;Rest", 10000, (at, sum, rest) =>
+        [sum, at === 4 ? rest : "", rest].join(";"),
+      ),
+    );
+    expect(old.checks.accounts).toMatchObject({ source: "wide", accounts: [{}, {}, {}] });
+    expect(reading.open).toEqual([]);
+    expect(made).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: the same table without that account — the new statement stands", () => {
+    const { old, made } = both(file("Date;Text;Cash;Rest", 10000, (_, sum, rest) => [sum, rest].join(";")));
+    expect(old.checks.accounts).toMatchObject({ source: "wide", accounts: [{}, {}] });
+    expect(made).not.toBeNull();
+  });
+});
+
+describe("ENG-08@engine FR 16: a running balance the old events alone prove, while the engine still asks", () => {
+  const MOVES = [-1204, 35000, -2750, -4100, 12300];
+  /** «1.234» is a thousand here, so the engine asks how numbers are written and reads no operation yet. */
+  const dotted = (value: number) => String(value).replace(/\B(?=(\d{3})+$)/g, ".");
+  const balances = (moves: readonly number[], opening: number) => {
+    let balance = opening;
+    return moves.map((move) => (balance += move));
+  };
+  /** Two amount columns under headings no list knows, oldest row first. */
+  const table = (first: readonly number[], second: readonly number[]) =>
+    first.map((move, at) => `${10 + at}.03.2026;Kauf ${at};${dotted(move)};${dotted(second[at]!)}`);
+  const read = (lines: readonly string[]) => {
+    const bytes = encode(["Zz;Qq;Uu;Vv", ...lines]);
+    const input: EngineInput = { ...INPUT, account: { id: "acc-1", currency: "ISK", holds: "money" } };
+    return { old: parseStatement(bytes), reading: readEngineFile(bytes, input, {}, zlibUnzip) };
+  };
+  const made = ({ old, reading }: ReturnType<typeof read>) => statementOfEngine(old, reading, "money");
+  const proven = table(MOVES, balances(MOVES, 90000));
+  type Old = ReturnType<typeof read>["old"];
+  type Event = Old["events"]["events"][number];
+  const changed = (old: Old, change: (event: Event) => Event): Old => ({
+    ...old,
+    events: { ...old.events, events: old.events.events.map(change) },
+  });
+
+  it.each([
+    ["oldest first", proven],
+    ["newest first", proven.toReversed()],
+  ])("ENG-08@engine FR 16: %s — the new statement stands with its questions", (_, lines) => {
+    const file = read(lines);
+    // The fixture: the old reading took the balance for a second account, the engine has nothing to compare it with.
+    expect(file.old.checks.accounts).toMatchObject({ source: "wide", accounts: [{}, {}] });
+    expect(file.reading.tables.flatMap((t) => t.operations)).toEqual([]);
+    expect(file.reading.open.map((o) => o.field)).toContain("balance");
+    const { parsed, review } = made(file)!;
+    expect(review).toBe(true);
+    expect(parsed.checks.engine!.open.map((o) => o.field)).toEqual(
+      expect.arrayContaining(["number", "amount"]),
+    );
+    expect(parsed.checks.accounts).toBeUndefined();
+    expect(parsed.events.events).toHaveLength(MOVES.length);
+    for (const event of parsed.events.events) {
+      expect(event.legs).toEqual([]);
+      expect(event.account).toBeUndefined();
+    }
+  });
+
+  it("ENG-08@engine FR 16: one broken link — the old reading stands", () => {
+    const off = balances(MOVES, 90000).map((balance, at) => (at === 3 ? balance + 1 : balance));
+    expect(made(read(table(MOVES, off)))).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: two real accounts of a wide table — the old reading stands", () => {
+    expect(made(read(table(MOVES, [500, -200, 7100, -300, 900])))).toBeNull();
+  });
+
+  it.each([
+    ["a fixed transfer beside sums that grow by it", [100, 200, 300, 400], [100, 100, 100, 100]],
+    ["two values only", [100, 200, 500, 600], [100, 100, 300, 100]],
+    ["zeros and one sum", [-20, -20, 30, 30], [0, 0, 50, 0]],
+    ["zeros and two sums", [-20, 30, 130, 130], [0, 50, 100, 0]],
+  ])("ENG-08@engine FR 16: %s — two accounts, the old reading stands", (_, first, second) => {
+    expect(made(read(table(first, second)))).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: fewer than 3 rows prove nothing", () => {
+    expect(made(read(proven.slice(0, 2)))).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: a column that never changes proves nothing", () => {
+    expect(made(read(table([0, 0, 0, 0], [700, 700, 700, 700])))).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: columns of different currencies prove nothing", () => {
+    const { old, reading } = read(proven);
+    const other = changed(old, (e) =>
+      e.account === "a1" ? { ...e, legs: [{ ...e.legs[0]!, currency: "EUR" }] } : e,
+    );
+    expect(made({ old: other, reading })).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: a column of two currencies proves nothing", () => {
+    const { old, reading } = read(proven);
+    const last = old.events.events.findLast((e) => e.account === "a1")!;
+    const mixed = changed(old, (e) =>
+      e === last ? { ...e, legs: [{ ...e.legs[0]!, currency: "EUR" }] } : e,
+    );
+    expect(made({ old: mixed, reading })).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: sums on other rows prove nothing", () => {
+    const { old, reading } = read(proven);
+    const last = old.events.events.findLast((e) => e.account === "a0")!;
+    const short = { ...old, events: { ...old.events, events: old.events.events.filter((e) => e !== last) } };
+    expect(made({ old: short, reading })).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: two columns that prove each other prove nothing", () => {
+    // Each change of one is the other's sum of the later row: which is the balance cannot be told.
+    const values = { a0: [16, 8, 4, 2, 5], a1: [-16, -8, -4, -2, 3] };
+    const { old, reading } = read(proven);
+    const at = { a0: 0, a1: 0 };
+    const mutual = changed(old, (e) => {
+      const key = e.account as "a0" | "a1";
+      return { ...e, legs: [{ amount: String(values[key][at[key]++]), currency: null }] };
+    });
+    expect(made({ old: mutual, reading })).toBeNull();
   });
 });
 

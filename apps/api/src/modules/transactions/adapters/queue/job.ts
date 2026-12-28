@@ -37,7 +37,12 @@ const handOffSchema = z.strictObject({
  * (the schema's `jobs`, migrations/0003_queue.sql). Light; the worker retries it up to 8 times, then it is
  * dead-lettered with an «error» log event (ADR-0014) and put back daily (`transactions.hand-off-recovery`).
  */
-export const HAND_OFF_JOB = defineJob({ name: "transactions.hand-off", schema: handOffSchema });
+export const HAND_OFF_JOB = defineJob({
+  name: "transactions.hand-off",
+  schema: handOffSchema,
+  // NFR-04: the rows of an import are posted together (adapters/queue/hand-off.ts).
+  batch: 25,
+});
 
 /** Enqueues the hand-off in the caller's transactions transaction; the same change twice is one job. */
 export async function enqueueHandOff(q: HouseholdQueryRunner, handOff: TransactionHandOff): Promise<void> {

@@ -1,6 +1,7 @@
 /**
  * The fixed defects of today's engine (ENG-12@engine FR 15): `import-corpus/fixed-defects.json`. Each has an invented
- * file and, once the new engine exists, a test of the new engine on it; a defect without one makes the check red. A test
+ * file and, once the new engine exists, a test of the new engine on it; a defect without one makes the check red. A
+ * defect of a path the new engine does not replace says why and names a test of today's engine instead. A test
  * counts only if it runs, so its file is read as code; no symbolic link is followed; every file of `defects/` is of a
  * defect and marked there as invented.
  */
@@ -16,13 +17,23 @@ export interface Defect {
   /** Of a file under `defects/`, which the corpus check does not see (FR 7). */
   readonly origin?: { readonly kind: "invented" };
   /** Of `apps/api/`: the test file and the whole name of its test; absent until the new engine exists. */
-  readonly newEngineTest?: { readonly file: string; readonly name: string };
+  readonly newEngineTest?: TestName;
+  /** Why the new engine has no part in it; taken only with `oldEngineTest` and without `newEngineTest`. */
+  readonly outsideNewEngine?: string;
+  readonly oldEngineTest?: TestName;
+}
+
+export interface TestName {
+  readonly file: string;
+  readonly name: string;
 }
 
 export interface DefectCheck {
   readonly problems: readonly string[];
   /** Defects with no test of the new engine yet. */
   readonly waiting: number;
+  /** Issues of the defects outside the new engine; absent with none. */
+  readonly outside?: readonly number[];
 }
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
@@ -223,6 +234,13 @@ export function fixtureProblems(list: unknown, corpus: string): string[] {
   return walk("defects");
 }
 
+/** The listed test is a file vitest runs and declares a running test of that title. */
+const testExists = (api: string, test: TestName | undefined): boolean =>
+  fileIn(api, test?.file) &&
+  ran(test!.file) &&
+  filled(test!.name) &&
+  declares(readFileSync(join(api, test!.file), "utf8"), test!.name);
+
 export function checkDefects(
   list: unknown,
   roots: { readonly corpus: string; readonly api: string },
@@ -232,8 +250,10 @@ export function checkDefects(
   const problems: string[] = [];
   const seen = new Set<number>();
   let waiting = 0;
+  const outside: number[] = [];
   for (const [i, entry] of list.entries()) {
-    const { issue, title, file, newEngineTest } = (entry ?? {}) as Partial<Defect>;
+    const { issue, title, file, newEngineTest, outsideNewEngine, oldEngineTest } = (entry ??
+      {}) as Partial<Defect>;
     if (!Number.isInteger(issue) || !filled(title)) {
       problems.push(`defect list, entry ${i + 1}: no issue number or no title`);
       continue;
@@ -242,17 +262,22 @@ export function checkDefects(
     if (seen.has(issue!)) problems.push(`${defect}: the issue is listed twice`);
     seen.add(issue!);
     if (!inCorpus(roots.corpus, file)) problems.push(`${defect}: its file does not exist`);
+    if (outsideNewEngine !== undefined) {
+      if (!filled(outsideNewEngine)) problems.push(`${defect}: no reason why it is outside the new engine`);
+      else if (newEngineTest !== undefined)
+        problems.push(`${defect}: both outside the new engine and tested by it`);
+      else if (!testExists(roots.api, oldEngineTest))
+        problems.push(`${defect}: its test of today's engine does not exist`);
+      else outside.push(issue!);
+      continue;
+    }
     if (newEngineTest === undefined) {
       waiting++;
       if (newEngine) problems.push(`${defect}: no test of the new engine`);
       continue;
     }
-    const exists =
-      fileIn(roots.api, newEngineTest?.file) &&
-      ran(newEngineTest!.file) &&
-      filled(newEngineTest!.name) &&
-      declares(readFileSync(join(roots.api, newEngineTest!.file), "utf8"), newEngineTest!.name);
-    if (!exists) problems.push(`${defect}: its test of the new engine does not exist`);
+    if (!testExists(roots.api, newEngineTest))
+      problems.push(`${defect}: its test of the new engine does not exist`);
   }
-  return { problems, waiting };
+  return { problems, waiting, ...(outside.length > 0 ? { outside } : {}) };
 }

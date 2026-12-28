@@ -22,10 +22,9 @@ import { BudgetWizardPage } from "./budget/WizardPage.tsx";
  * the server's: the screen adds up only the typed income rows for «сума категорій доходу».
  */
 const id = (n: number) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-/** CMP-01 / DS-01 «Рідкі дії з групою»: «Додати категорію» is an item of the group's «…» menu. */
+/** BUD-02@PoC FR 26 (owner, 2026-12-28): «Додати категорію» of a group is the «+» at the end of its row. */
 function addInGroup(group: string) {
-  fireEvent.click(screen.getByRole("button", { name: `Ще дії: ${group}` }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Додати категорію" }));
+  fireEvent.click(screen.getByRole("button", { name: `Додати категорію в групу ${group}` }));
 }
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 const G_DAILY = id(100);
@@ -353,8 +352,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: the owner's corrections of 2026
     expect(add.compareDocumentPosition(rowOf("Зарплата")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(add).getByRole("button", { name: "Скасувати" }));
 
-    expect(menuItems(openMenu("Фриланс"))).toEqual(["Перейменувати"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Перейменувати" }));
+    fireEvent.click(screen.getByRole("button", { name: "Перейменувати: Фриланс" }));
     const dialog = await screen.findByRole("dialog", { name: "Перейменувати «Фриланс»" });
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Зарплата" },
@@ -374,11 +372,11 @@ describe("BUD-02@poc i) wizard «Ліміти»: the owner's corrections of 2026
     expect(incomeSum()).toBe("сума категорій доходу 5 600 €");
   });
 
-  it("BUD-02@poc FR 21: the income row menu of the wizard has only «Перейменувати»; «Прибрати» (✕) still takes the row out", async () => {
+  it("BUD-02@poc FR 21: an income row of the wizard has no menu — its name renames it; «Прибрати» (✕) still takes the row out", async () => {
     mount();
     await toLimits();
-    expect(menuItems(openMenu("Зарплата"))).toEqual(["Перейменувати"]);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Перейменувати: Зарплата" })).toBeTruthy();
+    expect(within(rowOf("Зарплата")).queryByRole("button", { name: /Ще дії/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Прибрати: Зарплата" }));
     expect(incomeSum()).toBe("сума категорій доходу 600 €");
   });
@@ -472,36 +470,33 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
     expect(await within(popover).findByRole("alert")).toBeTruthy();
   });
 
-  it("BUD-02@poc FR 22: the buttons of a row say whose they are — «Ще дії: {name}», «Прибрати: {name}» — and the group's «…» is not part of its heading cell; it has no «Додати категорію» button", async () => {
+  it("BUD-02@poc FR 22: the buttons of a row say whose they are — «Ще дії: {name}», «Прибрати: {name}» — and the group row has the «+» with the group's name", async () => {
     mount();
     await toLimits();
     expect(screen.getByRole("button", { name: "Ще дії: Транспорт" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Прибрати: Зарплата" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ще дії: Зарплата" })).toBeNull();
     const heading = screen.getByRole("rowheader", { name: "Щоденне" });
-    expect(heading.querySelector("button")).toBeNull();
     const headingRow = heading.closest("tr")!;
-    expect(within(headingRow).queryByRole("button", { name: /^Додати категорію/ })).toBeNull();
-    const more = within(headingRow).getByRole("button", { name: "Ще дії: Щоденне" });
-    expect(more.className).toContain("ws-icon-button");
-    expect(more.textContent).toBe("");
+    const add = within(headingRow).getByRole("button", { name: "Додати категорію в групу Щоденне" });
+    expect(add.className).toContain("ws-icon-button");
+    expect(add.textContent).toBe("");
+    expect(within(headingRow).queryByRole("button", { name: /Ще дії/ })).toBeNull();
   });
 
-  it("BUD-02@poc FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія», and closing it with Escape returns focus to the «…»", async () => {
+  it("BUD-02@poc FR 22: «+» of a group opens «Нова категорія», and closing it with Escape returns focus to the «+»", async () => {
     mount();
     await toLimits();
-    const more = screen.getByRole("button", { name: "Ще дії: Щоденне" });
-    more.focus();
-    fireEvent.click(more);
-    const item = screen.getByRole("menuitem", { name: "Додати категорію" });
-    expect(item.closest("[role=menu]")!.getAttribute("aria-label")).toBe("Дії групи «Щоденне»");
-    fireEvent.click(item);
+    const add = screen.getByRole("button", { name: "Додати категорію в групу Щоденне" });
+    add.focus();
+    fireEvent.click(add);
     const dialog = await screen.findByRole("dialog", { name: "Нова категорія" });
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(more));
+    await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
-  it("BUD-02@poc FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
+  it("BUD-02@poc FR 22: «+» of a group opens «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
         state.cats.push({
@@ -1501,18 +1496,14 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-02@poc FR 7: the group heading has no bordered text button — «Додати категорію» is an item of its «…» menu (an icon button), and opening it adds the row", async () => {
+  it("BUD-02@poc FR 7: the group heading has no text button — «Додати категорію» is the «+» (an icon button) at the end of its row, and pressing it adds the row", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
     const headingRow = document.querySelector<HTMLElement>(`tbody[data-group="${G_DAILY}"] .bud-group`)!;
-    expect(within(headingRow).queryByRole("button", { name: /^Додати категорію/ })).toBeNull();
-    const more = within(headingRow).getByRole("button", { name: "Ще дії: Щоденне" });
-    expect(more.className).toContain("ws-icon-button");
-    expect(more.textContent).toBe("");
-    fireEvent.click(more);
-    const item = screen.getByRole("menuitem", { name: "Додати категорію" });
-    expect(item.closest("[role=menu]")!.getAttribute("aria-label")).toBe("Дії групи «Щоденне»");
-    fireEvent.click(item);
+    const add = within(headingRow).getByRole("button", { name: "Додати категорію в групу Щоденне" });
+    expect(add.className).toContain("ws-icon-button");
+    expect(add.textContent).toBe("");
+    fireEvent.click(add);
     expect(document.querySelector(".bud-add-row")).toBeTruthy();
   });
 
@@ -1569,7 +1560,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-02@poc FR 21: a row of the card «Дохід» has «…» with «Перейменувати» of the income category; a taken name is refused with «Така назва вже існує»", async () => {
+  it("BUD-02@poc FR 21: the name of an income category in the card «Дохід» renames it; a taken name is refused with «Така назва вже існує»", async () => {
     const state = { name: "Фриланс" };
     const api = open({
       [`PATCH /v1/categories/${FREELANCE.id}`]: (call) => {
@@ -1585,11 +1576,8 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const card = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії: Фриланс" }));
-    expect(menuItems(screen.getByRole("menu", { name: "Дії категорії «Фриланс»" }))).toEqual([
-      "Перейменувати",
-    ]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Перейменувати" }));
+    expect(within(card).queryByRole("button", { name: /Ще дії/ })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Перейменувати: Фриланс" }));
     const dialog = await screen.findByRole("dialog", { name: "Перейменувати «Фриланс»" });
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Зарплата" },

@@ -3,7 +3,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 
 import type { DirectionInput } from "../direction/decide.ts";
-import { belowZero, marksAgainstBalance, type MarkColumn } from "./overdrawn.ts";
+import { belowZero, markedSides, marksAgainstBalance, type MarkColumn } from "./overdrawn.ts";
 
 const AMOUNTS = [-10, -5, 100, -20, -7, 15, -3, -8];
 const dec = (value: number) => new Decimal(String(value));
@@ -102,5 +102,49 @@ describe("marks against unsigned balances", () => {
   it("ENG-06@engine FR 3: a step between the balances of two accounts tells nothing about the marks", () => {
     const parts = two([{ part: "a" }, { part: "b" }], ["2026-05-10", "2026-05-11"]);
     expect(marksAgainstBalance(parts, [], true)).toBeNull();
+  });
+
+  it.each([
+    ["two texts nobody reads are asked", "Dt", "CRDT", "against"],
+    ["words of a state are no marks", "Booked", "Pending", undefined],
+    ["a whole word the balances agree with names both sides", "Debit", "XX", undefined],
+  ])("ENG-06@engine FR 3: %s", (_, out, into, says) => {
+    expect(marksAgainstBalance(input(1000), [column(out, into)], true)?.says).toBe(says);
+  });
+
+  it("ENG-06@engine FR 3: a text that stands in one row only is no mark", () => {
+    const whole = input(1000);
+    const short = {
+      ...whole,
+      rows: whole.rows.slice(0, 5),
+      dateColumns: [[whole.dateColumns[0]![0]!.slice(0, 5)]],
+    };
+    const marks = { ...column("Dt", "CRDT"), marks: column("Dt", "CRDT").marks.slice(0, 5) };
+    expect(marksAgainstBalance(short, [marks], true)).toBeNull();
+  });
+
+  /** Three amounts, the second with a printed plus, each with the word given. */
+  const plussed = (words: readonly (string | null)[]): DirectionInput => ({
+    ...input(1000),
+    rows: input(1000)
+      .rows.slice(0, 3)
+      .map((row, i) => ({
+        ...row,
+        type: null,
+        cells: [{ value: dec(10), sign: i === 1 ? ("plus-sign" as const) : null, word: words[i]! }],
+      })),
+  });
+
+  it.each([
+    ["words of the amounts", ["Debit", null, "Debit"], [], ["out", "in", "out"]],
+    [
+      "a column of marks",
+      [null, null, null],
+      [{ marks: ["D", "", "D"], beside: true }],
+      ["out", "in", "out"],
+    ],
+    ["nothing else", [null, null, null], [], [null, "in", null]],
+  ])("ENG-06@engine FR 3: a printed plus is the side of its row beside %s", (_, words, columns, sides) => {
+    expect(markedSides(plussed(words), columns)).toEqual(sides);
   });
 });

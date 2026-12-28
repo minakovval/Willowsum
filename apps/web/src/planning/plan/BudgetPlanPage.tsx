@@ -167,7 +167,7 @@ function BudgetPlanPageBody({ today }: { today: string }) {
 
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
-      <BudgetShell selected="plan" menu={data?.kind !== "none"} onDeleted={reload}>
+      <BudgetShell selected="plan" settings={data?.kind !== "none"}>
         {view ? (
           <p className="ws-muted plan-subtitle">{t("planning.plan.subtitle", { currency: view.currency })}</p>
         ) : null}

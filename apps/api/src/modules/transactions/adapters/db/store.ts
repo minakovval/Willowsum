@@ -337,6 +337,25 @@ export async function storedRow(
  */
 const LIVE = "rolled_back_at IS NULL";
 
+/**
+ * NFR-04: locks, without waiting, the rows of `ids` that exist and no other transaction holds; true when that is all of
+ * them. For a batch of hand-offs, which must never wait for a row (a user's change and the space's erasure lock
+ * transactions before queue rows, the batch the other way round).
+ */
+export async function lockAllFree(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<boolean> {
+  const wanted = [...new Set(ids)];
+  const { rowCount } = await q.query(
+    `SELECT id FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[]) AND ${LIVE}
+      ORDER BY id FOR UPDATE SKIP LOCKED`,
+    [householdId, wanted],
+  );
+  return rowCount === wanted.length;
+}
+
 export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
   const one = async (text: string, values: unknown[]) => {
     const { rows } = await q.query<Row>(text, values);

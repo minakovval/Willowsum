@@ -28,4 +28,11 @@ export {
   type LedgerEvent,
   type LedgerEventType,
 } from "./rules.ts";
-export { balanceMovements, type BalanceMovement, type PostingSides } from "./balances.ts";
+export {
+  balanceMovements,
+  dailyMovements,
+  type AccountMovements,
+  type BalanceMovement,
+  type DayMovement,
+  type PostingSides,
+} from "./balances.ts";

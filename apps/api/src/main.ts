@@ -63,7 +63,11 @@ import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
 import { isolatedStatementParser } from "./modules/file-parsers/index.ts";
 import { createFileStorage, linkKey } from "./modules/file-storage/index.ts";
-import { createImportRecipesReader, createImportRecipesServices } from "./modules/import-recipes/index.ts";
+import {
+  createImportRecipesAccountMemory,
+  createImportRecipesReader,
+  createImportRecipesServices,
+} from "./modules/import-recipes/index.ts";
 import {
   createHistoryDerivationRows,
   createImportBatchDirectory,
@@ -1051,6 +1055,14 @@ const server = buildServer({
                           flags.isEnabled(householdId, "import.legacy-currencies"),
                         // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
                         newEngine: () => Promise.resolve(false),
+                        // ENG-09@engine FR 3: hints for the open fields, read only where the new engine is on.
+                        accountMemory: createImportRecipesAccountMemory({
+                          db: databases.for("import-recipes"),
+                          keys: createSpaceKeys(databases.for("household"), audit, kms),
+                          audit,
+                          clock: systemClock,
+                          newId: randomUUID,
+                        }),
                         rates: (requests) =>
                           createFxRates({
                             db: databases.for("fx-rates"),
@@ -1110,6 +1122,15 @@ const server = buildServer({
                       }),
                       // IMP-01@engine FR 3: off until the new engine has its flag (row 14 of the plan).
                       pendingOutsideBalance: () => Promise.resolve(false),
+                      // ENG-09@engine FR 1: what was confirmed is remembered; off with the new engine (ENG-08 FR 16).
+                      newEngine: () => Promise.resolve(false),
+                      accountMemory: createImportRecipesAccountMemory({
+                        db: databases.for("import-recipes"),
+                        keys: createSpaceKeys(databases.for("household"), audit, kms),
+                        audit,
+                        clock: systemClock,
+                        newId: randomUUID,
+                      }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,
                       // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
