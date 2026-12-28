@@ -405,6 +405,75 @@ describe("ENG-09 account memory on a changed file and another account", () => {
   });
 });
 
+/** The versions of the account's formats, oldest first. */
+const versions = async (space: Space) =>
+  (
+    await db.owner.query<{ version: number }>(
+      `SELECT version FROM import_recipes.account_format_versions WHERE household_id = $1 ORDER BY version`,
+      [space.householdId],
+    )
+  ).rows.map((r) => r.version);
+
+describe("ENG-09 account memory and a file whose printed balances agree", () => {
+  const AMOUNTS = ["-10.00", "-5.00", "100.00", "-20.00", "-7.50", "-3.00", "40.00", "-8.00"];
+  /** An opening balance and eight operations, each with the balance after it; `date` names the day of each. */
+  const statement = (header: string, date: (at: number) => string, more = "") => {
+    let cents = 100_000;
+    const operations = AMOUNTS.map((amount, i) => {
+      cents += Number(amount.replace(".", ""));
+      return `${date(i + 1)};Shop ${i};${amount};${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}${more}`;
+    });
+    return csv(header, [`;Opening balance;;1000.00${more && ";"}`, ...operations]);
+  };
+
+  /** A space whose account remembers the order «day, month», told by the person. */
+  async function ordered(): Promise<Space> {
+    const space = await newSpace();
+    const first = await parsed(
+      space,
+      statement("Date;Description;Amount EUR;Balance", (at) => `0${at}.04.2026`),
+    );
+    expect((await shown(space, first)).open.map((o) => o.field)).toEqual(["date-order"]);
+    await answer(space, first, { tables: { "1": { dateOrder: "dmy" } } });
+    const res = await apply(space, first);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await versions(space)).toEqual([1]);
+    return space;
+  }
+
+  it("ENG-09 requirement AC-2: a new «Kategorie» with everything proven by the file asks nothing and makes version 2", async () => {
+    const space = await ordered();
+    const added = statement(
+      "Date;Description;Amount EUR;Balance;Kategorie",
+      (at) => `${17 + at}.05.2026`,
+      ";Food",
+    );
+    const b = await parsed(space, added);
+    expect((await shown(space, b)).open).toEqual([]);
+    const res = await apply(space, b);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await formats(space)).toBe(1);
+    expect(await versions(space)).toEqual([1, 2]);
+  });
+
+  it("ENG-09 requirement AC-4: renamed columns and dates that read two ways leave the order to the person", async () => {
+    const space = await ordered();
+    // The month comes first here, and no day is past the 12th.
+    const b = await parsed(
+      space,
+      statement("Day;Description;Amount EUR;Balance", (at) => `05.0${at}.2026`),
+    );
+    expect((await shown(space, b)).open).toContainEqual(
+      expect.objectContaining({ field: "date-order", blocks: true }),
+    );
+    const fields = (await sealed(space, b)).remembered?.flatMap((t) => t.fields) ?? [];
+    expect(fields.filter((f) => f.field === "date-order")).toEqual([
+      { field: "date-order", answers: {}, mark: "format-changed" },
+    ]);
+    expect((await apply(space, b)).statusCode).toBe(409);
+  });
+});
+
 describe("ENG-09 account memory with the engine off", () => {
   it("ENG-09 requirement FR-3: nothing is read or written, and the sealed parse is byte for byte the same", async () => {
     const space = await newSpace();

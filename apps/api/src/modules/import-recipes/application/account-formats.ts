@@ -10,6 +10,7 @@ import {
   contentOf,
   nextFormat,
   recall,
+  replacedFields,
   type AccountFormat,
   type AccountFormatField,
   type ColumnChange,
@@ -210,6 +211,8 @@ export interface Remembered {
   readonly formatId: string;
   readonly number: number;
   readonly version: number;
+  /** FR 7: the fields whose earlier remembered value this confirmation replaced. */
+  readonly corrected: readonly AccountFormatField[];
 }
 
 const groundOf = (content: AccountFormat | null, field: keyof AccountFormat["fields"]): string | null => {
@@ -358,11 +361,18 @@ export async function rememberFormat(
       ]),
     );
     for (const h of handOffs) await tx.enqueueHandOff(h);
-    return { result: resultOf(next.kind, format), handOffs };
+    const corrected =
+      next.kind === "version" && current ? replacedFields(current, confirmed, next.content) : [];
+    return { result: resultOf(next.kind, format, corrected), handOffs };
   });
 }
 
-const resultOf = (kind: Remembered["kind"], f: StoredFormat): Remembered => ({
+const resultOf = (
+  kind: Remembered["kind"],
+  f: StoredFormat,
+  corrected: Remembered["corrected"] = [],
+): Remembered => ({
+  corrected,
   kind,
   formatId: f.id,
   number: f.number,

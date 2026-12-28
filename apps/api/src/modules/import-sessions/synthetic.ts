@@ -133,6 +133,24 @@ export const synthetic = [
         };
     },
   }),
+  // ENG-09@engine FR 7: which account format a file of a batch confirmed (ids and field names only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_format_uses",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", 0),
+          file_id: key(household.id, "file", i),
+          account_id: key(household.id, "account", 0),
+          format_id: key(household.id, "account-format", i),
+          format_version: "1",
+          fields: "{dateOrder,amount}",
+          corrected: "{}",
+        };
+    },
+  }),
   // BUD-21 a: a history file's read that was refused (a code only; the read and the answers are sealed, none here). One
   // per batch (the primary key), so one per space.
   defineSyntheticTable({

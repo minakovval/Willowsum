@@ -27,6 +27,7 @@ export async function eraseHouseholdImports(
       "DELETE FROM batch_created_categories WHERE household_id = $1",
       "DELETE FROM batch_draft_steps WHERE household_id = $1",
       "DELETE FROM file_engine_answers WHERE household_id = $1",
+      "DELETE FROM batch_format_uses WHERE household_id = $1",
       "DELETE FROM batch_files WHERE household_id = $1",
     ])
       await q.query(statement, [householdId]);
