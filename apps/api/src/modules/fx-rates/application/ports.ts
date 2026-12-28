@@ -11,10 +11,13 @@ export interface FxRateFeed {
   /** Official rates of every currency the source publishes for `date` (YYYY-MM-DD), never of a later date. */
   dailyRates(date: string): Promise<readonly PivotRate[]>;
   /**
-   * The rates of every day from `from` to `to` (the past and today), in one request to each source. A source
-   * without past rates (the synthetic one) has no such method. It includes what `dailyRates(to)` would give.
+   * The rates from `from` to `to` (the past and today), in one request to each source; a source limited per
+   * request (the NBU, `NBU_RANGE_YEARS`) gives the newest part of the range. A source without past rates (the
+   * synthetic one) has no such method. It includes what `dailyRates(to)` would give.
    */
   ratesBetween?(from: string, to: string): Promise<readonly PivotRate[]>;
+  /** A wholly past range no longer than one request holds, from the sources limited per request (the NBU). */
+  olderRates?(from: string, to: string): Promise<readonly PivotRate[]>;
 }
 
 /** The currency a stored rate is quoted in: the hryvnia (NBU, the default) or the euro (ECB; VAL-05@accounts FR 3). */
@@ -40,6 +43,8 @@ export interface FxRateStore {
     readonly completedAt: number;
     readonly keepStoredBefore?: string;
   }): Promise<void>;
+  /** Writes one loaded older part, all or none; a stored rate is never changed. No update is recorded. */
+  savePast?(rates: readonly PivotRate[]): Promise<void>;
   /** What is stored of the past since `edge`, up to `today`; without it only today's rates are ever asked. */
   storedHistory?(edge: string, today: string): Promise<StoredHistory>;
   /** When the last successful update finished (ms), or null when there was none. */
@@ -80,6 +85,8 @@ export interface FxClock {
 /** What the refresh loop reports; the scheduler writes it to the server log. */
 export type FxRefreshEvent =
   | { readonly kind: "updated"; readonly currencies: number }
+  /** An older part of the past could not be loaded; the update itself succeeded, the next one goes on. */
+  | { readonly kind: "past-failed"; readonly errorClass: string }
   | { readonly kind: "failed"; readonly failures: number; readonly errorClass: string }
   /** No successful update for 24 h or more (FR 4, AC2): an error-level event. */
   | { readonly kind: "stale"; readonly failures: number }

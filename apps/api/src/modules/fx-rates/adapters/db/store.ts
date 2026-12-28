@@ -1,6 +1,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
-import type { ModuleDatabase } from "../../../../platform/db/module-db.ts";
+import type { ModuleDatabase, ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { FxRateStore, RatesOfDate } from "../../application/index.ts";
+import type { PivotRate } from "../../domain/index.ts";
 
 /** The rate tables by base currency (fixed names, never from input): the NBU's to the hryvnia, the ECB's to the euro. */
 const TABLES = { UAH: "rates", EUR: "eur_rates" } as const;
@@ -9,32 +10,51 @@ const TABLES = { UAH: "rates", EUR: "eur_rates" } as const;
 const WRITE_PORTION = 5000;
 
 /** The rate history through the module's own role (ARC-01; tables in migrations/0001_rates.sql). */
+/**
+ * Inserts the rates into the table of each base, in portions. `conflict` says what happens to a stored rate of
+ * the same date and currency; its parameters follow $5.
+ */
+async function insertRates(
+  q: ModuleQueryRunner,
+  rates: readonly PivotRate[],
+  at: Date,
+  conflict: string,
+  extra: readonly unknown[] = [],
+): Promise<void> {
+  for (const base of ["UAH", "EUR"] as const) {
+    const ofBase = rates.filter((r) => (r.base ?? "UAH") === base);
+    for (let i = 0; i < ofBase.length; i += WRITE_PORTION) {
+      const part = ofBase.slice(i, i + WRITE_PORTION);
+      await q.query(
+        `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
+         SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
+         ON CONFLICT (rate_date, currency) ${conflict}`,
+        [
+          part.map((r) => r.date),
+          part.map((r) => r.currency),
+          part.map((r) => r.rate.toFixed()),
+          part.map((r) => r.source),
+          at,
+          ...extra,
+        ],
+      );
+    }
+  }
+}
+
 export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
   return {
     async saveUpdate({ rates, feed, requestedDate, completedAt, keepStoredBefore }) {
       const at = new Date(completedAt);
       await db.transaction(async (q) => {
-        for (const base of ["UAH", "EUR"] as const) {
-          const ofBase = rates.filter((r) => (r.base ?? "UAH") === base);
-          for (let i = 0; i < ofBase.length; i += WRITE_PORTION) {
-            const part = ofBase.slice(i, i + WRITE_PORTION);
-            await q.query(
-              `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
-               SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
-               ON CONFLICT (rate_date, currency)
-               DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at
-               WHERE $6::date IS NULL OR EXCLUDED.rate_date >= $6::date`,
-              [
-                part.map((r) => r.date),
-                part.map((r) => r.currency),
-                part.map((r) => r.rate.toFixed()),
-                part.map((r) => r.source),
-                at,
-                keepStoredBefore ?? null,
-              ],
-            );
-          }
-        }
+        await insertRates(
+          q,
+          rates,
+          at,
+          `DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at
+           WHERE $6::date IS NULL OR EXCLUDED.rate_date >= $6::date`,
+          [keepStoredBefore ?? null],
+        );
         // The currencies of the update, not its rows: a loaded past has many dates of each.
         const currencies = new Set(rates.map((r) => `${r.base ?? "UAH"}|${r.currency}`)).size;
         await q.query(
@@ -42,6 +62,9 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
           [feed, requestedDate, currencies, at],
         );
       });
+    },
+    async savePast(rates) {
+      await db.transaction((q) => insertRates(q, rates, new Date(), "DO NOTHING"));
     },
     async storedHistory(edge, today) {
       // Missing days lie between a stored day and the next one (after the last stored day: up to yesterday).

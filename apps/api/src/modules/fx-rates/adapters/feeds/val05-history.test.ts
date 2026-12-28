@@ -85,6 +85,28 @@ describe("VAL-05@accounts: the NBU's range answer", () => {
     ).toEqual([]);
   });
 
+  it("VAL-05@accounts FR 2: of a longer range the NBU is asked only the newest 3 years; the ECB's file gives all of it", async () => {
+    const { recorder, options: o } = options(() => new Response(JSON.stringify([item()])));
+    await nbuRateFeed(o).ratesBetween!("2014-12-12", "2026-12-11");
+    expect(recorder.requests.map((r) => new URL(r.url).searchParams.get("start"))).toEqual(["20231212"]);
+    const ecb = options(() => new Response(ECB));
+    const rates = await ecbRateFeed(ecb.options).ratesBetween!("2014-12-12", "2026-12-24");
+    expect(rates.some((r) => r.date === "2026-12-11")).toBe(true);
+  });
+
+  it("VAL-05@accounts FR 3: an older part needs a rate within 7 days of its end, and is checked as today's part otherwise", async () => {
+    const answer = (items: unknown[]) => options(() => new Response(JSON.stringify(items))).options;
+    const older = (items: unknown[], to: string) => nbuRateFeed(answer(items)).olderRates!("2026-12-01", to);
+    await expect(older([item()], "2026-12-18")).resolves.toHaveLength(1);
+    await expect(older([item()], "2026-12-19")).rejects.toThrow();
+    await expect(older([item({ units: 10 })], "2026-12-11")).rejects.toThrow();
+    await expect(older([item(), item()], "2026-12-11")).rejects.toThrow();
+    await expect(older([item()], "2026-12-10")).rejects.toThrow();
+    await expect(older([item({ rate: 2e7, rate_per_unit: 2e7 })], "2026-12-11")).rejects.toThrow();
+    const combined = combinedRateFeed([nbuRateFeed(answer([item()])), ecbRateFeed(answer([]))]);
+    await expect(combined.olderRates!("2026-12-01", "2026-12-11")).resolves.toHaveLength(1);
+  });
+
   it("VAL-05@accounts FR 2: the range request reads an answer of several MiB, and a failed one is not repeated at once", async () => {
     const padded = `${NBU}${" ".repeat(13 * 1024 * 1024)}`;
     const big = options(() => new Response(padded));
@@ -135,5 +157,8 @@ describe("VAL-05@accounts: the ECB's history file", () => {
     expect(fxRateFeed("live", () => o).ratesBetween).toBeDefined();
     expect(fxRateFeed("live", () => plain).ratesBetween).toBeUndefined();
     expect(syntheticRateFeed().ratesBetween).toBeUndefined();
+    expect(ecbRateFeed(o).olderRates).toBeUndefined();
+    expect(fxRateFeed("live", () => o).olderRates).toBeDefined();
+    expect(fxRateFeed("live", () => plain).olderRates).toBeUndefined();
   });
 });

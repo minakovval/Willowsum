@@ -1,4 +1,7 @@
 import {
+  HISTORY_SLACK_DAYS,
+  NBU_RANGE_YEARS,
+  addDays,
   historyFrom,
   historyStart,
   kyivDate,
@@ -16,7 +19,7 @@ export const FIRST_ATTEMPT_DELAY_MS = 60 * 1000;
 /** The retry loop of a daily update: what it runs, and when that last succeeded. */
 export interface DailyRefreshDeps {
   /** One update; resolves with the number of values stored. */
-  readonly work: () => Promise<number>;
+  readonly work: (stopping: () => boolean) => Promise<number>;
   readonly store: Pick<FxRateStore, "lastSuccessAt" | "claimStaleAlert" | "releaseStaleAlert">;
   readonly clock: FxClock;
   readonly report: (event: FxRefreshEvent) => void;
@@ -39,19 +42,21 @@ export interface PastRetry {
 /**
  * One update (VAL-05 FR 1, AC1): the official rates of every currency the source publishes for today's date
  * in Kyiv, stored with their date and source. Idempotent: a second run on the same day rewrites the same rows.
- * While the past is missing (`historyFrom`) the same one request per source asks for it too (FR 2: the NBU once
- * a day). If that fails, the retries ask for today only, so a big answer that keeps failing never costs today's
- * rates; the past is tried again by the next daily update.
+ * While the past is missing (`historyFrom`) the same one request per source asks for it too. If that fails, the
+ * retries ask for today only, so a big answer that keeps failing never costs today's rates; the past is tried
+ * again by the next daily update. Once it is stored, the NBU's older years are loaded (`loadOlder`).
  */
 export async function refreshRates(
-  deps: Pick<FxRefreshDeps, "feed" | "store" | "clock">,
+  deps: Pick<FxRefreshDeps, "feed" | "store" | "clock"> & Partial<Pick<FxRefreshDeps, "report">>,
   retry: PastRetry = { todayOnly: false },
+  stopping: () => boolean = () => false,
 ): Promise<number> {
   const now = deps.clock.now();
   const date = kyivDate(now);
+  const todayOnly = retry.todayOnly;
   const from =
-    !retry.todayOnly && deps.feed.ratesBetween && deps.store.storedHistory
-      ? historyFrom(date, await deps.store.storedHistory(historyStart(date), date))
+    !todayOnly && deps.feed.ratesBetween && deps.store.storedHistory
+      ? historyFrom(date, await deps.store.storedHistory(historyStart(date, NBU_RANGE_YEARS), date))
       : null;
   try {
     const answer =
@@ -69,6 +74,8 @@ export async function refreshRates(
       ...(from === null ? {} : { keepStoredBefore: date }),
     });
     retry.todayOnly = false;
+    // A retry of a failed first request asks for today and nothing else.
+    if (!todayOnly) await loadOlder(deps, date, stopping);
     return new Set(rates.map((r) => `${r.base ?? "UAH"}|${r.currency}`)).size;
   } catch (error) {
     if (from !== null) retry.todayOnly = true;
@@ -78,6 +85,37 @@ export async function refreshRates(
 
 const classOf = (error: unknown): string =>
   error instanceof Error ? error.constructor.name || error.name : typeof error;
+
+/**
+ * The NBU's years older than one request holds (VAL-05@accounts FR 2, owner decision 2026-12-28): from the oldest
+ * stored day back to the edge, newest part first, one after another, each stored as it comes, so a part is never
+ * asked twice and only one answer is in memory. A failure is not a failed update: today's rates are stored, so
+ * nothing more is asked that day and the next daily update goes on from the oldest stored day.
+ */
+async function loadOlder(
+  deps: Pick<FxRefreshDeps, "feed" | "store"> & Partial<Pick<FxRefreshDeps, "report">>,
+  today: string,
+  stopping: () => boolean,
+): Promise<void> {
+  const { feed, store } = deps;
+  if (!feed.olderRates || !store.storedHistory || !store.savePast) return;
+  try {
+    const edge = historyStart(today);
+    const { nbuFirst } = await store.storedHistory(historyStart(today, NBU_RANGE_YEARS), today);
+    if (nbuFirst === null) return;
+    let to = addDays(nbuFirst, -1);
+    while (to >= addDays(edge, HISTORY_SLACK_DAYS) && !stopping()) {
+      const start = historyStart(to, NBU_RANGE_YEARS);
+      const from = start > edge ? start : edge;
+      const rates = (await feed.olderRates(from, to)).filter((r) => quotedCurrencyOn(r.currency, r.date));
+      if (rates.length === 0 || rates.some((r) => r.date > to)) throw new Error("A wrong older part");
+      await store.savePast(rates);
+      to = addDays(from, -1);
+    }
+  } catch (error) {
+    deps.report?.({ kind: "past-failed", errorClass: classOf(error) });
+  }
+}
 
 async function sendAlertOnce(
   deps: DailyRefreshDeps,
@@ -123,7 +161,7 @@ export function startFxRefresh(
   options: { readonly firstDelayMs?: number } = {},
 ): FxRefreshLoop {
   const retry: PastRetry = { todayOnly: false };
-  return startDailyRefresh({ ...deps, work: () => refreshRates(deps, retry) }, options);
+  return startDailyRefresh({ ...deps, work: (stopping) => refreshRates(deps, retry, stopping) }, options);
 }
 
 /** The loop itself, shared with the market price feed (INV-02@accounts). */
@@ -150,7 +188,7 @@ export function startDailyRefresh(
 
   const once = async (): Promise<FxAttemptOutcome> => {
     try {
-      const currencies = await run(() => deps.work());
+      const currencies = await run(() => deps.work(() => stopped));
       failures = 0;
       staleAt = undefined;
       deps.report({ kind: "updated", currencies });
