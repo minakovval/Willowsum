@@ -237,16 +237,28 @@ describe("NFR-04@accounts: light jobs of one kind run in batches (ARC-04@poc que
     expect(await effects()).toEqual([]);
   });
 
-  it("NFR-04@accounts: a lost lease of the claimed job rolls the whole batch back", async () => {
+  it("NFR-04@accounts: a lost lease of the claimed job — the batch does nothing", async () => {
     await add(keys(4));
-    const w = start(
-      handler(async (job) => {
-        if (job.key === "k3")
-          await owner.query("UPDATE queue_consumer.jobs SET lease_owner = $1 WHERE dedupe_key = 'k0'", [
-            randomUUID(),
-          ]);
-      }),
-    );
+    const store = postgresJobStore(databases.for(CONSUMER));
+    const w = createWorker({
+      queues: [
+        {
+          store: {
+            ...store,
+            completeMany: async (...args) => {
+              await owner.query("UPDATE queue_consumer.jobs SET lease_owner = $1 WHERE dedupe_key = 'k0'", [
+                randomUUID(),
+              ]);
+              return store.completeMany!(...args);
+            },
+          },
+          handlers: [handler()],
+        },
+      ],
+      households: async () => [space],
+      concurrency: 1,
+    });
+    workers.push(w);
     await w.tick();
     await w.idle();
     expect(await effects()).toEqual([]);

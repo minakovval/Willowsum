@@ -22,6 +22,7 @@ import {
   createCategorizationServices,
 } from "../src/modules/categorization/index.ts";
 import { rulesTx } from "../src/modules/categorization/adapters/db/rules.ts";
+import { categoriesChanged } from "../src/modules/categorization/index.ts";
 import { createRule } from "../src/modules/categorization/application/rules.ts";
 import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
 import {
@@ -33,8 +34,8 @@ import {
 
 /**
  * NFR-04@accounts on a real PostgreSQL, through the real API and the worker's queues: the same actions in two spaces,
- * one handled job by job and one in batches, leave the same categories, tags, audit entries, goal spends and report
- * marks. Synthetic names and amounts.
+ * one handled job by job and one in batches, leave the same categories, tags, audit entries, published events, goal
+ * spends and report marks. Synthetic names and amounts.
  */
 const WEB = "http://localhost:5173";
 const NOW = Date.parse("2026-10-17T10:00:00Z");
@@ -60,7 +61,7 @@ async function newSpace(): Promise<Space> {
 
 async function ok<T = { id: string }>(
   space: Space,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   url: string,
   body?: unknown,
 ): Promise<T> {
@@ -173,10 +174,67 @@ async function scenario(batches: Batches | null, ruleTags: string[]) {
   });
   for (const id of [bought[0]!, bought[1]!]) await ok(space, "DELETE", `/v1/transactions/${id}`);
   await runWorker(space.householdId, batches);
-  return snapshot(space, bought);
+  return snapshot(space, bought, [account.id, goal.id]);
 }
 
-async function snapshot(space: Space, bought: readonly string[]) {
+/** Rows of a statement: `[counterparty, MCC, the bank's category]`. */
+const STATEMENT = [
+  ["SYNTH SILPO", null, null], // the rule
+  ["SYNTH TAXI", "5411", null], // «як раніше», above the dictionary
+  ["SYNTH SHOP", null, "Супермаркети"], // the bank's category
+  ["SYNTH UNKNOWN", null, null], // nothing
+  ["SYNTH MARKET", "5411", null], // the dictionary
+  ["SYNTH SILPO", null, null],
+] as const;
+
+/**
+ * A rule, one category set by hand (the merchant's «як раніше»), then imported rows whose jobs pile up while no worker
+ * runs: these go through `applyImportCategories`, which a transaction entered by hand never does. `batches` notes only
+ * what the handling of the imported rows held.
+ */
+async function importScenario(batches: Batches | null) {
+  const space = await newSpace();
+  const account = await ok(space, "POST", "/v1/accounts", {
+    kind: "savings",
+    name: "Синтетичний рахунок",
+    balance: eur("6000.00"),
+    balanceDate: "2026-10-01",
+  });
+  await ok(space, "POST", "/v1/category-rules", {
+    conditions: [{ field: "merchant", operator: "contains", value: "SILPO" }],
+    categoryId: await category(space, "Продукти"),
+  });
+  const entered = async (counterparty: string, amount: string) =>
+    (
+      await ok(space, "POST", "/v1/transactions", {
+        accountId: account.id,
+        amount: eur(amount),
+        date: "2026-10-12",
+        counterparty,
+      })
+    ).id;
+  const byHand = await entered("SYNTH TAXI", "-1.00");
+  await runWorker(space.householdId, batches === null ? null : []);
+  await ok(space, "PUT", `/v1/transactions/${byHand}/category`, {
+    categoryId: await category(space, "Подарунки"),
+  });
+  await runWorker(space.householdId, batches === null ? null : []);
+  const bought = [byHand];
+  for (const [i, [counterparty, mcc, bankCategory]] of STATEMENT.entries()) {
+    const id = await entered(counterparty, `-${i + 2}.00`);
+    // The row as an applied statement leaves it, before its job runs: what the categorization reads of an import.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET source = 'imported', mcc = $3, bank_category = $4
+        WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id, mcc, bankCategory],
+    );
+    bought.push(id);
+  }
+  await runWorker(space.householdId, batches);
+  return snapshot(space, bought, [account.id]);
+}
+
+async function snapshot(space: Space, bought: readonly string[], created: readonly string[]) {
   const rows = async (sql: string) => (await db.owner.query(sql, [space.householdId])).rows;
   const { groups } = await ok<{ groups: { categories: { id: string; name: string }[] }[] }>(
     space,
@@ -192,12 +250,35 @@ async function snapshot(space: Space, bought: readonly string[]) {
     const t = await ok<{ tags: { name: string }[] }>(space, "GET", `/v1/transactions/${id}`);
     tags.push(t.tags.map((x) => x.name));
   }
-  // Ids differ between spaces: an entry is what was done, to which kind of record, by whom — and the fields it names.
+  // Ids and times differ between spaces by nature: a known id is named by what it stands for, the others are blanked.
+  const known = new Map<string, string>([
+    ...names,
+    ...bought.map((id, i) => [id, `transaction ${i}`] as const),
+    ...created.map((id, i) => [id, `created ${i}`] as const),
+    [space.householdId, "space"],
+    [space.accountId, "user"],
+  ]);
+  const comparable = (row: object) =>
+    JSON.stringify(row)
+      .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, (id) => known.get(id) ?? "id")
+      .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d(:?\d\d)?)?/g, "time");
   const entries = await rows(
-    `SELECT entity_type, action, actor_kind, channel,
-            (SELECT string_agg(c->>'field', ',' ORDER BY c->>'field') FROM jsonb_array_elements(changes) c) AS fields
+    `SELECT entity_type, entity_id, action, actor_kind, actor_id, channel, changes
        FROM audit.entries WHERE household_id = $1`,
   );
+  const { rows: outboxes } = await db.owner.query<{ schema: string }>(
+    `SELECT table_schema AS schema FROM information_schema.tables WHERE table_name = 'outbox_events' ORDER BY 1`,
+  );
+  const events: string[] = [];
+  for (const { schema } of outboxes)
+    for (const event of await rows(
+      `SELECT event_name, event_version, payload FROM "${schema}".outbox_events WHERE household_id = $1`,
+    ))
+      events.push(comparable(event));
+  // «Categories changed» says nothing but that: one for each transaction that wrote, so a batch publishes one for all
+  // its jobs. Every other event is compared one for one.
+  const changed = events.filter((e) => e.includes(`"${categoriesChanged.name}"`));
+  const others = events.filter((e) => !changed.includes(e));
   const goals = await ok<{ goals: { collected: { amount: string }; spends: unknown[] }[] }>(
     space,
     "GET",
@@ -208,7 +289,9 @@ async function snapshot(space: Space, bought: readonly string[]) {
       .map((r) => `${bought.indexOf(r.transaction_id)}:${names.get(r.category_id)}:${r.source}`)
       .sort(),
     tags,
-    audit: entries.map((e) => JSON.stringify(e)).sort(),
+    audit: entries.map(comparable).sort(),
+    events: others.sort(),
+    categoriesChanged: [...new Set(changed)],
     goals: goals.goals.map((g) => [g.collected.amount, g.spends.length]),
     marks: await rows(
       `SELECT kind, stale_since IS NULL AS current, computed_at IS NULL AS never FROM reports.snapshot_states
@@ -318,6 +401,26 @@ describe("NFR-04@accounts: batched and job-by-job handling give the same result"
     expect(held(batches, "categorization.audit")).toBeGreaterThan(1);
     expect(held(batches, "reports.entry-recorded")).toBeGreaterThan(1);
     expect(held(batches, "goals.entry-recorded")).toBeGreaterThan(1);
+  });
+
+  it("NFR-04@accounts: imported rows get the same categories, audit entries and events", async () => {
+    const single = await importScenario(null);
+    const batches: Batches = [];
+    const inBatches = await importScenario(batches);
+    expect(inBatches).toEqual(single);
+    expect(single.categories).toEqual([
+      "0:Подарунки:manual",
+      "1:Продукти:rule",
+      "2:Подарунки:merchant",
+      "3:Продукти:bank",
+      "5:Продукти:dictionary",
+      "6:Продукти:rule",
+    ]);
+    expect(single.audit.length).toBeGreaterThan(single.categories.length);
+    expect(single.events.length).toBeGreaterThan(0);
+    expect(single.categoriesChanged).toHaveLength(1);
+    expect(held(batches, "categorization.transaction-created")).toBeGreaterThan(1);
+    expect(held(batches, "categorization.audit")).toBeGreaterThan(1);
   });
 
   it("NFR-04@accounts: a rule with tags writes through another module, so new transactions are not batched", async () => {
