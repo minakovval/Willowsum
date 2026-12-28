@@ -61,6 +61,7 @@ function tx(i: number, over: Record<string, unknown> = {}) {
     source: "manual",
     hidden: false,
     split: null,
+    categoryId: CAT_FOOD,
     transfer: null,
     mergedInto: null,
     mergedDuplicates: [],
@@ -220,12 +221,7 @@ function api(over: Record<string, Handler> = {}) {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
     urls.push(url);
-    let handler = request.method === "GET" ? handlers[url.pathname] : undefined;
-    if (!handler && /^\/v1\/transactions\/[^/]+\/category$/.test(url.pathname))
-      handler = handlers["category"] ?? {
-        status: 200,
-        body: { transactionId: url.pathname.split("/")[3], categoryId: CAT_FOOD, source: "manual" },
-      };
+    const handler = request.method === "GET" ? handlers[url.pathname] : undefined;
     const reply = typeof handler === "function" ? await handler(url) : handler;
     if (reply === undefined || reply === "network") return new Response(null, { status: 599 });
     return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
@@ -245,6 +241,40 @@ beforeEach(() => {
 });
 
 describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
+  it("FIN-03@PoC FR 23: a transaction split by categories shows its first part on the card, as in the list, not its own category", async () => {
+    const CAT_CAFE = "00000000-0000-4000-8000-0000000000c2";
+    const group = categories.groups[0]!;
+    const tree = {
+      groups: [
+        {
+          ...group,
+          categories: [...group.categories, { ...group.categories[0]!, id: CAT_CAFE, name: "Кафе" }],
+        },
+      ],
+    };
+    const split = {
+      mode: "categories",
+      needsReview: false,
+      parts: [
+        { categoryId: CAT_CAFE, amount: eur("-7.00") },
+        { categoryId: CAT_FOOD, amount: eur("-4.50") },
+      ],
+    };
+    renderAt(
+      at,
+      api({
+        "/v1/categories": { status: 200, body: tree },
+        "/v1/transactions": {
+          status: 200,
+          body: { items: [tx(1, { split })], page: 1, pageSize: 25, count: 1, from: 1, to: 1, summary: null },
+        },
+      }).client,
+    );
+    const block = await screen.findByRole("region", { name: "Транзакції" });
+    expect(await within(block).findByText("Кафе")).toBeTruthy();
+    expect(within(block).queryByText("Продукти")).toBeNull();
+  });
+
   it("GRID-02@poc FR 2, AC1: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4 on Expanded", async () => {
     renderAt(
       at,
@@ -384,8 +414,8 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     ).toBe(`#/money/transactions?account=${ACCOUNT_ID}`);
     const list = fake.urls.find((u) => u.pathname === "/v1/transactions")!;
     expect(list.searchParams.get("filter")).toBe(`accountId.eq:${ACCOUNT_ID}`);
-    // At most one category read per shown row.
-    expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(6);
+    // The category of each row comes with the list: no request per row.
+    expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(0);
   });
 
   it("FIN-03@poc FR 13: a row of the card shows the name the list shows (pair account, merchant, counterparty, bank description) and the amount in the space's currency, «немає курсу» with no rate", async () => {
@@ -620,7 +650,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
   });
 
   it("S-053 a category that cannot be read is the block's error, never a wrong «Без категорії»", async () => {
-    renderAt(at, api({ category: problem(500, "INTERNAL") }).client);
+    renderAt(at, api({ "/v1/categories": problem(500, "INTERNAL") }).client);
     const block = await screen.findByRole("region", { name: "Транзакції" });
     expect(await within(block).findByRole("alert")).toBeTruthy();
     expect(within(block).queryByText("Без категорії")).toBeNull();

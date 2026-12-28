@@ -41963,6 +41963,7 @@ export interface operations {
                                 } | null;
                                 unavailable: "no-rate" | null;
                             };
+                            categoryId: string | null;
                             counterparty: string | null;
                             date: string;
                             description: string | null;
