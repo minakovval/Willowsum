@@ -9,7 +9,15 @@ import { join } from "node:path";
 import { upperBound } from "./bound.ts";
 import { same } from "./compare.ts";
 import { isRight, judge, type Judgement } from "./judge.ts";
-import { controlOf, ratesOf, type ControlRates, type RatedFile, type Rates } from "./limits.ts";
+import {
+  agreeRateOf,
+  controlOf,
+  ratesOf,
+  type ControlRates,
+  type Rate,
+  type RatedFile,
+  type Rates,
+} from "./limits.ts";
 import { checkCorpus, checkLines, GROUPS, NAMED_GROUPS, type CorpusFile, type Group } from "./marks.ts";
 import type { Engine, EngineInput, Outcome, Property, Reading } from "./reading.ts";
 import { damaged, transformations, type Damage, type Transformation } from "./variants.ts";
@@ -79,6 +87,8 @@ export interface GroupTotals {
 export interface RunReport {
   /** Totals over the files FR 10 is about, hidden groups among them: no names. */
   readonly rates: Rates;
+  /** Over the files of the balance rate: those whose printed balance checks agree; no limit, not in the baseline. */
+  readonly agree: Rate;
   /** The control group as a whole, for the comparison with the baseline; absent with no file in it. */
   readonly control?: ControlRates;
   readonly groups: Readonly<Partial<Record<Group, GroupTotals>>>;
@@ -231,6 +241,7 @@ export async function runCorpus(
           balances: truth.opening !== undefined || truth.closing !== undefined,
           // The balance of the file as given is proven.
           verified: reading.read && reading.balance === "verified",
+          agrees: reading.read && reading.balancesAgree === true,
           knownFormat: truth.knownFormat ?? true,
           profileFirst: firstRight(truth, reading),
         },
@@ -259,6 +270,7 @@ export async function runCorpus(
   const rated = judged.map((j) => ({ ...j.result, group: j.truth.group }));
   return {
     rates: ratesOf(rated),
+    agree: agreeRateOf(rated),
     ...(controlDigests.length === 0
       ? {}
       : // Of all the group's files and truths at once: it tells that the group changed, and names no file.
