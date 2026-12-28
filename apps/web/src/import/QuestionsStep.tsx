@@ -757,12 +757,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         <div className="imp-q-list">
           {cards.map(({ file, parseId, model }) => (
             <ConfirmCard
-              key={file.fileId}
+              // A new reading is a new card: no answer or cells of the old one stay on it.
+              key={`${file.fileId}:${parseId}`}
               batchId={batchId}
               fileId={file.fileId}
               file={file.name}
               model={model}
-              posting={step.posting === file.fileId}
+              posting={step.posting.has(file.fileId)}
               failed={step.cardFailures.get(file.fileId) ?? null}
               accountsHref={stepHref(batchId, "accounts")}
               rulesHref={hrefFor(rulesPath(batchId, file.fileId, null, "review"))}

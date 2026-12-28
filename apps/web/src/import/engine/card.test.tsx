@@ -564,6 +564,28 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
     const c = await card();
     await waitFor(() => expect(document.activeElement).toBe(within(c).getByRole("heading", { level: 3 })));
   });
+
+  // The server names the answer it dropped; the reading asks again under the name of the field.
+  const dates = () => ({ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] });
+  const amounts = () => ({ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] });
+  it.each([
+    ["dateOrder", amounts, dates],
+    ["roles", dates, amounts],
+  ])(
+    "ENG-08@engine FR 7: the answer «%s» reopened by a later one marks its field «потрібно підтвердити знову»",
+    async (answer, first, again) => {
+      const user = userEvent.setup();
+      show(
+        api({
+          reading: readingOf([first()]),
+          after: readingOf([again()]),
+          reopened: [{ table: 0, field: answer }],
+        }).client,
+      );
+      await user.click(within(await card()).getAllByRole("button", { name: /2024|18,40/ })[0]!);
+      await screen.findByText("потрібно підтвердити знову", undefined, { timeout: 3000 });
+    },
+  );
 });
 
 describe("ENG-08@engine: the states and the ways out", () => {
@@ -628,5 +650,244 @@ describe("ENG-08@engine: the states and the ways out", () => {
     show(client);
     await title(/^Питань немає$/);
     expect(calls.filter((x) => x.path.includes("/reading"))).toEqual([]);
+  });
+
+  /** A file whose rows the review lists as errors, next to its waiting card. */
+  const errorRow = (row: number) => ({
+    row,
+    state: "error",
+    decision: null,
+    changed: false,
+    signUnconfirmed: false,
+    sign: null,
+    reading: null,
+    issue: "unreadable",
+    issueDetail: null,
+    unread: null,
+    bankStatus: null,
+    flags: [],
+    account: null,
+  });
+
+  it("ENG-08@engine: while the card waits its error rows are not asked about and nothing skips them", async () => {
+    show(
+      api(
+        { reading: joint(), account: "00000000-0000-4000-8000-0000000000c1" },
+        {
+          [`GET ${FILE}/review/rows`]: (_c, u) => ({
+            status: 200,
+            body: {
+              items: u.searchParams.get("filter") === "error" ? [errorRow(2), errorRow(3)] : [],
+              nextCursor: null,
+            },
+          }),
+        },
+      ).client,
+    );
+    await card();
+    await title(/^1 питання перед записом$/);
+    expect(screen.queryByRole("button", { name: /Пропустити/ })).toBeNull();
+  });
+
+  it("ENG-08@engine: while the card waits the original offers no row to be typed in", async () => {
+    const user = userEvent.setup();
+    show(api({ reading: joint() }).client);
+    await user.click(within(await card()).getByRole("button", { name: /Відкрити файл «synthetic.csv»/ }));
+    const pane = await screen.findByRole("complementary", { name: "Оригінал файлу" });
+    await within(pane).findByText("Market");
+    expect(within(pane).queryAllByRole("button", { name: /[Вв]писати/ })).toHaveLength(0);
+  });
+
+  /** Two files, each with its own card and parse. */
+  const twoFiles = (over: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {}) => {
+    const G = "00000000-0000-4000-8000-0000000000f2";
+    const gFile = `/v1/import/batches/${BATCH}/files/${G}`;
+    const gParse = "00000000-0000-4000-8000-0000000000a2";
+    const ok = (body: unknown): Reply => ({ status: 200, body });
+    const parsed = (fileId: string) => ({
+      fileId,
+      state: "parsed",
+      accountId: null,
+      rowCount: 3,
+      checks: {
+        currency: "EUR",
+        flags: [],
+        engine: {
+          open: joint().open.map(({ field, table }) => ({ field, table })),
+          review: null,
+          systemAnswered: 0,
+        },
+      },
+    });
+    const listed = (id: string, position: number, fileName: string) => ({
+      id,
+      position,
+      fileName,
+      status: "accepted",
+      format: "csv",
+    });
+    const { client, calls } = api(
+      { reading: joint() },
+      {
+        [`GET /v1/import/batches/${BATCH}`]: () =>
+          ok({
+            id: BATCH,
+            state: "needs-review",
+            version: 1,
+            files: { accepted: 2, rejected: 0 },
+            fileList: [listed(F1, 1, "synthetic.csv"), listed(G, 2, "second.csv")],
+          }),
+        [`GET /v1/import/batches/${BATCH}/parse`]: () =>
+          ok({
+            batch: { id: BATCH, state: "needs-review" },
+            progress: { pending: 0, parsed: 2, failed: 0 },
+            files: [parsed(F1), parsed(G)],
+          }),
+        [`GET ${gFile}/review`]: () =>
+          ok({
+            counts: {
+              rows: 3,
+              states: { ok: 0, "needs-review": 0, "needs-clarification": 0, error: 0, excluded: 0 },
+              changed: 0,
+              signUnconfirmed: 0,
+            },
+            signGroup: { rows: 0, action: null },
+            analysis: { columns: [], dates: null, numbers: null, sign: null },
+          }),
+        [`GET ${gFile}/review/rows`]: () => ok({ items: [], nextCursor: null }),
+        [`GET ${gFile}/duplicates`]: () => ok({ items: [], nextCursor: null }),
+        [`GET ${gFile}/rows`]: () => ok({ items: [], nextCursor: null }),
+        [`GET ${gFile}/comparison`]: () =>
+          ok({
+            reimport: false,
+            rows: [],
+            missing: [],
+            counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+          }),
+        [`GET ${gFile}/review/original`]: () =>
+          ok({ page: 1, pages: 1, lines: 0, headerRow: 1, columns: 0, width: 0, rows: [] }),
+        [`GET ${gFile}/reading`]: () => ok({ reading: { ...joint(), parseId: gParse } }),
+        [`POST ${gFile}/reading/answers`]: () => ok({ state: "needs-review", parseId: gParse, reopened: [] }),
+        ...over,
+      },
+    );
+    return { client, calls, gFile, gParse };
+  };
+
+  const secondCard = async () =>
+    (await screen.findByText("second.csv", { selector: "p bdi" })).closest("section") as HTMLElement;
+
+  it("ENG-08@engine: with two cards the answer goes to the file it was given for, with that file's parse", async () => {
+    const user = userEvent.setup();
+    const { client, calls, gFile, gParse } = twoFiles();
+    show(client);
+    const second = (await screen.findByText("second.csv", { selector: "p bdi" })).closest(
+      "section",
+    ) as HTMLElement;
+    await user.click(within(second).getAllByRole("button", { name: /Netflix/ })[1]!);
+    await waitFor(() => expect(answers(calls)).toEqual([{ parseId: gParse, set: JOINT[1]!.answers }]));
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([`${gFile}/reading/answers`]);
+  });
+
+  it("ENG-08@engine: after the file was read again the old answer is not offered to be sent to the new reading", async () => {
+    const user = userEvent.setup();
+    let current: Reading = joint();
+    let cells = ["old cell"];
+    const others = ["00000000-0000-4000-8000-0000000000f2", "00000000-0000-4000-8000-0000000000f3"];
+    const { client, calls } = api(
+      { reading: joint(), answer: () => problem(500, "INTERNAL") },
+      {
+        [`GET ${FILE}/reading`]: () => ({ status: 200, body: { reading: current } }),
+        [`GET ${FILE}/review/original`]: () => ({
+          status: 200,
+          body: {
+            page: 1,
+            pages: 1,
+            lines: 2,
+            headerRow: 1,
+            columns: 1,
+            width: 1,
+            rows: [{ row: 2, cells }],
+          },
+        }),
+        [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+          status: 200,
+          body: {
+            rowCount: 4,
+            files: others.map((fileId) => ({ fileId, rows: [2, 3], leftOut: [] })),
+            accounts: [],
+          },
+        }),
+        [`POST /v1/import/batches/${BATCH}/decisions`]: () => ({ status: 200, body: { decisions: [] } }),
+        "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
+      },
+    );
+    show(client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[1]!);
+    await screen.findByRole("button", { name: "Спробувати ще раз" });
+    // Another tab reads the file again; this page re-reads the step in place after other files' rows are skipped.
+    current = { ...joint(), parseId: "00000000-0000-4000-8000-0000000000a2" };
+    cells = ["new cell"];
+    await user.click(await screen.findByRole("button", { name: /Пропустити всі/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog)
+        .getAllByRole("button", { name: /Пропустити/ })
+        .at(-1)!,
+    );
+    await waitFor(() => expect(calls.filter((x) => x.path.endsWith("/reading")).length).toBeGreaterThan(1));
+    await waitFor(async () => expect((await card()).textContent).toContain("new cell"));
+    expect(screen.queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
+  });
+
+  /** A reply the test sends when it chooses to. */
+  const held = () => {
+    let send!: (reply: Reply) => void;
+    const reply = new Promise<Reply>((resolve) => (send = resolve));
+    return { reply, send };
+  };
+
+  it("ENG-08@engine: after an answer the card takes no other one until the new reading has come", async () => {
+    const user = userEvent.setup();
+    const again = held();
+    let reads = 0;
+    const { client, calls } = api(
+      { reading: joint(), after: joint() },
+      {
+        [`GET ${FILE}/reading`]: () =>
+          ++reads === 1 ? { status: 200, body: { reading: joint() } } : (again.reply as unknown as Reply),
+      },
+    );
+    show(client);
+    const variant = async () => within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!;
+    await user.click(await variant());
+    await waitFor(() => expect(reads).toBe(2));
+    await user.click(await variant());
+    expect(answers(calls)).toHaveLength(1);
+    expect((await card()).textContent).toContain("Зберігаємо");
+    again.send({ status: 200, body: { reading: joint() } });
+    await waitFor(async () => expect((await card()).textContent).not.toContain("Зберігаємо"));
+  });
+
+  it("ENG-08@engine: an answer of one card that has come does not free another still on its way", async () => {
+    const user = userEvent.setup();
+    const [one, two] = [held(), held()];
+    const { client, calls, gFile, gParse } = twoFiles({
+      [`POST ${FILE}/reading/answers`]: () => one.reply,
+      [`POST /v1/import/batches/${BATCH}/files/00000000-0000-4000-8000-0000000000f2/reading/answers`]: () =>
+        two.reply,
+    });
+    show(client);
+    const first = async () =>
+      (await screen.findByText("synthetic.csv", { selector: "p bdi" })).closest("section") as HTMLElement;
+    await secondCard();
+    await user.click(within(await first()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await user.click(within(await secondCard()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    one.send({ status: 200, body: { state: "needs-review", parseId: PARSE, reopened: [] } });
+    await waitFor(async () => expect((await first()).textContent).not.toContain("Зберігаємо"));
+    expect((await secondCard()).textContent).toContain("Зберігаємо");
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toContain(`${gFile}/reading/answers`);
+    two.send({ status: 200, body: { state: "needs-review", parseId: gParse, reopened: [] } });
+    await waitFor(async () => expect((await secondCard()).textContent).not.toContain("Зберігаємо"));
   });
 });

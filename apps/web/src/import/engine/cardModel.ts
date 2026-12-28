@@ -89,6 +89,8 @@ const money = (locale: Locale, value: string, currency: string | null): string =
   // A sum the server masked (a number that may be a card's) is said as it came.
   if (!/^-?\d+(\.\d+)?$/.test(value)) return value;
   if (!currency) return formatNumber(locale, value);
+  // A code the formatter does not know (USDT) is shown beside the number.
+  if (!/^[A-Z]{3}$/.test(currency)) return `${formatNumber(locale, value)} ${currency}`;
   // ENG-05@engine FR 5: decimals beyond the currency's («1,234 €», «1,25 ¥») are shown, not rounded away.
   const digits = value.split(".")[1]?.length ?? 0;
   const own = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions();

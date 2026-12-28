@@ -6,7 +6,7 @@
 }
 .imp-card-option {
   display: grid;
-  gap: 2px;
+  gap: var(--ws-space-1);
   text-align: start;
 }
 .imp-card-field {

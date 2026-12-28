@@ -351,4 +351,23 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(got![0]).toBe("спочатку день, потім місяць, кома відокремлює копійки");
     expect(new Set(got).size).toBe(4);
   });
+
+  const sumOf = (magnitude: string, currency: string) => {
+    const variants = variantsOf(["dmy"], ["as-marked", "reversed"]).map((v) => ({
+      ...v,
+      reads: v.reads!.map((r) => ({ ...r!, magnitude, currency })),
+    }));
+    return plain(labels(readingOf([{ field: "direction", variants }]))[0]![0]!);
+  };
+
+  it("ENG-08@engine FR2: a sum longer than a JS number holds is shown digit for digit", () => {
+    expect(sumOf("99999999999.123456789012345678", "EUR")).toContain("99 999 999 999,123456789012345678");
+  });
+
+  it.each(["USDT", "USDC"])(
+    "ENG-08@engine: a sum in %s, a code of four letters, does not break the card",
+    (code) => {
+      expect(sumOf("12.50", code)).toContain(code);
+    },
+  );
 });
