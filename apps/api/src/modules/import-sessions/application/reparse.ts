@@ -5,21 +5,25 @@ import {
   type EngineRejected,
   type ReadOptions,
 } from "../../file-parsers/index.ts";
-import { readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
+import { choiceOver, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
+import { chosenCurrencyOf, readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
 import {
   answersPlain,
+  amountColumns,
   AnswersRefused,
   ANSWERS_MAX_BYTES,
-  amountColumns,
   auditedAnswers,
   engineAnswersPurpose,
+  reopenedByAccount,
   reopenedByColumns,
+  type AccountTold,
   withAnswer,
   without,
   type AnswerField,
   type AnswersChange,
 } from "./engine-answers.ts";
 import { rowFacts } from "./typed-fields.ts";
+import { carryReread, sameMismatch } from "./reread-decisions.ts";
 import { underFill } from "./fill-amount.ts";
 import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
 import {
@@ -124,6 +128,8 @@ export type ReparseRecipe =
 interface AnswersChoice {
   readonly kind: "answers";
   readonly answers: EngineAnswers;
+  /** ENG-05@engine FR 10: the decisions to read under, where they are not yet the stored ones (a preview). */
+  readonly decisions?: readonly Decided[];
 }
 
 /** What a file is read again with: a recipe, or the answers. */
@@ -323,17 +329,6 @@ function lostByKind(lost: readonly Decided[], before: FileReview): readonly Lost
       return a ? [{ name: a.name, currency: a.currency }] : [];
     }),
   }));
-}
-
-/** Of a file the new engine read: the same closing balance, off by the same difference. The old engine's stay as they are. */
-function sameMismatch({ checks: before }: FileReview, { checks: after }: FileReview): boolean {
-  if (!before.engine && !after.engine) return true;
-  const of = ({ bounds, flags }: FileReview["checks"]) => [
-    bounds.closing,
-    bounds.currency,
-    flags.find(({ code }) => code === "checksum-mismatch")?.difference ?? null,
-  ];
-  return JSON.stringify(of(before)) === JSON.stringify(of(after));
 }
 
 /**
@@ -719,7 +714,7 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: Reread): Pro
     cur.parse.asStatement ?? false,
     (await ctx.ports.legacyCurrencies?.(ctx.householdId)) ?? false,
   );
-  if (choice.kind === "answers") return readAnswered(ctx, cur, bytes, account, statement, choice.answers);
+  if (choice.kind === "answers") return readAnswered(ctx, cur, bytes, account, statement, choice);
   const recipe: ParseRecipe =
     choice.kind === "template"
       ? choice.recipe
@@ -743,16 +738,18 @@ async function readAnswered(
   bytes: Uint8Array,
   account: ParseAccount | null,
   statement: Parameters<typeof withRecipe>[3],
-  answers: EngineAnswers,
+  { answers, decisions }: AnswersChoice,
 ): Promise<NewReading> {
   const { ports, householdId } = ctx;
   const used = cur.parse.usedRecipeId ? await ports.recipe(householdId, cur.parse.usedRecipeId) : null;
   const previous = {
     previousStatement: (id: string, batchId: string) => ctx.run((tx) => tx.previousStatement(id, batchId)),
+    decisions: async (batchId: string) => decisions ?? ctx.run((tx) => tx.decisions(batchId)),
   };
   const file = {
     householdId,
     batchId: cur.parse.batchId,
+    fileId: cur.parse.batchFileId,
     bytes,
     uploadedAt: cur.uploadedAt,
     accountId: account ? cur.parse.accountId : null,
@@ -912,6 +909,97 @@ async function previewGated(
     recipeFormat: next.recipeFormat,
   };
 }
+
+/**
+ * ENG-05@engine FR 10, AC 10: the preview of another account currency. A file the new engine read, and is told another
+ * currency by the choice, is read again with it, under the re-parse gate; the rest show their stored rows. Nothing is
+ * stored, and no transaction is open while the worker reads.
+ */
+export async function previewCurrencyChoice(
+  ctx: ReparseContext,
+  walletsOf: Parameters<typeof previewAccountCurrency>[2],
+  batchId: string,
+  input: Parameters<typeof previewAccountCurrency>[4],
+): Promise<
+  CurrencyPreview & {
+    readonly reopened?: readonly AnswerField[];
+    readonly decisionsLost?: readonly LostDecisions[];
+  }
+> {
+  const shown = (tx: ParseBatchesTx, rereads?: ReadonlyMap<string, RereadRows>) =>
+    previewAccountCurrency(tx, ctx.open, walletsOf, batchId, input, rereads);
+  if (!ctx.ports.readEngine || !(await ctx.ports.newEngine?.(ctx.householdId))) return ctx.run(shown);
+  const before = await ctx.run(async (tx) => {
+    // Every refusal of the choice and of the batch's state comes first: a refused choice reads nothing.
+    const plain = await shown(tx);
+    const reviews = await tx.reviews(batchId);
+    const decisions = await tx.decisions(batchId);
+    const chosen = choiceOver(input, reviews, decisions);
+    const files = [];
+    for (const review of chosen.files) {
+      if (!review.checks.engine) continue;
+      const cur = await current(tx, ctx.open, batchId, review.batchFileId, true);
+      const stored = await storedAnswers(tx, ctx.ports, ctx.householdId, review.batchFileId);
+      files.push({ cur, stored, review });
+    }
+    const slot = slotOf(chosen.chosen);
+    return { plain, reviews, decisions, next: chosen.next, slot, files };
+  });
+  const changed: ((typeof before.files)[number] & {
+    readonly was: AccountTold;
+    readonly now: AccountTold;
+  })[] = [];
+  for (const file of before.files) {
+    const { accountId, batchFileId } = file.cur.parse;
+    const account = accountId ? await ctx.ports.account(ctx.householdId, accountId) : null;
+    // The account stays, so only the currency chosen for it may be another.
+    const told = (decisions: readonly Decided[]): AccountTold => ({
+      currency: chosenCurrencyOf(batchFileId, account, decisions),
+      holds: null,
+    });
+    const [was, now] = [told(before.decisions), told(before.next)];
+    if (was.currency !== now.currency) changed.push({ ...file, was, now });
+  }
+  if (changed.length === 0) return before.plain;
+  return gated(ctx, async () => {
+    const rereads = new Map<string, RereadRows>();
+    const reopened: AnswerField[] = [];
+    const lost = new Map<string, Decided>();
+    for (const { cur, stored, review, was, now } of changed) {
+      const read = (answers: EngineAnswers) =>
+        readAgain(ctx, cur, { kind: "answers", answers, decisions: before.next });
+      const asked = reopenedByAccount(stored, was, now);
+      let next = await read(asked.answers);
+      // The re-read may take another amount column: what was answered about the old one is asked again.
+      const columns = reopenedByColumns(
+        asked.answers,
+        amountColumns(cur.sealed.engine!.tables),
+        next.engine!.tables,
+      );
+      if (columns.dropped.length > 0) next = await read(columns.answers);
+      reopened.push(...asked.dropped, ...columns.dropped);
+      const after = { ...review, checks: maskedChecks(await checksOf(ctx, next.parsed, batchId)) };
+      const events = next.parsed.events.events;
+      const carry = carryReread(review, after, before.reviews, before.next, events, new Set([before.slot]));
+      for (const d of carry.lost) lost.set(d.slot, d);
+      rereads.set(cur.parse.batchFileId, {
+        events: next.parsed.events.events,
+        analysis: next.parsed.analysis,
+      });
+    }
+    const result = await ctx.run(async (tx) => {
+      for (const { cur } of changed) {
+        const now = await current(tx, ctx.open, batchId, cur.parse.batchFileId, true);
+        if (now.parse.parseId !== cur.parse.parseId) throw new BatchStateErrorFor(now.state);
+      }
+      return shown(tx, rereads);
+    });
+    const decisionsLost = lostByKind([...lost.values()], changed[0]!.review);
+    return { ...result, reopened, decisionsLost };
+  });
+}
+
+type CurrencyPreview = Awaited<ReturnType<typeof previewAccountCurrency>>;
 
 /** IMP-09@PoC FR 6: rows of the live preview — as many as the raw table's window (default 200, at most 500). */
 export const REPARSE_ROWS_LIMITS = { rows: 200, maxRows: 500, textChars: 200 } as const;

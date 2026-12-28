@@ -99,6 +99,8 @@ const readingSchema = z.object({
       variants: z.array(z.object({ answers: answersSchema, reads: z.array(z.unknown()).optional() })),
       example: z.number().int().nullable(),
       unshown: z.number().int(),
+      /** ENG-05@engine AC 11: field `account-currency` — the chosen code and the file's. */
+      contradiction: z.object({ chosen: z.string(), file: z.array(z.string()) }).optional(),
     }),
   ),
   blocks: z.array(

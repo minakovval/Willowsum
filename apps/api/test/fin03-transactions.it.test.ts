@@ -224,8 +224,8 @@ describe("FIN-03@poc FR 1–3: «Нова транзакція» is one journal 
     expect(list.items[0]).toMatchObject({ counterparty: "Сільпо", date: "2026-10-14", status: "posted" });
     expect(list.items[0].recordedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     // The list's rows also carry what only the list reads (FIN-03@accounts FR 13, E-2 part 2); the rest is the card's.
-    const { merchantName, pairAccount, baseAmount, ...row } = list.items[0];
-    expect([merchantName, pairAccount]).toEqual([null, null]);
+    const { merchantName, pairAccount, baseAmount, categoryId, ...row } = list.items[0];
+    expect([merchantName, pairAccount, categoryId]).toEqual([null, null, null]);
     expect(baseAmount).toMatchObject({ amount: { amount: "-45.5", currency: "EUR" }, converted: false });
     expect((await call(space, "GET", `/v1/transactions/${created.id}`)).json()).toEqual(row);
   });

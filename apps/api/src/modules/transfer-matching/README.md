@@ -190,9 +190,10 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
   п. 11, AC7; для import-sessions) — скільки пропозицій «Пари · N» (те саме читання, що й маршрут) мають сторону, записану
   цією партією імпорту (`importBatchId` сторони); `more` — як у маршруту. `listFor(householdId, batchId)` (IMP-08@main-flows
   п. 13) — ті самі пропозиції, обидві сторони; `countFor` рахує саме їх.
-- `createTransferProposalSides({ candidates, rates })` → `TransferProposalSides.pendingSides(householdId)` — ідентифікатори
+- `createTransferProposalSides({ candidates, rates })` → `TransferProposalSides.pendingSides(householdId, into?)` — ідентифікатори
   транзакцій, що є стороною запропонованої, ще не підтвердженої пари (те саме читання, що й маршрут; до
-  `CANDIDATES_MAX` пар) — для «Перекази без пари» модуля cashflow (BUD-08@poc п. 8).
+  `CANDIDATES_MAX` пар); `into` — лише пари, чий прихід на одному з цих рахунків (рахунки «Кредит», BUD-08@poc п. 7)
+  — для «Перекази без пари» модуля cashflow (BUD-08@poc п. 8).
 - `createCardPaymentTransfers({ candidates, texts, rates, cards, enabled, mark })` → `CardPaymentTransfers.markFor(householdId,
 actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після появи нових транзакцій (`fresh`: id транзакцій,
   введених вручну, або `importBatchId` застосованої партії): з пропозицій «Пари · N» (те саме читання) ті, що є

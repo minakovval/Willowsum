@@ -31,6 +31,14 @@ const ACCOUNT = "00000000-0000-4000-8000-000000000005";
 const AT = new Date("2026-07-01T10:00:00Z");
 
 const parser = isolatedStatementParser();
+// Each reading starts a fresh worker that loads the code again (~0.5 s, twice that under CI's coverage), and a reading
+// is a pure function of what it is given: the same one is made once in this file and copied to each test.
+const readings = new Map<string, Promise<unknown>>();
+const once = async <T>(given: readonly unknown[], make: () => Promise<T>): Promise<T> => {
+  const key = JSON.stringify(given);
+  if (!readings.has(key)) readings.set(key, make());
+  return structuredClone(await readings.get(key)) as T;
+};
 
 /** Eight rows from 1000.00 to 1062.00, the balance beside each. */
 const AMOUNTS = [-1000, -500, 10000, -2000, -700, 1500, -300, -800];
@@ -124,14 +132,17 @@ async function read(given: Given) {
         own[name]?.(...args),
   }) as unknown as ParseBatchesTx;
   const readEngine = vi.fn<NonNullable<ParsePorts["readEngine"]>>((from, input, answers) =>
-    parser.readEngine(() => Promise.resolve(from), input, answers),
+    once(["engine", [...from], input, answers], () =>
+      parser.readEngine(() => Promise.resolve(from), input, answers),
+    ),
   );
   const ports: ParsePorts = {
     original: async () => bytes,
     recipe: async () => null,
     recipeForFormat: async () => null,
     account: async () => ({ currencies: ["EUR"], kind: "current" }),
-    parse: (_household, from, options, statement) => parser.parse(from, options, statement),
+    parse: (_household, from, options, statement) =>
+      once(["parse", [...from], options, statement], () => parser.parse(from, options, statement)),
     seal: async (_household, _purpose, plain) => plain,
     open: async (_household, _purpose, sealed) => sealed,
     recordUse: async () => {},

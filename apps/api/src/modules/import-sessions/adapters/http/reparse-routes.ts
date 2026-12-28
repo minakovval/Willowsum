@@ -4,6 +4,7 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { readOptionsOf, RECIPE_LIMITS, rulesOf, validateRecipe } from "../../../import-recipes/index.ts";
 import {
+  AnswersRefused,
   applyReparse,
   BatchAppliedError,
   createReparseGate,
@@ -149,6 +150,10 @@ export async function reparseGuarded<T>(work: () => Promise<T>): Promise<T> {
       return await work();
     } catch (error) {
       if (error instanceof BatchAppliedError) throw new ApiProblem("IMPORT_BATCH_APPLIED");
+      if (error instanceof AnswersRefused)
+        throw new ApiProblem("IMPORT_PARSE_INVALID", {
+          errors: error.errors.map((e) => ({ in: "body" as const, ...e })),
+        });
       if (error instanceof ReparseBusy) throw new ApiProblem("RATE_LIMITED", { retryAfterS: 5 });
       if (error instanceof ReparseNotConfirmed)
         throw new ApiProblem("REPARSE_NOT_CONFIRMED", {

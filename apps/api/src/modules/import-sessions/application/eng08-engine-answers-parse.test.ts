@@ -25,6 +25,7 @@ it("ENG-08@engine FR 6: a queued parse gives the file's kept answers to the engi
     findBatch: () => ({ id: "b", state: "processing" }),
     files: () => [{ id: "f", fileId: "stored", format: "csv", createdAt: AT }],
     engineAnswers: () => new TextEncoder().encode(JSON.stringify(kept)),
+    decisions: () => [],
   };
   const tx = new Proxy(methods, {
     get: (own, name: string) => async () => own[name]?.(),

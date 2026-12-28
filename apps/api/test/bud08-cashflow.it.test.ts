@@ -321,7 +321,7 @@ describe("BUD-08@poc: a month", () => {
     expect(view.unpairedTransfers).toBe(0);
   });
 
-  it("BUD-08@poc FR 8: a proposed pair awaiting confirmation is left out and counted in «Перекази без пари»; «Переказ» one-sided is neither", async () => {
+  it("BUD-08@poc FR 8: a proposed pair awaiting confirmation counts by category and is noted in «Перекази без пари», not after; «Переказ» one-sided is neither", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space, "savings");
@@ -342,7 +342,8 @@ describe("BUD-08@poc: a month", () => {
     );
     await tx(space, current, "-60.00", "2026-09-23", "Продукти");
     const view = await cashflow(space, "month", "2026-09");
-    expect(view.months[0]).toMatchObject({ income: eur("0"), expenses: eur("60") });
+    // The pending debit of 400 € without a category is spending, as in the budget, until the pair is confirmed.
+    expect(view.months[0]).toMatchObject({ income: eur("0"), expenses: eur("460") });
     // Only the budget account's side is in the screen (the savings account is not a budget account).
     expect(view.unpairedTransfers).toBe(1);
     // Confirmed: a transfer between own accounts, no longer awaiting its pair.
@@ -354,17 +355,17 @@ describe("BUD-08@poc: a month", () => {
     const after = await cashflow(space, "month", "2026-09");
     expect(after.unpairedTransfers).toBe(0);
     expect(after.months[0].expenses).toEqual(eur("60"));
-    // Both sides on budget accounts (security review, #580): neither counts — the inflow does not lower the spending.
+    // Both sides on budget accounts (security review, #580): the inflow without a category does not lower the spending.
     const cash = await account(space, "cash");
     await tx(space, current, "-700.00", "2026-08-10", null);
     await tx(space, cash, "700.00", "2026-08-10", null);
     const august = await cashflow(space, "month", "2026-08");
-    expect(august.months[0]).toMatchObject({ income: eur("0"), expenses: eur("0") });
-    expect(august.months[0].uncategorizedInflows.count).toBe(0);
+    expect(august.months[0]).toMatchObject({ income: eur("0"), expenses: eur("700") });
+    expect(august.months[0].uncategorizedInflows).toEqual({ count: 1, amount: eur("700") });
     expect(august.unpairedTransfers).toBe(2);
   });
 
-  it("BUD-08@poc FR 9: an uncategorized inflow lowers spending, is not income, and the hint counts it", async () => {
+  it("BUD-08@poc FR 9: an uncategorized inflow is neither income nor spending, and the hint counts it", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await tx(space, acc, "-300.00", "2026-09-03", "Продукти");
@@ -373,7 +374,7 @@ describe("BUD-08@poc: a month", () => {
     const view = await cashflow(space, "month", "2026-09");
     expect(view.months[0]).toMatchObject({
       income: eur("0"),
-      expenses: eur("270"),
+      expenses: eur("315"),
       uncategorizedInflows: { count: 1, amount: eur("45") },
     });
   });

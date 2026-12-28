@@ -970,6 +970,10 @@ export const decideImportBatchRoute = defineRoute({
         const tx = batchesTx(q);
         // IMP-05 FR 10: the files whose account came from their own decision, before this request replaces it.
         const bound = await ownBoundFiles(tx, params.batchId, await tx.reviews(params.batchId));
+        // ENG-05@engine FR 10: what the engine was told of a file, by the decisions before this request replaces them.
+        const engine = (await parse?.reparse?.newEngine?.(householdId))
+          ? { ports: parse!.reparse!, householdId, before: await tx.decisions(params.batchId) }
+          : undefined;
         // IMP-01 FR 11: a row the checks do not list (no amount) is left out by what the parse holds.
         const eventRows = await eventRowsOf(
           tx,
@@ -1000,6 +1004,7 @@ export const decideImportBatchRoute = defineRoute({
           body.decisions as DecisionInput[],
           kinds,
           bound,
+          engine,
         );
         return {
           ...handed,
@@ -1613,7 +1618,14 @@ export const parseImportBatchRoute = defineRoute({
     }
     const run = routeTx(ctx);
     const { result, handOffs } = await guarded(() =>
-      inSpace(ctx, (q) => requestParse(deps, batchesTx(q), userId, params.batchId, requests)),
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const engine =
+          requests.length > 0 && (await parse.reparse?.newEngine?.(householdId))
+            ? { ports: parse.reparse!, householdId, before: await tx.decisions(params.batchId) }
+            : undefined;
+        return requestParse(deps, tx, userId, params.batchId, requests, engine);
+      }),
     );
     await handOffNow(audit, householdId, handOffs);
     return presentBatch(result, await run((tx) => tx.files(result.id)), ctx.principal);

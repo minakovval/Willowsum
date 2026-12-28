@@ -1,4 +1,4 @@
-import { Decimal, Money } from "@willowsum/domain-kernel";
+import { Decimal, flowOf, Money } from "@willowsum/domain-kernel";
 
 /**
  * Pure rules of «Грошовий потік» (BUD-08@PoC; wave 2 row 37, server part a): the period types and their months (FR 1,
@@ -79,19 +79,8 @@ export interface MonthFigures {
   readonly netFlow: Money;
   /** FR 3: (income − expenses) ÷ income in per cent, unrounded; null without income («–»). */
   readonly savingsRate: Decimal | null;
-  /** FR 9: the uncategorized inflows that lowered the expenses (the screen's hint). */
+  /** FR 9: the uncategorized inflows — neither income nor spending (the screen's hint). */
   readonly uncategorizedInflows: { readonly count: number; readonly amount: Money };
-}
-
-/** A merged category counts in the one it went to (BUD-01 FR 8); at most a few hops. */
-export function resolve(
-  categories: ReadonlyMap<string, CashflowCategory>,
-  id: string | null,
-): CashflowCategory | null {
-  let c = id === null ? undefined : categories.get(id);
-  for (let i = 0; c && c.state === "retired" && i < 8; i++)
-    c = c.mergedInto ? categories.get(c.mergedInto) : undefined;
-  return c && c.state !== "retired" ? c : null;
 }
 
 const HUNDRED = new Decimal("100");
@@ -108,9 +97,9 @@ export const ratePercent = (rate: Decimal | null): string | null =>
 
 /**
  * FR 8, FR 9, business rules: income is the inflows of income categories less their outflows; spending is the outflows
- * of expense categories less their refunds, and an uncategorized amount counts in spending — an outflow raises it, an
- * inflow lowers it (as in the budget), never income. Service categories («Переказ» — one-sided transfers and card
- * payments — and «Коригування») are neither. Every month of `months` has its figures, empty ones with zeros.
+ * of expense categories less their refunds, and the uncategorized outflows — the one rule of the budget and the
+ * cushion (`flowOf`). An uncategorized inflow is neither and is counted for the hint. Every month of `months` has its
+ * figures, empty ones with zeros.
  */
 export function monthFigures(
   months: readonly Month[],
@@ -125,15 +114,12 @@ export function monthFigures(
   for (const line of lines) {
     const s = sums.get(line.month);
     if (!s) continue;
-    const c = resolve(categories, line.categoryId);
-    if (c?.kind === "service") continue;
-    if (c && (c.kind === "income" || line.asIncome === true)) s.income = s.income.plus(line.amount);
-    else {
-      s.expenses = s.expenses.minus(line.amount);
-      if (!c && !line.amount.isNegative() && !line.amount.isZero()) {
-        s.inflowCount += 1;
-        s.inflow = s.inflow.plus(line.amount);
-      }
+    const { flow, category } = flowOf(categories, line.categoryId, line.amount, line.asIncome);
+    if (flow === "income") s.income = s.income.plus(line.amount);
+    else if (flow === "spending") s.expenses = s.expenses.minus(line.amount);
+    else if (!category && !line.amount.isZero()) {
+      s.inflowCount += 1;
+      s.inflow = s.inflow.plus(line.amount);
     }
   }
   return months.map((m) => {

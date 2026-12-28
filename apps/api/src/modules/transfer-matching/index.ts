@@ -81,18 +81,21 @@ export function createTransferMatchingErasure(db: ModuleDatabase): TransferMatch
 
 /**
  * BUD-08@PoC FR 8 (wave 2 row 37): the transactions that are a side of a proposed transfer not yet confirmed — «Пари · N»
- * as `GET /v1/transfer-proposals` finds it — for module cashflow («Перекази без пари»). Read only; nothing is stored.
+ * as `GET /v1/transfer-proposals` finds it — for module cashflow («Перекази без пари»). `into` — only the pairs whose
+ * inflow is on one of these accounts (BUD-08@PoC FR 7: a debit proposed as a pair to a «Кредит» account). Read only;
+ * nothing is stored.
  */
 export interface TransferProposalSides {
-  pendingSides(householdId: string): Promise<ReadonlySet<string>>;
+  pendingSides(householdId: string, into?: ReadonlySet<string>): Promise<ReadonlySet<string>>;
 }
 
 /** `deps` as for `createTransferMatchingServices`: the transactions module's candidate pairs and fx-rates' rates. */
 export function createTransferProposalSides(deps: ProposalDeps): TransferProposalSides {
   return {
-    async pendingSides(householdId) {
+    async pendingSides(householdId, into) {
       const { proposals } = await listProposals(deps, householdId);
-      return new Set(proposals.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
+      const asked = into ? proposals.filter((p) => into.has(p.inflow.accountId)) : proposals;
+      return new Set(asked.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
     },
   };
 }

@@ -125,6 +125,7 @@ const yearReport = (type: "year" | "ytd" | "quarter", period: string, months: st
 
 interface Options {
   cashflow?: Reply | ((query: URLSearchParams) => Reply);
+  accountPages?: unknown[][];
   accounts?: { id: string; name: string; kind: string; status: string }[];
 }
 function setup(o: Options = {}) {
@@ -144,11 +145,15 @@ function setup(o: Options = {}) {
         ],
       },
     },
-    "GET /v1/accounts": {
-      status: 200,
-      body: {
-        items: o.accounts ?? [{ id: LOAN, name: LONG_LOAN, kind: "loan", status: "active" }],
-      },
+    "GET /v1/accounts": (_call, url) => {
+      const pages = o.accountPages ?? [
+        o.accounts ?? [{ id: LOAN, name: LONG_LOAN, kind: "loan", status: "active" }],
+      ];
+      const page = Number(url.searchParams.get("cursor") ?? 0);
+      return {
+        status: 200,
+        body: { items: pages[page], nextCursor: page + 1 < pages.length ? String(page + 1) : null },
+      };
     },
   });
   return { api, queries };
@@ -385,6 +390,16 @@ describe("BUD-08@poc FR 6: «Внески в інвестиції» (owner, 2026
     expect(plain(row("investments").textContent)).toContain("переказ на брокерський рахунок");
   });
 
+  it("BUD-08@poc FR 6: a brokerage account past the first page of accounts counts too", async () => {
+    const account = (name: string, kind: string) => ({ id: name, name, kind, status: "active" });
+    open({
+      cashflow: { status: 200, body: reportOf({}, [monthOf({ investments: "0.00", left: "1000.00" })]) },
+      accountPages: [[account("Готівка", "cash")], [account("Брокерський", "brokerage")]],
+    });
+    await ready();
+    await waitFor(() => expect(legend("investments")).toBeTruthy());
+  });
+
   it("BUD-08@poc FR 6: a non-zero amount is never hidden", async () => {
     open();
     await ready();
@@ -404,7 +419,7 @@ describe("BUD-08@poc FR 8, FR 9: what is neither income nor spending", () => {
     expect(unpaired.querySelector("a")!.getAttribute("href")).toBe("#/money/transactions/pairs");
   });
 
-  it("BUD-08@poc FR 9: an inflow without a category is shown with the hint that it lowers the spending", async () => {
+  it("BUD-08@poc FR 9: an inflow without a category is shown with the hint that it is neither income nor spending", async () => {
     open({
       cashflow: {
         status: 200,
@@ -414,7 +429,7 @@ describe("BUD-08@poc FR 8, FR 9: what is neither income nor spending", () => {
     await ready();
     const row_ = plain(document.querySelector('[data-row="uncategorized"]')!.textContent);
     expect(row_).toContain("Вхідні без категорії");
-    expect(row_).toContain("2 · 47 € · зменшують витрати, доходом не рахуються");
+    expect(row_).toContain("2 · 47 € · не рахуються ні доходом, ні витратою");
   });
 
   it("BUD-08@poc FR 8: with nothing to say the side card is not drawn", async () => {

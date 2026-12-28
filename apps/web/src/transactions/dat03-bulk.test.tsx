@@ -757,4 +757,44 @@ describe("DAT-03@poc b): S-036 «Дії з вибраними»", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts(api, "/v1/bulk-actions")).toHaveLength(2);
   });
+
+  it("BUD-12@poc FR 2: after «Підтвердити категорії» and after its «Відмінити» the tab «До розбору · N» shows the new number", async () => {
+    let waiting = 12;
+    // Inside the 24-hour window of «Відмінити», whatever the day of the run.
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    const confirmed = () =>
+      report({
+        action: "transactions.confirm-category",
+        count: 3,
+        processed: 3,
+        changed: 3,
+        undo: { available: true, until, restored: 0, notRestored: 0 },
+      });
+    const api = open(42, {
+      "GET /v1/transaction-review": () => ({ status: 200, body: { count: waiting } }),
+      "POST /v1/bulk-actions/preview": {
+        status: 200,
+        body: preview({ action: "transactions.confirm-category", count: 3, changes: 3 }),
+      },
+      "POST /v1/bulk-actions": () => {
+        waiting = 9;
+        return { status: 201, body: confirmed() };
+      },
+      [`GET /v1/bulk-actions/${ACTION}`]: () => ({ status: 200, body: confirmed() }),
+      [`POST /v1/bulk-actions/${ACTION}/undo`]: () => {
+        waiting = 12;
+        return { status: 200, body: report({ action: "transactions.confirm-category", status: "undone" }) };
+      },
+    });
+    await loaded();
+    await screen.findByRole("tab", { name: nm("До розбору · 12") });
+    tickRows(1, 2, 3);
+    await openAction("Підтвердити категорії");
+    await waitFor(() => expect(posts(api, "/v1/bulk-actions/preview")).toHaveLength(1));
+    const confirm = await within(dialog()).findByRole("button", { name: /^Підтвердити/ });
+    await act(async () => confirm.click());
+    await screen.findByRole("tab", { name: nm("До розбору · 9") });
+    await act(async () => (await screen.findByRole("button", { name: "Відмінити" })).click());
+    await screen.findByRole("tab", { name: nm("До розбору · 12") });
+  });
 });
