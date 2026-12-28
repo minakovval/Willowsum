@@ -194,6 +194,43 @@ describe("VAL-05@accounts: which days an update asks for", () => {
     expect(state.calls[0]).toBe("2014-12-30..2026-12-29");
   });
 
+  it("VAL-05@accounts FR 1: an older part stores no rate of a withdrawn currency from its withdrawal day on", async () => {
+    const { state, feed, store, clock } = setup({ ...FULL, nbuFirst: "2023-12-29" });
+    const olderRates = async (from: string, to: string) => [
+      rate("USD", from),
+      rate("USD", to),
+      rate("HRK", "2022-12-31"),
+      rate("HRK", "2023-01-01"),
+    ];
+    await refreshRates({ feed: { ...feed, olderRates }, store, clock });
+    expect(state.past[0]!.filter((r) => r.currency === "HRK").map((r) => r.date)).toEqual(["2022-12-31"]);
+  });
+
+  it("VAL-05@accounts FR 2: an older part that is empty or holds a later day is not stored and stops the loading", async () => {
+    for (const answer of [[], [rate("USD", "2023-12-28"), rate("USD", "2023-12-29")]]) {
+      const { state, feed, store, clock, report } = setup({ ...FULL, nbuFirst: "2023-12-29" });
+      let asked = 0;
+      const olderRates = async () => {
+        asked += 1;
+        return answer;
+      };
+      await refreshRates({ feed: { ...feed, olderRates }, store, clock, report });
+      expect(state.past).toEqual([]);
+      expect(asked).toBe(1);
+      expect(state.events).toEqual([{ kind: "past-failed", errorClass: "Error" }]);
+    }
+  });
+
+  it("VAL-05@accounts FR 2: a history that begins within 7 days of the edge asks the NBU for nothing older", async () => {
+    const asked = async (nbuFirst: string) => {
+      const { state, feed, store, clock } = setup({ ...FULL, nbuFirst });
+      await refreshRates({ feed, store, clock });
+      return state.calls.filter((c) => c.startsWith("older"));
+    };
+    expect(await asked("2015-01-05")).toEqual([]);
+    expect(await asked("2015-01-06")).toEqual(["older 2014-12-29..2015-01-05"]);
+  });
+
   it("VAL-05@accounts FR 2: stop() waits for the part in progress and starts no new one", async () => {
     const { state, feed, store, clock, report } = setup(EMPTY);
     let release!: () => void;

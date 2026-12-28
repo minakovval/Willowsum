@@ -227,6 +227,21 @@ describe("VAL-05@accounts: the past 12 years come with the daily update (real Po
     expect(await store.lastSuccessAt()).toBeNull();
   });
 
+  // The next update goes on from the oldest stored day, so half a part (its oldest rows are written first) would
+  // hide its missing days for good.
+  it("VAL-05@accounts FR 2: a part refused in its second portion leaves none of its rows", async () => {
+    const start = Date.parse("2005-01-01");
+    // 5001 rows: the last one, alone in the second portion, breaks CHECK (rate > 0).
+    const part = Array.from({ length: 5001 }, (_, i) => ({
+      currency: "USD",
+      rate: new Decimal(i === 5000 ? "0" : "8"),
+      date: iso(start + i * DAY),
+      source: "NBU",
+    }));
+    await expect(databaseFxRateStore(db.databases.for("fx-rates")).savePast!(part)).rejects.toThrow();
+    expect(await one("SELECT count(*)::int AS n FROM fx_rates.rates")).toEqual({ n: 0 });
+  });
+
   it("VAL-05@accounts FR 1: days without a rate older than 3 years ask for nothing", async () => {
     await refresh();
     await db.owner.query("DELETE FROM fx_rates.rates WHERE rate_date BETWEEN '2018-01-01' AND '2018-02-01'");

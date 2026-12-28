@@ -9,17 +9,15 @@ const TABLES = { UAH: "rates", EUR: "eur_rates" } as const;
 /** Rows of one INSERT: a loaded past is tens of thousands of rows, written in portions of one transaction. */
 const WRITE_PORTION = 5000;
 
-/** The rate history through the module's own role (ARC-01; tables in migrations/0001_rates.sql). */
 /**
- * Inserts the rates into the table of each base, in portions. `conflict` says what happens to a stored rate of
- * the same date and currency; its parameters follow $5.
+ * Inserts the rates into the table of each base, in portions. A stored rate of a date before `keepStoredBefore` is
+ * kept (null: every stored rate is replaced; `infinity`: none is).
  */
 async function insertRates(
   q: ModuleQueryRunner,
   rates: readonly PivotRate[],
   at: Date,
-  conflict: string,
-  extra: readonly unknown[] = [],
+  keepStoredBefore: string | null,
 ): Promise<void> {
   for (const base of ["UAH", "EUR"] as const) {
     const ofBase = rates.filter((r) => (r.base ?? "UAH") === base);
@@ -28,33 +26,29 @@ async function insertRates(
       await q.query(
         `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
          SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
-         ON CONFLICT (rate_date, currency) ${conflict}`,
+         ON CONFLICT (rate_date, currency)
+         DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at
+         WHERE $6::date IS NULL OR EXCLUDED.rate_date >= $6::date`,
         [
           part.map((r) => r.date),
           part.map((r) => r.currency),
           part.map((r) => r.rate.toFixed()),
           part.map((r) => r.source),
           at,
-          ...extra,
+          keepStoredBefore,
         ],
       );
     }
   }
 }
 
+/** The rate history through the module's own role (ARC-01; tables in migrations/0001_rates.sql). */
 export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
   return {
     async saveUpdate({ rates, feed, requestedDate, completedAt, keepStoredBefore }) {
       const at = new Date(completedAt);
       await db.transaction(async (q) => {
-        await insertRates(
-          q,
-          rates,
-          at,
-          `DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at
-           WHERE $6::date IS NULL OR EXCLUDED.rate_date >= $6::date`,
-          [keepStoredBefore ?? null],
-        );
+        await insertRates(q, rates, at, keepStoredBefore ?? null);
         // The currencies of the update, not its rows: a loaded past has many dates of each.
         const currencies = new Set(rates.map((r) => `${r.base ?? "UAH"}|${r.currency}`)).size;
         await q.query(
@@ -64,7 +58,7 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
       });
     },
     async savePast(rates) {
-      await db.transaction((q) => insertRates(q, rates, new Date(), "DO NOTHING"));
+      await db.transaction((q) => insertRates(q, rates, new Date(), "infinity"));
     },
     async storedHistory(edge, today) {
       // Missing days lie between a stored day and the next one (after the last stored day: up to yesterday).

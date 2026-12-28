@@ -121,9 +121,16 @@ const rangeItem = z.object({
  * The range answer: `[{ "cc": "VND", "rate": 1.7414, "units": 1000, "rate_per_unit": 0.0017414, … }]`. Stored is
  * `rate_per_unit`, taken from its source text; an item whose `rate` is not exactly `rate_per_unit * units` refuses
  * the answer, as do a date outside `from`..`to`, a currency twice on a date, no rate from `lastFrom` on (`to`
- * itself by default: a cut answer would leave today without rates) and the plausibility bounds of the daily answer.
+ * itself by default: a cut answer would leave today without rates), no rate up to `firstTo` (`to` by default, so
+ * any date passes) and the plausibility bounds of the daily answer.
  */
-export function parseNbuRange(text: string, from: string, to: string, lastFrom: string = to): PivotRate[] {
+export function parseNbuRange(
+  text: string,
+  from: string,
+  to: string,
+  lastFrom: string = to,
+  firstTo: string = to,
+): PivotRate[] {
   const body: unknown = JSON.parse(text, (key, value, context?: { source?: string }) =>
     (key === "rate" || key === "rate_per_unit") && typeof value === "number" && context?.source !== undefined
       ? { numberText: context.source }
@@ -150,6 +157,7 @@ export function parseNbuRange(text: string, from: string, to: string, lastFrom: 
     rates.push({ currency: it.cc, rate, date, source: NBU_SOURCE });
   }
   if (!rates.some((r) => r.date >= lastFrom)) throw new Error("No rate of the last asked date");
+  if (!rates.some((r) => r.date <= firstTo)) throw new Error("No rate of the first asked days");
   return rates;
 }
 
@@ -205,12 +213,12 @@ export function nbuRateFeed(options: NbuFeedOptions = {}): FxRateFeed {
     },
   };
   if (!options.history) return feed;
-  const range = (from: string, to: string, lastFrom: string) => {
+  const range = (from: string, to: string, lastFrom: string, firstTo?: string) => {
     const values = { start: compact(from), end: compact(to), sort: "exchangedate", order: "asc", json: "" };
     return queue.run(`${from}..${to}`, () =>
       rangeHttp.getText(rangeOp, values, (text) => {
         try {
-          return parseNbuRange(text, from, to, lastFrom);
+          return parseNbuRange(text, from, to, lastFrom, firstTo);
         } catch {
           throw new ProviderError("invalid-response", rangeClient.provider, rangeOp.name);
         }
@@ -223,7 +231,9 @@ export function nbuRateFeed(options: NbuFeedOptions = {}): FxRateFeed {
       const newest = historyStart(to, NBU_RANGE_YEARS);
       return range(from > newest ? from : newest, to, to);
     },
-    // A past part may end on a day the NBU set no rate for; today's part may not.
-    olderRates: async (from, to) => range(from, to, addDays(to, -HISTORY_SLACK_DAYS)),
+    // A past part may end on a day the NBU set no rate for; today's part may not. It may begin on such a day too,
+    // but an answer cut at its start would leave a gap nothing asks for again.
+    olderRates: async (from, to) =>
+      range(from, to, addDays(to, -HISTORY_SLACK_DAYS), addDays(from, HISTORY_SLACK_DAYS)),
   };
 }

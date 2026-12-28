@@ -94,9 +94,9 @@ describe("VAL-05@accounts: the NBU's range answer", () => {
     expect(rates.some((r) => r.date === "2026-12-11")).toBe(true);
   });
 
-  it("VAL-05@accounts FR 3: an older part needs a rate within 7 days of its end, and is checked as today's part otherwise", async () => {
+  it("VAL-05@accounts FR 3: an older part needs a rate within 7 days of its start and of its end, and is checked as today's part otherwise", async () => {
     const answer = (items: unknown[]) => options(() => new Response(JSON.stringify(items))).options;
-    const older = (items: unknown[], to: string) => nbuRateFeed(answer(items)).olderRates!("2026-12-01", to);
+    const older = (items: unknown[], to: string) => nbuRateFeed(answer(items)).olderRates!("2026-12-04", to);
     await expect(older([item()], "2026-12-18")).resolves.toHaveLength(1);
     await expect(older([item()], "2026-12-19")).rejects.toThrow();
     await expect(older([item({ units: 10 })], "2026-12-11")).rejects.toThrow();
@@ -104,7 +104,21 @@ describe("VAL-05@accounts: the NBU's range answer", () => {
     await expect(older([item()], "2026-12-10")).rejects.toThrow();
     await expect(older([item({ rate: 2e7, rate_per_unit: 2e7 })], "2026-12-11")).rejects.toThrow();
     const combined = combinedRateFeed([nbuRateFeed(answer([item()])), ecbRateFeed(answer([]))]);
-    await expect(combined.olderRates!("2026-12-01", "2026-12-11")).resolves.toHaveLength(1);
+    await expect(combined.olderRates!("2026-12-04", "2026-12-11")).resolves.toHaveLength(1);
+  });
+
+  it("VAL-05@accounts FR 3: an older part whose first rate is more than 7 days after its start is refused", async () => {
+    const feed = () => nbuRateFeed(options(() => new Response(JSON.stringify([item()]))).options);
+    await expect(feed().olderRates!("2026-12-04", "2026-12-11")).resolves.toHaveLength(1);
+    await expect(feed().olderRates!("2026-12-03", "2026-12-11")).rejects.toThrow();
+    // The newest part is checked for its end only.
+    await expect(feed().ratesBetween!("2026-12-03", "2026-12-11")).resolves.toHaveLength(1);
+  });
+
+  it("VAL-05@accounts FR 3: the newest part without a rate of today is refused: the 7 days are for older parts", async () => {
+    const feed = () => nbuRateFeed(options(() => new Response(JSON.stringify([item()]))).options);
+    await expect(feed().ratesBetween!("2026-12-01", "2026-12-11")).resolves.toHaveLength(1);
+    await expect(feed().ratesBetween!("2026-12-01", "2026-12-12")).rejects.toThrow();
   });
 
   it("VAL-05@accounts FR 2: the range request reads an answer of several MiB, and a failed one is not repeated at once", async () => {
