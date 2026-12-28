@@ -98,7 +98,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     } else setDeleteFailed(true);
   };
 
-  // CMP-01 «Вимкнено»: the same button at 35 % with no text beside it; «nothing changed» is obvious, so no tooltip either.
+  // CMP-01 «Вимкнено», its exception: the inactive button says why in visible text beside it («Змін ще немає»).
   const idle = changed.length === 0 || busy ? ({ disabled: true } as const) : ({} as const);
 
   const tabs = [
@@ -138,6 +138,11 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
         </div>
         {tab === "accounts" && data?.kind === "ready" ? (
           <div className="bud-settings-actions">
+            {changed.length === 0 ? (
+              <span id="bud-settings-unchanged" className="ws-muted">
+                {t("planning.budget.settings.unchanged")}
+              </span>
+            ) : null}
             <Button
               label={t("dialog.form.cancel")}
               variant="secondary"
@@ -150,6 +155,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
               label={t("planning.budget.settings.save")}
               variant="primary"
               {...idle}
+              describedBy={changed.length === 0 ? "bud-settings-unchanged" : undefined}
               loading={busy}
               onClick={() => void save()}
             />

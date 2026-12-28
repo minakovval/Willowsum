@@ -137,6 +137,8 @@ export function DebtsStrategy({ debts }: { debts: readonly Debt[] }) {
                     label={t("debts.strategy.rateOf", { name: d.name })}
                     value={e.rate}
                     inputMode="decimal"
+                    className="debts-rate"
+                    suffix="%"
                     onChange={(rate) => set({ rate })}
                     error={e.rate !== "" && parseRate(e.rate) === null ? t("debts.plan.rateError") : null}
                   />
@@ -205,7 +207,7 @@ function Compared({
               className={`ws-card debts-outcome${kind === k.id ? " debts-outcome--chosen" : ""}`}
             >
               <p className="debts-strong">
-                {t(k.label)} <span className="ws-muted debts-small">{t(k.hint)}</span>
+                {t(k.label)} <span className="ws-muted debts-small">{t(k.hint)}</span>{" "}
                 {kind === k.id ? (
                   <span className="debts-badge debts-badge--muted">{t("debts.strategy.chosen")}</span>
                 ) : null}

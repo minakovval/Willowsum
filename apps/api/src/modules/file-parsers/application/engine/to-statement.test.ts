@@ -362,6 +362,21 @@ describe("ENG-08@engine FR 16: a second account of the old reading that is the b
     expect(statementOfEngine(named("block"), reading, "money")).toBeNull();
   });
 
+  it("ENG-08@engine FR 16: a sum of it on a row without a printed balance — the old reading stands", () => {
+    const without = {
+      ...reading,
+      tables: reading.tables.map((table) => ({
+        ...table,
+        operations: table.operations.map((operation, at) =>
+          at === 4 ? { ...operation, balance: null } : operation,
+        ),
+      })),
+    };
+    // Every other sum is its row's balance; the running balance has no proof here either.
+    const off = wide((event, at) => (at === 4 ? sum("77.00") : balanceOf(event)));
+    expect(statementOfEngine(off, without, "money")).toBeNull();
+  });
+
   it("ENG-08@engine FR 16: while the balance column is asked, nothing is explained by it", () => {
     const open = [
       { field: "balance", table: 0, blocks: false, variants: [] },
@@ -476,6 +491,7 @@ describe("ENG-08@engine FR 16: a running balance the old events alone prove, whi
     ["a fixed transfer beside sums that grow by it", [100, 200, 300, 400], [100, 100, 100, 100]],
     ["two values only", [100, 200, 500, 600], [100, 100, 300, 100]],
     ["zeros and one sum", [-20, -20, 30, 30], [0, 0, 50, 0]],
+    ["zeros and two sums", [-20, 30, 130, 130], [0, 50, 100, 0]],
   ])("ENG-08@engine FR 16: %s — two accounts, the old reading stands", (_, first, second) => {
     expect(made(read(table(first, second)))).toBeNull();
   });

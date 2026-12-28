@@ -18,9 +18,11 @@ import {
   ACCOUNT_VALUE_FIELD,
   readOptionsOf,
   rulesOf,
+  type ImportRecipesAccountMemory,
   type ImportRecipesReader,
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
+import { logEvent } from "../../../platform/telemetry/signals.ts";
 import type { AccountOperations, SheetFingerprintAccounts } from "../../transactions/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
 import type { DailyRates } from "../application/debited-by-rate.ts";
@@ -60,6 +62,8 @@ export interface ParseModules {
   readonly legacyCurrencies?: (householdId: string) => Promise<boolean>;
   /** ENG-08@engine FR 16: the space's flag of the new engine; absent — off. */
   readonly newEngine?: (householdId: string) => Promise<boolean>;
+  /** ENG-09@engine FR 3: account memory, read for the hints of open fields; absent — there are none. */
+  readonly accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
   /** ENG-07@engine FR 12: accounts' balance before a day (`createStartBalances`); absent — the app gives no start. */
   readonly startBalances?: StartBalances;
   /** ENG-06@engine FR 9: the daily rates of fx-rates; absent — no sum is calculated. */
@@ -144,6 +148,13 @@ async function inWorker<T>(turn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** ENG-09@engine: account memory failed — the kind of the error only, nothing of a file or an account. */
+export const memoryFailed = (at: "read" | "write") => (error: unknown) =>
+  logEvent(`import_sessions.account_memory_${at}_failed`, "warn", {
+    "ws.module": "import-sessions",
+    "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+  });
+
 export function parsePorts(modules: ParseModules): ParsePorts {
   return {
     async original(householdId, fileId) {
@@ -198,6 +209,9 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     ...(modules.legacyCurrencies ? { legacyCurrencies: modules.legacyCurrencies } : {}),
     ...(modules.newEngine ? { newEngine: modules.newEngine } : {}),
     ...(modules.rates ? { rates: modules.rates } : {}),
+    ...(modules.accountMemory
+      ? { accountMemory: modules.accountMemory, memoryFailed: memoryFailed("read") }
+      : {}),
     ...(modules.startBalances
       ? {
           startBalance: (householdId: string, accountId: string, currency: string, day: string) =>

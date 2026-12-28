@@ -20,6 +20,7 @@ import {
   type BarCategory,
   type TableColumn,
   type TableRow,
+  Icon,
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad, type Load } from "../../recurring/data.ts";
@@ -469,7 +470,7 @@ function CalcLine({ row, money }: { row: CalcRow; money: (m: Money) => string })
       <b className="ws-tabular flow-calc-amount">{money(row.amount)}</b>
       {row.open ? (
         <a className="flow-open" href={row.open.href} aria-label={row.open.label} title={row.open.label}>
-          ›
+          <Icon name="chevron-right" size={16} />
         </a>
       ) : (
         <span className="flow-open-gap" aria-hidden="true" />

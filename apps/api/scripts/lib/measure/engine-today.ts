@@ -116,14 +116,66 @@ const NO_ANSWERS: FilePlan = {
   readings: [],
   dateOrder: null,
 };
-const NOT_READ: Reading = {
+export const NOT_READ: Reading = {
   read: false,
   operations: [],
   covers: [],
   outcome: "none",
   balance: "no-balances",
+  balancesAgree: false,
   offered: null,
 };
+
+type Parsed = Awaited<ReturnType<StatementParser["parse"]>>;
+
+/** A parsed statement as the measure's reading: what the import would show of it, mark by mark. */
+export function todayReading(parsed: Parsed): Reading {
+  const { checks } = parsed;
+  const events = parsed.events.events;
+  const issues = new Map(
+    fileRows(events, NO_ANSWERS, { accountCurrency: null, checks }).issues.map((i) => [
+      i.row,
+      `issue:${i.detail !== undefined && i.detail !== "fee-basis" ? i.detail : i.issue}`,
+    ]),
+  );
+  const unconfirmed = new Set(checks.signs.unconfirmed);
+  const amountAsked = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
+  const fileMarks = [
+    ...checks.flags.map((f) => `file:${f.code}`),
+    ...(checks.clarifications.some((c) => c.kind === "date-order") ? ["file:date-order"] : []),
+    ...(checks.accounts !== undefined ? ["file:accounts"] : []),
+  ];
+  const rowMarks = events.map((e) => {
+    const issue = issues.get(e.row);
+    return [
+      ...e.flags.map((f) => `row:${f}`),
+      ...(unconfirmed.has(e.row) ? ["row:sign-unconfirmed"] : []),
+      ...(amountAsked.has(e.row) ? ["row:clarify-amount"] : []),
+      ...(issue === undefined ? [] : [issue]),
+    ];
+  });
+  return {
+    read: true,
+    covers: coversOf(fileMarks),
+    unproven: unprovenOf(fileMarks),
+    outcome: outcomeOf(fileMarks, rowMarks),
+    balance: balanceOf(checks.controls),
+    // Today's «verified» is already no more than this: a passed balance check and no failed one.
+    balancesAgree: balanceOf(checks.controls) === "verified",
+    // Today's engine offers no ordered readings.
+    offered: null,
+    operations: events.map((e, i) => ({
+      date: e.date,
+      amount: e.legs[0]?.amount ?? null,
+      currency: e.currency ?? e.legs[0]?.currency ?? null,
+      account: e.account ?? null,
+      description: e.description ?? "",
+      declined: e.bankStatus === "failed",
+      covers: coversOf(rowMarks[i]!),
+      unproven: unprovenOf(rowMarks[i]!),
+    })),
+  };
+}
 
 export function todayEngine(
   parser: Pick<StatementParser, "parse"> = isolatedStatementParser(),
@@ -160,49 +212,21 @@ export function todayEngine(
       } catch {
         return NOT_READ;
       }
-      const { checks } = parsed;
-      const events = parsed.events.events;
-      const issues = new Map(
-        fileRows(events, NO_ANSWERS, { accountCurrency: null, checks }).issues.map((i) => [
-          i.row,
-          `issue:${i.detail !== undefined && i.detail !== "fee-basis" ? i.detail : i.issue}`,
-        ]),
-      );
-      const unconfirmed = new Set(checks.signs.unconfirmed);
-      const amountAsked = new Set(checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])));
-      const fileMarks = [
-        ...checks.flags.map((f) => `file:${f.code}`),
-        ...(checks.clarifications.some((c) => c.kind === "date-order") ? ["file:date-order"] : []),
-        ...(checks.accounts !== undefined ? ["file:accounts"] : []),
-      ];
-      const rowMarks = events.map((e) => {
-        const issue = issues.get(e.row);
-        return [
-          ...e.flags.map((f) => `row:${f}`),
-          ...(unconfirmed.has(e.row) ? ["row:sign-unconfirmed"] : []),
-          ...(amountAsked.has(e.row) ? ["row:clarify-amount"] : []),
-          ...(issue === undefined ? [] : [issue]),
-        ];
-      });
-      return {
-        read: true,
-        covers: coversOf(fileMarks),
-        unproven: unprovenOf(fileMarks),
-        outcome: outcomeOf(fileMarks, rowMarks),
-        balance: balanceOf(checks.controls),
-        // Today's engine offers no ordered readings.
-        offered: null,
-        operations: events.map((e, i) => ({
-          date: e.date,
-          amount: e.legs[0]?.amount ?? null,
-          currency: e.currency ?? e.legs[0]?.currency ?? null,
-          account: e.account ?? null,
-          description: e.description ?? "",
-          declined: e.bankStatus === "failed",
-          covers: coversOf(rowMarks[i]!),
-          unproven: unprovenOf(rowMarks[i]!),
-        })),
-      };
+      return todayReading(parsed);
+    },
+  };
+}
+
+/** The upload check without its worker. A failure of the check is a refusal, as its worker answers it. */
+export function inProcessInspector(): Pick<ReturnType<typeof isolatedInspector>, "inspect"> {
+  return {
+    inspect: async (bytes) => {
+      try {
+        return await inspectFile(Buffer.from(bytes), PARSE_CEILINGS);
+      } catch (error) {
+        if (error instanceof FileRejectedError) throw error;
+        throw new FileRejectedError("CORRUPTED");
+      }
     },
   };
 }
@@ -214,15 +238,6 @@ export function todayEngine(
 export function inProcessEngine(): Engine {
   return todayEngine(
     { parse: async (bytes, options, statement) => parseStatement(new Uint8Array(bytes), options, statement) },
-    {
-      inspect: async (bytes) => {
-        try {
-          return await inspectFile(Buffer.from(bytes), PARSE_CEILINGS);
-        } catch (error) {
-          if (error instanceof FileRejectedError) throw error;
-          throw new FileRejectedError("CORRUPTED");
-        }
-      },
-    },
+    inProcessInspector(),
   );
 }

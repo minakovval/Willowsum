@@ -43,6 +43,11 @@ export interface Reading {
   readonly outcome: Outcome;
   readonly balance: BalanceState;
   /**
+   * The file prints balances, at least one check of them could be made and every one that could agrees. It may be so
+   * while `balance` is not «verified»: a file that prints no opening balance is «Не перевірено» (ENG-07 FR 2). Absent — no.
+   */
+  readonly balancesAgree?: boolean;
+  /**
    * The readings the engine offers, the one it puts first first (FR 10); null — it offers none. The engine never sees the
    * truth, so whether the first is right is the measure's to say.
    */

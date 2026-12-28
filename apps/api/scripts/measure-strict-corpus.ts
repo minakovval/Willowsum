@@ -18,6 +18,7 @@ import {
   enginesOf,
   measureEngines,
   rewriteOf,
+  agreeLines,
   sideBySide,
   type BaselineFile,
 } from "./lib/measure/engine-gate.ts";
@@ -41,11 +42,13 @@ if (marks.length > 0) fail(marks);
 const reports = await measureEngines(files, REGISTRY, { variants: true });
 for (const [name, report] of Object.entries(reports))
   console.log([`Engine «${name}»:`, ...reportLines(report), ""].join("\n"));
-console.log(sideBySide(reports).join("\n"));
+console.log([...sideBySide(reports), ...agreeLines(reports)].join("\n"));
 const list: unknown = JSON.parse(readFileSync(join(corpus, "fixed-defects.json"), "utf8"));
 const checked = checkDefects(list, { corpus, api: join(corpus, "..") }, REGISTRY.next !== null);
 const defects = { ...checked, problems: [...checked.problems, ...fixtureProblems(list, corpus)] };
 console.log(`\nЧекають на тест нового рушія: ${defects.waiting}`);
+const outside = checked.outside ?? [];
+console.log(`поза новим рушієм: ${outside.length}${outside.map((issue) => ` #${issue}`).join("")}`);
 const profiles = checkProfiles();
 if (profiles.lines.length > 0) console.log(["", ...profiles.lines].join("\n"));
 const empty: Baseline = { files: {}, totals: {}, damaged: {}, rates: { balance: null, profile: null } };

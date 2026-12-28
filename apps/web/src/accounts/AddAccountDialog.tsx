@@ -62,7 +62,7 @@ export function AddAccountDialog({ open, onClose }: { open: boolean; onClose: ()
                 </span>
                 <span className="ws-muted accounts-small">{t(w.text)}</span>
               </span>
-              <Icon name="chevron-right" size={20} />
+              <Icon name="chevron-right" size={16} />
             </a>
           </li>
         ))}

@@ -10,7 +10,7 @@ import type { BudgetView, Money, Row } from "./model.ts";
  * BUD-02@PoC FR 7, AC 12: the limit of a category is set, changed and added on the page «Бюджет» in place, with no modal
  * dialog and no popover: `LimitCell` edits the limit of a row in its cell («Задати ліміт» of a row of «Поза планом» too);
  * `AddRow` — «Додати категорію» in the heading of a group (board ScreenBudget № 12): the list of the app («Поза планом ·
- * є витрати», «Без ліміту», «Нова категорія…»), the switch «обов’язкова», the limit field with the 3-month average as its
+ * є витрати», «Без ліміту», «Нова категорія»), the switch «обов’язкова», the limit field with the 3-month average as its
  * hint and «✓» / «✕». A change goes through `PATCH /v1/budget/plan` with the version the user saw and is effective from
  * the current period (the server's rule); «обов’язкова» is the category's attribute (BUD-01), saved on it.
  */
@@ -259,7 +259,7 @@ export interface AddChoices {
 /**
  * The choices of the add row (FR 7): «Поза планом · є витрати» — the rows of «Поза планом» with spending this month, in
  * their order; then every other expense category of the tree without a limit, not hidden, in the tree's order.
- * `created` — a category «Нова категорія…» just made, not in the tree read before it.
+ * `created` — a category «Нова категорія» just made, not in the tree read before it.
  */
 export function addChoices(view: BudgetView, created: readonly Category[]): AddChoices {
   const limited = new Set(view.sections.flatMap((s) => s.rows.map((r) => r.id)));
@@ -277,7 +277,7 @@ export function addChoices(view: BudgetView, created: readonly Category[]): AddC
 }
 
 /**
- * The editable row «Додати категорію» at the bottom of a group (FR 7, board PocPlanBudgetAddCat). «Нова категорія…»
+ * The editable row «Додати категорію» at the bottom of a group (FR 7, board PocPlanBudgetAddCat). «Нова категорія»
  * opens the dialog of a new category in this group (FR 23); the new one is chosen in the list at once.
  */
 export function AddRow({
@@ -293,7 +293,7 @@ export function AddRow({
   groupId: string;
   /** The columns after «Категорія» (the limit field goes under «Ліміт»); then the menu column takes ✓ and ✕. */
   columns: readonly string[];
-  /** Categories «Нова категорія…» made while the row is open (the newest last: it is the one chosen). */
+  /** Categories «Нова категорія» made while the row is open (the newest last: it is the one chosen). */
   created: readonly Category[];
   onNew: (groupId: string) => void;
   onCancel: () => void;

@@ -85,7 +85,7 @@ const open = async (handlers: Handlers, hash = "#/settings") => {
   renderAt(hash, api.client);
   return api;
 };
-const openDialogButton = () => screen.findByRole("button", { name: "Очистити всі дані…" });
+const openDialogButton = () => screen.findByRole("button", { name: "Очистити всі дані" });
 const dialog = () => screen.getByRole("dialog", { name: "Очистити всі дані?" });
 const stepUpDialog = () => screen.getByRole("dialog", { name: "Підтвердіть, що це ви" });
 const confirmButton = () => within(dialog()).getByRole("button", { name: "Видалити назавжди" });
@@ -115,7 +115,7 @@ describe("ACC-07@accounts AC1, FR 1: the block lists what goes and what stays, w
     for (const w of ["Обліковий запис", "Вхід і наявні сесії", "Профіль і мова"])
       expect(within(block).getByText(w)).toBeTruthy();
     expect(within(block).getByText(/не можна скасувати/)).toBeTruthy();
-    fireEvent.click(within(block).getByRole("button", { name: "Очистити всі дані…" }));
+    fireEvent.click(within(block).getByRole("button", { name: "Очистити всі дані" }));
     expect(confirmButton()).toHaveProperty("ariaDisabled", "true");
   });
 });
@@ -161,7 +161,7 @@ describe("ACC-07@accounts AC2, FR 5: a wrong word keeps the button disabled; a s
       ...stepUpOk([TOKEN]),
       "POST /v1/space/clear-data": () => started(),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Clear all data…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear all data" }));
     const d = screen.getByRole("dialog", { name: "Clear all data?" });
     const field = within(d).getByLabelText("Confirmation word");
     for (const wrong of ["delete", "ВИДАЛИТИ", "DELETE "]) {
@@ -268,10 +268,10 @@ describe("ACC-07@accounts AC3, FR 5: step-up first, nothing sent before it, then
 });
 
 describe("ACC-07@accounts AC9: a second confirmation while one runs makes no second request", () => {
-  it("while running the block has no «Очистити всі дані…» button and no dialog can be opened", async () => {
+  it("while running the block has no «Очистити всі дані» button and no dialog can be opened", async () => {
     await open({ "GET /v1/space/clear-data": RUNNING });
     await screen.findByText("Очищення триває");
-    expect(screen.queryByRole("button", { name: "Очистити всі дані…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Очистити всі дані" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -410,7 +410,7 @@ describe("ACC-07@accounts AC7, FR 7: a failed clearing shows the error and «П�
     });
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Очищення не вдалося завершити");
-    expect(screen.queryByRole("button", { name: "Очистити всі дані…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Очистити всі дані" })).toBeNull();
     fireEvent.click(within(alert).getByRole("button", { name: "Повторити" }));
     await screen.findByText("Очищення триває");
     expect(posts(calls, "/v1/space/clear-data/retry")).toHaveLength(1);
