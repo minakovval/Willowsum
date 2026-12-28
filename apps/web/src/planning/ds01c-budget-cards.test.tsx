@@ -187,7 +187,7 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
     );
   });
 
-  it("DS-01@poc AC15: «Дохід» with 8 sources shows 5 and the sixth row «Інші · 3» with its sum and share; the six rows add up to «Усього»; focus on «Інші · 3» lists the three sources with their sums", async () => {
+  it("DS-01@poc AC15: «Дохід» with 8 sources shows 5 and the sixth row «Інші · 3» with its sum and share; the six rows add up to the total; focus on «Інші · 3» lists the three sources with their sums", async () => {
     openBudget();
     await screen.findByRole("table");
     const income = card("income");
@@ -204,9 +204,9 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
     // Every row has a sum and a share: 3 100,00 ÷ 6 372,75 = 48,6 % → «49 %»; 14,30 → «<1 %».
     expect(plain(rows[0]!.querySelector(".bud-income-share")?.textContent)).toBe("49 %");
     expect(plain(rows[4]!.querySelector(".bud-income-share")?.textContent)).toBe("<1 %");
-    // «Усього» is the exact sum of the six rows shown.
+    // «Отримано з <план>» is the exact sum of the six rows shown.
     const total = income.querySelector<HTMLElement>(".bud-income-total")!;
-    expect(plain(total.textContent)).toContain("Усього");
+    expect(plain(total.textContent)).toContain("Отримано з 6 335 €");
     expect(plain(total.querySelector(".bud-income-sum")?.textContent)).toBe("6 373 €");
     const shown = rows.map((r) => plain(r.querySelector(".bud-income-sum")?.textContent));
     expect(shown).toEqual(["3 100 €", "2 500 €", "600 €", "120 €", "14 €", "38 €"]);
@@ -220,7 +220,7 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
     expect(tip).not.toContain("Кешбек");
   });
 
-  it("DS-01@poc FR 23: up to six sources are all rows of «Дохід», with no «Інші» and with «Усього»", async () => {
+  it("DS-01@poc FR 23: up to six sources are all rows of «Дохід», with no «Інші» and with the total", async () => {
     openBudget({
       "GET /v1/budget/periods/2026-11": {
         status: 200,
