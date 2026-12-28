@@ -1,0 +1,429 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import {
+  createImportRecipesAccountMemory,
+  createImportRecipesReader,
+  type ImportRecipesAccountMemory,
+} from "../src/modules/import-recipes/index.ts";
+import {
+  createImportParsePorts,
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+  type RememberedTable,
+} from "../src/modules/import-sessions/index.ts";
+import { parsePurpose } from "../src/modules/import-sessions/application/parse.ts";
+import { createLedger } from "../src/modules/ledger/index.ts";
+import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+
+/**
+ * ENG-09: account memory written by «Застосувати» and offered for the open fields of a later file, on a real PostgreSQL
+ * through the real API, workers and key. The engine's flag is the test's port. Every file here is invented.
+ */
+const WEB = "http://localhost:5173";
+const now = Date.parse("2026-12-28T10:00:00Z");
+const clock = { now: () => now };
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let memory: ImportRecipesAccountMemory;
+let app: ReturnType<typeof buildServer>;
+/** The port of the new engine's flag, and whether the parse is wired to account memory at all. */
+let on = true;
+let wired = true;
+const searches: string[] = [];
+const accountsOf = new Map<string, PostingAccount>();
+const accounts: Pick<AccountDirectory, "postingAccount"> = {
+  postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
+};
+const parser = isolatedStatementParser();
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly eur: string;
+}
+
+function addAccount(householdId: string): string {
+  const id = randomUUID();
+  accountsOf.set(`${householdId}/${id}`, {
+    accountId: id,
+    kind: "current",
+    status: "active",
+    subaccounts: [{ subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() }],
+  });
+  return id;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  return { accountId, householdId, eur: addAccount(householdId) };
+}
+
+const call = (space: Space, method: "GET" | "POST", url: string, body?: unknown) =>
+  app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+
+type EnginePort = NonNullable<Parameters<typeof createImportParsePorts>[0]["readEngine"]>;
+type BothPort = NonNullable<Parameters<typeof createImportParsePorts>[0]["readBoth"]>;
+
+const parseModules = () => ({
+  files,
+  keys,
+  recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+  accounts,
+  parser,
+  newEngine: () => Promise.resolve(on),
+  ...(wired
+    ? {
+        accountMemory: {
+          find: (...[householdId, accountId, table]: Parameters<ImportRecipesAccountMemory["find"]>) => {
+            searches.push(accountId);
+            return memory.find(householdId, accountId, table);
+          },
+        },
+      }
+    : {}),
+  readEngine: (...[bytes, input, answers]: Parameters<EnginePort>) =>
+    parser.readEngine(() => Promise.resolve(bytes), input, answers),
+  readBoth: (...[bytes, statement, input, answers]: Parameters<BothPort>) =>
+    parser.readBoth(() => Promise.resolve(bytes), statement, input, answers),
+});
+
+async function work(householdId: string): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: parseModules(),
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+/** Dates that read two ways, so the order is asked; `state` adds a column of words no engine knows. */
+const csv = (header: string, rows: readonly string[]) => Buffer.from([header, ...rows, ""].join("\r\n"));
+const FIRST = csv("Date;Description;Amount", [
+  "03.04.2026;Secretshop;-10.00",
+  "05.04.2026;B;-5.00",
+  "07.04.2026;C;100.00",
+]);
+const SECOND = csv("Date;Description;Amount", [
+  "02.05.2026;D;-11.00",
+  "04.05.2026;E;-6.00",
+  "06.05.2026;F;90.00",
+]);
+
+interface Batch {
+  readonly batchId: string;
+  readonly fileId: string;
+}
+
+async function parsed(space: Space, bytes: Buffer, account = space.eur): Promise<Batch> {
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const res = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="invented.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+      ),
+      bytes,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]),
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  const fileId = (res.json().files as { id: string }[])[0]!.id;
+  const parse = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+    files: [{ fileId, accountId: account }],
+  });
+  expect(parse.statusCode, parse.body).toBe(200);
+  await work(space.householdId);
+  return { batchId, fileId };
+}
+
+const reading = (b: Batch) => `/v1/import/batches/${b.batchId}/files/${b.fileId}/reading`;
+
+async function shown(space: Space, b: Batch) {
+  const res = await call(space, "GET", reading(b));
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json().reading as { parseId: string; open: { field: string; blocks: boolean }[] };
+}
+
+/** The sealed parse as stored, opened with the space's key. */
+async function sealed(space: Space, b: Batch) {
+  const { rows } = await db.owner.query<{ parse_id: string; rows_sealed: Buffer }>(
+    `SELECT parse_id, rows_sealed FROM import_sessions.file_parses WHERE batch_file_id = $1`,
+    [b.fileId],
+  );
+  const purpose = parsePurpose(b.fileId, rows[0]!.parse_id);
+  const plain = (await keys.openBytes(space.householdId, purpose, rows[0]!.rows_sealed)).toString("utf8");
+  return { plain, remembered: (JSON.parse(plain) as { remembered?: RememberedTable[] }).remembered };
+}
+
+async function answer(space: Space, b: Batch, set: unknown) {
+  const { parseId } = await shown(space, b);
+  const res = await call(space, "POST", `${reading(b)}/answers`, { parseId, set });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
+const apply = (space: Space, b: Batch) => call(space, "POST", `/v1/import/batches/${b.batchId}/apply`);
+
+const formats = async (space: Space) =>
+  (
+    await db.owner.query(`SELECT * FROM import_recipes.account_formats WHERE household_id = $1`, [
+      space.householdId,
+    ])
+  ).rows.length;
+
+/** The offered answers as one body of the ordinary answers call. */
+function offered(remembered: readonly RememberedTable[] | undefined) {
+  const tables: Record<string, Record<string, unknown>> = {};
+  for (const { table, fields } of remembered ?? [])
+    for (const { answers } of fields)
+      for (const [key, value] of Object.entries(answers.tables?.[String(table)] ?? {})) {
+        const into = (tables[String(table)] ??= {});
+        into[key] = key === "states" ? [...((into[key] as unknown[]) ?? []), ...(value as unknown[])] : value;
+      }
+  return { tables };
+}
+
+/** The first file answered and applied: the account now has a memory of it. */
+async function taught(space: Space, bytes: Buffer, set: unknown) {
+  const b = await parsed(space, bytes);
+  await answer(space, b, set);
+  const res = await apply(space, b);
+  expect(res.statusCode, res.body).toBe(200);
+}
+
+const ANSWER = {
+  tables: {
+    "1": {
+      dateOrder: "dmy",
+      roles: { amount: 2, balance: null },
+      direction: [{ field: "table", value: "as-marked" }],
+    },
+  },
+};
+
+beforeAll(async () => {
+  db = await setupRealModules(6);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  memory = createImportRecipesAccountMemory({
+    db: db.databases.for("import-recipes"),
+    keys,
+    audit,
+    clock,
+    newId: randomUUID,
+  });
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          parse: {
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts,
+            keys,
+            reparse: createImportParsePorts(parseModules()),
+          },
+          apply: {
+            transactions: createImportedTransactions(db.databases.for("transactions"), {
+              accounts,
+              ledger: createLedger(db.databases.for("ledger")),
+              audit,
+              newId: randomUUID,
+              now: clock.now,
+            }),
+            newEngine: () => Promise.resolve(on),
+            accountMemory: memory,
+          },
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+}, 120_000);
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+describe("ENG-09 account memory after «Застосувати»", () => {
+  let space: Space;
+  let second: Batch;
+
+  it("ENG-09 requirement FR-1: the applied answers are remembered for the account", async () => {
+    space = await newSpace();
+    expect(await formats(space)).toBe(0);
+    await taught(space, FIRST, ANSWER);
+    expect(await formats(space)).toBe(1);
+  });
+
+  it("ENG-09 requirement AC-1 and FR-3: the next file's fields stay open and block, and the hint passes as an ordinary answer", async () => {
+    second = await parsed(space, SECOND);
+    const open = (await shown(space, second)).open.map((o) => o.field);
+    expect(open).toContain("date-order");
+    const { remembered } = await sealed(space, second);
+    expect(remembered).toMatchObject([{ table: 1, number: 1, similarity: 1, changedColumns: [] }]);
+    expect(remembered![0]!.fields.map((f) => f.field)).toContain("date-order");
+    const blocked = await apply(space, second);
+    expect(blocked.statusCode, blocked.body).toBeGreaterThanOrEqual(400);
+  });
+
+  it("ENG-09 requirement AC-7 and FR-5: forgetting the format after the parse changes nothing of the batch's hints", async () => {
+    const before = (await sealed(space, second)).remembered!;
+    await memory.forget(space.householdId, space.eur, space.accountId);
+    expect(await formats(space)).toBe(0);
+    // One field answered; the others' hints are still the batch's.
+    const hinted = offered(before).tables["1"]!;
+    await answer(space, second, { tables: { "1": { dateOrder: hinted["dateOrder"] } } });
+    const after = (await sealed(space, second)).remembered;
+    expect(after).toMatchObject([{ format: before[0]!.format, number: 1 }]);
+    expect(after![0]!.fields.map((f) => f.field)).not.toContain("date-order");
+  });
+
+  it("ENG-09 requirement AC-2: the offered answers, sent as they are, settle the file and it is applied", async () => {
+    const other = await newSpace();
+    await taught(other, FIRST, ANSWER);
+    const b = await parsed(other, SECOND);
+    await answer(other, b, offered((await sealed(other, b)).remembered));
+    expect((await shown(other, b)).open.filter((o) => o.blocks)).toEqual([]);
+    const res = await apply(other, b);
+    expect(res.statusCode, res.body).toBe(200);
+  });
+});
+
+describe("ENG-09 account memory on a changed file and another account", () => {
+  it("ENG-09 requirement FR-4: a renamed amount column has no answer and says the format changed", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const renamed = csv("Date;Description;Sum", ["02.05.2026;D;-11.00", "04.05.2026;E;-6.00"]);
+    const b = await parsed(space, renamed);
+    const { remembered } = await sealed(space, b);
+    expect(remembered![0]!.changedColumns).toEqual([2]);
+    const fields = remembered![0]!.fields;
+    expect(fields.find((f) => f.field === "date-order")?.mark).toBe("as-previous");
+    expect(fields.filter((f) => f.field === "amount")).toEqual([
+      { field: "amount", answers: {}, mark: "format-changed" },
+    ]);
+  });
+
+  it("ENG-09 requirement EC-2 and EC-6: a second account is offered nothing of the first", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const b = await parsed(space, SECOND, addAccount(space.householdId));
+    expect((await sealed(space, b)).remembered).toBeUndefined();
+  });
+
+  it("ENG-09 requirement AC-13: a new state word «Reverted» stays open and empty", async () => {
+    const space = await newSpace();
+    const state = (date: string, word: string, at: number) => `${date};Shop ${at};-${at}.00;${word}`;
+    const header = "Date;Description;Amount;State";
+    const first = csv(header, [state("03.04.2026", "Zetta", 1), state("05.04.2026", "Zetta", 2)]);
+    const b = await parsed(space, first);
+    const open = (await shown(space, b)).open;
+    expect(open.map((o) => o.field)).toContain("state");
+    await answer(space, b, {
+      tables: { "1": { ...ANSWER.tables["1"], states: [{ value: "Zetta", meaning: "passed" }] } },
+    });
+    expect((await apply(space, b)).statusCode).toBe(200);
+    const next = csv(header, [state("02.05.2026", "Zetta", 3), state("04.05.2026", "Reverted", 4)]);
+    const later = await parsed(space, next);
+    const { remembered } = await sealed(space, later);
+    expect((await shown(space, later)).open.map((o) => o.field)).toContain("state");
+    const words = remembered![0]!.fields.flatMap((f) => f.answers.tables?.["1"]?.states ?? []);
+    expect(words).toEqual([{ value: "Zetta", meaning: "passed" }]);
+    // Решту відкритих полів заповнено.
+    const others = remembered![0]!.fields.filter((x) => x.field !== "state");
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((x) => x.mark === "as-previous")).toBe(true);
+  });
+});
+
+describe("ENG-09 account memory with the engine off", () => {
+  it("ENG-09 requirement FR-3: nothing is read or written, and the sealed parse is byte for byte the same", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    on = false;
+    try {
+      searches.length = 0;
+      const b = await parsed(space, SECOND);
+      const withMemory = (await sealed(space, b)).plain;
+      expect((await apply(space, b)).statusCode).toBe(200);
+      expect(searches).toEqual([]);
+      expect(await formats(space)).toBe(1);
+      wired = false;
+      const other = await newSpace();
+      const c = await parsed(other, SECOND);
+      expect((await sealed(other, c)).plain).toBe(withMemory);
+    } finally {
+      on = true;
+      wired = true;
+    }
+  });
+});

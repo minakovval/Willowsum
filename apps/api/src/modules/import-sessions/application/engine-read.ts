@@ -13,9 +13,11 @@ import {
   type StatementOptions,
   type StatementParse,
 } from "../../file-parsers/index.ts";
+import type { ImportRecipesAccountMemory } from "../../import-recipes/index.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { fillFromMemory, type RememberedTable } from "./account-memory.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
@@ -50,6 +52,10 @@ export interface NewEnginePorts {
     input: Omit<EngineInput, "country">,
     answers: EngineAnswers,
   ): Promise<BothReadings>;
+  /** ENG-09@engine FR 3: the confirmed formats of an account, read for hints only; absent — there are none. */
+  accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
+  /** Memory could not be read: the file is read without hints. */
+  memoryFailed?(error: unknown): void;
 }
 
 /** The new engine's reason to refuse a file, as the import names it. */
@@ -85,9 +91,13 @@ export interface EngineFile {
   readonly debt: boolean;
   /** The old reading of the same bytes. */
   readonly old: StatementParse;
+  /** What memory offered the batch's earlier reading of the file (ENG-09@engine FR 5). */
+  readonly remembered?: readonly RememberedTable[] | undefined;
 }
 
-export type EngineAnswer = { readonly refusal: string } | { readonly made: EngineStatement | null };
+export type EngineAnswer =
+  | { readonly refusal: string }
+  | { readonly made: EngineStatement | null; readonly remembered?: readonly RememberedTable[] };
 
 type Previous = Pick<ReviewBatchesTx, "previousStatement"> & {
   decisions(batchId: string): Promise<readonly Decided[]>;
@@ -200,6 +210,35 @@ async function askedOf(
   return bare?.open.some(({ blocks }) => blocks) ?? false;
 }
 
+/** `answer` with what memory offers for the fields it leaves open (ENG-09@engine FR 3): the reading itself is as it was. */
+async function withMemory(
+  ports: NewEnginePorts,
+  file: Omit<EngineFile, "old">,
+  input: EngineInput,
+  reading: EngineReading,
+  person: EngineAnswers,
+  answer: EngineAnswer,
+): Promise<EngineAnswer> {
+  const { accountMemory, readEngine } = ports;
+  const { householdId, accountId, account, bytes } = file;
+  if (!accountMemory || !readEngine || accountId === null || account === null) return answer;
+  if (!("made" in answer) || !answer.made) return answer;
+  const run = (held: EngineAnswers) => readEngine(bytes, input, held);
+  try {
+    const remembered = await fillFromMemory({
+      find: (table) => accountMemory.find(householdId, accountId, table),
+      read: async (held) => readAtRates(ports.rates, await run(held), held, run),
+      person,
+      reading,
+      prior: file.remembered,
+    });
+    return remembered.length > 0 ? { ...answer, remembered } : answer;
+  } catch (error) {
+    ports.memoryFailed?.(error);
+    return answer;
+  }
+}
+
 /** Null — the space is not on the new engine: nothing else is read or asked. */
 export async function readAnew(
   tx: Previous,
@@ -217,7 +256,7 @@ export async function readAnew(
   const summed = await readAtRates(ports.rates, await run(given), given, run);
   const read = await balanced(ports, file, told, summed, given);
   const asked = await askedOf(ports, file.bytes, input, read, given);
-  return answerOf(file.old, read, told, asked);
+  return withMemory(ports, file, input, read, given, answerOf(file.old, read, told, asked));
 }
 
 /**
@@ -240,5 +279,6 @@ export async function readBothAnew(
     : engine;
   const read = await balanced(ports, file, told, summed, answers);
   const asked = await askedOf(ports, file.bytes, input, read, answers);
-  return { old, answer: answerOf(old, read, told, asked) };
+  const answer = answerOf(old, read, told, asked);
+  return { old, answer: await withMemory(ports, file, input, read, answers, answer) };
 }

@@ -7,6 +7,7 @@ import {
 } from "../../file-parsers/index.ts";
 import { choiceOver, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
 import { chosenCurrencyOf, readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
+import type { RememberedTable } from "./account-memory.ts";
 import {
   answersPlain,
   amountColumns,
@@ -700,6 +701,8 @@ interface NewReading {
   readonly readOptions: ReadOptions;
   /** The new engine's reading the rows are made from. */
   readonly engine?: EngineReading;
+  /** ENG-09@engine FR 3: what memory offers for its open fields. */
+  readonly remembered?: readonly RememberedTable[];
 }
 
 /** The stored original read with the recipe for the file's account (the file keeps its account). */
@@ -756,6 +759,8 @@ async function readAnswered(
     accountId: account ? cur.parse.accountId : null,
     account,
     debt: account !== null && READ_BY_KIND.has(account.kind),
+    // ENG-09@engine FR 5: the version of memory the batch already holds stays.
+    remembered: cur.sealed.remembered,
   };
   // FR 5: with no recipe one turn of the worker reads both; a recipe may hold an account binding, opened for its own.
   let read: { readonly old: StatementParse; readonly answer: EngineAnswer | null } | null = used
@@ -779,6 +784,7 @@ async function readAnswered(
   return {
     parsed,
     engine,
+    ...(answer.remembered ? { remembered: answer.remembered } : {}),
     account,
     readOptions: { ...used?.options, ...chosenBy(parsed.reading) },
     recipeFormat: "unknown",
@@ -1192,6 +1198,7 @@ async function writeReading(
     events: next.parsed.events,
     readOptions: next.readOptions,
     ...(next.engine ? { engine: next.engine } : {}),
+    ...(next.remembered ? { remembered: next.remembered } : {}),
   };
   const plain = sealedRowsOf(sealedParse);
   if (plain === null) throw new ParseRefused(ROWS_TOO_LARGE);
