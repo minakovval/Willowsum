@@ -200,8 +200,7 @@ describe("BUD-02@poc d) S-121 «Бюджет»: the current month", () => {
     await open();
     const income = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
     expect(plain(income.textContent)).toContain("Дохід");
-    expect(plain(income.textContent)).toContain("План доходу5 600 €");
-    expect(plain(income.textContent)).toContain("Отримано5 600 €");
+    expect(plain(income.textContent)).toContain("Отримано з 5 600 €5 600 €");
     expect(heads()).toEqual(["Категорія", "Витрачено", "Ліміт", "Залишок"]);
     expect([...document.querySelectorAll(".bud-group th")].map((h) => h.textContent)).toEqual([
       "Житло і рахунки",

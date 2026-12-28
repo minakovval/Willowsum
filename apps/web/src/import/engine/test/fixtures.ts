@@ -87,7 +87,7 @@ export const memoryOf = (...fields: Remembered["fields"][number][]): Pick<Readin
   remembered: [
     {
       table: 0,
-      format: { id: "00000000-0000-4000-8000-0000000000e1", version: 1 },
+      format: { id: "00000000-0000-4000-8000-0000000000e1", number: 1, version: 1 },
       similarity: 1,
       changedColumns: [],
       fields,
