@@ -312,7 +312,7 @@ describe("the rates over the files of both sets", () => {
       const got = await across(folder({ working: was }), failing([]), folder({ working: is }), after);
       const line = "balance reconciled fell: 100,0 % (3/3) → 66,6 % (2/3)";
       expect(fall(got.check.problems)).toEqual([line]);
-      expect(got.rewrite.refused).toEqual([line]);
+      expect(got.rewrite.refused).toEqual(["working-1.csv: no longer «Перевірено»", line]);
     }
   });
 
@@ -362,6 +362,34 @@ describe("the rates over the files of both sets", () => {
       engine("today", () => ({ offered: null })),
     );
     expect(fall(got.check.problems)).toEqual(["profile first fell: 100,0 % (1/1) → «не міряється»"]);
+  });
+
+  it.each([
+    ["marked out of the known formats", { knownFormat: false }],
+    ["left without balances", { opening: undefined, closing: undefined }],
+  ])("ENG-12@engine FR 10: a control file %s is red, not a silent pass", async (_, mark) => {
+    const marked = folder({ "new-held-out": 2 }, { "new-held-out-1.csv": mark });
+    const after = failing(["new-held-out-1.csv"]);
+    const got = await across(folder({ "new-held-out": 2 }), failing([]), marked, after);
+    expect(got.check.problems).toEqual(["group new-held-out: composition changed — rewrite the baseline"]);
+    expect(got.check.notes).toEqual([
+      expect.stringContaining("balance reconciled 100,0 % (2/2) → 100,0 % (1/1)"),
+    ]);
+  });
+
+  it("ENG-12@engine FR 10: a working file no longer «Перевірено» is a fall though another one hides it", async () => {
+    const dir = () => folder({ working: 2 });
+    const got = await across(dir(), failing(["working-0.csv"]), dir(), failing(["working-1.csv"]));
+    const line = "working-1.csv: no longer «Перевірено»";
+    expect(got.check.problems).toEqual(["working-0.csv: now «Перевірено» — rewrite the baseline", line]);
+    expect(got.rewrite.refused).toEqual([line]);
+  });
+
+  it("ENG-12@engine FR 10: a working file that became «Перевірено» is kept by a rewrite", async () => {
+    const dir = () => folder({ working: 1 });
+    const got = await across(dir(), failing(["working-0.csv"]), dir(), failing([]));
+    expect(got.check.problems).toEqual(["working-0.csv: now «Перевірено» — rewrite the baseline"]);
+    expect(got.rewrite.refused).toEqual([]);
   });
 
   it("ENG-12@engine FR 10: a working file that enters or leaves the balance rate needs a rewrite", async () => {

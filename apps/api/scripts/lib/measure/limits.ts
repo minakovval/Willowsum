@@ -26,7 +26,7 @@ export interface RatedFile {
   readonly profileFirst: boolean | null;
 }
 
-/** The control group's own rates, and a digest of all its files at once: no file of it can be named (FR 2). */
+/** The control group's own rates, and a digest of all its files and truths at once: no file of it can be named (FR 2). */
 export interface ControlRates {
   readonly composition: string;
   readonly balance: Rate;

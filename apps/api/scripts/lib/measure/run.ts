@@ -200,7 +200,9 @@ export async function runCorpus(
     const { account, previousStatement, memory, uploadDate } = truth.conditions;
     try {
       const bytes = bytesOf(truth.file);
-      if (truth.group === "new-held-out") controlDigests.push(sha256(bytes));
+      // With its truth: a changed mark or balance would otherwise move the group's rates unseen.
+      if (truth.group === "new-held-out")
+        controlDigests.push(sha256(bytes) + sha256(bytesOf(`${truth.file}.expected.json`)));
       const input: EngineInput = {
         accountKind: account?.kind ?? null,
         previousStatement: previousStatement === null ? null : bytesOf(previousStatement),
@@ -259,7 +261,7 @@ export async function runCorpus(
     rates: ratesOf(rated),
     ...(controlDigests.length === 0
       ? {}
-      : // Of all the group's bytes at once: it tells that the group changed, and names no file.
+      : // Of all the group's files and truths at once: it tells that the group changed, and names no file.
         { control: controlOf(rated, sha256(controlDigests.sort().join())) }),
     groups,
     files: judged

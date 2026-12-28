@@ -106,6 +106,10 @@ const groupsOf = (a: Baseline, b: Baseline): Group[] => [
   ...new Set([...Object.keys(a.totals), ...Object.keys(b.totals)] as Group[]),
 ];
 
+/** A file that was «Перевірено» and is not: a fall of its own, whatever the other files did to the rate. */
+const unproved = (file: string, was: FileEntry, is: FileEntry): string[] =>
+  was.verified === true && is.verified === false ? [`${file}: no longer «Перевірено»`] : [];
+
 /** The working group's «no card» and «one tap» must not fall, the excused files counted as staying. */
 function endings(base: Baseline, now: Baseline): Verdict {
   const problems: string[] = [];
@@ -148,6 +152,9 @@ export function gate(base: Baseline, now: Baseline): Verdict {
     }
     if ((was.verified === undefined) !== (is.verified === undefined))
       problems.push(`${file}: in or out of the balance rate — ${rewrite}`);
+    if (was.verified === false && is.verified === true)
+      problems.push(`${file}: now «Перевірено» — ${rewrite}`);
+    problems.push(...unproved(file, was, is));
     for (const kind of grown(was.silent, is.silent)) problems.push(`${file}: new silent error: ${kind}`);
     const fixed = fallen(was.silent, is.silent);
     if (fixed.length > 0 && is.ending !== "not-read" && is.ending !== "rules" && askedForProof(was, is))
@@ -189,7 +196,8 @@ export function gate(base: Baseline, now: Baseline): Verdict {
 }
 
 /**
- * Why the baseline may not be rewritten: an existing file has more silent money or fact errors than before, or the
+ * Why the baseline may not be rewritten: an existing file has more silent money or fact errors than before or is no
+ * longer «Перевірено», or the
  * working group's «no card» or «one tap» fell for another reason than lack of proof (FR 4). A hidden
  * group has totals only, so with new files in it its growth cannot be told from theirs and is accepted.
  */
@@ -197,7 +205,9 @@ export function refusals(base: Baseline, now: Baseline): string[] {
   const out: string[] = [];
   for (const [file, is] of Object.entries(now.files)) {
     const was = base.files[file];
-    if (was) for (const kind of grown(was.silent, is.silent)) out.push(`${file}: ${kind}`);
+    if (!was) continue;
+    for (const kind of grown(was.silent, is.silent)) out.push(`${file}: ${kind}`);
+    out.push(...unproved(file, was, is));
   }
   for (const group of groupsOf(base, now)) {
     const was = base.totals[group];

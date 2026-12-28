@@ -40,6 +40,21 @@ function fileIn(root: string, path: unknown): path is string {
   });
 }
 
+/** Of the corpus: a measured file or an invented fixture, nothing else (FR 7). */
+const inCorpus = (root: string, path: unknown): boolean =>
+  fileIn(root, path) && ["defects", "files"].includes(normalize(path).split(sep)[0]!);
+
+/** A path that one of the vitest configs of `apps/api` (unit, integration, S3) runs. */
+function ran(path: string): boolean {
+  const parts = normalize(path).split(sep);
+  const [top = "", second] = parts;
+  if (parts.some((p) => p === "node_modules" || p.startsWith("."))) return false;
+  if (top === "test" && second === "fixtures") return false;
+  if (path.endsWith(".it.test.ts")) return ["src", "test"].includes(top);
+  if (path.endsWith(".s3.test.ts")) return top === "src";
+  return path.endsWith(".test.ts") && ["src", "scripts", "test"].includes(top);
+}
+
 const TESTS: ReadonlySet<string> = new Set(["it", "test"]);
 const SUITES: ReadonlySet<string> = new Set(["describe", "suite"]);
 /** Modifiers under which everything declared still runs; any other one counts as not running. */
@@ -91,11 +106,36 @@ function skipsItself(body: ts.ArrowFunction | ts.FunctionExpression): boolean {
       for (const e of name.elements)
         if ((e.propertyName ?? e.name).getText() === "skip") context.add(e.name.getText());
   const visit = (node: ts.Node): true | undefined =>
-    (ts.isCallExpression(node) && context.has(node.expression.getText())) || ts.forEachChild(node, visit)
+    (ts.isCallExpression(node) && context.has(node.expression.getText().replaceAll("?.", "."))) ||
+    ts.forEachChild(node, visit)
       ? true
       : undefined;
   return visit(body.body) === true;
 }
+
+/** A table with no row: `[]`, spreads of empty ones, or a name the file gives such a value. */
+function noRows(node: ts.Expression, seen = new Set<string>()): boolean {
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node))
+    return noRows(node.expression, seen);
+  if (ts.isArrayLiteralExpression(node))
+    return node.elements.every((e) => ts.isSpreadElement(e) && noRows(e.expression, seen));
+  if (!ts.isIdentifier(node) || seen.has(node.text)) return false;
+  seen.add(node.text);
+  const declared = (at: ts.Node): true | undefined =>
+    (ts.isVariableDeclaration(at) &&
+      at.name.getText() === node.text &&
+      at.initializer !== undefined &&
+      noRows(at.initializer, seen)) ||
+    ts.forEachChild(at, declared)
+      ? true
+      : undefined;
+  return declared(node.getSourceFile()) === true;
+}
+
+/** A `return` of the suite itself, not of a function in it: what follows may not be declared. */
+const mayReturn = (node: ts.Node): boolean =>
+  ts.isReturnStatement(node) ||
+  (!ts.isFunctionLike(node) && ts.forEachChild(node, (child) => mayReturn(child) || undefined) === true);
 
 /** The `it` or `test` of this call runs, and so does a suite: its modifiers, table, callback and options allow it. */
 function running(call: ts.CallExpression, { modifiers, table }: Call): ts.FunctionLikeDeclaration | null {
@@ -104,7 +144,7 @@ function running(call: ts.CallExpression, { modifiers, table }: Call): ts.Functi
   // `it.each("name", fn)` declares nothing, and an empty table no test.
   const tagged = ts.isTaggedTemplateExpression(call.expression);
   if (parametrised && !tagged && table === undefined) return null;
-  if (table && ts.isArrayLiteralExpression(table) && table.elements.length === 0) return null;
+  if (table && noRows(table)) return null;
   const rest = call.arguments.slice(1);
   const body = rest.find(isFunction);
   return body && rest.every((a) => a === body || harmless(a)) ? body : null;
@@ -147,7 +187,9 @@ function declares(source: string, name: string): boolean {
     if (body === null) return false;
     if (SUITES.has(call.base)) {
       const inner = body.body!;
-      return ts.isBlock(inner) ? inner.statements.some(found) : found(inner);
+      if (!ts.isBlock(inner)) return found(inner);
+      const stop = inner.statements.findIndex(mayReturn);
+      return inner.statements.slice(0, stop < 0 ? undefined : stop).some(found);
     }
     const [title] = expression.arguments;
     return (
@@ -199,7 +241,7 @@ export function checkDefects(
     const defect = `defect #${issue} «${title}»`;
     if (seen.has(issue!)) problems.push(`${defect}: the issue is listed twice`);
     seen.add(issue!);
-    if (!fileIn(roots.corpus, file)) problems.push(`${defect}: its file does not exist`);
+    if (!inCorpus(roots.corpus, file)) problems.push(`${defect}: its file does not exist`);
     if (newEngineTest === undefined) {
       waiting++;
       if (newEngine) problems.push(`${defect}: no test of the new engine`);
@@ -207,7 +249,7 @@ export function checkDefects(
     }
     const exists =
       fileIn(roots.api, newEngineTest?.file) &&
-      newEngineTest!.file.endsWith(".test.ts") &&
+      ran(newEngineTest!.file) &&
       filled(newEngineTest!.name) &&
       declares(readFileSync(join(roots.api, newEngineTest!.file), "utf8"), newEngineTest!.name);
     if (!exists) problems.push(`${defect}: its test of the new engine does not exist`);
