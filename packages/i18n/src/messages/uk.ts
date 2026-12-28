@@ -4143,7 +4143,6 @@ export const uk = {
   "planning.compare.picker.prevYear": "Попередній рік",
   "planning.compare.picker.nextYear": "Наступний рік",
   "planning.compare.period.quarter": "{quarter} квартал {year}",
-  "planning.compare.period.ytd": "Січень — {month} {year}",
   "planning.compare.base.label": "Порівняти з:",
   "planning.compare.base.previous": "Попередній період",
   "planning.compare.base.lastYear": "Той самий період минулого року",

@@ -34,6 +34,7 @@ import "./compare.css";
 import {
   allowedBases,
   anchorTo,
+  comparedYtd,
   defaultBase,
   hasEarlier,
   hashOf,
@@ -72,13 +73,17 @@ const keyOf = (s: State) =>
   s.view === "year" ? `year:${yearOf(s)}` : `${s.type}:${s.period}:${s.base}:${s.full}`;
 const ROMAN = ["I", "II", "III", "IV"] as const;
 
-/** CMP-72: the names of the periods («Жовтень 2026», «III квартал 2026», «Січень — жовтень 2026», «2026»). */
+/** The dates of «З початку року» of a year — each page counts it its own way. */
+type YtdWindow = (year: string, today: string) => { from: string; to: string };
+
+/** CMP-72: the names of the periods («Жовтень 2026», «III квартал 2026», «1 січ. – 10 груд. 2026», «2026»). */
 export function periodName(
   t: Translate,
   locale: Locale,
   type: PeriodType,
   period: string,
   today: string,
+  ytdWindow: YtdWindow = comparedYtd,
 ): string {
   const year = period.slice(0, 4);
   if (type === "month") return `${t(`planning.budget.month.${period.slice(5)}` as MessageKey)} ${year}`;
@@ -87,10 +92,8 @@ export function periodName(
     return t(K("period.quarter"), { quarter: locale === "uk" ? (ROMAN[n - 1] ?? "") : String(n), year });
   }
   if (type === "ytd") {
-    const name = t(`planning.budget.month.${monthOf(today).slice(5)}` as MessageKey);
-    // «Січень — жовтень 2026»: the second month is lower case in Ukrainian.
-    const month = locale === "uk" ? name.toLocaleLowerCase("uk-UA") : name;
-    return t(K("period.ytd"), { month, year });
+    const { from, to } = ytdWindow(period, today);
+    return formatPeriodRange(locale, from, to);
   }
   return year;
 }
@@ -102,6 +105,7 @@ export function periodTypes(
   s: { type: PeriodType; period: string },
   firstMonth: string | null,
   today: string,
+  ytdWindow: YtdWindow = comparedYtd,
 ): PeriodTypeChoice[] {
   return TYPES.map((id) => ({
     id,
@@ -109,6 +113,14 @@ export function periodTypes(
     layout: id === "month" || id === "quarter" ? id : "year",
     periods: periodsOf(id, firstMonth, today),
     anchor: id === s.type ? s.period : anchorTo(id, s.type, s.period, today),
+    ...(id === "ytd"
+      ? {
+          now: {
+            period: today.slice(0, 4),
+            range: periodName(t, locale, id, today.slice(0, 4), today, ytdWindow),
+          },
+        }
+      : {}),
     cell: (period) => {
       const name = periodName(t, locale, id, period, today);
       const n = Number(period.slice(6));

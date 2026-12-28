@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n, useT } from "@willowsum/i18n";
-import { formatPeriodMonth, PeriodPicker, Segmented } from "@willowsum/ui";
+import { formatPeriodMonth, formatPeriodRange, PeriodPicker, Segmented } from "@willowsum/ui";
 
 /**
  * CMP-72@PoC PeriodPicker and CMP-12@PoC Segmented in the design-system gallery, on synthetic periods: a live picker,
@@ -28,6 +28,9 @@ function Picker({
     layout: id === "month" || id === "quarter" ? id : ("year" as const),
     periods: id === "month" ? [...MONTHS].reverse() : id === "quarter" ? ["2026-Q4", "2026-Q3"] : ["2026"],
     anchor: id === "month" ? "2026-10" : id === "quarter" ? "2026-Q4" : "2026",
+    ...(id === "ytd"
+      ? { now: { period: "2026", range: formatPeriodRange(locale, "2026-01-01", "2026-10-31") } }
+      : {}),
     cell: (p: string) => {
       const n = Number(p.slice(6));
       const quarter = t("planning.compare.picker.quarterCell", {

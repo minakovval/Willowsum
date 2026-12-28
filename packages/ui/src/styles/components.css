@@ -7106,6 +7106,12 @@ button.ws-calendar-title:focus-visible,
   cursor: pointer;
 }
 
+/* The dates of «З початку року», for the keyboard: one line under the types. */
+.ws-period-now {
+  justify-self: stretch;
+  padding-inline: var(--ws-space-3);
+}
+
 .ws-period-cell:hover {
   background: var(--ws-surface-300);
 }

@@ -92,6 +92,19 @@ export function lastMonthOf(type: PeriodType, period: string, today: string): st
   if (type === "ytd") return `${period}-${current.slice(5)}`;
   return `${period}-12`;
 }
+/** «З початку року» as «Порівняння» counts it (BUD-06 AC10): to today, in a past year to the same date. */
+export function comparedYtd(year: string, today: string): { from: string; to: string } {
+  const leap = new Date(Date.UTC(Number(year), 1, 29)).getUTCMonth() === 1;
+  const day = today.slice(5) === "02-29" && !leap ? "02-28" : today.slice(5);
+  return { from: `${year}-01-01`, to: `${year}-${day}` };
+}
+
+/** «З початку року» as «Грошовий потік» counts it (BUD-08 FR 1): whole months, to this one or all of a past year. */
+export function flowYtd(year: string, today: string): { from: string; to: string } {
+  const month = year === today.slice(0, 4) ? Number(today.slice(5, 7)) : 12;
+  return { from: `${year}-01-01`, to: new Date(Date.UTC(Number(year), month, 0)).toISOString().slice(0, 10) };
+}
+
 export const firstMonthOf = (type: PeriodType, period: string): string =>
   type === "month"
     ? period

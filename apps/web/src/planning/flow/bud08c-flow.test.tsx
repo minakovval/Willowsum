@@ -203,6 +203,14 @@ describe("BUD-08@poc FR 1: the period and the view", () => {
     ]);
   });
 
+  it("CMP-72@poc AC11: on «Грошовий потік» the field of «З початку року» shows the dates of its whole months", async () => {
+    open(
+      { cashflow: { status: 200, body: yearReport("ytd", "2026", ["2026-01"]) } },
+      "#/planning/budget/money-flow?type=ytd&period=2026",
+    );
+    expect(await screen.findByRole("button", { name: "1 січ. – 31 жовт. 2026" })).toBeTruthy();
+  });
+
   it("BUD-08@poc AC5: the type «Рік» shows the view «Помісячно» with 12 months of the chosen year", async () => {
     const months = Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, "0")}`);
     const { queries } = open(

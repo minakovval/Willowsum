@@ -4169,7 +4169,6 @@ export const en: Messages = {
   "planning.compare.picker.prevYear": "Previous year",
   "planning.compare.picker.nextYear": "Next year",
   "planning.compare.period.quarter": "Q{quarter} {year}",
-  "planning.compare.period.ytd": "January – {month} {year}",
   "planning.compare.base.label": "Compare with:",
   "planning.compare.base.previous": "Previous period",
   "planning.compare.base.lastYear": "Same period last year",

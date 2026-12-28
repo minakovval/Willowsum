@@ -16,6 +16,11 @@ export interface PeriodTypeChoice {
   anchor: string;
   /** `name` — the full name of a period («Жовтень 2026»); `text` — what its cell shows («Жовтень»). */
   cell: (period: string) => { name: string; text: string };
+  /**
+   * A type with one period to choose («З початку року»): no grid. A press on the type applies `period` at once; for the
+   * keyboard `range` (its dates) is shown under the types, and Enter or Space applies it.
+   */
+  now?: { period: string; range: string };
 }
 
 export interface PeriodCalendarProps {
@@ -84,7 +89,7 @@ export function PeriodCalendar({
   useEffect(() => {
     if (open)
       root.current
-        ?.querySelector<HTMLElement>('[role="option"][tabindex="0"]')
+        ?.querySelector<HTMLElement>('.ws-period-now, [role="option"][tabindex="0"]')
         ?.focus({ preventScroll: true });
   }, [open]);
 
@@ -98,6 +103,16 @@ export function PeriodCalendar({
     const over = Math.min(box.right - (document.documentElement.clientWidth - gap), box.left - gap);
     if (over > 0) el.style.marginInlineStart = `${-over}px`;
   }, [open]);
+
+  const apply = (id: string) => {
+    const to = types.find((x) => x.id === id);
+    if (!to?.now) return false;
+    onChoose(to.now.period, id);
+    setOpen(false);
+    return true;
+  };
+  const typeOf = (target: EventTarget) =>
+    (target as HTMLElement).closest(".ws-segmented-option")?.querySelector("input")?.value;
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')];
@@ -140,14 +155,26 @@ export function PeriodCalendar({
       </button>
       <Popover open={open} onClose={() => setOpen(false)} label={listLabel} anchor={opener} align="start">
         <div className="ws-period-calendar">
-          <Segmented
-            legend={typeLabel}
-            radiogroup
-            value={shown.id}
-            options={types.map((x) => ({ value: x.id, label: x.label }))}
-            onChange={show}
-          />
-          {shown.layout === "year" ? null : (
+          {/* A pointer press has a `detail`; the click an arrow key makes on a radio has none and applies nothing. */}
+          <div
+            onClick={(e) => {
+              const id = typeOf(e.target);
+              if (e.detail > 0 && id) apply(id);
+            }}
+            onKeyDown={(e) => {
+              const id = typeOf(e.target);
+              if ((e.key === "Enter" || e.key === " ") && id && apply(id)) e.preventDefault();
+            }}
+          >
+            <Segmented
+              legend={typeLabel}
+              radiogroup
+              value={shown.id}
+              options={types.map((x) => ({ value: x.id, label: x.label }))}
+              onChange={show}
+            />
+          </div>
+          {shown.layout === "year" || shown.now ? null : (
             <div className="ws-period-year">
               <IconButton
                 icon="chevron-left"
@@ -164,40 +191,46 @@ export function PeriodCalendar({
               />
             </div>
           )}
-          <div
-            role="listbox"
-            aria-label={listLabel}
-            className="ws-period-grid"
-            data-layout={shown.layout}
-            onKeyDown={onKey}
-          >
-            {cells.map((id) => {
-              const { name, text } = shown.cell(id);
-              const off = !enabled.has(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="option"
-                  className="ws-period-cell"
-                  aria-label={name}
-                  aria-selected={id === marked}
-                  aria-disabled={off || undefined}
-                  tabIndex={id === tabbable ? 0 : -1}
-                  onClick={() => {
-                    if (off) return;
-                    onChoose(id, shown.id);
-                    setOpen(false);
-                  }}
-                >
-                  <span aria-hidden="true" className="ws-period-mark">
-                    {id === marked ? "✓" : ""}
-                  </span>
-                  {text}
-                </button>
-              );
-            })}
-          </div>
+          {shown.now ? (
+            <button type="button" className="ws-period-cell ws-period-now" onClick={() => apply(shown.id)}>
+              {shown.now.range}
+            </button>
+          ) : (
+            <div
+              role="listbox"
+              aria-label={listLabel}
+              className="ws-period-grid"
+              data-layout={shown.layout}
+              onKeyDown={onKey}
+            >
+              {cells.map((id) => {
+                const { name, text } = shown.cell(id);
+                const off = !enabled.has(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="option"
+                    className="ws-period-cell"
+                    aria-label={name}
+                    aria-selected={id === marked}
+                    aria-disabled={off || undefined}
+                    tabIndex={id === tabbable ? 0 : -1}
+                    onClick={() => {
+                      if (off) return;
+                      onChoose(id, shown.id);
+                      setOpen(false);
+                    }}
+                  >
+                    <span aria-hidden="true" className="ws-period-mark">
+                      {id === marked ? "✓" : ""}
+                    </span>
+                    {text}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </Popover>
     </div>

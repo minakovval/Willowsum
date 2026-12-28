@@ -25,7 +25,7 @@ import { failureOf } from "../../auth/failure.ts";
 import { useLoad, type Load } from "../../recurring/data.ts";
 import { childPath, DEBTS, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
-import { hasEarlier, isLatest, shiftPeriod } from "../compare/model.ts";
+import { flowYtd, hasEarlier, isLatest, shiftPeriod } from "../compare/model.ts";
 import { periodName, periodTypes } from "../compare/ComparePage.tsx";
 import { FlowBand, type BandPart } from "./FlowBand.tsx";
 import {
@@ -91,7 +91,7 @@ function FlowScreenBody({ today }: { today: string }) {
   const go = (next: FlowState) => {
     window.location.hash = hashOf(childPath("budgetFlow"), next);
   };
-  const name = (type: PeriodType, period: string) => periodName(t, locale, type, period, today);
+  const name = (type: PeriodType, period: string) => periodName(t, locale, type, period, today, flowYtd);
   const label = name(s.type, s.period);
   const failure = result.state === "error" ? failureOf(result.failure) : null;
 
@@ -101,7 +101,7 @@ function FlowScreenBody({ today }: { today: string }) {
         <p className="ws-muted flow-subtitle">{t("flow.subtitle", { currency })}</p>
         <PeriodPicker
           typeLabel={t(PICKER("type"))}
-          types={periodTypes(t, locale, s, null, today)}
+          types={periodTypes(t, locale, s, null, today, flowYtd)}
           type={s.type}
           period={s.period}
           periodLabel={label}

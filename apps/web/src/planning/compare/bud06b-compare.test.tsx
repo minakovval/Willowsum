@@ -554,6 +554,8 @@ describe("BUD-06@poc AC1: the default period", () => {
 
 const openPicker = () => fireEvent.click(document.querySelector<HTMLElement>(".ws-period-button")!);
 const chooseType = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+/** A pointer press on a type: the click has a `detail`, an arrow key's has none. */
+const pressType = (name: string) => fireEvent.click(screen.getByRole("radio", { name }), { detail: 1 });
 const option = (name: string) =>
   within(screen.getByRole("listbox", { name: "Період" })).getByRole("option", { name });
 
@@ -693,6 +695,51 @@ describe("CMP-72@poc: the period picker", () => {
     await waitFor(() => expect(lastAsk().searchParams.get("period")).toBe("2025-12"));
   });
 
+  it("CMP-72@poc AC11: a press on «З початку року» applies the current year to date at once and closes the popover; there is no list of years", async () => {
+    open(api(), "#/planning/budget/compare?type=month&period=2026-10&base=previous");
+    await screen.findByRole("table", { name: "Витрати" });
+    openPicker();
+    pressType("З початку року");
+    await waitFor(() => expect(lastAsk().searchParams.get("type")).toBe("ytd"));
+    expect(lastAsk().searchParams.get("period")).toBe("2026");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const field = await screen.findByRole("button", { name: "1 січ. – 19 лист. 2026" });
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("CMP-72@poc AC11: arrows that land on «З початку року» show its dates and change nothing; Enter or Space applies it", async () => {
+    for (const key of ["Enter", " "]) {
+      open(api(), "#/planning/budget/compare?type=month&period=2026-10&base=previous");
+      await screen.findByRole("table", { name: "Витрати" });
+      openPicker();
+      chooseType("З початку року");
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Попередній рік" })).toBeNull();
+      expect(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "1 січ. – 19 лист. 2026" }),
+      ).toBeTruthy();
+      expect(window.location.hash).toContain("type=month");
+      fireEvent.keyDown(screen.getByRole("radio", { name: "З початку року" }), { key });
+      await waitFor(() => expect(window.location.hash).toContain("type=ytd"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("CMP-72@poc AC11: on a past year to date a press on the type returns to the current one", async () => {
+    open(api(), "#/planning/budget/compare?type=ytd&period=2025");
+    expect(await screen.findByRole("button", { name: "1 січ. – 19 лист. 2025" })).toBeTruthy();
+    openPicker();
+    pressType("З початку року");
+    await waitFor(() => expect(lastAsk().searchParams.get("period")).toBe("2026"));
+  });
+
+  it("CMP-72@poc AC11: today 29 February — the year before ends on 28 February", async () => {
+    open(api(), "#/planning/budget/compare?type=ytd&period=2027", "2028-02-29");
+    expect(await screen.findByRole("button", { name: "1 січ. – 28 лют. 2027" })).toBeTruthy();
+  });
+
   it("CMP-72@poc AC6: a change by an arrow is announced politely — «Показано: Вересень 2026»", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
@@ -767,13 +814,12 @@ describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
 });
 
 describe("BUD-06@poc FR 1: «З початку року»", () => {
-  it("BUD-06@poc AC10: the type «З початку року» gives «Січень — жовтень 2026» and the base «Той самий період минулого року»", async () => {
+  it("BUD-06@poc AC10: the type «З початку року» gives «1 січ. – 20 жовт. 2026» and the base «Той самий період минулого року»", async () => {
     open(api(), "#/planning/budget/compare?type=month&period=2026-10&base=avg3", "2026-10-20");
     await screen.findByRole("table", { name: "Витрати" });
     openPicker();
-    chooseType("З початку року");
-    fireEvent.click(option("Січень — жовтень 2026"));
-    expect(await screen.findByRole("button", { name: "Січень — жовтень 2026" })).toBeTruthy();
+    pressType("З початку року");
+    expect(await screen.findByRole("button", { name: "1 січ. – 20 жовт. 2026" })).toBeTruthy();
     await waitFor(() => expect(lastAsk().searchParams.get("type")).toBe("ytd"));
     expect(lastAsk().searchParams.get("period")).toBe("2026");
     expect(((await screen.findByLabelText("Порівняти з:")) as HTMLSelectElement).value).toBe("last-year");
