@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { loadBatch, loadParse } from "../import/api.ts";
+import { loadReading, type Reading } from "../import/engine/readingApi.ts";
 import { linkOriginal, originalUrl } from "../importHistory/historyApi.ts";
 import {
   decodeBytes,
@@ -70,6 +71,8 @@ export interface FileContext {
    * next file of the format gets the template; null — no format known (no header, or an older server).
    */
   readonly signature: FormatSignature | null;
+  /** ENG-06@engine FR 8: the columns of a file the new engine read; null — read the old way, nothing is asked. */
+  readonly engine: Reading["tables"] | null;
 }
 
 const lost = (): Failed => ({ ok: false, kind: "network" });
@@ -95,9 +98,17 @@ export function useFileContext(batchId: string, fileId: string, templateId: stri
       if (!tpl.ok) return { kind: "error", failed: tpl };
       initial = tpl.data.recipe as Recipe;
     }
+    // The open `checks` of the parse name the engine only for a file it read.
+    let engine: Reading["tables"] | null = null;
+    if ((file.checks as { engine?: unknown } | null | undefined)?.engine) {
+      const read = await settled(loadReading(api, batchId, fileId));
+      if (!read.ok) return { kind: "error", failed: read };
+      engine = read.data.reading?.tables ?? null;
+    }
     return {
       kind: "ready",
       data: {
+        engine,
         name: entry.fileName,
         accountId: file.accountId,
         spreadsheet: SPREADSHEET.has(entry.format ?? ""),
