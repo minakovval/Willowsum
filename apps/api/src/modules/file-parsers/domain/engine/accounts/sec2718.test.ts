@@ -52,11 +52,108 @@ describe("ENG-05@engine FR 6: no whole card number leaves on «several»", () =>
     ]);
   });
 
+  const AMEX = "378282246310005";
+  const heads = [VISA, inFours(VISA, " "), AMEX, "3782 822463 10005"].flatMap((card) => [
+    card,
+    `VI${card}`,
+    `№${card}`,
+  ]);
+  const tails = [
+    "",
+    " 12/27",
+    " 12/2027",
+    " 999",
+    " 12/27 999",
+    " 12/2027 999",
+    " 12 27 999",
+    " 12 2027 999",
+  ];
+  it.each(["Wallet", "Card number"])(
+    "in a column «%s», whatever date or code follows the number",
+    (header) => {
+      for (const cell of [
+        ...heads.flatMap((head) => tails.map((end) => head + end)),
+        "3782x822463x10005 12/27",
+      ]) {
+        const { blocks } = several(column(header, [cell, "Cash"]));
+        const end = cell.replace(/\D/g, "").startsWith(AMEX) ? "0005" : "1111";
+        expect([cell, blocks[0]!.number, blocks[0]!.last4, blocks[0]!.name]).toEqual([cell, null, end, null]);
+      }
+    },
+  );
+
+  it("in unusual groups with a date after it", () => {
+    const { blocks } = several(column("Wallet", ["VI411111x1111111111 12 2027", "Cash"]));
+    expect([blocks[0]!.number, blocks[0]!.last4, blocks[0]!.name]).toEqual([null, "1111", null]);
+  });
+
+  it("an IBAN and an account number stay whole", () => {
+    const cells = ["DE89 3704 0044 0532 0130 00", "26001234567890"];
+    const { blocks } = several(column("Wallet", cells));
+    expect(blocks.map(({ number }) => number)).toEqual(cells.map((cell) => cell.replace(/ /g, "")));
+  });
+
   it("in a line of a card", () => {
     const rows = [[`Card: №${VISA}`], ["Date", "Amount"], [day(0), "-5"]];
     const [block] = decideAccounts(book([{ rows }])).blocks;
     expect([block!.number, block!.last4]).toEqual([null, "1111"]);
   });
+});
+
+describe("ENG-05@engine FR 6: however a card is grouped, neither a number nor a name holds it whole", () => {
+  const columns = ["Wallet", "Account number", "IBAN", "Card number"];
+  const cards = [
+    ["4111", "1111", "1111", "1111"],
+    ["3782", "822463", "10005"],
+    inFours(MASTER, " ").split(" "),
+  ];
+  const prefixes = ["", "VI", "№", "Card ", "acc ", "AB13 ", "Wallet 1234567 "];
+  const tails = [
+    "",
+    " 12/27",
+    " 999",
+    " 12/27 999",
+    " 12 2027 123",
+    " exp 12/27 cvv 999",
+    " 123456",
+    " acc 7654321",
+  ];
+  const cells = cards.flatMap((groups) =>
+    prefixes.flatMap((prefix) =>
+      ["", " ", "-", "x", "/"].flatMap((by) =>
+        tails.map((end) => ({ card: groups.join(""), cell: prefix + groups.join(by) + end })),
+      ),
+    ),
+  );
+  const digits = (text: string | null) => (text ?? "").replace(/\D/g, "");
+
+  it.each(columns)("in a column «%s»", (header) => {
+    const leaked = cells.filter(({ card, cell }) =>
+      several(column(header, [cell, "Cash"])).blocks.some(
+        ({ number, name }) => digits(number).includes(card) || digits(name).includes(card),
+      ),
+    );
+    expect(leaked.map(({ cell }) => cell)).toEqual([]);
+  });
+
+  it.each(columns.slice(0, 3))("and ordinary numbers in a column «%s» stay whole", (header) => {
+    const ordinary = [
+      "61 1090 1014 0000 0712 1981 2874",
+      "40817810099910004312",
+      "26001234567890",
+      "DE89 3704 0044 0532 0130 00",
+      "GB82WEST12345698765432",
+      "00123456",
+    ];
+    const { blocks } = several(column(header, ordinary));
+    expect(blocks.map(({ number }) => number)).toEqual(ordinary.map((cell) => cell.replace(/ /g, "")));
+  });
+});
+
+it("ENG-05@engine FR 6: a line with an odd card of an IBAN's shape is read, without its number", () => {
+  const rows = [["XX13 41111 11111 111111"], ["Date", "Amount"], [day(0), "-5"]];
+  const [block] = decideAccounts(book([{ rows }])).blocks;
+  expect([block!.number, block!.last4]).toEqual([null, "1111"]);
 });
 
 describe("ENG-05@engine FR 5: numbers of accounts that look like sums or dates still ask", () => {
