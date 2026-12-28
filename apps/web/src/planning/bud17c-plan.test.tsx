@@ -664,3 +664,13 @@ describe("BUD-17@poc: the lock of a debt row", () => {
     expect(document.activeElement).toBe(lock);
   });
 });
+
+describe("BUD-17@poc: the lock of an extra payment row", () => {
+  it("BUD-17@poc: links to «План погашення», where the saved plan is changed", async () => {
+    show(api({}, grid({ extra: true })).client);
+    const row = await screen.findByRole("row", { name: /^Автокредит .*додатково/ });
+    fireEvent.click(within(row).getByRole("button", { name: "лише для читання" }));
+    const link = within(screen.getByRole("dialog")).getByRole("link", { name: "План погашення" });
+    expect(link.getAttribute("href")).toContain("/planning/debts/plan");
+  });
+});

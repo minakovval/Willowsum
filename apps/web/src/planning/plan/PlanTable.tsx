@@ -8,7 +8,7 @@ import {
   type Translate,
 } from "@willowsum/i18n";
 import { displayAmount, Disclosure, IconButton, Popover, StatusMark } from "@willowsum/ui";
-import { accountSettingsPath } from "../../routing/routes.ts";
+import { accountSettingsPath, DEBTS_PLAN_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { NO_VALUE, PlanCellInput } from "./PlanCellInput.tsx";
 import type { Money, PlanCell, PlanRow, PlanSection, PlanView, RowLabel } from "./model.ts";
@@ -267,8 +267,11 @@ function PlanLock({ row }: { row: PlanRow }) {
       />
       <Popover open={open} onClose={close} anchor={button} align="start" label={labelText(t, row.label)}>
         <p>{t(kind === "debtMinimum" ? "planning.plan.locked.minimum" : "planning.plan.locked.extra")}</p>
-        <a ref={focusLink} href={hrefFor(accountSettingsPath(row.accountId))}>
-          {t("planning.plan.locked.open", { name })}
+        <a
+          ref={focusLink}
+          href={hrefFor(kind === "debtExtra" ? DEBTS_PLAN_PATH : accountSettingsPath(row.accountId))}
+        >
+          {t(kind === "debtExtra" ? "planning.plan.locked.openPlan" : "planning.plan.locked.open", { name })}
         </a>
       </Popover>
     </span>

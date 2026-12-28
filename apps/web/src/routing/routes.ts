@@ -438,6 +438,9 @@ const ACCOUNT_SETTINGS_PATH = /^\/money\/accounts\/[0-9a-fA-F-]{36}\/settings$/;
 export const accountSettingsPath = (accountId: string): string =>
   ACCOUNT_SETTINGS.path.replace(":id", encodeURIComponent(accountId));
 
+/** S-144 «План погашення»: where a saved plan and its extra payment are changed. */
+export const DEBTS_PLAN_PATH = `${DEBTS.path}/plan`;
+
 /** DS-22: the design-system sample page, outside the app navigation. */
 export const GALLERY_TOKENS_PATH = "/gallery/tokens";
 

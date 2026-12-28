@@ -98,7 +98,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     } else setDeleteFailed(true);
   };
 
-  // DS-01: an inactive form button says why in visible text beside it («Змін ще немає»).
+  // CMP-01 «Вимкнено», its exception: the inactive button says why in visible text beside it («Змін ще немає»).
   const idle = changed.length === 0 || busy ? ({ disabled: true } as const) : ({} as const);
 
   const tabs = [

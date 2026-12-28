@@ -1136,6 +1136,7 @@ export const uk = {
   "planning.plan.row.unallocatedHint": "від’ємне — «Дефіцит»",
   "planning.plan.locked": "лише для читання",
   "planning.plan.locked.open": "Налаштування: {name}",
+  "planning.plan.locked.openPlan": "План погашення",
   "planning.plan.locked.extra":
     "Додатковий платіж береться зі збереженого плану боргу. Змінити його можна там.",
   "planning.plan.locked.minimum": "Мінімальний платіж береться з умов боргу. Змінити його можна там.",
@@ -3505,7 +3506,7 @@ export const uk = {
   "categories.merge.title": "Об’єднати «{name}» з іншою категорією",
   "categories.merge.text":
     "Транзакції, частини розділених транзакцій, правила, регулярні платежі й ліміт перейдуть у вибрану категорію.",
-  "categories.merge.target": "Об’єднати з іншим",
+  "categories.merge.target": "Об’єднати з",
   "categories.merge.pick": "Оберіть категорію, з якою об’єднати.",
   "categories.merge.submit": "Об’єднати",
   "categories.merge.busy": "Об’єднуємо…",

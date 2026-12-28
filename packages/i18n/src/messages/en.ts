@@ -1145,6 +1145,7 @@ export const en: Messages = {
   "planning.plan.row.unallocatedHint": "negative — “Shortfall”",
   "planning.plan.locked": "read only",
   "planning.plan.locked.open": "Settings: {name}",
+  "planning.plan.locked.openPlan": "Payoff plan",
   "planning.plan.locked.extra": "The extra payment comes from the saved debt plan. You can change it there.",
   "planning.plan.locked.minimum": "The minimum payment comes from the debt terms. You can change it there.",
   "planning.plan.cell": "{row}, {month}",
