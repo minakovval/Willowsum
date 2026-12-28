@@ -9,7 +9,7 @@ import { importPath } from "../../routing/routes.ts";
 import { resetNavigationSession } from "../../routing/session.ts";
 import { QuestionsStep } from "../QuestionsStep.tsx";
 import { POLLING } from "../useImportStep.ts";
-import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./fixtures.testing.ts";
+import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
 import type { Reading } from "./readingApi.ts";
 
 vi.setConfig({ testTimeout: 30_000 });

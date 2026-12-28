@@ -80,29 +80,12 @@ const MAX_ROW_VARIANTS = 4;
 type Words = (key: string, params?: Record<string, string | number>) => string;
 type Part = "date" | "desc" | "flow" | "money" | "fee" | "original" | "account" | "balance";
 
-const HEADINGS: ReadonlySet<string> = new Set([
-  "date-order",
-  "year",
-  "old-year",
-  "primary-date",
-  "number",
-  "amount",
-  "direction",
-  "row-amount",
-  "currency",
-  "row-currency",
-  "account-currency",
-  "money-or-debt",
-  "fee",
-  "state",
-  "record-class",
-  "amount-role",
-  "debited",
-  "delimiter",
-  "encoding",
-  "accounts-split",
-  "owner",
-]);
+const HEADINGS: ReadonlySet<string> = new Set(
+  `date-order year old-year primary-date number amount direction row-amount currency row-currency account-currency
+  money-or-debt fee state record-class amount-role debited delimiter encoding accounts-split owner`.split(
+    /\s+/,
+  ),
+);
 
 const money = (locale: Locale, value: string, currency: string | null): string => {
   if (!currency) return formatNumber(locale, value);

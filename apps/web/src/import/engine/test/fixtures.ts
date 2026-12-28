@@ -1,4 +1,4 @@
-import type { OpenField, Read, Reading, Remembered } from "./readingApi.ts";
+import type { OpenField, Read, Reading, Remembered } from "../readingApi.ts";
 
 /** Invented readings of a three-row file for the tests of the card. */
 export const readOf = (record: number, date: string, magnitude: string, amount = `-${magnitude}`): Read => ({

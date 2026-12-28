@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plain } from "../../auth/testing.tsx";
 import { cardOf, mergedAnswers, type CardContext } from "./cardModel.ts";
-import { fieldD, memoryOf, readingOf, readOf, variantsOf } from "./fixtures.testing.ts";
+import { fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
 
 const context = (reading: ReturnType<typeof readingOf>): CardContext => ({
   locale: "uk",
