@@ -3,9 +3,9 @@ import { eur, dayOf, monthOf, shiftMonth, World } from "./world.ts";
 import { worldToday } from "./today.ts";
 
 /**
- * BUD-02@PoC FR 26, AC24, AC25, AC27 in a real browser at 1280 px on the real API (synthetic data): the «…» menu of a
- * group on «Бюджет» — «Перейменувати групу» (a long name; a taken name stays beside the field) and «Змінити порядок»
- * (a group moved up with «Вгору», the same order after the page is loaded again). Screenshots go to `WS_SHOT_DIR`.
+ * BUD-02@PoC FR 26, AC24, AC25, AC27 in a real browser at 1280 px on the real API (synthetic data): on «Бюджет» a press
+ * on a group name renames it (a long name; a taken name stays beside the field) and «Порядок груп» of the card orders
+ * the groups (a group moved up with «Вгору», the same order after the page is loaded again). Screenshots go to `WS_SHOT_DIR`.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -41,7 +41,7 @@ const headings = () => p.locator(".bud-table tbody[data-group] tr.bud-group th")
 const groupNames = async () => (await headings().allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
 
 test.setTimeout(120_000);
-test("BUD-02@PoC AC24, AC25: «Перейменувати групу» — a long name is saved; a taken name stays beside the field", async () => {
+test("BUD-02@PoC AC24, AC25: перейменувати групу за назвою — a long name is saved; a taken name stays beside the field", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget`);
   // The hash is the same as the page World left: a reload reads the budget built after it.
@@ -49,11 +49,10 @@ test("BUD-02@PoC AC24, AC25: «Перейменувати групу» — a lon
   await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
   const before = (await groupNames()).filter((n) => !n.startsWith("Поза планом"));
   expect(before.length).toBeGreaterThanOrEqual(2);
-  await p.getByRole("button", { name: `Ще дії: ${before[0]}` }).click();
-  await expect(p.getByRole("menuitem", { name: "Перейменувати групу" })).toBeVisible();
-  await expect(p.getByRole("menuitem", { name: "Змінити порядок" })).toBeVisible();
+  await expect(p.getByRole("button", { name: `Додати категорію в групу ${before[0]}` })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Порядок груп" })).toBeVisible();
   await p.screenshot({ path: `${shotDir}/bud02-group-menu-1280.png` });
-  await p.getByRole("menuitem", { name: "Перейменувати групу" }).click();
+  await p.getByRole("button", { name: `Перейменувати: ${before[0]}` }).click();
   const dialog = p.getByRole("dialog", { name: `Перейменувати «${before[0]}»` });
   await dialog.getByRole("textbox", { name: /Назва/ }).fill(before[1]!);
   await dialog.getByRole("button", { name: "Зберегти" }).click();
@@ -66,15 +65,14 @@ test("BUD-02@PoC AC24, AC25: «Перейменувати групу» — a lon
   await p.screenshot({ path: `${shotDir}/bud02-group-rename-long-1280.png` });
 });
 
-test("BUD-02@PoC AC27: «Змінити порядок» — the last group goes first with «Вгору»; the order stays after a reload", async () => {
+test("BUD-02@PoC AC27: «Порядок груп» — the last group goes first with «Вгору»; the order stays after a reload", async () => {
   await p.goto(`/#/planning/budget`);
   // The hash is the same as the page World left: a reload reads the budget built after it.
   await p.reload();
   await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
   const before = (await groupNames()).filter((n) => !n.startsWith("Поза планом"));
   const last = before.at(-1)!;
-  await p.getByRole("button", { name: `Ще дії: ${before[0]}` }).click();
-  await p.getByRole("menuitem", { name: "Змінити порядок" }).click();
+  await p.getByRole("button", { name: "Порядок груп" }).click();
   const dialog = p.getByRole("dialog", { name: "Порядок груп" });
   // By keyboard (no dragging): the tooltip of the button under the pointer would cover the next one.
   for (let i = 1; i < before.length; i++) {
@@ -91,14 +89,13 @@ test("BUD-02@PoC AC27: «Змінити порядок» — the last group goes
   await expect.poll(async () => (await groupNames()).slice(0, expected.length)).toEqual(expected);
 });
 
-test("BUD-02@PoC FR 26: in «Змінити порядок» the keyboard focus stays on «Вниз» of the moved group, so Enter can move it again", async () => {
+test("BUD-02@PoC FR 26: in «Порядок груп» the keyboard focus stays on «Вниз» of the moved group, so Enter can move it again", async () => {
   await p.goto(`/#/planning/budget`);
   await p.reload();
   await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
   const before = (await groupNames()).filter((n) => !n.startsWith("Поза планом"));
   expect(before.length).toBeGreaterThanOrEqual(2);
-  await p.getByRole("button", { name: `Ще дії: ${before[0]}` }).click();
-  await p.getByRole("menuitem", { name: "Змінити порядок" }).click();
+  await p.getByRole("button", { name: "Порядок груп" }).click();
   const dialog = p.getByRole("dialog", { name: "Порядок груп" });
   const items = dialog.getByRole("listitem");
   const order = await items.allTextContents();

@@ -46,7 +46,7 @@ import {
   type WizardData,
   type WizardGroup,
 } from "./wizard.ts";
-import { GroupMenu, IncomeRowMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
+import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 
 type Method = "spending" | "zero";
@@ -814,7 +814,13 @@ function LimitsStep({
                 const average = averages.get(r.id);
                 return (
                   <tr key={r.id}>
-                    <th scope="row">{name}</th>
+                    <th scope="row" aria-label={name}>
+                      {incomeCategory ? (
+                        <NameButton name={name} onRename={() => actions.rename(incomeCategory)} />
+                      ) : (
+                        name
+                      )}
+                    </th>
                     {spending ? <td className="bud-num">{average ? money(average) : "—"}</td> : null}
                     <td>
                       <AmountField
@@ -831,9 +837,6 @@ function LimitsStep({
                     </td>
                     <td className="bud-menu">
                       <span className="bud-row-actions">
-                        {incomeCategory ? (
-                          <IncomeRowMenu category={incomeCategory} actions={actions} />
-                        ) : null}
                         <IconButton
                           icon="close"
                           label={t("planning.budget.wizard.income.removeOf", { name })}
@@ -851,6 +854,16 @@ function LimitsStep({
           </table>
         ) : null}
       </div>
+      {/* BUD-02@PoC FR 26: the order of the groups changes in one place; one group has nothing to reorder. */}
+      {groups.length > 1 ? (
+        <div className="bud-wiz-order">
+          <Button
+            size="sm"
+            label={t("planning.budget.group.reorder.title")}
+            onClick={actions.reorderGroups}
+          />
+        </div>
+      ) : null}
       <table className="bud-wiz-table">
         <thead>
           <tr>
@@ -865,18 +878,16 @@ function LimitsStep({
         {groups.map((g) => (
           <tbody key={g.id}>
             <tr className="bud-group-row">
-              <th scope="rowgroup" colSpan={spending ? 2 : 1}>
-                {g.name}
+              <th scope="rowgroup" colSpan={spending ? 3 : 2} aria-label={g.name}>
+                <NameButton name={g.name} onRename={() => actions.renameGroup(g.id, g.name)} />
               </th>
-              <td className="bud-wiz-group-add" colSpan={2}>
-                <GroupMenu
+              <td className="bud-wiz-group-add">
+                <GroupAdd
                   group={g.name}
                   onAdd={() => {
                     creating.current = "expense";
                     actions.addTo(g.id);
                   }}
-                  onRename={() => actions.renameGroup(g.id, g.name)}
-                  onReorder={actions.reorderGroups}
                 />
               </td>
             </tr>
