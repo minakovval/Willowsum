@@ -85,7 +85,11 @@ export function AccountCard(props: {
             </div>
           </ChoiceGroup>
           <div>
-            <Button label={t("importAccounts.engine.other")} onClick={() => props.onManual(!props.manual)} />
+            <Button
+              label={t("importAccounts.engine.other")}
+              ariaLabel={`${t("importAccounts.engine.other")}: ${name}`}
+              onClick={() => props.onManual(!props.manual)}
+            />
           </div>
         </>
       ) : null}

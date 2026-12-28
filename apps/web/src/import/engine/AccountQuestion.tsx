@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
@@ -13,6 +13,8 @@ interface Failed {
   readonly conflict: boolean;
   readonly failure: Failure;
   readonly answers: Answers;
+  /** The question as it was asked: «Повторити» sends the answer with the parse it was given for. */
+  readonly question: Question;
 }
 
 /** ENG-08@engine FR 5, EC 10: the answers of «Рахунки», one request at a time; a failed one keeps everything. */
@@ -29,7 +31,7 @@ export function useEngineAnswer(batchId: string, onRead: () => void) {
       setFailed(null);
       const o = await bounded(sendAnswer(api, batchId, q.fileId, q.parseId, answers));
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
-      if (!o.ok) setFailed({ key: q.key, conflict, failure: failureOf(o), answers });
+      if (!o.ok) setFailed({ key: q.key, conflict, failure: failureOf(o), answers, question: q });
       if (o.ok || conflict) onRead();
       busy.current = false;
       setPosting(null);
@@ -58,12 +60,20 @@ export function AccountQuestion({
   const mine = failed?.key === question.key ? failed : null;
   const heading = t(question.heading);
   const id = `${question.key}-h`;
+  const change = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  // The tapped variant is gone once answered: the focus goes to «Змінити».
+  useEffect(() => {
+    if (!picked.current || !question.answered || changing) return;
+    picked.current = false;
+    change.current?.querySelector("button")?.focus();
+  });
   return (
     <div className="imp-card-field" role="group" aria-labelledby={id}>
       <h4 id={id}>{heading}</h4>
       {row !== null ? <FileRow batchId={batchId} fileId={question.fileId} row={row} /> : null}
       {question.answered && !changing ? (
-        <div className="imp-card-filled">
+        <div className="imp-card-filled" ref={change}>
           <span>
             {t("importAccounts.engine.answer")} <strong>{t(question.answered)}</strong>
           </span>
@@ -82,6 +92,7 @@ export function AccountQuestion({
                 key={o.label}
                 disabled={posting !== null}
                 onChoose={() => {
+                  picked.current = true;
                   setChanging(false);
                   void send(question, o.answers);
                 }}
@@ -103,7 +114,7 @@ export function AccountQuestion({
           text={
             mine.failure.supportId ? t("importCard.failed.code", { code: mine.failure.supportId }) : undefined
           }
-          action={{ label: t("importCard.retry"), onAction: () => void send(question, mine.answers) }}
+          action={{ label: t("importCard.retry"), onAction: () => void send(mine.question, mine.answers) }}
         />
       ) : null}
     </div>

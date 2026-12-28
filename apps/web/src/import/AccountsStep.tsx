@@ -34,6 +34,7 @@ import {
   stemOf,
   targetsOf,
   type Action,
+  type Choice,
   type Shown,
 } from "./accountsModel.ts";
 import { rowsText } from "./model.ts";
@@ -185,7 +186,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const left = [
     ...shown
       .filter((s) => !complete(choices.get(s.id), s.row))
-      .map((s) => s.row.name ?? t("importAccounts.unnamed")),
+      .map((s) => `\u2068${s.row.name ?? t("importAccounts.unnamed")}\u2069`),
     ...new Set(asked.map((q) => t(q.heading))),
   ];
   const tableReason =
@@ -197,7 +198,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           })
         : t("importAccounts.next.choose");
   const reason =
-    cards.length > 0 && left.length > 0 && step.waiting.length === 0
+    (cards.length > 0 || asked.length > 0) && left.length > 0 && step.waiting.length === 0
       ? t("importAccounts.engine.left", { items: left.join("; ") })
       : tableReason;
   // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
@@ -243,7 +244,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const rowView = (s: Shown) => {
     const r = s.row;
     const id = s.id;
-    const choice = choices.get(id) ?? s.choice;
+    const bare = isCard(s) && !choices.has(id) && !manual.has(id);
+    const choice: Choice = bare ? { action: "existing" } : (choices.get(id) ?? s.choice);
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
     const name = r.name ?? t("importAccounts.unnamed");
@@ -591,7 +593,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         }))}
         manual={manual.has(id)}
         onManual={setOpen}
-        decision={chosen || manual.has(id) ? view.cells.decision : null}
+        decision={!bare || r.awaitsConfirmation ? view.cells.decision : null}
       >
         {onlyCard(fileId) === id ? questions.filter((q) => q.fileId === fileId).map(question) : null}
       </AccountCard>

@@ -183,6 +183,11 @@ export function useAccountsStep(batchId: string) {
   const fallbackRef = useRef<string | null>(null);
   const alive = useRef(true);
   const current = useRef(choices);
+  /** A read in place keeps the choices saved since it began. */
+  const was = useRef(rows);
+  was.current = rows;
+  const recent = useRef(new Set<string>());
+  const engineSeen = useRef(false);
   /** What names a file's one account that the file does not name, kept for reading the rows again. */
   const naming = useRef<Naming>({
     files: new Map(),
@@ -311,7 +316,10 @@ export function useAccountsStep(batchId: string) {
   const waitingSaves = useRef(0);
   const save = useCallback(
     (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
-      for (const id of changed.keys()) held.current.delete(id);
+      for (const id of changed.keys()) {
+        held.current.delete(id);
+        recent.current.add(id);
+      }
       waitingSaves.current += 1;
       const out = queue.current
         .then(() => saveNow(all, changed))
@@ -335,6 +343,8 @@ export function useAccountsStep(batchId: string) {
   useEffect(() => {
     let live = true;
     void (async () => {
+      await saved(); // a choice on its way is saved first
+      recent.current.clear();
       const b = await loadBatch(api, batchId);
       if (!live) return;
       if (!b.ok) {
@@ -357,10 +367,14 @@ export function useAccountsStep(batchId: string) {
       setFallback(currency);
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
       if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
+      // Without the parse, known new-engine files would look old: no default over them.
+      if (!p.ok && engineSeen.current)
+        return setView({ kind: "error", failure: failureOf(p), where: "rows" });
       const read = await loadEngineFiles(api, batchId, p.ok ? p.data.files : []);
       if (!live) return;
       if (!read.ok) return setView({ kind: "error", failure: failureOf(read), where: "rows" });
       setEngine(read.data);
+      engineSeen.current = read.data.size > 0;
       // FR 7, FR 8: the file's one account that the file does not name is named from the file (its bank or its name).
       const banks = new Map<string, string>();
       if (p.ok) for (const f of p.data.files) if (f.detected?.bank) banks.set(f.fileId, f.detected.bank);
@@ -394,21 +408,32 @@ export function useAccountsStep(batchId: string) {
       setSplit(null);
       const initial = new Map<string, Choice>();
       const fresh = new Map<string, Choice>();
+      const prior = new Map(was.current.map((r) => [rowId(r), r]));
       for (const row of sorted) {
+        const id = rowId(row);
         const saved = savedChoice(row, ids);
-        if (saved) initial.set(rowId(row), saved);
+        // The person's choice the server may not have, or one made with an offered balance that has changed.
+        const kept = current.current.get(id);
+        const before = prior.get(id);
+        const again = kept && before ? reoffered(kept, before, row) : kept;
+        const own = unsaved.current.has(id) || recent.current.has(id);
+        if (again && (own || again !== kept)) {
+          initial.set(id, again);
+          if (!complete(again, row)) continue;
+          if (row.offer && !saved && !own) held.current.add(id);
+          else fresh.set(id, again);
+        } else if (saved) initial.set(id, saved);
         else if (row.accountId) {
           // A file already bound to an account (chosen on its card or found): that account, nothing to save.
           initial.set(rowId(row), { action: "existing", accountId: row.accountId });
         } else if (isEngineRow(row, read.data)) {
           // ENG-08@engine FR 4: nothing is chosen beforehand; only the server's sure offer (IMP-08@engine FR 2).
           const sure = proposedOf(row, a.data);
-          const d: Choice | undefined = sure?.proposal.sure
-            ? { action: "existing", accountId: sure.account.id }
-            : current.current.get(rowId(row));
+          const d: Choice | undefined =
+            kept ?? (sure?.proposal.sure ? { action: "existing", accountId: sure.account.id } : undefined);
           if (!d) continue;
-          initial.set(rowId(row), d);
-          if (sure?.proposal.sure) fresh.set(rowId(row), d);
+          initial.set(id, d);
+          if (complete(d, row)) fresh.set(id, d);
         } else if (!row.awaitsConfirmation) {
           const d = defaultChoice(row, a.data);
           initial.set(rowId(row), d);
@@ -448,7 +473,7 @@ export function useAccountsStep(batchId: string) {
     return () => {
       live = false;
     };
-  }, [api, batchId, round, save, put]);
+  }, [api, batchId, round, save, saved, put]);
 
   const choose = useCallback(
     (id: string, picked: Choice, remember?: Undo) => {
@@ -561,9 +586,11 @@ export function useAccountsStep(batchId: string) {
       const mine = again && had ? reoffered(had, row, again) : had;
       if (mine && mine !== had) put(new Map(current.current).set(id, mine));
       if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
+      // The new engine read the file again: the next answer needs its new parse.
+      if (row.parts.some((p) => engine.has(p.fileId))) setRound((n) => n + 1);
       return out;
     },
-    [api, batchId, rows, save, saved, put],
+    [api, batchId, rows, engine, save, saved, put],
   );
 
   /**
