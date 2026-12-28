@@ -16,7 +16,7 @@ export const en: Messages = {
   "shell.nav.budget": "Budget",
   "shell.nav.goals": "Goals",
   "shell.nav.recurring": "Recurring payments",
-  "shell.nav.afford": "Purchase check",
+  "shell.nav.afford": "Big purchases",
   "shell.nav.debts": "Debts",
   "shell.nav.reviewCount": "{count} to review",
   "shell.brandLink": "{brand}, {page}",

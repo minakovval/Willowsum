@@ -154,7 +154,7 @@ JRN-00 — вступ до розділу JRN (як читати карти до
 | BUD-01 | Категорії витрат і доходів | MVP | UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-04, UC-BUD-05, UC-BUD-06, UC-BUD-78, UC-BUD-112, UC-BUD-122 | сценарій |
 | BUD-02 | Бюджет періоду | MVP | UC-BUD-07, UC-BUD-08, UC-BUD-09, UC-BUD-10, UC-BUD-11, UC-BUD-12, UC-BUD-13, UC-BUD-21, UC-BUD-46, UC-BUD-87, UC-BUD-113, UC-BUD-114, UC-BUD-120 | сценарій |
 | BUD-03 | «Можна витратити» | MVP | UC-BUD-14, UC-BUD-15, UC-BUD-16, UC-BUD-17, UC-BUD-18, UC-BUD-27, UC-BUD-51, UC-BUD-98, UC-BUD-99, UC-BUD-103, UC-BUD-112, UC-BUD-117, UC-FCS-05, UC-FCS-06 | сценарій |
-| BUD-04 | «Перевірка покупки» | MVP | UC-BUD-19, UC-BUD-20, UC-BUD-21, UC-BUD-22, UC-BUD-33 | сценарій |
+| BUD-04 | «Великі покупки» | MVP | UC-BUD-19, UC-BUD-20, UC-BUD-21, UC-BUD-22, UC-BUD-33 | сценарій |
 | BUD-05 | Цілі накопичення | MVP | UC-BUD-19, UC-BUD-21, UC-BUD-22, UC-BUD-23, UC-BUD-24, UC-BUD-25, UC-BUD-26, UC-BUD-27, UC-BUD-28, UC-BUD-29, UC-BUD-30, UC-BUD-33, UC-BUD-114, UC-BUD-118, UC-BUD-119 | сценарій |
 | BUD-06 | Порівняння періодів | MVP | UC-BUD-31, UC-BUD-32, UC-BUD-33, UC-BUD-115 | сценарій |
 | BUD-07 | Регулярні платежі та підписки | MVP | UC-BUD-14, UC-BUD-34, UC-BUD-35, UC-BUD-36, UC-BUD-37, UC-BUD-38, UC-BUD-39, UC-BUD-40, UC-BUD-41, UC-BUD-117 | сценарій |
@@ -413,7 +413,7 @@ JRN-00 — вступ до розділу JRN (як читати карти до
 | FLW-33 | Щоденна робота радника з клієнтами | v2 | UC-ADV-07, UC-ADV-08, UC-ADV-09, UC-ADV-20, UC-ADV-21, UC-ADV-22, UC-ADV-23, UC-ADV-24, UC-ADV-25, UC-ADV-26, UC-ADV-28, UC-ADV-29, UC-ADV-30, UC-FIN-25, UC-SUB-20 | потік/шлях |
 | FLW-34 | Перший бюджет | MVP | UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-10, UC-BUD-55, UC-FIN-01, UC-FIN-03, UC-UX-04, UC-UX-06, UC-WGT-20 | потік/шлях |
 | FLW-35 | Щоденна перевірка і розбір транзакцій | MVP (частково v1-mobile) | UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-14, UC-BUD-18, UC-BUD-57, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-69, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35, UC-NOT-01, UC-PLT-01, UC-PLT-02, UC-PLT-03, UC-PLT-04, UC-UX-12, UC-WGT-14, UC-WGT-17, UC-WGT-18 | потік/шлях |
-| FLW-36 | «Перевірка покупки» | MVP | UC-BUD-19, UC-BUD-20, UC-BUD-22, UC-UX-29, UC-WGT-14 | потік/шлях |
+| FLW-36 | «Великі покупки» | MVP | UC-BUD-19, UC-BUD-20, UC-BUD-22, UC-UX-29, UC-WGT-14 | потік/шлях |
 | FLW-37 | Ціль накопичення: від створення до витрати | MVP | UC-AST-17, UC-BUD-22, UC-BUD-23, UC-BUD-24, UC-BUD-25, UC-BUD-26, UC-BUD-27, UC-BUD-28, UC-BUD-29, UC-BUD-30, UC-UX-04, UC-UX-16, UC-WGT-15 | потік/шлях |
 | FLW-38 | Підсумок періоду і порівняння витрат | MVP (частково v2) | UC-BUD-08, UC-BUD-11, UC-BUD-31, UC-BUD-32, UC-BUD-42, UC-BUD-43, UC-UX-26, UC-UX-27, UC-WGT-13, UC-WGT-20 | потік/шлях |
 | FLW-39 | Зміна складу плану в адмін-панелі | MVP (частково v1, v1-mobile) | UC-ADM-01, UC-ADM-02, UC-ADM-03, UC-ADM-04, UC-ADM-05, UC-ADM-06, UC-ADM-07, UC-ADM-09, UC-ADM-10, UC-ADM-11, UC-ADM-12, UC-ADM-13, UC-ADM-14, UC-ADM-15, UC-ADM-18, UC-ADM-27, UC-ADM-29, UC-ADM-30, UC-ADM-31, UC-L10N-09, UC-SUB-02, UC-SUB-03, UC-SUB-04 | потік/шлях |

@@ -127,10 +127,10 @@ describe("GRID-04@poc page grids of «Планування»", () => {
     expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
   });
 
-  it("UX-09@ds AC20: «Перевірка покупки» is not built — its address says «ще будується» and shows no plan page", () => {
+  it("UX-09@ds AC20: «Великі покупки» is not built — its address says «ще будується» and shows no plan page", () => {
     renderAt("#/planning/afford", fakeApi({}).client);
     expect(document.querySelector("[data-plan-page]")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Перевірка покупки");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Великі покупки");
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
   });
 
@@ -146,7 +146,7 @@ describe("GRID-04@poc page grids of «Планування»", () => {
       "Бюджет",
       "Цілі",
       "Регулярні платежі",
-      "Перевірка покупки",
+      "Великі покупки",
       "Борги",
       "Прогноз",
       "Звіти",

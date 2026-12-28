@@ -17,7 +17,7 @@ export const uk = {
   "shell.nav.budget": "Бюджет",
   "shell.nav.goals": "Цілі",
   "shell.nav.recurring": "Регулярні платежі",
-  "shell.nav.afford": "Перевірка покупки",
+  "shell.nav.afford": "Великі покупки",
   "shell.nav.debts": "Борги",
   "shell.nav.reviewCount": "{count} до розбору",
   "shell.brandLink": "{brand}, {page}",

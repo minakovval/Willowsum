@@ -31,15 +31,7 @@ const sectionLabels = () =>
 const pageLabels = () =>
   Array.from(document.querySelectorAll(".ws-nav-page .ws-nav-label")).map((el) => el.firstChild?.textContent);
 const MONEY_PAGES = ["Транзакції", "Рахунки"];
-const PLANNING_PAGES = [
-  "Бюджет",
-  "Цілі",
-  "Регулярні платежі",
-  "Перевірка покупки",
-  "Борги",
-  "Прогноз",
-  "Звіти",
-];
+const PLANNING_PAGES = ["Бюджет", "Цілі", "Регулярні платежі", "Великі покупки", "Борги", "Прогноз", "Звіти"];
 const ASSET_PAGES = ["Активи", "Зобов’язання", "Портфель", "Локації", "Документи", "Страхування"];
 const MORE_PAGES = ["Сейф", "Налаштування", "Імпорт", "Правила", "Довідка"];
 const SECTION_LABELS = ["Головна", "Гроші", "Активи", "Планування", "Ще"];
