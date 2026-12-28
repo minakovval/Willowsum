@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
 import { mentionOf } from "../../domain/engine/currency/mention.ts";
+import { endsShareCurrency, figureLines } from "../../domain/engine/status/figures.ts";
 import { readEngineFile } from "./read-engine-file.ts";
 import { engineChecksOf } from "./review-rule.ts";
 
@@ -69,4 +70,10 @@ describe("whose dollar", () => {
     expect(mentionOf("$", "cell").shared[0]).toContain("CAD");
     expect(mentionOf("XUS$", "cell").shared[0]).toContain("CAD");
   });
+});
+
+it("ENG-05@engine FR 3: a short form beside a printed balance is told", () => {
+  const lines = figureLines([["Opening balance: 1000,00 Ft"], ["Closing balance: 1018,00 TL"]], [0, 1]);
+  expect(lines.map(({ mention }) => mention.shared)).toEqual([[["HUF"]], [["TRY"]]]);
+  expect(endsShareCurrency(lines, null)).toBe(false);
 });
