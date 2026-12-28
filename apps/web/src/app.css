@@ -1617,6 +1617,10 @@ code {
   margin-block-end: var(--ws-space-3);
 }
 
+.rec-cal-day-list .rec-cal-amount {
+  margin-inline-start: auto;
+}
+
 .rec-cal-item {
   display: flex;
   flex-wrap: wrap;

@@ -207,7 +207,7 @@ function Compared({
               className={`ws-card debts-outcome${kind === k.id ? " debts-outcome--chosen" : ""}`}
             >
               <p className="debts-strong">
-                {t(k.label)} <span className="ws-muted debts-small">{t(k.hint)}</span>
+                {t(k.label)} <span className="ws-muted debts-small">{t(k.hint)}</span>{" "}
                 {kind === k.id ? (
                   <span className="debts-badge debts-badge--muted">{t("debts.strategy.chosen")}</span>
                 ) : null}
