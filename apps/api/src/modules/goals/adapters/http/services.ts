@@ -98,6 +98,14 @@ export function spendableTransactions(
   };
 }
 
+/**
+ * FR 10 (owner decision 2026-12-28): the transactions that are a side of a proposed, not yet confirmed pair into a
+ * «Кредит» account — not spending before the confirmation. Module cashflow answers it (src/main.ts).
+ */
+export interface GoalPendingLoanPayments {
+  of(householdId: string): Promise<ReadonlySet<string>>;
+}
+
 /** What the cushion and the list of «Витратити» read of other modules (their public interfaces only). */
 export interface CushionPorts {
   readonly transactions: GoalTransactions;
@@ -106,6 +114,8 @@ export interface CushionPorts {
   readonly categorization: TransactionCategories;
   /** Module categories: the space's tree with kinds and merges. */
   readonly categories: Pick<CategoryDirectory, "categories">;
+  /** FR 10: the unconfirmed loan payments (module cashflow); left out (a test's server) — none. */
+  readonly pendingLoanPayments?: GoalPendingLoanPayments;
 }
 
 /**
@@ -120,7 +130,12 @@ export function goalReads(ports: CushionPorts): GoalReads {
     lastOperationDate: (householdId, until) => transactions.countedLastDate(householdId, until),
     async expenses(householdId, window, currency) {
       try {
-        const rows = await transactions.countedInWindow(householdId, window.from, window.to);
+        let rows = await transactions.countedInWindow(householdId, window.from, window.to);
+        // A proposed pair into a «Кредит» account is not spending before the confirmation, so it starts no history.
+        if (ports.pendingLoanPayments && rows.length > 0) {
+          const awaiting = await ports.pendingLoanPayments.of(householdId);
+          if (awaiting.size > 0) rows = rows.filter((r) => !awaiting.has(r.id));
+        }
         const [own, tree] = await Promise.all([
           ports.categorization.categoriesOf(
             householdId,

@@ -6,6 +6,7 @@ export {
   budgetAudit,
   createBudgetServices,
   type BudgetLoanInterest,
+  type BudgetPendingLoanPayments,
   type BudgetServices,
 } from "./http/services.ts";
 export { budgetWorkerQueue, requeueDeadHandOffs } from "./queue/hand-off.ts";

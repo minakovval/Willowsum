@@ -1,6 +1,6 @@
 # Модуль cashflow
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-28
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -49,6 +49,10 @@ liabilities, ledger, clock, spaceToday? })` →
   (liabilities: валюта, ставки за датами), `Ledger.balancesAt` (ledger: борг гаманця) і `Ledger.liveEntries` (ledger:
   коригування гаманця, для `liveAdjustment`); «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@poc FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household;
   валюта — `SPACE_REPORTING_CURRENCY`.
+- `createPendingLoanPayments({ transfers, credit })` → `PendingLoanPayments.of(householdId)` — списання, запропоновані як
+  пара переказу з приходом на власний рахунок «Кредит» (і закритий): до підтвердження пари вони не витрата ні тут, ні в
+  бюджеті, ні в «Подушці безпеки» (BUD-08@poc п. 8, п. 9; `main.ts` передає той самий об'єкт у budget і goals). Без
+  кредитів пари не шукаються.
 - `createLoanInterest(ports: CashflowPorts)` → `LoanInterest` модуля accounts (FIN-01@poc п. 26, AC 19–21; `main.ts`
   передає ті самі порти `CashflowPorts`, що й `createCashflowServices`): `carried(householdId, today)` → за рахунком
   журналу гаманця кожного активного кредиту — сума відсотків, розрахованих (`carriedLoanInterest`, той самий розрахунок,

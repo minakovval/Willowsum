@@ -14,8 +14,8 @@ import {
   createCreditAccounts,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createBudgetAccounts } from "../src/modules/budget/index.ts";
-import { createCashflowServices } from "../src/modules/cashflow/index.ts";
+import { createBudgetAccounts, createBudgetServices } from "../src/modules/budget/index.ts";
+import { createCashflowServices, createPendingLoanPayments } from "../src/modules/cashflow/index.ts";
 import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   createCategorizationServices,
@@ -29,6 +29,7 @@ import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import {
   createBudgetTransactions,
   createCashflowMovements,
+  createGoalTransactions,
   createTransactionLookup,
   createTransactionsServices,
   createTransferCandidates,
@@ -49,7 +50,9 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  */
 const WEB = "http://localhost:5173";
 const TODAY = "2026-11-19";
-const clock = { now: () => Date.parse(`${TODAY}T10:00:00Z`) };
+/** A test may move «сьогодні» back to create a budget of an earlier month; it restores it. */
+let today = TODAY;
+const clock = { now: () => Date.parse(`${today}T10:00:00Z`) };
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
@@ -178,6 +181,14 @@ beforeAll(async () => {
   const lookup = createTransactionLookup(db.databases.for("transactions"));
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
   const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
+  const transfers = createTransferProposalSides({
+    candidates: createTransferCandidates(db.databases.for("transactions")),
+    rates: (requests) => rates.rates(requests),
+  });
+  const pendingLoanPayments = createPendingLoanPayments({
+    transfers,
+    credit: createCreditAccounts(db.databases.for("accounts")),
+  });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -214,6 +225,18 @@ beforeAll(async () => {
           candidates: createTransferCandidates(db.databases.for("transactions")),
           rates: (requests) => rates.rates(requests),
         }),
+        budget: createBudgetServices({
+          planEnabled: async () => true,
+          categories: directory,
+          accounts: createAccountList(db.databases.for("accounts")),
+          transactions: createBudgetTransactions(db.databases.for("transactions")),
+          categorization: createTransactionCategories(db.databases.for("categorization")),
+          fx,
+          audit,
+          clock,
+          newId: randomUUID,
+          pendingLoanPayments,
+        }),
         cashflow: createCashflowServices({
           categories: directory,
           budgetAccounts: createBudgetAccounts(
@@ -222,10 +245,7 @@ beforeAll(async () => {
           ),
           transactions: createBudgetTransactions(db.databases.for("transactions")),
           categorization: createTransactionCategories(db.databases.for("categorization")),
-          transfers: createTransferProposalSides({
-            candidates: createTransferCandidates(db.databases.for("transactions")),
-            rates: (requests) => rates.rates(requests),
-          }),
+          transfers,
           fx,
           movements: createCashflowMovements(db.databases.for("transactions")),
           goals: {
@@ -244,6 +264,13 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          reads: {
+            transactions: createGoalTransactions(db.databases.for("transactions")),
+            fx,
+            categorization: createTransactionCategories(db.databases.for("categorization")),
+            categories: directory,
+            pendingLoanPayments,
+          },
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -412,6 +439,35 @@ describe("BUD-08@poc b: where the net flow went", () => {
     expect(view.months[0]).toMatchObject({ expenses: eur("80"), debtRepayment: eur("0") });
     // The sides on budget accounts: the debit to the loan and the one to the savings account.
     expect(view.unpairedTransfers).toBe(2);
+  });
+
+  it("BUD-02@poc FR 12, AC33, BUD-05@poc FR 10, AC17: the budget and «Подушка безпеки» count the same 180 € as «Грошовий потік» — the unconfirmed loan payment is in none of them", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const savings = await account(space, "savings");
+    const mortgage = await loan(space, "120000.00", "4.2", "650.00");
+    await tx(space, current, "-100.00", "2026-10-02", "Продукти");
+    await tx(space, current, "-650.00", "2026-10-05", null);
+    await tx(space, mortgage, "650.00", "2026-10-05", null);
+    // A proposed pair that is not a loan's still counts by its category until confirmed.
+    await tx(space, current, "-80.00", "2026-10-12", null);
+    await tx(space, savings, "80.00", "2026-10-12", null);
+    today = "2026-10-19";
+    try {
+      const made = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-10" });
+      expect(made.statusCode, made.body).toBe(201);
+    } finally {
+      today = TODAY;
+    }
+    const flow = await cashflow(space, "month", "2026-10");
+    expect(flow.months[0]).toMatchObject({ expenses: eur("180") });
+    const budget = await call(space, "GET", "/v1/budget/periods/2026-10");
+    expect(budget.statusCode, budget.body).toBe(200);
+    // No limits yet: the spending is all «Поза планом».
+    expect(budget.json().outsidePlan.total).toEqual(eur("180"));
+    const cushion = await call(space, "GET", "/v1/goals/emergency-average");
+    expect(cushion.statusCode, cushion.body).toBe(200);
+    expect(cushion.json()).toMatchObject({ average: eur("180"), months: 1 });
   });
 
   it("BUD-08@poc FR 7: a debit proposed as a pair to a loan closed since is still no spending", async () => {

@@ -1,6 +1,6 @@
 # Модуль budget
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-28
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -217,7 +217,7 @@ FLW-38@poc, JRN-05@poc, JRN-06@poc.
     `count` M, `paid` N, `late`, `missed`; `items` — `paymentId`, `categoryId`, `dueOn`, `expected` у валюті платежу,
     `status`, `paidOn`, `overdueDays`; null без `BudgetChargeHistory`), `approximate` — як у періоду. Таблиця категорій —
     `GET /v1/budget/periods/{period}`, найбільші зміни — `GET /v1/budget/compare` з базою `avg3`.
-- `createBudgetServices({ categories, accounts, transactions, categorization, fx, audit, clock, newId, obligations?, planSources?, goalSpends?, chargeHistory?, loanInterest?, spaceToday? })` →
+- `createBudgetServices({ categories, accounts, transactions, categorization, fx, audit, clock, newId, obligations?, planSources?, goalSpends?, chargeHistory?, loanInterest?, pendingLoanPayments?, spaceToday? })` →
   `BudgetServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `CategoryDirectory.categories`
   (categories), `AccountList` (accounts), `BudgetTransactions` (transactions), `TransactionCategories`
   (categorization), `FxReporting.total` (fx-rates); «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@poc FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; валюта — `SPACE_REPORTING_CURRENCY`;
@@ -227,6 +227,8 @@ FLW-38@poc, JRN-05@poc, JRN-06@poc.
   кредитами» в усіх читаннях `amounts`/`window` (факт категорій, «Можна витратити», знімок, порівняння, майстер), як у
   «Грошовому потоці»: розраховані — завжди, операція відсотків від банку — лише коли рахунок кредиту не в рахунках
   бюджету (інакше вона вже серед транзакцій);
+  `pendingLoanPayments` — `BudgetPendingLoanPayments.of(householdId)` (відповідає `createPendingLoanPayments` модуля
+  cashflow): ці транзакції не входять у жодне читання `amounts`/`window` (BUD-02@poc п. 12);
   `obligations` — `BudgetObligations.month(householdId, period, currency, from?, today)` (`today` — `today(space)`, який викликач прочитав один раз до своєї транзакції; ARC-03@poc FR 7: те саме для `BudgetPlanSources.goals(…, today)` і `extraPayments(…, today)`; портів «сьогодні» в адаптері більше немає) → `PeriodObligations` або null
   (`recurring`: `categoryId`, `amount`, `paid`, `paymentId`, `dueOn`, `overdueDays`; `incomeExpected` — регулярні доходи
   місяця, що ще очікуються (лише «Очікується»: «Дохід не надійшов» і «Пропущено» — ні, BUD-07 п. 15), null — без курсу; `debtMinimums`: `accountId`, `amount`, `paid` — щомісячний платіж

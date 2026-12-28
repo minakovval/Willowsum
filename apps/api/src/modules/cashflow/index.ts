@@ -12,7 +12,9 @@ export const cashflowModule = defineModule({
 export {
   createCashflowServices,
   createLoanInterest,
+  createPendingLoanPayments,
   type CashflowLoanInterest,
+  type PendingLoanPayments,
   type CashflowPorts,
   type CashflowServices,
 } from "./adapters/index.ts";
