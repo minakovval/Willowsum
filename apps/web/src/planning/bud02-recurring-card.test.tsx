@@ -131,7 +131,7 @@ afterEach(() => {
 });
 
 describe("BUD-02@poc «Бюджет»: the card «Регулярні платежі»", () => {
-  it("BUD-02@poc FR 9: lists the month's payments by date with name, amount and status, as a list under the card's heading", async () => {
+  it("BUD-02@poc FR 9: lists the month's payments, unpaid first and then by date, with name, amount and status, as a list under the card's heading", async () => {
     const api = openBudget(
       month([
         charge(1, {
@@ -151,14 +151,14 @@ describe("BUD-02@poc «Бюджет»: the card «Регулярні плате�
     expect(within(region).getByRole("heading", { level: 2, name: "Регулярні платежі" })).toBeTruthy();
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(plain(rows[0]!.textContent)).toContain("Оренда");
-    expect(plain(rows[0]!.textContent)).toContain("1 200 €");
-    expect(within(rows[0]!).getByText(/Статус: Сплачено/)).toBeTruthy();
-    expect(plain(rows[1]!.textContent)).toContain(LONG);
-    expect(plain(rows[1]!.textContent)).toContain("≈");
+    expect(plain(rows[0]!.textContent)).toContain(LONG);
+    expect(plain(rows[0]!.textContent)).toContain("≈");
     expect(plain(region.textContent)).not.toMatch(/\d,\d\d/);
-    expect(within(rows[1]!).getByText("Статус: Прострочено на 8 днів")).toBeTruthy();
-    expect(plain(rows[2]!.textContent)).toContain("+500 €");
+    expect(within(rows[0]!).getByText("Статус: Прострочено на 8 днів")).toBeTruthy();
+    expect(plain(rows[1]!.textContent)).toContain("+500 €");
+    expect(plain(rows[2]!.textContent)).toContain("Оренда");
+    expect(plain(rows[2]!.textContent)).toContain("1 200 €");
+    expect(within(rows[2]!).getByText(/Статус: Сплачено/)).toBeTruthy();
     // «сплачено N з M»: the counted expense charges only; the income is not in it.
     expect(plain(region.textContent)).toContain("сплачено 1 з 2");
     // The colour is never the only sign: every row shows its marker and the word of its status.
