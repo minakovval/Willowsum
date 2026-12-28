@@ -231,6 +231,11 @@ export function compose(
   );
   const skipped = accounts?.reading.skipped ?? [];
   const blockOf = new Map(blocks.flatMap((block) => block.records.map((record) => [record, block.id])));
+  // A row of money not read is of its account too: it may take a typed sum, or go with a skipped account.
+  const lineBlockOf = new Map([
+    ...blockOf,
+    ...blocks.flatMap((block) => block.waiting.map((record) => [record, block.id] as const)),
+  ]);
   const taken = blocks.filter((block) => block.owner.value !== "skip");
   const twice = countedTwice(statements, blockOf, taken);
   const doubt = lost
@@ -263,6 +268,7 @@ export function compose(
     open,
     blocks: blocks.map((block) => ({
       id: block.id,
+      name: block.name === null ? null : masked(block.name),
       last4: block.last4,
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
       currency: block.currency,
@@ -271,7 +277,7 @@ export function compose(
       marks: block.marks,
     })),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
-    report: statements.flatMap((read) => reportOf(source, read)),
+    report: statements.flatMap((read) => reportOf(source, read, lineBlockOf)),
     unplaced,
     replaced,
     rejected,
@@ -351,6 +357,8 @@ function accountsOf(
     balance: null,
   }));
   const currencies = new Map<number, string>();
+  const waiting = new Set<number>();
+  const calculated = new Set<number>();
   const listed = tables.map((table, at) => {
     const reading = reads[at]!.result?.reading;
     for (const header of table.headerRecords) {
@@ -361,6 +369,20 @@ function accountsOf(
       records[record] = { ...records[record]!, class: "unrecognised", reason: "no-amount" };
     }
     for (const record of reading?.ledger.records ?? []) records[record.index] = record;
+    // ENG-06@engine FR 9: a row the debited sum alone makes an operation is one for the accounts too.
+    const typable = new Set(reads[at]!.result?.money?.typable ?? []);
+    for (const { record, amount, date, rateDate } of reading?.operations ?? []) {
+      if (rateDate !== undefined) calculated.add(record);
+      if (typable.has(record) && amount !== null) {
+        records[record] = { ...records[record]!, class: "operation", amount, date };
+      }
+    }
+    const unreadLines = (reads[at]!.result?.report ?? []).flatMap((line) =>
+      line.class === "operation" || line.class === "unrecognised" ? [line.record] : [],
+    );
+    for (const record of [...typable, ...unreadLines]) {
+      if (records[record]!.class !== "operation") waiting.add(record);
+    }
     for (const { record, currency } of reading?.operations ?? []) {
       if (currency !== null) currencies.set(record, currency);
     }
@@ -386,6 +408,8 @@ function accountsOf(
     sheets,
     tables: listed,
     currencies,
+    waiting,
+    calculated,
     chosen: own && {
       id: own.id,
       number: own.number ?? null,
@@ -417,12 +441,17 @@ function accountsOf(
 const digests = (line: readonly string[]): string[] =>
   line.flatMap((cell) => (cell.trim() === "" ? [] : textDigest(cell)));
 
-function reportOf({ cells, rowOf }: Source, read: TableRead): EngineReading["report"] {
+function reportOf(
+  { cells, rowOf }: Source,
+  read: TableRead,
+  blockOf: ReadonlyMap<number, number>,
+): EngineReading["report"] {
   const result = read.result!;
   const counted = new Set(result.reading?.operations.map(({ record }) => record));
   return result.report.map((line) => ({
     record: line.record,
     row: rowOf(line.record),
+    block: blockOf.get(line.record) ?? null,
     class: line.class,
     reason: line.reason,
     marks: line.marks,
@@ -447,7 +476,18 @@ function tableOf(
   const result = read.result!;
   const table = result.table;
   const header = read.header;
+  // ENG-06@engine FR 9: the rows the caller may convert at its rate, each with the day of the operation.
+  const into = result.money?.currency.value;
+  const byRate =
+    result.reading && into
+      ? result.money!.byRate.map((row) => ({
+          ...row,
+          date: result.mainDates?.dates[result.dataRecords.indexOf(row.record)] ?? null,
+          into,
+        }))
+      : [];
   return {
+    ...(byRate.length > 0 && { byRate }),
     firstRecord: table,
     columns: result.columns.map((rule, column) => ({
       column,
@@ -482,9 +522,16 @@ export const openField = (field: string, more: Partial<Omit<EngineOpenField, "fi
   ...more,
 });
 
+/** A sum calculated at the app's rate is not the person's answer: no variant gives it back. */
+function typedOnly({ debited, ...answers }: EngineTableAnswers): EngineTableAnswers {
+  const typed = debited?.filter((row) => row.rateDate === undefined);
+  return { ...answers, ...(typed?.length && { debited: typed }) };
+}
+
 /** A variant of the search as answers that can be given back as they are. */
 function variantOf(table: number, kept: EngineTableAnswers, variant: Variant): EngineVariant {
-  const { debited, ...answers } = variant.answers;
+  const { debited: held, ...answers } = variant.answers;
+  const debited = held?.filter((row) => row.rateDate === undefined);
   // A year the person confirmed is in the answers already; the states go back as they were given.
   delete (answers as { table?: number }).table;
   delete (answers as { oldYear?: number }).oldYear;
@@ -495,7 +542,7 @@ function variantOf(table: number, kept: EngineTableAnswers, variant: Variant): E
           ...(kept.moneyOrDebt && { moneyOrDebt: kept.moneyOrDebt }),
           ...(answers as EngineTableAnswers),
           ...(kept.states && { states: kept.states }),
-          ...(debited && { debited: debited.map((row) => ({ ...row, value: row.value.toFixed() })) }),
+          ...(debited?.length && { debited: debited.map((row) => ({ ...row, value: row.value.toFixed() })) }),
         },
       },
     },
@@ -528,7 +575,8 @@ const exampleOf = (field: OpenField): number | null => {
 };
 
 function openOf(read: TableRead): EngineOpenField[] {
-  const { first: table, kept, owed, shown } = read;
+  const { first: table, owed, shown } = read;
+  const kept = typedOnly(read.kept);
   const result = read.result as SearchResult;
   const asked = owed?.question;
   const money: EngineOpenField[] = asked

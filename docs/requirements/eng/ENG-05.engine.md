@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-8
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/application/engine/read-engine-file.test.ts`, `apps/api/src/modules/file-parsers/application/engine/review2641-engine-file.test.ts`, `apps/api/src/modules/file-parsers/application/engine/sec2641-engine-file.test.ts`, `apps/api/src/modules/import-sessions/application/eng05-account-currency.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/application/engine/read-engine-file.test.ts`, `apps/api/src/modules/file-parsers/application/engine/review2641-engine-file.test.ts`, `apps/api/src/modules/file-parsers/application/engine/sec2641-engine-file.test.ts`, `apps/api/src/modules/import-sessions/application/eng05-account-currency.test.ts`, `apps/api/src/modules/import-sessions/application/eng05-file-accounts.test.ts`
 
 **Мета.** Як учасник простору, я хочу завантажити один файл із кількома рахунками й валютами, щоб кожна операція потрапила куди слід.
 

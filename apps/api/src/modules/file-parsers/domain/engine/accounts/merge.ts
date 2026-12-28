@@ -7,7 +7,7 @@ import { checkBalanceChain, type Check } from "../facts/checks.ts";
 import type { AccountsInput, AccountsTable } from "./input.ts";
 import { sortedTables, type Part } from "./parts.ts";
 
-/** The balance chain of one part, oldest first; null when the dates do not prove the order of its rows. */
+/** The balance chain of one part, oldest first; null when the dates do not prove the order of its rows or a sum is calculated. */
 export function chainOf(
   input: AccountsInput,
   part: Pick<Part, "order">,
@@ -15,7 +15,7 @@ export function chainOf(
   account: string | null = null,
   currency: string | null = null,
 ): Check | null {
-  if (!part.order) return null;
+  if (!part.order || records.some((record) => input.calculated?.has(record))) return null;
   const ordered = part.order === "oldest-first" ? records : [...records].reverse();
   return checkBalanceChain(input.ledger, { account, currency, records: ordered });
 }
@@ -29,6 +29,7 @@ interface Ends {
 
 /** What the part opens and closes with, by its rows or by the figures printed for its whole table. */
 function endsOf(input: AccountsInput, part: Part, printed: AccountsTable | undefined): Ends | null {
+  if (part.records.some((record) => input.calculated?.has(record))) return null;
   if (part.codes.size > 1 || chainOf(input, part, part.records)?.state === "failed") return null;
   const records = part.records.map((index) => input.ledger.records[index]!);
   if (part.order === "newest-first") records.reverse();

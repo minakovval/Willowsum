@@ -29,6 +29,8 @@ export interface Part {
   readonly name: string | null;
   /** Operation records in file order. */
   readonly records: number[];
+  /** Its rows of `AccountsInput.waiting`. */
+  readonly waiting: number[];
   order: RowOrder | null;
   /** The column names, to tell tables with the same columns. */
   readonly columns: string;
@@ -213,6 +215,22 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     let head = emptyHead();
     let section: Section | null = null;
     let current = -1;
+    const waiting = new Map<number, Row[]>();
+    // Waiting rows whose section the next operation opens.
+    let ahead: { readonly record: number; readonly k: number }[] = [];
+    const wait = (k: number, record: number, section: Section) => {
+      const list = waiting.get(k);
+      if (list) list.push({ record, section });
+      else waiting.set(k, [{ record, section }]);
+    };
+    // A line names the account of the rows below it alone: the waiting rows above it are not the next operation's.
+    const naming = (index: number, found: AccountRef) => {
+      const last = head.refs.at(-1);
+      const nothingNew = last && (last.key === found.key || (found.card && !last.card));
+      // The line itself may wait too, and is of the account it names.
+      if (!nothingNew) ahead = ahead.slice(-1).filter(({ record }) => record === index);
+      head.refs.push(found);
+    };
     let unread = false;
     let blank = true;
     let unreadLine = false;
@@ -231,6 +249,8 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
           section = sectionOf(sections++, head, marks);
           head = emptyHead();
           current = k;
+          for (const one of ahead) if (one.k === k) wait(k, one.record, section);
+          ahead = [];
         } else if (otherCurrency) marks.add("currency-line-between-rows");
         otherCurrency = false;
         let list = rows.get(k);
@@ -238,16 +258,21 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
         list.push({ record: index, section });
         continue;
       }
+      if (input.waiting?.has(index)) {
+        const k = table && table.firstRecord <= index ? t : -1;
+        if (section && k === current && head.refs.length === 0) wait(k, index, section);
+        else ahead.push({ record: index, k });
+      }
       // Column names are no line about an account, repeated ones included; wrapped text of a row is none either.
       const names = columnLines[t] ?? -1;
       if (names >= 0 && (index === names || sameCells(cells, input.cells[names]!))) continue;
       if (record.class === "continuation" && (cells[0] ?? "").trim() === "") continue;
       const found = lineAccount(cells);
       const loose = found ? undefined : unreadAccountLine(cells);
-      if (found) head.refs.push(found);
+      if (found) naming(index, found);
       else if (loose && isOwn(input, loose.number)) {
         // The chosen account's number names the rows below; rows above that are not named by it still ask.
-        head.refs.push(loose);
+        naming(index, loose);
         if (section && !isOwn(input, section.ref?.number)) unreadLine = true;
       } else if (loose !== undefined) unreadLine = true;
       const text = cells.join(" ").slice(0, 400);
@@ -261,6 +286,9 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     if (section && late.some((found) => found.key !== section!.ref?.key)) {
       marks.add("account-line-after-rows");
       unplaced = true;
+    } else if (section) {
+      // No operation follows: the lines below name no other account.
+      for (const one of ahead) if (one.k === current) wait(current, one.record, section);
     }
     // Several cards on one sheet may be cards of one account: they are not offered as a split.
     const all = [...rows.values()].flat();
@@ -288,13 +316,17 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const signature = headers.map(headerOf).join("\u0000");
       const grouped = new Map<string, Part>();
       const told = new Map<Part, Section>();
-      for (const { record, section } of list) {
-        const byColumn = columns.use.length > 0;
+      const byColumn = columns.use.length > 0;
+      const placeOf = ({ record, section }: Row, noted?: Set<FileMark>) => {
         const hidden = !byColumn && plain && section.ref?.card === true;
         const ref = byColumn
-          ? withLine(rowRef(input.cells[record]!, columns.use, columns.known, marks), section.ref)
+          ? withLine(rowRef(input.cells[record]!, columns.use, columns.known, noted), section.ref)
           : section.ref;
         const key = hidden ? "cards" : byColumn ? (ref?.key ?? "") : (ref?.key ?? `#${section.id}`);
+        return { hidden, ref, key };
+      };
+      for (const { record, section } of list) {
+        const { hidden, ref, key } = placeOf({ record, section }, marks);
         let part = grouped.get(key);
         if (!part) {
           part = {
@@ -303,6 +335,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
             ref: hidden ? null : (ref ?? (byColumn ? null : sheetRef)),
             name: hidden ? null : (ref?.name ?? (byColumn ? null : section.name)),
             records: [],
+            waiting: [],
             order: null,
             columns: signature,
             codes: new Set(),
@@ -322,6 +355,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
         const code = input.currencies?.get(record);
         if (code) part.codes.add(code);
       }
+      for (const row of waiting.get(k) ?? []) grouped.get(placeOf(row).key)?.waiting.push(row.record);
       // By the part's own dates: accounts one below another restart them. A part of one day goes by its table.
       for (const part of grouped.values()) {
         const dates = part.records.map((index) => input.ledger.records[index]!.date);
