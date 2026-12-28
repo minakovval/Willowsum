@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  ALL_KINDS,
+  REFRESH_JOB,
+  markSnapshotsStale,
+  reportsWorkerQueue,
+} from "../src/modules/reports/adapters/index.ts";
+import { createReportsErasure } from "../src/modules/reports/index.ts";
 import { LeaseLostError } from "../src/platform/queue/store.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { workerQueues } from "../src/wiring.ts";
@@ -7,7 +14,8 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 
 /**
  * Security review of PR #2681: a job that runs alone against the locks of its module's erasure (the queue rows, then
- * the records; adapters/db/erasure.ts) and against other workers. The locks only, no row is removed. Synthetic.
+ * the records; adapters/db/erasure.ts) and against other workers. The probes take the locks only, the last two tests
+ * run a real job. Synthetic.
  */
 testTelemetryForFile();
 let db: RealModulesDatabase;
@@ -127,6 +135,83 @@ describe.each(MODULES)("PR #2681 security: $module, a job that runs alone", ({ m
     await pause();
     await p.store.complete(job!, owner, async () => {
       expect(await p.claim(randomUUID())).toEqual([]);
+    });
+  });
+});
+
+describe("PR #2681: jobs that compute long", () => {
+  it("NFR-12@poc FR 3: the erasure that starts after the reports pass saved waits for it, then removes its rows", async () => {
+    const h = randomUUID();
+    const reports = db.databases.for("reports");
+    await reports.inHousehold(h, (q) =>
+      markSnapshotsStale(q, ALL_KINDS, () => new Date(Date.now() - 120_000)),
+    );
+    let erasure: Promise<unknown> | undefined;
+    const queue = reportsWorkerQueue(
+      reports,
+      async () => ({ date: "2026-11-16", total: "4417.00", usesRates: true }),
+      undefined,
+      undefined,
+      async () => {
+        erasure = createReportsErasure(reports)
+          .eraseHousehold(h)
+          .then(
+            () => "went through",
+            (e: { code?: string }) => e.code,
+          );
+        await pause();
+        return new Date(Date.now() + 3_600_000);
+      },
+    );
+    const owner = randomUUID();
+    const { claimed } = await queue.store.claim(h, {
+      owner,
+      names: [REFRESH_JOB.name],
+      heavy: false,
+      limit: 1,
+      leaseMs: () => 60_000,
+      maxAttempts: 8,
+    });
+    const handler = queue.handlers.find((x) => x.job.name === REFRESH_JOB.name)!;
+    await queue.store.complete(claimed[0]!, owner, (q) => handler.run(claimed[0] as never, q));
+    expect(await erasure).toBe("went through");
+    const { rows } = await db.owner.query(
+      `SELECT (SELECT count(*) FROM reports.snapshot_states WHERE household_id = $1)
+            + (SELECT count(*) FROM reports.jobs WHERE household_id = $1) AS n`,
+      [h],
+    );
+    expect(Number(rows[0].n)).toBe(0);
+  });
+
+  it("a heavy categorization job does not hold its row during its work", async () => {
+    const p = await prepare("categorization");
+    await p.store.enqueue(p.householdId, {
+      name: p.name,
+      key: "heavy",
+      payload: {},
+      heavy: true,
+      traceparent: null,
+    });
+    const owner = randomUUID();
+    const {
+      claimed: [job],
+    } = await p.store.claim(p.householdId, {
+      owner,
+      names: [p.name],
+      heavy: true,
+      limit: 1,
+      leaseMs: () => 60_000,
+      maxAttempts: 8,
+    });
+    await p.store.complete(job!, owner, async () => {
+      await p.mdb.inHousehold(p.householdId, async (q) => {
+        await q.query(`SET LOCAL lock_timeout = '2s'`);
+        const { rowCount } = await q.query(
+          `SELECT 1 FROM jobs WHERE household_id = $1 AND id = $2 FOR UPDATE`,
+          [p.householdId, job!.id],
+        );
+        expect(rowCount).toBe(1);
+      });
     });
   });
 });

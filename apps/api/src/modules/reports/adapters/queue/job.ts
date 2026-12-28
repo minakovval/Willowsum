@@ -149,7 +149,7 @@ export function reportsWorkerQueue(
   dayEnd?: SnapshotSources["dayEnd"],
 ): WorkerQueue {
   return {
-    store: postgresJobStore(db, { jobRowFirst: true }),
+    store: postgresJobStore(db, { jobRowFirst: (job) => job.name !== REFRESH_JOB.name }),
     handlers: [
       defineJobHandler({
         job: REFRESH_JOB,
@@ -162,7 +162,21 @@ export function reportsWorkerQueue(
             if (date !== undefined) dates.push(date);
             return value;
           };
-          const failed = await runPass(store, job.householdId, dated, now, budgetMs);
+          // The pass computes with no row held, so the space's erasure does not wait for it. Before the first write the
+          // job locks its own row: the erasure locks the rows of jobs, then snapshot_states, so both take them in one order.
+          let locked = false;
+          const save: typeof store.save = async (...args) => {
+            if (!locked) {
+              // A row already gone locks nothing: `complete` then rolls the whole pass back (LeaseLostError).
+              await q.query(`SELECT 1 FROM jobs WHERE household_id = $1 AND id = $2 FOR UPDATE`, [
+                job.householdId,
+                job.id,
+              ]);
+              locked = true;
+            }
+            return store.save(...args);
+          };
+          const failed = await runPass({ ...store, save }, job.householdId, dated, now, budgetMs);
           // The earliest date computed: past its end at once (midnight passed during the pass) or when it ends.
           const [date] = dates.sort();
           if (date !== undefined && dayEnd !== undefined) {
