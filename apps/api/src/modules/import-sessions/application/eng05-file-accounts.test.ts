@@ -522,13 +522,31 @@ describe("ENG-08@engine FR 16: no return to the old reading", { timeout: 30_000 
     expect(taken(one, [looked])).toEqual([{ accountId: MINE, rows: ROWS, total: "62.00", issues: [] }]);
   });
 
+  it("ENG-08@engine AC 20: the account question answered first still leaves «Застосувати» waiting for the sum", async () => {
+    const bytes = table("Date;Description;Wallet;Amount;Fee total", (move, at) => [
+      at % 2 === 0 ? "Main" : "Savings",
+      move,
+      "1.00",
+    ]);
+    const first = await parse(bytes);
+    expect(fields(first)).toEqual(expect.arrayContaining(["amount", "accounts-split"]));
+    for (const split of ["one", "several"] as const) {
+      const early = await parse(bytes, { answers: { accounts: { split } } });
+      expect(fields(early)).toContain("amount");
+      expect(fields(early)).not.toContain("accounts-split");
+      expect(sums(early)).toEqual(ROWS.map(() => null));
+      expect(readiness([early.review], [looked]).ready).toBe(false);
+    }
+  });
+
   it("ENG-08@engine AC 20: a wide table — nothing is ready before the answers, no row is lost after them", async () => {
     const bytes = table("Date;Text;Cash;Card", (move, at) => (at % 2 === 0 ? [move, ""] : ["", move]));
     expect(await oldAccounts(bytes)).toBe(2);
     const first = await parse(bytes);
     expect(first.events.map((e) => e.row)).toEqual(ROWS);
     expect(sums(first)).toEqual(ROWS.map(() => null));
-    expect(fields(first)).toEqual(["amount"]);
+    // The columns name accounts: that is asked beside the sum, on the first card.
+    expect(fields(first)).toEqual(["amount", "accounts-split", "owner"]);
     expect(readiness([first.review], [looked]).ready).toBe(false);
 
     const { file, asked } = await answered(bytes);

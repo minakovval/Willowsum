@@ -20,6 +20,7 @@ import {
   looksUnsplit,
   printedPeriod,
   type FormatSigns,
+  wordingOf,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
 import { masked } from "./plain.ts";
@@ -388,6 +389,8 @@ function accountsOf(
   const currencies = new Map<number, string>();
   const waiting = new Set<number>();
   const calculated = new Set<number>();
+  // Dated rows of a table that has no operation only because its columns are not chosen yet.
+  const unchosen: number[] = [];
   const listed = tables.map((table, at) => {
     const reading = reads[at]!.result?.reading;
     for (const header of table.headerRecords) {
@@ -411,6 +414,14 @@ function accountsOf(
     );
     for (const record of [...typable, ...unreadLines]) {
       if (records[record]!.class !== "operation") waiting.add(record);
+    }
+    if (!reading?.operations.length) {
+      for (const { record, reason } of reads[at]!.result?.report ?? []) {
+        // A dated total or balance line is no operation once the columns are chosen, so it names no account now.
+        const line = cells[record]!;
+        if (reason !== "not-read" || !datedLine(line)) continue;
+        if (line.every((cell) => wordingOf(cell) === "other")) unchosen.push(record);
+      }
     }
     for (const { record, currency } of reading?.operations ?? []) {
       if (currency !== null) currencies.set(record, currency);
@@ -445,11 +456,21 @@ function accountsOf(
       currency: input.chosenCurrency !== undefined ? input.chosenCurrency : (own.currency ?? null),
     },
   };
+  // ENG-08@engine AC 20: several accounts are asked beside the sum column, not after it. Only a sign that no balance
+  // can overrule is asked so early, so the question is never taken back once the columns are chosen.
+  let seen = given;
+  if (unchosen.length > 0) {
+    const standing = [...records];
+    for (const at of unchosen) standing[at] = { ...standing[at]!, class: "operation" };
+    const ahead = { ...given, ledger: { records: standing } };
+    const found = decideAccounts(ahead);
+    if (found.split.basis === "open" && found.marks.length > 0) seen = ahead;
+  }
   let kept: AccountsAnswers = {};
-  let reading = decideAccounts(given, kept);
+  let reading = decideAccounts(seen, kept);
   const attempt = (next: AccountsAnswers, field: string) => {
     try {
-      reading = decideAccounts(given, next);
+      reading = decideAccounts(seen, next);
       kept = next;
     } catch (error) {
       if (!(error instanceof AccountsError)) throw error;
