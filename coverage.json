@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-28T16:01:52.602Z",
-  "sha": "1c337049b340ba17ed13013c5c2180f85457dbc7",
+  "generatedAt": "2026-12-28T17:16:01.036Z",
+  "sha": "1893c1e7a9da52e168cb8d436c6c2c950c027f11",
   "releases": [
     {
       "release": "PoC",
@@ -188,11 +188,11 @@
       "release": "budget",
       "slices": 29,
       "FR": {
-        "covered": 149,
+        "covered": 150,
         "total": 334
       },
       "AC": {
-        "covered": 181,
+        "covered": 182,
         "total": 337
       },
       "EC": {
@@ -200,7 +200,7 @@
         "total": 122
       },
       "items": {
-        "covered": 396,
+        "covered": 398,
         "total": 793
       }
     },
@@ -208,11 +208,11 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 392,
+        "covered": 393,
         "total": 1240
       },
       "AC": {
-        "covered": 397,
+        "covered": 398,
         "total": 1283
       },
       "EC": {
@@ -220,7 +220,7 @@
         "total": 337
       },
       "items": {
-        "covered": 898,
+        "covered": 900,
         "total": 2860
       }
     },
@@ -428,11 +428,11 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 165,
+        "covered": 166,
         "total": 1073
       },
       "AC": {
-        "covered": 185,
+        "covered": 186,
         "total": 1032
       },
       "EC": {
@@ -440,7 +440,7 @@
         "total": 288
       },
       "items": {
-        "covered": 407,
+        "covered": 409,
         "total": 2393
       }
     },
@@ -1197,35 +1197,33 @@
     "BUD-01:fe95d2702d0d785f",
     "BUD-01:ff2d6621e3864af9",
     "BUD-02:01d3b7204283cb5d",
-    "BUD-02:04ab39f307332480",
     "BUD-02:081a6b0fb87689be",
     "BUD-02:0940406614f18312",
     "BUD-02:09521c7dcb26d325",
+    "BUD-02:0b8428a74212e93e",
     "BUD-02:15a8a69d1bed2d92",
+    "BUD-02:19c86c8df3603b3b",
     "BUD-02:19fa9be13e21eeee",
     "BUD-02:1f4293311dfc941f",
     "BUD-02:1fba7e8d0d49ac31",
     "BUD-02:215e9d08a7cd4c40",
+    "BUD-02:229df27c9ea61ccf",
     "BUD-02:23da2eb11fbfc3ac",
-    "BUD-02:2440601ad0f614a1",
+    "BUD-02:2b62a58dfb27a4a9",
     "BUD-02:2dd6598d1aabba15",
     "BUD-02:35b97e94978a67b0",
     "BUD-02:37521fe61ab17f42",
     "BUD-02:412c2da9d02cdac7",
     "BUD-02:43c1d570b0cb0e61",
     "BUD-02:47207327d403ea19",
-    "BUD-02:572fafba9a65b9b0",
-    "BUD-02:591170cdde18cb77",
+    "BUD-02:486639b5243644c1",
+    "BUD-02:58965c635f40eb17",
     "BUD-02:595ff51f3a840d1e",
     "BUD-02:5a95555f1721c433",
     "BUD-02:616ce199a25097fe",
     "BUD-02:6409a692f6ea6c99",
-    "BUD-02:65afa582fdde33d7",
-    "BUD-02:65fe99275c3d4df0",
     "BUD-02:67b139fd9056641b",
-    "BUD-02:6a37c2ed179c61e3",
     "BUD-02:71151af4a4bb397b",
-    "BUD-02:772d99a4aa6dd19c",
     "BUD-02:7a8c9908465b7f17",
     "BUD-02:7bbd4e1a7d3b5dbc",
     "BUD-02:7f15fec19d785267",
@@ -1234,34 +1232,36 @@
     "BUD-02:8a288dddf58045d4",
     "BUD-02:8a8a74b848a43abe",
     "BUD-02:8bd7152cb27e2a86",
-    "BUD-02:8d059f137056a6f4",
+    "BUD-02:8d43e98aa8372798",
     "BUD-02:9023cf37061c7ecb",
     "BUD-02:90867ceeeb0eb49a",
     "BUD-02:918722ec9b7f796f",
     "BUD-02:a092697feaa5b0d9",
+    "BUD-02:a88c5b87580b7ff2",
     "BUD-02:aa46df4efcac1d90",
-    "BUD-02:acfd21e886249f2f",
+    "BUD-02:aaf84218a3838080",
     "BUD-02:b06bd83b5872bdaf",
-    "BUD-02:b17d3acc33d66758",
-    "BUD-02:b4bd258a88f69007",
+    "BUD-02:b4029bafb600bf38",
     "BUD-02:b5ac9df272be17bd",
-    "BUD-02:b6dc974c78e9fade",
     "BUD-02:be61030fdd00023a",
     "BUD-02:be79f2418303dd58",
     "BUD-02:c29267989ab7db58",
+    "BUD-02:c623f896702a8e57",
+    "BUD-02:caf9e42257ca038a",
     "BUD-02:cb7507f96fb3b5e6",
     "BUD-02:cbb56b44273989cb",
     "BUD-02:cc0c6d3e9527ae2a",
+    "BUD-02:d86ef153c8a645d0",
     "BUD-02:dfe61dad30376a16",
-    "BUD-02:e9efc79509420248",
     "BUD-02:ea5d8a85cdc6b495",
     "BUD-02:eaa22c72e318340d",
-    "BUD-02:eec82eb6665aa359",
     "BUD-02:f1a52ed9e1254d36",
+    "BUD-02:f37b7c12567a1a52",
     "BUD-02:f4bd66d2926400a3",
     "BUD-02:f60ea1ca3ae4cdb3",
     "BUD-02:f6f9fda328131707",
     "BUD-02:f7a0147feb830040",
+    "BUD-02:fe767c32929c7b6b",
     "BUD-03:01e9537d4c8a2f93",
     "BUD-03:0647dc2fbbdb1184",
     "BUD-03:08631cd0472b3d75",
@@ -2639,7 +2639,6 @@
     "DS-01:40bcd02ef4d21cc6",
     "DS-01:45df6e9ed443a63e",
     "DS-01:48ecc19a6dc73ab7",
-    "DS-01:4b64544a168b021b",
     "DS-01:4bd43a19124d3f44",
     "DS-01:4faee561daea676b",
     "DS-01:503a1c8dbff58a29",
@@ -2650,6 +2649,7 @@
     "DS-01:5e81c92908828c6a",
     "DS-01:6ac0dc90a54b6b67",
     "DS-01:7de6a05289cc4390",
+    "DS-01:839d97f13417c361",
     "DS-01:8a19975f82c0a7f1",
     "DS-01:8a66166accabe925",
     "DS-01:8d588d477d4fd9f2",
