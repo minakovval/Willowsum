@@ -19,6 +19,8 @@ interface World {
   payment: Money;
   /** The money that came into the loan account. */
   paid?: { amount: Money; date: string };
+  /** A second payment into the loan account in the same month. */
+  extra?: { amount: Money; date: string };
   /** The calculated interest of the month (cashflow), or the bank's own interest operation on the loan's account. */
   interest?: { amount: Money; date: string; bank?: boolean };
   /** A side of a proposed, not confirmed pair: no calculated interest yet. */
@@ -54,6 +56,7 @@ async function sum(w: World) {
   const inDates = (date: string, from: string, to: string) => date >= from && date <= to;
   const calculated = w.interest && !w.interest.bank && !w.proposed ? w.interest : null;
   const bank = w.interest?.bank ? w.interest : null;
+  const payments = [w.paid, w.extra].filter((p) => p !== undefined);
   const obligations = (await createBudgetObligations({
     recurring: { chargesIn: async () => [] },
     credit: {
@@ -80,9 +83,12 @@ async function sum(w: World) {
       }),
     },
     payments: {
-      paidIn: async (_h, ids, from, to) => new Set(w.paid && inDates(w.paid.date, from, to) ? ids : []),
-      totalsIn: async (_h, ids, from, to) =>
-        new Map(w.paid && inDates(w.paid.date, from, to) ? ids.map((id) => [id, [w.paid!.amount]]) : []),
+      paidIn: async (_h, ids, from, to) =>
+        new Set(payments.some((p) => inDates(p.date, from, to)) ? ids : []),
+      totalsIn: async (_h, ids, from, to) => {
+        const received = payments.filter((p) => inDates(p.date, from, to)).map((p) => p.amount);
+        return new Map(received.length ? ids.map((id) => [id, received]) : []);
+      },
     },
     fx,
     ...(w.withDebts === false
@@ -93,7 +99,7 @@ async function sum(w: World) {
               balanceAt: async (_h: string, _a: string, date: string) => {
                 let owed = w.debt;
                 if (bank && bank.date <= date) owed = owed.plus(bank.amount);
-                if (w.paid && w.paid.date <= date) owed = owed.minus(w.paid.amount);
+                for (const p of payments) if (p.date <= date) owed = owed.minus(p.amount);
                 return owed;
               },
             },
@@ -240,6 +246,38 @@ describe("BUD-03@poc: a paid loan payment keeps lowering «Можна витра
   it("BUD-03@poc FR 5: a payment made before the budget started is not held", async () => {
     const after = await sum({ ...base, paid, from: "2026-09-10" });
     expect(after).toMatchObject({ amount: "3000", paidLoans: [] });
+  });
+
+  it("BUD-03@poc FR 5: paid before the budget started, an extra payment after it holds nothing", async () => {
+    const after = await sum({
+      ...base,
+      paid,
+      extra: { amount: eur("100"), date: "2026-09-15" },
+      from: "2026-09-10",
+    });
+    expect(after).toMatchObject({ amount: "3000", paidLoans: [] });
+  });
+
+  it("BUD-03@poc FR 5: a payment dated after today — the sum is as before paying", async () => {
+    for (const debt of ["12000", "500"]) {
+      const w: World = { ...base, debt: eur(debt) };
+      const before = await sum(w);
+      const after = await sum({ ...w, paid: { amount: eur("500"), date: "2026-09-25" } });
+      expect([after.amount, after.paidLoans], debt).toEqual([before.amount, [before.minimums[0]![0]]]);
+    }
+  });
+
+  it("BUD-03@poc FR 5: several payments in one month hold the monthly payment once, or the whole smaller debt", async () => {
+    const two = {
+      paid: { amount: eur("300"), date: "2026-09-05" },
+      extra: { amount: eur("200"), date: "2026-09-15" },
+    };
+    expect(await sum({ ...base, ...two })).toMatchObject({ amount: "2200", paidLoans: ["800"] });
+    // 500 owed before the two payments — the last payment.
+    expect(await sum({ ...base, ...two, debt: eur("500") })).toMatchObject({
+      amount: "2500",
+      paidLoans: ["500"],
+    });
   });
 
   it("BUD-03@poc AC12: a loan in another currency — the same sum before and after, the interest at its date's rate", async () => {

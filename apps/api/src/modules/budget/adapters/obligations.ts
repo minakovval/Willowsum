@@ -163,10 +163,17 @@ export function createBudgetObligations(ports: {
             );
       // FR 5: a payment made before the budget started (`from`) holds nothing.
       const since = from !== undefined && from > days.from ? from : days.from;
-      const paidSince =
+      const paidBefore =
         since === days.from || paid.size === 0
-          ? paid
-          : await ports.payments.paidIn(householdId, [...paid], since, days.to);
+          ? new Set<string>()
+          : await ports.payments.paidIn(
+              householdId,
+              [...paid],
+              days.from,
+              new Date(Date.parse(`${since}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
+            );
+      // The month's payment is its first one: made before the start — nothing is held, whatever follows it.
+      const paidSince = new Set([...paid].filter((id) => !paidBefore.has(id)));
       // #588 item 3: a loan already paid in the month keeps its minimum («Розподіл» sums every minimum, paid or not);
       // an unpaid one reads its debt — repaid adds nothing, the debt left below the payment is the last payment.
       const read = withPayment.filter(
@@ -176,22 +183,28 @@ export function createBudgetObligations(ports: {
       const dayBefore = new Date(Date.parse(`${days.from}T00:00:00Z`) - 86_400_000)
         .toISOString()
         .slice(0, 10);
-      const state = await debtsOn(
-        householdId,
-        read.map((l) => l.account),
-        date,
-        paidSince.size === 0 ? null : date < dayBefore ? date : dayBefore,
-      );
-      const received =
-        !ports.debts || paidSince.size === 0
-          ? new Map<string, readonly Money[]>()
-          : await ports.payments.totalsIn(householdId, [...paidSince], days.from, date);
       const loans: { accountId: string; amount: Money; held: Money | null }[] = [];
-      for (const { account, payment } of withPayment) {
-        const id = account.accountId;
-        const amount = paid.has(id) ? payment : loanDue(account, payment, state.debts);
-        const held = paidSince.has(id) ? heldFor(account, payment, state, received.get(id) ?? []) : null;
-        if (amount !== null) loans.push({ accountId: id, amount, held });
+      try {
+        const state = await debtsOn(
+          householdId,
+          read.map((l) => l.account),
+          date,
+          paidSince.size === 0 ? null : date < dayBefore ? date : dayBefore,
+        );
+        const received =
+          !ports.debts || paidSince.size === 0
+            ? new Map<string, readonly Money[]>()
+            : await ports.payments.totalsIn(householdId, [...paidSince], days.from, date);
+        for (const { account, payment } of withPayment) {
+          const id = account.accountId;
+          const amount = paid.has(id) ? payment : loanDue(account, payment, state.debts);
+          const held = paidSince.has(id) ? heldFor(account, payment, state, received.get(id) ?? []) : null;
+          if (amount !== null) loans.push({ accountId: id, amount, held });
+        }
+      } catch (error) {
+        // A debt or a month's inflows beyond the money type: no figure, never a 500 (#567).
+        if (error instanceof AmountOutOfRangeError) return null;
+        throw error;
       }
       // The cap before any sum or conversion: the rates' reader adds the amounts up itself (#567).
       const amounts = [
