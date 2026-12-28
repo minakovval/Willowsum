@@ -205,7 +205,8 @@ export interface ApplyServices {
   /** ENG-08@engine FR 16: the space's flag of the new engine; absent — off. */
   readonly newEngine?: (householdId: string) => Promise<boolean>;
   /** ENG-09@engine FR 1: account memory, told after the apply what was confirmed; absent — nothing is remembered. */
-  readonly accountMemory?: Pick<ImportRecipesAccountMemory, "remember">;
+  readonly accountMemory?: Pick<ImportRecipesAccountMemory, "remember"> &
+    Partial<Pick<ImportRecipesAccountMemory, "has">>;
   /**
    * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation` — «Створити рахунок» makes the account when the
    * batch is applied. Omitted: a batch with such a decision answers 500 at the apply.
