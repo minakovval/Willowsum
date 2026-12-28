@@ -437,7 +437,7 @@ describe("IMP-03@poc FR 22: «Це переказ» and «Це не перека
 });
 
 describe("IMP-03@poc FR 15: a payment to a credit card", () => {
-  it("IMP-03@poc AC10: «Payment received — thank you» +600,00 EUR on the card with no matching debit — «односторонній переказ» with «платіж на картку», an income until «Це переказ»", async () => {
+  it("IMP-03@poc AC10: «Payment received — thank you» +600,00 EUR on the card with no matching debit — «односторонній переказ» with «платіж на картку», read by the budget by its category until «Це переказ»", async () => {
     const { space } = await twoAccounts();
     const card = await createAccount(space);
     cards.add(card);

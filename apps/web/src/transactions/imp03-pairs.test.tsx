@@ -975,7 +975,7 @@ describe("IMP-03@poc FR 18, FR 20, AC 9: «Односторонні» lists the 
     expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
   });
 
-  it("IMP-03@poc AC 10, FR 15: «Payment received — thank you» +600,00 EUR shows «платіж на картку» and is counted as income until confirmed", async () => {
+  it("IMP-03@poc AC 10, FR 15: «Payment received — thank you» +600,00 EUR shows «платіж на картку» and counts by its category until confirmed", async () => {
     await openOneSided([CARD_PAYMENT]);
     const c = await card(/Односторонній переказ/);
     expect(within(c).getByText("платіж на картку")).toBeTruthy();
