@@ -284,12 +284,16 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
 function withoutSummaries(
   { tables, sheetStarts }: ReturnType<typeof findSheetTables>,
   cells: Source["cells"],
+  unvalued: (record: number, column: number) => boolean,
 ): { readonly tables: readonly FoundTable[]; readonly told: ReadonlySet<number> } {
   const sheetOf = ({ firstRecord }: FoundTable) => sheetStarts.findLastIndex((start) => start <= firstRecord);
   const summaries = new Map(
     [...new Set(tables.map(sheetOf))].flatMap((sheet) => {
       const start = sheetStarts[sheet]!;
-      const rows = summaryRows(cells.slice(start, sheetStarts[sheet + 1]));
+      const own = cells.slice(start, sheetStarts[sheet + 1]);
+      // A formula without a stored value may be a sum nobody would tell of.
+      if (own.some((row, record) => row.some((_, column) => unvalued(start + record, column)))) return [];
+      const rows = summaryRows(own);
       return rows ? [[sheet, rows.map((record) => start + record)] as const] : [];
     }),
   );
@@ -332,7 +336,7 @@ function readBook(
     cells: shown.cells,
     signs: shown.signs,
     sheets: book.sheets.map((sheet, at) => ({ name: sheet.name, start: found.sheetStarts[at]! })),
-    ...withoutSummaries(found, shown.cells),
+    ...withoutSummaries(found, shown.cells, places.unvalued),
     excel,
     numeric: (record, column) => kinds[record]?.[column] === CELL_KINDS.number,
     unvalued: places.unvalued,

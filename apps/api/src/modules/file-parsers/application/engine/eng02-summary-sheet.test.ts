@@ -94,6 +94,30 @@ describe("a summary sheet beside the operations", () => {
   });
 });
 
+it("ENG-02@engine FR 4, FR 7: days dated on rows of their own are no summary", () => {
+  const days = sheet("June", [
+    ["Date", "Description", "Amount"],
+    ["", "Opening balance", "1000"],
+    ["13.06.2026", "", ""],
+    ["", "Shop", "-10"],
+    ["", "Cafe", "-5"],
+    ["14.06.2026", "", ""],
+    ["", "Salary", "100"],
+    ["", "Rent", "-20"],
+    ["", "Closing balance", "1065"],
+  ]);
+  const reading = read(operations, days);
+  expect(reading.skippedSheets).not.toContainEqual({ name: "June", reason: "no-operations" });
+  const amount = reading.open.find((field) => field.field === "amount")!;
+  const answered = readEngineFile(
+    book({ sheets: [operations, days] }),
+    input,
+    amount.variants[0]!.answers,
+    zlibUnzip,
+  );
+  expect(answered.tables.map((table) => table.operations.length)).toEqual([8, 4]);
+});
+
 describe("the numbers of a skipped sheet", () => {
   it.each([
     ["in brackets", ["(13)", "(9)", "(4)"]],
