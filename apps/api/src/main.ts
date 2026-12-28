@@ -30,7 +30,12 @@ import {
   createBudgetPlanSources,
   createBudgetServices,
 } from "./modules/budget/index.ts";
-import { createCashflowServices, createLoanInterest, type CashflowPorts } from "./modules/cashflow/index.ts";
+import {
+  createCashflowServices,
+  createLoanInterest,
+  createPendingLoanPayments,
+  type CashflowPorts,
+} from "./modules/cashflow/index.ts";
 import { createAuditLog } from "./modules/audit/index.ts";
 import {
   createCategoriesServices,
@@ -523,6 +528,19 @@ const cardPaymentTransfers = createCardPaymentTransfers({
 // BUD-06@PoC FR 8: «Одноразова витрата» acts (leaves the averages) only while its flag is on for the space.
 const oneOffOn = (householdId: string) => flags.isEnabled(householdId, "transactions.one-off");
 
+// BUD-08 FR 8: the proposed transfers. FR 7 (owner decision 2026-12-28): a proposed pair into a «Кредит» account is
+// not spending in «Грошовий потік», the budget and «Подушка безпеки».
+const transferProposalSides = createTransferProposalSides({
+  paired: refundPairLookup.pairedIds,
+  candidates: createTransferCandidates(databases.for("transactions")),
+  rates: (requests) =>
+    createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
+});
+const pendingLoanPayments = createPendingLoanPayments({
+  transfers: transferProposalSides,
+  credit: createCreditAccounts(databases.for("accounts")),
+});
+
 // BUD-05: savings goals; a part's account balance is the journal's balance of its wallet (accounts); «Витратити»
 // reads the transaction (transactions) and its journal event (ledger). One instance for the goals routes and «План» of
 // the budget (BUD-17).
@@ -542,6 +560,7 @@ const goals = createGoalsServices({
       audit,
       newId: randomUUID,
     }),
+    pendingLoanPayments,
   },
   audit,
   clock: systemClock,
@@ -574,12 +593,7 @@ const cashflowPorts: CashflowPorts = {
   budgetAccounts: createBudgetAccounts(databases.for("budget"), createAccountList(databases.for("accounts"))),
   transactions: createBudgetTransactions(databases.for("transactions"), { feeCategory }),
   categorization: createTransactionCategories(databases.for("categorization")),
-  transfers: createTransferProposalSides({
-    paired: refundPairLookup.pairedIds,
-    candidates: createTransferCandidates(databases.for("transactions")),
-    rates: (requests) =>
-      createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
-  }),
+  transfers: transferProposalSides,
   fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
   // BUD-08 b: transfers and loan operations (transactions), goals' accounts, marks and spends (goals), the
   // active loans (accounts) with their rate (liabilities) and debt (ledger).
@@ -633,6 +647,8 @@ const budgetServices = createBudgetServices({
   chargeHistory: createRecurringHistory(databases.for("recurring"), recurring),
   // FIN-01 FR 26: a loan payment's interest is spending in «Відсотки за кредитами» (cashflow).
   loanInterest,
+  // BUD-02 FR 12: an unconfirmed loan payment is not spending (cashflow).
+  pendingLoanPayments,
   // BUD-17 (owner decision 2026-11-20, batch 2, item 2): «План» off — its typed values act nowhere.
   planEnabled: (householdId) => flags.isEnabled(householdId, "budget.plan"),
   obligations: createBudgetObligations({

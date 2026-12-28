@@ -172,6 +172,19 @@ export interface CashflowReport {
 const dayBefore = (date: string): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
+/**
+ * FR 7 (BUD-02@poc FR 12, BUD-05@poc FR 10; owner decision 2026-12-28): the one rule «a debit proposed as a pair to a
+ * «Кредит» account is not spending before the confirmation» — both sides of the proposed pairs whose inflow is on a
+ * loan's account. No loans — the pair search, which is expensive, is not run.
+ */
+export async function loanPairSides(
+  loanAccountIds: () => Promise<readonly string[]>,
+  pendingSides: (into: ReadonlySet<string>) => Promise<ReadonlySet<string>>,
+): Promise<ReadonlySet<string>> {
+  const ids = await loanAccountIds();
+  return ids.length === 0 ? new Set() : pendingSides(new Set(ids));
+}
+
 /** The amounts of one loan month (FR 7): the interest as spending, the principal as «Погашення боргу». */
 export interface LoanAmounts {
   /** `pair` ties the interest of a payment to its principal: they are converted and kept or dropped together (#656). */
@@ -453,7 +466,14 @@ export async function cashflowReport(
   householdId: string,
   months: readonly Month[],
 ): Promise<CashflowReport> {
-  const { reads, currency } = deps;
+  const { currency } = deps;
+  // The loans with their terms and journal reads are read once: for the pairs (below) and for the split.
+  let allLoans: Promise<readonly CashflowLoan[]> | null = null;
+  const reads: CashflowDeps["reads"] = {
+    ...deps.reads,
+    loans: (h, options) =>
+      options?.closed ? (allLoans ??= deps.reads.loans(h, options)) : deps.reads.loans(h, options),
+  };
   const from = `${months[0]!}-01`;
   const to = lastDay(months[months.length - 1]!);
   const accountIds = await reads.accountIds(householdId);
@@ -467,12 +487,13 @@ export async function cashflowReport(
   const unpaired = rows.filter((r) => awaiting.has(r.id));
   // FR 8: a side of a proposed pair counts by its category, as in the budget, until the pair is confirmed. FR 7: not a
   // pair into a «Кредит» account — that debit is not spending before the confirmation either.
-  let toLoans: ReadonlySet<string> = new Set();
-  if (unpaired.length > 0) {
-    const loanAccounts = (await reads.loans(householdId, { closed: true })).map((l) => l.accountId);
-    if (loanAccounts.length > 0)
-      toLoans = await reads.pendingTransferSides(householdId, new Set(loanAccounts));
-  }
+  const toLoans =
+    unpaired.length === 0
+      ? new Set<string>()
+      : await loanPairSides(
+          async () => (await reads.loans(householdId, { closed: true })).map((l) => l.accountId),
+          (into) => reads.pendingTransferSides(householdId, into),
+        );
   const counted = rows.filter((r) => !toLoans.has(r.id));
   const own = await reads.categoriesOf(
     householdId,

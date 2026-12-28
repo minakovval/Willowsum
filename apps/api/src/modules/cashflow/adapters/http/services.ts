@@ -16,6 +16,7 @@ import type { TransferProposalSides } from "../../../transfer-matching/index.ts"
 import {
   carriedLoanInterest,
   carriedLoanInterestAt,
+  loanPairSides,
   loanSpending,
   type CashflowDeps,
   type CashflowFlowReads,
@@ -183,6 +184,30 @@ export function createLoanInterest(ports: CashflowPorts): CashflowLoanInterest {
     carried: (householdId, today) => carriedLoanInterest(reads, householdId, today),
     carriedAt: (householdId, dates) => carriedLoanInterestAt(reads, householdId, dates),
     spending: (householdId, from, to) => loanSpending(reads, householdId, from, to),
+  };
+}
+
+/**
+ * BUD-08@poc FR 7 for the budget's figures and «Подушка безпеки» (owner decision 2026-12-28), wired in src/main.ts: the
+ * transactions of the space that are a side of a proposed pair into a «Кредит» account, closed ones too. Each module
+ * declares its own port; this object fits both.
+ */
+export interface PendingLoanPayments {
+  of(householdId: string): Promise<ReadonlySet<string>>;
+}
+
+export function createPendingLoanPayments(
+  ports: Pick<CashflowPorts, "transfers" | "credit">,
+): PendingLoanPayments {
+  return {
+    of: (householdId) =>
+      loanPairSides(
+        async () =>
+          (await ports.credit.listWithClosed(householdId))
+            .filter((a) => a.kind === "loan")
+            .map((a) => a.accountId),
+        (into) => ports.transfers.pendingSides(householdId, into),
+      ),
   };
 }
 

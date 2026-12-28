@@ -30,6 +30,7 @@ export {
   createBudgetServices,
   OBLIGATION_MAX_INTEGER_DIGITS,
   type BudgetLoanInterest,
+  type BudgetPendingLoanPayments,
   type BudgetServices,
 } from "./adapters/index.ts";
 export { DEFAULT_BUDGET_KINDS } from "./domain/index.ts";
