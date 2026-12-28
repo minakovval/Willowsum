@@ -183,12 +183,32 @@ export function daysBefore(date: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
 }
 
-/** FR 15: a positive line of a credit card that reads as its repayment. */
-export function isCardPayment(t: SingleTransaction, cards: ReadonlySet<string>): boolean {
-  if (!cards.has(t.accountId) || t.amount.isNegative() || t.amount.isZero()) return false;
+/** FR 15: a positive line whose text is a card's repayment, on whatever account. */
+export function readsAsCardPayment(t: SingleTransaction): boolean {
+  if (t.amount.isNegative() || t.amount.isZero()) return false;
   const text = textOf(t);
   return has(text, CARD_PAYMENT_WORDS) && !has(text, NOT_CARD_PAYMENT_WORDS);
 }
+
+/** FR 15: a positive line of a credit card that reads as its repayment. */
+export function isCardPayment(t: SingleTransaction, cards: ReadonlySet<string>): boolean {
+  return cards.has(t.accountId) && readsAsCardPayment(t);
+}
+
+/**
+ * NFR-04@accounts FR 1: what the store may filter the free singles by — one fragment of each word `oneSidedEvidence`
+ * needs (a transfer's, or a card payment's; a row the user's table marked is kept without words). A fragment is the
+ * longest piece without a space or a dash, so it is in a text as typed whenever its word is in the `normalized` one.
+ */
+export const ONE_SIDED_MARKER_WORDS: readonly string[] = [
+  ...new Set(
+    [...TRANSFER_WORDS, ...CARD_PAYMENT_WORDS].map((word) =>
+      normalized(word)
+        .split(/[ -]/)
+        .reduce((longest, part) => (part.length > longest.length ? part : longest)),
+    ),
+  ),
+];
 
 /**
  * The evidence of a one-sided transfer, or null when `t` gets no flag now. `today` is the space's date (an injected

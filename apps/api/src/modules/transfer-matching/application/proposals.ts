@@ -32,7 +32,13 @@ export interface ProposalDeps {
   readonly candidates: {
     candidatePairs(
       householdId: string,
-      query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
+      query: {
+        readonly windowDays: number;
+        readonly sameCurrencyMinShare: string;
+        readonly limit: number;
+        /** Only the pairs with one of these transactions on a side; absent — every pair of the space. */
+        readonly ids?: readonly string[];
+      },
     ): Promise<readonly PairCandidate[]>;
   };
   /** fx-rates' `rates`: the rate of each date or the nearest earlier one; null when there is none. */
@@ -46,6 +52,8 @@ export async function listProposals(
   householdId: string,
   /** The most candidate pairs to look at; a total looks at them all (IMP-03 FR 34). */
   max: number = CANDIDATES_MAX,
+  /** NFR-04@accounts: look only at the pairs with one of these transactions on a side (`max` and `more` count these). */
+  ids?: readonly string[],
 ): Promise<{
   readonly proposals: readonly ChosenProposal[];
   /** Every scored candidate of the read (the proposals among them), for the card payments' unambiguity (BUD-01 FR 7). */
@@ -55,6 +63,7 @@ export async function listProposals(
   const found = await deps.candidates.candidatePairs(householdId, {
     ...candidateQuery,
     limit: max + 1,
+    ...(ids ? { ids } : {}),
   });
   const paired = deps.paired ? await deps.paired(householdId) : null;
   const candidates = found

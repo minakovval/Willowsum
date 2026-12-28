@@ -83,13 +83,16 @@ export interface SinglesCursor {
 /**
  * FR 14, FR 15: the free transactions that never had a one-sided state (not zero), newest first, at most `limit` — the
  * text compared is the description as typed or imported and the bank's own description (IMP-02 FR 4). `after`: the
- * rows that follow that position in the same order (keyset pages, so the check can cover the whole space).
+ * rows that follow that position in the same order (keyset pages, so the check can cover the whole space). `words`
+ * (NFR-04@accounts, lower case): only the rows the user's table marked as transfers and those with one of the words
+ * in the counterparty or a description, whatever the case — by ICU, so also in a database of the «C» locale.
  */
 export async function pairingSingles(
   q: ModuleQueryRunner,
   householdId: string,
   limit: number,
   after?: SinglesCursor,
+  words?: readonly string[],
 ): Promise<SingleSide[]> {
   const { rows } = await q.query<SideRow & { import_batch_id: string | null; table_transfer: boolean }>(
     `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
@@ -97,9 +100,17 @@ export async function pairingSingles(
        FROM transactions
       WHERE household_id = $1 AND ${FREE} AND one_sided IS NULL AND amount <> 0
         AND ($3::date IS NULL OR occurred_on < $3::date OR (occurred_on = $3::date AND id > $4::uuid))
+        AND ($5::text[] IS NULL OR table_transfer
+             OR lower(concat_ws(' ', counterparty, description, bank_description) COLLATE "und-x-icu") LIKE ANY ($5))
       ORDER BY occurred_on DESC, id
       LIMIT $2`,
-    [householdId, limit, after?.date ?? null, after?.id ?? null],
+    [
+      householdId,
+      limit,
+      after?.date ?? null,
+      after?.id ?? null,
+      words?.map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`) ?? null,
+    ],
   );
   return rows.map((r) => ({
     ...sideOf(r),

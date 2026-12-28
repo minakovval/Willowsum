@@ -282,7 +282,7 @@ export interface TransferCandidates {
       readonly limit: number;
       /** IMP-03@PoC FR 26: also the pairs a person rejected or unpaired, marked `refused`. */
       readonly includeRefused?: boolean;
-      /** IMP-03@PoC FR 26: only the pairs with one of these transactions on a side. */
+      /** IMP-03@PoC FR 26, NFR-04@accounts: only the pairs with one of these transactions on a side. */
       readonly ids?: readonly string[];
     },
   ): Promise<
@@ -303,12 +303,14 @@ export interface TransferCandidates {
   /**
    * IMP-03@PoC FR 14, FR 15: the free transactions (posted, shown, not split, not merged, in no transfer, not zero) that
    * never had a one-sided state, newest first, at most `limit` (`after`: the next page by keyset) — with their texts (the bank's description too) for the
-   * check of transfer-matching.
+   * check of transfer-matching. `words` (NFR-04@accounts, lower case): only the rows the user's table marked and those
+   * with one of the words in a text.
    */
   singles(
     householdId: string,
     limit: number,
     after?: { readonly date: string; readonly id: string },
+    words?: readonly string[],
   ): Promise<readonly SingleSide[]>;
   /**
    * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the free transactions the import batch wrote from rows the user's table
@@ -392,8 +394,8 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => transferCandidates(q, householdId, query)),
     counterpartsOf: (householdId, transactionId, query) =>
       db.inHousehold(householdId, (q) => counterpartCandidates(q, householdId, transactionId, query)),
-    singles: (householdId, limit, after) =>
-      db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
+    singles: (householdId, limit, after, words) =>
+      db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after, words)),
     tableTransferSides: (householdId, batchId, limit) =>
       db.inHousehold(householdId, (q) => tableTransferSides(q, householdId, batchId, limit)),
     pairingTexts: (householdId, ids) => db.inHousehold(householdId, (q) => pairingTexts(q, householdId, ids)),

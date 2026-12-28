@@ -202,6 +202,7 @@ import {
   workerHouseholds,
   markReportsRatesChanged,
   workerQueues,
+  createCardAccounts,
 } from "./wiring.ts";
 
 const rules = JSON.parse(
@@ -449,19 +450,13 @@ const recurring = createRecurringServices({
 // IMP-03@PoC FR 14, FR 15, FR 18, FR 23 (row 242): the one-sided transfers — the free transactions and the lists of
 // transactions, the space's credit cards (accounts' kind), the flag of transactions; today of the space (ARC-03 FR 7).
 const oneSidedTransfers: OneSidedDeps = {
-  singles: (householdId, limit, after) =>
-    createTransferCandidates(databases.for("transactions")).singles(householdId, limit, after),
+  singles: (householdId, limit, after, words) =>
+    createTransferCandidates(databases.for("transactions")).singles(householdId, limit, after, words),
   oneSided: (householdId, limit) =>
     createTransferCandidates(databases.for("transactions")).oneSided(householdId, limit),
   confirmed: (householdId, limit) =>
     createTransferCandidates(databases.for("transactions")).confirmed(householdId, limit),
-  cards: async (householdId, accountIds) => {
-    const directory = createAccountDirectory(databases.for("accounts"));
-    const cards = new Set<string>();
-    for (const id of accountIds)
-      if ((await directory.postingAccount(householdId, id))?.kind === "credit-card") cards.add(id);
-    return cards;
-  },
+  cards: createCardAccounts(databases.for("accounts")),
   ownNumbers: (householdId) =>
     createAccountNumbers(
       databases.for("accounts"),
@@ -520,13 +515,7 @@ const cardPaymentTransfers = createCardPaymentTransfers({
     createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
   rates: (requests) =>
     createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
-  cards: async (householdId, accountIds) => {
-    const directory = createAccountDirectory(databases.for("accounts"));
-    const cards = new Set<string>();
-    for (const id of accountIds)
-      if ((await directory.postingAccount(householdId, id))?.kind === "credit-card") cards.add(id);
-    return cards;
-  },
+  cards: createCardAccounts(databases.for("accounts")),
   enabled: (householdId) => flags.isEnabled(householdId, "transactions.transfers"),
   mark: transferMarking.mark,
 });
