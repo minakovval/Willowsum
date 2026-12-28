@@ -160,6 +160,16 @@ function CompareScreenBody({ today }: { today: string }) {
   return (
     <div className="cmp-screen">
       <p className="ws-muted cmp-subtitle">{t(K("subtitle"), { currency })}</p>
+      <Segmented
+        legend={t(K("view.group"))}
+        radiogroup
+        value={s.view}
+        options={[
+          { value: "compare", label: t(K("view.compare")) },
+          { value: "year", label: t(K("view.year")) },
+        ]}
+        onChange={(view) => go({ ...s, view: view as View })}
+      />
       <div className="cmp-toolbar">
         <PeriodPicker
           typeLabel={t(K("picker.type"))}
@@ -193,16 +203,6 @@ function CompareScreenBody({ today }: { today: string }) {
             onFull={(full) => go({ ...s, full })}
           />
         ) : null}
-        <Segmented
-          legend={t(K("view.group"))}
-          radiogroup
-          value={s.view}
-          options={[
-            { value: "compare", label: t(K("view.compare")) },
-            { value: "year", label: t(K("view.year")) },
-          ]}
-          onChange={(view) => go({ ...s, view: view as View })}
-        />
       </div>
       <Body
         s={s}
@@ -538,9 +538,14 @@ export function ChangeCell({ change, short = false }: { change: Change | null; s
   });
   // `short` is the year table: the note says «суми в EUR», so the cell keeps the number and the arrow, not the symbol.
   const text = short ? f.text.replace(currencySymbolOf(locale, change.amount.currency), "").trim() : f.text;
+  // Point 11 (owner 2026-12-28): the percent is a second, smaller line under the amount; the « · » is not drawn.
+  const [amount, percent] = text.split("\u00a0\u00b7 ");
   return (
     <span className={`cmp-tone cmp-tone--${change.tone}`}>
-      <span aria-hidden="true">{text}</span>
+      <span aria-hidden="true">
+        {amount}
+        {percent ? <span className="cmp-percent">{percent}</span> : null}
+      </span>
       <span className="ws-visually-hidden">{f.label}</span>
     </span>
   );

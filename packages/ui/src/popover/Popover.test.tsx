@@ -116,6 +116,31 @@ describe("CMP-61@poc Popover", () => {
     expect(document.activeElement).toBe(last);
   });
 
+  it("CMP-61@poc AC 8: the Tab cycle skips items with tabindex -1 and the unchecked radios of a group", () => {
+    const anchor = { current: document.body };
+    render(
+      <Popover open onClose={() => undefined} label="Період" anchor={anchor}>
+        <input type="radio" name="type" aria-label="Місяць" />
+        <input type="radio" name="type" aria-label="Рік" defaultChecked />
+        <button type="button">2026</button>
+        <button type="button" tabIndex={-1}>
+          2025
+        </button>
+      </Popover>,
+    );
+    const first = screen.getByRole("radio", { name: "Рік" });
+    const last = screen.getByRole("button", { name: "2026" });
+    last.focus();
+    const tab = createEvent.keyDown(last, { key: "Tab" });
+    fireEvent(last, tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    const back = createEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    fireEvent(first, back);
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
+
   it("CMP-61@poc AC 8: a scroll of the page closes the popover and focus returns to the button; a scroll inside it does not", () => {
     render(<Case />);
     const button = screen.getByRole("button", { name: "Внести" });

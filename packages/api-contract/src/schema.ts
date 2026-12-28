@@ -4130,7 +4130,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The official NBU rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36) */
+        /** The rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36) */
         get: operations["transferQuote"];
         put?: never;
         post?: never;

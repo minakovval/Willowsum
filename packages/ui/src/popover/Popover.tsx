@@ -83,7 +83,17 @@ export function Popover({ open, onClose, label, anchor, align = "end", children 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Tab") {
       const items = [...(ref.current?.querySelectorAll<HTMLElement>(TABBABLE) ?? [])].filter(
-        (el) => !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true",
+        (el) =>
+          !el.hasAttribute("disabled") &&
+          el.getAttribute("aria-disabled") !== "true" &&
+          el.getAttribute("tabindex") !== "-1" &&
+          // Tab reaches one radio of a group, the checked one.
+          !(
+            el instanceof HTMLInputElement &&
+            el.type === "radio" &&
+            !el.checked &&
+            ref.current?.querySelector(`input[name="${el.name}"]:checked`)
+          ),
       );
       const first = items[0];
       const last = items[items.length - 1];

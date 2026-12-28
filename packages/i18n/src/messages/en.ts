@@ -660,19 +660,24 @@ export const en: Messages = {
   "newTx.transfer.received": "Amount received",
   "newTx.transfer.received.hint": "in the receiving account’s currency",
   "newTx.transfer.sameAccount": "Choose a different receiving account.",
-  "newTx.transfer.rate.loading": "Loading the NBU rate…",
+  "newTx.transfer.rate.loading": "Loading the rate for the date…",
   "newTx.transfer.rate.ready": "NBU rate on {date}: 1 {from} = {rate} {to}",
+  "newTx.transfer.rate.readyAverage": "Average central-bank rate on {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.approximate": "NBU rate, approximate, on {date}: 1 {from} = {rate} {to}",
+  "newTx.transfer.rate.approximateAverage":
+    "Average central-bank rate, approximate, on {date}: 1 {from} = {rate} {to}",
   "newTx.transfer.rate.unavailable": "The rate is unavailable. Enter the amount received yourself.",
   "newTx.transfer.rate.forbidden":
     "The rate is not available for your role. Enter the amount received yourself.",
   "newTx.transfer.rate.invalid":
-    "No NBU rate was found for this date. Check the date or enter the amount received yourself.",
-  "newTx.transfer.rate.failed": "Could not load the NBU rate. Enter the amount received yourself.",
+    "No rate was found for this date. Check the date or enter the amount received yourself.",
+  "newTx.transfer.rate.failed": "Could not load the rate for the date. Enter the amount received yourself.",
   "newTx.transfer.deviation":
     "The rate of the entered amounts differs from the NBU rate by {percent} % — more than {threshold} %. Check the amounts.",
+  "newTx.transfer.deviationAverage":
+    "The rate of the entered amounts differs from the average central-bank rate by {percent} % — more than {threshold} %. Check the amounts.",
   "newTx.error.rate":
-    "There is no NBU rate for this date. Your entries are kept — change the date and try again.",
+    "There is no rate for this date. Your entries are kept — change the date and try again.",
   "newTx.status": "Status",
   "newTx.status.posted": "Posted",
   "newTx.status.pending": "Pending",
@@ -760,7 +765,9 @@ export const en: Messages = {
   "txDetail.statement.row": "Statement row {row}",
   "txDetail.transfer.title": "Exchange difference",
   "txDetail.transfer.loss": "Loss against the NBU rate",
+  "txDetail.transfer.lossAverage": "Loss against the average central-bank rate",
   "txDetail.transfer.gain": "Gain against the NBU rate",
+  "txDetail.transfer.gainAverage": "Gain against the average central-bank rate",
   "txDetail.transfer.budget": "In the budget",
   "txDetail.transfer.budget.expense": "Expense · Bank fees",
   "txDetail.transfer.budget.income": "Income · Bank fees",
@@ -1498,6 +1505,7 @@ export const en: Messages = {
   "planning.budget.income.of": "of {amount}",
   "planning.budget.income.reached": "Plan reached",
   "planning.budget.income.expected": "Expected",
+  "planning.budget.income.receivedOf": "Received of {amount}",
   "planning.budget.income.title": "Income",
   "planning.budget.income.plan": "Income plan",
   "planning.budget.income.actual": "Received",
@@ -1515,6 +1523,9 @@ export const en: Messages = {
   "planning.budget.recurring.error.title": "Error. Could not load the month's payments",
   "planning.budget.recurring.noHistory":
     "This month's payments are not known yet: there is no history for it",
+  "planning.budget.recurring.left": "Left to pay",
+  "planning.budget.recurring.collapse": "Show less",
+  "planning.budget.recurring.all": "All payments",
   "planning.budget.recurring.paidOf": "paid {paid} of {total}",
   "planning.budget.recurring.list": "Recurring payments of the month",
   "planning.budget.categories.title": "Categories",
@@ -3042,9 +3053,11 @@ export const en: Messages = {
   "accounts.add": "Add account",
   "accounts.moneyTogether.title": "Money together",
   "accounts.moneyTogether.caption": "cash minus credit · in profile currency {currency} · NBU rate of {date}",
+  "accounts.moneyTogether.captionAverage":
+    "cash minus credit · in profile currency {currency} · rate of {date} (including the average central-bank rate)",
   "accounts.moneyTogether.captionNoRate": "cash minus credit · in profile currency {currency}",
   "accounts.moneyTogether.breakdown": "By currency",
-  "accounts.moneyTogether.unavailable": "Accounts in currencies without an NBU rate are not in the total.",
+  "accounts.moneyTogether.unavailable": "Accounts in currencies without a rate are not in the total.",
   "accounts.legend.equivalent": "≈ {amount} · {percent}%",
   "accounts.legend.share": "{percent}%",
   "accounts.approx": "≈ {amount}",
@@ -3112,6 +3125,8 @@ export const en: Messages = {
   "accounts.stale.title": "Some data is out of date",
   "accounts.stale.body":
     "Today's NBU rate hasn't arrived yet. Amounts in the profile currency use the rate of {date}.",
+  "accounts.stale.bodyAverage":
+    "Today's rate hasn't arrived yet. Amounts in the profile currency use the rate of {date}.",
   "accounts.stale.close": "Close banner",
   "accounts.addWay.recommended": "Recommended",
   "accounts.addWay.import.text":

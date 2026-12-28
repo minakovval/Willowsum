@@ -315,7 +315,15 @@ export async function accountsSummary(
       staleRateCount: together.staleRateCount,
       rate:
         earliest && source?.kind === "converted"
-          ? { source: source.conversion.source, date: earliest.rateDate! }
+          ? // Any average central-bank rate in the total names the whole line (VAL-05@accounts FR 9).
+            {
+              source: together.items.some(
+                (i) => i.kind === "converted" && i.conversion.source === "FRANKFURTER",
+              )
+                ? "FRANKFURTER"
+                : source.conversion.source,
+              date: earliest.rateDate!,
+            }
           : null,
       breakdown: ordered.map((i, n) => ({ ...i, percent: percents[n] ?? null })),
     },

@@ -16,6 +16,15 @@ export function TransferDifference({ transaction }: { transaction: TransactionDe
   // A zero (or no) difference is no difference: nothing to show. The amount is read as text, never as a number.
   if (!difference || /^[-+]?0*(\.0*)?$/.test(difference.amount)) return null;
   const loss = difference.amount.startsWith("-");
+  // VAL-05@accounts FR 9: an average central-bank rate is never called the NBU's.
+  const average = transaction.transfer?.rate?.source === "FRANKFURTER";
+  const label = loss
+    ? average
+      ? "txDetail.transfer.lossAverage"
+      : "txDetail.transfer.loss"
+    : average
+      ? "txDetail.transfer.gainAverage"
+      : "txDetail.transfer.gain";
   return (
     <section className="txd-statement txd-transfer-difference" aria-labelledby={titleId}>
       <h2 id={titleId} className="ws-text-heading-3">
@@ -23,7 +32,7 @@ export function TransferDifference({ transaction }: { transaction: TransactionDe
       </h2>
       <dl className="txd-facts">
         <div>
-          <dt>{t(loss ? "txDetail.transfer.loss" : "txDetail.transfer.gain")}</dt>
+          <dt>{t(label)}</dt>
           <dd>
             <span aria-label={speakMoney(locale, difference.amount, difference.currency, { signed: true })}>
               {formatMoney(locale, difference.amount, difference.currency, { signed: true })}
