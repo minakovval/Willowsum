@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plain } from "../../auth/testing.tsx";
 import { cardOf, mergedAnswers, type CardContext } from "./cardModel.ts";
-import type { OpenField } from "./readingApi.ts";
+import type { Answers, OpenField } from "./readingApi.ts";
 import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
 
 const context = (reading: ReturnType<typeof readingOf>): CardContext => ({
@@ -24,6 +24,30 @@ describe("ENG-08@engine: the words of a card", () => {
     const [got] = labels(readingOf([{ field: "balance", variants }]));
     expect(new Set(got).size).toBe(2);
     expect(got![0]).toContain("100");
+  });
+
+  it("ENG-08@engine FR2: whether the fee is in the sum is said in words, with the direction open or settled", () => {
+    // As the engine gives them: the printed sum is the same, only what is written differs (−10 or −11).
+    const variant = (feeIncluded: boolean, value: "as-marked" | "reversed", amount: string) => ({
+      answers: { tables: { "0": { feeIncluded, direction: [{ field: "table" as const, value }] } } },
+      reads: [{ ...readOf(1, "2024-04-13", "10", amount), fee: "1" }],
+    });
+    const whole = [
+      variant(true, "as-marked", "-10"),
+      variant(true, "reversed", "10"),
+      variant(false, "as-marked", "-11"),
+      variant(false, "reversed", "9"),
+    ];
+    const [rows] = labels(readingOf(["amount", "fee"].map((field) => ({ field, variants: whole }))));
+    expect(rows!.map((one) => /комісія (вже в сумі|понад суму)/.exec(one)?.[0])).toEqual([
+      "комісія вже в сумі",
+      "комісія вже в сумі",
+      "комісія понад суму",
+      "комісія понад суму",
+    ]);
+    expect(rows!.join()).not.toContain("Варіант");
+    const [own] = labels(readingOf([{ field: "fee", variants: [whole[0]!, whole[2]!] }]));
+    expect(own!.map((one) => one.split(" (")[1])).toEqual(["комісія вже в сумі)", "комісія понад суму)"]);
   });
 
   it("ENG-08@engine FR2: with nothing in the row to tell them apart the answer is worded, and in the last resort numbered", () => {
@@ -139,6 +163,22 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(mergedAnswers([owners("x"), owners("y")]).accounts!.owners).toEqual({ x: "a1", y: "a1" });
   });
 
+  it("ENG-08@engine FR2: whose the rows are and how many accounts there are is said in words — leaving rows out is never «Варіант 1»", () => {
+    const of = (field: string, ...answers: Answers[]) => ({
+      field,
+      table: null,
+      variants: answers.map((one) => ({ answers: one })),
+    });
+    const reading = readingOf([
+      of("accounts-split", { accounts: { split: "one" } }, { accounts: { split: "several" } }),
+      of("owner", { accounts: { owners: { "0": "skip" } } }, { accounts: { owners: { "0": "a1" } } }),
+    ]);
+    expect(labels(reading)).toEqual([
+      ["один рахунок", "кілька рахунків"],
+      ["не імпортувати ці операції", "рахунок, вибраний для цього файлу"],
+    ]);
+  });
+
   it("ENG-08@engine FR2: two fields of one name are told apart, each by its own row", () => {
     const reading = twoStates();
     const card = cardOf(reading, context(reading))!;
@@ -213,6 +253,26 @@ describe("ENG-08@engine: the words of a card", () => {
     },
   );
 
+  it("ENG-08@engine FR8: an as-previous offer with no answers fills nothing", () => {
+    const memory = memoryOf({ field: "date-order", mark: "as-previous", answers: {} });
+    expect(fieldOf(readingOf(dates, memory)).remembered).toBeNull();
+  });
+
+  it("ENG-08@engine FR8: a field of the whole file is filled from the memory kept under the first table", () => {
+    const variants = ["utf-8", "windows-1251"].map((encoding) => ({ answers: { encoding } }));
+    const answers = { encoding: "windows-1251" };
+    const memory = memoryOf({ field: "encoding", mark: "as-previous", answers });
+    const field = fieldOf(readingOf([{ field: "encoding", table: null, variants }], memory));
+    expect(field.remembered).toMatchObject({ mark: "as-previous", answers });
+  });
+
+  it("ENG-08@engine FR8: a field of a table never takes the memory of another table", () => {
+    const answers = { tables: { "0": { dateOrder: "mdy" as const } } };
+    const memory = memoryOf({ field: "date-order", mark: "as-previous", answers });
+    const other = { remembered: memory.remembered!.map((r) => ({ ...r, table: 5 })) };
+    expect(fieldOf(readingOf(dates, other)).remembered).toBeNull();
+  });
+
   it("ENG-08@engine FR8: remembered answers no variant has are said in words; unknown ones are named as the previous file's", () => {
     const words = (answers: Parameters<typeof memoryOf>[0]["answers"]) =>
       fieldOf(
@@ -233,8 +293,19 @@ describe("ENG-08@engine: the words of a card", () => {
     const sign = { field: "direction", mark: "format-changed" as const, answers };
     const row = (...known: Parameters<typeof memoryOf>) => fieldOf(readingOf(fields, memoryOf(...known)));
     expect(row(date).remembered).toBeNull();
-    expect(row(date, sign).remembered).toMatchObject({ mark: "format-changed", answers });
-    expect(row(date, sign).remembered!.lines).toEqual(row().options[2]!.lines);
+    expect(row(date, { ...sign, mark: "as-previous" }).remembered).toMatchObject({
+      mark: "as-previous",
+      answers,
+    });
+    expect(row(date, { ...sign, mark: "as-previous" }).remembered!.lines).toEqual(row().options[2]!.lines);
+    // One field of a changed column leaves the whole row unfilled; a conflict is said before it.
+    expect(row(date, { ...sign, answers: {} }).remembered).toMatchObject({ mark: "format-changed" });
+    expect(row({ ...date, mark: "conflict" }, sign).remembered).toMatchObject({ mark: "conflict" });
+    expect(row(sign).remembered).toMatchObject({ mark: "format-changed" });
+    expect(row(date, { ...sign, mark: "from-a-newer-server" }).remembered).toBeNull();
+    expect(row({ ...date, mark: "from-a-newer-server" }, sign).remembered).toMatchObject({
+      mark: "format-changed",
+    });
     expect(row({ ...date, mark: "conflict" }).remembered).toMatchObject({ mark: "conflict" });
   });
 

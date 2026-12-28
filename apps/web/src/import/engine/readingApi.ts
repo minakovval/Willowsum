@@ -8,19 +8,9 @@ type ServerReading = NonNullable<Json<operations["getImportEngineReading"]>["rea
 export type OpenField = ServerReading["open"][number];
 export type Answers = OpenField["variants"][number]["answers"];
 export type Read = NonNullable<NonNullable<OpenField["variants"][number]["reads"]>[number]>;
-/** ENG-08@engine FR 8: the memory of one table; a local shape until wave-20 rows 16–18 add `remembered`. */
-export interface Remembered {
-  readonly table: number | null;
-  readonly format: { readonly id: string; readonly number: number; readonly version: number };
-  readonly similarity: number;
-  readonly changedColumns: readonly number[];
-  readonly fields: readonly {
-    readonly field: string;
-    readonly answers: Answers;
-    readonly mark: "as-previous" | "format-changed" | "conflict";
-  }[];
-}
-export type Reading = ServerReading & { readonly remembered?: readonly Remembered[] };
+export type Reading = ServerReading;
+/** ENG-08@engine FR 8: the memory of one table. */
+export type Remembered = NonNullable<Reading["remembered"]>[number];
 export type Answered = Json<operations["answerImportEngineReading"]>;
 
 export const loadReading = (
