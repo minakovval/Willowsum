@@ -450,8 +450,8 @@ const recurring = createRecurringServices({
 // IMP-03@PoC FR 14, FR 15, FR 18, FR 23 (row 242): the one-sided transfers — the free transactions and the lists of
 // transactions, the space's credit cards (accounts' kind), the flag of transactions; today of the space (ARC-03 FR 7).
 const oneSidedTransfers: OneSidedDeps = {
-  singles: (householdId, limit, after, words) =>
-    createTransferCandidates(databases.for("transactions")).singles(householdId, limit, after, words),
+  singles: (householdId, limit, after, markers) =>
+    createTransferCandidates(databases.for("transactions")).singles(householdId, limit, after, markers),
   oneSided: (householdId, limit) =>
     createTransferCandidates(databases.for("transactions")).oneSided(householdId, limit),
   confirmed: (householdId, limit) =>

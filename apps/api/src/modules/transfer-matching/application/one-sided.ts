@@ -1,8 +1,9 @@
 import type { ExchangeRate, Money } from "@willowsum/domain-kernel";
 import {
-  ONE_SIDED_MARKER_WORDS,
+  ONE_SIDED_MARKERS,
   oneSidedToFlag,
   readsAsCardPayment,
+  type OneSidedMarkers,
   type OwnAccountNumber,
   type SingleTransaction,
   type TransferSide,
@@ -54,8 +55,8 @@ export interface OneSidedDeps {
     householdId: string,
     limit: number,
     after?: { readonly date: string; readonly id: string },
-    /** Only the rows the user's table marked and those with one of these words in a text; absent — every row. */
-    words?: readonly string[],
+    /** Only the rows the user's table marked and those whose texts have these fragments; absent — every row. */
+    markers?: OneSidedMarkers,
   ) => Promise<readonly SingleTransaction[]>;
   /** The transactions module's `TransferCandidates.oneSided`. */
   readonly oneSided: (
@@ -102,7 +103,7 @@ export async function flagOneSidedTransfers(
   // The whole space, one bounded page at a time (keyset): a page is checked and flagged, then dropped. NFR-04@accounts:
   // only the rows that could get a flag are read, and the pairs only of the rows that would get one.
   for (let after: { date: string; id: string } | undefined; ;) {
-    const singles = await oneSided.singles(householdId, SINGLES_PAGE, after, ONE_SIDED_MARKER_WORDS);
+    const singles = await oneSided.singles(householdId, SINGLES_PAGE, after, ONE_SIDED_MARKERS);
     if (singles.length === 0) break;
     // Only a line that reads as a card's repayment needs its account's kind (domain `isCardPayment`).
     const repaid = [...new Set(singles.filter(readsAsCardPayment).map((t) => t.accountId))];

@@ -439,7 +439,7 @@ limit, ids? })` (`ids` — лише пари з однією з цих тран�
 - `TransferCandidates.manualSides(householdId, { direction, from?, to?, accountIds?, amountFrom?, amountTo?,
 amountCurrency?, search?, exclude, limit })` (IMP-03@import п. 24, AC24; `adapters/db/pair-reads.ts`, лише читання) —
   вільні транзакції одного напрямку, не «Це переказ», з текстами, без `exclude`; новіші спочатку, до `limit`.
-- `TransferCandidates.singles(householdId, limit, after?, words?)` (`words` у нижньому регістрі — лише рядки з позначкою таблиці або з одним зі слів у `counterparty`, описі чи описі банку, без урахування регістру через ICU, NFR-04; `after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
+- `TransferCandidates.singles(householdId, limit, after?, markers?)` (`markers` (`SinglesMarkers`, уривки слів у нижньому регістрі) — лише рядки з позначкою таблиці, надходження з уривком `cardPayment` або з уривками і `transfer`, і `ownAccount`; шукає в `counterparty`, описі та описі банку без урахування регістру через ICU, NFR-04; `after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
   (IMP-03 п. 14, 15, 18; `adapters/db/pair-reads.ts`, лише читання) — вільні транзакції без стану одностороннього
   переказу з текстами (опис банку теж) для перевірки transfer-matching; позначені й «Це переказ» односторонні, що ще
   вільні; підтверджені пари з комісією чи різницею і `feeCategoryId`. Новіші спочатку, до `limit`, з `count`.

@@ -195,20 +195,34 @@ export function isCardPayment(t: SingleTransaction, cards: ReadonlySet<string>):
   return cards.has(t.accountId) && readsAsCardPayment(t);
 }
 
-/**
- * NFR-04@accounts FR 1: what the store may filter the free singles by — one fragment of each word `oneSidedEvidence`
- * needs (a transfer's, or a card payment's; a row the user's table marked is kept without words). A fragment is the
- * longest piece without a space or a dash, so it is in a text as typed whenever its word is in the `normalized` one.
- */
-export const ONE_SIDED_MARKER_WORDS: readonly string[] = [
+/** The fragments the store filters the free singles by, one list per part of the rule `oneSidedEvidence`. */
+export interface OneSidedMarkers {
+  readonly transfer: readonly string[];
+  readonly ownAccount: readonly string[];
+  readonly cardPayment: readonly string[];
+}
+
+/** The longest piece of each word without a space or a dash: in a text as typed whenever the word is in the `normalized` one. */
+const fragments = (words: readonly string[]): readonly string[] => [
   ...new Set(
-    [...TRANSFER_WORDS, ...CARD_PAYMENT_WORDS].map((word) =>
+    words.map((word) =>
       normalized(word)
         .split(/[ -]/)
         .reduce((longest, part) => (part.length > longest.length ? part : longest)),
     ),
   ),
 ];
+
+/**
+ * NFR-04@accounts FR 1: what the store may filter the free singles by, in the shape of `oneSidedEvidence` and never
+ * narrower — a positive line with a card payment's fragment, or a line with both a transfer's and an own account's
+ * (a row the user's table marked is kept without words).
+ */
+export const ONE_SIDED_MARKERS: OneSidedMarkers = {
+  transfer: fragments(TRANSFER_WORDS),
+  ownAccount: fragments(OWN_ACCOUNT_WORDS),
+  cardPayment: fragments(CARD_PAYMENT_WORDS),
+};
 
 /**
  * The evidence of a one-sided transfer, or null when `t` gets no flag now. `today` is the space's date (an injected

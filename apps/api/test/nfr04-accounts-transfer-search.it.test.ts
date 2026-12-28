@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTransferCandidates } from "../src/modules/transactions/index.ts";
 import {
   CARD_PAYMENT_WORDS,
-  ONE_SIDED_MARKER_WORDS,
+  daysBefore,
+  ONE_SIDED_MARKERS,
   oneSidedEvidence,
   OWN_ACCOUNT_WORDS,
   TRANSFER_WORDS,
@@ -18,7 +19,7 @@ import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
  * NFR-04@accounts FR 1 and its business rule «an optimisation never changes a result», on a real PostgreSQL: what runs
  * after «Нова транзакція» (card payments, BUD-01@PoC FR 7; one-sided transfers, IMP-03@PoC FR 14, FR 15) reads only what
  * it needs. The reference is the same code over the whole space: its ports here drop the narrowing (`ids` of the pair
- * search, the marker words of the singles). Marks and flags are recorded, not written. All data is synthetic.
+ * search, the marker fragments of the singles). Marks and flags are recorded, not written. All data is synthetic.
  */
 let db: RealModulesDatabase;
 
@@ -113,8 +114,8 @@ async function run(
       return true;
     },
     oneSided: {
-      singles: (h, limit, after, words) =>
-        candidates.singles(h, limit, after, options.whole ? undefined : words),
+      singles: (h, limit, after, markers) =>
+        candidates.singles(h, limit, after, options.whole ? undefined : markers),
       oneSided: (h, limit) => candidates.oneSided(h, limit),
       confirmed: (h, limit) => candidates.confirmed(h, limit),
       cards,
@@ -263,37 +264,98 @@ describe("after a new transaction only what is needed is read", () => {
       w.replaceAll("-", "\u2014"),
       w.replaceAll("-", "\u2212").toUpperCase(),
     ];
+    // One list per branch of the rule: a positive card line, or a transfer word with an own-account word.
     const texts = [
       ...TRANSFER_WORDS.flatMap((t) => variants(t).map((v) => `${v} ${OWN_ACCOUNT_WORDS[0]!.toUpperCase()}`)),
       ...OWN_ACCOUNT_WORDS.flatMap((o) => variants(o).map((v) => `ПЕРЕКАЗ: ${v}`)),
       ...CARD_PAYMENT_WORDS.flatMap(variants),
     ];
     const columns = ["counterparty", "description", "bankDescription"] as const;
+    const put = (amount: string, text: string, column: (typeof columns)[number]) =>
+      add(household, { account: acc, amount, date: day(1), [column]: text });
+    const kept: string[] = [];
     for (const [i, text] of texts.entries())
-      await add(household, { account: acc, amount: "5.00", date: day(1), [columns[i % 3]!]: text });
-    const table = await add(household, { account: acc, amount: "5.00", date: day(1), tableTransfer: true });
-    const plain = await add(household, {
-      account: acc,
-      amount: "5.00",
-      date: day(1),
-      counterparty: "Кава 100% _\\",
-    });
-    const candidates = createTransferCandidates(db.databases.for("transactions"));
-    const whole = await candidates.singles(household, 5000);
-    const found = new Set(
-      (await candidates.singles(household, 5000, undefined, ONE_SIDED_MARKER_WORDS)).map(
-        (s) => s.transactionId,
-      ),
+      for (const column of i < 3 ? columns : [columns[i % 3]!]) kept.push(await put("5.00", text, column));
+    // A transfer to an own account is flagged whichever its direction, its words in two different texts too.
+    kept.push(await put("-5.00", `Transfer ${OWN_ACCOUNT_WORDS[0]!}`, "description"));
+    kept.push(
+      await add(household, {
+        account: acc,
+        amount: "-5.00",
+        date: day(1),
+        counterparty: "Überweisung",
+        bankDescription: "EIGENES KONTO",
+      }),
     );
+    const table = await add(household, {
+      account: acc,
+      amount: "-5.00",
+      date: day(1),
+      tableTransfer: true,
+    });
+    // Not read: a card purchase (its bank text says «payment»), a card payment's words on a debit, one half of a pair.
+    const dropped = [
+      await put("-5.00", "CARD_PAYMENT Silpo 1234", "bankDescription"),
+      await put("-5.00", "Payment received - thank you", "description"),
+      await put("-5.00", "Transfer to Olena", "counterparty"),
+      await put("5.00", "Transfer to Olena", "counterparty"),
+      await put("-5.00", "Мій власний рахунок", "description"),
+      await put("5.00", "Кава 100% _\\", "counterparty"),
+    ];
+    const candidates = createTransferCandidates(db.databases.for("transactions"));
+    const ids = async (markers?: typeof ONE_SIDED_MARKERS) =>
+      new Set((await candidates.singles(household, 5000, undefined, markers)).map((s) => s.transactionId));
+    const whole = await candidates.singles(household, 5000);
+    const found = await ids(ONE_SIDED_MARKERS);
     const flaggable = whole.filter((s) =>
       oneSidedEvidence(s, { today: "2027-01-01", cards: new Set([acc]), proposed: new Set() }),
     );
     expect(flaggable.length).toBeGreaterThan(texts.length / 2);
     expect(flaggable.filter((s) => !found.has(s.transactionId))).toEqual([]);
+    expect(kept.filter((id) => !found.has(id))).toEqual([]);
     expect(found).toContain(table);
-    expect(found).not.toContain(plain);
+    expect(dropped.filter((id) => found.has(id))).toEqual([]);
     // The words are data, never a pattern.
-    expect(await candidates.singles(household, 5000, undefined, ["%", "_"])).toHaveLength(2);
+    const literal = { transfer: ["%"], ownAccount: ["_"], cardPayment: ["\\"] };
+    expect(await ids(literal)).toEqual(new Set([table, dropped[5]!]));
+  });
+
+  it("NFR-04@accounts IMP-03@PoC FR 26: pairs of ids years apart equal those of the whole read, to both edges of the window", async () => {
+    const household = randomUUID();
+    const [a, b] = [await account(household), await account(household)];
+    const windowDays = 3;
+    const near: string[] = [];
+    // Around each of two days: a debit of the day and credits before, at and past the window's edges, and the reverse.
+    for (const [n, date] of ["2022-03-10", "2026-10-10"].entries()) {
+      const at = (shift: number) => daysBefore(date, -shift);
+      const put = (acc: string, amount: string, shift: number) =>
+        add(household, { account: acc, amount, date: at(shift), counterparty: "Кава" });
+      const debit = await put(a, `-${n + 1}00.00`, 0);
+      const credit = await put(b, `${n + 1}50.00`, 0);
+      for (const shift of [-4, -3, 3, 4]) {
+        await put(b, `${n + 1}00.00`, shift);
+        await put(a, `-${n + 1}50.00`, shift);
+      }
+      near.push(debit, credit);
+    }
+    // Pairs between the two days: inside the span of the ids, away from every id.
+    for (const date of ["2023-06-01", "2024-06-01", "2025-06-01"]) {
+      await add(household, { account: a, amount: "-100.00", date });
+      await add(household, { account: b, amount: "100.00", date });
+    }
+    const candidates = createTransferCandidates(db.databases.for("transactions"));
+    const query = { windowDays, sameCurrencyMinShare: "0.98", limit: 501 };
+    const whole = await candidates.candidatePairs(household, query);
+    for (const ids of [near, ...near.map((id) => [id])]) {
+      const expected = whole.filter(
+        (p) => ids.includes(p.outflow.transactionId) || ids.includes(p.inflow.transactionId),
+      );
+      expect(await candidates.candidatePairs(household, { ...query, ids })).toEqual(expected);
+    }
+    // Each of the four ids: its credits (or debits) 3 days before and after, none 4 days.
+    const found = await candidates.candidatePairs(household, { ...query, ids: near });
+    expect(found).toHaveLength(8);
+    expect(await candidates.candidatePairs(household, { ...query, ids: [randomUUID()] })).toEqual([]);
   });
 
   it("NFR-04@accounts FR 1: the statements of one create do not grow with the transactions or the accounts", async () => {

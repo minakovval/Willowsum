@@ -81,18 +81,33 @@ export interface SinglesCursor {
 }
 
 /**
+ * NFR-04@accounts: word fragments in lower case. Kept: a row the user's table marked as a transfer; a positive one with
+ * a fragment of `cardPayment`; one with a fragment of `transfer` and a fragment of `ownAccount` — each looked for in
+ * the counterparty and both descriptions, whatever the case — by ICU, so also in a database of the «C» locale.
+ */
+export interface SinglesMarkers {
+  readonly transfer: readonly string[];
+  readonly ownAccount: readonly string[];
+  readonly cardPayment: readonly string[];
+}
+
+const SINGLE_TEXT = `lower(concat_ws(' ', counterparty, description, bank_description) COLLATE "und-x-icu")`;
+
+/** The fragments as LIKE patterns: data, never a pattern of their own. */
+const patterns = (words: readonly string[]) => words.map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`);
+
+/**
  * FR 14, FR 15: the free transactions that never had a one-sided state (not zero), newest first, at most `limit` — the
  * text compared is the description as typed or imported and the bank's own description (IMP-02 FR 4). `after`: the
- * rows that follow that position in the same order (keyset pages, so the check can cover the whole space). `words`
- * (NFR-04@accounts, lower case): only the rows the user's table marked as transfers and those with one of the words
- * in the counterparty or a description, whatever the case — by ICU, so also in a database of the «C» locale.
+ * rows that follow that position in the same order (keyset pages, so the check can cover the whole space). `markers`
+ * (NFR-04@accounts, see `SinglesMarkers`): only the rows they keep.
  */
 export async function pairingSingles(
   q: ModuleQueryRunner,
   householdId: string,
   limit: number,
   after?: SinglesCursor,
-  words?: readonly string[],
+  markers?: SinglesMarkers,
 ): Promise<SingleSide[]> {
   const { rows } = await q.query<SideRow & { import_batch_id: string | null; table_transfer: boolean }>(
     `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
@@ -101,7 +116,8 @@ export async function pairingSingles(
       WHERE household_id = $1 AND ${FREE} AND one_sided IS NULL AND amount <> 0
         AND ($3::date IS NULL OR occurred_on < $3::date OR (occurred_on = $3::date AND id > $4::uuid))
         AND ($5::text[] IS NULL OR table_transfer
-             OR lower(concat_ws(' ', counterparty, description, bank_description) COLLATE "und-x-icu") LIKE ANY ($5))
+             OR (amount > 0 AND ${SINGLE_TEXT} LIKE ANY ($5))
+             OR (${SINGLE_TEXT} LIKE ANY ($6::text[]) AND ${SINGLE_TEXT} LIKE ANY ($7::text[])))
       ORDER BY occurred_on DESC, id
       LIMIT $2`,
     [
@@ -109,7 +125,9 @@ export async function pairingSingles(
       limit,
       after?.date ?? null,
       after?.id ?? null,
-      words?.map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`) ?? null,
+      markers ? patterns(markers.cardPayment) : null,
+      markers ? patterns(markers.transfer) : null,
+      markers ? patterns(markers.ownAccount) : null,
     ],
   );
   return rows.map((r) => ({
