@@ -30,6 +30,8 @@ export interface RememberedField {
   readonly field: string;
   readonly answers: EngineAnswers;
   readonly mark: "as-previous" | "format-changed";
+  /** A sign rule's or the states' columns, from 1: the answer is for these alone (FR 1). */
+  readonly columns?: readonly number[];
   /** Open only once other hints are given: the reading a person sees does not show it yet. */
   readonly underHints?: true;
 }
@@ -111,7 +113,8 @@ function confirmedOf(table: EngineTable, used: EngineAnswers, read: Read): Confi
       .filter((a) => isAccountFormatWord(a.type))
       .slice(0, WORDS)
       .map((a) => ({ value: a.type, side: a.value }));
-    if (kept.length > 0) put("direction", { rule: "type", types: kept }, marks);
+    // Every word dropped is still told: memory then keeps no older rule in place of the person's last answer.
+    if (types.length > 0) put("direction", { rule: "type", types: kept }, marks);
   }
 
   const balanceColumn = own.roles?.balance ?? table.roles.balance;
@@ -146,6 +149,7 @@ export function rememberable(
   const out: { source: string; confirmed: Confirmed }[] = [];
   const told = new Set<string>();
   for (const table of read.tables) {
+    if (out.length >= SEARCHES) break;
     if (!table.operations.some(({ row }) => rows.has(row))) continue;
     const confirmed = confirmedOf(table, used, read);
     const content = JSON.stringify(confirmed);
@@ -215,6 +219,8 @@ function hintOf(open: EngineOpenField, table: number, recalled: Recall): EngineA
       const r = recalled[half];
       return r && !("empty" in r) ? r : null;
     };
+    // FR 4: one answer fills both columns, so a changed half leaves the other unfilled too.
+    if ([recalled.amount, recalled.balance].some((r) => r && "empty" in r)) return null;
     const [amount, balance] = [held("amount"), held("balance")];
     const matching = variants.flatMap((v) => {
       const roles = own(v)?.roles;
@@ -263,6 +269,32 @@ function hintOf(open: EngineOpenField, table: number, recalled: Recall): EngineA
   const key = answerKey(field) as
     "number" | "dateOrder" | "primaryDate" | "feeIncluded" | "moneyOrDebt" | "currency";
   return variants.some((v) => same(own(v)?.[key], wanted)) ? tableHint(table, key, wanted) : null;
+}
+
+/** FR 1, EC 9: a sign rule and state words are not carried to another column than the one they were given for. */
+function onItsColumn(
+  offer: Pick<RememberedField, "field" | "columns" | "answers">,
+  table: EngineTable | undefined,
+  person: EngineAnswers,
+): boolean {
+  const { field, columns, answers } = offer;
+  if (!columns || !table || (field !== "direction" && field !== "state")) return true;
+  const key = String(table.firstRecord);
+  const byType = answers.tables?.[key]?.direction?.[0]?.field === "type";
+  let now: number[];
+  if (field === "state" || byType) {
+    const role = field === "state" ? "state" : "direction";
+    now = table.columns.filter((c) => c.role === role).map((c) => c.column);
+  } else {
+    const amount = person.tables?.[key]?.roles?.amount ?? table.roles.amount;
+    // Not told yet: the sum's own hint is what this one stands on.
+    if (amount === null) return true;
+    now = typeof amount === "number" ? [amount] : [amount.out, amount.in];
+  }
+  return same(
+    now.map((c) => c + 1),
+    columns,
+  );
 }
 
 /** The open fields of one table that have no answer of the person's; the file's own go with `withFile`. */
@@ -400,6 +432,10 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
         // The batch already offers this answer, under the other field the roles answer.
         if (!before && answers && prior?.fields.some((f) => same(f.answers, answers))) continue;
         if (!answers) continue;
+        const bound = name === "direction" || name === "state";
+        const columns =
+          before?.columns ?? (bound && recalled && !("empty" in recalled) ? recalled.columns : undefined);
+        if (!onItsColumn({ field: name, answers, ...(columns && { columns }) }, table, person)) continue;
         const file = name === "encoding" || name === "delimiter";
         // One roles answer may settle the amount and the balance: it is given once.
         if (
@@ -411,6 +447,7 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
           field: name,
           answers,
           mark: "as-previous",
+          ...(bound && columns && { columns }),
           ...(underHints && { underHints: true as const }),
         };
         out.push({ id, table: t, field: name, of: file ? null : t, offer, held: before !== undefined });
@@ -455,7 +492,9 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
           ? own[answerKey(field)] !== undefined
           : (person.tables?.[String(prior.table)]?.states ?? []).some((s) => s.value === word);
       const taken = accepted.some((h) => h.table === prior.table && same(h.offer.answers, offer.answers));
+      const shownTable = reading.tables.find((t) => t.firstRecord === prior.table);
       if (
+        onItsColumn(offer, shownTable, person) &&
         !answered &&
         !taken &&
         !tried.has([prior.table, field, word].filter((x) => x !== undefined).join("|"))

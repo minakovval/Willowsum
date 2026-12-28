@@ -335,7 +335,7 @@ describe("ENG-09 account memory after «Застосувати»", () => {
     expect(blocked.statusCode, blocked.body).toBeGreaterThanOrEqual(400);
   });
 
-  it("ENG-09 requirement AC-7 and FR-5: forgetting the format after the parse changes nothing of the batch's hints", async () => {
+  it("ENG-09 requirement FR-5: forgetting the format after the parse changes nothing of the batch's hints", async () => {
     const before = (await sealed(space, second)).remembered!;
     await memory.forget(space.householdId, space.eur, space.accountId);
     expect(await formats(space)).toBe(0);
@@ -347,7 +347,7 @@ describe("ENG-09 account memory after «Застосувати»", () => {
     expect(after![0]!.fields.map((f) => f.field)).not.toContain("date-order");
   });
 
-  it("ENG-09 requirement AC-2: the offered answers, sent as they are, settle the file and it is applied", async () => {
+  it("ENG-09 requirement FR-3: the offered answers, sent as they are, settle the file and it is applied", async () => {
     const other = await newSpace();
     await taught(other, FIRST, ANSWER);
     const b = await parsed(other, SECOND);

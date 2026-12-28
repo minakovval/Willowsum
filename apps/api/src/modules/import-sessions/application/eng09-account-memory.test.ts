@@ -396,3 +396,43 @@ describe("ENG-09 requirement FR-3: the port in the parse step", () => {
     expect(memoryFailed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ENG-09 requirement FR-1 and EC-9: a sign rule stays with its column", () => {
+  const direction = [{ field: "table", value: "reversed" }] as const;
+  const net = told(own({ roles: { amount: 2, balance: null }, direction }))!;
+  const gross = table(1, { roles: { amount: 3, balance: null, date: 0 } });
+  const sign = open("direction", [own({ direction })]);
+
+  it("is not offered for another sum column", async () => {
+    const got = await fillFromMemory({
+      reads: 4,
+      find: async () => found(net),
+      read: async () => reading({ tables: [gross] }),
+      person: {},
+      reading: reading({ tables: [gross], open: [sign] }),
+    });
+    expect(got).toEqual([]);
+  });
+
+  it("the batch's hint goes when the person picks another sum column", async () => {
+    const first = await fillFromMemory({
+      reads: 4,
+      find: async () => found(net),
+      read: async () => reading(),
+      person: {},
+      reading: reading({ open: [sign] }),
+    });
+    expect(first[0]!.fields.map((f) => f.field)).toEqual(["direction"]);
+    for (const next of [[sign], []]) {
+      const got = await fillFromMemory({
+        reads: 1,
+        find: async () => null,
+        read: async () => reading({ tables: [gross] }),
+        person: own({ roles: { amount: 3, balance: null } }),
+        reading: reading({ tables: [gross], open: next }),
+        prior: [{ ...first[0]!, fields: [{ ...first[0]!.fields[0]!, underHints: true }] }],
+      });
+      expect(got).toEqual([]);
+    }
+  });
+});
