@@ -20,7 +20,7 @@ import {
 } from "../numbers/column.ts";
 import { parseNumber, type DecimalMark, type TextAllowed } from "../numbers/parse.ts";
 import type { FoundTable } from "../table/find.ts";
-import { isTimeAlone } from "../table/shape.ts";
+import { isTimeAlone, MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
 import { namesCurrency } from "../words/currency.ts";
@@ -221,6 +221,21 @@ const FEE_WORDS = [
   ],
 ];
 export const namesFee = (header: string): boolean => named(header, FEE_WORDS) || hasCompoundFee(header);
+
+/** A number with a sign of money before or after it, up to three letters beside the sign: «R$140», «140 R$». */
+const SIGNED_NUMBER = /^[-+(]?\s?(?:\p{L}{0,3}\p{Sc}\s?[-+]?\d[\d\s.,']*|\d[\d\s.,']*\p{L}{0,3}\p{Sc})\)?$/u;
+
+/**
+ * Whether a text column may hold money that is not read, however its currency is written: any number under a header of
+ * money, or a number with a sign of money under any header. Wider than `unreadColumns`: it only stops a proof.
+ */
+export function mayBeMoney(header: string, cells: readonly string[]): boolean {
+  const { amount, credit, debit, balance } = wordHint(header);
+  if (amount || credit || debit || balance || named(header, HEADER_WORDS.money)) {
+    return cells.some((cell) => /\d/.test(cell));
+  }
+  return cells.some((cell) => cell.length <= MAX_SHAPED_CHARS && SIGNED_NUMBER.test(cell.trim()));
+}
 
 function hintOf(header: string, known: WordHint): HeaderHint {
   const has = (list: readonly string[]) => named(header, list);

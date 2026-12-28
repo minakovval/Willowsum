@@ -40,6 +40,48 @@ describe("printed ends", () => {
     expect(reading.open.map(({ field }) => field)).toContain("amount");
   });
 
+  const written: readonly (readonly [string, string, (n: number) => string])[] = [
+    ["R$140,20", "Amount", (n) => `R$${n}40,20`],
+    ["140 R$", "Amount", (n) => `${n}40 R$`],
+    ["140,2 R$", "Amount", (n) => `${n}40,2 R$`],
+    ["NT$140", "Amount", (n) => `NT$${n}40`],
+    ["140 zz", "Amount", (n) => `${n}40 zz`],
+    ["R$140", "Xyz", (n) => `R$${n}40`],
+    ["140 R$", "Xyz", (n) => `${n}40 R$`],
+    ["R$340,20 in one row", "Amount", (n) => (n === 3 ? "R$340,20" : "")],
+  ];
+  const cases = written.flatMap((one) => ["864.00", "500.00"].map((closing) => [...one, closing] as const));
+  it.each(cases)(
+    "ENG-07@engine FR 2: «%s» under «%s» is money not read, so the points beside it are no amount",
+    (_, name, cell, closing) => {
+      const lines = [
+        "Opening balance;;900.00",
+        `Closing balance;;${closing}`,
+        `Date;Description;${name};Points`,
+        ...AMOUNTS.map((_amount, i) => `${13 + i}.05.2026;Shop;${cell(i + 1)};${i + 1}`),
+      ];
+      const reading = read(lines, "BRL");
+      expect(amounts(reading)).toEqual([]);
+      expect(reading.status.status).toBe("unverified");
+      expect(reading.open.map(({ field }) => field)).toContain("amount");
+    },
+  );
+
+  it("ENG-07@engine FR 2: references and numbers inside the texts do not stop the proof", () => {
+    const rows = AMOUNTS.map((amount, i) => `${13 + i}.05.2026;Shop ${i}, $5 off;TX10${i};${amount}`);
+    const reading = read(
+      [
+        "Opening balance;;;1000.00",
+        "Closing balance;;;1018.00",
+        "Date;Description;Reference;Amount",
+        ...rows,
+      ],
+      "EUR",
+    );
+    expect(reading.status.status).toBe("verified");
+    expect(amounts(reading)).toHaveLength(8);
+  });
+
   it.each(["Fee", "Quantity", "Reference"])(
     "ENG-07@engine FR 5: ends that do not agree never make a column named «%s» the amount",
     (name) => {

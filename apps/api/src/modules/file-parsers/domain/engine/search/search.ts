@@ -82,7 +82,7 @@ import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput }
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
-import { besideOf, directionCell, namesFee, readTable, type Table } from "./roles.ts";
+import { besideOf, directionCell, mayBeMoney, namesFee, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
 import {
   knownMeaning,
@@ -988,7 +988,10 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   const { hint } = context.table.figures.get(amount)!;
   if (hint.balance || hint.fee || hint.contradicts || hint.quantity) return null;
   // `uncheckedMoney` looks beside a balance and there is none: money that is not read may be the amounts themselves.
-  if (context.table.unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
+  const { data, headers, texts, unreadColumns } = context.table;
+  if (unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
+  const cellsOf = (column: number) => data.map((record) => context.input.cells[record]![column] ?? "");
+  if (texts.some((column) => mayBeMoney(headers[column]!, cellsOf(column)))) return null;
   const only = judgeFee(context, { amount, balance: null }, true);
   if (!only || context.work.cut) return null;
   const { set, direction, operations, clean, feeOpen } = only;
