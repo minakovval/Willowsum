@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import { isolatedStatementParser, type EngineAnswers, type EngineReading } from "../../file-parsers/index.ts";
-import { classCounts, rowsOfReading } from "./engine-reading.ts";
+import { BatchNotFoundError } from "./batches.ts";
+import { classCounts, engineRowsOf, rowsOfReading } from "./engine-reading.ts";
 
 const parser = isolatedStatementParser();
 /** The reading of a file, with every field that holds it answered by the first variant offered. */
@@ -100,5 +101,24 @@ describe("ENG-08@engine FR 11: the counts account for every row of the report on
     expect(rows.map((r) => r.record)).toEqual([...new Set(records)].sort((a, b) => a - b));
     expect(total(classCounts(reading))).toBe(rows.length);
     expect(rows.length).toBeGreaterThan(3);
+  });
+});
+
+describe("ENG-08@engine FR 10: a cursor of a batch removed meanwhile", () => {
+  it("ENG-08@engine FR 10: the batch gone before its state is read for the 409 is not found", async () => {
+    let looks = 0;
+    const tx = {
+      findBatch: async () => (looks++ === 0 ? { state: "needs-review" } : null),
+      files: async () => [{ id: "file", fileId: "stored" }],
+    };
+    const ctx = {
+      run: (work: (t: typeof tx) => unknown) => work(tx),
+      ports: {},
+      householdId: "household",
+    } as unknown as Parameters<typeof engineRowsOf>[0];
+    const after = { parseId: "parse", record: 0 };
+    await expect(engineRowsOf(ctx, "batch", "file", { view: "operations", limit: 1, after })).rejects.toThrow(
+      BatchNotFoundError,
+    );
   });
 });

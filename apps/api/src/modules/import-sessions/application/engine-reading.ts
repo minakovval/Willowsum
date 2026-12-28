@@ -335,8 +335,10 @@ export async function engineRowsOf(
   const found = await sealedReadingOf(ctx, batchId, batchFileId);
   const { after, view } = page;
   if (after && after.parseId !== found?.parseId) {
-    const state = await ctx.run(async (tx) => (await tx.findBatch(batchId))!.state);
-    throw new BatchStateErrorFor(state);
+    // Another transaction than the reading's: the batch may be gone by now.
+    const batch = await ctx.run((tx) => tx.findBatch(batchId));
+    if (!batch) throw new BatchNotFoundError();
+    throw new BatchStateErrorFor(batch.state);
   }
   if (!found) return { parseId: null, rows: [], more: false };
   const rest = rowsOfReading(found.engine).filter(
