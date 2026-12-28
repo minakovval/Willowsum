@@ -6643,6 +6643,53 @@ button.ws-calendar-title:focus-visible,
   font-weight: 500;
 }
 
+/*
+ * BUD-06@poc FR 7: a column against its target. The fill is mixed with the ink, so that the amount inside it in the
+ * surface colour keeps its contrast in both themes; the labels carry a halo, so no gridline strikes them.
+ */
+.ws-chart-target-fill {
+  fill: color-mix(in srgb, var(--ws-chart-tone) 82%, var(--ws-ink));
+}
+
+.ws-chart-over {
+  fill: var(--ws-loss);
+}
+
+.ws-chart-target-mark {
+  stroke: var(--ws-ink);
+  stroke-width: 2px;
+}
+
+.ws-chart-targets {
+  pointer-events: none;
+}
+
+.ws-chart-target-inside,
+.ws-chart-target-label,
+.ws-chart-target-over {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.ws-chart-target-inside {
+  fill: var(--ws-surface-200);
+}
+
+.ws-chart-target-label,
+.ws-chart-target-over {
+  paint-order: stroke;
+  stroke: var(--ws-surface-200);
+  stroke-width: 4px;
+}
+
+.ws-chart-target-label {
+  fill: var(--ws-ink-muted);
+}
+
+.ws-chart-target-over {
+  fill: var(--ws-loss);
+}
+
 .ws-chart-event-label {
   fill: var(--ws-ink-muted);
   font-size: 0.75rem;
