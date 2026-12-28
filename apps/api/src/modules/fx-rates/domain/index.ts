@@ -4,6 +4,8 @@ export {
   ECB_BASE,
   ECB_MAX_LAG_DAYS,
   ECB_SOURCE,
+  HISTORY_SLACK_DAYS,
+  HISTORY_YEARS,
   NBU_SOURCE,
   PIVOT_CURRENCY,
   QUICK_RETRIES,
@@ -13,6 +15,8 @@ export {
   STALE_AFTER_MS,
   crossRate,
   ecbIsCurrent,
+  historyFrom,
+  historyStart,
   quotedCurrencyOn,
   quotedOn,
   kyivDate,
@@ -20,7 +24,7 @@ export {
   staleAlertMessage,
   stalePeriodKey,
 } from "./rates.ts";
-export type { PivotRate } from "./rates.ts";
+export type { PivotRate, StoredHistory } from "./rates.ts";
 export {
   REPORTING_CURRENCY,
   RESTRICTED_CONVERTIBILITY,

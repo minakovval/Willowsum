@@ -493,4 +493,26 @@ describe("after a new transaction only what is needed is read", () => {
     const fresh = await add(household, { account: current, amount: "-3.00", date: day(19) });
     expect((await run(household, [fresh])).flags).toEqual([`${lone}:transfer-words+own-account-words`]);
   });
+
+  it("NFR-04@accounts IMP-03@PoC FR 14: past 20 000 candidate pairs a side of a pair not read yet gets no flag, a row without pairs does", async () => {
+    const household = randomUUID();
+    const current = await account(household);
+    const other = await account(household);
+    const old = { account: current, amount: "-8.00", counterparty: OWN };
+    // Older than every pair of the first read: one waits for «Підтвердити», one has no pair at all.
+    await add(household, { ...old, date: "2024-03-01" });
+    await add(household, { account: other, amount: "8.00", date: "2024-03-01", counterparty: "Кава" });
+    const lone = await add(household, { ...old, date: "2023-03-01" });
+    // One row whose candidates alone pass the cap: its pairs are not all read, so it stays without a flag.
+    await add(household, { ...old, date: day(4) });
+    await db.owner.query(
+      `INSERT INTO transactions.transactions
+         (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
+       SELECT $1, gen_random_uuid(), $2, gen_random_uuid(), 900000 + n, 'UAH', $3::date, 'Кава'
+         FROM generate_series(1, 20001) AS n`,
+      [household, other, day(4)],
+    );
+    const fresh = await add(household, { account: current, amount: "-3.00", date: day(19) });
+    expect((await run(household, [fresh])).flags).toEqual([`${lone}:transfer-words+own-account-words`]);
+  });
 });

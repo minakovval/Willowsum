@@ -18,10 +18,24 @@ import { createSourceQueue } from "./queue.ts";
  */
 export const OFFICIAL_RATES_PORT = defineProviderPort("official-fx-rates", {
   dailyRates: { idempotent: true, fields: ["date", "json"], path: "exchange" },
+  ratesBetween: {
+    idempotent: true,
+    fields: ["start", "end", "sort", "order", "json"],
+    path: "exchange_site",
+  },
 });
 
 /** The public statistics feed of the National Bank of Ukraine; no account or key (docs/ops/integrations.md). */
 export const NBU_BASE_URL = "https://bank.gov.ua/NBUStatService/v1/statdirectory";
+
+/**
+ * The NBU's range endpoint: every calendar day from `start` to `end` inclusive, all currencies without `valcode`
+ * (at most 3 years then). Its answer differs from the daily one: `rate` is per `units`, not per one unit.
+ */
+export const NBU_RANGE_BASE_URL = "https://bank.gov.ua/NBU_Exchange";
+/** Limits of the range request alone (3 years: 12.4 MB, ~57k rows, ~5 s); no HTTP retries, the schedule retries. */
+export const NBU_RANGE_MAX_BYTES = 16 * 1024 * 1024;
+export const NBU_RANGE_TIMEOUT_MS = 60_000;
 
 export interface NbuFeedOptions {
   readonly baseUrl?: string;
@@ -29,6 +43,9 @@ export interface NbuFeedOptions {
   readonly clock?: ProviderClientOptions["clock"];
   readonly random?: ProviderClientOptions["random"];
   readonly policy?: ProviderClientOptions["policy"];
+  readonly rangeBaseUrl?: string;
+  /** Also offers the past (`ratesBetween`); the scheduler turns it on. */
+  readonly history?: boolean;
 }
 
 /** At most 20 integer digits and 18 decimals: exactly what NUMERIC(38,18) stores, so nothing is rounded or overflows. */
@@ -83,6 +100,51 @@ export function parseNbuRates(text: string, requestedDate: string): PivotRate[] 
   return rates;
 }
 
+const number = z.object({ numberText: z.string().regex(RATE_RE) });
+const rangeItem = z.object({
+  cc: z.string(),
+  rate: number,
+  rate_per_unit: number,
+  units: z.number().int().positive(),
+  exchangedate: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/),
+});
+
+/**
+ * The range answer: `[{ "cc": "VND", "rate": 1.7414, "units": 1000, "rate_per_unit": 0.0017414, … }]`. Stored is
+ * `rate_per_unit`, taken from its source text; an item whose `rate` is not exactly `rate_per_unit * units` refuses
+ * the answer, as do a date outside `from`..`to`, a currency twice on a date, no rate of `to` itself (a cut answer
+ * would leave today without rates) and the plausibility bounds of the daily answer.
+ */
+export function parseNbuRange(text: string, from: string, to: string): PivotRate[] {
+  const body: unknown = JSON.parse(text, (key, value, context?: { source?: string }) =>
+    (key === "rate" || key === "rate_per_unit") && typeof value === "number" && context?.source !== undefined
+      ? { numberText: context.source }
+      : value,
+  );
+  // Rows are checked one by one: a broken answer of up to 16 MiB stops at its first row, not with an error for each.
+  const items = z.array(z.unknown()).min(1).parse(body);
+  const rates: PivotRate[] = [];
+  const seen = new Set<string>();
+  for (const raw of items) {
+    const it = rangeItem.parse(raw);
+    // Unknown units (the SDR «XDR», «___») are skipped; the hryvnia is the pivot itself.
+    if (!isCurrencyCode(it.cc) || it.cc === PIVOT_CURRENCY) continue;
+    const [day, month, year] = it.exchangedate.split(".");
+    const date = `${year}-${month}-${day}`;
+    if (date < from || date > to) throw new Error("A date outside the asked range");
+    const key = `${it.cc}|${date}`;
+    if (seen.has(key)) throw new Error("A currency listed twice on a date");
+    seen.add(key);
+    const rate = new Decimal(it.rate_per_unit.numberText);
+    if (!rate.times(it.units).equals(new Decimal(it.rate.numberText)))
+      throw new Error("The rate per unit does not match the rate");
+    if (rate.lt(NBU_RATE_MIN) || rate.gt(NBU_RATE_MAX)) throw new Error("A rate outside the plausible range");
+    rates.push({ currency: it.cc, rate, date, source: NBU_SOURCE });
+  }
+  if (!rates.some((r) => r.date === to)) throw new Error("No rate of the last asked date");
+  return rates;
+}
+
 /** Working implementation (ARC-05 FR 2): `GET <base>/exchange?date=YYYYMMDD&json=` over the adapter kit. */
 export function nbuRateFeed(options: NbuFeedOptions = {}): FxRateFeed {
   const client = createProviderClient({
@@ -101,17 +163,50 @@ export function nbuRateFeed(options: NbuFeedOptions = {}): FxRateFeed {
     fetch: queue.counted(options.fetch ?? ((request) => globalThis.fetch(request))),
   });
   const op = OFFICIAL_RATES_PORT.operations.dailyRates;
-  return {
+  const rangeClient = createProviderClient({
+    provider: "official-fx-rates:nbu",
+    ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.random ? { random: options.random } : {}),
+    policy: { ...options.policy, timeoutMs: NBU_RANGE_TIMEOUT_MS, retry: { maxAttempts: 1 } },
+  });
+  const rangeHttp = createProviderHttp({
+    baseUrl: options.rangeBaseUrl ?? NBU_RANGE_BASE_URL,
+    client: rangeClient,
+    fetch: queue.counted(options.fetch ?? ((request) => globalThis.fetch(request))),
+    maxBytes: NBU_RANGE_MAX_BYTES,
+  });
+  const rangeOp = OFFICIAL_RATES_PORT.operations.ratesBetween;
+  const compact = (date: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A rates date is YYYY-MM-DD");
+    return date.replaceAll("-", "");
+  };
+  const feed: FxRateFeed = {
     name: "nbu",
     async dailyRates(date) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A rates date is YYYY-MM-DD");
+      const asked = compact(date);
       // The answer is checked inside the call, so a broken answer counts towards the breaker.
       return queue.run(date, () =>
-        http.getText(op, { date: date.replaceAll("-", ""), json: "" }, (text) => {
+        http.getText(op, { date: asked, json: "" }, (text) => {
           try {
             return parseNbuRates(text, date);
           } catch {
             throw new ProviderError("invalid-response", client.provider, op.name);
+          }
+        }),
+      );
+    },
+  };
+  if (!options.history) return feed;
+  return {
+    ...feed,
+    async ratesBetween(from, to) {
+      const values = { start: compact(from), end: compact(to), sort: "exchangedate", order: "asc", json: "" };
+      return queue.run(`${from}..${to}`, () =>
+        rangeHttp.getText(rangeOp, values, (text) => {
+          try {
+            return parseNbuRange(text, from, to);
+          } catch {
+            throw new ProviderError("invalid-response", rangeClient.provider, rangeOp.name);
           }
         }),
       );

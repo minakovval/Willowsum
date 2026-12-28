@@ -1,4 +1,6 @@
 import {
+  historyFrom,
+  historyStart,
   kyivDate,
   quotedCurrencyOn,
   retryDelayMs,
@@ -29,20 +31,49 @@ export interface FxRefreshDeps extends Omit<DailyRefreshDeps, "work" | "store"> 
   readonly store: FxRateStore;
 }
 
+/** What one update run leaves for the next: whether loading the past failed, so a retry asks for today only. */
+export interface PastRetry {
+  todayOnly: boolean;
+}
+
 /**
  * One update (VAL-05 FR 1, AC1): the official rates of every currency the source publishes for today's date
  * in Kyiv, stored with their date and source. Idempotent: a second run on the same day rewrites the same rows.
+ * While the past is missing (`historyFrom`) the same one request per source asks for it too (FR 2: the NBU once
+ * a day). If that fails, the retries ask for today only, so a big answer that keeps failing never costs today's
+ * rates; the past is tried again by the next daily update.
  */
-export async function refreshRates(deps: Pick<FxRefreshDeps, "feed" | "store" | "clock">): Promise<number> {
+export async function refreshRates(
+  deps: Pick<FxRefreshDeps, "feed" | "store" | "clock">,
+  retry: PastRetry = { todayOnly: false },
+): Promise<number> {
   const now = deps.clock.now();
   const date = kyivDate(now);
-  // Owner decision 2026-12-04 («1а»): a rate of a withdrawn currency dated after its withdrawal (HRK from
-  // 2023-01-01) is skipped, as a unit the platform does not know is.
-  const rates = (await deps.feed.dailyRates(date)).filter((r) => quotedCurrencyOn(r.currency, r.date));
-  if (rates.length === 0) throw new Error("The feed returned no rates");
-  if (rates.some((r) => r.date > date)) throw new Error("A rate of a later date is never stored");
-  await deps.store.saveUpdate({ rates, feed: deps.feed.name, requestedDate: date, completedAt: now });
-  return rates.length;
+  const from =
+    !retry.todayOnly && deps.feed.ratesBetween && deps.store.storedHistory
+      ? historyFrom(date, await deps.store.storedHistory(historyStart(date), date))
+      : null;
+  try {
+    const answer =
+      from === null ? await deps.feed.dailyRates(date) : await deps.feed.ratesBetween!(from, date);
+    // Owner decision 2026-12-04 («1а»): a rate of a withdrawn currency dated after its withdrawal (HRK from
+    // 2023-01-01) is skipped, as a unit the platform does not know is.
+    const rates = answer.filter((r) => quotedCurrencyOn(r.currency, r.date));
+    if (rates.length === 0) throw new Error("The feed returned no rates");
+    if (rates.some((r) => r.date > date)) throw new Error("A rate of a later date is never stored");
+    await deps.store.saveUpdate({
+      rates,
+      feed: deps.feed.name,
+      requestedDate: date,
+      completedAt: now,
+      ...(from === null ? {} : { keepStoredBefore: date }),
+    });
+    retry.todayOnly = false;
+    return new Set(rates.map((r) => `${r.base ?? "UAH"}|${r.currency}`)).size;
+  } catch (error) {
+    if (from !== null) retry.todayOnly = true;
+    throw error;
+  }
 }
 
 const classOf = (error: unknown): string =>
@@ -91,7 +122,8 @@ export function startFxRefresh(
   deps: FxRefreshDeps,
   options: { readonly firstDelayMs?: number } = {},
 ): FxRefreshLoop {
-  return startDailyRefresh({ ...deps, work: () => refreshRates(deps) }, options);
+  const retry: PastRetry = { todayOnly: false };
+  return startDailyRefresh({ ...deps, work: () => refreshRates(deps, retry) }, options);
 }
 
 /** The loop itself, shared with the market price feed (INV-02@accounts). */
