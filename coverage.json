@@ -1,27 +1,27 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-28T20:33:42.520Z",
-  "sha": "cadea6c5d797ed48d94f14492bca63987385ef0c",
+  "generatedAt": "2026-12-28T21:03:49.485Z",
+  "sha": "cf4d38e61182bcf0b97a5e93faa7523efb522ba5",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1154,
-        "total": 1189
+        "total": 1190
       },
       "AC": {
-        "covered": 1199,
-        "total": 1222
+        "covered": 1201,
+        "total": 1224
       },
       "EC": {
         "covered": 216,
         "total": 217
       },
       "items": {
-        "covered": 2569,
-        "total": 2628
+        "covered": 2571,
+        "total": 2631
       }
     },
     {
@@ -248,20 +248,20 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 210,
-        "total": 377
+        "covered": 211,
+        "total": 379
       },
       "AC": {
-        "covered": 352,
-        "total": 557
+        "covered": 354,
+        "total": 559
       },
       "EC": {
         "covered": 19,
         "total": 43
       },
       "items": {
-        "covered": 581,
-        "total": 977
+        "covered": 584,
+        "total": 981
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3914,
-    "mentions": 23741
+    "covered": 3916,
+    "mentions": 23749
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1336,6 +1336,7 @@
     "BUD-06:152cf9f6725676dd",
     "BUD-06:1ec31efb027c7baf",
     "BUD-06:4d1f21683d4994e2",
+    "BUD-06:62cfc66037d8c2de",
     "BUD-06:6932f49f16e045a2",
     "BUD-06:70e5b22961375315",
     "BUD-06:723e950de6ecc237",
@@ -1358,7 +1359,6 @@
     "BUD-06:c836568f1ebca4c0",
     "BUD-06:cbe64591bda6e12d",
     "BUD-06:d12e7689b09ec8d9",
-    "BUD-06:dc60f1ceaa146f23",
     "BUD-06:f8af6854efb41c6c",
     "BUD-06:fca01b397000f81a",
     "BUD-07:03fd7b8ddea7660e",
@@ -1417,6 +1417,7 @@
     "BUD-08:3fc3ec75b034a9c4",
     "BUD-08:48f0c7aad8cd0d41",
     "BUD-08:57499c5849ecbf13",
+    "BUD-08:6776523ec9d415a0",
     "BUD-08:747ba6bec1a5b910",
     "BUD-08:8d4573069ebe0e09",
     "BUD-08:8d5f91989aac9b06",
@@ -1429,7 +1430,6 @@
     "BUD-08:cdd70f21765ecbc7",
     "BUD-08:cfae527fafc04a01",
     "BUD-08:d70666eb84edb975",
-    "BUD-08:da1a9cecd8d63d09",
     "BUD-08:f6939fdc014ee4c5",
     "BUD-08:f9677d3d4c111d4e",
     "BUD-11:105928a8fba0cb8e",
@@ -2451,17 +2451,19 @@
     "CMP-71:4f6d0c4d8e1cb306",
     "CMP-71:51d476d92cbbebd0",
     "CMP-71:7e32b00625e1b0a4",
-    "CMP-72:005b97ab9b7b8961",
-    "CMP-72:1e70f6af1becc119",
     "CMP-72:2badaf2ee956b0ee",
+    "CMP-72:32fb7e95fea4df8f",
     "CMP-72:3e22111f5deaeb6b",
-    "CMP-72:4a5388efca9992fd",
+    "CMP-72:42ac4bc2807012dc",
+    "CMP-72:547f522d50eccb02",
     "CMP-72:596007f558fc3013",
-    "CMP-72:66d722998a7b8445",
+    "CMP-72:5ce7a874c2b838b7",
+    "CMP-72:69a195aad98cda23",
     "CMP-72:8a88106eecab31b8",
-    "CMP-72:8d840e4b679868fc",
-    "CMP-72:e0b89014639d786b",
+    "CMP-72:a40ef125f28bce51",
+    "CMP-72:a6a4c6918d99a21a",
     "CMP-72:f37f4a824d512a59",
+    "CMP-72:f724121fb7fbff03",
     "CMP-73:0e0bbee805455fb3",
     "CMP-73:2f4a274c6d94e6ff",
     "CMP-73:36cb757282a31b42",
@@ -6718,22 +6720,22 @@
       "block": "screens",
       "FR": {
         "covered": 2,
-        "total": 2
+        "total": 3
       },
       "AC": {
-        "covered": 9,
-        "total": 9
+        "covered": 11,
+        "total": 11
       },
       "EC": {
         "covered": 0,
         "total": 0
       },
       "items": {
-        "covered": 11,
-        "total": 11
+        "covered": 13,
+        "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "CMP-73",
