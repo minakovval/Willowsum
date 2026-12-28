@@ -18,6 +18,7 @@ interface Figures {
   readonly mask?: string | null;
   readonly currency?: string | null;
   readonly broken?: boolean;
+  readonly closingEntered?: true;
 }
 
 const review = (n: number, f: Figures, over: Partial<FileReview> = {}): FileReview => {
@@ -39,6 +40,7 @@ const review = (n: number, f: Figures, over: Partial<FileReview> = {}): FileRevi
         ...(f.beforeLastDay === undefined ? {} : { beforeLastDay: f.beforeLastDay }),
         firstDayAmounts: f.firstDayAmounts,
         lastDayAmounts: f.lastDayAmounts,
+        ...(f.closingEntered && { closingEntered: f.closingEntered }),
       },
       detected: {
         bank: f.bank === undefined ? "Приклад Банк" : f.bank,
@@ -118,6 +120,10 @@ describe("IMP-08@main-flows FR 21: files of one account", () => {
       status: "offered",
       reasons: ["balance-mismatch"],
     });
+  });
+
+  it("ENG-07@engine FR 12: a closing balance the person typed does not prove two files are one account", () => {
+    expect(join([review(1, { ...jan, closingEntered: true }), review(2, feb)])[0]!.status).not.toBe("proven");
   });
 
   it("IMP-08@main-flows AC54: an overlap longer than the border day is only offered, with the reason", () => {

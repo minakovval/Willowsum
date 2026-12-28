@@ -259,8 +259,10 @@ export function accountDetail(accountId) {
 }
 
 const sumOf = (amount, over = {}) => ({ total: eur(amount), converted: false, approximate: false, nearestRateCount: 0, rateSources: [], partial: false, noRateCount: 0, ...over });
+// The category of each transaction of `TRANSACTIONS`, in their order: the list rows and the category answers read it.
+const CATEGORY_OF = [CAT.groceries, CAT.cafe, CAT.fuel, CAT.rent, CAT.salary, CAT.utilities, CAT.cinema, null, CAT.sideJob, CAT.groceries, CAT.transit, CAT.transfer];
 export const TRANSACTIONS_PAGE = {
-  items: TRANSACTIONS,
+  items: TRANSACTIONS.map((t, at) => ({ ...t, categoryId: CATEGORY_OF[at] })),
   page: 1,
   pageSize: 25,
   count: TRANSACTIONS.length,
@@ -423,7 +425,6 @@ export const REVIEW_COUNT = {
 };
 
 // ── Category of each transaction (`GET /v1/transactions/{id}/category`) ───────────────────────────────────────────────
-const CATEGORY_OF = [CAT.groceries, CAT.cafe, CAT.fuel, CAT.rent, CAT.salary, CAT.utilities, CAT.cinema, null, CAT.sideJob, CAT.groceries, CAT.transit, CAT.transfer];
 const SOURCE_OF = ["rule", "merchant", "rule", "manual", "manual", "rule", "dictionary", "none", "manual", "rule", "dictionary", "manual"];
 /** The category answer for a transaction id of `TRANSACTIONS`; an unknown id is uncategorised. */
 export function transactionCategory(transactionId) {

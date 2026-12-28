@@ -47,6 +47,8 @@ export interface StatementBounds {
    * unconfirmed debt, or a balance that may be a debt or a running total): it is offered and recorded as none.
    */
   readonly balanceUnclear?: true;
+  /** ENG-07@engine FR 12: `closing` is the figure the person typed: no evidence for another file. */
+  readonly closingEntered?: true;
   /**
    * IMP-08@main-flows FR 21: the balance before the operations of the last day (`end`) — what a next statement which
    * repeats that day opens with. Absent — not known (also in checks recorded before it was kept).
@@ -554,17 +556,18 @@ function addDays(date: string, days: number): string {
  * before the previous end; duplicates go to the dedup rules, EC2), «невідомо» (no previous statement or no dates).
  */
 export function historyGap(
-  previous: Pick<StatementBounds, "end" | "closing" | "currency"> | null,
+  previous: Pick<StatementBounds, "end" | "closing" | "currency" | "closingEntered"> | null,
   next: Pick<StatementBounds, "start" | "opening" | "currency">,
 ): HistoryGap {
   const sameCurrency = previous !== null && previous.currency === next.currency;
-  const fmt = formatter(next.currency, [previous?.closing ?? "", next.opening ?? ""]);
+  const closing = previous?.closingEntered ? null : (previous?.closing ?? null);
+  const fmt = formatter(next.currency, [closing ?? "", next.opening ?? ""]);
   const difference =
-    sameCurrency && previous.closing !== null && next.opening !== null
-      ? new Decimal(next.opening).minus(previous.closing)
+    sameCurrency && closing !== null && next.opening !== null
+      ? new Decimal(next.opening).minus(closing)
       : null;
   const base = {
-    previousClosing: previous?.closing ?? null,
+    previousClosing: closing,
     newOpening: next.opening,
     difference: difference && fmt(difference),
     currency: next.currency,

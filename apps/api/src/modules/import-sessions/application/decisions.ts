@@ -1,5 +1,6 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import { sameFill, underFill } from "./fill-amount.ts";
+import { carryReread, countedByKind } from "./reread-decisions.ts";
 import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
@@ -12,6 +13,7 @@ import {
   type FileCard,
   type StatementBounds,
   type StatementChecks,
+  type StatementEvent,
   type UserAnalysisColumn,
 } from "../../file-parsers/index.ts";
 import {
@@ -40,6 +42,7 @@ import { existingAccountOf, sameAsAccount, severalOf, suggestedBalanceOf } from 
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
+import { maskedEngine } from "./engine-checks.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
@@ -105,6 +108,8 @@ export interface RecordInput {
   readonly account: { readonly id: string | null; readonly currency: string | null };
   readonly suggestedAccountId?: string | null;
   readonly checks: StatementChecks;
+  /** The operations of a reading by the new engine, which numbers the records of a file alike each time. */
+  readonly engineEvents?: readonly StatementEvent[];
 }
 
 /**
@@ -172,9 +177,16 @@ export async function recordChecks(
     previousFileId: previous?.fileId ?? null,
     recordedAt: deps.now(),
   };
+  // ENG-05@engine FR 10: what of the file's other decisions the new review keeps and loses against the one before.
+  const reviews = input.engineEvents ? await tx.reviews(input.batchId) : [];
+  const before = reviews.find((r) => r.batchFileId === file.id);
+  const held = new Set([...kept, ...chosen].map((d) => d.slot));
+  const reread = before
+    ? carryReread(before, review, reviews, await tx.decisions(input.batchId), input.engineEvents!, held)
+    : { carried: [], lost: [] };
   await tx.upsertReview(review);
   await tx.dropDecisions(input.batchId, file.id);
-  for (const d of [...kept, ...chosen]) await tx.upsertDecision(input.batchId, d);
+  for (const d of [...kept, ...chosen, ...reread.carried]) await tx.upsertDecision(input.batchId, d);
   await tx.updateBatch(input.batchId, batch.state, deps.now());
   const h = await enqueue(tx, deps, {
     entityId: input.batchId,
@@ -184,6 +196,9 @@ export async function recordChecks(
       { field: "files.checked", before: null, after: String(file.position) },
       { field: "files.flags", before: null, after: String(checks.flags.length) },
       { field: "files.history", before: null, after: review.history.status },
+      ...(reread.lost.length > 0
+        ? [{ field: "files.decisions.lost", before: null, after: countedByKind(reread.lost) }]
+        : []),
     ],
   });
   return { result: review, handOffs: [h] };
@@ -213,10 +228,12 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
   const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...found } =
     checks as FileChecks;
-  const { accountEvidence, ...rest } = found;
+  const { accountEvidence, engine, ...rest } = found;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
+    // ENG-08@engine FR 8: absent — the file was read the old way, and its rules stand.
+    ...(engine !== undefined ? { engine: maskedEngine(engine) } : {}),
     ...currenciesOf(currencies),
     // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
     ...(own.accounts

@@ -3,6 +3,7 @@ import { overLevel, type OverLevel } from "@willowsum/ui";
 import { outcome } from "../../auth/api.ts";
 import type { Load } from "../../recurring/data.ts";
 import { loadNames, type Names } from "../plan/model.ts";
+import { loadActiveAccounts } from "../../import/api.ts";
 
 type Json<T> = T extends { responses: { 200: { content: { "application/json": infer B } } } } ? B : never;
 
@@ -49,11 +50,11 @@ export interface SourceNames extends Names {
 }
 
 export async function loadSourceNames(api: ApiClient): Promise<SourceNames | null> {
-  const [names, accounts] = await Promise.all([loadNames(api), outcome(api.GET("/v1/accounts"))]);
+  const [names, accounts] = await Promise.all([loadNames(api), loadActiveAccounts(api)]);
   if (!names.ok) return null;
   return {
     ...names.data,
-    accounts: new Map(accounts.ok ? accounts.data.items.map((a) => [a.id, a.name]) : []),
+    accounts: new Map(accounts.ok ? accounts.data.map((a) => [a.id, a.name]) : []),
   };
 }
 

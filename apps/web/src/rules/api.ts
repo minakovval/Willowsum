@@ -4,6 +4,7 @@ import { formatLocaleOf, formatMoney, type Locale, type MessageKey, type Transla
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { loadCategories, type Categories } from "../transactions/review.ts";
 import { failed, type Loaded } from "../transactions/list.ts";
+import { RULES_CHANGED } from "./suggestions/acceptedNotice.ts";
 
 /**
  * BUD-14@PoC c) (wave 2, row 120): what S-197 «Правила категорій» and S-198 «Правило категорії» read and write on the
@@ -121,6 +122,11 @@ export function useRules(): {
     };
   }, [api, attempt]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  // BUD-21 FR 11: «Відмінити» of an acceptance removes its rules while this list may be open.
+  useEffect(() => {
+    window.addEventListener(RULES_CHANGED, reload);
+    return () => window.removeEventListener(RULES_CHANGED, reload);
+  }, [reload]);
   // The table waits for the names it shows (a failed read of them counts as read): rows never flash «—» for a category.
   return { rules: refsRead ? rules : { kind: "loading" }, refs, reload };
 }

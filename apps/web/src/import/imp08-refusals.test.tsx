@@ -63,6 +63,23 @@ const rows = (code: "clarifications" | "review-rows"): Case => ({
 });
 
 const CASES: Record<Refusal["code"], readonly Case[]> = {
+  "engine-fields": [
+    {
+      name: "engine-fields",
+      model: {
+        accountId: ACCOUNT,
+        refusals: [
+          {
+            code: "engine-fields",
+            message: message["engine-fields"],
+            files: [{ fileId: F1, fields: [{ field: "number", table: 1 }], flags: [] }],
+          },
+        ],
+      },
+      review: { says: new RegExp(message["engine-fields"].uk), action: FILES_HREF },
+      result: { title: message["engine-fields"].uk, action: REVIEW_HREF },
+    },
+  ],
   "confirm-account": [
     {
       name: "the account differs",

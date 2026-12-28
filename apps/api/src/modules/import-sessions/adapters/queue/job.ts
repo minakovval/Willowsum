@@ -48,6 +48,16 @@ const parseSchema = z.strictObject({
   batchFileId: z.uuid(),
   parseId: z.uuid(),
   initial: z.boolean().optional(),
+  // ENG-05@engine FR 10: the amount columns of the reading being replaced — numbers of columns and records only.
+  columns: z
+    .array(
+      z.strictObject({
+        table: z.int().nonnegative(),
+        column: z.union([z.int(), z.strictObject({ out: z.int(), in: z.int() })]).nullable(),
+      }),
+    )
+    .max(1000)
+    .optional(),
 }) satisfies z.ZodType<ParseJob>;
 
 /** The parse runs in its worker for up to PARSE_LIMITS.timeoutMs (10 min, IMP-19@main-flows FR 2); the lease must outlive it plus the seal and the write. */

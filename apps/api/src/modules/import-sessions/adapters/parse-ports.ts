@@ -1,4 +1,4 @@
-import type { AccountCandidates, AccountDirectory } from "../../accounts/index.ts";
+import type { AccountCandidates, AccountDirectory, StartBalances } from "../../accounts/index.ts";
 import {
   StatementParseError,
   type BothReadings,
@@ -59,6 +59,8 @@ export interface ParseModules {
   readonly legacyCurrencies?: (householdId: string) => Promise<boolean>;
   /** ENG-08@engine FR 16: the space's flag of the new engine; absent — off. */
   readonly newEngine?: (householdId: string) => Promise<boolean>;
+  /** ENG-07@engine FR 12: accounts' balance before a day (`createStartBalances`); absent — the app gives no start. */
+  readonly startBalances?: StartBalances;
   /** The new engine's reading, in the isolated parse worker. */
   readonly readEngine?: (
     bytes: Uint8Array,
@@ -192,6 +194,12 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     ...(modules.banks ? { institutions: modules.banks } : {}),
     ...(modules.legacyCurrencies ? { legacyCurrencies: modules.legacyCurrencies } : {}),
     ...(modules.newEngine ? { newEngine: modules.newEngine } : {}),
+    ...(modules.startBalances
+      ? {
+          startBalance: (householdId: string, accountId: string, currency: string, day: string) =>
+            modules.startBalances!.balanceBefore(householdId, accountId, currency, day),
+        }
+      : {}),
     ...(modules.readEngine
       ? {
           readEngine: (bytes: Uint8Array, input: EngineInput, answers: EngineAnswers) =>

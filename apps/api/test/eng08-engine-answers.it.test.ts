@@ -40,6 +40,8 @@ let keys: SpaceKeys;
 let app: ReturnType<typeof buildServer>;
 /** The port of the new engine's flag. */
 let on = true;
+/** ENG-07@engine FR 12: the balance the app has before the file's first operation (accounts' port is faked). */
+const APP_START = "73519.00";
 const accountsOf = new Map<string, PostingAccount>();
 const accounts: Pick<AccountDirectory, "postingAccount"> = {
   postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
@@ -87,6 +89,7 @@ const parseModules = () => ({
   accounts,
   parser,
   newEngine: () => Promise.resolve(on),
+  startBalances: { balanceBefore: () => Promise.resolve(APP_START) },
   readEngine: (...[bytes, input, answers]: Parameters<NonNullable<EnginePort>>) =>
     parser.readEngine(() => Promise.resolve(bytes), input, answers),
   readBoth: (...[bytes, statement, input, answers]: Parameters<NonNullable<BothPort>>) =>
@@ -410,5 +413,108 @@ describe("ENG-08@engine FR 13: the audit entry itself", () => {
       [space.householdId, b.batchId],
     );
     expect(dropped.rows).toHaveLength(1);
+  });
+});
+
+/** The file's three rows add up to 85.00. */
+const TYPED = { closing: "73604.00" };
+const ON_TOP = async (space: Space, b: Batch, set: unknown, who: Who = {}) =>
+  call(space, "POST", answers(b), { parseId: (await shown(space, b)).parseId, set }, who);
+const engineStatus = async (space: Space, b: Batch) =>
+  (await shown(space, b)) as unknown as {
+    balanceEntry: string | null;
+    status: { status: string; groups: { difference: unknown }[] };
+  };
+const auditOf = async (space: Space) =>
+  JSON.stringify(
+    (await db.owner.query(`SELECT * FROM audit.entries WHERE household_id = $1`, [space.householdId])).rows,
+  ).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "");
+
+describe("ENG-07@engine FR 12: the typed closing balance through the API", () => {
+  it("ENG-07@engine AC8, AC20: the computed figure is not told before it is typed; typed, it proves the file, is kept sealed and stays out of the audit; IMP-17@engine FR 2: another figure is a mismatch", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    expect((await ON_TOP(space, b, ANSWER)).statusCode).toBe(200);
+    const before = await engineStatus(space, b);
+    expect(before.status.status).toBe("unverified");
+    expect(before.balanceEntry).toBe("closing");
+    for (const url of [reading(b), `/v1/import/batches/${b.batchId}`])
+      expect(leakText((await call(space, "GET", url)).body)).not.toContain("73604");
+
+    const kept = await rowsOf("file_engine_answers", b.batchId);
+    for (const balance of [{ ...TYPED, opening: "1.00" }, { closing: 73604 }, { closing: "73,604" }]) {
+      const res = await ON_TOP(space, b, { balance });
+      expect(res.statusCode, res.body).toBe(422);
+    }
+    expect(await rowsOf("file_engine_answers", b.batchId)).toEqual(kept);
+
+    expect((await ON_TOP(space, b, { balance: TYPED })).statusCode).toBe(200);
+    const after = await engineStatus(space, b);
+    expect(after.status.status).toBe("verified-by-person");
+    expect((await shown(space, b)).answers).toEqual({ ...ANSWER, balance: TYPED });
+    const [stored] = await rowsOf("file_engine_answers", b.batchId);
+    expect(stored!["answers_sealed"].toString("utf8")).not.toContain("73604");
+    expect(await auditOf(space)).toContain("files.answers.file.balance");
+    expect(await auditOf(space)).not.toContain("73604");
+
+    // Another answer changes what the rows add up to: the same typed figure is checked again.
+    const turned = { tables: { "1": { direction: [{ field: "table", value: "reversed" }] } } };
+    expect((await ON_TOP(space, b, turned)).statusCode).toBe(200);
+    expect((await engineStatus(space, b)).status).toMatchObject({
+      status: "mismatch",
+      groups: [{ difference: { kind: "closing-balance", value: "170" } }],
+    });
+    expect((await ON_TOP(space, b, ANSWER)).statusCode).toBe(200);
+    expect((await ON_TOP(space, b, { balance: { closing: "73603.99" } })).statusCode).toBe(200);
+    expect((await engineStatus(space, b)).status).toMatchObject({
+      status: "mismatch",
+      groups: [{ difference: { kind: "closing-balance", value: "-0.01" } }],
+    });
+  });
+
+  it("ENG-07@engine FR 12: who may answer may type the balance; a viewer, a scoped member and another space may not; flag off takes none", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const b = await parsed(space);
+    expect((await ON_TOP(space, b, ANSWER)).statusCode).toBe(200);
+    const { parseId } = await shown(space, b);
+    const body = { parseId, set: { balance: TYPED } };
+    const kept = await rowsOf("file_engine_answers", b.batchId);
+    for (const who of [{ role: "viewer" }, { role: "editor", scoped: true }] as const)
+      expect([403, 404]).toContain((await call(space, "POST", answers(b), body, who)).statusCode);
+    expect((await call(stranger, "POST", answers(b), body)).statusCode).toBe(404);
+    on = false;
+    try {
+      expect((await call(space, "POST", answers(b), body)).statusCode).toBe(409);
+    } finally {
+      on = true;
+    }
+    expect(await rowsOf("file_engine_answers", b.batchId)).toEqual(kept);
+    for (const role of ["editor", "admin", "owner"] as const) {
+      const res = await ON_TOP(space, b, { balance: TYPED }, { role });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+  });
+});
+
+describe("SEC-2646 through the API", () => {
+  const mark = async (space: Space, b: Batch, d: object) =>
+    call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+      decisions: [{ fileId: b.fileId, ...d }],
+    });
+  const stored = async (space: Space, b: Batch) =>
+    (await call(space, "GET", `/v1/import/batches/${b.batchId}/decisions`))
+      .json()
+      .decisions.map((d: { kind?: string; decision?: { kind: string } }) => d.kind ?? d.decision?.kind);
+  it("IMP-17@engine AC1: a balance choice made on one typed figure does not answer another", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    await ON_TOP(space, b, { ...ANSWER, balance: { closing: "73603.99" } });
+    const res = await mark(space, b, { kind: "balance", choice: "update" });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await ON_TOP(space, b, { balance: { closing: "7360.39" } })).statusCode).toBe(200);
+    const look = await mark(space, b, { kind: "rows-reviewed" });
+    expect(look.statusCode, look.body).toBe(200);
+    expect(await stored(space, b)).toEqual(["rows-reviewed"]);
   });
 });

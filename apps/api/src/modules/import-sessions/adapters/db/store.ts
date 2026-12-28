@@ -417,7 +417,9 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
         currency: string | null;
       }>(
         `SELECT DISTINCT ON (x.account_id) x.account_id, x.bounds ->> 'end' AS "end",
-                x.bounds ->> 'closing' AS closing, x.currency
+                -- ENG-07@engine FR 12: a closing balance a person typed is no evidence of an account.
+                CASE WHEN x.bounds ->> 'closingEntered' IS NULL THEN x.bounds ->> 'closing' END AS closing,
+                x.currency
            FROM (SELECT COALESCE(n.account_id, (o.decision ->> 'accountId')::uuid, c.account_id) AS account_id, c.checks -> 'bounds' AS bounds,
                         COALESCE(c.checks -> 'bounds' ->> 'currency', c.checks ->> 'currency') AS currency,
                         b.last_action_at, c.batch_file_id

@@ -66,6 +66,8 @@ const answersSchema = z.object({
   delimiter: z.string().optional(),
   accounts: z.object({ split: code.optional(), owners: ids.optional() }).optional(),
   oldYear: z.union([z.number().int(), z.array(z.number().int())]).optional(),
+  /** ENG-07@engine FR 12: the bank's closing balance as typed, and the opening one where no start was known. */
+  balance: z.object({ closing: z.string(), opening: z.string().optional() }).optional(),
   /** By the first record of the table. */
   tables: z.record(z.string(), tableAnswers).optional(),
 });
@@ -97,6 +99,8 @@ const readingSchema = z.object({
       variants: z.array(z.object({ answers: answersSchema, reads: z.array(z.unknown()).optional() })),
       example: z.number().int().nullable(),
       unshown: z.number().int(),
+      /** ENG-05@engine AC 11: field `account-currency` — the chosen code and the file's. */
+      contradiction: z.object({ chosen: z.string(), file: z.array(z.string()) }).optional(),
     }),
   ),
   blocks: z.array(
@@ -125,6 +129,8 @@ const readingSchema = z.object({
   ),
   review: z.boolean(),
   answers: answersSchema,
+  /** ENG-07@engine FR 12: what may be typed for the file now; null — nothing. */
+  balanceEntry: z.enum(["closing", "closing-and-opening"]).nullable(),
 });
 
 export const getImportEngineReadingRoute = defineRoute({
@@ -153,6 +159,7 @@ export const getImportEngineReadingRoute = defineRoute({
         ...(view.reading as unknown as z.input<typeof readingSchema>),
         parseId: view.parseId,
         answers: view.answers as unknown as z.input<typeof answersSchema>,
+        balanceEntry: view.balanceEntry,
       },
     };
   },
@@ -178,6 +185,7 @@ export const answerImportEngineReadingRoute = defineRoute({
           encoding: z.unknown().optional(),
           delimiter: z.unknown().optional(),
           oldYear: z.unknown().optional(),
+          balance: z.unknown().optional(),
           accounts: z
             .strictObject({ split: z.unknown().optional(), owners: z.unknown().optional() })
             .optional(),

@@ -22,11 +22,17 @@ import { isCurrencyWritable, lentCurrency } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
-import { checkDecision, DecisionRefused, type Decided, type DecisionInput } from "./review.ts";
+import {
+  checkDecision,
+  DecisionRefused,
+  type Decided,
+  type DecisionInput,
+  type FileReview,
+} from "./review.ts";
 
 /**
  * IMP-08@main-flows FR 7: how the currency of each row of «Рахунки» was read, and the preview of another choice. Reads
- * the stored rows only: nothing is parsed and nothing is stored.
+ * the stored rows, and those a caller read again (ENG-05@engine FR 10): nothing is parsed here and nothing is stored.
  */
 type Open = (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>;
 type Wallets = ReadonlyMap<string, readonly string[]>;
@@ -132,41 +138,69 @@ function balancesOf(
   });
 }
 
+type CurrencyInput = Extract<DecisionInput, { kind: "account-currency" }>;
+
+/** A file read again with the choice (ENG-05@engine FR 10): the new engine's rows, stored nowhere. */
+export interface RereadRows {
+  readonly events: SealedParse["events"]["events"];
+  readonly analysis: SealedParse["analysis"];
+}
+
+/** The choice as the decision it would be, the decisions with it, and the files whose rows it changes. */
+export function choiceOver(
+  input: CurrencyInput,
+  reviews: readonly FileReview[],
+  decisions: readonly Decided[],
+) {
+  const review = reviews.find((r) => r.batchFileId === input.fileId);
+  if (!review) throw new BatchNotFoundError();
+  const now = decisionAt(decisions);
+  // FR 21: the files put into this one are the same account, so the choice changes their rows too.
+  const files = reviews.filter(
+    (r) => r === review || targetOf(now, r.batchFileId, OWN_ACCOUNT).fileId === input.fileId,
+  );
+  const chosen = checkDecision(input, new Map(reviews.map((r) => [r.batchFileId, r])), 0);
+  if (chosen.kind !== "account-currency") throw new Error("a currency choice expected");
+  const slot = `account-currency:${input.fileId}:${chosen.account}`;
+  const next: Decided[] = [
+    ...decisions.filter((d) => d.slot !== slot),
+    { slot, fileId: input.fileId, decision: chosen, decidedBy: "", decidedAt: new Date(0) },
+  ];
+  return { review, now, files, chosen, next };
+}
+
+/** The sum a row shows: the one typed over it, else that of `facts`; null — the row is no operation. */
+const sumOf = (e: StatementEvent | undefined, facts: StatementEvent | undefined): string | null => {
+  const amount = e && (typedOf(e)?.fields.amount ?? facts!.legs[0]?.amount);
+  const date = e && (typedOf(e)?.fields.date ?? facts!.date);
+  const operation = amount && date && facts!.date !== null && facts!.legs.length > 0;
+  return operation ? new Decimal(amount).toFixed() : null;
+};
+
 /** What the choice would change; the space account's wallets come from `walletsOf` (it wins: another is refused). */
 export async function previewAccountCurrency(
   tx: ReviewBatchesTx & ParseTx,
   open: Open,
   walletsOf: (accountId: string) => Promise<readonly string[] | undefined>,
   batchId: string,
-  input: Extract<DecisionInput, { kind: "account-currency" }>,
+  input: CurrencyInput,
+  /** By file, the new engine's reading with the choice; a file without one shows its stored rows relabelled. */
+  rereads: ReadonlyMap<string, RereadRows> = new Map(),
 ) {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (batch.state !== "parsed" && batch.state !== "needs-review") throw new BatchStateErrorFor(batch.state);
   const reviews = await tx.reviews(batchId);
-  const review = reviews.find((r) => r.batchFileId === input.fileId);
-  if (!review) throw new BatchNotFoundError();
   const decisions = await tx.decisions(batchId);
-  const now = decisionAt(decisions);
-  // FR 21: the files put into this one are the same account, so the choice changes their rows too.
-  const files = reviews.filter(
-    (r) => r === review || targetOf(now, r.batchFileId, OWN_ACCOUNT).fileId === input.fileId,
-  );
+  const { review, now, files, chosen, next } = choiceOver(input, reviews, decisions);
   const sealed = await currencySource(tx, open, batchId, input.fileId);
   if (!sealed) throw new BatchStateErrorFor(batch.state);
-  const chosen = checkDecision(input, new Map(reviews.map((r) => [r.batchFileId, r])), 0);
-  if (chosen.kind !== "account-currency") throw new Error("a currency choice expected");
   const key = chosen.account;
   const all = decisions.map((d) => d.decision);
   const accountId = existingAccountOf(all, review, key);
   const held = accountId === null ? undefined : await walletsOf(accountId);
   if (held && !sameAsAccount(chosen, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", 0);
 
-  const slot = `account-currency:${input.fileId}:${key}`;
-  const next: Decided[] = [
-    ...decisions.filter((d) => d.slot !== slot),
-    { slot, fileId: input.fileId, decision: chosen, decidedBy: "", decidedAt: new Date(0) },
-  ];
   let rowsChanged = 0;
   let rowsToAsk = 0;
   const examples: CurrencyExample[] = [];
@@ -175,41 +209,55 @@ export async function previewAccountCurrency(
     const source = file === review ? sealed : await currencySource(tx, open, batchId, file.batchFileId);
     if (!source) continue;
     const raw = source.events.events;
-    const reading = (under: readonly Decided[]) => ({
-      events: eventsInAccountCurrency(raw, file, under, source.analysis),
+    const again = rereads.get(file.batchFileId);
+    const reading = (
+      rows: readonly StatementEvent[],
+      under: readonly Decided[],
+      analysis = source.analysis,
+    ) => ({
+      events: eventsInAccountCurrency(rows, file, under, analysis),
       review: reviewUnderChoice(file, under),
     });
-    const was = reading(decisions);
-    const will = reading(next);
+    const was = reading(raw, decisions);
+    const will = reading(again?.events ?? raw, next, again?.analysis);
     const currencyWas = currencyUnder(was.review.accountCurrency);
     const currencyWill = currencyUnder(will.review.accountCurrency);
     const mine: StatementEvent[] = [];
-    raw.forEach((e, i) => {
-      const to = targetOf(now, file.batchFileId, accountKeyOf(e));
-      if (to.fileId !== input.fileId || to.key !== key) return;
+    // Rows are compared by their number: a re-read may add a row or lose one.
+    const before = new Map(was.events.map((e) => [e.row, e]));
+    const after = new Map(will.events.map((e) => [e.row, e]));
+    // With nothing read again a row is what is stored of it: an amount a choice of a column lays over it is not counted.
+    const stored = new Map(raw.map((e) => [e.row, e]));
+    const factsOf = (e: StatementEvent | undefined) => (again || !e ? e : stored.get(e.row));
+    for (const row of [...new Set([...before.keys(), ...after.keys()])].sort((a, b) => a - b)) {
+      const [old, fresh] = [before.get(row), after.get(row)];
+      const any = (fresh ?? old)!;
+      const to = targetOf(now, file.batchFileId, accountKeyOf(any));
+      if (to.fileId !== input.fileId || to.key !== key) continue;
       // An operation the bank refused is never written: it neither changes nor becomes a question.
-      if (e.bankStatus === "failed") return;
-      mine.push(will.events[i]!);
+      if (any.bankStatus === "failed") continue;
+      if (fresh) mine.push(fresh);
       // FR 6: a row with no date or amount is no operation of the row's count, so it is not one the choice changes.
-      if (e.date === null || e.legs.length === 0) return;
-      const before = currencyWas(was.events[i]!);
-      const after = currencyWill(will.events[i]!);
-      if (after === null) rowsToAsk += 1;
-      if (before === after) return;
+      const [sumWas, sumWill] = [sumOf(old, factsOf(old)), sumOf(fresh, factsOf(fresh))];
+      if (sumWas === null && sumWill === null) continue;
+      const from = sumWas === null ? null : currencyWas(old!);
+      const into = sumWill === null ? null : currencyWill(fresh!);
+      if (sumWill !== null && into === null) rowsToAsk += 1;
+      if (from === into && sumWas === sumWill) continue;
       rowsChanged += 1;
       // IMP-05@main-flows FR 7: an example shows what was typed over the row.
-      const typed = typedOf(will.events[i]!)?.fields;
-      const amount = typed?.amount ?? e.legs[0]?.amount;
-      const date = typed?.date ?? e.date;
-      if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || before === null || !amount || !date) return;
+      const shown = factsOf(fresh ?? old)!;
+      const typed = typedOf(fresh ?? old!)?.fields;
+      const date = typed?.date ?? shown.date;
+      if (examples.length >= CURRENCY_PREVIEW_EXAMPLES || from === null || sumWas === null || !date) continue;
       examples.push({
         date,
-        description: shownText(typed?.description ?? e.description ?? ""),
-        before: money(new Decimal(amount).toFixed(), before),
-        after: after === null ? null : money(new Decimal(amount).toFixed(), after),
-        purchase: e.original?.currency ? money(e.original.amount, e.original.currency) : null,
+        description: shownText(typed?.description ?? shown.description ?? ""),
+        before: money(sumWas, from),
+        after: into === null ? null : money(sumWill!, into),
+        purchase: shown.original?.currency ? money(shown.original.amount, shown.original.currency) : null,
       });
-    });
+    }
     balances.push(...balancesOf(mine, currencyWill));
   }
   // FR 21: the rows of a file put into another are counted with that one's; here only its own printed balance is told,
@@ -222,14 +270,24 @@ export async function previewAccountCurrency(
       ...decisions.filter((d) => d.slot !== there),
       { slot: there, fileId: into.fileId, decision, decidedBy: "", decidedAt: new Date(0) },
     ];
-    const rows = eventsInAccountCurrency(sealed.events.events, review, under, sealed.analysis);
+    const read = rereads.get(input.fileId);
+    const rows = eventsInAccountCurrency(
+      read?.events ?? sealed.events.events,
+      review,
+      under,
+      read?.analysis ?? sealed.analysis,
+    );
     const { accountCurrency } = reviewUnderChoice(review, under);
     balances.splice(0, balances.length, ...balancesOf(rows, currencyUnder(accountCurrency)));
   }
   const earlier = choiceAt(decisions, input.fileId, key);
+  const own = rereads.get(input.fileId);
+  const readAs: SealedParse = own
+    ? { ...sealed, analysis: own.analysis, events: { ...sealed.events, events: own.events } }
+    : sealed;
   return {
     previous: currencyReadingOf(sealed, key, earlier, held ?? null),
-    next: currencyReadingOf(sealed, key, chosen, held ?? null),
+    next: currencyReadingOf(readAs, key, chosen, held ?? null),
     rowsChanged,
     rowsToAsk,
     examples,
