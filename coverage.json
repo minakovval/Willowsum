@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-28T19:18:05.830Z",
-  "sha": "f2fbfce456c0083bf3455c2572c47f7ac74b62e6",
+  "generatedAt": "2026-12-28T19:39:55.064Z",
+  "sha": "41f3770a7a98addda11b63309c9bcd1b868fc2a4",
   "releases": [
     {
       "release": "PoC",
@@ -914,7 +914,7 @@
   ],
   "distinct": {
     "covered": 3901,
-    "mentions": 23691
+    "mentions": 23696
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1203,7 +1203,6 @@
     "BUD-02:0b8428a74212e93e",
     "BUD-02:15a8a69d1bed2d92",
     "BUD-02:19c86c8df3603b3b",
-    "BUD-02:19fa9be13e21eeee",
     "BUD-02:1f4293311dfc941f",
     "BUD-02:1fba7e8d0d49ac31",
     "BUD-02:215e9d08a7cd4c40",
@@ -1243,6 +1242,7 @@
     "BUD-02:b06bd83b5872bdaf",
     "BUD-02:b4029bafb600bf38",
     "BUD-02:b5ac9df272be17bd",
+    "BUD-02:bdc6b008a315f9fa",
     "BUD-02:be61030fdd00023a",
     "BUD-02:be79f2418303dd58",
     "BUD-02:c29267989ab7db58",
