@@ -261,7 +261,7 @@ describe("IMP-02@poc FR 4: an imported transaction keeps and shows its statement
     const one = await call(space, "GET", `/v1/transactions/${id}`);
     expect(one.statusCode, one.body).toBe(200);
     // The list's rows also carry what only the list reads (FIN-03@accounts FR 13); the rest is the card's.
-    const listOnly = new Set(["merchantName", "pairAccount", "baseAmount"]);
+    const listOnly = new Set(["merchantName", "pairAccount", "baseAmount", "categoryId"]);
     const withoutTime = (t: Record<string, unknown>) =>
       Object.fromEntries(Object.entries(t).filter(([key]) => key !== "recordedAt"));
     const cardFields = (t: Record<string, unknown>) =>

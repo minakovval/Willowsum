@@ -21,6 +21,7 @@ const tx = (n: number) => ({
   source: "manual",
   hidden: false,
   split: null,
+  categoryId: "c0000000-0000-4000-8000-000000000200",
   transfer: null,
   mergedInto: null,
   mergedDuplicates: [],

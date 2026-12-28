@@ -224,6 +224,40 @@ export function without(
   return { answers: nested(values), dropped: [...dropped.values()] };
 }
 
+const tableKeys = (answers: EngineAnswers) => Object.keys(answers.tables ?? {}).map(Number);
+
+/** What the engine is told of a file's account: the currency chosen for it, and whether it holds money or a debt. */
+export interface AccountTold {
+  readonly currency: string | null;
+  readonly holds: "debt" | "money" | null;
+}
+
+/**
+ * ENG-05@engine FR 10: another chosen currency reopens every table's currency and what was typed in it. ENG-08@engine
+ * FR 7: an account of another kind reopens the answer of the kind and the sign that depends on it; an account of the
+ * kind already answered is no other one. The balance typed for the file is reopened by either: it is a sum in the old
+ * currency, and a debt's has another sign.
+ */
+export const reopenedByAccount = (answers: EngineAnswers, was: AccountTold, now: AccountTold) => {
+  const otherKind = (answered: AccountTold["holds"]) =>
+    was.holds !== now.holds && (was.holds ?? answered) !== now.holds;
+  const otherCurrency = was.currency !== now.currency;
+  const answered =
+    tableKeys(answers)
+      .map((t) => answers.tables![t]!.moneyOrDebt)
+      .find(Boolean) ?? null;
+  return without(answers, [
+    ...tableKeys(answers).flatMap((table) => {
+      const kind = otherKind(answers.tables![table]!.moneyOrDebt ?? null);
+      return [
+        ...(otherCurrency ? ["currency", ...DEPENDENTS["currency"]!] : []),
+        ...(kind ? ["moneyOrDebt", ...DEPENDENTS["moneyOrDebt"]!, "debited"] : []),
+      ].map((field) => ({ table, field }));
+    }),
+    ...(otherCurrency || otherKind(answered) ? [{ table: null, field: "balance" }] : []),
+  ]);
+};
+
 /** The column each table's amounts were read from: numbers of columns only. */
 export interface TableColumn {
   readonly table: number;
@@ -232,6 +266,12 @@ export interface TableColumn {
 
 export const amountColumns = (tables: EngineReading["tables"]): TableColumn[] =>
   tables.map(({ firstRecord, roles }) => ({ table: firstRecord, column: roles.amount }));
+
+/** Whether any kept answer of a table would reopen with another amount column. */
+export const dependsOnAmountColumn = (answers: EngineAnswers): boolean =>
+  Object.values(answers.tables ?? {}).some((own) =>
+    DEPENDENTS["roles"]!.some((key) => own[key] !== undefined),
+  );
 
 /** ENG-05@engine FR 10: a table now read from another amount column than `before` loses the answers on the column. */
 export function reopenedByColumns(

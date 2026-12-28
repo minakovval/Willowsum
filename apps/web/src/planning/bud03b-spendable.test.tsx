@@ -145,7 +145,7 @@ const FEATURES: Reply = {
   body: { features: ["budget.period", "budget.spendable", "budget.plan"] },
 };
 
-function api(over: Record<string, Reply> = {}) {
+function api(over: Parameters<typeof fakeApi>[0] = {}) {
   return fakeApi({
     "GET /v1/recurring/months/2026-11": {
       status: 200,
@@ -199,7 +199,10 @@ function api(over: Record<string, Reply> = {}) {
     },
     "GET /v1/debts": { status: 200, body: { debts: [{ accountId: DEBT, name: "Кредитна картка" }] } },
     "GET /v1/recurring/payments": { status: 200, body: { items: [{ id: PAY, name: LONG }] } },
-    "GET /v1/accounts": { status: 200, body: { items: [{ id: LOAN, name: "Автокредит" }] } },
+    "GET /v1/accounts": {
+      status: 200,
+      body: { items: [{ id: LOAN, name: "Автокредит", status: "active" }] },
+    },
     ...over,
   });
 }
@@ -216,7 +219,7 @@ afterEach(() => {
 });
 
 const region = () => document.querySelector<HTMLElement>("[data-plan-region='spendable']")!;
-async function open(over: Record<string, Reply> = {}, hash = PAGE) {
+async function open(over: Parameters<typeof fakeApi>[0] = {}, hash = PAGE) {
   const fake = api(over);
   renderAt(hash, fake.client);
   await screen.findByRole("table");
@@ -307,6 +310,20 @@ describe("BUD-03@poc b) the breakdown", () => {
     ]);
     expect(within(dialog).getByRole("button", { name: "Перейти: Дохід" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Перейти: Категорії" })).toBeTruthy();
+  });
+
+  it("BUD-03@poc FR 8: a source account past the first page of accounts is named in the breakdown", async () => {
+    await open({
+      "GET /v1/accounts": (_call, url) => ({
+        status: 200,
+        body: url.searchParams.get("cursor")
+          ? { items: [{ id: LOAN, name: "Автокредит", status: "active" }], nextCursor: null }
+          : { items: [], nextCursor: "next" },
+      }),
+    });
+    fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
+    const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
+    expect(await within(dialog).findByText("Автокредит")).toBeTruthy();
   });
 
   it("BUD-03@poc AC9: «Обов’язкові категорії: ще потрібно 30,00 €» with the category behind it", async () => {

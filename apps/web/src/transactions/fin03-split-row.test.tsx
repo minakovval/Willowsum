@@ -26,6 +26,7 @@ function tx(over: Record<string, unknown> = {}) {
     source: "manual",
     hidden: false,
     split: null,
+    categoryId: FOOD,
     transfer: null,
     mergedInto: null,
     mergedDuplicates: [],
@@ -171,16 +172,12 @@ const PARTS = [part(FOOD, "-30.00"), part(HOME, "-12.80")];
 
 describe("FIN-03@poc FR 23: a split transaction in the list", () => {
   it("FIN-03@poc FR 23, BUD-13@poc FR 8: a split by categories shows «розділено» and the first part's category, not the transaction's own", async () => {
-    const split = tx({ split: { mode: "categories", needsReview: false, parts: PARTS } });
+    // The transaction's own category stays the one it had before the split.
+    const split = tx({ categoryId: HOME, split: { mode: "categories", needsReview: false, parts: PARTS } });
     open({
       "GET /v1/transactions": {
         status: 200,
         body: { items: [split], page: 1, pageSize: 25, count: 1, from: 1, to: 1, summary },
-      },
-      // The transaction's own category stays the one it had before the split.
-      [`GET /v1/transactions/${TX}/category`]: {
-        status: 200,
-        body: { transactionId: TX, categoryId: HOME, source: "manual" },
       },
     });
     const row = (await rowLink("Сільпо")).closest("tr")!;
