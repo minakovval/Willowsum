@@ -3,6 +3,7 @@ import { outcome } from "../../auth/api.ts";
 import type { Goal } from "../goals/model.ts";
 import type { Money } from "./wizard.ts";
 import { createBody, type AllocationRow } from "./wizard.ts";
+import { loadActiveAccounts } from "../../import/api.ts";
 
 type Json<T> = T extends { responses: { 200: { content: { "application/json": infer B } } } } ? B : never;
 
@@ -55,11 +56,11 @@ export async function loadDistribution(
   const [goals, debts, accounts, features] = await Promise.all([
     outcome(api.GET("/v1/goals")),
     outcome(api.GET("/v1/debts")),
-    outcome(api.GET("/v1/accounts", { params: { query: { limit: 100 } } })),
+    loadActiveAccounts(api),
     outcome(api.GET("/v1/me/features")),
   ]);
   if (!goals.ok || !debts.ok || !accounts.ok) return { ok: false };
-  const active = accounts.data.items.filter((a) => a.status === "active");
+  const active = accounts.data;
   return {
     ok: true,
     data: {

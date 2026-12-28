@@ -719,6 +719,43 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
 
+  it("BUD-21@main-flows FR 11: after «Відмінити» of the acceptance the open tab «Правила» reads its rules again — the removed ones are gone", async () => {
+    const a = accept37(PATH);
+    a.set("GET /v1/category-rules", {
+      status: 200,
+      body: {
+        items: [
+          {
+            id: "a",
+            position: 1,
+            conditions: [merchant("Netflix")],
+            accountIds: [],
+            categoryId: FOOD,
+            enabled: true,
+            tags: [],
+            needsAttention: null,
+            appliedCount: 0,
+            origin: "history",
+          },
+        ],
+      },
+    });
+    a.set(`POST /v1/category-rule-acceptances/${ACCEPTANCE}/undo`, {
+      status: 200,
+      body: { derivationId: RUN, batchId: BATCH, rulesRemoved: 1, run: null },
+    });
+    await ready();
+    await findRow("Мерчант 1");
+    await screen.findByText(/прийняті правила підходять до 62 з них/);
+    fireEvent.click(acceptButton());
+    await screen.findByRole("table");
+    expect(screen.getByText("з історії")).toBeTruthy();
+    a.set("GET /v1/category-rules", { status: 200, body: { items: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Відмінити" }));
+    await screen.findByText("Прийняття відмінено, правил прибрано: 1.");
+    await waitFor(() => expect(screen.queryByText("з історії")).toBeNull());
+  });
+
   it("BUD-21@poc AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
     const a = fake(
       serve([

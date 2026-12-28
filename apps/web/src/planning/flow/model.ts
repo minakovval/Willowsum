@@ -4,6 +4,7 @@ import { outcome } from "../../auth/api.ts";
 import type { Load } from "../../recurring/data.ts";
 import { anchorTo, TYPES, type PeriodType } from "../compare/model.ts";
 import { monthOf } from "../budget/model.ts";
+import { loadActiveAccounts } from "../../import/api.ts";
 
 type Json<T> = T extends { responses: { 200: { content: { "application/json": infer B } } } } ? B : never;
 
@@ -76,18 +77,18 @@ export async function loadFlow(api: ApiClient, s: FlowState): Promise<Load<FlowD
   const [report, goals, accounts] = await Promise.all([
     outcome(api.GET("/v1/cashflow", { params: { query: { type: s.type, period: s.period } } })),
     outcome(api.GET("/v1/goals")),
-    outcome(api.GET("/v1/accounts")),
+    loadActiveAccounts(api),
   ]);
   if (!report.ok) return { state: "error", failure: report };
   // The names are only labels: when a list fails the screen still shows the numbers.
-  const items = accounts.ok ? accounts.data.items : [];
+  const items = accounts.ok ? accounts.data : [];
   return {
     state: "ready",
     data: {
       report: report.data,
       goals: new Map((goals.ok ? goals.data.goals : []).map((g) => [g.id, g.name])),
       accounts: new Map(items.map((a) => [a.id, a.name])),
-      hasBrokerage: items.some((a) => a.status === "active" && BROKERAGE_KINDS.includes(String(a.kind))),
+      hasBrokerage: items.some((a) => BROKERAGE_KINDS.includes(String(a.kind))),
     },
   };
 }

@@ -169,7 +169,7 @@ type Row = {
   amount: { amount: string; currency: string };
 };
 type Body = { chosen?: unknown; allocation?: Row[]; limits: unknown[] };
-function mount(allocation: (body: Body) => Reply, over: Record<string, Reply> = {}) {
+function mount(allocation: (body: Body) => Reply, over: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({
     "GET /v1/budget": { status: 200, body: { budget: null } },
     "GET /v1/budget/wizard": { status: 200, body: WIZARD },
@@ -380,6 +380,22 @@ describe("BUD-02@poc FR 15 and AC7 deficit", () => {
     await waitFor(() =>
       expect(api.calls.some((c) => c.method === "POST" && c.path === "/v1/budget")).toBe(true),
     );
+  });
+
+  it("BUD-02@poc FR 15: the savings and cards past the first page of accounts are offered too", async () => {
+    const api = mount(deficit("short", "100.00", "100.00"), {
+      "GET /v1/accounts": (_call, url) => ({
+        status: 200,
+        body: url.searchParams.get("cursor")
+          ? { items: [SAVINGS, CARD], nextCursor: null }
+          : { items: [], nextCursor: "next" },
+      }),
+    });
+    await toLimits(api);
+    await toStep(/Звідки візьмуться 200/);
+    const text = plain(document.body.textContent);
+    expect(text).toContain("Із заощаджень · Ощадний ··1180");
+    expect(text).toContain("У борг · Кредитна ··9021");
   });
 
   it("BUD-02@poc AC7: covered in full (the server says «exact») activates «Створити бюджет»; nothing is moved", async () => {

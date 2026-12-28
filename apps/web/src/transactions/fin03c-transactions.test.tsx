@@ -43,6 +43,7 @@ function tx(n: number, over: Record<string, unknown> = {}) {
     source: "manual",
     hidden: false,
     split: null,
+    categoryId: (n === 1 ? null : FOOD) as string | null,
     transfer: null,
     mergedInto: null,
     mergedDuplicates: [],
@@ -170,11 +171,6 @@ function handlers(rows: readonly ReturnType<typeof tx>[] = ALL, over: Handlers =
     "GET /v1/transfer-proposals": { status: 200, body: { items: [], count: 0, more: false } },
     "GET /v1/merchants": { status: 200, body: { items: [] } },
   };
-  for (const r of rows)
-    out[`GET /v1/transactions/${r.id}/category`] = {
-      status: 200,
-      body: { transactionId: r.id, categoryId: r.id === txId(1) ? null : FOOD, source: "manual" },
-    };
   return { ...out, ...over };
 }
 
@@ -308,6 +304,15 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     ).toEqual(["Отримувач / платник", "Категорія", "Рахунок", "Дата і час", "Тип", "Сума"]);
     // The rows of CMP-28's own list layout are not used here.
     expect(document.querySelector(".ws-tx-row")).toBeNull();
+  });
+
+  it("FIN-03@PoC FR 13: the categories of a page come with its rows — no request per row", async () => {
+    const { api } = open();
+    await loaded();
+    const row = screen.getByRole("link", { name: /^Мерчант 3,/ }).closest<HTMLElement>("tr")!;
+    expect(row.textContent).toContain("Продукти");
+    expect(api.calls.filter((c) => c.path.endsWith("/category"))).toEqual([]);
+    expect(api.calls.filter((c) => c.path === "/v1/transactions")).toHaveLength(1);
   });
 
   it("FIN-03@poc FR 13, FIN-03@main-flows FR 8: a row shows the counterparty with its marks, the category chip («Без категорії» dashed), the account «Поточний ··4417», the date with the time under it and the signed amount on the right", async () => {
@@ -1177,7 +1182,7 @@ describe("CMP-62@poc the sort of «Транзакції»: «Сума», «Ві�
 describe("BUD-21@main-flows AC19: «Транзакції» after a table with a breakdown was applied", () => {
   it("BUD-21@main-flows AC19: transactions of the accounts «Моно» and «Готівка» show both accounts and the categories «з файлу» on every row", async () => {
     const rows = Array.from({ length: 6 }, (_, i) =>
-      tx(i + 1, { counterparty: `Рядок таблиці ${i + 1}`, source: "import" }),
+      tx(i + 1, { counterparty: `Рядок таблиці ${i + 1}`, source: "import", categoryId: FOOD }),
     );
     const h = handlers(rows, {
       "GET /v1/accounts": {
@@ -1188,11 +1193,6 @@ describe("BUD-21@main-flows AC19: «Транзакції» after a table with a 
         },
       },
     });
-    for (const r of rows)
-      h[`GET /v1/transactions/${r.id}/category`] = {
-        status: 200,
-        body: { transactionId: r.id, categoryId: FOOD, source: "file" },
-      };
     open(h);
     await waitFor(() => expect(screen.getAllByRole("link", { name: /^Рядок таблиці 3,/ }).length).toBe(1));
     const accounts = new Set<string>();

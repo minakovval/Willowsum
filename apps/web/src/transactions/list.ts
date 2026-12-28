@@ -10,11 +10,12 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { useReviewCount } from "./reviewCount.ts";
+import { rowCategoryId } from "./rowCategory.ts";
 import { filterParams, isTxFilters, NO_FILTERS, type FilterNames, type TxFilters } from "./filters.ts";
 
 /**
  * FIN-03@PoC c), DAT-01@PoC — what S-046 «Транзакції» reads: one numbered page of `GET /v1/transactions` (the server
- * pages, sorts, searches and totals, FR 5), the category of each shown row, the account names, and the numbers of
+ * pages, sorts, searches and totals, FR 5, and gives each row its category), the category tree, the account names, and the numbers of
  * the tabs «До розбору · N» and «Пари · N».
  */
 type ListAnswer = paths["/v1/transactions"]["get"]["responses"]["200"]["content"]["application/json"];
@@ -183,38 +184,27 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
   );
   if (!list.ok) return failed(list);
   const items = list.data.items;
-  // The list carries no category: each shown row asks for its own, the names come from the category tree. A row
-  // whose category cannot be read would wrongly say «Без категорії», so any failure is the list's error instead.
-  const [names, tree, pairs, ...categories] = await Promise.all([
+  // Each row carries its category id; the names come from the category tree.
+  const [names, tree, pairs] = await Promise.all([
     accountNames(api),
     outcome(api.GET("/v1/categories")),
     // The mark is an extra: a failed read of the pairs leaves the rows without it, never the list in error.
     outcome(api.GET("/v1/duplicate-proposals")),
-    ...items.map((t) =>
-      outcome(
-        api.GET("/v1/transactions/{transactionId}/category", { params: { path: { transactionId: t.id } } }),
-      ),
-    ),
   ]);
   if (!tree.ok) return failed(tree);
   const index = categoryIndex(tree.data.groups);
   const doubtful = new Set(
     pairs.ok ? pairs.data.items.flatMap((p) => [p.first.transactionId, p.second.transactionId]) : [],
   );
-  const rows: ListRow[] = [];
-  for (const [i, item] of items.entries()) {
-    const c = categories[i]!;
-    if (!c.ok) return failed(c);
-    // FIN-03@PoC FR 23, BUD-13@PoC FR 8: a split by categories shows its first part, whatever category the
-    // transaction itself kept; a split over months has one category in all its shares.
-    const id = item.split?.parts[0]?.categoryId ?? c.data.categoryId;
-    rows.push({
+  const rows: ListRow[] = items.map((item) => {
+    const id = rowCategoryId(item);
+    return {
       item,
       category: id ? (index.get(id) ?? null) : null,
       account: names.get(item.accountId),
       possibleDuplicate: doubtful.has(item.id),
-    });
-  }
+    };
+  });
   return { kind: "ready", data: { rows, count: list.data.count, summary: list.data.summary } };
 }
 

@@ -72,6 +72,8 @@ import { shownName } from "./shown.ts";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkDialog } from "./BulkDialog.tsx";
+import { refreshReviewCount } from "./reviewCount.ts";
+import { useAuthApi } from "../auth/api.ts";
 import {
   selectionBody,
   useBulkProgress,
@@ -283,7 +285,12 @@ function TransactionsList({
   const select = (value: Selection | null) => setPicked({ key: conditions, value });
   const headCheck = useRef<HTMLInputElement>(null);
   const [dialog, setDialog] = useState<BulkAction | null>(null);
-  const onFinished = useCallback(() => refresh(), [refresh]);
+  const api = useAuthApi();
+  // A bulk action or its «Відмінити» changes what waits for review: the list and «До розбору · N» are read again.
+  const onFinished = useCallback(() => {
+    refresh();
+    void refreshReviewCount(api);
+  }, [refresh, api]);
   const progress = useBulkProgress(onFinished);
   const sum = useSelectionSum(selection, ready0?.summary ?? null, t, locale);
   const [query, setQuery] = useState(view.search);
@@ -497,7 +504,7 @@ function TransactionsList({
                 failed={progress.failed}
                 reload={progress.reload}
                 now={Date.now}
-                onChanged={refresh}
+                onChanged={onFinished}
               />
             ) : null}
             {count > 0 ? (
@@ -558,7 +565,7 @@ function TransactionsList({
               onStarted={(report: BulkReport) => {
                 setDialog(null);
                 select(null);
-                if (report.status !== "running") refresh();
+                if (report.status !== "running") onFinished();
               }}
             />
             <Pagination
