@@ -221,11 +221,16 @@ export function GoalCard({
           <div key={r.key} className="goal-fact">
             <dt className="ws-muted">{t(r.key)}</dt>
             <dd>
-              <b>{r.value}</b>
-              {r.hint ? <span className="ws-muted">{r.hint}</span> : null}
               {r.about ? (
-                <IconButton icon="info" label={t("info.about", { name: t(r.key) })} tooltip={r.about} />
-              ) : null}
+                // A div, not a span: the span rule of the list would shrink the value.
+                <div className="ws-with-info">
+                  <b>{r.value}</b>
+                  <IconButton icon="info" label={t("info.about", { name: t(r.key) })} tooltip={r.about} />
+                </div>
+              ) : (
+                <b>{r.value}</b>
+              )}
+              {r.hint ? <span className="ws-muted">{r.hint}</span> : null}
             </dd>
           </div>
         ))}
