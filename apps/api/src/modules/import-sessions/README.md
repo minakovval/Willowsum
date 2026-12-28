@@ -233,6 +233,9 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `{parseId, set?, clear?}` — файл одразу читається з ними (`applyAnswers`), права й обмеження повторного розбору, інший `parseId`
   — 409, порушена форма — 422. Відповідь, якою файл не читається, йде в `reopened`. Розбір названого файлу відповіді зберігає,
   «Розібрати» всієї партії — видаляє. Аудит (`auditedAnswers`) — без слів файлу, сум і номерів.
+- ENG-06@engine FR 9, IMP-06@engine FR 3: списану суму, якої файл не друкує, рахує порт `rates?` (fx-rates: лише коди валют
+  й дати) і друге читання (`application/debited-by-rate.ts`); вона не є відповіддю людини, не зберігається й не доводить
+  статус. Рядок перегляду несе `byRate: {rateDate, original}`.
 - ENG-07@engine FR 12 (той самий порт `newEngine`): у `set` і `answers` є `balance: {closing, opening?}` — залишок банку,
   набраний людиною; `GET …/reading` каже лише `balanceEntry` (`closing` / `closing-and-opening` / `null`), обчислений
   залишок до набору не віддається. Порт `ParsePorts.startBalance?` (`startBalances` у складанні, модуль accounts).
@@ -456,6 +459,10 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 читання; відповіді про валюту відкриваються знову, і відповіді про колонки — якщо колонка суми інша. Preview тоді читає файл
 у worker (`previewCurrencyChoice`, під обмеженням re-parse), порівнює рядки за номером і повертає `reopened`. Суперечність
 вибраної валюти й файлу — відкрите поле `account-currency` з обома фактами; «Застосувати» чекає.
+
+Кілька рахунків нового рушія (ENG-05@engine FR 9, AC 14, AC 15; IMP-15@engine FR 2) приходять у тій самій формі, що й зі
+старого читання: `file-account` для кожного, «Застосувати» чекає (`file-accounts`), а `accounts-split` питається окремо.
+`SEVERAL_ACCOUNTS` у відповідях лишається, коли старе читання називає більше рахунків, ніж бачить рушій.
 
 Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC51–AC56), рядки: `application/account-join.ts` — чиста функція
 (`judgeFiles`, `joinFiles`) ділить файли без свого рішення на групи `proven` / `offered` за банком, формою файлу (`formKey`),

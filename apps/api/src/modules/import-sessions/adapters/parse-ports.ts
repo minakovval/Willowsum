@@ -23,6 +23,7 @@ import {
 } from "../../import-recipes/index.ts";
 import type { AccountOperations, SheetFingerprintAccounts } from "../../transactions/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
+import type { DailyRates } from "../application/debited-by-rate.ts";
 import { accountEvidence } from "../application/account-evidence.ts";
 import { previousAccounts } from "../application/previous-accounts.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
@@ -61,6 +62,8 @@ export interface ParseModules {
   readonly newEngine?: (householdId: string) => Promise<boolean>;
   /** ENG-07@engine FR 12: accounts' balance before a day (`createStartBalances`); absent — the app gives no start. */
   readonly startBalances?: StartBalances;
+  /** ENG-06@engine FR 9: the daily rates of fx-rates; absent — no sum is calculated. */
+  readonly rates?: DailyRates;
   /** The new engine's reading, in the isolated parse worker. */
   readonly readEngine?: (
     bytes: Uint8Array,
@@ -194,6 +197,7 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     ...(modules.banks ? { institutions: modules.banks } : {}),
     ...(modules.legacyCurrencies ? { legacyCurrencies: modules.legacyCurrencies } : {}),
     ...(modules.newEngine ? { newEngine: modules.newEngine } : {}),
+    ...(modules.rates ? { rates: modules.rates } : {}),
     ...(modules.startBalances
       ? {
           startBalance: (householdId: string, accountId: string, currency: string, day: string) =>

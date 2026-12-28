@@ -16,6 +16,7 @@ import type {
   Hypothesis,
   RowSign,
   StatementAnalysis,
+  EventLeg,
   StatementEvent,
 } from "../../file-parsers/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
@@ -167,6 +168,8 @@ export interface ReviewRow {
   readonly typed?: readonly TypedView[];
   /** IMP-05@main-flows: the amount was empty and is taken from a column of no role; absent — it was read or typed. */
   readonly filled?: Filled;
+  /** ENG-06@engine FR 9: the sum was calculated at the rate of `rateDate` from the purchase `original`. */
+  readonly byRate?: { readonly rateDate: string; readonly original: EventLeg };
 }
 
 export interface FileReviewSummary {
@@ -305,6 +308,10 @@ export function reviewRows(
       account: e.account ?? null,
       fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
       ...(typedFields ? { typed: typedFields } : {}),
+      // A sum the person typed over a calculated one is theirs: no mark.
+      ...(e.rateDate !== undefined && e.original && !amountTyped
+        ? { byRate: { rateDate: e.rateDate, original: e.original } }
+        : {}),
       ...(filled ? { filled: { ...filled, header: maskNumbers(filled.header)! } } : {}),
     };
   });

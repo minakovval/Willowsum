@@ -14,9 +14,17 @@ export const REVIEW_ROWS_MAX = 10_000;
  * unrecognised or otherwise doubted, no mismatch, nothing blocking open, and either a proof or the person's answers to
  * what was asked (FR 9). A file nobody was asked about and nobody proved is looked at.
  */
-export function engineChecksOf(reading: EngineReading, answered: boolean): EngineChecks {
-  const open = reading.open.filter(({ blocks }) => blocks).map(({ field, table }) => ({ field, table }));
-  const systemAnswered = reading.open.length - open.length;
+export function engineChecksOf(
+  reading: EngineReading,
+  answered: boolean,
+  /** IMP-15@engine FR 2: of several accounts «Рахунки» asks whose each is — not asked a second time here. */
+  byAccounts = false,
+): EngineChecks {
+  const blocking = reading.open.filter(({ blocks }) => blocks);
+  const open = blocking
+    .filter(({ field }) => !(byAccounts && field === "owner"))
+    .map(({ field, table }) => ({ field, table }));
+  const systemAnswered = reading.open.length - blocking.length;
   const operations = reading.tables.flatMap((table) => table.operations);
   const marked = [
     ...operations.filter(({ marks }) => marks.length > 0),

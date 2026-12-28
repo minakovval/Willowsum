@@ -41,12 +41,14 @@ describe("ENG-08@engine FR 16: the guards of the kept reading", () => {
     for (const printed of [iban.join(""), iban.join(" ")]) expect(shownWords([printed])).toBe("…001S");
   });
 
-  it("ENG-08@engine FR 16: two accounts the new engine alone tells apart leave the file to the old reading", () => {
+  it("ENG-08@engine FR 16: two accounts the new engine alone tells apart are shown on «Рахунки»", () => {
     const bytes = encode(["Date;Description;Amount", "13.05.2026;Shop 0;-10.00", "14.05.2026;Shop 1;-5.00"]);
     const reading = readEngineFile(bytes, INPUT, {}, zlibUnzip);
-    const block = { ...reading.blocks[0]!, owner: { value: "acc-1", basis: "chosen" } };
-    const two = { ...reading, blocks: [block, { ...block, id: "other" }] } as typeof reading;
-    expect(statementOfEngine(parseStatement(bytes), two, "money")).toBeNull();
+    const block = { name: null, last4: null, sheets: [], currency: "EUR", records: 1, marks: [] };
+    const owner = { value: "acc-1", basis: "chosen" };
+    const two: typeof reading = { ...reading, blocks: [0, 1].map((id) => ({ ...block, id, owner })) };
+    const made = statementOfEngine(parseStatement(bytes), two, "money")!;
+    expect(made.parsed.checks.accounts?.accounts.map(({ key }) => key)).toEqual(["a0", "a1"]);
   });
 
   it("ENG-08@engine FR 16: a description of many repeated parts costs no more than the row's cells", () => {

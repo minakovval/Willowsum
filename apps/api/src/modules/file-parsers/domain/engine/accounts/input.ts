@@ -23,6 +23,10 @@ export interface AccountsInput {
   readonly tables: readonly AccountsTable[];
   /** The currency of an operation, by its record, where a column or a cell prints one. */
   readonly currencies?: ReadonlyMap<number, string>;
+  /** Rows of money not read: each gets the account of its place, and decides nothing about the accounts. */
+  readonly waiting?: ReadonlySet<number>;
+  /** Operations whose sum the app calculated at a rate: no balance chain is proven, broken or joined with them. */
+  readonly calculated?: ReadonlySet<number>;
   /** The account of the app the person imports into. */
   readonly chosen?: {
     readonly id: string;

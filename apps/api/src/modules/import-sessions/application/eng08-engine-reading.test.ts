@@ -539,6 +539,19 @@ describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown 
     expect(shown).not.toContain('"cells"');
   });
 
+  it("ENG-08@engine FR 6: the reading shown holds no name of an account, only its last 4 digits", async () => {
+    const w = await world(SECRET);
+    const sealed = w.sealed();
+    const owner = { value: null, basis: "open" };
+    const named = { id: 0, name: "Olena's savings", last4: "6001", sheets: [], currency: null, owner };
+    const blocks = [{ ...named, records: 1, marks: [] }];
+    const rows = encode(JSON.stringify({ ...sealed, engine: { ...sealed.engine!, blocks } }));
+    await w.tx.upsertParse({ ...w.parse(), rowsSealed: rows });
+    const shown = JSON.stringify((await w.view())!.reading.blocks);
+    expect(shown).toContain("6001");
+    expect(shown).not.toContain("Olena");
+  });
+
   it("ENG-08@engine FR 6: a file of another batch is not found", async () => {
     const w = await world(AMBIGUOUS);
     const other = "00000000-0000-4000-8000-0000000000aa";

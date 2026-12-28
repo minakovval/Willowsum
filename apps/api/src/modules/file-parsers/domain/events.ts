@@ -159,6 +159,11 @@ export interface StatementEvent {
   readonly original: EventLeg | null;
   /** The bank's rate (FR 4, FR 12). */
   readonly rate: string | null;
+  /**
+   * ENG-06@engine FR 9: the sum of `legs` was calculated at the app's rate of this date from `original`; absent for a
+   * sum the file prints or a person typed. Informational (ENG-07@engine FR 9).
+   */
+  readonly rateDate?: string;
   /** The bank's description as printed (FR 4); the merchant comes from it. */
   readonly description: string | null;
   /**

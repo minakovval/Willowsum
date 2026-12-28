@@ -36,6 +36,7 @@ export {
   TABLE_WINDOW_LIMITS,
   statementOfEngine,
   ANSWER_CODES,
+  ANSWER_LIST_MAX,
   shapedAnswers,
   balanceTarget,
   withBalance,
