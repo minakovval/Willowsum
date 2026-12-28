@@ -94,6 +94,8 @@ export { notStatement, type NotStatement } from "./excel/not-statement.ts";
 export { placesOf, type Place, type Places } from "./excel/places.ts";
 export { repeatedSheets } from "./excel/repeated.ts";
 export type { OperationSheet, OperationTable, RepeatedSheet } from "./excel/repeated.ts";
+export { shownBook } from "./excel/shown.ts";
+export type { FormatSigns } from "./excel/shown.ts";
 export { signedAmount, signedColumn } from "./excel/signs.ts";
 export type { NumberCell, SignedColumn } from "./excel/signs.ts";
 export { answerDirection, decideDirection, DirectionError, MAX_TYPE_VALUES } from "./direction/decide.ts";

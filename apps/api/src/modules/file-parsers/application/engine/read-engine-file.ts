@@ -17,6 +17,7 @@ import {
   SINGLE_BYTE_ENCODINGS,
   type FileText,
   readWorkbook,
+  shownBook,
   splitTable,
   TABLE_DELIMITERS,
   hasOverlongRun,
@@ -227,7 +228,8 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
   const split = splitTable(text);
   if (split.kind === "refused") return nothing(split.reason);
   const { candidates, onlyOnePlausible, doubtful } = readingsOf(text, split, (candidate) =>
-    composed(textSource(candidate), input, answers),
+    // Refused below; reading such a cell first takes time that grows with the square of its length.
+    hasLongCell(candidate) ? nothing("cell-too-long") : composed(textSource(candidate), input, answers),
   );
   const given = candidates.find((candidate) => (candidate.delimiter ?? "") === answers.delimiter);
   const best = candidates.filter((c, at) => at === 0 || c.plausible || c === given);
@@ -297,8 +299,14 @@ function readBook(
       }),
     );
   };
+  const shown = shownBook(
+    { cells: records, kinds, styleIndexes: book.sheets.flatMap((sheet) => sheet.styleIndexes) },
+    book.styles,
+    found.tables,
+  );
   const source: Source = {
-    cells: records,
+    cells: shown.cells,
+    signs: shown.signs,
     sheets: book.sheets.map((sheet, at) => ({ name: sheet.name, start: found.sheetStarts[at]! })),
     tables: found.tables,
     excel,

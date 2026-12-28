@@ -223,4 +223,33 @@ describe("ENG-02@engine a file aligned for wide characters", () => {
     expect(amountsOf(reading)).toEqual(PRINTED);
     expect(reading.status.status).toBe("verified");
   });
+
+  const byCharacters = (rows: readonly (readonly string[])[]) =>
+    rows
+      .map((r) =>
+        r.map((c, i) => (i < 3 ? c + " ".repeat(Math.max([12, 14, 9][i]! - c.length, 2)) : c)).join(""),
+      )
+      .join("\n");
+  const ledger = () => {
+    let cents = 100000;
+    return AMOUNTS.map((amount, at) => {
+      cents += amount;
+      const payee = at % 2 ? "Shop" : "東京電力";
+      return [`${13 + at}.05.2026`, payee, (amount / 100).toFixed(2), (cents / 100).toFixed(2)];
+    });
+  };
+
+  it("ENG-02@engine FR 2: columns padded by characters stay unproven, when the other cut reads fewer operations", () => {
+    const reading = read(utf8(byCharacters([["Date", "Payee", "Amount", "Balance"], ...ledger()])));
+    expect(amountsOf(reading)).toEqual(PRINTED);
+    expect(reading.status.status).toBe("unverified");
+    expect(reading.review).toBe(true);
+  });
+
+  it("ENG-01@engine FR 7: a cell over the limit is refused before the columns are read", () => {
+    const text = `${byCharacters([["Date", "Payee", "Amount", "Balance"], ...ledger()])}\n\n01.06.2026  ${"a,".repeat(50_000)}`;
+    const from = performance.now();
+    expect(read(utf8(text)).refused).toBe("cell-too-long");
+    expect(performance.now() - from).toBeLessThan(3_000);
+  }, 60_000);
 });

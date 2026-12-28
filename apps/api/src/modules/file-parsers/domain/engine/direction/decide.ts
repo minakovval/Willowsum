@@ -1006,6 +1006,25 @@ function turned(kind: DirectionKind, row: RowDirection, value: Side, at: number)
   return ruleOf([value, other(value)], { value, because: "person-answer" });
 }
 
+/**
+ * Asks again about each row a proof signed against the side the file marks it with: no row turns its mark without a
+ * question about it (ENG-06 FR 3). Where one does, a row without a mark has nothing to hold its proof against and is
+ * asked too.
+ */
+export function askAgainstMarks(direction: Direction, sides: readonly (Side | null)[]): Direction {
+  const proven = ({ rule, amount }: RowDirection): boolean =>
+    rule.basis === "proof" && !!amount && !amount.isZero();
+  const against = (row: RowDirection, i: number): boolean =>
+    proven(row) && !!sides[i] && row.amount!.isNegative() !== (sides[i] === "out");
+  if (!direction.rows.some(against)) return direction;
+  const rows = direction.rows.map((row, i) => {
+    if (!against(row, i) && !(proven(row) && !sides[i])) return row;
+    const marks: DirectionMark[] = [...row.marks.filter((mark) => mark !== "check-side"), "check-side"];
+    return rowOf(direction.kind, { ...row, side: null, marks }, OPEN_ROW[sides[i] ?? "out"]);
+  });
+  return finish({ ...direction, rows });
+}
+
 /** The person's answer to one open field (FR 5). */
 export function answerDirection(direction: Direction, answer: DirectionAnswer): Direction {
   const { kind } = direction;
