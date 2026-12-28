@@ -46,3 +46,36 @@ export const CARD_WORD =
 export const PERIOD_WORDS: ReadonlySet<string> = new Set(
   "q h fy рік year квартал quarter півріччя".split(" "),
 );
+
+/** Whole headers without an account word that may still name one: they only ask «one or several». */
+export const MAY_NAME_ACCOUNTS: ReadonlySet<string> = new Set([
+  ..."wallet,гаманець,кошелек,кошелёк,portefeuille,cartera,portafoglio,portfel,geldbörse".split(","),
+  ..."account type,тип рахунку,тип счета,тип счёта,kontotyp,type de compte,tipo de cuenta".split(","),
+  ..."tipo di conto,rodzaj rachunku,typ účtu".split(","),
+  ..."product,продукт,produkt,produit,producto,prodotto".split(","),
+]);
+
+/** Card headers beside the ones the dictionaries know as a card. */
+export const CARD_HEADERS: ReadonlySet<string> = new Set(
+  "card,card name,card number,картка,карта,номер картки,номер карты".split(","),
+);
+
+/** A column of money with such a word is a figure of the operation, not an account of a wide table. */
+export const OTHER_FIGURES: readonly string[] = [
+  ..."fee,fees,commission,комісія,комиссия,tax,taxes,vat,gst,hst,pst,tva,mwst,iva,пдв,ндс".split(","),
+  ..."rate,курс,points,cashback,кешбек,кэшбэк,rewards,miles,бали,бонуси,bonus".split(","),
+  ..."quantity,qty,кількість,количество,reference,ref,tip,tips,interest,відсотки,проценты".split(","),
+  ..."discount,знижка,скидка,price,ціна,цена,value,gross,net,brutto,netto,limit,ліміт,лимит".split(","),
+  ..."original,converted,spent,received,in,out,balance,залишок,остаток,баланс,sum,разом".split(","),
+  ..."amount,сума,сумма,betrag,montant,importe,importo,valor,wartość,kwota,částka,summa,belopp,beløp".split(
+    ",",
+  ),
+];
+
+/** A heading of these words alone names a section of one account: a direction or a state of its operations. */
+export const SECTION_WORDS: readonly string[] = [
+  ..."deposits,withdrawals,payments,purchases,credits,debits,charges,fees,checks,transfers".split(","),
+  ..."transactions,operations,activity,history,statement,summary,details,continued,continuation".split(","),
+  ..."and,other,additions,subtractions,electronic,card,cards,account,your,my,the".split(","),
+  ..."операції,виписка,продовження,зарахування,надходження,списання,витрати".split(","),
+];

@@ -15,7 +15,8 @@ import {
   unreadAccountLine,
   type AccountRef,
 } from "./identity.ts";
-import { ACCOUNT_HEADERS, ACCOUNT_STEMS, NOT_ACCOUNT } from "./words.ts";
+import { blockHeadings, columnPerAccount, DATE, doubtfulColumn, holdsMoney } from "./signs.ts";
+import { ACCOUNT_HEADERS } from "./words.ts";
 
 /** A column with more values than this is not split into accounts (marked ✱ in the PR). */
 export const MAX_ACCOUNTS = 50;
@@ -107,12 +108,19 @@ function rowRef(
   columns: readonly number[],
   known: Map<string, AccountRef | null>,
   marks?: Set<FileMark>,
+  cards?: ReadonlySet<number>,
 ): AccountRef | null {
   const found: AccountRef[] = [];
   for (const column of columns) {
     const text = cells[column] ?? "";
-    let ref = known.get(text);
-    if (ref === undefined) known.set(text, (ref = accountOf(text)));
+    // A column of cards keeps no number of a value, and differs from no account's number (ENG-05 FR 11).
+    const card = !!cards?.has(column);
+    const id = card ? `\u0001${text}` : text;
+    let ref = known.get(id);
+    if (ref === undefined) {
+      ref = accountOf(text, card);
+      known.set(id, (ref = ref && card ? { ...ref, card } : ref));
+    }
     if (ref) found.push(ref);
   }
   const best = strongest(found);
@@ -137,6 +145,8 @@ function withLine(ref: AccountRef | null, line: AccountRef | null): AccountRef |
 interface Columns {
   readonly use: readonly number[];
   readonly known: Map<string, AccountRef | null>;
+  /** The columns of `use` that name cards. */
+  readonly cards?: ReadonlySet<number>;
   /** Every row has one and the same other number in a column that only may name accounts. */
   readonly other?: boolean;
 }
@@ -151,14 +161,19 @@ function accountColumns(
 ): Columns {
   const names = headers.map(headerOf);
   const own = names.flatMap((name, i) => (ACCOUNT_HEADERS.has(name) ? [i] : []));
-  const doubtful = names.flatMap((name, i) =>
-    !ACCOUNT_HEADERS.has(name) && ACCOUNT_STEMS.test(name) && !NOT_ACCOUNT.test(name) ? [i] : [],
-  );
+  const records = rows.map(({ record }) => record);
+  const cards = new Set<number>();
+  const doubtful = names.flatMap((name, i) => {
+    const kind = doubtfulColumn(headers[i]!, name);
+    if (kind === null || holdsMoney(input.cells, records, i, DATE)) return [];
+    if (kind === "card") cards.add(i);
+    return [i];
+  });
   const known = new Map<string, AccountRef | null>();
   const values = (columns: readonly number[]) => {
     const keys = new Set<string>();
     for (const { record } of rows) {
-      const ref = rowRef(input.cells[record]!, columns, known);
+      const ref = rowRef(input.cells[record]!, columns, known, undefined, cards);
       if (ref) keys.add(ref.key);
       if (keys.size > MAX_ACCOUNTS) break;
     }
@@ -172,7 +187,8 @@ function accountColumns(
   const other = !!number && [...known.values()].some((ref) => ref !== null && isOtherNumber(ref, number));
   if (maybe < 2 && !other) return { use: [], known };
   marks.add(maybe > MAX_ACCOUNTS ? "too-many-accounts" : "doubtful-account-column");
-  return { use: useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [], known, other: other && maybe === 1 };
+  const use = useDoubtful && maybe <= MAX_ACCOUNTS ? doubtful : [];
+  return { use, known, cards, other: other && maybe === 1 };
 }
 
 /** Column names that carry two account numbers: their amounts may be of two accounts (ENG-05 FR 8). */
@@ -236,12 +252,17 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     let unreadLine = false;
     // A line of another currency below rows of the section: the next rows may be of another account.
     let otherCurrency = false;
+    const headings = blockHeadings(input.cells, input.ledger.records, sheet.start, end, columnLines);
+    if (headings.size > 0) marks.add("headed-blocks");
     for (let index = sheet.start; index < end; index++) {
       const record: LedgerRecord = input.ledger.records[index]!;
       const cells = input.cells[index]!;
       while (tables[t] && tables[t]!.lastRecord < index) t++;
       const table = tables[t];
       if (blank && cells.some((cell) => cell.trim() !== "")) blank = false;
+      // The person said «several»: each heading starts the block of its account.
+      const heading = useDoubtful ? headings.get(index) : undefined;
+      if (heading !== undefined) naming(index, accountOf(heading)!);
       if (record.class === "unrecognised") unread = true;
       if (record.class === "operation") {
         const k = table && table.firstRecord <= index ? t : -1;
@@ -290,10 +311,12 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       // No operation follows: the lines below name no other account.
       for (const one of ahead) if (one.k === current) wait(current, one.record, section);
     }
-    // Several cards on one sheet may be cards of one account: they are not offered as a split.
+    // Several cards on one sheet may be cards of one account or not: they are asked, never split by themselves.
     const all = [...rows.values()].flat();
-    const cards = new Set(all.flatMap(({ section }) => (section.ref?.card ? [section.ref.key] : [])));
+    const cards = new Set(all.flatMap(({ section: { ref } }) => (ref?.card ? [ref.last4 ?? ref.key] : [])));
     const plain = cards.size > 1;
+    if (cards.size > MAX_ACCOUNTS) marks.add("too-many-accounts");
+    const hideCards = plain && (!useDoubtful || cards.size > MAX_ACCOUNTS);
     const numbered = numberedName(sheet.name);
     // A sheet named by a bare number may be that account's.
     if (rows.size > 0 && numbered && !isOwn(input, numbered)) unreadLine = true;
@@ -311,16 +334,26 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const headers = names >= 0 ? input.cells[names]! : [];
       const columns = accountColumns(input, headers, list, useDoubtful, marks);
       if (columns.other) unplaced = true;
-      if (namesAccounts(headers)) marks.add("columns-name-accounts");
+      const read = () => [
+        ...list.map(({ record }) => record),
+        ...(waiting.get(k) ?? []).map((row) => row.record),
+      ];
+      if (namesAccounts(headers) || columnPerAccount(headers, input.cells, read()))
+        marks.add("columns-name-accounts");
       const titles = headers.map((header) => mentionOf(header, "header"));
       const signature = headers.map(headerOf).join("\u0000");
       const grouped = new Map<string, Part>();
       const told = new Map<Part, Section>();
       const byColumn = columns.use.length > 0;
       const placeOf = ({ record, section }: Row, noted?: Set<FileMark>) => {
-        const hidden = !byColumn && plain && section.ref?.card === true;
+        const card = !byColumn && section.ref?.card === true;
+        if (card && plain && cards.size <= MAX_ACCOUNTS) noted?.add("several-cards");
+        const hidden = card && hideCards;
         const ref = byColumn
-          ? withLine(rowRef(input.cells[record]!, columns.use, columns.known, noted), section.ref)
+          ? withLine(
+              rowRef(input.cells[record]!, columns.use, columns.known, noted, columns.cards),
+              section.ref,
+            )
           : section.ref;
         const key = hidden ? "cards" : byColumn ? (ref?.key ?? "") : (ref?.key ?? `#${section.id}`);
         return { hidden, ref, key };
