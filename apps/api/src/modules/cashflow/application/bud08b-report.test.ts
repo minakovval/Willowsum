@@ -268,6 +268,22 @@ describe("BUD-08@poc b: the report", () => {
     expect(confirmed.unpairedTransfers).toBe(0);
   });
 
+  it("BUD-08@poc FR 7, FR 8: a proposed pair into a loan account of the budget — neither side counts, the inflow is no hint", async () => {
+    const report = await cashflowReport(
+      deps({
+        transactions: [tx("debit", "-650", "2026-09-05"), tx("p1", "650", "2026-09-05")],
+        pending: ["debit", "p1"],
+        pendingToLoan: ["debit", "p1"],
+        loanOps: [loanOp("p1", "650.00", "2026-09-05")],
+      }),
+      H,
+      ["2026-09"],
+    );
+    expect(report.months[0]!.expenses.isZero()).toBe(true);
+    expect(report.months[0]!.uncategorizedInflows.count).toBe(0);
+    expect(report.unpairedTransfers).toBe(2);
+  });
+
   it("BUD-08@poc FR 7: a debit proposed as a pair to a «Кредит» account is no spending before the confirmation either", async () => {
     const report = await cashflowReport(
       deps({
