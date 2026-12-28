@@ -8,6 +8,8 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createImportMerchants, type ImportMerchants } from "../src/modules/categorization/index.ts";
+import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
   createCategoriesServices,
@@ -479,7 +481,7 @@ const withRestoreFingerprints = (real: ImportedTransactions): ImportedTransactio
 });
 
 /** The import-sessions worker with the restore step, as src/wiring.ts gives it (the same ports, the test's accounts). */
-async function drain(space: Space): Promise<void> {
+async function drain(space: Space, merchants?: ImportMerchants): Promise<void> {
   const worker = createWorker({
     queues: [
       createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, {
@@ -491,6 +493,7 @@ async function drain(space: Space): Promise<void> {
           newId: randomUUID,
           clock,
         }),
+        ...(merchants ? { merchants } : {}),
         now: clock.now,
         newId: randomUUID,
       }),
@@ -1415,5 +1418,107 @@ describe("IMP-16@poc AC3: a closed account of another file of the later batch", 
     expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
     expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
     expect(await balance(space)).toBe("-30.00");
+  });
+});
+
+describe("IMP-16@poc FR 7, AC3: the restored rows get the counterparty the apply gives them", () => {
+  const LINES = [
+    { date: "13.04.2026", amount: "-10.00", description: "Пекарня Синтетична" },
+    { date: "14.04.2026", amount: "-20.00", description: "Книгарня Вигадана" },
+  ];
+  /** Two batches of the same rows, the first rolled back: the later one's rows were all skipped. */
+  async function skippedThenRolledBack() {
+    nowMs = start;
+    const space = await newSpace();
+    const first = await applied(space, "persha.csv", LINES);
+    const later = await applied(space, "druha.csv", [
+      ...LINES,
+      { date: "20.04.2026", amount: "-7.00", description: "Нова аптека" },
+    ]);
+    expect((await rollback(space, first)).statusCode).toBe(200);
+    return { space, later };
+  }
+  const counterparties = async (space: Space, batchId: string) =>
+    (
+      await db.owner.query<{ counterparty: string | null }>(
+        `SELECT counterparty FROM transactions.transactions
+          WHERE household_id = $1 AND import_batch_id = $2 ORDER BY amount`,
+        [space.householdId, batchId],
+      )
+    ).rows.map((r) => r.counterparty);
+
+  it("IMP-16@poc AC3: the worker's queues (wiring.ts) read the merchant of a restored row from its description", async () => {
+    const { space, later } = await skippedThenRolledBack();
+    for (let pass = 0; pass < 6; pass++) {
+      const worker = createWorker({
+        ...workerQueues(db.databases, { isEnabled: async () => true }, { files, keys }),
+        households: async () => [space.householdId],
+        concurrency: 20,
+      });
+      try {
+        await worker.tick();
+        await worker.idle();
+      } finally {
+        await worker.stop();
+      }
+    }
+    const expected = await createImportMerchants(
+      createMerchantDirectory(db.databases.for("merchants")),
+    ).merchantsOf(space.householdId, [
+      // By amount: -20, -10 (the restored ones); -7 is the later batch's own.
+      "Книгарня Вигадана",
+      "Пекарня Синтетична",
+    ]);
+    expect(expected).not.toContain(null);
+    // The third row is the later batch's own, applied by the test's app, which has no merchants port.
+    expect(await counterparties(space, later)).toEqual([...expected, null]);
+  });
+
+  it("IMP-16@poc AC3: the merchants are read for the space of the job only", async () => {
+    const { space, later } = await skippedThenRolledBack();
+    const asked: string[] = [];
+    await drain(space, {
+      merchantsOf: async (householdId, descriptions) => {
+        asked.push(householdId);
+        return descriptions.map(() => "Синтетичний продавець");
+      },
+    });
+    expect([...new Set(asked)]).toEqual([space.householdId]);
+    expect(await counterparties(space, later)).toEqual([
+      "Синтетичний продавець",
+      "Синтетичний продавець",
+      null,
+    ]);
+  });
+
+  it("IMP-16@poc AC3 (security): a file with a counterparty column keeps its own — an empty cell is not filled from the description", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const file = (...more: string[]) =>
+      Buffer.from(
+        [
+          "Дата;Контрагент;Опис;Сума;Валюта",
+          "13.04.2026;Пекарня Синтетична;Оплата хліба;-10.00;EUR",
+          "14.04.2026;;Книгарня Вигадана;-20.00;EUR",
+          "15.04.2026;Аптека Умовна;Оплата ліків;-30.00;EUR",
+          ...more,
+        ].join("\r\n") + "\r\n",
+        "utf8",
+      );
+    const batches: string[] = [];
+    for (const bytes of [file(), file("20.04.2026;Кіно Умовне;Квиток;-7.00;EUR")]) {
+      const id = await parsedBatch(space, `f${batches.length}.csv`, bytes);
+      const res = await call(space, "POST", `/v1/import/batches/${id}/apply`);
+      expect(res.statusCode, res.body).toBe(200);
+      batches.push(id);
+    }
+    expect((await rollback(space, batches[0]!)).statusCode).toBe(200);
+    await drain(space, { merchantsOf: async (_household, texts) => texts.map(() => "Чужий продавець") });
+    expect(await counterparties(space, batches[1]!)).toEqual([
+      "Аптека Умовна",
+      null,
+      "Пекарня Синтетична",
+      "Кіно Умовне",
+    ]);
   });
 });
