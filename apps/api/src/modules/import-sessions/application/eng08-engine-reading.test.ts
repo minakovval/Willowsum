@@ -4,23 +4,34 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
-import { without } from "./engine-answers.ts";
+import { reopenedByAccount, without } from "./engine-answers.ts";
 import { engineReadingOf } from "./engine-reading.ts";
 import {
   requestParse,
+  rereadForKind,
   runParse,
   type FileParse,
   type ParseBatchesTx,
+  type ParseJob,
   type ParsePorts,
   type SealedParse,
 } from "./parse.ts";
 import { applyAnswers, createReparseGate, type AnswersRequest, type ReparseContext } from "./reparse.ts";
-import type { Decided, FileReview } from "./review.ts";
+import { readiness, type Decided, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
 const BATCH = "00000000-0000-4000-8000-000000000002";
 const FILE = "00000000-0000-4000-8000-000000000003";
 const ACCOUNT = "00000000-0000-4000-8000-000000000005";
+const SAME = "00000000-0000-4000-8000-000000000006";
+const USD = "00000000-0000-4000-8000-000000000007";
+const DEBT = "00000000-0000-4000-8000-000000000008";
+const ACCOUNTS: Readonly<Record<string, { currencies: string[]; kind: string }>> = {
+  [ACCOUNT]: { currencies: ["EUR"], kind: "current" },
+  [SAME]: { currencies: ["EUR"], kind: "savings" },
+  [USD]: { currencies: ["USD"], kind: "current" },
+  [DEBT]: { currencies: ["EUR"], kind: "credit-card" },
+};
 const AT = new Date("2026-07-01T10:00:00Z");
 const encode = (text: string) => new TextEncoder().encode(text);
 const parser = isolatedStatementParser();
@@ -98,6 +109,7 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
   const purposes: string[] = [];
   const audit: BatchHandOff[] = [];
   let reviews: FileReview[] = [];
+  const jobs: ParseJob[] = [];
   let decisions: Decided[] = [];
   const file = { id: FILE, batchId: BATCH, position: 1, fileId: "stored", format: "csv", createdAt: AT };
   const batch = () => ({ id: BATCH, state: own.state });
@@ -136,7 +148,7 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
     parsesInLastHour: () => 0,
     updateBatch: (_id: string, next: string) => ({ id: BATCH, state: (own.state = next) }),
     enqueueHandOff: (entry: BatchHandOff) => void audit.push(entry),
-    enqueueParse: () => {},
+    enqueueParse: (one: ParseJob) => void jobs.push(one),
     engineAnswers: () => answers,
     saveEngineAnswers: (_batch: string, _file: string, sealed: Uint8Array) => {
       writes.push("answers");
@@ -158,8 +170,7 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
     original: async () => own.bytes,
     recipe: async () => null,
     recipeForFormat: async () => null,
-    account: async (_household, account) =>
-      account === ACCOUNT ? { currencies: ["EUR"], kind: "current" } : null,
+    account: async (_household, account) => ACCOUNTS[account] ?? null,
     parse: (_household, from, options, statement) =>
       once(["parse", [...from], options, statement], () => parser.parse(from, options, statement)),
     seal: async (_household, purpose, plain) => {
@@ -200,9 +211,11 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
   return {
     own,
     ports,
+    deps,
     ctx,
     tx,
     writes,
+    jobs,
     purposes,
     audit,
     job,
@@ -218,8 +231,15 @@ async function world(bytes: Uint8Array, initial: Partial<World> = {}) {
     answer: (change: Omit<AnswersRequest, "parseId">, parseId = parse.parseId) =>
       applyAnswers(ctx, "member", BATCH, FILE, { parseId, ...change }),
     view: () => engineReadingOf(ctx, BATCH, FILE),
-    again: (named: boolean) =>
-      requestParse(deps, tx, "member", BATCH, named ? [{ fileId: FILE }] : []).then(job),
+    again: (named: boolean, accountId?: string | null) =>
+      requestParse(
+        deps,
+        tx,
+        "member",
+        BATCH,
+        named ? [{ fileId: FILE, ...(accountId !== undefined && { accountId }) }] : [],
+        { ports, householdId: HOUSEHOLD, before: [] },
+      ).then(job),
   };
 }
 
@@ -567,6 +587,94 @@ describe("ENG-08@engine FR 13: answers dropped with a parse of the whole batch",
   });
 });
 
+const KEPT = {
+  tables: {
+    "1": {
+      dateOrder: "dmy",
+      roles,
+      direction: marked,
+      currency: { kind: "one", code: "EUR" },
+      debited: [{ record: 3, value: "1.00" }],
+    },
+  },
+} as const;
+const LEFT = { tables: { "1": { dateOrder: "dmy", roles } } };
+const OF_CURRENCY = { tables: { "1": { ...LEFT.tables["1"], direction: marked } } };
+const OF_KIND = { tables: { "1": { ...LEFT.tables["1"], currency: KEPT.tables["1"].currency } } };
+const reopenedFields = (...fields: string[]) => fields.map((f) => `files.answers.t1.${f}`);
+
+describe("ENG-08@engine FR 7: another account of the file reopens the answers about money", () => {
+  const kept = async () => {
+    const w = await world(AMBIGUOUS);
+    await w.tx.saveEngineAnswers(BATCH, FILE, encode(JSON.stringify(KEPT)), AT);
+    return w;
+  };
+
+  it.each([
+    ["of another currency", USD, OF_CURRENCY, reopenedFields("currency", "debited")],
+    ["of a debt", DEBT, OF_KIND, reopenedFields("debited", "direction")],
+    ["none", null, LEFT, reopenedFields("currency", "debited", "direction")],
+  ])(
+    "ENG-08@engine FR 7: a file read again by name for an account %s asks again",
+    async (_name, to, left, fields) => {
+      const w = await kept();
+      await w.again(true, to);
+      expect(w.stored()).toEqual(left);
+      expect(told(w.audit, "reopened").toSorted()).toEqual(fields);
+    },
+  );
+
+  it("ENG-08@engine FR 7: an account of the same currency and kind keeps every answer", async () => {
+    const w = await kept();
+    await w.again(true, SAME);
+    expect(w.stored()).toEqual(KEPT);
+    expect(told(w.audit, "reopened")).toEqual([]);
+    // The job carries the amount column of the reading before (undecided here), so another one reopens the answers on it.
+    expect(w.jobs.at(-1)!.columns).toEqual([{ table: 1, column: null }]);
+  });
+
+  it("ENG-08@engine FR 7: a file read with no account keeps the kind answered, another kind drops it", () => {
+    const answers = { tables: { "1": { moneyOrDebt: "debt", direction: marked } } } as const;
+    const none = { currency: null, holds: null };
+    expect(reopenedByAccount(answers, none, { currency: null, holds: "debt" }).answers).toEqual(answers);
+    expect(reopenedByAccount(answers, none, { currency: null, holds: "money" }).answers).toEqual({});
+  });
+
+  it("ENG-08@engine FR 16: flag off — another account neither reads nor rewrites the kept answers", async () => {
+    const w = await kept();
+    w.own.on = false;
+    const read = vi.spyOn(w.tx, "engineAnswers");
+    w.writes.length = 0;
+    await w.again(true, USD);
+    expect(read).not.toHaveBeenCalled();
+    expect(w.writes).not.toContain("answers");
+  });
+
+  it("ENG-08@engine FR 7: a file bound to a card on «Рахунки» and read again for it asks again", async () => {
+    const w = await kept();
+    w.own.state = "needs-review";
+    const own = {
+      kind: "file-account",
+      account: "own",
+      fileId: FILE,
+      action: "existing",
+      accountId: DEBT,
+    } as const;
+    const handOffs = await rereadForKind(
+      w.deps,
+      w.tx,
+      "member",
+      BATCH,
+      [own],
+      new Map([[DEBT, "credit-card"]]),
+      new Set([FILE]),
+      { ports: w.ports, householdId: HOUSEHOLD, before: [] },
+    );
+    expect(w.stored()).toEqual(OF_KIND);
+    expect(told(handOffs, "reopened").toSorted()).toEqual(reopenedFields("debited", "direction"));
+  });
+});
+
 describe("ENG-08@engine FR 7: an answer that moves the amount column reopens the answers on the column", () => {
   /** The engine takes another amount column once the dates are read month first. */
   async function moving() {
@@ -703,5 +811,49 @@ describe("ENG-08@engine FR 7: a row left out where the file leaves its delimiter
     expect(w.sealed().events.events.find((e) => e.row === row)!.legs[0]!.amount).toBe("-20.11");
     expect(w.decisions()).toEqual([]);
     expect(result).toMatchObject({ decisionsCarried: 0, decisionsLost: [{ kind: "row", count: 1 }] });
+  });
+});
+
+describe("ENG-07@engine FR 9: the answers route and the look", () => {
+  /** Every field is proven but the status: nothing is asked, and the rows are to be looked at. */
+  const NOTHING_ASKED = encode(
+    [
+      "Date;Description;Amount;Balance",
+      "13.05.2026;Shop 0;-10.00;990.00",
+      "14.05.2026;Shop 1;-5.00;985.00",
+      "15.05.2026;Shop 2;100.00;1085.00",
+      "16.05.2026;Shop 3;-20.00;1065.00",
+      "17.05.2026;Shop 4;-7.00;1058.00",
+      "18.05.2026;Shop 5;15.00;1073.00",
+      "19.05.2026;Shop 6;-3.00;1070.00",
+      "20.05.2026;Shop 7;-8.00;1062.00",
+    ].join("\n"),
+  );
+
+  it("ENG-07@engine FR 9: an answer to nothing asked leaves the look in force", async () => {
+    const w = await world(NOTHING_ASKED);
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
+    await w.answer({ set: { delimiter: ";" } });
+    expect(w.stored()).toEqual({ delimiter: ";" });
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
+  });
+
+  it("ENG-07@engine FR 9: an open encoding that changes only a name is no question answered", async () => {
+    const named = NOTHING_ASKED.slice();
+    named.set([0x80, 0x8a], named.lastIndexOf("o".charCodeAt(0)));
+    const w = await world(named);
+    expect(w.open()).toContain("null:encoding");
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
+    await w.answer({ set: { delimiter: ";" } });
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
+  });
+
+  it("ENG-07@engine AC16: the answers to what was asked waive the look", async () => {
+    const w = await world(AMBIGUOUS);
+    await w.answer(DAY_FIRST);
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: null });
+    expect(w.sealed().engine!.status.groups.map((g) => g.status)).toEqual(["unverified"]);
+    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("engine-fields");
+    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("review-rows");
   });
 });

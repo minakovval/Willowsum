@@ -47,8 +47,18 @@ import type { FoundEvidence, StatementEndsLookup } from "./account-evidence-of.t
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, releaseJoined, splitDisproved, type ReviewBatchesTx } from "./decisions.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import { engineAnswersPurpose } from "./engine-answers.ts";
-import { readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
+import {
+  amountColumns,
+  answersPlain,
+  auditedAnswers,
+  dependsOnAmountColumn,
+  engineAnswersPurpose,
+  reopenedByAccount,
+  reopenedByColumns,
+  type AccountTold,
+  type TableColumn,
+} from "./engine-answers.ts";
+import { chosenCurrencyOf, readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /**
@@ -117,6 +127,8 @@ export interface ParseJob {
    * categories is then read by its default («категорії банку»). Absent on every later parse: the stored choice stands.
    */
   readonly initial?: boolean | undefined;
+  /** ENG-05@engine FR 10: the amount columns of the reading the chosen currency replaces. */
+  readonly columns?: TableColumn[] | undefined;
 }
 
 /** The answers kept with a file (ENG-08@engine FR 6), of their shape; none kept — empty. */
@@ -231,6 +243,7 @@ export async function requestParse(
   actorId: string,
   batchId: string,
   requests: readonly ParseRequest[],
+  engine?: EngineReread,
 ): Promise<Handed<Batch>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -271,6 +284,8 @@ export async function requestParse(
   // Every named file is being read already: nothing changes, so nothing is written or audited.
   if (todo.length === 0) return { result: batch, handOffs: [] };
   if ((await tx.parsesInLastHour()) + todo.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+  const moved = named && engine && (await engine.ports.newEngine?.(engine.householdId)) ? engine : null;
+  const reviews = moved ? await tx.reviews(batchId) : [];
   let dropped = 0;
   if (named)
     await dropStaleDecisions(
@@ -285,7 +300,18 @@ export async function requestParse(
     await tx.dropReview(batchId);
     dropped = await tx.dropEngineAnswers(batchId);
   }
+  const reopened: AuditChange[][] = [];
+  const decisions = moved ? await tx.decisions(batchId) : [];
   for (const t of todo) {
+    // ENG-08@engine FR 7: another account named for the file reopens the answers that depend on it. Read before the
+    // parse row loses its sealed rows.
+    let columns: TableColumn[] | undefined;
+    if (moved && chosen.get(t.fileId)?.accountId !== undefined && stored.get(t.fileId)?.state === "parsed") {
+      const from = reviews.find((r) => r.batchFileId === t.fileId)?.accountId ?? null;
+      const was = await toldOf(moved, t.fileId, from, moved.before);
+      const now = await toldOf(moved, t.fileId, t.accountId, decisions);
+      columns = await beforeReread(tx, moved, batchId, t.fileId, was, now, reopened, at);
+    }
     const parse: FileParse = {
       batchFileId: t.fileId,
       batchId,
@@ -310,6 +336,7 @@ export async function requestParse(
       batchFileId: t.fileId,
       parseId: parse.parseId,
       ...(t.initial ? { initial: true } : {}),
+      ...(columns && { columns }),
     });
   }
   const state = batch.state === "processing" ? batch.state : move(batch.state, "processing");
@@ -329,7 +356,8 @@ export async function requestParse(
       ...(dropped > 0 ? [{ field: "files.answers.dropped", before: null, after: String(dropped) }] : []),
     ],
   });
-  return { result: processing, handOffs: [h] };
+  const answers = await reopenedHandOffs(tx, deps, batchId, actorId, reopened);
+  return { result: processing, handOffs: [h, ...answers] };
 }
 
 /**
@@ -386,6 +414,7 @@ export async function rereadForKind(
   inputs: readonly DecisionInput[],
   kinds: ReadonlyMap<string, string>,
   ownBound: ReadonlySet<string> = new Set(),
+  engine?: EngineReread,
 ): Promise<BatchHandOff[]> {
   // The last own decision of each file, by the account it is to be read for (null — none).
   const wanted = new Map<string, string | null>();
@@ -399,24 +428,37 @@ export async function rereadForKind(
         : null,
     );
   }
-  if (wanted.size === 0) return [];
+  const told = inputs.some(
+    (d) => (d.kind === "file-account" && d.account === OWN_ACCOUNT) || d.kind === "account-currency",
+  );
+  const on = told && engine && (await engine.ports.newEngine?.(engine.householdId)) ? engine : null;
+  if (wanted.size === 0 && !on) return [];
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const reviews = new Map((await tx.reviews(batchId)).map((r) => [r.batchFileId, r]));
+  // ENG-05@engine FR 10: a file the new engine read goes by what the engine would be told now, not by the kind.
+  const engineRead = on ? await engineRereads(tx, on, batchId, inputs, [...reviews.values()]) : new Map();
   const todo = [...wanted].filter(([fileId, accountId]) => {
     const read = reviews.get(fileId);
-    if (read === undefined) return false;
+    if (read === undefined || (on && read.checks.engine)) return false;
     if (read.accountId === null) return accountId !== null;
     return ownBound.has(fileId) && accountId?.toLowerCase() !== read.accountId.toLowerCase();
   });
+  for (const [fileId, { accountId }] of engineRead) todo.push([fileId, accountId]);
   if (todo.length === 0) return [];
   if (!takesParse(batch.state)) throw new BatchStateErrorFor(batch.state);
   const at = deps.now();
   let queued = 0;
+  const reopened: AuditChange[][] = [];
   for (const [fileId, accountId] of todo) {
     const parse = await tx.lockParse(fileId);
     if (parse?.state !== "parsed") continue;
     if ((await tx.parsesInLastHour()) + 1 > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+    const again = engineRead.get(fileId);
+    // Read before the parse row loses its sealed rows.
+    const columns = again
+      ? await beforeReread(tx, on!, batchId, fileId, again.was, again.now, reopened, at)
+      : undefined;
     const next: FileParse = {
       ...parse,
       parseId: deps.newId(),
@@ -431,7 +473,12 @@ export async function rereadForKind(
       parsedAt: null,
     };
     await tx.upsertParse(next);
-    await tx.enqueueParse({ batchId, batchFileId: fileId, parseId: next.parseId });
+    await tx.enqueueParse({
+      batchId,
+      batchFileId: fileId,
+      parseId: next.parseId,
+      ...(columns && { columns }),
+    });
     queued += 1;
   }
   if (queued === 0) return [];
@@ -446,7 +493,113 @@ export async function rereadForKind(
         { field: "files.parse", before: null, after: String(queued) },
       ],
     }),
+    ...(await reopenedHandOffs(tx, deps, batchId, actorId, reopened)),
   ];
+}
+
+type AuditChange = BatchHandOff["changes"][number];
+
+/** One entry per file, so each stays within the audit's ceiling of changes. */
+async function reopenedHandOffs(
+  tx: ParseBatchesTx,
+  deps: BatchesDeps,
+  batchId: string,
+  actorId: string,
+  files: readonly AuditChange[][],
+): Promise<BatchHandOff[]> {
+  const out: BatchHandOff[] = [];
+  for (const changes of files)
+    out.push(
+      await handOff(tx, deps, { entityId: batchId, actorAccountId: actorId, action: "update", changes }),
+    );
+  return out;
+}
+
+/** What a re-read needs to tell whether the new engine would be told something else. */
+export interface EngineReread {
+  readonly ports: Pick<ParsePorts, "newEngine" | "account" | "open" | "seal">;
+  readonly householdId: string;
+  /** The batch's decisions before this request. */
+  readonly before: readonly Decided[];
+}
+
+/** What the engine is told of the file's account under these decisions. */
+async function toldOf(
+  { ports, householdId }: EngineReread,
+  fileId: string,
+  accountId: string | null,
+  decisions: readonly Decided[],
+): Promise<AccountTold> {
+  const account = accountId === null ? null : await ports.account(householdId, accountId);
+  return {
+    currency: chosenCurrencyOf(fileId, account, decisions),
+    holds: accountId === null ? null : account && READ_BY_KIND.has(account.kind) ? "debt" : "money",
+  };
+}
+
+/**
+ * ENG-05@engine FR 10: the files the new engine read whose account (their own decision in this request) or chosen
+ * currency is now another, by file: the account to read for, and what the engine was and is now told of it.
+ */
+async function engineRereads(
+  tx: ParseBatchesTx,
+  engine: EngineReread,
+  batchId: string,
+  inputs: readonly DecisionInput[],
+  reviews: readonly FileReview[],
+) {
+  const after = await tx.decisions(batchId);
+  const out = new Map<
+    string,
+    { readonly accountId: string | null; readonly was: AccountTold; readonly now: AccountTold }
+  >();
+  for (const review of reviews.filter((r) => r.checks.engine)) {
+    const fileId = review.batchFileId;
+    const own = inputs.findLast(
+      (d) => d.kind === "file-account" && d.account === OWN_ACCOUNT && d.fileId === fileId,
+    );
+    const from = review.accountId?.toLowerCase() ?? null;
+    const accountId =
+      own?.kind !== "file-account"
+        ? from
+        : own.action === "existing"
+          ? (own.accountId?.toLowerCase() ?? null)
+          : null;
+    const was = await toldOf(engine, fileId, from, engine.before);
+    const now = await toldOf(engine, fileId, accountId, after);
+    if (was.currency !== now.currency || accountId !== from) out.set(fileId, { accountId, was, now });
+  }
+  return out;
+}
+
+/**
+ * The kept answers as a re-read finds them (FR 10): another currency or kind reopens what depends on it, told in `reopened`.
+ * Returns the amount columns read so far, where a kept answer depends on them.
+ */
+async function beforeReread(
+  tx: ParseBatchesTx,
+  { ports, householdId }: EngineReread,
+  batchId: string,
+  fileId: string,
+  was: AccountTold,
+  now: AccountTold,
+  reopened: AuditChange[][],
+  at: Date,
+): Promise<TableColumn[] | undefined> {
+  let answers = await storedAnswers(tx, ports, householdId, fileId);
+  const left = reopenedByAccount(answers, was, now);
+  if (left.dropped.length > 0) {
+    reopened.push([...auditedAnswers(answers, left.answers, left.dropped)]);
+    answers = left.answers;
+    const sealed = await ports.seal(householdId, engineAnswersPurpose(fileId), answersPlain(answers));
+    await tx.saveEngineAnswers(batchId, fileId, sealed, at);
+  }
+  if (!dependsOnAmountColumn(answers) || !ports.open) return undefined;
+  const parse = (await tx.parses(batchId, fileId)).find((p) => p.batchFileId === fileId);
+  if (!parse?.rowsSealed) return undefined;
+  const plain = await ports.open(householdId, parsePurpose(fileId, parse.parseId), parse.rowsSealed);
+  const { engine } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  return engine && amountColumns(engine.tables);
 }
 
 /** A recipe as the parse step uses it (import-recipes' `RecipeForParse`, read through the adapter). */
@@ -717,7 +870,7 @@ export async function runParse(
       match = accountFor(checkedDetected(read.parsed.checks, institutions), candidates);
       // IMP-08@main-flows FR 7 (G3 part 3): the accounts a new card number may be the re-issue of.
       reissued = reissuedFor(checkedDetected(read.parsed.checks, institutions), candidates);
-      if (!chosen && match?.kind === "picked") {
+      if (!chosen && match?.kind === "picked" && !(await toldNoAccount(tx, ports, householdId, job))) {
         const found = await ports.account(householdId, match.accountId);
         if (found) {
           account = found;
@@ -743,6 +896,7 @@ export async function runParse(
       const engineFile = {
         householdId,
         batchId: job.batchId,
+        fileId: job.batchFileId,
         bytes,
         uploadedAt: file.createdAt,
         accountId,
@@ -751,9 +905,22 @@ export async function runParse(
         old: read.parsed,
       };
       // The answers kept with the file, so that a queued parse of it keeps them (FR 6).
-      anew = await readAnew(tx, ports, engineFile, () =>
-        storedAnswers(tx, ports, householdId, job.batchFileId),
-      );
+      const stored = () => storedAnswers(tx, ports, householdId, job.batchFileId);
+      anew = await readAnew(tx, ports, engineFile, stored);
+      // ENG-05@engine FR 10: another amount column than before reopens the answers on it; read once more without them.
+      if (job.columns && anew && !("refusal" in anew) && anew.made) {
+        const before = await stored();
+        const left = reopenedByColumns(before, job.columns, anew.made.engine.tables);
+        if (left.dropped.length > 0) {
+          const reopened = [...auditedAnswers(before, left.answers, left.dropped)];
+          const purpose = engineAnswersPurpose(job.batchFileId);
+          const answersSealed = await ports.seal(householdId, purpose, answersPlain(left.answers));
+          await tx.saveEngineAnswers(job.batchId, job.batchFileId, answersSealed, deps.now());
+          // Audited with the write: the second reading may refuse the file, and the answers stay reopened.
+          handOffs.push(...(await reopenedHandOffs(tx, deps, job.batchId, parse.requestedBy, [reopened])));
+          anew = await readAnew(tx, ports, engineFile, stored);
+        }
+      }
     } catch (error) {
       if (error instanceof ParseRefused) return refuse(error.code);
       throw error;
@@ -818,6 +985,7 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
+    ...(made ? { engineEvents: parsed.events.events } : {}),
     checks: await withAccountEvidence(
       ports,
       householdId,
@@ -837,6 +1005,19 @@ export async function runParse(
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
+}
+
+/** ENG-05@engine FR 10: the person's own decision for the file names no existing account: none is picked for it. */
+async function toldNoAccount(
+  tx: ParseBatchesTx,
+  ports: Pick<ParsePorts, "newEngine">,
+  householdId: string,
+  job: ParseJob,
+): Promise<boolean> {
+  if (!(await ports.newEngine?.(householdId))) return false;
+  const slot = `file-account:${job.batchFileId}:${OWN_ACCOUNT}`;
+  const own = (await tx.decisions(job.batchId)).find((d) => d.slot === slot)?.decision;
+  return own?.kind === "file-account" && own.action !== "existing";
 }
 
 /**

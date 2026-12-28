@@ -194,14 +194,17 @@ export function statementOfEngine(
   holds: EngineAccount["holds"] | null,
   /** The person's answers in force are not empty (ENG-07@engine FR 9). */
   answered = false,
+  /** ENG-05@engine FR 10: the currency the person chose for the account, a new one's too. */
+  chosen: string | null = null,
 ): EngineStatement | null {
   const owned = reading.blocks.filter((block) => block.owner.value !== "skip");
   if ((old.checks.accounts?.accounts.length ?? 0) > 1 || owned.length > 1) return null;
   const before = new Map(old.events.events.map((event) => [event.row, event]));
   const operations = reading.tables.flatMap((table) => table.operations);
   const counted = new Set(operations.map(({ record }) => record));
-  // No account, or a currency the file leaves open: nothing is lent.
-  const unsettled = holds === null || reading.open.some(({ field }) => field === "currency");
+  // No account and no chosen currency, or a currency the file leaves open: nothing is lent.
+  const unsettled =
+    (holds === null && chosen === null) || reading.open.some(({ field }) => field === "currency");
   const events = [
     ...operations.map((operation) => eventOf(operation, before.get(operation.row), unsettled)),
     ...reading.report.flatMap((line) =>

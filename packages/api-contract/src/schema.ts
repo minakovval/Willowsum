@@ -22259,6 +22259,16 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         balanceCheck: "matches" | "differs" | "unknown";
+                        /** @description ENG-05@engine FR 10: the person's decisions the new reading would not keep; only for a file read anew */
+                        decisionsLost?: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "account-currency" | "file-accounts-confirm" | "account" | "balance" | "row" | "row-fields" | "fill-amount" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
                         examples: {
                             after: {
                                 amount: string;
@@ -22289,6 +22299,11 @@ export interface operations {
                             currencyBasisColumn: string | null;
                             multiCurrency: boolean;
                         };
+                        /** @description ENG-05@engine FR 10: the answers the choice asks again; only for a file read anew */
+                        reopened?: {
+                            field: string;
+                            table: number | null;
+                        }[];
                         rowsChanged: number;
                         rowsToAsk: number;
                     };
@@ -22348,7 +22363,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The decision does not fit the batch (IMPORT_DECISION_INVALID) */
+            /** @description The decision does not fit the batch (IMPORT_DECISION_INVALID); The file could not be read with this recipe (IMPORT_REPARSE_REFUSED); The parse request does not fit the batch (IMPORT_PARSE_INVALID) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -25084,6 +25099,10 @@ export interface operations {
                             open: {
                                 block: number | null;
                                 blocks: boolean;
+                                contradiction?: {
+                                    chosen: string;
+                                    file: string[];
+                                };
                                 example: number | null;
                                 field: string;
                                 table: number | null;

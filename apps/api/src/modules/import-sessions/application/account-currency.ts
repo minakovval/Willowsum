@@ -413,7 +413,13 @@ function accountReading(
     if (goesToExisting(at, review, key)) return e;
     const choice = at.get(`account-currency:${into}:${key}`);
     if (choice?.kind === "account-currency") {
-      if (!choice.multiCurrency) return inSingle(e, choice.currency!, one.has(accountKeyOf(e)), column());
+      if (!choice.multiCurrency) {
+        // ENG-05@engine FR 10: a currency the new engine gave an amount is never relabelled into another one.
+        const given = e.legs[0]?.currency ?? e.currency;
+        if (review.checks.engine && given !== null)
+          return given === choice.currency ? inCurrency(e, given) : asQuestion(e);
+        return inSingle(e, choice.currency!, one.has(accountKeyOf(e)), column());
+      }
       // «У кількох валютах»: each row stays in its own; one without any is never lent the account's.
       return e.currency === null ? asQuestion(e) : e;
     }
