@@ -11,10 +11,12 @@ import { syntheticRateFeed } from "./synthetic.ts";
 
 export {
   NBU_BASE_URL,
+  NBU_RANGE_BASE_URL,
   NBU_RATE_MAX,
   NBU_RATE_MIN,
   OFFICIAL_RATES_PORT,
   nbuRateFeed,
+  parseNbuRange,
   parseNbuRates,
 } from "./nbu.ts";
 export type { NbuFeedOptions } from "./nbu.ts";
@@ -24,6 +26,7 @@ export {
   ECB_RATE_MAX,
   ECB_RATE_MIN,
   ecbRateFeed,
+  parseEcbHistory,
   parseEcbRates,
 } from "./ecb.ts";
 export type { EcbFeedOptions } from "./ecb.ts";
@@ -42,7 +45,8 @@ export interface LiveFeedOptions extends NbuFeedOptions {
  */
 export function liveRateFeed(options: LiveFeedOptions = {}): FxRateFeed {
   const { ecb, ...nbu } = options;
-  return { ...combinedRateFeed([nbuRateFeed(nbu), ecbRateFeed(ecb)]), name: "nbu" };
+  const past = nbu.history === undefined ? {} : { history: nbu.history };
+  return { ...combinedRateFeed([nbuRateFeed(nbu), ecbRateFeed({ ...ecb, ...past })]), name: "nbu" };
 }
 
 /** Both implementations of the feed (ARC-05 FR 2): synthetic, and the live pair of sources. */

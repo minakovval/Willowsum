@@ -1,5 +1,5 @@
 import type { Decimal } from "@willowsum/domain-kernel";
-import type { PivotRate } from "../domain/index.ts";
+import type { PivotRate, StoredHistory } from "../domain/index.ts";
 
 /**
  * The provider abstraction of exchange rates (VAL-05 FR 5): one interface for every source of official rates
@@ -10,6 +10,11 @@ export interface FxRateFeed {
   readonly name: string;
   /** Official rates of every currency the source publishes for `date` (YYYY-MM-DD), never of a later date. */
   dailyRates(date: string): Promise<readonly PivotRate[]>;
+  /**
+   * The rates of every day from `from` to `to` (the past and today), in one request to each source. A source
+   * without past rates (the synthetic one) has no such method. It includes what `dailyRates(to)` would give.
+   */
+  ratesBetween?(from: string, to: string): Promise<readonly PivotRate[]>;
 }
 
 /** The currency a stored rate is quoted in: the hryvnia (NBU, the default) or the euro (ECB; VAL-05@accounts FR 3). */
@@ -24,13 +29,19 @@ export interface RatesOfDate {
 
 /** The rate history in the module's own schema (VAL-05: history with source and date). */
 export interface FxRateStore {
-  /** Writes the rates of one successful update (an existing rate of the same date and currency is replaced). */
+  /**
+   * Writes the rates of one successful update, all or none. An existing rate of the same date and currency is
+   * replaced, except one dated before `keepStoredBefore`: a loaded past never changes a stored rate.
+   */
   saveUpdate(update: {
     readonly rates: readonly PivotRate[];
     readonly feed: string;
     readonly requestedDate: string;
     readonly completedAt: number;
+    readonly keepStoredBefore?: string;
   }): Promise<void>;
+  /** What is stored of the past since `edge`, up to `today`; without it only today's rates are ever asked. */
+  storedHistory?(edge: string, today: string): Promise<StoredHistory>;
   /** When the last successful update finished (ms), or null when there was none. */
   lastSuccessAt(): Promise<number | null>;
   /** The latest date on or before `date` that has rates of all `currencies` from one source, with those rates. */

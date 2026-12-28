@@ -5,34 +5,59 @@ import type { FxRateStore, RatesOfDate } from "../../application/index.ts";
 /** The rate tables by base currency (fixed names, never from input): the NBU's to the hryvnia, the ECB's to the euro. */
 const TABLES = { UAH: "rates", EUR: "eur_rates" } as const;
 
+/** Rows of one INSERT: a loaded past is tens of thousands of rows, written in portions of one transaction. */
+const WRITE_PORTION = 5000;
+
 /** The rate history through the module's own role (ARC-01; tables in migrations/0001_rates.sql). */
 export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
   return {
-    async saveUpdate({ rates, feed, requestedDate, completedAt }) {
+    async saveUpdate({ rates, feed, requestedDate, completedAt, keepStoredBefore }) {
       const at = new Date(completedAt);
       await db.transaction(async (q) => {
         for (const base of ["UAH", "EUR"] as const) {
-          const part = rates.filter((r) => (r.base ?? "UAH") === base);
-          if (part.length === 0) continue;
-          await q.query(
-            `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
-             SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
-             ON CONFLICT (rate_date, currency)
-             DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at`,
-            [
-              part.map((r) => r.date),
-              part.map((r) => r.currency),
-              part.map((r) => r.rate.toFixed()),
-              part.map((r) => r.source),
-              at,
-            ],
-          );
+          const ofBase = rates.filter((r) => (r.base ?? "UAH") === base);
+          for (let i = 0; i < ofBase.length; i += WRITE_PORTION) {
+            const part = ofBase.slice(i, i + WRITE_PORTION);
+            await q.query(
+              `INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)
+               SELECT d, c, r::numeric, s, $5 FROM unnest($1::date[], $2::text[], $3::text[], $4::text[]) AS t(d, c, r, s)
+               ON CONFLICT (rate_date, currency)
+               DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = EXCLUDED.fetched_at
+               WHERE $6::date IS NULL OR EXCLUDED.rate_date >= $6::date`,
+              [
+                part.map((r) => r.date),
+                part.map((r) => r.currency),
+                part.map((r) => r.rate.toFixed()),
+                part.map((r) => r.source),
+                at,
+                keepStoredBefore ?? null,
+              ],
+            );
+          }
         }
+        // The currencies of the update, not its rows: a loaded past has many dates of each.
+        const currencies = new Set(rates.map((r) => `${r.base ?? "UAH"}|${r.currency}`)).size;
         await q.query(
           `INSERT INTO updates (feed, requested_date, currencies, completed_at) VALUES ($1, $2, $3, $4)`,
-          [feed, requestedDate, rates.length, at],
+          [feed, requestedDate, currencies, at],
         );
       });
+    },
+    async storedHistory(edge, today) {
+      // Missing days lie between a stored day and the next one (after the last stored day: up to yesterday).
+      const { rows } = await db.transaction((q) =>
+        q.query<{ nbu: string | null; ecb: string | null; missing: string | null }>(
+          `SELECT
+             (SELECT to_char(min(rate_date), 'YYYY-MM-DD') FROM rates WHERE source = 'NBU') AS nbu,
+             (SELECT to_char(min(rate_date), 'YYYY-MM-DD') FROM eur_rates WHERE source = 'ECB') AS ecb,
+             (SELECT to_char(min(greatest(rate_date + 1, $1::date)), 'YYYY-MM-DD')
+              FROM (SELECT rate_date, lead(rate_date, 1, $2::date) OVER (ORDER BY rate_date) AS next
+                    FROM (SELECT DISTINCT rate_date FROM rates WHERE source = 'NBU' AND rate_date <= $2::date) d) n
+              WHERE next > rate_date + 1 AND next > $1::date) AS missing`,
+          [edge, today],
+        ),
+      );
+      return { nbuFirst: rows[0]!.nbu, ecbFirst: rows[0]!.ecb, nbuMissingFrom: rows[0]!.missing };
     },
     async lastSuccessAt() {
       const { rows } = await db.transaction((q) =>
@@ -101,9 +126,11 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
       // One query for every request of both tables (security review of PR #129: no lookup per currency and day;
       // DAT-01@PoC FR 12: the ECB's rates of VAL-05@accounts FR 3 come in the same query). `src`: both rate tables,
       // each row with its base. `days`: the dates with rates of every currency of a pair from one source in the
-      // pair's table, up to the latest requested date. For each requested date the window carries forward the
-      // latest such day on or before it (a day sorts before a request of the same date), so a rate from after the
-      // requested date is never picked.
+      // pair's table, up to the latest requested date; at most one row per pair and date (the primary key is
+      // (rate_date, currency), so a second source cannot also hold both). `marks` puts the days and the asked dates
+      // on one line, a day before a request of the same date, and `numbered` opens a group at each day. So a group
+      // is one day row and the requests up to the next day: `max` over it only copies that day's values to them
+      // (NFR-04@accounts: no join back to `days`). A rate from after the requested date is never picked.
       const { rows } = await db.transaction((q) =>
         q.query<{
           base: string;
@@ -132,19 +159,22 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
              GROUP BY p.base, p.a, p.b, r.rate_date, r.source
              HAVING count(*) = CASE WHEN p.b IS NULL THEN 1 ELSE 2 END),
            marks AS (
-             SELECT base, a, b, d AS at, NULL::date AS day, 1 AS kind FROM req
+             SELECT base, a, b, d AS at, NULL::date AS day, NULL::text AS source,
+                    NULL::numeric AS ra, NULL::numeric AS rb, 1 AS kind
+             FROM req
              UNION ALL
-             SELECT base, a, b, rate_date, rate_date, 0 FROM days),
-           latest AS (
-             SELECT base, a, b, at, kind,
-                    max(day) OVER (PARTITION BY base, a, b ORDER BY at, kind ROWS UNBOUNDED PRECEDING) AS day
-             FROM marks)
-           SELECT l.base, l.a, l.b, to_char(l.at, 'YYYY-MM-DD') AS asked, to_char(y.rate_date, 'YYYY-MM-DD') AS d,
-                  y.source AS s, y.ra::text AS ra, y.rb::text AS rb
-           FROM latest l
-           LEFT JOIN days y
-             ON y.base = l.base AND y.a = l.a AND y.b IS NOT DISTINCT FROM l.b AND y.rate_date = l.day
-           WHERE l.kind = 1`,
+             SELECT base, a, b, rate_date, rate_date, source, ra, rb, 0 FROM days),
+           numbered AS (
+             SELECT base, a, b, at, day, source, ra, rb, kind,
+                    count(day) OVER (PARTITION BY base, a, b ORDER BY at, kind ROWS UNBOUNDED PRECEDING) AS grp
+             FROM marks),
+           carried AS (
+             SELECT base, a, b, at, kind, max(day) OVER w AS day, max(source) OVER w AS source,
+                    max(ra) OVER w AS ra, max(rb) OVER w AS rb
+             FROM numbered WINDOW w AS (PARTITION BY base, a, b, grp))
+           SELECT base, a, b, to_char(at, 'YYYY-MM-DD') AS asked, to_char(day, 'YYYY-MM-DD') AS d,
+                  source AS s, ra::text AS ra, rb::text AS rb
+           FROM carried WHERE kind = 1`,
           [keyed.map((k) => k.base), keyed.map((k) => k.a), keyed.map((k) => k.b), keyed.map((k) => k.date)],
         ),
       );

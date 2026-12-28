@@ -17,6 +17,7 @@ import { createSourceQueue } from "./queue.ts";
  */
 export const ECB_RATES_PORT = defineProviderPort("ecb-fx-rates", {
   dailyRates: { idempotent: true, fields: [], path: "eurofxref-daily.xml" },
+  ratesBetween: { idempotent: true, fields: [], path: "eurofxref-hist.xml" },
 });
 
 /** The public reference-rate file of the European Central Bank; no account or key (docs/ops/integrations.md). */
@@ -28,7 +29,16 @@ export interface EcbFeedOptions {
   readonly clock?: ProviderClientOptions["clock"];
   readonly random?: ProviderClientOptions["random"];
   readonly policy?: ProviderClientOptions["policy"];
+  /** Also offers the past (`ratesBetween`); the scheduler turns it on. */
+  readonly history?: boolean;
 }
+
+/**
+ * Limits of the history file alone (8.3 MB in 2026, all days since 1999): a larger answer and a longer wait than
+ * the daily file's, and no HTTP retries — a failed load is retried by the schedule, for today only.
+ */
+export const ECB_HISTORY_MAX_BYTES = 16 * 1024 * 1024;
+export const ECB_HISTORY_TIMEOUT_MS = 60_000;
 
 /** Plausibility bound of «1 EUR = x currency»: the file spans about 0.7 to 30 000 (an inverted bound check). */
 export const ECB_RATE_MIN = "0.0001";
@@ -48,6 +58,11 @@ export function parseEcbRates(text: string, requestedDate: string): PivotRate[] 
   if (!day) throw new Error("No date in the answer");
   const date = day[1]!;
   if (date > requestedDate) throw new Error("A rate of a later date than asked");
+  return ratesOfDay(text, date);
+}
+
+/** The rates of one `<Cube time>` block (`text` holds that day only). */
+function ratesOfDay(text: string, date: string): PivotRate[] {
   const rates: PivotRate[] = [];
   const seen = new Set<string>();
   for (const m of text.matchAll(/<Cube\s+currency=["']([A-Z]{3})["']\s+rate=["']([^"']*)["']\s*\/>/g)) {
@@ -65,6 +80,29 @@ export function parseEcbRates(text: string, requestedDate: string): PivotRate[] 
   }
   if (rates.length === 0) throw new Error("No known currency in the answer");
   return rates;
+}
+
+/**
+ * The history file has the same `<Cube time>` blocks, one per working day. Kept are the days from `from` to `to`
+ * and always the latest day up to `to` (the one the daily file would give: a range of a weekend has no day of its
+ * own). Other days are not read. The answer is refused whole as the daily one is, or when a day comes twice.
+ */
+export function parseEcbHistory(text: string, from: string, to: string): PivotRate[] {
+  const days = [...text.matchAll(/<Cube\s+time=["'](\d{4}-\d{2}-\d{2})["']\s*>/g)].map((m, i, all) => ({
+    date: m[1]!,
+    start: m.index,
+    end: all[i + 1]?.index ?? text.length,
+  }));
+  const latest = days.reduce((max, d) => (d.date <= to && d.date > max ? d.date : max), "");
+  if (latest === "") throw new Error("No day up to the asked date in the answer");
+  const seen = new Set<string>();
+  return days
+    .filter((d) => d.date <= to && (d.date >= from || d.date === latest))
+    .flatMap((d) => {
+      if (seen.has(d.date)) throw new Error("A day listed twice");
+      seen.add(d.date);
+      return ratesOfDay(text.slice(d.start, d.end), d.date);
+    });
 }
 
 /** Working implementation: `GET <base>/eurofxref-daily.xml` over the adapter kit. */
@@ -85,16 +123,50 @@ export function ecbRateFeed(options: EcbFeedOptions = {}): FxRateFeed {
     fetch: queue.counted(options.fetch ?? ((request) => globalThis.fetch(request))),
   });
   const op = ECB_RATES_PORT.operations.dailyRates;
-  return {
+  const historyClient = createProviderClient({
+    provider: "ecb-fx-rates:ecb",
+    ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.random ? { random: options.random } : {}),
+    policy: { ...options.policy, timeoutMs: ECB_HISTORY_TIMEOUT_MS, retry: { maxAttempts: 1 } },
+  });
+  const historyHttp = createProviderHttp({
+    baseUrl: options.baseUrl ?? ECB_BASE_URL,
+    client: historyClient,
+    fetch: queue.counted(options.fetch ?? ((request) => globalThis.fetch(request))),
+    maxBytes: ECB_HISTORY_MAX_BYTES,
+  });
+  const historyOp = ECB_RATES_PORT.operations.ratesBetween;
+  const asDate = (date: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A rates date is YYYY-MM-DD");
+    return date;
+  };
+  const feed: FxRateFeed = {
     name: "ecb",
     async dailyRates(date) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A rates date is YYYY-MM-DD");
+      asDate(date);
       return queue.run(date, () =>
         http.getText(op, {}, (text) => {
           try {
             return parseEcbRates(text, date);
           } catch {
             throw new ProviderError("invalid-response", client.provider, op.name);
+          }
+        }),
+      );
+    },
+  };
+  if (!options.history) return feed;
+  return {
+    ...feed,
+    async ratesBetween(from, to) {
+      asDate(from);
+      asDate(to);
+      return queue.run(`${from}..${to}`, () =>
+        historyHttp.getText(historyOp, {}, (text) => {
+          try {
+            return parseEcbHistory(text, from, to);
+          } catch {
+            throw new ProviderError("invalid-response", historyClient.provider, historyOp.name);
           }
         }),
       );

@@ -167,3 +167,44 @@ export function ecbIsCurrent(ecbDate: string, nbuDate: string): boolean {
   const days = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
   return days(nbuDate) - days(ecbDate) <= ECB_MAX_LAG_DAYS;
 }
+
+/**
+ * How far back past rates are loaded (VAL-05@accounts). The NBU's range endpoint refuses more than 3 years with all
+ * currencies in one request, and the NBU is asked once a day (FR 2), so the whole past has to fit into one request.
+ * A later change may add older portions, one a day, if the owner agrees.
+ */
+export const HISTORY_YEARS = 3;
+/** The history counts as loaded when it begins at most this many days after its edge (holidays, a passing day). */
+export const HISTORY_SLACK_DAYS = 7;
+
+const addDays = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The first day of the loaded history: today minus 3 years plus 1 day, so that the range is never longer. */
+export function historyStart(today: string): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() - HISTORY_YEARS);
+  return addDays(d.toISOString().slice(0, 10), 1);
+}
+
+/** What the store already holds of the past. */
+export interface StoredHistory {
+  /** The earliest day with an NBU rate, or null. */
+  readonly nbuFirst: string | null;
+  /** The earliest day with an ECB rate, or null. */
+  readonly ecbFirst: string | null;
+  /** The earliest day without NBU rates after a stored one, from the history's edge up to yesterday, or null. */
+  readonly nbuMissingFrom: string | null;
+}
+
+/**
+ * From which day an update asks the sources, or null for today only: the history's edge while either source's
+ * history does not reach it, else the first day missed (the server was off; the NBU sets a rate for every
+ * calendar day).
+ */
+export function historyFrom(today: string, stored: StoredHistory): string | null {
+  const edge = historyStart(today);
+  const late = addDays(edge, HISTORY_SLACK_DAYS);
+  const reaches = (first: string | null) => first !== null && first <= late;
+  return reaches(stored.nbuFirst) && reaches(stored.ecbFirst) ? stored.nbuMissingFrom : edge;
+}
