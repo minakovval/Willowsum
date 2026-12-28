@@ -986,12 +986,15 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   // Two figure columns are a question of their own, and a column named a balance holds no amounts.
   if (found.amounts.length !== 1 || typeof amount !== "number") return null;
   const { hint } = context.table.figures.get(amount)!;
-  if (hint.balance || hint.fee || hint.contradicts || hint.quantity) return null;
+  if (hint.balance || hint.fee || hint.namesFee || hint.contradicts || hint.quantity) return null;
   // `uncheckedMoney` looks beside a balance and there is none: money that is not read may be the amounts themselves.
-  const { data, headers, texts, unreadColumns } = context.table;
+  const { data, headers, texts, currencies, figures, unreadColumns } = context.table;
   if (unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
   const cellsOf = (column: number) => data.map((record) => context.input.cells[record]![column] ?? "");
-  if (texts.some((column) => mayBeMoney(headers[column]!, cellsOf(column), hint.amount))) return null;
+  // Whole figures that grow by one are taken for a counter and codes for currencies, whatever the header says of money.
+  const counted = [...figures.values()].filter((own) => own.excluded && !own.hint.quantity);
+  const beside = [...texts, ...currencies, ...counted.map((own) => own.column)];
+  if (beside.some((column) => mayBeMoney(headers[column]!, cellsOf(column), hint.amount))) return null;
   const only = judgeFee(context, { amount, balance: null }, true);
   if (!only || context.work.cut) return null;
   const { set, direction, operations, clean, feeOpen } = only;
