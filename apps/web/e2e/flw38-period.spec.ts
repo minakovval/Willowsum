@@ -300,7 +300,7 @@ test.describe("FLW-38@poc FR 5: the plan for the next period", () => {
 test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік»", () => {
   const bars = () => main().getByRole("button", { name: /^Витрати, / });
 
-  test("FLW-38@poc FR 6: «Тренд» — columns of spending for «1М · 3М · 1Р · Усе», the lines of income and plan, the filter of a category, the view button inactive, a column opens the transactions of the period", async () => {
+  test("FLW-38@poc FR 6: «Тренд» — columns of spending for «1М · 3М · 1Р · Усе», the plan marks, the filter of a category, the view button inactive, a column opens the transactions of the period", async () => {
     await open("/planning/budget/trend");
     await expect(bars()).toHaveCount(6);
     await main().getByRole("radio", { name: "1М" }).check();
@@ -310,8 +310,9 @@ test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік
     await main().getByRole("radio", { name: "Усе" }).check();
     await expect(bars()).toHaveCount(6);
     await main().getByRole("radio", { name: "1Р" }).check();
-    await expect(main()).toContainText(`Дохід · ${label(last)}`);
-    await expect(main()).toContainText(`Бюджет · ${label(last)}`);
+    await expect(main()).toContainText("План");
+    await expect(main().locator(".ws-chart-target-mark")).not.toHaveCount(0);
+    await expect(main().locator("path.ws-chart-line, path.ws-chart-step-path")).toHaveCount(0);
     // The only view is «Стовпчики»: its button is shown inactive.
     await expect(main().getByRole("button", { name: "Вигляд: Стовпчики" })).toHaveAttribute(
       "aria-disabled",
