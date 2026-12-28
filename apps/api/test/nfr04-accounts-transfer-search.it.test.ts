@@ -477,4 +477,20 @@ describe("after a new transaction only what is needed is read", () => {
       await db.owner.query("RESET search_path");
     }
   });
+
+  it("NFR-04@accounts IMP-03@PoC FR 14: over 500 operations of another currency near a row that fit it by no rate do not hide its flag", async () => {
+    const household = randomUUID();
+    const current = await account(household);
+    const other = await account(household);
+    const lone = await add(household, { account: current, amount: "-8.00", date: day(4), counterparty: OWN });
+    await db.owner.query(
+      `INSERT INTO transactions.transactions
+         (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
+       SELECT $1, gen_random_uuid(), $2, gen_random_uuid(), 900000 + n, 'UAH', $3::date, 'Кава'
+         FROM generate_series(1, 501) AS n`,
+      [household, other, day(4)],
+    );
+    const fresh = await add(household, { account: current, amount: "-3.00", date: day(19) });
+    expect((await run(household, [fresh])).flags).toEqual([`${lone}:transfer-words+own-account-words`]);
+  });
 });

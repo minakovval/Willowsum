@@ -127,10 +127,13 @@ export async function flagOneSidedTransfers(
   return flagged;
 }
 
+/** The most candidate pairs one read of `unproposed` looks at: pairs of two currencies are candidates at any amount. */
+const UNPROPOSED_MAX = 20_000;
+
 /**
  * `items` without those that are a side of a scored candidate: their pair may wait for «Підтвердити». A read capped at
- * `CANDIDATES_MAX` pairs cannot tell that for every id, so the ids are read in halves until each read is whole; one id
- * whose pairs alone pass the cap has a pair and gets no flag.
+ * `UNPROPOSED_MAX` cannot tell that for every id: those it did not find are read again in halves until each read is
+ * whole. One id whose candidates alone pass the cap, none of the read ones scored, stays without a flag.
  */
 async function unproposed<T extends { readonly transactionId: string }>(
   deps: ProposalDeps,
@@ -140,19 +143,18 @@ async function unproposed<T extends { readonly transactionId: string }>(
   const { candidates, more } = await listProposals(
     deps,
     householdId,
-    undefined,
+    UNPROPOSED_MAX,
     items.map((i) => i.transactionId),
   );
-  if (more) {
-    if (items.length === 1) return [];
-    const half = Math.ceil(items.length / 2);
-    return [
-      ...(await unproposed(deps, householdId, items.slice(0, half))),
-      ...(await unproposed(deps, householdId, items.slice(half))),
-    ];
-  }
   const proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
-  return items.filter((i) => !proposed.has(i.transactionId));
+  const rest = items.filter((i) => !proposed.has(i.transactionId));
+  if (!more || rest.length === 0) return rest;
+  if (items.length === 1) return [];
+  const half = Math.ceil(rest.length / 2);
+  return [
+    ...(await unproposed(deps, householdId, rest.slice(0, half))),
+    ...(await unproposed(deps, householdId, rest.slice(half))),
+  ];
 }
 
 /** FR 23 «Шукати пари знову»: the proposals again over every free transaction, and the one-sided transfers flagged. */
