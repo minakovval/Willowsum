@@ -18,7 +18,8 @@ export function sameMismatch({ checks: before }: FileReview, { checks: after }: 
 /**
  * ENG-05@engine FR 10, AC 10: what the parse job keeps of a file's decisions when the new engine reads it again. The same
  * bytes number the records alike, so a row's decision goes by its number, kept only if the new checks still take it.
- * «Імпортувати все одно» is made again: that repeat depends on the account. `held` — slots the caller keeps itself.
+ * What was said of the account (its repeats, its balance, that it is the right one) is asked of another anew. `held` —
+ * slots the caller keeps itself.
  */
 export function carryReread(
   before: FileReview,
@@ -50,8 +51,9 @@ export function carryReread(
     try {
       const gone = "row" in stored && !rows.has(stored.row);
       const stale =
+        stored.kind === "account" ||
         (stored.kind === "row" && stored.action === "import-anyway") ||
-        (stored.kind === "balance" && !sameMismatch(before, after));
+        (stored.kind === "balance" && !(before.accountId === after.accountId && sameMismatch(before, after)));
       if (gone || stale) throw new DecisionRefused("NOT_IN_CHECKS", 0);
       const decision = checkDecision(
         stored,

@@ -17,6 +17,7 @@ import {
 } from "./parse.ts";
 import { createReparseGate, previewCurrencyChoice, type ReparseContext } from "./reparse.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { carryReread } from "./reread-decisions.ts";
 import { readiness, slotOf, type Decided, type DecisionInput, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
@@ -357,5 +358,45 @@ describe("ENG-05@engine: rows left out and reopened answers after a re-read", ()
       return answer;
     });
     await expect(w.preview("UAH")).rejects.toBeInstanceOf(BatchStateErrorFor);
+  });
+});
+
+describe("IMP-05 FR 4: «Так, це правильний рахунок» is about one account", () => {
+  it("IMP-05 FR4: asks again when the file moves to another account it does not match either", async () => {
+    const w = await world(proven("EUR"), { accountId: EUR });
+    await w.choose(existing(CHF));
+    expect(w.refusals().map((r) => r.code)).toContain("confirm-account");
+    await w.choose({ kind: "account", fileId: FILE } as DecisionInput);
+    expect(w.refusals().map((r) => r.code)).not.toContain("confirm-account");
+    await w.choose(existing(UAH));
+    expect(w.review().checks.account.status).toBe("mismatch");
+    expect(w.refusals().map((r) => r.code)).toContain("confirm-account");
+  });
+});
+
+describe("IMP-17@engine FR 2: «оновити залишок» is about one account's balance", () => {
+  const mismatch = (accountId: string | null) =>
+    ({
+      batchFileId: FILE,
+      accountId,
+      accountCurrency: "EUR",
+      checks: {
+        bounds: { closing: "799.99", currency: "EUR" },
+        flags: [{ code: "checksum-mismatch", severity: "blocking", difference: "-0.01" }],
+        signs: { rows: [], unconfirmed: [], card: null },
+        account: { status: "match" },
+        engine: { open: [], systemAnswered: 0, review: null },
+      },
+    }) as unknown as FileReview;
+  const update = decided({ kind: "balance", fileId: FILE, choice: "update" });
+
+  it.each([
+    ["the same account keeps it", EUR, ["balance"], []],
+    ["another account of the same currency is asked again", EUR2, [], ["balance"]],
+  ])("IMP-17@engine FR2: %s", (_name, accountId, kept, asked) => {
+    const [before, after] = [mismatch(EUR), mismatch(accountId)];
+    const { carried, lost } = carryReread(before, after, [before], [update], [], new Set());
+    expect(carried.map((d) => d.decision.kind)).toEqual(kept);
+    expect(lost.map((d) => d.decision.kind)).toEqual(asked);
   });
 });
