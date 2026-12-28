@@ -71,6 +71,21 @@ describe("ENG-08@engine: the words of a card", () => {
     expect([spent, got]).toEqual(["витрата 12,50 €", "надходження 12,50 €"]);
   });
 
+  it("IMP-05@engine AC6: while the number is unread the sum is not a second question of its own", () => {
+    const number = [
+      { answers: { tables: { "0": { number: "comma" } } }, reads: [] },
+      { answers: { tables: { "0": { number: "dot" } } }, reads: [] },
+    ];
+    const reading = readingOf([
+      { field: "number", variants: number, example: null },
+      { field: "amount", variants: [], example: null },
+    ]);
+    const card = cardOf(reading, context(reading))!;
+    expect(card.questions).toBe(1);
+    expect(card.fields[0]!.note).toBeNull();
+    expect(new Set(card.fields[0]!.options.map((o) => o.label)).size).toBe(2);
+  });
+
   it("ENG-08@engine FR8: the answers of several filled fields are one request that keeps every direction", () => {
     expect(
       mergedAnswers([

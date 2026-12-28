@@ -281,8 +281,14 @@ function rowsAffected(fields: readonly OpenField[], reading: Reading): number {
 /** The card of a file, or null: nothing of it is open that changes what is written (ENG-08@engine FR 1, AC 11). */
 export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   const w: Words = (key, params) => translate(ctx.locale, `importCard.${key}` as MessageKey, params);
-  const open = reading.open.filter(
+  const asked = reading.open.filter(
     (f) => f.blocks && ctx.asked.some((a) => a.field === f.field && a.table === f.table),
+  );
+  // With the number unread the engine has no sum to offer yet: that question comes first, not a way out beside it.
+  const numberAsked = (table: number | null) =>
+    asked.some((f) => f.field === "number" && f.table === table && f.variants.length > 0);
+  const open = asked.filter(
+    (f) => !(f.field === "amount" && f.variants.length === 0 && f.unshown === 0 && numberAsked(f.table)),
   );
   if (open.length === 0) return null;
   const answerable = open.filter((f) => f.variants.length > 0);

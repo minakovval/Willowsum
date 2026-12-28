@@ -178,7 +178,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ENG-08@engine: the card", () => {
-  it("ENG-08@engine FR1: the card asks only the open fields that change what is written — a harmless one is not there", async () => {
+  it("ENG-08@engine: the card asks only the open fields that change what is written — a harmless one is not there", async () => {
     show(
       api({
         reading: readingOf([
@@ -207,7 +207,7 @@ describe("ENG-08@engine: the card", () => {
     expect(plain(c.textContent)).toContain("Відповідь вплине на 3 рядки.");
   });
 
-  it("ENG-08@engine FR3: the card says which row it shows and opens the original at it", async () => {
+  it("ENG-08@engine: the card says which row it shows and opens the original at it", async () => {
     const user = userEvent.setup();
     const { client, calls } = api({ reading: joint() });
     show(client);
@@ -285,7 +285,7 @@ describe("ENG-08@engine: the card", () => {
     expect(calls.filter((x) => x.path.endsWith("/reading"))).toEqual([]);
   });
 
-  it("ENG-08@engine EC5: the date order and the year stand apart on one screen", async () => {
+  it("ENG-08@engine: edge case 5 — the date order and the year stand apart on one screen", async () => {
     show(
       api({
         reading: readingOf([
@@ -309,7 +309,7 @@ describe("ENG-08@engine: the card", () => {
     await title(/^2 питання перед записом$/);
   });
 
-  it("ENG-08@engine EC6: no one row serves both fields — the variants show two rows, each for its own", async () => {
+  it("ENG-08@engine: edge case 6 — no one row serves both fields — the variants show two rows, each for its own", async () => {
     const reading = readingOf([
       {
         field: "date-order",
@@ -353,7 +353,7 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
     expect(apply().getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("IMP-08@engine FR3: the direction is «витрата» or «надходження» of the sum; the rows that wait for it are not «rows that cannot be imported»", async () => {
+  it("IMP-08@engine: the direction is «витрата» or «надходження» of the sum; the rows that wait for it are not «rows that cannot be imported»", async () => {
     const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
     show(api({ reading: readingOf([{ field: "direction", variants }]), errors: 3 }).client);
     const c = await card();
@@ -365,7 +365,7 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
     expect(screen.queryByRole("button", { name: "Пропустити ці рядки" })).toBeNull();
   });
 
-  it("IMP-08@engine FR3: an answer that opens a field again marks it «потрібно підтвердити знову»", async () => {
+  it("ENG-08@engine: an answer that opens a field again marks it «потрібно підтвердити знову»", async () => {
     const user = userEvent.setup();
     const direction = readingOf([
       { field: "direction", variants: variantsOf(["dmy"], ["as-marked", "reversed"]) },

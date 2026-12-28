@@ -24,7 +24,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ENG-08@engine FR 1–3, FR 8 and ENG-06@engine FR 8: what the confirmation card is shown from, on a real PostgreSQL
+ * ENG-08@engine FR 2, FR 8 and ENG-06@engine FR 8: what the confirmation card is shown from, on a real PostgreSQL
  * through the real API, the real isolated workers and the space's real key. The flag is the test's port. Every file
  * here is invented.
  */
@@ -311,8 +311,8 @@ describe("ENG-06@engine FR 8: the columns of a reading", () => {
   });
 });
 
-describe("ENG-08@engine FR 5: the answer on a long file", () => {
-  it("ENG-08@engine FR 5: 5000 rows with an unproven date order are read again with the answer through the API", async () => {
+describe("the answer on a long file (timing is told, not asserted: no item is covered here)", () => {
+  it("5000 rows with an unproven date order are read again with the answer through the API", async () => {
     const space = await newSpace();
     const rows = Array.from({ length: 5000 }, (_, i) =>
       i % 2 ? `05.04.2026;Shop ${i};-5.00` : `03.04.2026;Shop ${i};-10.00`,
@@ -331,6 +331,55 @@ describe("ENG-08@engine FR 5: the answer on a long file", () => {
     expect((await shown(space, b)).open.map((o) => o.field)).not.toContain("date-order");
     // The 2 s of AC 1 is asserted on the engine's re-read (read-engine-file.test.ts); the whole request, with the
     // duplicates and the database, is only told here.
-    process.stdout.write(`ENG-08 FR 5: the answer on 5000 rows took ${Math.round(took)} ms\n`);
+    process.stdout.write(`ENG-08: the answer on 5000 rows took ${Math.round(took)} ms\n`);
   }, 60_000);
+});
+
+/** Days past the twelfth and numbers that read two ways: only the number is in question. */
+const THREE_DIGITS = csv("23.04.2026;A;-1.234", "24.04.2026;B;-2.500", "25.04.2026;C;4.125");
+
+type After = { amount: string | null; date: string | null };
+const answered = async (space: Space, b: Batch, view: Reading, set: unknown): Promise<After[]> => {
+  const res = await call(space, "POST", answers(b), { parseId: view.parseId, set });
+  expect(res.statusCode, res.body).toBe(200);
+  return (res.json().changes as { after: After }[]).map((c) => c.after);
+};
+
+describe("IMP-05@engine, IMP-08@engine: the questions of a file", () => {
+  it("IMP-05@engine AC6: numbers like «1.234» with nothing to prove them are asked with one row in both readings, and the chosen one reads the whole column", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, THREE_DIGITS);
+    const view = await shown(space, b);
+    const number = view.open.find((o) => o.field === "number")!;
+    const amount = view.open.find((o) => o.field === "amount")!;
+    // One list of row readings for both: the card asks it once.
+    expect(amount.variants.map((v) => v.answers)).toEqual(number.variants.map((v) => v.answers));
+    const sums = number.variants.map((v) => v.reads![0]!.magnitude);
+    expect([...new Set(sums)].sort()).toEqual(["1.234", "1234"]);
+    const thousands = number.variants.find((v) => v.reads![0]!.amount === "-1234")!;
+    const after = await answered(space, b, view, thousands.answers);
+    expect(after.map((r) => r.amount)).toEqual(["-1234", "-2500", "4125"]);
+    expect((await shown(space, b)).open).toEqual([]);
+  });
+
+  it("IMP-05@engine AC8: a column of dates with no day past the twelfth is one question of the day and month, on one row", async () => {
+    const space = await newSpace();
+    const view = await shown(space, await parsed(space, AMBIGUOUS));
+    expect(view.open.filter((o) => o.field === "date-order")).toHaveLength(1);
+    const date = view.open.find((o) => o.field === "date-order")!;
+    expect(date.example).not.toBeNull();
+    expect(new Set(date.variants.map((v) => v.reads![0]!.record))).toEqual(new Set([date.example]));
+  });
+
+  it("IMP-08@engine: the direction the person chose is the direction of every row", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, csv("23.04.2026;A;12.50", "24.04.2026;B;3.00", "25.04.2026;C;4.00"));
+    const view = await shown(space, b);
+    // The engine names the field by the sum: its two readings differ only in the direction.
+    const [direction] = view.open;
+    expect(view.open).toHaveLength(1);
+    const spent = direction!.variants.find((v) => v.reads![0]!.amount!.startsWith("-"))!;
+    const after = await answered(space, b, view, spent.answers);
+    expect(after.map((r) => r.amount)).toEqual(["-12.5", "-3", "-4"]);
+  });
 });
