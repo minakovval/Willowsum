@@ -56,8 +56,9 @@ const monthSchema = z.object({
   expenses: moneySchema,
   netFlow: moneySchema,
   savingsRate: rateSchema,
-  /** FR 9: uncategorized inflows lowered the spending — the screen's hint. */
-  uncategorizedInflows: z.object({ count: z.number().int(), amount: moneySchema }),
+  uncategorizedInflows: z.object({ count: z.number().int(), amount: moneySchema }).meta({
+    description: "Inflows without a category: neither income nor spending — the screen's hint (FR 9)",
+  }),
   ...flowsSchema,
 });
 
@@ -84,8 +85,10 @@ const reportSchema = z.object({
   }),
   /** Edge case 2: the loans whose payments were not split for want of a rate — «внесіть ставку». */
   loansWithoutRate: z.array(z.string()),
-  /** FR 8, edge case 3: «Перекази без пари» — one-sided operations awaiting their pair, left out. */
-  unpairedTransfers: z.number().int(),
+  unpairedTransfers: z.number().int().meta({
+    description:
+      "Operations of proposed pairs not yet confirmed — a note: they count by category, except a debit to a loan (FR 7, FR 8)",
+  }),
   /** FR 12, edge case 4: «приблизно» — amounts at the nearest rate; amounts without any rate are left out. */
   approximate: z.object({
     nearestRateCount: z.number().int(),

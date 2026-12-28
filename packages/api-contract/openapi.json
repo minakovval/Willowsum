@@ -26433,7 +26433,8 @@
                               "count",
                               "amount"
                             ],
-                            "additionalProperties": false
+                            "additionalProperties": false,
+                            "description": "Inflows without a category: neither income nor spending — the screen's hint (FR 9)"
                           },
                           "goalContributions": {
                             "type": "object",
@@ -26831,7 +26832,8 @@
                     "unpairedTransfers": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "Operations of proposed pairs not yet confirmed — a note: they count by category, except a debit to a loan (FR 7, FR 8)"
                     },
                     "approximate": {
                       "type": "object",
