@@ -179,30 +179,33 @@ function fileRowOf({ checks }: StatementParse): (row: number) => number {
 
 /**
  * The accounts of the old reading that are its misreading of the balance column: every sum of one stands on a row the
- * new reading takes as an operation and is that row's balance, whatever its sign. None while the column is asked.
+ * new reading takes as an operation and is that row's balance, whatever its sign, and no such balance is left without
+ * one: a real account may meet the balance on a row or two. None while the column is asked, and none where a cell or a
+ * head line names the account of a row: only a table with a column per account takes a column of balances for one.
  */
 function explainedByReading(
   old: StatementParse,
   reading: EngineReading,
   fileRow: (row: number) => number,
 ): ReadonlySet<string> {
-  const accounts = old.checks.accounts?.accounts ?? [];
-  if (accounts.length === 0 || reading.open.some(({ field }) => field === "balance")) return new Set();
+  const found = old.checks.accounts;
+  if (found?.source !== "wide" || reading.open.some(({ field }) => field === "balance")) return new Set();
   const balances = new Map(
     reading.tables.flatMap((table) =>
       table.operations.map(({ row, balance }) => [row, balance === null ? null : new Decimal(balance).abs()]),
     ),
   );
-  const found = new Set(accounts.map(({ key }) => key));
-  const seen = new Set<string>();
+  const printed = [...balances.values()].filter((balance) => balance !== null).length;
+  const other = new Set<string>();
+  const explained = new Map<string, number>();
   for (const { account, row, legs } of old.events.events) {
     if (account === undefined) continue;
-    seen.add(account);
     const balance = balances.get(fileRow(row));
     if (legs.length !== 1 || !balance || !new Decimal(legs[0]!.amount).abs().equals(balance))
-      found.delete(account);
+      other.add(account);
+    else explained.set(account, (explained.get(account) ?? 0) + 1);
   }
-  return new Set([...found].filter((key) => seen.has(key)));
+  return new Set([...explained].flatMap(([key, rows]) => (rows === printed && !other.has(key) ? [key] : [])));
 }
 
 /** The sums of one column of a wide table, in the file's order: one sum on each of its rows, in one currency. */
@@ -236,8 +239,10 @@ function columnsOf(old: StatementParse, fileRow: (row: number) => number): Reado
 /**
  * The accounts of a table with a column per account that the old events alone prove to be the running balance of another
  * one: the same rows, at least 3, and between each two of them the column changes by the other's sum of the later row
- * (oldest first) or of the earlier one (newest first). A column that never changes proves nothing, and a column that is
- * itself a balance proves none — so two that prove each other stay. Each column is looked up by its text: one pass.
+ * (oldest first) or of the earlier one (newest first). A column that never changes proves nothing, one with fewer than 3
+ * different sums other than zero explains none (ENG-06@engine FR 4: a fixed monthly transfer beside sums that grow by it
+ * is two accounts), and a column that is itself a balance proves none — so two that prove each other stay. Each column is
+ * looked up by its text: one pass.
  */
 function runningBalances(
   old: StatementParse,
@@ -255,11 +260,13 @@ function runningBalances(
     const back = steps.map((step) => step.negated());
     return [{ account, forward: keyOf(column, steps), back: keyOf(column, back) }];
   });
+  const varied = ({ sums }: Column) =>
+    new Set(sums.flatMap((sum) => (sum.isZero() ? [] : [sum.toFixed()]))).size >= 3;
   /** For each change that a column explains, the columns that do; `from` picks the sums of the later or earlier rows. */
   const explaining = (from: 0 | 1, usable: (account: string) => boolean) => {
     const found = new Map<string, string[]>();
     for (const [account, column] of columns) {
-      if (!usable(account)) continue;
+      if (!usable(account) || !varied(column)) continue;
       const key = keyOf(column, column.sums.slice(from, column.sums.length - 1 + from));
       const same = found.get(key);
       if (same) same.push(account);

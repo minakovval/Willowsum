@@ -104,6 +104,25 @@ describe("marks against unsigned balances", () => {
     expect(marksAgainstBalance(parts, [], true)).toBeNull();
   });
 
+  it.each([
+    ["two texts nobody reads are asked", "Dt", "CRDT", "against"],
+    ["words of a state are no marks", "Booked", "Pending", undefined],
+    ["a whole word the balances agree with names both sides", "Debit", "XX", undefined],
+  ])("ENG-06@engine FR 3: %s", (_, out, into, says) => {
+    expect(marksAgainstBalance(input(1000), [column(out, into)], true)?.says).toBe(says);
+  });
+
+  it("ENG-06@engine FR 3: a text that stands in one row only is no mark", () => {
+    const whole = input(1000);
+    const short = {
+      ...whole,
+      rows: whole.rows.slice(0, 5),
+      dateColumns: [[whole.dateColumns[0]![0]!.slice(0, 5)]],
+    };
+    const marks = { ...column("Dt", "CRDT"), marks: column("Dt", "CRDT").marks.slice(0, 5) };
+    expect(marksAgainstBalance(short, [marks], true)).toBeNull();
+  });
+
   /** Three amounts, the second with a printed plus, each with the word given. */
   const plussed = (words: readonly (string | null)[]): DirectionInput => ({
     ...input(1000),
