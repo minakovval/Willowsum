@@ -1,9 +1,13 @@
 // ENG-08@engine FR 16: the new engine's reading in the shape the import takes. Every fact about money — sum, date,
 // currency, fee, balance, original sum, «pending» — comes from the new reading alone. The words about a row come from
 // the old reading of the same row, told by its number and by its own cells: a wrong text beside a sum is an error.
+import { Decimal } from "@willowsum/domain-kernel";
+
 import { isReadRow, type StatementEvent } from "../../domain/events.ts";
+import { wideSourceRow } from "../../domain/file-accounts.ts";
 import type { BatchFlag } from "../../domain/review.ts";
 import { FLAG_SEVERITY } from "../../domain/review.ts";
+import { fileKind } from "../file-card.ts";
 import type { StatementParse } from "../parse-statement.ts";
 import { engineChecksOf } from "./review-rule.ts";
 import { accountKey, accountsOfBlocks, keptOf, ownedBlocks, sheetNotesOfReading } from "./to-accounts.ts";
@@ -167,6 +171,127 @@ function closingOf(
   return entered?.closing ?? group.closing;
 }
 
+/** The file's row of an old event: a table with a column per account numbers its events by row and column. */
+function fileRowOf({ checks }: StatementParse): (row: number) => number {
+  const found = checks.accounts;
+  return found?.source === "wide" ? (row) => wideSourceRow(row, found.accounts.length) : (row) => row;
+}
+
+/**
+ * The accounts of the old reading that are its misreading of the balance column: every sum of one stands on a row the
+ * new reading takes as an operation and is that row's balance, whatever its sign. None while the column is asked.
+ */
+function explainedByReading(
+  old: StatementParse,
+  reading: EngineReading,
+  fileRow: (row: number) => number,
+): ReadonlySet<string> {
+  const accounts = old.checks.accounts?.accounts ?? [];
+  if (accounts.length === 0 || reading.open.some(({ field }) => field === "balance")) return new Set();
+  const balances = new Map(
+    reading.tables.flatMap((table) =>
+      table.operations.map(({ row, balance }) => [row, balance === null ? null : new Decimal(balance).abs()]),
+    ),
+  );
+  const found = new Set(accounts.map(({ key }) => key));
+  const seen = new Set<string>();
+  for (const { account, row, legs } of old.events.events) {
+    if (account === undefined) continue;
+    seen.add(account);
+    const balance = balances.get(fileRow(row));
+    if (legs.length !== 1 || !balance || !new Decimal(legs[0]!.amount).abs().equals(balance))
+      found.delete(account);
+  }
+  return new Set([...found].filter((key) => seen.has(key)));
+}
+
+/** The sums of one column of a wide table, in the file's order: one sum on each of its rows, in one currency. */
+interface Column {
+  readonly currency: string | null;
+  readonly rows: number[];
+  readonly sums: Decimal[];
+}
+
+/** The columns by account key; one whose events are not such a column is left out. */
+function columnsOf(old: StatementParse, fileRow: (row: number) => number): ReadonlyMap<string, Column> {
+  const columns = new Map<string, Column>();
+  const not = new Set<string>();
+  for (const { account, row, legs } of old.events.events) {
+    if (account === undefined) continue;
+    const [leg] = legs;
+    const at = fileRow(row);
+    const column = columns.get(account) ?? { currency: leg?.currency ?? null, rows: [], sums: [] };
+    columns.set(account, column);
+    if (legs.length !== 1 || leg!.currency !== column.currency || at <= (column.rows.at(-1) ?? 0))
+      not.add(account);
+    else {
+      column.rows.push(at);
+      column.sums.push(new Decimal(leg!.amount));
+    }
+  }
+  for (const account of not) columns.delete(account);
+  return columns;
+}
+
+/**
+ * The accounts of a table with a column per account that the old events alone prove to be the running balance of another
+ * one: the same rows, at least 3, and between each two of them the column changes by the other's sum of the later row
+ * (oldest first) or of the earlier one (newest first). A column that never changes proves nothing, and a column that is
+ * itself a balance proves none — so two that prove each other stay. Each column is looked up by its text: one pass.
+ */
+function runningBalances(
+  old: StatementParse,
+  fileRow: (row: number) => number,
+  discarded: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (old.checks.accounts?.source !== "wide") return new Set();
+  const columns = columnsOf(old, fileRow);
+  const keyOf = ({ currency, rows }: Column, sums: readonly Decimal[]) =>
+    `${currency}|${rows.join(",")}|${sums.map((sum) => sum.toFixed()).join(",")}`;
+  const changes = [...columns].flatMap(([account, column]) => {
+    const { rows, sums } = column;
+    const steps = sums.slice(1).map((sum, at) => sum.minus(sums[at]!));
+    if (rows.length < 3 || steps.every((step) => step.isZero())) return [];
+    const back = steps.map((step) => step.negated());
+    return [{ account, forward: keyOf(column, steps), back: keyOf(column, back) }];
+  });
+  /** For each change that a column explains, the columns that do; `from` picks the sums of the later or earlier rows. */
+  const explaining = (from: 0 | 1, usable: (account: string) => boolean) => {
+    const found = new Map<string, string[]>();
+    for (const [account, column] of columns) {
+      if (!usable(account)) continue;
+      const key = keyOf(column, column.sums.slice(from, column.sums.length - 1 + from));
+      const same = found.get(key);
+      if (same) same.push(account);
+      else found.set(key, [account]);
+    }
+    return found;
+  };
+  const balancesAmong = (usable: (account: string) => boolean): Set<string> => {
+    const later = explaining(1, usable);
+    const earlier = explaining(0, usable);
+    // The column itself is at most once in each list, so the search ends at the first or the second entry.
+    const another = (list: string[] | undefined, account: string) => !!list?.some((key) => key !== account);
+    return new Set(
+      changes.flatMap(({ account, forward, back }) =>
+        another(later.get(forward), account) || another(earlier.get(back), account) ? [account] : [],
+      ),
+    );
+  };
+  const balances = balancesAmong(() => true);
+  return balancesAmong((account) => !balances.has(account) && !discarded.has(account));
+}
+
+/** The accounts of the old reading that are a misreading of the balance column, by either proof. */
+function balanceAccounts(
+  old: StatementParse,
+  reading: EngineReading,
+  fileRow: (row: number) => number,
+): ReadonlySet<string> {
+  const explained = explainedByReading(old, reading, fileRow);
+  return new Set([...explained, ...runningBalances(old, fileRow, explained)]);
+}
+
 const KEPT_FLAGS = new Set<BatchFlag["code"]>(["formula-cells", "hidden-sheets", "foreign-account"]);
 
 /** The file's account as detected, with the new reading's one currency or none. */
@@ -188,7 +313,8 @@ function withoutCells<T extends { readonly cells?: readonly string[] }>(entry: T
 
 /**
  * The statement the import goes on with, from a reading that was not refused. Null — the old reading names more accounts
- * than the new one sees: the old one stands, and «Рахунки» asks for each of its accounts.
+ * than the new one sees, its balance column taken for an account not counted: the old one stands, and «Рахунки» asks
+ * for each of its accounts.
  */
 export function statementOfEngine(
   old: StatementParse,
@@ -199,13 +325,22 @@ export function statementOfEngine(
   /** ENG-05@engine FR 10: the currency the person chose for the account, a new one's too. */
   chosen: string | null = null,
 ): EngineStatement | null {
-  if ((old.checks.accounts?.accounts.length ?? 0) > Math.max(1, reading.blocks.length)) return null;
+  const fileRow = fileRowOf(old);
+  const misread = balanceAccounts(old, keptOf(reading), fileRow);
+  const named = (old.checks.accounts?.accounts.length ?? 0) - misread.size;
+  if (named > Math.max(1, reading.blocks.length)) return null;
   const owned = ownedBlocks(reading);
   const several = owned.length > 1;
   const kept = keptOf(reading);
   const accountOf = (block: number | null) =>
     several && block !== null ? { account: accountKey(block) } : {};
-  const before = new Map(old.events.events.map((event) => [event.row, event]));
+  const before = new Map(
+    old.events.events.flatMap((event) =>
+      event.account !== undefined && misread.has(event.account)
+        ? []
+        : [[misread.size > 0 ? fileRow(event.row) : event.row, event] as const],
+    ),
+  );
   const operations = kept.tables.flatMap((table) => table.operations);
   const counted = new Set(operations.map(({ record }) => record));
   // No account and no chosen currency, or a currency the file leaves open: nothing is lent. Of several accounts each
@@ -285,6 +420,13 @@ export function statementOfEngine(
         ...(card && {
           card: {
             ...card,
+            // The accounts of the old reading made a table of the file; one of them was none.
+            ...(misread.size > 0 &&
+              fileKind({
+                userColumns: userColumns ?? [],
+                multiAccount: several,
+                bank: detected?.bank !== undefined,
+              })),
             period: days.length > 0 ? { from: days[0]!, to: days.at(-1)! } : null,
             rows: { parsed: events.filter(isReadRow).length, inTable: events.length },
           },
