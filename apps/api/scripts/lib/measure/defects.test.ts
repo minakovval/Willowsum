@@ -186,7 +186,7 @@ describe("symbolic links and fixtures", () => {
     "test/node_modules/x.test.ts",
     "scripts/x.it.test.ts",
     "test/x.s3.test.ts",
-    "docs/x.test.ts",
+    "other/x.test.ts",
   ])("ENG-12@engine FR 15: a test in %s, which vitest never runs, is refused", (file) => {
     expect(ran(file)).toEqual([`${named}: its test of the new engine does not exist`]);
   });
