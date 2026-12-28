@@ -203,18 +203,28 @@ function carryLikeOf(records: readonly FigureRecord[], findings: ReadonlyMap<num
   return between >= 2 && sum.equals(last.amount) ? new Set([first.index, last.index]) : none;
 }
 
-/** The findings of one table; `records` are its data records in file order. */
+/**
+ * The findings of one table; `records` are its data records in file order. Beside a record the person is asked about, the
+ * balances may fit only by leaving it out, so they then make no wordless record a total.
+ */
 export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: boolean): Figures {
   const findings = new Map<number, Finding>();
   const sumLike = new Set<number>();
   const below = balancesBelow(records);
   let lastOperation = -1;
+  // The first and last operation that carry no balance word: a «New balance» between them is no end of the table.
+  let firstPlain = records.length;
+  let lastPlain = -1;
   records.forEach((record, at) => {
     const operation =
       (record.known === null || record.known === "operation") &&
       record.wording !== "balance" &&
       record.wording !== "total";
-    if (operation && (record.amount !== null || !record.sound)) lastOperation = at;
+    if (!operation || (record.amount === null && record.sound)) return;
+    lastOperation = at;
+    if (record.wording === "maybe-balance") return;
+    firstPlain = Math.min(firstPlain, at);
+    lastPlain = at;
   });
 
   let segment = emptySegment();
@@ -251,8 +261,20 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
     const { index, wording, amount, balance, sound } = record;
     const free = record.known === null && sound;
     let finding: Finding | null = null;
-    // «New balance» that equals the balance expected here is no shop; a purchase may equal one below zero.
-    if (free && wording === "maybe-balance" && amount && (amount.isNegative() || !expected?.equals(amount))) {
+    // «New balance» that equals the balance expected here is no shop; a purchase may equal one below zero, and one
+    // between operations, printed where amounts stand, may equal it by chance: without a balance column, a later printed
+    // balance that confirms it keeps it a balance.
+    const between =
+      balance === null &&
+      firstPlain < at &&
+      at < lastPlain &&
+      (hasBalanceColumn || below[at] === null || fitsAsOperation(record, below[at]!));
+    if (
+      free &&
+      wording === "maybe-balance" &&
+      amount &&
+      (amount.isNegative() || between || !expected?.equals(amount))
+    ) {
       finding = "balance-or-operation";
     } else if (free && /^(?:maybe-)?balance$/.test(wording)) {
       const two = balance !== null && amount !== null && !balance.equals(amount);
@@ -300,7 +322,8 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
       (wording === "total" && !operationAfterAll);
     if (isTotal) closed = true;
     if (isTotal && !["total", "total-by-balance"].includes(finding ?? "total")) proven = false;
-    else if (!isBalance && (operationAfterAll || countsInSums(record))) add(amount!);
+    else if (!isBalance && finding !== "total-by-balance" && (operationAfterAll || countsInSums(record)))
+      add(amount!);
 
     const printed = isBalance ? (balance ?? amount) : printedBalance(record);
     if (!sound) {
@@ -314,5 +337,12 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
       last = { balance: printed, own: isBalance ? ZERO : (amount ?? ZERO) };
     } else if (expected !== null && amount !== null) expected = expected.plus(amount);
   });
+  if ([...findings.values()].some((finding) => finding.endsWith("-or-operation"))) {
+    for (const [index, finding] of findings) {
+      if (finding !== "total-by-balance") continue;
+      findings.delete(index);
+      sumLike.add(index);
+    }
+  }
   return { findings, sumLike, carryLike: carryLikeOf(records, findings) };
 }

@@ -709,3 +709,11 @@ describe("a column of times", () => {
     expect(result.dates).toBeNull();
   });
 });
+
+describe("ENG-04@engine invisible characters around a date", () => {
+  it("ENG-04@engine FR 1: a tag character at an edge is dropped, inside it is no date", () => {
+    const tag = "\u{e0041}";
+    expect(parseDate(`${tag}01.03.2026${tag}`)).toEqual(parseDate("01.03.2026"));
+    expect(parseDate(`01.03${tag}.2026`)).toBeNull();
+  });
+});

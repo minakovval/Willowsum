@@ -57,6 +57,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "too-large": "FILE_TOO_LARGE",
   "too-many-rows": "TOO_MANY_ROWS",
   "too-many-cells": "TOO_MANY_CELLS",
+  // As the old reader answers a cell over the ceiling.
+  "cell-too-long": "CORRUPTED",
   "too-many-columns": "CORRUPTED",
   "unsupported-encoding": "CORRUPTED",
   "damaged-book": "CORRUPTED",

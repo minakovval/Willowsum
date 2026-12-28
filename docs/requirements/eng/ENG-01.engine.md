@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/text/read-text.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/text/tables.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/split.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/text/read-text.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/text/tables.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/table/split.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/text/damaged.test.ts`, `apps/api/src/modules/file-parsers/application/engine/damaged-file.test.ts`, `apps/api/src/modules/file-parsers/adapters/isolation/eng01-engine-limits.test.ts`
 
 **Мета.** Як учасник простору, я хочу завантажити файл у поширеному кодуванні, щоб назви й описи читалися без зіпсованих символів.
 
