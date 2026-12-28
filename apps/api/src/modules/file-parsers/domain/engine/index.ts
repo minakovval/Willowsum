@@ -138,6 +138,7 @@ export type {
   DateDecision,
   DateExample,
   DateMark,
+  OperationDateMark,
   DateQuestion,
   DateRole,
   DatesInput,

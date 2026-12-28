@@ -484,6 +484,19 @@ export function readDateCell(column: DateColumnFacts, text: string): MarkedDate 
   return { reading: { kind: "value", value: reading.date }, marks };
 }
 
+/**
+ * The marks an operation carries. Not the two about a year the person gives: they gave it themselves, and a cell
+ * without a year is no date of an operation.
+ */
+export type OperationDateMark = Exclude<DateMark, "year-open" | "year-answered">;
+
+/** The marks of the date of one row; none where the column gives it no date. */
+export function operationDateMarks(column: DateColumnFacts, row: number): readonly OperationDateMark[] {
+  return readDateCell(column, column.cells[row] ?? "").marks.filter(
+    (mark): mark is OperationDateMark => mark !== "year-open" && mark !== "year-answered",
+  );
+}
+
 export interface LatestDate {
   readonly row: number;
   readonly date: string;

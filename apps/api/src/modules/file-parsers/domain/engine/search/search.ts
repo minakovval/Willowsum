@@ -14,6 +14,8 @@ import {
   mainDates,
   oldLatestDate,
   readDateCell,
+  operationDateMarks,
+  type OperationDateMark,
   yearQuestion,
   type DateDecision,
   type MainDates,
@@ -224,9 +226,11 @@ export interface SearchOperation {
   readonly original: RowMoney["original"];
   /**
    * `fee-unchecked`: «комісію не звірено»; `state-unplaced`: a state printed beside may be of this row. Both ask for
-   * the row to be looked at.
+   * the row to be looked at. With them the marks of the date in the main column (ENG-04 FR 3, FR 7).
    */
-  readonly marks: readonly (RowMoney["marks"][number] | "fee-unchecked" | "state-unplaced")[];
+  readonly marks: readonly (
+    RowMoney["marks"][number] | "fee-unchecked" | "state-unplaced" | OperationDateMark
+  )[];
   readonly rateDate?: string;
   /** «В обробці»: outside the balance, the sums and the counts of the status; `date` may be null. */
   readonly pending?: true;
@@ -1733,7 +1737,7 @@ function moved(signed: Decimal | null, { cell }: RowFee, { separate, open }: Fee
 
 /** The operations of the chosen columns, without the rows that print no amount of the account and with the typed. */
 function readingOf(
-  { table, main }: Context & { readonly main: MainDates | null },
+  { table, dates, main }: Context & { readonly main: MainDates | null },
   read: Read,
   signed: ReadonlyMap<number, Decimal | null>,
   direction: Direction,
@@ -1749,6 +1753,13 @@ function readingOf(
   const records = [...new Set([...at.keys(), ...aside.keys(), ...own.typed.keys()])]
     .filter((record) => !own.excluded.has(record) && !states.voided.has(record))
     .sort((a, b) => a - b);
+  // By data row, the latest one up to it with a date: a record that takes the date above takes its marks too.
+  let latest = -1;
+  const datedRow = table.data.map((_, row) => (latest = main!.dates[row] ? row : latest));
+  const marksOfDate = (row: number, date: string) => {
+    const from = datedRow[row] ?? -1;
+    return main!.dates[from] === date ? operationDateMarks(dates!.columns[main!.column]!, from) : [];
+  };
   const operations = records.map((record): SearchOperation => {
     const i = at.get(record);
     const row = rowOf.get(record);
@@ -1757,18 +1768,21 @@ function readingOf(
     const pending = states.pending.has(record);
     const fee = fees.of(record);
     const rowMoney = own.rows.get(record)!;
+    const date = operation ? operation.date : (main!.dates[row!] ?? null);
+    const dated = date === null ? [] : marksOfDate(row!, date);
     return {
       record,
-      date: operation ? operation.date : (main!.dates[row!] ?? null),
+      date,
       amount: own.typed.get(record) ?? moved(signed.get(record) ?? null, fee, fees),
       fee: fee.cell?.fee ?? null,
       balance: openBalance || pending ? null : printed,
       ...rowMoney,
-      ...((fee.unchecked || table.unplaced.has(record)) && {
+      ...((fee.unchecked || table.unplaced.has(record) || dated.length > 0) && {
         marks: Object.freeze([
           ...rowMoney.marks,
           ...(fee.unchecked ? ["fee-unchecked" as const] : []),
           ...(table.unplaced.has(record) ? ["state-unplaced" as const] : []),
+          ...dated,
         ]),
       }),
       ...(pending && { pending: true as const }),

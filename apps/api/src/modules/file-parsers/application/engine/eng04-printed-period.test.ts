@@ -2,16 +2,17 @@
 import { describe, expect, it } from "vitest";
 
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
-import { decideDates, printedPeriod, readDateCell } from "../../domain/engine/index.ts";
+import { printedPeriod } from "../../domain/engine/index.ts";
 import { readEngineFile } from "./read-engine-file.ts";
-import type { EngineInput } from "./types.ts";
+import { engineChecksOf } from "./review-rule.ts";
+import type { EngineAnswers, EngineInput } from "./types.ts";
 
 const input: EngineInput = {
   uploadedOn: "2026-07-01",
   account: { id: "a", currency: "EUR", holds: "money" },
 };
-const read = (lines: readonly string[], more: Partial<EngineInput> = {}) =>
-  readEngineFile(new TextEncoder().encode(lines.join("\n")), { ...input, ...more }, {}, zlibUnzip);
+const read = (lines: readonly string[], more: Partial<EngineInput> = {}, answers: EngineAnswers = {}) =>
+  readEngineFile(new TextEncoder().encode(lines.join("\n")), { ...input, ...more }, answers, zlibUnzip);
 
 const HEADER = "Date;Description;Amount;Balance";
 const OPENING = "Opening balance;;;1000.00";
@@ -28,6 +29,14 @@ const APRIL = rows(...days(3, "04.2026"));
 const APRIL_READ = Array.from({ length: 8 }, (_, i) => `2026-04-${String(3 + i).padStart(2, "0")}`);
 const datesOf = (reading: ReturnType<typeof read>) =>
   reading.tables.flatMap((table) => table.operations.map((operation) => operation.date));
+const marksOf = (reading: ReturnType<typeof read>) =>
+  reading.tables.flatMap((table) => table.operations.map((operation) => operation.marks));
+/** The opening balance as a row of the table: above the header it stays a line outside every reading. */
+const START = ";Opening balance;;1000.00";
+const JUNE = "Period: 01.06.2026 - 30.06.2026";
+const JUNE_DAYS = Array.from({ length: 8 }, (_, i) => `2026-06-${String(3 + i).padStart(2, "0")}`);
+/** The reason the rows of this reading are looked at; null where they are not. */
+const reviewed = (reading: ReturnType<typeof read>) => engineChecksOf(reading, false).review?.reason ?? null;
 const asked = (reading: ReturnType<typeof read>) => reading.open.map((field) => field.field);
 describe("ENG-04@engine: the period printed beside a table is read", () => {
   it.each([
@@ -72,16 +81,9 @@ describe("ENG-04@engine: the period printed beside a table is read", () => {
     expect(asked(read(["Period: 01/02/2026 – 13/02/2026", ...table]))).not.toContain("date-order");
   });
 
-  // The reading carries no date marks yet, so the mark is asked of the date code with the period found in the lines.
   it("ENG-04@engine AC 3: a date outside the printed period is marked", () => {
-    const cells = [["Period: 01.06.2026 - 30.06.2026"], ["2026-06-03"], ["2062-06-05"]];
-    const column = decideDates({
-      columns: [{ cells: ["2026-06-03", "2062-06-05"] }],
-      uploadedOn: "2026-07-01",
-      period: printedPeriod(cells, [0])!,
-    }).columns[0]!;
-    expect(readDateCell(column, "2026-06-03").marks).not.toContain("outside-period");
-    expect(readDateCell(column, "2062-06-05").marks).toContain("outside-period");
+    const reading = read([JUNE, HEADER, START, ...rows(...JUNE_DAYS.slice(0, 7), "2062-06-05")]);
+    expect(marksOf(reading)).toEqual([...Array(7).fill([]), ["outside-period", "after-upload"]]);
   });
 
   it("ENG-04@engine FR 1: each table is read under its own period", () => {
@@ -125,5 +127,95 @@ describe("ENG-04@engine: the period printed beside a table is read", () => {
 
   it("ENG-04@engine FR 1: without a period the order stays asked", () => {
     expect(asked(read([HEADER, ...APRIL]))).toContain("date-order");
+  });
+});
+
+describe("ENG-04@engine: the marks of the main date stand on the operation", () => {
+  const eight = (...last: string[]) => [
+    HEADER,
+    START,
+    ...rows(...JUNE_DAYS.slice(0, 8 - last.length), ...last),
+  ];
+  const none = (count: number) => Array(count).fill([]);
+
+  it("ENG-04@engine FR 3 and ENG-07@engine FR 9: a normal statement has no date mark and no review", () => {
+    const reading = read([JUNE, ...eight()]);
+    expect(marksOf(reading)).toEqual(none(8));
+    expect(reviewed(reading)).toBeNull();
+  });
+
+  it("ENG-07@engine FR 9: a row outside the period makes the review compulsory", () => {
+    const reading = read([JUNE, ...eight("2026-07-01")]);
+    expect(marksOf(reading)).toEqual([...none(7), ["outside-period"]]);
+    expect(reading.status.status).toBe("verified");
+    expect(reviewed(reading)).toBe("marks");
+    expect(engineChecksOf(reading, false).review!.rows).toEqual([reading.tables[0]!.operations[7]!.row]);
+  });
+
+  it("ENG-04@engine AC 4: a payment planned 10 days after the upload is not yet posted", () => {
+    const reading = read(eight("2026-07-11"));
+    expect(marksOf(reading)).toEqual([...none(7), ["after-upload", "not-yet-posted"]]);
+    expect(reviewed(reading)).toBe("marks");
+  });
+
+  it("ENG-04@engine FR 3: a date before 1970 is marked", () => {
+    const reading = read(eight("1969-12-31"));
+    expect(marksOf(reading)).toEqual([...none(7), ["before-1970"]]);
+    expect(reviewed(reading)).toBe("marks");
+  });
+
+  it("ENG-04@engine FR 3: a period printed far in the future marks the rows, it does not pass them", () => {
+    const reading = read(["Period: 01.06.2062 - 30.06.2062", ...eight()]);
+    expect(marksOf(reading)).toEqual(Array(8).fill(["outside-period"]));
+    expect(reviewed(reading)).toBe("marks");
+  });
+
+  it("ENG-04@engine FR 7: rows read under conflicting orders are marked", () => {
+    const reading = read([
+      HEADER,
+      START,
+      ...rows(..."13/01 01/14 15/01 16/01 01/17 18/01 19/01 01/20".split(" ").map((day) => `${day}/2026`)),
+    ]);
+    expect(marksOf(reading)).toEqual(Array(8).fill(["conflicting-orders"]));
+    expect(reviewed(reading)).not.toBeNull();
+  });
+
+  it("ENG-04@engine FR 3: the marks follow the answered date order", () => {
+    const lines = [
+      HEADER,
+      START,
+      ...rows(..."01 02 03 04 05 06 07 08".split(" ").map((d) => `${d}/06/2026`)),
+    ];
+    const answered = (dateOrder: "dmy" | "mdy") => read(lines, {}, { tables: { "1": { dateOrder } } });
+    expect(marksOf(answered("dmy"))).toEqual(none(8));
+    // Month first: 6 January to 6 August, the last one after the upload.
+    expect(marksOf(answered("mdy"))).toEqual([
+      ...none(6),
+      ["after-upload", "not-yet-posted"],
+      ["after-upload", "not-yet-posted"],
+    ]);
+  });
+
+  it("ENG-04@engine FR 3: the year the person gave is no mark", () => {
+    const lines = [HEADER, START, ...rows(..."03 04 05 06 07 08 09 10".split(" ").map((d) => `${d} Jun`))];
+    const reading = read(lines, {}, { tables: { "1": { year: 2026 } } });
+    expect(datesOf(reading)).toEqual(JUNE_DAYS);
+    expect(marksOf(reading)).toEqual(none(8));
+  });
+
+  it("ENG-04@engine FR 3: a row that takes the date above takes its marks", () => {
+    const reading = read([JUNE, ...eight("2062-06-05", "", "")]);
+    expect(reading.tables[0]!.operations.slice(5).map(({ date }) => date)).toEqual(
+      Array(3).fill("2062-06-05"),
+    );
+    expect(marksOf(reading).slice(5)).toEqual(Array(3).fill(["outside-period", "after-upload"]));
+  });
+
+  it("ENG-04@engine FR 3: a pending row without a date has no date mark", () => {
+    const status = (i: number) => (i === 7 ? "Pending" : "Completed");
+    const lines = rows(...JUNE_DAYS.slice(0, 7), "").map((row, i) => `${row};${status(i)}`);
+    const reading = read([JUNE, `${HEADER};Status`, `${START};`, ...lines]);
+    const last = reading.tables[0]!.operations.at(-1)!;
+    expect(last).toMatchObject({ date: null, pending: true, marks: [] });
   });
 });
