@@ -53,6 +53,10 @@ describe("printed ends", () => {
     ["R$140,20 D", "Valor (R$)", (n) => `R$${n}40,20 D`],
     ["Rs.140.20", "Withdrawal Amt.", (n) => `Rs.${n}40.20`],
     ["Rs140 Dr", "Withdrawal Amt.", (n) => `Rs${n}40 Dr`],
+    ["KSh 140 Dr", "Withdrawal Amt.", (n) => `KSh ${n}40 Dr`],
+    ["R$140,20 debit", "Valor (R$)", (n) => `R$${n}40,20 debit`],
+    ["Rupees 140", "Xyz", (n) => `Rupees ${n}40`],
+    ["140 руб. 20 коп.", "Xyz", (n) => `${n}40 руб. 20 коп.`],
     ["full-width digits", "金額", (n) => `NT$${String.fromCharCode(0xff10 + n)}`],
   ];
   const cases = written.flatMap((one) => ["864.00", "500.00"].map((closing) => [...one, closing] as const));

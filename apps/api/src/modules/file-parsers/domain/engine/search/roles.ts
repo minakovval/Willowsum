@@ -222,10 +222,10 @@ const FEE_WORDS = [
 ];
 export const namesFee = (header: string): boolean => named(header, FEE_WORDS) || hasCompoundFee(header);
 
-/** Letters a currency or a mark of direction may put beside a number: «Rs», «R$ … D», «руб.», «Rs … Dr». */
+/** Letters a currency or a mark of direction may put beside a number with a sign of money: «R$ … D», «RD$ … CR». */
 const MAX_LETTERS_BESIDE = 4;
 
-/** A short text that is little else than a number: «R$140,20-», «Rs.140.20», and also «TX100». */
+/** A short text that is little else than a number: «R$140,20-», «R$140,20 D», not «Shop, $5 off». */
 const mostlyNumber = (cell: string): boolean =>
   cell.length <= MAX_SHAPED_CHARS &&
   /\p{Nd}/u.test(cell) &&
@@ -233,15 +233,15 @@ const mostlyNumber = (cell: string): boolean =>
 
 /**
  * Whether a text column may hold money that is not read, however its currency is written: any number under a header of
- * money; under any other header a number with a sign of money or, where the column to be proven is itself not named an
- * amount, any text that is mostly a number. Wider than `unreadColumns`: it only stops a proof.
+ * money, and any number at all where the column to be proven is itself not named an amount; beside a column named an
+ * amount, a short text with a number and a sign of money. Wider than `unreadColumns`: it only stops a proof.
  */
 export function mayBeMoney(header: string, cells: readonly string[], amountNamed: boolean): boolean {
   const { amount, credit, debit, balance } = wordHint(header);
-  if (amount || credit || debit || balance || named(header, HEADER_WORDS.money)) {
+  if (!amountNamed || amount || credit || debit || balance || named(header, HEADER_WORDS.money)) {
     return cells.some((cell) => /\p{Nd}/u.test(cell));
   }
-  return cells.some((cell) => mostlyNumber(cell) && (!amountNamed || /\p{Sc}/u.test(cell)));
+  return cells.some((cell) => mostlyNumber(cell) && /\p{Sc}/u.test(cell));
 }
 
 function hintOf(header: string, known: WordHint): HeaderHint {
