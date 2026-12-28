@@ -358,7 +358,7 @@ const sumOf = (figures: readonly (Decimal | null)[]): Decimal | null =>
 function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => void }) {
   const { t, locale } = useI18n();
   // Design v2 puts «…» beside the name, so the sums and shares keep one right edge (DS-01 alignment).
-  const [, designRef] = useDesign();
+  const [design, designRef] = useDesign();
   // FR 21: «Перейменувати» of an income category row, the rename of «Налаштування → Категорії».
   const actions = useCategoryActions({ tree: view.tree, onChanged, onCreated: () => onChanged() });
   const categories = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c]));
@@ -382,6 +382,8 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
     ...(others.length > 0 ? [othersFigure] : []),
   ]);
   const othersShare = shareText(t, locale, othersFigure, total);
+  // Design v2 (BUD-02 FR 9): with a fact, the plan and the fact are the card's one bottom line.
+  const received = design === "v2" && !future ? incomeActual : null;
   const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en").select(planned.length);
   const othersTip = [
     ...others
@@ -398,18 +400,20 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
           {t("planning.budget.income.title")}
         </h2>
       </div>
-      <dl className="bud-figures">
-        <div>
-          <dt>{t("planning.budget.income.plan")}</dt>
-          <dd>{money(incomePlan)}</dd>
-        </div>
-        {!future && incomeActual ? (
+      {received ? null : (
+        <dl className="bud-figures">
           <div>
-            <dt>{t("planning.budget.income.actual")}</dt>
-            <dd>{money(incomeActual)}</dd>
+            <dt>{t("planning.budget.income.plan")}</dt>
+            <dd>{money(incomePlan)}</dd>
           </div>
-        ) : null}
-      </dl>
+          {!future && incomeActual ? (
+            <div>
+              <dt>{t("planning.budget.income.actual")}</dt>
+              <dd>{money(incomeActual)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )}
       {!future && planned.length > 0 ? (
         <p className="ws-muted">
           {t(rule === "one" ? "planning.budget.income.done.one" : "planning.budget.income.done.other", {
@@ -471,11 +475,20 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
               </li>
             ) : null}
           </ul>
-          <p className="bud-income-total">
-            <span>{t("planning.budget.income.total")}</span>
-            <strong className="bud-income-sum">{sumText(total)}</strong>
-          </p>
         </>
+      ) : null}
+      {/* «Отримано з <план>»: the same exact sum of the rows as «Усього»; without rows, the API's figure. */}
+      {incomeCategories.length > 0 || received ? (
+        <p className={received ? "bud-income-total bud-card-total" : "bud-income-total"}>
+          <span>
+            {received
+              ? t("planning.budget.income.receivedOf", { amount: money(incomePlan) })
+              : t("planning.budget.income.total")}
+          </span>
+          <strong className="bud-income-sum">
+            {incomeCategories.length > 0 ? sumText(total) : money(received!)}
+          </strong>
+        </p>
       ) : null}
       {actions.dialogs}
     </section>

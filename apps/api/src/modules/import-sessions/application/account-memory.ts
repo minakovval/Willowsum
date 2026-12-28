@@ -360,6 +360,8 @@ function kept(prior: RememberedTable, open: EngineOpenField, table: number): Rem
 }
 
 export interface FillInput {
+  /** The file's own account: its memory says nothing of a table of another (FR 3). Absent — no block is its own. */
+  readonly accountId?: string;
   /** The memory of the account for one table; null — none is like it. */
   readonly find: (table: FileTable) => Promise<FoundFormat | null>;
   /** The engine's reading of the same file with other answers. */
@@ -372,6 +374,16 @@ export interface FillInput {
   readonly prior?: readonly RememberedTable[] | undefined;
   /** The most readings with hints: each is a whole reading of the file. */
   readonly reads: number;
+}
+
+/** The tables with an operation in a block of another account, of one still open or of a skipped one. */
+function notOwn({ tables, blocks }: EngineReading, accountId: string | undefined): number[] {
+  const own = new Set(
+    blocks.flatMap(({ id, owner }) => (owner.basis !== "open" && owner.value === accountId ? [id] : [])),
+  );
+  return tables.flatMap(({ firstRecord, operations }) =>
+    operations.some(({ block }) => (block ?? null) !== null && !own.has(block!)) ? [firstRecord] : [],
+  );
 }
 
 /**
@@ -396,12 +408,15 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
   const marked = new Map<string, { readonly table: number; readonly field: RememberedField }>();
   const accepted: Hint[] = [];
   const tried = new Set<string>();
+  const foreign = new Set<number>();
 
   /** What memory has for the fields open in `current` and not tried yet. */
   const candidates = async (current: EngineReading, underHints: boolean): Promise<Hint[]> => {
     const out: Hint[] = [];
+    for (const t of notOwn(current, input.accountId)) foreign.add(t);
     for (const [index, table] of current.tables.entries()) {
       const t = table.firstRecord;
+      if (foreign.has(t)) continue;
       const open = openOf(current, t, index === 0, person).filter(({ id }) => !tried.has(id));
       if (open.length === 0) continue;
       const prior = input.prior?.find((p) => p.table === t);
@@ -504,6 +519,7 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
   }
 
   return [...tables.values()]
+    .filter((header) => !foreign.has(header.table))
     .map((header) => ({
       ...header,
       fields: [
