@@ -3,6 +3,7 @@
 import { rowOrder } from "../direction/chain.ts";
 import { chainOf, type ChainState, type DirectionInput, type DirectionRow } from "../direction/decide.ts";
 import { sideOfBalanceMark, sideOfWord, type Side } from "../direction/words.ts";
+import { isStateWord } from "./state.ts";
 
 /** A text column of the table: its cell in each row of the direction, and whether it stands beside the amount. */
 export interface MarkColumn {
@@ -146,12 +147,65 @@ export function marksAgainstBalance(
     proven ??= found;
   }
   if (proven) return proven;
+  const unread = unreadMarks(direction, columns);
+  if (unread) return unread;
   for (const column of columns.filter(({ beside }) => beside)) {
     const input = withColumn(direction, column.marks);
     if (!input || column.marks.some((mark) => sided(mark, sideOfWord))) continue;
     const sides = rows.map((row, i) => (moving(row) ? sideIn(column.marks[i], sideOfBalanceMark) : null));
     const refuted = most(input, sides);
     if (refuted) return refuted;
+  }
+  return null;
+}
+
+/** A mark is one short word or sign: «Dt», «CRDT», «Withdrawal», «+». A longer text names something else. */
+const MAX_MARK_LENGTH = 12;
+
+/**
+ * A column of two short texts nobody reads that splits the rows the way the balances do may be the marks of the amounts:
+ * which of the two is money out is then asked for the whole table. The marks are taken as the opposite of the balances:
+ * «as marked» is then the account in the red, «reversed» the balances as printed. Each text stands in two rows at least.
+ */
+function unreadMarks(direction: DirectionInput, columns: readonly MarkColumn[]): Marked | null {
+  if (direction.rows.some(({ type }) => type && sideOfWord(type) !== null)) return null;
+  for (const { marks } of columns) {
+    const own = direction.rows.flatMap((row, i) => (moving(row) ? [marks[i]!.trim().toLowerCase()] : []));
+    const [first, second, more] = [...new Set(own)];
+    if (!first || !second || more !== undefined) continue;
+    const fits = (mark: string) =>
+      mark.length <= MAX_MARK_LENGTH &&
+      !/\s|\p{N}/u.test(mark) &&
+      !isStateWord(mark) &&
+      own.indexOf(mark) !== own.lastIndexOf(mark);
+    const [one, other] = [sideIn(first, sideOfBalanceMark), sideIn(second, sideOfBalanceMark)];
+    // Two marks that are read are the business of the loops above.
+    if (!fits(first) || !fits(second) || (one && other)) continue;
+    // A whole word beside one nobody reads names both sides: balances that agree with it are believed.
+    const word = sided(first, sideOfWord) ? first : sided(second, sideOfWord) ? second : null;
+    const named =
+      word && word.length > 2
+        ? sideIn(word, sideOfWord) === "out"
+          ? word
+          : word === first
+            ? second
+            : first
+        : null;
+    const taken = (out: string) =>
+      withColumn(
+        direction,
+        marks.map((mark) => (mark.trim().toLowerCase() === out ? "DR" : "CR")),
+      )!;
+    for (const [out, opposite] of [
+      [first, second],
+      [second, first],
+    ] as const) {
+      const chain = chainOf(taken(out));
+      if (chain.state !== "holds" || !chain.holding.every((way) => way.choice === "as-marked")) continue;
+      if (out === named) return null;
+      const input = taken(opposite);
+      return { input, chain: chainOf(input), says: "against" };
+    }
   }
   return null;
 }
