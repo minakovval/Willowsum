@@ -18,6 +18,7 @@ import {
   type DirectionAnswer,
   type Variant,
   looksUnsplit,
+  printedPeriod,
   type FormatSigns,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
@@ -141,8 +142,12 @@ export function compose(
     const start = sheetStart(headOf(table));
     const end = sheetEnd(table.firstRecord);
     const above = range(Math.max(start, before ? before.lastRecord + 1 : 0), headOf(table));
-    const below = range(table.lastRecord + 1, after && headOf(after) < end ? headOf(after) : end);
-    return { above, around: [...above, ...below] };
+    const followed = !!after && headOf(after) < end;
+    const below = range(table.lastRecord + 1, followed ? headOf(after) : end);
+    const around = [...above, ...below];
+    // Lines between two tables head the lower one, so only the last table of a sheet takes the period below it.
+    const printed = input.period ?? printedPeriod(cells, followed ? above : around);
+    return { above, around, period: printed };
   });
 
   const readAt = (at: number, previous: PreviousStatement | null, oldYear?: number) => {
@@ -155,7 +160,7 @@ export function compose(
           cells,
           table,
           uploadedOn: input.uploadedOn,
-          ...(input.period && { period: input.period }),
+          ...(beside[at]!.period && { period: beside[at]!.period }),
           excel: source.excel(table),
           ...(source.signs && { formats: source.signs(table) }),
           lines: joined(cells, beside[at]!.above),
