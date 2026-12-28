@@ -61,7 +61,6 @@
     "div.ws-list-panel > div.ws-toolbar > span.ws-visually-hidden|margin-*",
     "div.ws-menu-root > button.ws-icon-button > span.ws-toolbar-dot|border-radius",
     "div.ws-period-current > div.ws-period-control.ws-period-name > button.ws-period-button|padding-*",
-    "div.ws-period-picker > div.ws-period-control.ws-period-type > button.ws-period-button|padding-*",
     "div.ws-period-switch > fieldset.ws-segmented > legend.ws-segmented-legend.ws-visually-hidden|margin-*",
     "div.ws-tabular > span.ws-muted > span.ws-visually-hidden|margin-*",
     "div.ws-toolbar-end > span.ws-column-picker.ws-popover-host > span.ws-visually-hidden|margin-*",

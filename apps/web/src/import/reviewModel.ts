@@ -21,6 +21,8 @@ export interface ReviewFile {
   /** IMP-15@main-flows FR 7: several accounts in columns, so a row of the file holds several rows of the review. */
   readonly wide?: boolean;
   readonly flags: NonNullable<NonNullable<FileParse["checks"]>["flags"]>;
+  /** Of a file read by the new engine (ENG-08@engine FR 8): the open fields that change what is written. */
+  readonly engine?: readonly { readonly field: string; readonly table: number | null }[];
 }
 
 /** The files with no account of their own that «Рахунки» decided not to import (IMP-08@main-flows FR 7). */
@@ -45,6 +47,8 @@ export function reviewFiles(
   return batch.fileList.flatMap((f) => {
     const p = parse.get(f.id);
     if (f.status !== "accepted" || !p || p.state !== "parsed" || skipped.has(f.id)) return [];
+    // The contract leaves `checks` open: `engine` is there only for a file the new engine read.
+    const engine = p.checks?.engine as { open?: NonNullable<ReviewFile["engine"]> } | undefined;
     return [
       {
         fileId: f.id,
@@ -55,6 +59,7 @@ export function reviewFiles(
         corrected: p.correction !== undefined,
         wide: (p.checks?.accounts as { source?: string } | undefined)?.source === "wide",
         flags: p.checks?.flags ?? [],
+        ...(engine && { engine: engine.open ?? [] }),
       },
     ];
   });
