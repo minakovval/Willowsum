@@ -141,9 +141,6 @@ function encodingDecides(bytes: Uint8Array, { encoding, alternatives, text }: Fi
 const hasLongCell = ({ records }: SplitCandidate): boolean =>
   records.some(({ cells }) => cells.some((cell) => cell.length > TABLE_LIMITS.maxCellChars));
 
-const offGrid = ({ records }: SplitCandidate): number =>
-  records.filter(({ marks }) => marks.includes("off-grid")).length;
-
 const sameCells = (a: SplitCandidate, b: SplitCandidate): boolean =>
   a.records.length === b.records.length &&
   a.records.every(({ cells }, i) => cells.join("\n") === b.records[i]!.cells.join("\n"));
@@ -164,6 +161,7 @@ interface Readings {
 function readingsOf(
   text: string,
   { candidates, onlyOnePlausible }: Extract<TableSplit, { kind: "split" }>,
+  read: (candidate: SplitCandidate) => EngineReading,
 ): Readings {
   let all = [...candidates];
   let one = onlyOnePlausible;
@@ -195,7 +193,14 @@ function readingsOf(
   if (own ? sameCells(own, columns) : all.some((c) => c.plausible)) {
     return { candidates: all, onlyOnePlausible: one, doubtful: null };
   }
-  const pick = own && offGrid(own) < offGrid(columns) ? own : columns;
+  // A file padded by characters has its own columns right: figures that prove them leave no doubt, and the other cut
+  // never stands for them when it reads fewer operations.
+  const mine = own && read(own);
+  if (mine?.status.status === "verified") {
+    return { candidates: all, onlyOnePlausible: one, doubtful: null };
+  }
+  const count = ({ tables }: EngineReading) => tables.reduce((sum, t) => sum + t.operations.length, 0);
+  const pick = own && count(mine!) > count(read(columns)) ? own : columns;
   return {
     candidates: own ? all.map((c) => (c === own ? pick : c)) : [pick, ...all],
     onlyOnePlausible: own ? one : true,
@@ -221,7 +226,9 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
   if (hasOverlongRun(text, TABLE_DELIMITERS)) return nothing("cell-too-long");
   const split = splitTable(text);
   if (split.kind === "refused") return nothing(split.reason);
-  const { candidates, onlyOnePlausible, doubtful } = readingsOf(text, split);
+  const { candidates, onlyOnePlausible, doubtful } = readingsOf(text, split, (candidate) =>
+    composed(textSource(candidate), input, answers),
+  );
   const given = candidates.find((candidate) => (candidate.delimiter ?? "") === answers.delimiter);
   const best = candidates.filter((c, at) => at === 0 || c.plausible || c === given);
   if (best.some(hasLongCell)) return nothing("cell-too-long");

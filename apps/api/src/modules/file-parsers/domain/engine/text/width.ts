@@ -14,4 +14,8 @@ export function widened(text: string): string | null {
   return text.replaceAll("\u3000", "  ").replace(WIDE, (char) => (char.length > 1 ? char : char + FILLER));
 }
 
-export const narrowed = (cell: string): string => cell.replaceAll(FILLER, "");
+const FILLED = new RegExp(`(${WIDE.source})${FILLER}`, "gu");
+
+/** Takes back only what `widened` added: the same character printed between two digits still hides a break in them. */
+export const narrowed = (cell: string): string =>
+  cell.replace(FILLED, (pair, char: string) => (char.length > 1 ? pair : char));

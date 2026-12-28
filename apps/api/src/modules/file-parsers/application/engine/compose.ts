@@ -78,7 +78,7 @@ function labelledWhole(line: readonly string[], whole = SUM_LABELLED): boolean {
   const filled = line.map((cell) => cell.trim()).filter((cell) => cell !== "");
   return (
     filled.length === 2 &&
-    filled.some((cell) => /^\D*\p{L}\D*$/u.test(cell)) &&
+    filled.some((cell) => !/\d/.test(cell) && /\p{L}/u.test(cell)) &&
     filled.some((cell) => whole.test(cell))
   );
 }

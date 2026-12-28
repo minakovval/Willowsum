@@ -179,6 +179,7 @@ describe("ENG-02@engine a file aligned for wide characters", () => {
   let cents = 100000;
   const bytes = file([
     ["Date", "Payee", "Debit", "Credit", "Balance"],
+    ["", "Opening balance", "", "", "1000.00"],
     ...AMOUNTS.map((amount, at) => {
       cents += amount;
       const figure = (Math.abs(amount) / 100).toFixed(2);
@@ -195,5 +196,31 @@ describe("ENG-02@engine a file aligned for wide characters", () => {
     expect(reading.review).toBe(true);
     expect(reading.status.status).not.toBe("verified");
     expect(JSON.stringify(reading)).not.toContain("\u2064");
+  });
+
+  it("ENG-02@engine FR 2: columns padded by characters stay, when the balances prove them", () => {
+    let cents = 100000;
+    const pad = (cell: string, width: number) => cell + " ".repeat(Math.max(width - cell.length, 2));
+    const rows = [
+      ["Date", "Payee", "Amount", "Fee", "Balance"],
+      ["", "Opening balance", "", "", "1000.00"],
+      ...AMOUNTS.map((amount, at) => {
+        cents += amount;
+        const fee = at % 3 ? "" : "1.00";
+        return [
+          `${13 + at}.05.2026`,
+          at % 2 ? "Shop" : "東",
+          (amount / 100).toFixed(2),
+          fee,
+          (cents / 100).toFixed(2),
+        ];
+      }),
+    ];
+    const text = rows
+      .map((r) => r.map((c, i) => (i < 4 ? pad(c, [12, 14, 7, 7][i]!) : c)).join(""))
+      .join("\n");
+    const reading = read(utf8(text));
+    expect(amountsOf(reading)).toEqual(PRINTED);
+    expect(reading.status.status).toBe("verified");
   });
 });

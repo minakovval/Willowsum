@@ -55,11 +55,11 @@ describe("ENG-02@engine FR 6: balances and totals that could pass without a ques
     const ledger = read(
       [
         HEADER,
-        "2026-03-01;Opening balance;;100",
-        "2026-03-01;a;10;110",
-        "2026-03-02;b;20;130",
-        "2026-03-03;New Balance;130;",
-        "2026-03-04;c;5;135",
+        "2026-03-01;Opening balance;;100.00",
+        "2026-03-01;a;10.00;110.00",
+        "2026-03-02;b;20.00;130.00",
+        "2026-03-03;New Balance;130.00;",
+        "2026-03-04;c;5.00;135.00",
       ],
       { balanceColumn: 3 },
     );
