@@ -1,0 +1,371 @@
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../../auth/testing.tsx";
+import { importPath } from "../../routing/routes.ts";
+import { resetNavigationSession } from "../../routing/session.ts";
+import { readingOf, readOf } from "./test/fixtures.ts";
+import type { Reading } from "./readingApi.ts";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+/** ENG-08@engine: «Рахунки» for files read by the new engine. Synthetic data only; the readings are invented. */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const F2 = "00000000-0000-4000-8000-0000000000f2";
+const ACC1 = "00000000-0000-4000-8000-000000000a01";
+const PARSE = "00000000-0000-4000-8000-0000000000a1";
+const at = `#${importPath(BATCH, "accounts")}`;
+const ok = (body: unknown): Reply => ({ status: 200, body });
+
+const row = (fileId: string, key: string | null, name: string, over: Record<string, unknown> = {}) => ({
+  parts: [{ fileId, key }],
+  name,
+  source: key === null ? "statement" : "block",
+  currency: "EUR",
+  period: { from: "2024-05-01", to: "2024-05-31" },
+  rowCount: key === "a1" ? 12 : 48,
+  decision: null,
+  accountId: null,
+  into: null,
+  awaitsConfirmation: false,
+  ...over,
+});
+const TWO = [row(F1, "a0", "…4417"), row(F1, "a1", "Savings")];
+const account = {
+  id: ACC1,
+  kind: "current",
+  group: "cash",
+  name: "Daily",
+  number: { last4: "4417", masked: "··4417" },
+  status: "active",
+  currencies: [{ currency: "EUR" }],
+};
+
+const moneyField = {
+  field: "money-or-debt",
+  variants: (["money", "debt"] as const).map((v) => ({
+    answers: { tables: { "0": { moneyOrDebt: v } } },
+    reads: [readOf(1, "2024-05-03", "12.50")],
+  })),
+};
+
+interface Model {
+  rows?: ReturnType<typeof row>[];
+  reading?: Reading;
+  /** The reading after an answer. */
+  after?: Reading;
+  /** `false` — the old engine: the parse says nothing of the new one. */
+  engine?: boolean;
+  answer?: () => Reply | Promise<Reply>;
+}
+
+function api(m: Model = {}) {
+  const rows = m.rows ?? TWO;
+  let reading = m.reading ?? readingOf([]);
+  const files = [...new Set(rows.map((r) => r.parts[0]!.fileId))];
+  const asked = () => reading.open.filter((f) => f.blocks).map(({ field, table }) => ({ field, table }));
+  const decided = new Map<string, Record<string, unknown>>();
+  const handlers: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {
+    [`GET /v1/import/batches/${BATCH}`]: () =>
+      ok({
+        id: BATCH,
+        state: "needs-review",
+        version: 1,
+        files: { accepted: files.length, rejected: 0 },
+        fileList: files.map((id, i) => ({
+          id,
+          position: i + 1,
+          fileName: `synthetic-${i + 1}.xlsx`,
+          status: "accepted",
+          format: "xlsx",
+        })),
+      }),
+    [`GET /v1/import/batches/${BATCH}/accounts`]: () => ok({ accounts: rows }),
+    "GET /v1/accounts": () => ok({ items: [account], nextCursor: null }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () =>
+      ok({
+        batch: { id: BATCH, state: "needs-review" },
+        progress: { pending: 0, parsed: files.length, failed: 0 },
+        files: files.map((fileId) => ({
+          fileId,
+          state: "parsed",
+          accountId: null,
+          rowCount: 60,
+          checks: {
+            currency: "EUR",
+            flags: [],
+            ...(fileId === F1 && (m.engine ?? true) && { engine: { open: asked(), review: null } }),
+            ...(rows.some((r) => r.parts[0]!.fileId === fileId && r.parts[0]!.key !== null) && {
+              accounts: {
+                accounts: [
+                  { key: "a0", firstRow: 2 },
+                  { key: "a1", firstRow: 3 },
+                ],
+              },
+            }),
+          },
+        })),
+      }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/reading`]: () => ok({ reading }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/review/original`]: () =>
+      ok({
+        page: 1,
+        pages: 1,
+        rows: [
+          { row: 2, cells: ["03.05", "Corner shop", "12,50"] },
+          { row: 3, cells: ["04.05", "Deposit", "100,00"] },
+        ],
+      }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: () =>
+      ok({ items: [{ row: 2 }], nextCursor: null }),
+    [`POST /v1/import/batches/${BATCH}/files/${F1}/reading/answers`]: async () => {
+      const reply = await (m.answer?.() ?? ok({ state: "parsed", parseId: PARSE, reopened: [] }));
+      if (reply !== "network" && reply.status === 200) reading = m.after ?? readingOf([]);
+      return reply;
+    },
+    [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+      for (const d of (c.body as { decisions: Record<string, unknown>[] }).decisions)
+        decided.set(`${String(d.fileId)}|${String(d.account)}`, d);
+      return ok({ version: 2 });
+    },
+    [`GET /v1/import/batches/${BATCH}/readiness`]: () => ok({ ready: false, refusals: [], codes: [] }),
+  };
+  const fake = fakeApi(handlers);
+  const sent = (end: string) =>
+    fake.calls.filter((c) => c.method === "POST" && c.path.endsWith(end)).map((c) => c.body);
+  return { ...fake, sent, decided };
+}
+
+const card = async (name: string) => within(await screen.findByRole("region", { name }));
+const next = () => screen.getByRole("button", { name: "Далі: перевірка" });
+const closed = () => next().getAttribute("aria-disabled") === "true";
+
+beforeEach(() => {
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+});
+afterEach(cleanup);
+
+describe("ENG-08@engine: the step «Рахунки» of a file read by the new engine", () => {
+  it("ENG-08@engine AC12 FR4, IMP-15@engine FR1 AC3: two accounts — each with its name, operations, period, example row and nothing chosen", async () => {
+    const { client, sent } = api();
+    renderAt(at, client);
+    const first = await card("…4417");
+    expect(first.getByText(/48 (рядків|транзакцій)/)).toBeTruthy();
+    expect(await first.findByText("Corner shop")).toBeTruthy();
+    expect(first.getByText("Corner shop").tagName).toBe("BDI");
+    const second = await card("Savings");
+    expect(await second.findByText("Deposit")).toBeTruthy();
+    expect(screen.queryByText(/Типові рішення вже обрано/)).toBeNull();
+    expect(screen.queryByText("Залишок на сьогодні")).toBeNull();
+    expect(first.queryByText("Ваша відповідь:")).toBeNull();
+    expect(first.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(closed()).toBe(true);
+    expect(screen.getByText(/Лишилось вибрати: …4417; Savings/)).toBeTruthy();
+    // IMP-15@engine AC3: no account is chosen or made before the person answers.
+    expect(sent("/decisions")).toHaveLength(0);
+  });
+
+  it("ENG-08@engine AC12: one tap chooses the account with its currency; «Далі» opens once every account has one", async () => {
+    const { client, decided } = api();
+    renderAt(at, client);
+    const first = await card("…4417");
+    await userEvent.click(first.getByRole("button", { name: /Це мій наявний: Daily.*Ті самі останні/ }));
+    expect(await first.findByText("Ваша відповідь:")).toBeTruthy();
+    expect(closed()).toBe(true);
+    const second = await card("Savings");
+    await userEvent.click(second.getByRole("button", { name: /^Створити рахунок/ }));
+    await waitFor(() => expect(closed()).toBe(false));
+    expect(second.getByText("Створити рахунок у EUR")).toBeTruthy();
+    await waitFor(() => expect(decided.size).toBe(2));
+    expect(decided.get(`${F1}|a0`)).toMatchObject({ action: "existing", accountId: ACC1 });
+    expect(decided.get(`${F1}|a1`)).toMatchObject({ action: "create", currency: "EUR" });
+    expect(document.activeElement?.textContent).toBe("Змінити");
+  });
+
+  it("ENG-08@engine FR4: «Інший рахунок або валюта» offers every choice of the step, none preselected", async () => {
+    const { client } = api();
+    renderAt(at, client);
+    const second = await card("Savings");
+    await userEvent.click(second.getByRole("button", { name: "Інший рахунок або валюта" }));
+    const select = second.getByRole("combobox", { name: /Що зробити/ }) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    await userEvent.selectOptions(select, "skip");
+    expect(await second.findByText("Ваша відповідь:")).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR4: an account with another number is never offered for the currency alone", async () => {
+    const { client } = api({ rows: [row(F1, "a0", "…4417"), row(F1, "a1", "…0932")] });
+    renderAt(at, client);
+    const second = await card("…0932");
+    expect(second.queryByRole("button", { name: /Це мій наявний/ })).toBeNull();
+    expect(second.getByRole("button", { name: /^Створити рахунок/ })).toBeTruthy();
+  });
+
+  it("IMP-08@engine FR2: a sure match of the server is «Це мій наявний» beforehand, and can be changed", async () => {
+    const proposed = { accountId: ACC1, sure: true, reasons: [{ kind: "number" }] };
+    const { client, decided } = api({
+      rows: [row(F1, "a0", "…4417", { proposed }), row(F1, "a1", "Savings")],
+    });
+    renderAt(at, client);
+    const first = await card("…4417");
+    expect(first.getByText("Ваша відповідь:")).toBeTruthy();
+    expect(first.getByRole("button", { name: "Змінити: …4417" })).toBeTruthy();
+    expect((await card("Savings")).queryByText("Ваша відповідь:")).toBeNull();
+    await waitFor(() => expect(decided.get(`${F1}|a0`)).toMatchObject({ accountId: ACC1 }));
+    expect(decided.size).toBe(1);
+  });
+
+  it("IMP-08@engine AC4 FR2: «гроші чи борг» of the only account is asked in its card, with no default", async () => {
+    const after = readingOf([], { answers: { tables: { "0": { moneyOrDebt: "debt" } } } });
+    const { client, sent } = api({
+      rows: [row(F1, null, "Card ··4417", { decision: "create" })],
+      reading: readingOf([moneyField]),
+      after,
+    });
+    renderAt(at, client);
+    const one = await card("Card ··4417");
+    expect(one.getAllByRole("group", { name: "Залишок — це ваші гроші чи ваш борг?" })).not.toHaveLength(0);
+    expect(closed()).toBe(true);
+    expect(screen.getByText(/Лишилось вибрати: Залишок — це ваші гроші чи ваш борг\?/)).toBeTruthy();
+    await userEvent.click(one.getByRole("button", { name: "Це мій борг" }));
+    await waitFor(() => expect(closed()).toBe(false));
+    expect(sent("/answers")).toEqual([{ parseId: PARSE, set: { tables: { "0": { moneyOrDebt: "debt" } } } }]);
+    // FR 10: the answer stays visible and can be changed from there.
+    await userEvent.click(screen.getByRole("button", { name: /^Змінити: Залишок/ }));
+    expect(screen.getByRole("button", { name: "Це мої гроші" })).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR6: of several accounts nothing says whose the row is — the question stands apart, one request at a time", async () => {
+    let release = () => {};
+    const { client, sent } = api({
+      reading: readingOf([moneyField]),
+      answer: () => new Promise((r) => (release = () => r(problem(500, "INTERNAL")))),
+    });
+    renderAt(at, client);
+    const debt = await screen.findByRole("button", { name: "Це мій борг" });
+    expect((await card("…4417")).queryByRole("button", { name: "Це мій борг" })).toBeNull();
+    await userEvent.click(debt);
+    await userEvent.click(debt);
+    expect(sent("/answers")).toHaveLength(1);
+    // EC 10: the failed answer keeps what was chosen and can be sent again.
+    const first = await card("…4417");
+    await userEvent.click(first.getByRole("button", { name: /^Створити рахунок/ }));
+    release();
+    await userEvent.click(await screen.findByRole("button", { name: "Спробувати ще раз" }));
+    expect(sent("/answers")).toHaveLength(2);
+    expect(first.getByText("Ваша відповідь:")).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR5: a 409 — the file was read again — reads the step anew", async () => {
+    const { client, calls } = api({
+      reading: readingOf([moneyField]),
+      answer: () => problem(409, "BATCH_STATE_CONFLICT"),
+    });
+    renderAt(at, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Це мої гроші" }));
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/reading")).length).toBe(2));
+    expect(screen.getByText(/Файл тим часом перечитано/)).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR4: with mixed files the old file keeps its table and default; the engine off — no new request", async () => {
+    const mixed = api({ rows: [row(F1, "a0", "…4417"), row(F2, null, "Old file")] });
+    renderAt(at, mixed.client);
+    await card("…4417");
+    const table = within(await screen.findByRole("table"));
+    expect((table.getByRole("combobox") as HTMLSelectElement).value).toBe("create");
+    await waitFor(() => expect([...mixed.decided.keys()]).toEqual([`${F2}|own`]));
+    cleanup();
+    const off = api({ engine: false });
+    renderAt(at, off.client);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("region", { name: "…4417" })).toBeNull();
+    expect(off.calls.filter((c) => /\/(reading|review)/.test(c.path))).toEqual([]);
+  });
+});
+
+describe("ENG-08@engine AC12: the card of «Перевірка» and the questions of «Рахунки»", () => {
+  const review = `#${importPath(BATCH, "review")}`;
+  const amounts = {
+    field: "date-order",
+    variants: (["dmy", "mdy"] as const).map((dateOrder) => ({
+      answers: { tables: { "0": { dateOrder } } },
+      reads: [readOf(1, dateOrder === "dmy" ? "2024-05-03" : "2024-03-05", "12.50")],
+    })),
+  };
+  const open = (refusals: unknown[], reading: Reading) =>
+    fakeApi({
+      [`GET /v1/import/batches/${BATCH}`]: () =>
+        ok({
+          id: BATCH,
+          state: "needs-review",
+          version: 1,
+          files: { accepted: 1, rejected: 0 },
+          fileList: [{ id: F1, position: 1, fileName: "synthetic.csv", status: "accepted", format: "csv" }],
+        }),
+      [`GET /v1/import/batches/${BATCH}/parse`]: () =>
+        ok({
+          batch: { id: BATCH, state: "needs-review" },
+          progress: { pending: 0, parsed: 1, failed: 0 },
+          files: [
+            {
+              fileId: F1,
+              state: "parsed",
+              accountId: null,
+              rowCount: 3,
+              checks: {
+                currency: "EUR",
+                flags: [],
+                engine: { open: reading.open.map(({ field, table }) => ({ field, table })), review: null },
+              },
+            },
+          ],
+        }),
+      [`GET /v1/import/batches/${BATCH}/readiness`]: () =>
+        ok({ ready: false, refusals, codes: [], files: [] }),
+      [`GET /v1/import/batches/${BATCH}/decisions`]: () => ok({ decisions: [], nextCursor: null }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/reading`]: () => ok({ reading }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () =>
+        ok({
+          counts: {
+            rows: 0,
+            states: { ok: 0, "needs-review": 0, "needs-clarification": 0, error: 0, excluded: 0 },
+            changed: 0,
+            signUnconfirmed: 0,
+          },
+          signGroup: { rows: 0, action: null },
+          analysis: { columns: [], dates: null, numbers: null, sign: null },
+        }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: () => ok({ items: [], nextCursor: null }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/duplicates`]: () => ok({ items: [], nextCursor: null }),
+    });
+  const toAccounts = async () =>
+    (await screen.findAllByRole("link", { name: "Визначити рахунки" })).map((a) => a.getAttribute("href"));
+  /** The card of the file: it names the file. */
+  const fileCard = () => screen.queryByText("synthetic.csv", { selector: "p bdi" });
+  const message = { uk: "Визначте рахунки файлу", en: "Decide the file's accounts" };
+
+  it("ENG-08@engine AC12: the card does not open before the account and its currency are chosen", async () => {
+    const waiting = [{ code: "file-accounts", message, files: [{ fileId: F1 }] }];
+    renderAt(review, open(waiting, readingOf([amounts])).client);
+    expect(await toAccounts()).toContain(at);
+    expect(fileCard()).toBeNull();
+  });
+
+  it("ENG-08@engine AC12: the card opens once they are chosen", async () => {
+    renderAt(review, open([], readingOf([amounts])).client);
+    expect(await screen.findByText("synthetic.csv", { selector: "p bdi" })).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR4 FR6: «гроші чи борг» is not asked again on the card and the way to it stays", async () => {
+    renderAt(review, open([], readingOf([moneyField, amounts])).client);
+    expect(await screen.findByText(/Спершу дайте відповідь про рахунки/)).toBeTruthy();
+    expect(await toAccounts()).toContain(at);
+    expect(fileCard()).toBeNull();
+    expect(screen.queryByText(/ваші гроші чи ваш борг/)).toBeNull();
+  });
+});

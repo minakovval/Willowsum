@@ -1,0 +1,111 @@
+import { useCallback, useRef, useState } from "react";
+import { useI18n } from "@willowsum/i18n";
+import { Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
+import { useAuthApi } from "../../auth/api.ts";
+import { bounded, failureOf, type Failure } from "../useReviewStep.ts";
+import { FileRow } from "./ConfirmCard.tsx";
+import type { Question } from "./accountQuestions.ts";
+import { sendAnswer, type Answers } from "./readingApi.ts";
+
+interface Failed {
+  readonly key: string;
+  /** The file was read again meanwhile (409): the step is read anew. */
+  readonly conflict: boolean;
+  readonly failure: Failure;
+  readonly answers: Answers;
+}
+
+/** ENG-08@engine FR 5, EC 10: the answers of «Рахунки», one request at a time; a failed one keeps everything. */
+export function useEngineAnswer(batchId: string, onRead: () => void) {
+  const api = useAuthApi();
+  const [posting, setPosting] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Failed | null>(null);
+  const busy = useRef(false);
+  const send = useCallback(
+    async (q: Question, answers: Answers) => {
+      if (busy.current) return;
+      busy.current = true;
+      setPosting(q.key);
+      setFailed(null);
+      const o = await bounded(sendAnswer(api, batchId, q.fileId, q.parseId, answers));
+      const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
+      if (!o.ok) setFailed({ key: q.key, conflict, failure: failureOf(o), answers });
+      if (o.ok || conflict) onRead();
+      busy.current = false;
+      setPosting(null);
+    },
+    [api, batchId, onRead],
+  );
+  return { posting, failed, send };
+}
+
+/** ENG-08@engine FR 4, FR 6: «ваші гроші чи ваш борг» (or one account or several) with its answer. */
+export function AccountQuestion({
+  batchId,
+  question,
+  row,
+  answer,
+}: {
+  batchId: string;
+  question: Question;
+  /** The example row, where the card around does not show one. */
+  row: number | null;
+  answer: ReturnType<typeof useEngineAnswer>;
+}) {
+  const { t } = useI18n();
+  const [changing, setChanging] = useState(false);
+  const { posting, failed, send } = answer;
+  const mine = failed?.key === question.key ? failed : null;
+  const heading = t(question.heading);
+  const id = `${question.key}-h`;
+  return (
+    <div className="imp-card-field" role="group" aria-labelledby={id}>
+      <h4 id={id}>{heading}</h4>
+      {row !== null ? <FileRow batchId={batchId} fileId={question.fileId} row={row} /> : null}
+      {question.answered && !changing ? (
+        <div className="imp-card-filled">
+          <span>
+            {t("importAccounts.engine.answer")} <strong>{t(question.answered)}</strong>
+          </span>
+          <Button
+            variant="quiet"
+            label={t("importCard.change")}
+            ariaLabel={t("importAccounts.engine.change", { name: heading })}
+            onClick={() => setChanging(true)}
+          />
+        </div>
+      ) : (
+        <ChoiceGroup mode="action" label={heading}>
+          <div className="imp-card-variants">
+            {question.options.map((o) => (
+              <ChoiceCard
+                key={o.label}
+                disabled={posting !== null}
+                onChoose={() => {
+                  setChanging(false);
+                  void send(question, o.answers);
+                }}
+              >
+                {t(o.label)}
+              </ChoiceCard>
+            ))}
+          </div>
+        </ChoiceGroup>
+      )}
+      <p className="imp-note" role="status" aria-live="polite">
+        {posting === question.key ? t("importCard.saving") : ""}
+      </p>
+      {mine?.conflict ? <Banner tone="warning" title={t("importCard.conflict")} /> : null}
+      {mine && !mine.conflict ? (
+        <Banner
+          tone="error"
+          title={t(mine.failure.network ? "importCard.failed.network" : "importCard.failed.server")}
+          text={
+            mine.failure.supportId ? t("importCard.failed.code", { code: mine.failure.supportId }) : undefined
+          }
+          action={{ label: t("importCard.retry"), onAction: () => void send(question, mine.answers) }}
+        />
+      ) : null}
+    </div>
+  );
+}

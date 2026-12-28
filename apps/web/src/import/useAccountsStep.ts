@@ -32,6 +32,7 @@ import {
   reoffered,
   maskTail,
   offeredBalance,
+  proposedOf,
   rowId,
   savedChoice,
   shownRows,
@@ -41,6 +42,7 @@ import {
   type Facts,
 } from "./accountsModel.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
+import { loadEngineFiles, type EngineFile } from "./engine/accountFiles.ts";
 
 const MAX_DECISIONS = 200;
 /** How many refused rows one save takes out and tries again without; the rest stay unsaved. */
@@ -98,6 +100,10 @@ function joined(list: readonly CurrencyPreview[]): CurrencyPreview {
   };
 }
 
+/** ENG-08@engine FR 4: an account of files the new engine read; a joined one keeps the table with its controls. */
+export const isEngineRow = (r: AccountRow, engine: ReadonlyMap<string, EngineFile>): boolean =>
+  !r.joined && !r.offer && r.parts.every((p) => engine.has(p.fileId));
+
 /** What names a file's account that the file does not name, and what one file of a joined row is made with. */
 interface Naming {
   readonly files: ReadonlyMap<string, string>;
@@ -145,6 +151,7 @@ export function useAccountsStep(batchId: string) {
       " ",
     );
   const [files, setFiles] = useState<ReadonlyMap<string, FileInfo>>(new Map());
+  const [engine, setEngine] = useState<ReadonlyMap<string, EngineFile>>(new Map());
   /** The split that «Об’єднати назад» takes back: how many files, and the decisions of the row before it. */
   const [split, setSplit] = useState<{
     readonly id: string;
@@ -350,6 +357,10 @@ export function useAccountsStep(batchId: string) {
       setFallback(currency);
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
       if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
+      const read = await loadEngineFiles(api, batchId, p.ok ? p.data.files : []);
+      if (!live) return;
+      if (!read.ok) return setView({ kind: "error", failure: failureOf(read), where: "rows" });
+      setEngine(read.data);
       // FR 7, FR 8: the file's one account that the file does not name is named from the file (its bank or its name).
       const banks = new Map<string, string>();
       if (p.ok) for (const f of p.data.files) if (f.detected?.bank) banks.set(f.fileId, f.detected.bank);
@@ -389,6 +400,15 @@ export function useAccountsStep(batchId: string) {
         else if (row.accountId) {
           // A file already bound to an account (chosen on its card or found): that account, nothing to save.
           initial.set(rowId(row), { action: "existing", accountId: row.accountId });
+        } else if (isEngineRow(row, read.data)) {
+          // ENG-08@engine FR 4: nothing is chosen beforehand; only the server's sure offer (IMP-08@engine FR 2).
+          const sure = proposedOf(row, a.data);
+          const d: Choice | undefined = sure?.proposal.sure
+            ? { action: "existing", accountId: sure.account.id }
+            : current.current.get(rowId(row));
+          if (!d) continue;
+          initial.set(rowId(row), d);
+          if (sure?.proposal.sure) fresh.set(rowId(row), d);
         } else if (!row.awaitsConfirmation) {
           const d = defaultChoice(row, a.data);
           initial.set(rowId(row), d);
@@ -740,8 +760,13 @@ export function useAccountsStep(batchId: string) {
     put(next);
   }, [api, put]);
 
+  /** Reads the step again in place: an answer made the server read a file anew. */
+  const refresh = useCallback(() => setRound((n) => n + 1), []);
+
   return {
     view,
+    engine,
+    refresh,
     files,
     split,
     regrouping,

@@ -12,7 +12,7 @@ import {
   WizardBar,
   type TableRow,
 } from "@willowsum/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
@@ -36,7 +36,11 @@ import {
   type Action,
   type Shown,
 } from "./accountsModel.ts";
-import { useAccountsStep } from "./useAccountsStep.ts";
+import { rowsText } from "./model.ts";
+import { isEngineRow, useAccountsStep } from "./useAccountsStep.ts";
+import { AccountCard } from "./engine/AccountCard.tsx";
+import { AccountQuestion, useEngineAnswer } from "./engine/AccountQuestion.tsx";
+import { questionsHere, variantsOf } from "./engine/accountQuestions.ts";
 import { useWalletMoves } from "./useWalletMoves.ts";
 import { WalletMoves } from "./WalletMoves.tsx";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
@@ -93,6 +97,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const step = useAccountsStep(batchId);
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
+  const answer = useEngineAnswer(batchId, step.refresh);
+  /** The cards whose «Інший рахунок або валюта» is open. */
+  const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
   /** The row whose account currency is being changed (FR 7). */
   const [editing, setEditing] = useState<string | null>(null);
   /** IMP-08@main-flows FR 21: the control to focus once the rows are split or joined (`data-focus`). */
@@ -149,12 +156,39 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     );
 
   const accountOptions = existing.map((a) => ({ value: a.id, label: accountLabel(a, t) }));
-  const made = createdCount(shown);
-  const lacking = lackingCount(shown);
-  const blocked = step.waiting.length > 0 || step.unresolved > 0;
+  // ENG-08@engine FR 4: the accounts of files read by the new engine are cards, with the file's own questions.
+  const isCard = (s: Shown) => isEngineRow(s.row, step.engine);
+  const cards = shown.filter(isCard);
+  const questions = [...step.engine].flatMap(([fileId, file]) => questionsHere(fileId, file));
+  const asked = questions.filter((q) => q.answered === null);
+  const counted = shown.filter((s) => !isCard(s) || choices.has(s.id));
+  const made = createdCount(counted);
+  const lacking = lackingCount(counted);
+  const blocked = step.waiting.length > 0 || step.unresolved > 0 || asked.length > 0;
+  // A file with one account asks its questions in that account's card; of several, nothing says whose a row is.
+  const onlyCard = (fileId: string) => {
+    const of = cards.filter((s) => s.row.parts.some((p) => p.fileId === fileId));
+    return of.length === 1 && of[0]!.row.parts.length === 1 ? of[0]!.id : null;
+  };
+  const question = (q: (typeof questions)[number]) => (
+    <AccountQuestion
+      key={q.key}
+      batchId={batchId}
+      question={q}
+      row={step.engine.get(q.fileId)?.reading?.lines.find((l) => l.record === q.record)?.row ?? null}
+      answer={answer}
+    />
+  );
   // FR 7: the reason names the accounts waiting for a currency and the button that gives it.
   const askable = step.needCurrency.length > 0 && step.rows.some((r) => readingOf(r) !== null);
-  const reason =
+  // ENG-08@engine FR 4: with cards, «Далі» names everything that remains.
+  const left = [
+    ...shown
+      .filter((s) => !complete(choices.get(s.id), s.row))
+      .map((s) => s.row.name ?? t("importAccounts.unnamed")),
+    ...new Set(asked.map((q) => t(q.heading))),
+  ];
+  const tableReason =
     step.waiting.length > 0
       ? t("importAccounts.next.confirm")
       : askable
@@ -162,6 +196,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             names: step.needCurrency.map((n) => n ?? t("importAccounts.unnamed")).join(", "),
           })
         : t("importAccounts.next.choose");
+  const reason =
+    cards.length > 0 && left.length > 0 && step.waiting.length === 0
+      ? t("importAccounts.engine.left", { items: left.join("; ") })
+      : tableReason;
   // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
   // has not been sent, so an older refusal is not its reason.
   const refusedRows = step.rows.flatMap((r) => {
@@ -202,7 +240,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     if (group && !offerAt.has(group)) offerAt.set(group, s.id);
   }
 
-  const tableRows: TableRow[] = shown.map((s: Shown) => {
+  const rowView = (s: Shown) => {
     const r = s.row;
     const id = s.id;
     const choice = choices.get(id) ?? s.choice;
@@ -260,7 +298,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const period = s.period
       ? [...new Set([s.period.from, s.period.to])].map((d) => formatDate(locale, d)).join(" – ")
       : "";
-    return {
+    // A card shows the selects only on «Інший рахунок або валюта»; the table always.
+    const picking = !isCard(s) || manual.has(id);
+    const view = {
       id,
       label: name,
       cells: {
@@ -321,21 +361,24 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         ),
         decision: (
           <span className="imp-acc-decision">
-            <Select
-              size="cell"
-              labelHidden
-              label={t("importAccounts.decision.label", { name })}
-              value={choice.action}
-              options={ACTIONS.map((a) => ({
-                value: a,
-                label: t(ACTION_LABEL[a]),
-                disabled: (a === "create" && block !== null) || (a === "merge" && !canMerge),
-              }))}
-              onChange={(v) => {
-                const action = v as Action;
-                step.choose(id, { action });
-              }}
-            />
+            {picking ? (
+              <Select
+                size="cell"
+                labelHidden
+                label={t("importAccounts.decision.label", { name })}
+                value={choices.has(id) || !isCard(s) ? choice.action : ""}
+                placeholder={t("importAccounts.engine.decide")}
+                options={ACTIONS.map((a) => ({
+                  value: a,
+                  label: t(ACTION_LABEL[a]),
+                  disabled: (a === "create" && block !== null) || (a === "merge" && !canMerge),
+                }))}
+                onChange={(v) => {
+                  const action = v as Action;
+                  step.choose(id, { action });
+                }}
+              />
+            ) : null}
             {r.awaitsConfirmation ? (
               // IMP-15@main-flows FR 7, AC9: before «Підтвердити рахунки» a column of the wide format can be taken out of
               // the accounts (the decision «Пропустити»: its rows are not imported) and brought back.
@@ -363,7 +406,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 />
               </>
             ) : null}
-            {choice.action === "existing" ? (
+            {picking && choice.action === "existing" ? (
               <Select
                 size="cell"
                 labelHidden
@@ -374,7 +417,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 onChange={(v) => step.choose(id, { action: "existing", accountId: v })}
               />
             ) : null}
-            {offeredAccount ? (
+            {picking && offeredAccount ? (
               <AccountProposal
                 rowName={name}
                 accountName={offeredAccount.account.name}
@@ -387,7 +430,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
-            {choice.action === "merge" ? (
+            {picking && choice.action === "merge" ? (
               <Select
                 size="cell"
                 labelHidden
@@ -495,13 +538,86 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         ),
       },
     };
-  });
+    if (!isCard(s)) return view;
+    const chosen = choices.get(id);
+    const account = existing.find((a) => a.id === chosen?.accountId);
+    const into = step.rows.find((x) => rowId(x) === chosen?.into);
+    const fileId = r.parts[0]!.fileId;
+    const setOpen = (open: boolean) =>
+      setManual((old) => new Set(open ? [...old, id] : [...old].filter((x) => x !== id)));
+    return (
+      <AccountCard
+        key={id}
+        batchId={batchId}
+        fileId={fileId}
+        name={name}
+        details={[s.rowCount === null ? "" : rowsText(t, locale, s.rowCount), period, file]
+          .filter(Boolean)
+          .join(" · ")}
+        row={step.engine.get(fileId)?.rows.get(r.parts[0]!.key ?? "own") ?? null}
+        currency={
+          currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null
+        }
+        answer={
+          !chosen || !complete(chosen, r) ? null : chosen.action === "create" ? (
+            s.currencies.length > 0 ? (
+              t("importAccounts.engine.created", { currencies: s.currencies.join(", ") })
+            ) : (
+              t("importAccounts.action.create")
+            )
+          ) : chosen.action === "skip" ? (
+            t("importAccounts.action.skip")
+          ) : (
+            <>
+              {t(ACTION_LABEL[chosen.action])}: <bdi>{account?.name ?? into?.name}</bdi>
+            </>
+          )
+        }
+        variants={variantsOf(r, existing, block === null).map((v) => ({
+          key: v.account?.id ?? "create",
+          label: v.account ? (
+            <>
+              {t("importAccounts.action.existing")}: <bdi>{accountLabel(v.account, t)}</bdi>
+            </>
+          ) : (
+            t("importAccounts.action.create")
+          ),
+          note: v.why ? t(v.why) : null,
+          onPick: () =>
+            step.choose(
+              id,
+              v.account ? { action: "existing", accountId: v.account.id } : { action: "create" },
+            ),
+        }))}
+        manual={manual.has(id)}
+        onManual={setOpen}
+        decision={chosen || manual.has(id) ? view.cells.decision : null}
+      >
+        {onlyCard(fileId) === id ? questions.filter((q) => q.fileId === fileId).map(question) : null}
+      </AccountCard>
+    );
+  };
+  const tableRows = shown.filter((s) => !isCard(s)).map((s) => rowView(s) as TableRow);
+  // The cards of each file, with its questions that no single card holds before them.
+  const fileCards = [...step.engine.keys()].flatMap((fileId) => [
+    ...(onlyCard(fileId) ? [] : questions.filter((q) => q.fileId === fileId)).map((q) => (
+      <section key={q.key} className="ws-card imp-q">
+        <bdi>{step.files.get(fileId)?.name}</bdi>
+        {question(q)}
+      </section>
+    )),
+    ...cards.filter((s) => s.row.parts[0]!.fileId === fileId).map((s) => rowView(s) as ReactNode),
+  ]);
 
   return (
     <div className="imp imp-accounts">
       {head}
       <h2 className="imp-title">{t("importAccounts.title")}</h2>
-      <p className="imp-intro">{t("importAccounts.intro", { count: shown.length })}</p>
+      <p className="imp-intro">
+        {t(cards.length > 0 ? "importAccounts.engine.intro" : "importAccounts.intro", {
+          count: shown.length,
+        })}
+      </p>
 
       {block ? (
         <Banner
@@ -580,17 +696,21 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         </p>
       ) : null}
 
-      <Table
-        caption={t("importAccounts.table")}
-        columns={[
-          { key: "account", label: t("importAccounts.col.account"), width: "36%" },
-          { key: "count", label: t("importAccounts.col.count"), width: "28%" },
-          { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
-        ]}
-        rows={tableRows}
-        state={tableRows.length === 0 ? "empty" : "ready"}
-        empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
-      />
+      {fileCards}
+
+      {tableRows.length > 0 || cards.length === 0 ? (
+        <Table
+          caption={t("importAccounts.table")}
+          columns={[
+            { key: "account", label: t("importAccounts.col.account"), width: "36%" },
+            { key: "count", label: t("importAccounts.col.count"), width: "28%" },
+            { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
+          ]}
+          rows={tableRows}
+          state={tableRows.length === 0 ? "empty" : "ready"}
+          empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
+        />
+      ) : null}
 
       {step.undo ? (
         <p className="imp-note" role="status">
