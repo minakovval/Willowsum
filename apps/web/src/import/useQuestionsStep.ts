@@ -61,7 +61,8 @@ function decidedKeys(decisions: readonly DecisionInput[], fileId: string): Reado
  * it again (ENG-08@engine FR 7). A name not here is the same on both sides.
  */
 const OPENED_BY: Readonly<Record<string, readonly string[]>> = {
-  moneyOrDebt: ["money-or-debt"],
+  // The second name: the same question of a debt account.
+  moneyOrDebt: ["money-or-debt", "balance-sign"],
   roles: ["amount", "balance"],
   states: ["state"],
   recordClasses: ["record-class"],
@@ -332,7 +333,8 @@ export function useQuestionsStep(batchId: string) {
         answered.current.add(fileId);
         setRound((n) => n + 1);
       } else release([fileId]);
-      return o.ok;
+      // Both draw a new card: the caller gives it the focus the pressed button lost.
+      return o.ok || conflict;
     },
     [api, batchId, release],
   );

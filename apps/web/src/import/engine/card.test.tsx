@@ -568,9 +568,16 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
   // The server names the answer it dropped; the reading asks again under the name of the field.
   const dates = () => ({ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] });
   const amounts = () => ({ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] });
+  const balanceSign = () => ({
+    field: "balance-sign",
+    variants: (["debt", "money"] as const).map((moneyOrDebt) => ({
+      answers: { tables: { "0": { moneyOrDebt } } },
+    })),
+  });
   it.each([
     ["dateOrder", amounts, dates],
     ["roles", dates, amounts],
+    ["moneyOrDebt", dates, balanceSign],
   ])(
     "ENG-08@engine FR 7: the answer «%s» reopened by a later one marks its field «потрібно підтвердити знову»",
     async (answer, first, again) => {
@@ -867,6 +874,31 @@ describe("ENG-08@engine: the states and the ways out", () => {
     expect((await card()).textContent).toContain("Зберігаємо");
     again.send({ status: 200, body: { reading: joint() } });
     await waitFor(async () => expect((await card()).textContent).not.toContain("Зберігаємо"));
+  });
+
+  it("ENG-08@engine: after a 409 the focus is on the card of the new reading", async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    const { client } = api(
+      { reading: joint(), answer: () => problem(409, "BATCH_STATE_CONFLICT") },
+      {
+        [`GET ${FILE}/reading`]: () => ({
+          status: 200,
+          body: {
+            reading: {
+              ...joint(),
+              parseId: ++reads === 1 ? PARSE : "00000000-0000-4000-8000-0000000000a2",
+            },
+          },
+        }),
+      },
+    );
+    show(client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(async () =>
+      expect(document.activeElement).toBe(within(await card()).getByRole("heading", { level: 3 })),
+    );
   });
 
   it("ENG-08@engine: an answer of one card that has come does not free another still on its way", async () => {
