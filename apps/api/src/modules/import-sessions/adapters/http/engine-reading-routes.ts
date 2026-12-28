@@ -114,7 +114,12 @@ const readingSchema = z.object({
       blocks: z.boolean(),
       /** `reads` are aligned with the rows shown; null — this variant reads no operation in that row. */
       variants: z.array(
-        z.object({ answers: answersSchema, reads: z.array(variantRead.nullable()).optional() }),
+        z.object({
+          answers: answersSchema,
+          reads: z.array(variantRead.nullable()).optional(),
+          /** A template that puts this variant first (IMP-07@engine FR 1); it is not chosen. */
+          from: z.object({ kind: code, name: z.string().optional() }).optional(),
+        }),
       ),
       example: z.number().int().nullable(),
       unshown: z.number().int(),

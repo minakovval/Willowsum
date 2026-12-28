@@ -203,7 +203,7 @@ const tableHint = (table: number, key: keyof EngineTableAnswers, value: unknown)
 });
 
 /** The answer of an open field that memory gives, taken from what the field offers itself; null — none. */
-function hintOf(open: EngineOpenField, table: number, recalled: Recall): EngineAnswers | null {
+export function hintOf(open: EngineOpenField, table: number, recalled: Recall): EngineAnswers | null {
   const field = open.field as OpenName;
   const [name] = OPEN[field];
   const found = recalled[name];
