@@ -6363,7 +6363,7 @@ export const uk = {
   "importCard.columns.why.numbers": "визначено за числами файлу",
   "importCard.columns.why.look": "за назвою або виглядом колонки",
   "importCard.columns.why.person": "ви так вибрали",
-  "importCard.columns.why.open": "ще питаємо на картці",
+  "importCard.columns.why.open": "ще не з’ясовано",
   "importCard.role.date": "дата",
   "importCard.role.posting-date": "дата проведення",
   "importCard.role.description": "опис",

@@ -6422,7 +6422,7 @@ export const en: Messages = {
   "importCard.columns.why.numbers": "worked out from the numbers in the file",
   "importCard.columns.why.look": "from the column’s name or look",
   "importCard.columns.why.person": "you chose this",
-  "importCard.columns.why.open": "still asked on the card",
+  "importCard.columns.why.open": "not settled yet",
   "importCard.role.date": "date",
   "importCard.role.posting-date": "posting date",
   "importCard.role.description": "description",
