@@ -67,7 +67,8 @@ import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { typedOf } from "./typed-fields.ts";
 import { filledOf } from "./fill-amount.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
-import type { Confirmed } from "../../import-recipes/index.ts";
+import type { Confirmed, Remembered } from "../../import-recipes/index.ts";
+import type { FormatUse } from "./format-use.ts";
 import { rememberable } from "./account-memory.ts";
 import { parsePurpose, storedAnswers, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
@@ -269,7 +270,9 @@ export interface ApplyPorts {
   readonly memory?: {
     /** Whether the space's files are read by the new engine; off — nothing is read or written. */
     enabled(): Promise<boolean>;
-    remember(accountId: string, actorId: string, source: string, confirmed: Confirmed): Promise<unknown>;
+    remember(accountId: string, actorId: string, source: string, confirmed: Confirmed): Promise<Remembered>;
+    /** ENG-09@engine FR 7: keeps which format a file of the batch confirmed, by the fields' names alone. */
+    record(use: FormatUse): Promise<void>;
     failed(error: unknown): void;
   };
   /** A save of the progress failed; the apply goes on. */
@@ -1285,7 +1288,7 @@ export async function applyBatch(
     return false;
   });
   const memory = enabled ? ports.memory : undefined;
-  const remembering: { accountId: string; source: string; confirmed: Confirmed }[] = [];
+  const remembering: { accountId: string; fileId: string; source: string; confirmed: Confirmed }[] = [];
   let total = 0;
   // IMP-15 FR 3: the rows of a file with every account skipped are left out as a whole.
   let idleExcluded = 0;
@@ -1338,7 +1341,7 @@ export async function applyBatch(
         const rows = new Set(out.rows.map((r) => r.row));
         const { accountId } = file.review;
         for (const told of rememberable(sealed.engine, answers, rows, fileId))
-          remembering.push({ accountId, ...told });
+          remembering.push({ accountId, fileId, ...told });
       } catch (error) {
         memory.failed(error);
       }
@@ -1758,8 +1761,23 @@ export async function applyBatch(
   );
   // ENG-09@engine FR 1: only the apply that wrote the batch tells memory; the rows are written whatever becomes of it.
   if (memory && finished.result.first)
-    for (const { accountId, source, confirmed } of remembering)
-      await memory.remember(accountId, actorId, source, confirmed).catch((error) => memory.failed(error));
+    for (const { accountId, fileId, source, confirmed } of remembering)
+      try {
+        const told = await memory.remember(accountId, actorId, source, confirmed);
+        // A source remembered before has its row already.
+        if (told.kind !== "repeat")
+          await memory.record({
+            batchId,
+            fileId,
+            accountId,
+            formatId: told.formatId,
+            formatVersion: told.version,
+            fields: Object.keys(confirmed.fields),
+            corrected: told.corrected,
+          });
+      } catch (error) {
+        memory.failed(error);
+      }
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);

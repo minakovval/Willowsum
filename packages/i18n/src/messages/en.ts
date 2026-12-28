@@ -6233,6 +6233,7 @@ export const en: Messages = {
   "importCard.answer.dmy": "day first, then month",
   "importCard.answer.mdy": "month first, then day",
   "importCard.answer.column": "the date from “{name}”",
+  "importCard.answer.columnNth": "the date from “{name}” (no. {n} from the left)",
   "importCard.answer.date": "date {n} in the row",
   "importCard.answer.comma": "a comma separates the cents",
   "importCard.answer.dot": "a dot separates the cents",
