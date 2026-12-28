@@ -380,8 +380,8 @@ async function mixed(queue: WorkerQueue) {
   };
 }
 
-describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at a time writes", () => {
-  it("NFR-04@accounts FR 3: entries, legs, daily balances, events and audit are the same as one by one", async () => {
+describe("NFR-04@accounts: the hand-offs of one batch write what one job at a time writes", () => {
+  it("NFR-04@accounts: entries, legs, daily balances, events and audit are the same as one by one", async () => {
     const batches: Batches = [];
     const together = await mixed(handOffQueue(batches));
     const alone = await mixed(handOffQueue(null));
@@ -394,7 +394,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
     expect(together.integrity.wrong).toEqual([]);
   });
 
-  it("NFR-04@accounts FR 3: one refused job fails alone, the others are written once", async () => {
+  it("NFR-04@accounts: one refused job fails alone, the others are written once", async () => {
     const space = await newSpace();
     const a = await account(space);
     await drain(space.householdId);
@@ -414,7 +414,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
     expect((await integrity(space.householdId)).wrong).toEqual([]);
   });
 
-  it("NFR-04@accounts FR 3: a failure after the journal committed and before the jobs ended doubles nothing", async () => {
+  it("NFR-04@accounts: a failure after the journal committed and before the jobs ended doubles nothing", async () => {
     const space = await newSpace();
     const a = await account(space);
     await drain(space.householdId);
@@ -438,7 +438,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
     expect(await balances(space, a)).toEqual(["985 EUR"]);
   });
 
-  it("NFR-04@accounts FR 3: a batch never reports a reversed event as posted", async () => {
+  it("NFR-04@accounts: a batch never reports a reversed event as posted", async () => {
     const space = await newSpace();
     const a = await account(space);
     await drain(space.householdId);
@@ -456,7 +456,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
     expect(await balances(space, a)).toEqual(["997 EUR"]);
   });
 
-  it("NFR-04@accounts FR 3: a row another request holds does not make a batch wait", async () => {
+  it("NFR-04@accounts: a row another request holds does not make a batch wait", async () => {
     const space = await newSpace();
     const a = await account(space);
     await drain(space.householdId);
@@ -484,7 +484,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
     expect(await entriesOf(other.householdId)).toBe(0);
   });
 
-  it("NFR-04@accounts FR 3: the erasure of the space during a batch waits for it, without a deadlock", async () => {
+  it("NFR-04@accounts: the erasure of the space during a batch waits for it, without a deadlock", async () => {
     const space = await newSpace();
     const a = await account(space);
     await drain(space.householdId);
@@ -520,7 +520,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
     expect(await entriesOf(space.householdId)).toBe(5);
   });
 
-  it("NFR-04@accounts FR 3: an account's hand-offs are settled during a batch and after it, once", async () => {
+  it("NFR-04@accounts: an account's hand-offs are settled during a batch and after it, once", async () => {
     const space = await newSpace();
     const a = await account(space);
     await drain(space.householdId);
@@ -554,7 +554,7 @@ describe("NFR-04@accounts FR 3: the hand-offs of one batch write what one job at
   });
 });
 
-describe("NFR-04@accounts FR 3: the journal's bulk posting keeps the balance cache", () => {
+describe("NFR-04@accounts: the journal's bulk posting keeps the balance cache", () => {
   async function open(): Promise<{ householdId: string; cash: LedgerAccount }> {
     const householdId = randomUUID();
     const cash = await ledger.openAccount(
@@ -587,7 +587,7 @@ describe("NFR-04@accounts FR 3: the journal's bulk posting keeps the balance cac
       ])
     ).map((m) => m.toDecimalString());
 
-  it("NFR-04@accounts FR 3: a first cache, then days before, between and after the cached ones", async () => {
+  it("NFR-04@accounts: a first cache, then days before, between and after the cached ones", async () => {
     const { householdId, cash } = await open();
     const first = await ledger.postMany(householdId, [
       spend(cash.id, "100.00", "2026-10-05"),
@@ -605,7 +605,7 @@ describe("NFR-04@accounts FR 3: the journal's bulk posting keeps the balance cac
     expect((await integrity(householdId)).wrong).toEqual([]);
   });
 
-  it("NFR-04@accounts FR 3: a repeated key posts once and answers with its entry, as `post` does", async () => {
+  it("NFR-04@accounts: a repeated key posts once and answers with its entry, as `post` does", async () => {
     const { householdId, cash } = await open();
     const [one, two] = [`a:${randomUUID()}`, `b:${randomUUID()}`];
     const used = await ledger.post(householdId, spend(cash.id, "-1.00", "2026-10-05", one));
@@ -620,7 +620,7 @@ describe("NFR-04@accounts FR 3: the journal's bulk posting keeps the balance cac
     expect(await count("ledger.outbox_events WHERE household_id = $1", householdId)).toBe(2);
   });
 
-  it("NFR-04@accounts FR 3: a single posting that commits during a batch is not lost", async () => {
+  it("NFR-04@accounts: a single posting that commits during a batch is not lost", async () => {
     const { householdId, cash } = await open();
     await ledger.post(householdId, spend(cash.id, "100.00", "2026-10-05"));
     const ledgerDb = db.databases.for("ledger");
@@ -650,5 +650,56 @@ describe("NFR-04@accounts FR 3: the journal's bulk posting keeps the balance cac
     const { wrong, findings } = await integrity(householdId);
     expect(wrong).toEqual([]);
     expect(Object.values(findings).filter((n) => n !== 0)).toEqual([]);
+  });
+
+  it("NFR-04@accounts: a key another transaction uses between the batch's read and its insert posts once", async () => {
+    const { householdId, cash } = await open();
+    // The service account exists already: made first by the batch, it would hold the other posting back.
+    await ledger.post(householdId, spend(cash.id, "100.00", "2026-10-01"));
+    const key = `race:${randomUUID()}`;
+    const ledgerDb = db.databases.for("ledger");
+    const original = ledgerDb.inHousehold.bind(ledgerDb);
+    let done = false;
+    vi.spyOn(ledgerDb, "inHousehold").mockImplementation((id, work) =>
+      original(id, (q) =>
+        work({
+          ...q,
+          query: (async (text: string, values?: readonly unknown[]) => {
+            if (!done && /INSERT INTO entries/.test(text)) {
+              done = true;
+              await ledger.post(householdId, spend(cash.id, "-30.00", "2026-10-03", key));
+            }
+            return q.query(text, values as unknown[]);
+          }) as typeof q.query,
+        }),
+      ),
+    );
+    const got = await ledger.postMany(householdId, [
+      spend(cash.id, "-30.00", "2026-10-03", key),
+      spend(cash.id, "-1.00", "2026-10-05"),
+    ]);
+    expect(done).toBe(true);
+    expect(got).toHaveLength(2);
+    expect(await at(householdId, cash.id)).toEqual(["100", "70", "69", "69", "69", "69"]);
+    expect(await count("ledger.entries WHERE household_id = $1", householdId)).toBe(3);
+    expect(await count("ledger.outbox_events WHERE household_id = $1", householdId)).toBe(3);
+    expect((await integrity(householdId)).wrong).toEqual([]);
+  });
+
+  it("NFR-04@accounts: another space's account, record or key is unknown to a batch, and nothing is written", async () => {
+    const [one, two] = [await open(), await open()];
+    const [theirs] = await ledger.postMany(two.householdId, [spend(two.cash.id, "-5.00", "2026-10-03", "k")]);
+    await expect(
+      ledger.postMany(one.householdId, [
+        spend(one.cash.id, "-1.00", "2026-10-03"),
+        spend(two.cash.id, "-1.00", "2026-10-03"),
+      ]),
+    ).rejects.toMatchObject({ code: "UNKNOWN_ACCOUNT" });
+    expect(await count("ledger.entries WHERE household_id = $1", one.householdId)).toBe(0);
+    const ids = [theirs!.source.id];
+    expect(await ledger.liveEntriesOf(one.householdId, "transactions", ids, "transaction")).toEqual([]);
+    const [ours] = await ledger.postMany(one.householdId, [spend(one.cash.id, "-1.00", "2026-10-03", "k")]);
+    expect(ours!.id).not.toBe(theirs!.id);
+    expect((await at(two.householdId, two.cash.id)).at(-1)).toBe("-5");
   });
 });
