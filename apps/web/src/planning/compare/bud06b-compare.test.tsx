@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
@@ -254,12 +256,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BUD-06@poc FR 1: the table of categories", () => {
+  it("BUD-06@poc FR 1: the percent of a difference is a second line under the amount without « · »; the spoken form keeps both", async () => {
+    open(api());
+    const expenses = await screen.findByRole("table", { name: "Витрати" });
+    const cell = within(rowOf(expenses, "Кафе і ресторани")).getByText(/^▲ 298,60 €$/);
+    expect(seen(cell.closest(".cmp-tone")!)).not.toContain("·");
+    expect(plain(cell.querySelector(".cmp-percent")!.textContent)).toBe("149,3 %");
+    const spoken = cell.closest(".cmp-tone")!.querySelector(".ws-visually-hidden")!.textContent;
+    expect(plain(spoken)).toContain("149,3 %");
+    const css = readFileSync(join(process.cwd(), "src/planning/compare/compare.css"), "utf8");
+    expect(css).toMatch(/\.cmp-percent \{\s*display: block;/);
+  });
+
   it("BUD-06@poc AC9: «План» of a category with a limit and «± до плану» in the strong red; a category without a limit has «–»", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
     const cafe = rowOf(expenses, "Кафе і ресторани");
     expect(cells(cafe)).toContain("200 €");
-    const diff = within(cafe).getByText(/^▲ 298,60 € · 149,3 %$/);
+    const diff = within(cafe).getByText(/^▲ 298,60 €$/);
     expect(diff.closest(".cmp-tone")?.className).toContain("cmp-tone--loss");
     expect(diff.closest(".cmp-tone")?.className).not.toContain("soft");
     const travel = rowOf(expenses, "Подорожі");
@@ -269,11 +283,14 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
   it("BUD-06@poc AC15: base «Сер. за 3 міс.» — soft red, strong red and soft green by the API's tone; one cell, no percent column", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
-    const tone = (name: string, text: RegExp) =>
-      within(rowOf(expenses, name)).getByText(text).closest(".cmp-tone")!.className;
-    expect(tone("Продукти", /^▲ 36,42 € · 5,2 %$/)).toContain("cmp-tone--loss-soft");
-    expect(tone("Кафе і ресторани", /^▲ 240,00 € · 92,8 %$/)).toMatch(/cmp-tone--loss(?!-)/);
-    expect(tone("Пальне", /^▼ 11,83 € · 6,6 %$/)).toContain("cmp-tone--gain-soft");
+    const tone = (name: string, amount: RegExp, percent: string) => {
+      const value = within(rowOf(expenses, name)).getByText(amount);
+      expect(plain(value.querySelector(".cmp-percent")?.textContent)).toBe(percent);
+      return value.closest(".cmp-tone")!.className;
+    };
+    expect(tone("Продукти", /^▲ 36,42 €$/, "5,2 %")).toContain("cmp-tone--loss-soft");
+    expect(tone("Кафе і ресторани", /^▲ 240,00 €$/, "92,8 %")).toMatch(/cmp-tone--loss(?!-)/);
+    expect(tone("Пальне", /^▼ 11,83 €$/, "6,6 %")).toContain("cmp-tone--gain-soft");
     const h = heads(expenses);
     expect(h).toContain("Сер. за 3 міс.");
     expect(h).toContain("± до сер.");
@@ -451,7 +468,7 @@ describe("BUD-06@poc: the base, the window and the approximate counts", () => {
       await screen.findByText("Базу порівняння не можна показати: за її дати немає даних."),
     ).toBeTruthy();
     const cafe = rowOf(tableOf("Витрати"), "Кафе і ресторани");
-    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 298,60 € · 149,3 %", "–", "–"]);
+    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 298,60 €149,3 %", "–", "–"]);
     expect(screen.queryByRole("region", { name: "Найбільші зміни" })).toBeNull();
   });
 
@@ -535,26 +552,33 @@ describe("BUD-06@poc AC1: the default period", () => {
   });
 });
 
+const openPicker = () => fireEvent.click(document.querySelector<HTMLElement>(".ws-period-button")!);
+const chooseType = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+const option = (name: string) =>
+  within(screen.getByRole("listbox", { name: "Період" })).getByRole("option", { name });
+
 describe("CMP-72@poc: the lists and «‹»", () => {
-  it("CMP-72@poc FR 1: the list opens on the chosen option; Home and End go to the first and the last", async () => {
+  it("CMP-72@poc FR 1: the popover opens on the chosen period; the arrows move over the grid, inactive cells are skipped", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
-    const options = screen.getAllByRole("option");
-    expect(document.activeElement).toBe(options[0]);
-    fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowDown" });
-    fireEvent.keyDown(screen.getByRole("listbox"), { key: "End" });
-    expect(document.activeElement).toBe(options[3]);
-    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Home" });
-    expect(document.activeElement).toBe(options[0]);
-    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
-    fireEvent.click(screen.getByRole("option", { name: "Рік" }));
-    await screen.findByRole("button", { name: "Тип періоду: Рік" });
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Рік" }));
-    const chosen = screen.getByRole("option", { name: "Рік" });
+    openPicker();
+    const chosen = option("Жовтень 2026");
     expect(chosen.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(chosen);
+    const grid = screen.getByRole("listbox", { name: "Період" });
+    fireEvent.keyDown(grid, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(option("Вересень 2026"));
+    fireEvent.keyDown(grid, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(option("Червень 2026"));
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(option("Вересень 2026"));
+    // A month of the future is not reached: the focus stays.
+    fireEvent.keyDown(grid, { key: "End" });
+    expect(document.activeElement).toBe(option("Листопад 2026"));
+    fireEvent.keyDown(grid, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(option("Листопад 2026"));
+    fireEvent.keyDown(grid, { key: "Home" });
+    expect(document.activeElement).toBe(option("Січень 2026"));
   });
 
   it("CMP-72@poc FR 2: «‹» of «З початку року» is inactive when the history starts after the end of the earlier window (history from December 2025, today November 2026)", async () => {
@@ -603,8 +627,17 @@ describe("CMP-72@poc: the period picker", () => {
     const fake = api();
     open(fake);
     await screen.findByRole("table", { name: "Витрати" });
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
-    fireEvent.click(screen.getByRole("option", { name: "Квартал" }));
+    const before = fake.calls.length;
+    openPicker();
+    chooseType("Квартал");
+    // The popover stays open and the page is not rebuilt until a period is chosen.
+    expect(screen.getByRole("dialog", { name: "Період" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Жовтень 2026" })).toBeTruthy();
+    expect(fake.calls.length).toBe(before);
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(4);
+    expect(option("IV квартал 2026").getAttribute("tabindex")).toBe("0");
+    fireEvent.click(option("IV квартал 2026"));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(await screen.findByRole("button", { name: "IV квартал 2026" })).toBeTruthy();
     await waitFor(() => expect(lastAsk().searchParams.get("type")).toBe("quarter"));
     expect(lastAsk().searchParams.get("period")).toBe("2026-Q4");
@@ -629,16 +662,35 @@ describe("CMP-72@poc: the period picker", () => {
     );
   });
 
-  it("CMP-72@poc AC4: the list of types holds «Місяць», «Квартал», «З початку року», «Рік» and no «Власний»", async () => {
+  it("CMP-72@poc AC4: the popover offers «Місяць», «Квартал», «З початку року», «Рік», no «Власний»; there is no separate field of the type", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
-    const opener = screen.getByRole("button", { name: "Тип періоду: Місяць" });
-    expect(opener.getAttribute("aria-haspopup")).toBe("listbox");
-    fireEvent.click(opener);
-    const options = within(screen.getByRole("listbox", { name: "Тип періоду" }))
-      .getAllByRole("option")
-      .map((o) => plain(o.textContent));
-    expect(options).toEqual(["✓Місяць", "Квартал", "З початку року", "Рік"]);
+    expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+    const opener = screen.getByRole("button", { name: "Жовтень 2026" });
+    expect(opener.getAttribute("aria-haspopup")).toBe("dialog");
+    openPicker();
+    const types = within(screen.getByRole("radiogroup", { name: "Тип періоду" })).getAllByRole("radio");
+    expect(types.map((r) => r.closest("label")!.textContent)).toEqual([
+      "Місяць",
+      "Квартал",
+      "З початку року",
+      "Рік",
+    ]);
+  });
+
+  it("CMP-72@poc AC10: the months are a year of 12 cells with «‹ ›»; a month without data or in the future is inactive", async () => {
+    open(api(), "#/planning/budget/compare?type=month&period=2026-10&base=previous");
+    await screen.findByRole("table", { name: "Витрати" });
+    openPicker();
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(12);
+    expect(option("Грудень 2026").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(option("Грудень 2026"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Наступний рік" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Попередній рік" }));
+    expect(option("Грудень 2025").getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(option("Грудень 2025"));
+    await waitFor(() => expect(lastAsk().searchParams.get("period")).toBe("2025-12"));
   });
 
   it("CMP-72@poc AC6: a change by an arrow is announced politely — «Показано: Вересень 2026»", async () => {
@@ -650,20 +702,29 @@ describe("CMP-72@poc: the period picker", () => {
     );
   });
 
-  it("CMP-72@poc FR 1: the keyboard opens the type list, Esc closes it and the focus returns to the opener", async () => {
+  it("CMP-72@poc FR 1: the keyboard opens the popover, Esc closes it and the focus returns to the opener", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
-    const opener = screen.getByRole("button", { name: "Тип періоду: Місяць" });
+    const opener = screen.getByRole("button", { name: "Жовтень 2026" });
     opener.focus();
     fireEvent.keyDown(opener, { key: "ArrowDown" });
-    const list = screen.getByRole("listbox", { name: "Тип періоду" });
-    fireEvent.keyDown(list, { key: "Escape" });
-    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Період" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
 });
 
 describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
+  it("BUD-06@poc FR 11: the switch stands above the row of the filters; the row holds the period and «Порівняти з:»", async () => {
+    open(api());
+    await screen.findByRole("table", { name: "Витрати" });
+    const row = document.querySelector<HTMLElement>(".cmp-toolbar")!;
+    const view = screen.getByRole("radiogroup", { name: /.+/ });
+    expect(row.contains(view)).toBe(false);
+    expect(view.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(row).getByLabelText("Порівняти з:")).toBeTruthy();
+  });
+
   it("BUD-06@poc AC11: 12 months of 2026, December only the plan in grey, «Разом за рік», «План», «Різниця» and «Дохід» on top", async () => {
     open(api(), "#/planning/budget/compare?type=year&period=2026&view=year");
     const table = await screen.findByRole("table", { name: "2026 · план і факт за місяцями" });
@@ -691,10 +752,14 @@ describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
   it("BUD-06@poc AC12: the switch «З порівнянням / Рік: план і факт» stays visible after the type changes to «Квартал» and «Рік»", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
-    for (const type of ["Квартал", "Рік"]) {
-      fireEvent.click(screen.getByRole("button", { name: /^Тип періоду:/ }));
-      fireEvent.click(screen.getByRole("option", { name: type }));
-      await waitFor(() => expect(screen.getByRole("button", { name: `Тип періоду: ${type}` })).toBeTruthy());
+    for (const [type, period] of [
+      ["Квартал", "IV квартал 2026"],
+      ["Рік", "2026"],
+    ] as const) {
+      openPicker();
+      chooseType(type);
+      fireEvent.click(option(period));
+      await waitFor(() => expect(screen.getByRole("button", { name: period })).toBeTruthy());
       expect(screen.getByRole("radio", { name: "З порівнянням" })).toBeTruthy();
       expect(screen.getByRole("radio", { name: "Рік: план і факт" })).toBeTruthy();
     }
@@ -705,8 +770,9 @@ describe("BUD-06@poc FR 1: «З початку року»", () => {
   it("BUD-06@poc AC10: the type «З початку року» gives «Січень — жовтень 2026» and the base «Той самий період минулого року»", async () => {
     open(api(), "#/planning/budget/compare?type=month&period=2026-10&base=avg3", "2026-10-20");
     await screen.findByRole("table", { name: "Витрати" });
-    fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
-    fireEvent.click(screen.getByRole("option", { name: "З початку року" }));
+    openPicker();
+    chooseType("З початку року");
+    fireEvent.click(option("Січень — жовтень 2026"));
     expect(await screen.findByRole("button", { name: "Січень — жовтень 2026" })).toBeTruthy();
     await waitFor(() => expect(lastAsk().searchParams.get("type")).toBe("ytd"));
     expect(lastAsk().searchParams.get("period")).toBe("2026");
@@ -747,7 +813,8 @@ describe("BUD-06@poc «Стани інтерфейсу»", () => {
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("table", { name: "Витрати" })).toBeTruthy();
     // The picker stays usable in the error state.
-    expect(screen.getByRole("button", { name: "Тип періоду: Місяць" })).toBeTruthy();
+    openPicker();
+    expect(screen.getByRole("dialog", { name: "Період" })).toBeTruthy();
   });
 
   it("BUD-06@poc EC error: a function that is off (404) is said plainly, not as a broken table", async () => {
