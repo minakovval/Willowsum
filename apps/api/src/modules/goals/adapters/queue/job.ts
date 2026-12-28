@@ -42,7 +42,11 @@ export const HAND_OFF_JOB = defineJob({ name: "goals.hand-off", schema: handOffS
  * key). A reversal of a transaction's event — the transaction changed or deleted by hand or by a repeated import —
  * cancels the spends made on the reversed event. Light; dead jobs go back daily with the hand-offs.
  */
-export const ENTRY_RECORDED_JOB = defineJob({ name: "goals.entry-recorded", schema: entryRecorded.schema });
+export const ENTRY_RECORDED_JOB = defineJob({
+  name: "goals.entry-recorded",
+  schema: entryRecorded.schema,
+  batch: 50,
+});
 
 /**
  * #306 item 2: the check of a new spend's journal event, enqueued with the spend: if the transaction's event is no

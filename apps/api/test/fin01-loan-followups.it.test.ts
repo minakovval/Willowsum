@@ -24,6 +24,7 @@ import {
 import {
   createCashflowServices,
   createLoanInterest,
+  createPendingLoanPayments,
   type CashflowPorts,
 } from "../src/modules/cashflow/index.ts";
 import { createDebtPayoffServices } from "../src/modules/debt-payoff/index.ts";
@@ -282,9 +283,10 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
-          // No regular payments: the spendable's figures need the port (the real one is in BUD-03's tests).
-          obligations: { month: async () => ({ recurring: [], debtMinimums: [] }) },
+          // No regular payments (the real ones are in BUD-03's tests); the loans' port is the live one.
+          obligations,
           loanInterest,
+          pendingLoanPayments: createPendingLoanPayments(cashflowPorts),
         }),
         goals: createGoalsServices({
           accounts,
@@ -619,6 +621,46 @@ describe("#853 security review — FIN-01@poc FR 26, FIN-12@poc FR 14: «Оно�
     await runWorker(space.householdId);
     expect(await debt(space, credit)).toEqual(debtIs("1075000"));
     expect(await debtsBalance(space, credit)).toBe("1075000");
+  });
+});
+
+describe("BUD-03@poc AC12, AC13 (owner decision 2026-12-28): paying a loan does not raise «Можна витратити»", () => {
+  it("BUD-03@poc AC12, AC13: the same sum before paying, with the pair proposed and after confirming it; the breakdown holds 800 €, then 740 € beside 60 € of interest", async () => {
+    const space = await newSpace();
+    const created = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
+    expect(created.statusCode, created.body).toBe(201);
+    const current = await account(space);
+    const credit = await loan(space, "12000.00", "6");
+    const on = await call(space, "PUT", `/v1/budget/accounts/${credit}`, { included: true });
+    expect(on.statusCode, on.body).toBe(200);
+    const figures = async () => {
+      const res = await call(space, "GET", "/v1/budget/periods/2026-11/spendable");
+      expect(res.statusCode, res.body).toBe(200);
+      const f = res.json().figures;
+      return {
+        amount: cents(f.amount),
+        spent: cents(f.spent.total),
+        regular: cents(f.regularPayments.total),
+        loans: (f.regularPayments.items as { paid: boolean; amount: { amount: string } }[]).map((i) => [
+          i.paid,
+          cents(i.amount),
+        ]),
+      };
+    };
+    const before = await figures();
+    expect(before).toMatchObject({ spent: "0", regular: "80000", loans: [[false, "80000"]] });
+
+    const out = await tx(space, current, "-800.00", "2026-11-05", null);
+    const into = await tx(space, credit, "800.00", "2026-11-05", null);
+    expect(await figures()).toEqual({ ...before, loans: [[true, "80000"]] });
+
+    await confirmPair(space, out, into);
+    expect(await figures()).toEqual({
+      amount: before.amount,
+      spent: "6000",
+      regular: "74000",
+      loans: [[true, "74000"]],
+    });
   });
 });
 

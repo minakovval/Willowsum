@@ -32,6 +32,11 @@ export interface PeriodObligations {
     readonly accountId: string;
     readonly amount: Money;
     readonly paid: boolean;
+    /**
+     * BUD-03@PoC FR 5 (owner decision 2026-12-28): what a paid loan's month still holds back from «Можна витратити»,
+     * before its interest in the spending. «Розподіл» never reads it (`amount` is its figure). Left out — nothing held.
+     */
+    readonly held?: Money;
   }[];
   readonly approximate?: boolean;
   /**

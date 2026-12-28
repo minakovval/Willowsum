@@ -1,5 +1,6 @@
 // The coarse shape of a cell (ENG-02 FR 1): what it looks like, never its value. No language word, no date or number
 // reading: those belong to the parts that have the whole column.
+import { asSigns, isCurrencyBeside } from "../currency/beside.ts";
 import { stripInvisible } from "../text/clean.ts";
 
 export type CellShape = "empty" | "date" | "figure" | "currency" | "text";
@@ -32,11 +33,19 @@ export const unmarkedText = (text: string): string => (MARKED_DATE.test(text) ? 
 export const isTimeAlone = (cell: string): boolean =>
   cell.length <= MAX_SHAPED_CHARS && TIME_ALONE.test(stripInvisible(cell).trim());
 
+const DIGIT = /\d/;
+const WORD_ALONE = /^\p{L}{1,4}[.$]?$/u;
+// Every currency written in letters has two of them or a «$» after one.
+const MAY_BE_WRITTEN = /\p{L}[\p{L}$]/u;
+
 export function cellShape(cell: string): CellShape {
   if (cell.length > MAX_SHAPED_CHARS) return "text";
   const seen = stripInvisible(cell).trim();
   if (seen === "") return "empty";
   if (DATE.test(unmarkedText(seen))) return "date";
-  if (FIGURE.test(seen)) return "figure";
-  return CURRENCY.test(seen) ? "currency" : "text";
+  // Without a digit a text is no figure, and most texts are no word at all: neither is rewritten.
+  if (!DIGIT.test(seen)) {
+    return CURRENCY.test(seen) || (WORD_ALONE.test(seen) && isCurrencyBeside(seen)) ? "currency" : "text";
+  }
+  return FIGURE.test(MAY_BE_WRITTEN.test(seen) ? asSigns(seen) : seen) ? "figure" : "text";
 }

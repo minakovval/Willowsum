@@ -134,7 +134,10 @@ function adapter(o: {
         rateVariable: false,
       }),
     },
-    payments: { paidIn: async () => new Set<string>(o.paid ? ["a1"] : []) },
+    payments: {
+      paidIn: async () => new Set<string>(o.paid ? ["a1"] : []),
+      totalsIn: async () => new Map(),
+    },
     fx: {
       total: async (amounts, currency) => {
         // The loans' and charges' call has EUR only; the incomes' call fails when asked to.
@@ -227,13 +230,14 @@ describe("#588 item 3: the adapter reads the loans' debt", () => {
     ]);
   });
 
-  it("BUD-03@poc FR 5: a loan paid in the month keeps its payment as a paid minimum, even when that payment repaid it — no debt read", async () => {
+  it("BUD-03@poc FR 5: a loan paid in the month keeps its payment as a paid minimum, even when that payment repaid it", async () => {
+    // Owner decision 2026-12-28: its debt is read now — what the paid month holds back depends on it.
     const { port, asked } = adapter({ journal: eur("0"), paid: true });
     const o = await port.month("h", "2026-11", "EUR");
     expect(o!.debtMinimums.map((d) => [d.accountId, d.amount.toDecimalString(), d.paid])).toEqual([
       ["a1", "250", true],
     ]);
-    expect(asked).toEqual([]);
+    expect(asked.map((a) => (a as unknown[])[0])).toEqual(["carriedAt", "balanceAt"]);
   });
 
   it("BUD-03@poc FR 5: without the debts port (a test's server) the payment counts in full, as before", async () => {

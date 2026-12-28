@@ -2646,3 +2646,19 @@ code {
   line-height: var(--ws-text-amount-m-line);
   font-weight: var(--ws-text-amount-m-weight);
 }
+
+/* DS-01 (alignment, design v2): the drawn «›» ends at the card content's edge; the button keeps its size, so its hit
+   area and focus ring are unchanged. Half of the button around the icon (20 px in «Бюджет», 16 px on «Рахунки») and the
+   6 px of air the chevron has inside its box. */
+[data-design="v2"] :is(.bud-card-head, .bud-card-head > .ws-popover-host) > .ws-icon-button {
+  margin-inline-end: calc(
+    (var(--ws-space-4) + var(--ws-space-1) - var(--ws-icon-button-size, var(--ws-space-6))) / 2 -
+      var(--ws-space-1) * 1.5
+  );
+}
+
+[data-design="v2"] .acard-card-head > .ws-icon-button {
+  margin-inline-end: calc(
+    (var(--ws-space-4) - var(--ws-icon-button-size, var(--ws-space-6))) / 2 - var(--ws-space-1) * 1.5
+  );
+}

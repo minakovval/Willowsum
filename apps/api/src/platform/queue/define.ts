@@ -23,6 +23,13 @@ export interface JobDefinition<S extends z.ZodType = z.ZodType> {
    * each tier. Default: a foreground job.
    */
   readonly background?: boolean;
+  /**
+   * A light job only (NFR-04): a job on its first attempt takes up to `batch - 1` more queued jobs of the same name of
+   * its space into its transaction. If anything in the batch fails, all of it rolls back and the claimed job runs alone,
+   * so attempts, backoff and dead letters are those of single handling. A handler of such a job must not wait, outside
+   * `q`, for a lock that a job handled earlier in the batch may hold.
+   */
+  readonly batch?: number;
   /** How long a worker holds the job before another may take it (default DEFAULT_LEASE_MS). */
   readonly leaseMs?: number;
 }
@@ -44,6 +51,13 @@ export interface JobHandler<S extends z.ZodType = z.ZodType> {
   readonly job: JobDefinition<S>;
   /** Runs inside the module's household transaction; the job is marked done in the same transaction. */
   readonly run: (job: JobContext<z.infer<S>>, q: HouseholdQueryRunner) => Promise<void>;
+  /** A batch in one step (`JobDefinition.batch`); without it the worker calls `run` for each job in turn. */
+  readonly runMany?: (jobs: readonly JobContext<z.infer<S>>[], q: HouseholdQueryRunner) => Promise<void>;
+  /**
+   * Asked in the batch's transaction before any of its jobs runs: false — this batch is not safe, so the claimed job runs
+   * alone and the others stay queued.
+   */
+  readonly batchable?: (jobs: readonly JobContext<z.infer<S>>[], q: HouseholdQueryRunner) => Promise<boolean>;
 }
 
 /** FR 4: a job runs at most 8 times; after the 8th failure it goes to the dead-letter queue. */
@@ -88,6 +102,11 @@ export function defineJob<S extends z.ZodType>(definition: JobDefinition<S>): Jo
     !(Number.isInteger(definition.leaseMs) && definition.leaseMs >= 1000)
   )
     throw new Error(`Job ${definition.name}: leaseMs must be an integer of at least 1000`);
+  if (definition.batch !== undefined) {
+    if (definition.heavy) throw new Error(`Job ${definition.name}: a heavy job takes no batch`);
+    if (!(Number.isInteger(definition.batch) && definition.batch >= 2))
+      throw new Error(`Job ${definition.name}: batch must be an integer of at least 2`);
+  }
   return definition;
 }
 

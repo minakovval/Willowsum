@@ -175,7 +175,12 @@ export function createCashflowServices(
  */
 export interface CashflowLoanInterest extends LoanInterest {
   carriedAt(householdId: string, dates: readonly string[]): Promise<readonly ReadonlyMap<string, Money>[]>;
-  spending(householdId: string, from: string, to: string): Promise<readonly LoanSpending[]>;
+  spending(
+    householdId: string,
+    from: string,
+    to: string,
+    options?: { readonly budgetBankRows?: boolean },
+  ): Promise<readonly LoanSpending[]>;
 }
 
 export function createLoanInterest(ports: CashflowPorts): CashflowLoanInterest {
@@ -183,7 +188,7 @@ export function createLoanInterest(ports: CashflowPorts): CashflowLoanInterest {
   return {
     carried: (householdId, today) => carriedLoanInterest(reads, householdId, today),
     carriedAt: (householdId, dates) => carriedLoanInterestAt(reads, householdId, dates),
-    spending: (householdId, from, to) => loanSpending(reads, householdId, from, to),
+    spending: (householdId, from, to, options) => loanSpending(reads, householdId, from, to, options),
   };
 }
 

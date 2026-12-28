@@ -155,6 +155,18 @@ export interface BudgetReads {
     readonly unavailableCount: number;
   }>;
   /**
+   * BUD-03@PoC FR 5 (owner decision 2026-12-28): the loans' interest that `amounts` counts for the period (the same
+   * `from`), by loan account among `accountIds`, positive, in `currency` at each date's rate. Left out (a test's port) —
+   * none.
+   */
+  loanInterest?(
+    householdId: string,
+    accountIds: readonly string[],
+    period: Period,
+    currency: string,
+    from?: string,
+  ): Promise<ReadonlyMap<string, Money>>;
+  /**
    * BUD-06@PoC FR 1: what the transactions of these accounts count from `from` to `to` (dates, inclusive) — as `amounts`
    * for each month, a share «На кілька місяців» in its month when the 1st of it is in the dates; each amount with its
    * month. One read and one cap (#586) for the whole window. `oneOff` (BUD-06@PoC FR 8): the amount's transaction is

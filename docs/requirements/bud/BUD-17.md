@@ -45,7 +45,7 @@
 - [budget…family] Сценарії: UC-BUD-92, UC-BUD-93, UC-BUD-94, UC-BUD-95, UC-BUD-96, UC-BUD-97, UC-BUD-98
 - [billing] Сценарії: UC-BUD-92, UC-BUD-93, UC-BUD-94, UC-BUD-95, UC-BUD-96, UC-BUD-97, UC-BUD-98, UC-BUD-21
 - Модуль: budget
-- Перевіряється: `apps/api/src/modules/budget/domain/bud17a-plan.test.ts`, `apps/api/test/bud17a-plan.it.test.ts`, `apps/api/test/sec613-plan-grid.it.test.ts`, `apps/api/test/sec613b-plan-incomes.it.test.ts`, `apps/web/src/planning/bud17c-plan.test.tsx`, `apps/api/test/bud02i-income.it.test.ts`, `apps/api/src/modules/budget/domain/bud02j-category-currency.test.ts`, `apps/api/test/bud02j-category-currency.it.test.ts`, `apps/api/src/modules/budget/domain/plan-income-once.test.ts`
+- Перевіряється: `apps/api/src/modules/budget/domain/bud17a-plan.test.ts`, `apps/api/test/bud17a-plan.it.test.ts`, `apps/api/test/sec613-plan-grid.it.test.ts`, `apps/api/test/sec613b-plan-incomes.it.test.ts`, `apps/web/src/planning/bud17c-plan.test.tsx`, `apps/api/test/bud02i-income.it.test.ts`, `apps/api/src/modules/budget/domain/bud02j-category-currency.test.ts`, `apps/api/test/bud02j-category-currency.it.test.ts`, `apps/api/src/modules/budget/domain/plan-income-once.test.ts`, `apps/web/src/planning/plan/plan.ds.css.test.ts`
 
 [лише poc] **Мета.** Як власник бюджету, я хочу бачити і змінювати місячні ліміти та план за категоріями на 12 місяців в одній сітці, щоб тримати план актуальним.
 [лише budget] **Мета.** Як власник бюджету, я хочу планувати суми за категоріями на 12 місяців у сітці, автоматично заповнювати план, швидко виправляти перевитрати і за потреби почати бюджет з нуля, щоб тримати план актуальним без ручної рутини.
@@ -65,7 +65,7 @@
    - [poc] підсумковий рядок «Не розподілено» = надходження − витрати − цілі й заощадження − погашення боргів; від'ємне значення показується як «Дефіцит N €» червоним `loss` з маркером «!».
    [лише poc] Кнопок «Автопризначити», «Відмінити», «Повторити» й «Історія» немає.
    [budget] Угорі — перемикач бюджетів (наприклад, «Сім'я» / «Ремонт»); кнопки «Автопризначити», «Відмінити», «Повторити», «Історія».
-#. [poc] Клітинка редагується на місці; зміна зберігається одразу і діє на обраний місяць. Минулі місяці доступні лише для читання.
+#. [poc] Клітинка редагується на місці; зміна зберігається одразу і діє на обраний місяць. Минулі місяці доступні лише для читання. У дизайні v2 клітинка у спокої без рамки: редагованість позначає крапкове підкреслення з контрастом не менше 3 : 1; рамка і тло поля з'являються при наведенні і фокусі, а помилку показує повідомлення (рішення власника 2026-12-28 замінює рамку в спокої; [журнал](../../decisions/log/2026-12-28-owner-acceptance-comments.md)).
 #. [budget] «Автопризначити» відкриває вибір правила: «Як минулого місяця», «Середнє за 3 міс.», «Середнє за 6 міс.», «Середнє за 12 міс.», «До цільових сум» — і місяць застосування. За замовчуванням заповнюються лише порожні клітинки; прапорець «Перезаписати» дозволяє замінити заповнені. Суми округлюються до цілої одиниці валюти бюджету.
 #. [budget] Категорія без історії витрат за обраний період не заповнюється і позначається «недостатньо даних».
 #. [budget] Одне автопризначення — одна дія: у «Історії» записується «Автопризначення, {місяць}, N категорій», а «Відмінити» повертає всі змінені значення однією дією.

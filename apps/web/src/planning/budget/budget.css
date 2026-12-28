@@ -763,6 +763,30 @@
   white-space: normal;
 }
 
+/* Design v2 (DS-01 density): «name — amount», then «date · status» as one muted line. */
+[data-design="v2"] .bud-recurring-list li {
+  grid-template-areas:
+    "name amount"
+    "meta meta";
+}
+
+[data-design="v2"] .bud-recurring-meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--ws-space-2);
+  color: var(--ws-ink-muted);
+}
+
+[data-design="v2"] .bud-recurring-date::after {
+  content: " ·";
+}
+
+.bud-recurring-more {
+  justify-self: start;
+}
+
 /* UX-09@PoC item 3: the control row of a tab of «Бюджет» sits under the tab row (layout only). */
 .bud-controls {
   display: flex;
@@ -868,4 +892,28 @@
   font-weight: var(--ws-text-table-head-weight);
   letter-spacing: var(--ws-text-table-head-tracking);
   text-transform: none;
+}
+
+/* Design v2 (DS-01 alignment): «…» of an income row and of a group stands beside the name, so sums and shares keep one
+   right edge; the mark ✓ stands before the share. */
+[data-design="v2"] .bud-income-list .bud-name :is(.ws-menu-root, .ws-icon-button) {
+  display: inline-flex;
+  inline-size: auto;
+  vertical-align: middle;
+}
+
+[data-design="v2"] .bud-income-list .bud-name .ws-icon-button {
+  margin-block: calc(var(--ws-space-2) * -1);
+}
+
+[data-design="v2"] .bud-income-tail .bud-income-mark {
+  order: -1;
+}
+
+[data-design="v2"] .bud-group th :is(.ws-menu-root, .ws-icon-button) {
+  display: inline-flex;
+  inline-size: auto;
+  margin-inline-start: var(--ws-space-1);
+  margin-block: calc(var(--ws-space-2) * -1);
+  vertical-align: middle;
 }

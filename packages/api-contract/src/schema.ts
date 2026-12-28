@@ -11142,6 +11142,7 @@ export interface operations {
                                     };
                                     /** @constant */
                                     kind: "loan";
+                                    paid: boolean;
                                 })[];
                                 total: {
                                     amount: string;
