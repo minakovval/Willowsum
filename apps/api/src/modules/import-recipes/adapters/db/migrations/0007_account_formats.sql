@@ -2,7 +2,7 @@
 -- account, per table structure. A format is «Формат N» of its account; each confirmation that changes it is a new
 -- version (the last 20 kept, at most 20 formats an account: the module prunes). The content of a version (column names
 -- and state words come from the file) is only sealed with the space's key, as `account_value_sealed` is, under its own
--- purpose `account-format:<format>-<version>`; open are ids, the ordinal, the version, times, the author and the source
+-- purpose `account-format:<format>-<version>`; open are hashes of the structure, ids, the ordinal, the version, times, the author and the source
 -- (the batch file's id). Row-level security on household_id is added by the migration runner (ARC-03 FR 2). Expand
 -- only: new tables, so the previous code is not affected (ARC-03 FR 4).
 CREATE TABLE account_formats (
@@ -26,6 +26,10 @@ CREATE TABLE account_format_versions (
   version integer NOT NULL CHECK (version >= 1),
   -- At most 256 KiB of content and the seal's header.
   content_sealed bytea NOT NULL CHECK (octet_length(content_sealed) BETWEEN 1 AND 263168),
+  -- SHA-256 of the column names and of the names with their looks, salted with the space and account: a search opens
+  -- only the versions that can match.
+  names_key text NOT NULL CHECK (names_key ~ '^[0-9a-f]{64}$'),
+  look_key text NOT NULL CHECK (look_key ~ '^[0-9a-f]{64}$'),
   source uuid NOT NULL,
   saved_by uuid NOT NULL,
   saved_at timestamptz NOT NULL,

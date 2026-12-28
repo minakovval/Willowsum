@@ -1,5 +1,5 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
-import type { FormatsTx } from "../../application/index.ts";
+import type { FormatsTx, StoredFormat } from "../../application/index.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 
 interface FormatRow {
@@ -9,6 +9,14 @@ interface FormatRow {
   confirmed_at: Date;
   confirmed_sources: string[];
 }
+
+const storedFormat = (r: FormatRow): StoredFormat => ({
+  id: r.id,
+  number: r.number,
+  version: r.version,
+  confirmedAt: r.confirmed_at,
+  sources: r.confirmed_sources,
+});
 
 /** Account memory in the transaction's space; every statement names the space too (row policies hold it anyway). */
 export function formatsTx(q: HouseholdQueryRunner): FormatsTx {
@@ -26,22 +34,23 @@ export function formatsTx(q: HouseholdQueryRunner): FormatsTx {
          WHERE household_id = $1 AND account_id = $2 ORDER BY number`,
         [h, accountId],
       );
-      return rows.map((r) => ({
-        id: r.id,
-        number: r.number,
-        version: r.version,
-        confirmedAt: r.confirmed_at,
-        sources: r.confirmed_sources,
-      }));
+      return rows.map(storedFormat);
     },
-    async versions(accountId) {
-      const { rows } = await q.query<{ format_id: string; version: number; content_sealed: Buffer }>(
-        `SELECT v.format_id, v.version, v.content_sealed FROM account_format_versions v
-         JOIN account_formats f ON f.household_id = v.household_id AND f.id = v.format_id
-         WHERE v.household_id = $1 AND f.account_id = $2 ORDER BY v.format_id, v.version`,
-        [h, accountId],
+    async candidates(accountId, keys) {
+      const newest = (column: "look_key" | "names_key", at: string) =>
+        `(SELECT max(o.version) FROM account_format_versions o
+           WHERE o.household_id = f.household_id AND o.format_id = f.id AND o.${column} = ${at})`;
+      const { rows } = await q.query<FormatRow & { candidate: number; content_sealed: Buffer }>(
+        `SELECT f.id, f.number, f.version, f.confirmed_at, f.confirmed_sources,
+                v.version AS candidate, v.content_sealed
+         FROM account_formats f
+         JOIN account_format_versions v ON v.household_id = f.household_id AND v.format_id = f.id
+         WHERE f.household_id = $1 AND f.account_id = $2
+           AND v.version IN (f.version, COALESCE(${newest("look_key", "$3")}, ${newest("names_key", "$4")}))
+         ORDER BY f.number, v.version`,
+        [h, accountId, keys.look, keys.names],
       );
-      return rows.map((r) => ({ formatId: r.format_id, version: r.version, sealed: r.content_sealed }));
+      return rows.map((r) => ({ format: storedFormat(r), version: r.candidate, sealed: r.content_sealed }));
     },
     async insertFormat(accountId, f, actorId) {
       await q.query(
@@ -61,9 +70,9 @@ export function formatsTx(q: HouseholdQueryRunner): FormatsTx {
     async insertVersion(v, source, actorId, at) {
       await q.query(
         `INSERT INTO account_format_versions
-           (household_id, format_id, version, content_sealed, source, saved_by, saved_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [h, v.formatId, v.version, v.sealed, source, actorId, at],
+           (household_id, format_id, version, content_sealed, source, saved_by, saved_at, names_key, look_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [h, v.formatId, v.version, v.sealed, source, actorId, at, v.keys.names, v.keys.look],
       );
     },
     async pruneVersions(formatId, upTo) {

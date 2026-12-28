@@ -38,20 +38,29 @@ export const ACCOUNT_FORMAT_FIELDS = [
 ] as const;
 export type AccountFormatField = (typeof ACCOUNT_FORMAT_FIELDS)[number];
 
-/** An IBAN or a run of 8 or more digits: an account or card number, never kept (FR 14). */
-const ACCOUNT_NUMBER = /[a-z]{2}\d{2}(?: ?[a-z0-9]){11,30}|\d(?:[ *-]?\d){7,}/giu;
-const holdsAccountNumber = (text: string): boolean => new RegExp(ACCOUNT_NUMBER.source, "iu").test(text);
+/**
+ * An IBAN or a run of 8 or more digits: an account or card number, never kept (FR 14). Digits may be grouped by spaces,
+ * stars, dots, slashes and dashes (so a full date in a column name is masked too). The separators hold no letter or
+ * digit, so a long text is read in linear time.
+ */
+const ACCOUNT_NUMBER =
+  /[a-z]{2}\d{2}(?:[ ./\\\p{Pd}]{0,3}[a-z0-9]){11,30}|\d(?:[ *./\\\p{Pd}]{0,3}\d){7,}/giu;
+/** One space for any run of spaces and invisible characters. */
+const oneSpaced = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, " ");
+/** A word is read as `alignName` reads a name: other spaces and full-width digits hide no number. */
+const holdsAccountNumber = (text: string): boolean =>
+  new RegExp(ACCOUNT_NUMBER.source, "iu").test(oneSpaced(text.normalize("NFKC")));
 
 /** A column's name as two files compare it: no diacritics, one case and Unicode form, single spaces (FR 11). */
 export function alignName(header: string | null): string | null {
   if (header === null) return null;
-  const aligned = header
+  const folded = header
     .slice(0, 4 * ACCOUNT_FORMAT_LIMITS.name)
     .normalize("NFKD")
     .toLowerCase()
     .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, " ")
+    .replace(/\p{M}/gu, "");
+  const aligned = oneSpaced(folded)
     .replace(ACCOUNT_NUMBER, "#")
     .trim()
     .normalize("NFC")
@@ -211,9 +220,13 @@ export function contentOf(confirmed: Confirmed): AccountFormat {
     else if (f.ground !== null) {
       let value = f.value;
       if (name === "states") value = keptWords(value);
-      if (name === "direction" && (value as { rule: string }).rule === "type")
-        value = { rule: "type", types: keptWords((value as { types: unknown }).types) };
-      const empty = name === "states" && (value as unknown[]).length === 0;
+      let empty = false;
+      if (name === "direction" && (value as { rule: string }).rule === "type") {
+        const types = keptWords((value as { types: unknown }).types);
+        value = { rule: "type", types };
+        empty = types.length === 0;
+      }
+      if (name === "states") empty = (value as unknown[]).length === 0;
       if (!empty) fields[name] = { ground: f.ground, value, columns: f.columns };
     }
   }
@@ -421,7 +434,11 @@ function withKnownLooks(saved: AccountFormat, next: AccountFormat): AccountForma
 /** Words of one column accumulate: a file without «Declined» does not forget it; the new answer wins. */
 function joined<T extends { value: string }>(before: readonly T[], now: readonly T[]): T[] {
   const words = new Map(before.map((e) => [e.value, e]));
-  for (const e of now) words.set(e.value, e);
+  // Set anew, a confirmed word moves to the end: over the ceiling the ones confirmed longest ago go.
+  for (const e of now) {
+    words.delete(e.value);
+    words.set(e.value, e);
+  }
   return [...words.values()].slice(-ACCOUNT_FORMAT_LIMITS.words);
 }
 
@@ -464,6 +481,18 @@ export function nextFormat(saved: AccountFormat | null, confirmed: Confirmed): N
         fields[name] = { ...now, value: { rule: "type", types: joined(was.types, is.types) } };
     }
   }
+  // A direction by type whose every word held a number is not kept, and no other rule is carried over in its place.
+  const answered = confirmed.fields.direction;
+  const direction = recalled.direction;
+  if (
+    answered &&
+    "ground" in answered &&
+    answered.ground !== null &&
+    !next.fields.direction &&
+    direction &&
+    !("empty" in direction)
+  )
+    if ((direction.value as { rule: string }).rule !== "type") delete fields.direction;
   const content = accountFormatSchema.parse({ ...next, fields });
   if (canonical(content) === canonical(saved)) return { kind: "same" };
   const before = JSON.parse(canonical(saved)) as { fields: Record<string, unknown> };

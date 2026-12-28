@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { canonicalJson } from "../domain/library.ts";
 import {
   ACCOUNT_FORMAT_LIMITS,
   accountFormatSchema,
@@ -44,14 +46,55 @@ export interface StoredFormatVersion {
   readonly sealed: Buffer;
 }
 
+/**
+ * Hashes of a table's structure, so that a search opens few sealed versions: `names` — the column names (without a
+ * header: the number of columns), `look` — the names with how their values look. Salted with the space and the account.
+ */
+export interface StructureKeys {
+  readonly names: string;
+  readonly look: string;
+}
+
+export interface CandidateVersion {
+  readonly format: StoredFormat;
+  readonly version: number;
+  readonly sealed: Buffer;
+}
+
+export function structureKeys(
+  householdId: string,
+  accountId: string,
+  shape: Pick<AccountFormat, "headed" | "columns">,
+): StructureKeys {
+  const hash = (of: unknown) =>
+    createHash("sha256")
+      .update(canonicalJson([householdId, accountId, shape.headed, of]))
+      .digest("hex");
+  // With a header a moved column is no change, so the order does not count.
+  const list = (items: readonly string[]) => (shape.headed ? [...items].sort() : items);
+  return {
+    names: hash(shape.headed ? list(shape.columns.map((c) => JSON.stringify(c.name))) : shape.columns.length),
+    look: hash(list(shape.columns.map((c) => canonicalJson(c)))),
+  };
+}
+
 export interface FormatsTx {
   /** Serialises the account's writes for the rest of the transaction. */
   lockAccount(accountId: string): Promise<void>;
   formats(accountId: string): Promise<StoredFormat[]>;
-  versions(accountId: string): Promise<StoredFormatVersion[]>;
+  /**
+   * For each format of the account, in one statement (one state of the data): its newest version and the newest one of
+   * the same look as the table, or, without one, of the same column names.
+   */
+  candidates(accountId: string, keys: StructureKeys): Promise<CandidateVersion[]>;
   insertFormat(accountId: string, format: StoredFormat, actorId: string): Promise<void>;
   updateFormat(format: StoredFormat): Promise<void>;
-  insertVersion(version: StoredFormatVersion, source: string, actorId: string, at: Date): Promise<void>;
+  insertVersion(
+    version: StoredFormatVersion & { readonly keys: StructureKeys },
+    source: string,
+    actorId: string,
+    at: Date,
+  ): Promise<void>;
   pruneVersions(formatId: string, upTo: number): Promise<void>;
   removeFormat(formatId: string): Promise<void>;
   enqueueHandOff(handOff: RecipeHandOff): Promise<void>;
@@ -84,51 +127,39 @@ const byCloseness = (a: Candidate, b: Candidate) =>
   b.format.confirmedAt.getTime() - a.format.confirmedAt.getTime() ||
   b.version - a.version;
 
-/**
- * The account's closest format for a table: the current versions, and, when none of them is the same look, the older
- * ones too (FR 5: an old version stays for old files). Null — none is similar from 0.5.
- */
-async function closest(
+/** Opened contents by format and version: a version's content never changes. */
+type Opened = Map<string, AccountFormat>;
+
+/** Reads the candidates of a table and opens those not opened yet. */
+async function openContents(
   deps: FormatsDeps,
-  tx: FormatsTx,
   householdId: string,
-  accountId: string,
-  table: FileTable,
-): Promise<{ readonly best: Candidate | null; readonly formats: StoredFormat[] }> {
-  const formats = await tx.formats(accountId);
-  if (formats.length === 0) return { best: null, formats };
-  const shape = contentOf({ table, fields: {} });
-  const versions = await tx.versions(accountId);
-  const open = async (current: boolean): Promise<Candidate[]> => {
-    const found: Candidate[] = [];
-    for (const v of versions) {
-      const format = formats.find((f) => f.id === v.formatId)!;
-      if ((v.version === format.version) !== current) continue;
-      const content = await openContent(deps, householdId, v);
-      found.push({ format, version: v.version, content, comparison: compareTables(content, shape) });
-    }
-    return found;
-  };
-  let candidates = await open(true);
-  if (!candidates.some(exact)) candidates = [...candidates, ...(await open(false))];
-  const best = candidates
-    .filter((c) => c.comparison.similarity >= ACCOUNT_FORMAT_LIMITS.similarFrom)
-    .sort(byCloseness)[0];
-  return { best: best ?? null, formats };
+  versions: readonly CandidateVersion[],
+  opened: Opened,
+): Promise<void> {
+  for (const v of versions) {
+    const key = formatPurpose(v.format.id, v.version);
+    if (opened.has(key)) continue;
+    const plain = await deps.keys.openBytes(householdId, key, v.sealed);
+    opened.set(key, accountFormatSchema.parse(JSON.parse(plain.toString("utf8"))));
+  }
 }
 
-const sameLook = (a: AccountFormat, b: AccountFormat): boolean => {
-  const c = compareTables(a, b);
-  return c.similarity === 1 && c.changed.length === 0;
-};
-
-async function openContent(
-  deps: FormatsDeps,
-  householdId: string,
-  v: StoredFormatVersion,
-): Promise<AccountFormat> {
-  const plain = await deps.keys.openBytes(householdId, formatPurpose(v.formatId, v.version), v.sealed);
-  return accountFormatSchema.parse(JSON.parse(plain.toString("utf8")));
+/** The closest candidate for a table; null — none is similar from 0.5. */
+function closest(
+  versions: readonly CandidateVersion[],
+  opened: Opened,
+  shape: AccountFormat,
+): Candidate | null {
+  const candidates = versions.map(({ format, version }): Candidate => {
+    const content = opened.get(formatPurpose(format.id, version))!;
+    return { format, version, content, comparison: compareTables(content, shape) };
+  });
+  return (
+    candidates
+      .filter((c) => c.comparison.similarity >= ACCOUNT_FORMAT_LIMITS.similarFrom)
+      .sort(byCloseness)[0] ?? null
+  );
 }
 
 export interface FoundFormat {
@@ -147,18 +178,22 @@ export async function findFormat(
   table: FileTable,
 ): Promise<FoundFormat | null> {
   if (table.columns.length === 0 || table.columns.length > ACCOUNT_FORMAT_LIMITS.columns) return null;
-  return deps.run(householdId, async (tx) => {
-    const { best } = await closest(deps, tx, householdId, accountId, table);
-    if (!best) return null;
-    return {
-      formatId: best.format.id,
-      version: best.version,
-      number: best.format.number,
-      similarity: best.comparison.similarity,
-      changed: best.comparison.changed,
-      recall: recall(best.content, table),
-    };
-  });
+  const shape = contentOf({ table, fields: {} });
+  const keys = structureKeys(householdId, accountId, shape);
+  // The sealed versions are opened after the transaction: no connection is held while the keys are read.
+  const versions = await deps.run(householdId, (tx) => tx.candidates(accountId, keys));
+  const opened: Opened = new Map();
+  await openContents(deps, householdId, versions, opened);
+  const best = closest(versions, opened, shape);
+  if (!best) return null;
+  return {
+    formatId: best.format.id,
+    version: best.version,
+    number: best.format.number,
+    similarity: best.comparison.similarity,
+    changed: best.comparison.changed,
+    recall: recall(best.content, table),
+  };
 }
 
 export interface Remembered {
@@ -180,6 +215,7 @@ function handOff(
   formatId: string,
   actorId: string,
   action: RecipeHandOff["action"],
+  accountId: string,
   changes: RecipeHandOff["changes"],
 ): RecipeHandOff {
   return {
@@ -188,12 +224,25 @@ function handOff(
     actorAccountId: actorId,
     action,
     changeId: deps.newId(),
-    changes,
+    // The account's id (never its number), so that a view of the log can hide the entry from who cannot see it.
+    changes: [
+      {
+        field: "accountId",
+        before: action === "create" ? null : accountId,
+        after: action === "delete" ? null : accountId,
+      },
+      ...changes,
+    ],
   };
 }
 
-const removal = (deps: FormatsDeps, format: StoredFormat, actorId: string): RecipeHandOff =>
-  handOff(deps, format.id, actorId, "delete", [
+const removal = (
+  deps: FormatsDeps,
+  accountId: string,
+  format: StoredFormat,
+  actorId: string,
+): RecipeHandOff =>
+  handOff(deps, format.id, actorId, "delete", accountId, [
     { field: "format", before: String(format.number), after: null },
     { field: "version", before: String(format.version), after: null },
   ]);
@@ -210,13 +259,25 @@ export async function rememberFormat(
   },
 ): Promise<{ readonly result: Remembered; readonly handOffs: readonly RecipeHandOff[] }> {
   const { householdId, accountId, actorId, source, confirmed } = input;
+  const shape = contentOf({ table: confirmed.table, fields: {} });
+  const keys = structureKeys(householdId, accountId, shape);
+  // Most versions are opened before the lock; under it the candidates are read again and only new ones are opened.
+  const opened: Opened = new Map();
+  await openContents(
+    deps,
+    householdId,
+    await deps.run(householdId, (tx) => tx.candidates(accountId, keys)),
+    opened,
+  );
   return deps.run(householdId, async (tx) => {
     await tx.lockAccount(accountId);
     const before = await tx.formats(accountId);
     const repeated = before.find((f) => f.sources.includes(source));
     if (repeated) return { result: resultOf("repeat", repeated), handOffs: [] };
 
-    const { best } = await closest(deps, tx, householdId, accountId, confirmed.table);
+    const versions = await tx.candidates(accountId, keys);
+    await openContents(deps, householdId, versions, opened);
+    const best = closest(versions, opened, shape);
     const now = deps.now();
     const touched = (format: StoredFormat, version: number): StoredFormat => ({
       ...format,
@@ -230,31 +291,29 @@ export async function rememberFormat(
         formatPurpose(format.id, format.version),
         Buffer.from(JSON.stringify(content), "utf8"),
       );
-      await tx.insertVersion({ formatId: format.id, version: format.version, sealed }, source, actorId, now);
+      await tx.insertVersion(
+        {
+          formatId: format.id,
+          version: format.version,
+          sealed,
+          keys: structureKeys(householdId, accountId, content),
+        },
+        source,
+        actorId,
+        now,
+      );
       await tx.pruneVersions(format.id, format.version - FORMAT_VERSIONS_KEPT);
     };
 
-    let current: AccountFormat | null = null;
-    if (best) {
-      const kept: { readonly version: number; readonly content: AccountFormat }[] = [];
-      for (const v of await tx.versions(accountId))
-        if (v.formatId === best.format.id)
-          kept.push({ version: v.version, content: await openContent(deps, householdId, v) });
-      current = kept.find((v) => v.version === best.format.version)!.content;
-      // An old file confirmed again: a kept version of another look already says this (FR 5). For the same look as
-      // the newest, going back to an older answer is a correction and makes a new version.
-      const said = kept.find(
-        (v) =>
-          (v.version === best.format.version || !sameLook(v.content, current!)) &&
-          nextFormat(v.content, confirmed).kind === "same",
-      );
-      if (said) {
-        await tx.updateFormat(touched(best.format, best.format.version));
-        return { result: resultOf("same", { ...best.format, version: said.version }), handOffs: [] };
-      }
+    // The version `find` recalls for this table is the one the answer is compared with and built on, so that the next
+    // search returns what was just confirmed and the words of that look are kept (FR 5).
+    const current = best?.content ?? null;
+    if (best && nextFormat(current, confirmed).kind === "same") {
+      await tx.updateFormat(touched(best.format, best.format.version));
+      return { result: resultOf("same", { ...best.format, version: best.version }), handOffs: [] };
     }
     const next = nextFormat(current, confirmed);
-    if (next.kind === "same") throw new Error("A version that says the same was not found above");
+    if (next.kind === "same") throw new Error("A confirmation that says the same was handled above");
     const handOffs: RecipeHandOff[] = [];
     let format: StoredFormat;
     if (next.kind === "version") {
@@ -272,14 +331,14 @@ export async function rememberFormat(
       const oldest = [...before].sort((a, b) => a.confirmedAt.getTime() - b.confirmedAt.getTime());
       for (const gone of oldest.slice(0, Math.max(0, before.length + 1 - FORMATS_PER_ACCOUNT))) {
         await tx.removeFormat(gone.id);
-        handOffs.push(removal(deps, gone, actorId));
+        handOffs.push(removal(deps, accountId, gone, actorId));
       }
       await tx.insertFormat(accountId, format, actorId);
     }
     await write(format, next.content);
     // Names of the fields and their grounds, never a value of the file (FR 14).
     handOffs.push(
-      handOff(deps, format.id, actorId, next.kind === "new" ? "create" : "update", [
+      handOff(deps, format.id, actorId, next.kind === "new" ? "create" : "update", accountId, [
         { field: "format", before: null, after: String(format.number) },
         {
           field: "version",
@@ -315,7 +374,7 @@ export async function forgetFormats(
     const handOffs: RecipeHandOff[] = [];
     for (const format of await tx.formats(input.accountId)) {
       await tx.removeFormat(format.id);
-      const h = removal(deps, format, input.actorId);
+      const h = removal(deps, input.accountId, format, input.actorId);
       await tx.enqueueHandOff(h);
       handOffs.push(h);
     }

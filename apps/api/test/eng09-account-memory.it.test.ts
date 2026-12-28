@@ -24,7 +24,8 @@ let memory: ImportRecipesAccountMemory;
 let now = Date.parse("2026-12-28T10:00:00Z");
 
 beforeAll(async () => {
-  db = await setupRealModules();
+  // Four connections, so that a search runs beside a save.
+  db = await setupRealModules(4);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
@@ -106,6 +107,87 @@ describe("ENG-09 account memory storage", () => {
     expect((await memory.find(s.householdId, s.account, T))!.recall.direction).toMatchObject({
       value: { rule: "as-marked" },
     });
+  });
+
+  it("account memory, ENG-09 requirement FR-5: an older version of the same look does not hide a correction", async () => {
+    const s = await newSpace();
+    const changed = table("Секретна колонка", "Інша колонка", "Ще колонка", "Kategorie");
+    const answer = (t: FileTable, value: "as-marked" | "reversed"): Confirmed => ({
+      table: t,
+      fields: { direction: { ground: "person", value: { rule: value }, columns: [2] } },
+    });
+    await remember(s, answer(T, "as-marked"));
+    await remember(s, answer(T, "reversed"));
+    await remember(s, answer(changed, "reversed"));
+    expect(await remember(s, answer(T, "as-marked"))).toMatchObject({ kind: "version", version: 4 });
+    expect((await memory.find(s.householdId, s.account, T))!.recall.direction).toMatchObject({
+      value: { rule: "as-marked" },
+    });
+  });
+
+  it("account memory, ENG-09 requirement FR-5: the words of an old look are built on, not those of another look", async () => {
+    const s = await newSpace();
+    const old = table("a", "b", "s");
+    await remember(s, confirmed(old, "Completed"));
+    await remember(s, confirmed(table("a", "b", "z"), "Other"));
+    expect(await remember(s, confirmed(old, "Reverted"))).toMatchObject({ kind: "version", version: 3 });
+    const states = (await memory.find(s.householdId, s.account, old))!.recall.states;
+    expect((states as { value: { value: string }[] }).value.map((w) => w.value)).toEqual([
+      "Completed",
+      "Reverted",
+    ]);
+  });
+
+  it("account memory, ENG-09 requirement FR-5: a search beside saves and forgets sees one whole state", async () => {
+    const s = await newSpace();
+    const busy = async () => {
+      for (let i = 0; i < 8; i++) {
+        await remember(s, confirmed(T, `w${i}`));
+        await memory.forget(s.householdId, s.account, s.actor);
+      }
+    };
+    let done = false;
+    const writer = busy().finally(() => (done = true));
+    while (!done) {
+      const found = await memory.find(s.householdId, s.account, T);
+      if (found) expect(found.recall.states).toBeDefined();
+    }
+    await writer;
+  }, 60_000);
+
+  it("account memory, ENG-09 requirement FR-5: a search opens at most two versions of a format", async () => {
+    const s = await newSpace();
+    for (let i = 0; i < 6; i++) await remember(s, confirmed(T, `word ${i}`));
+    await remember(s, confirmed(table("Секретна колонка", "Інша колонка", "Ще колонка", "Kategorie")));
+    let opened = 0;
+    const counting = createImportRecipesAccountMemory({
+      db: db.databases.for("import-recipes"),
+      keys: {
+        sealBytes: (...a) => keys.sealBytes(...a),
+        openBytes: (...a) => {
+          opened += 1;
+          return keys.openBytes(...a);
+        },
+      },
+      audit,
+      clock: { now: () => (now += 1000) },
+      newId: randomUUID,
+    });
+    expect(await counting.find(s.householdId, s.account, T)).toMatchObject({ version: 6, similarity: 1 });
+    expect(opened).toBe(2);
+  });
+
+  it("account memory, ENG-09 requirement FR-14: every audit entry names the account it is about", async () => {
+    const s = await newSpace();
+    await remember(s, confirmed(T, "One"));
+    await remember(s, confirmed(T, "Two"));
+    await memory.forget(s.householdId, s.account, s.actor);
+    const entries = await rows(
+      `SELECT * FROM audit.entries WHERE household_id = $1 AND entity_type = 'import-recipes.account-format'`,
+      s.householdId,
+    );
+    expect(entries).toHaveLength(3);
+    for (const entry of entries) expect(JSON.stringify(entry)).toContain(s.account);
   });
 
   it("account memory, part of ENG-09 criterion EC-2, FR-8: another space sees nothing, through the module and through the row policy", async () => {

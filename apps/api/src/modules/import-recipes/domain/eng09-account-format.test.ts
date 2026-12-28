@@ -232,3 +232,58 @@ describe("ENG-09 account format", () => {
     expect(performance.now() - started).toBeLessThan(500);
   });
 });
+
+describe("ENG-09 account format, limits and account numbers", () => {
+  const typed = (words: string[]): Confirmed => ({
+    table: BASE,
+    fields: {
+      direction: person({ rule: "type", types: words.map((v) => ({ value: v, side: "out" })) }, 3, 4),
+      fee: proof("none"),
+    },
+  });
+  const typesOf = (content: AccountFormat): string[] =>
+    (content.fields.direction as { value: { types: { value: string }[] } }).value.types.map((e) => e.value);
+  const digits = "1234567890".repeat(2).slice(0, 16);
+  const groups = digits.match(/.{4}/g)!;
+
+  it("account memory, ENG-09 requirement FR-5: over 50 words the ones just confirmed stay and the oldest go", () => {
+    const first = contentOf(typed(Array.from({ length: 50 }, (_, i) => `w${i}`)));
+    const next = nextFormat(first, typed(["w0", "fresh"]));
+    if (next.kind !== "version") throw new Error(next.kind);
+    expect(typesOf(next.content)).toHaveLength(50);
+    expect(typesOf(next.content)).toEqual(expect.arrayContaining(["w0", "fresh", "w2"]));
+    expect(typesOf(next.content)).not.toContain("w1");
+  });
+
+  it("account memory, ENG-09 requirement FR-14: when every type word holds a number, the rest is still kept", () => {
+    const content = contentOf(typed([`оплата ${digits}`]));
+    expect(content.fields.direction).toBeUndefined();
+    expect(content.fields.fee).toBeDefined();
+    // The older answer is not carried over in its place: the person answered otherwise.
+    const before = contentOf({ table: BASE, fields: { direction: person({ rule: "as-marked" }, 4) } });
+    const next = nextFormat(before, typed([`оплата ${digits}`]));
+    if (next.kind !== "version") throw new Error(next.kind);
+    expect(next.content.fields.direction).toBeUndefined();
+  });
+
+  it("account memory, ENG-09 requirement FR-14: a number grouped by dots, slashes or hyphens is not kept", () => {
+    for (const mark of [".", "/", "\\", "\u2011", " - ", "\u00a0\u00a0"]) {
+      expect(alignName(`Картка ${groups.join(mark)}`)).toBe("картка #");
+      expect(typesOf(contentOf(typed([groups.join(mark), "safe"])))).toEqual(["safe"]);
+      expect(alignName(["GB00", "TEST", ...groups].join(mark))).toBe("#");
+    }
+    expect(alignName("Залишок на 25.03.2026")).toBe("залишок на #");
+  });
+
+  it("account memory, ENG-09 requirement FR-14: a long text of digits and separators is read in linear time", () => {
+    const long = [
+      "1 . ".repeat(1) + ".".repeat(100_000),
+      "123456 ... ".repeat(20_000),
+      "ab12 ".repeat(20_000),
+    ];
+    const started = performance.now();
+    for (const text of long) contentOf(typed([text.slice(0, 10), "safe"]));
+    for (const text of long) alignName(text);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
