@@ -573,9 +573,11 @@ export interface PreviewPorts {
 /**
  * IMP-04@PoC FR 1–6 before the apply: the file's writable rows (`fileRows`, as the apply takes them under the batch's
  * decisions) planned by the apply's own port against the account's transactions as they are now, and the earlier
- * applied batch of the same file (FR 3). Read only: nothing written or locked. The apply plans each file after the
- * files before it are written: `afterEarlierFile` — an earlier file of the batch has the same account, so its rows,
- * not seen here, may match this file's rows too.
+ * applied batch of the same file (FR 3). A file with several accounts is planned account by account, divided as the
+ * apply divides it (`accountParts`); a row of a skipped or not yet decided account is not planned. Read only: nothing
+ * written or locked. The apply plans each file after the files before it are written: `afterEarlierFile` — an earlier
+ * file of the batch goes to one of the same accounts, so its rows, not seen here, may match this file's rows too.
+ * `accountId` is the one account the file goes to; null — none decided yet, or several.
  */
 export async function duplicatePreviewOf(
   run: <T>(work: (tx: ApplyBatchesTx) => Promise<T>) => Promise<T>,
@@ -593,56 +595,75 @@ export async function duplicatePreviewOf(
     const f = await openFile(tx, open, batchId, batchFileId);
     // Only before the apply: an applied batch's rows are in the books (they would match themselves).
     if (f.state !== "parsed" && f.state !== "needs-review") throw new BatchStateErrorFor(f.state);
-    // IMP-08@main-flows FR 3, FR 8, IMP-04: a file with no account of its own is compared against the account the
-    // person decided for it on «Рахунки» (`own`), as one bound on «Файли» was.
-    const accountId = f.review.accountId ?? f.plan.ownAccountId ?? null;
-    if (accountId === null) return null;
-    const review = { ...f.review, accountId };
+    const reviews = await tx.reviews(batchId);
+    const plans = readiness(reviews, f.decisions).files;
+    const partsOf = (review: (typeof reviews)[number]) =>
+      accountParts(
+        review,
+        plans.find((p) => p.fileId === review.batchFileId)!,
+        f.currencies,
+      ) ?? [];
+    const own = partsOf(reviews.find((r) => r.batchFileId === batchFileId)!);
     const files = await tx.files(batchId);
     const position = files.find((x) => x.id === batchFileId)?.position ?? 0;
     const earlier = new Set(files.filter((x) => x.position < position).map((x) => x.id));
-    const afterEarlierFile = (await tx.reviews(batchId)).some(
-      (r) => earlier.has(r.batchFileId) && r.accountId === accountId,
+    const taken = new Set(
+      reviews
+        .filter((r) => earlier.has(r.batchFileId))
+        .flatMap((r) => partsOf(r).map((p) => p.review.accountId)),
     );
-    const rows = fileRows(f.sealed.events.events, f.plan, review).rows;
-    const sameFileAppliedIn = await tx.sameFileApplied(batchFileId, accountId);
-    return {
-      accountId,
-      afterEarlierFile,
-      rows,
-      sameFileAppliedIn,
-      // IMP-05@main-flows FR 12 (#2545): for the consented rows, asked about here too (`writtenIfConsented`).
-      sameFileIds:
-        sameFileAppliedIn !== null && rows.some((r) => r.filled || r.consented)
-          ? await tx.sameFileIn(batchFileId, sameFileAppliedIn)
-          : [],
-      filledBefore: rows.some((r) => r.filled) ? await tx.filledBefore(batchId) : [],
-    };
-  });
-  if (read === null) return { accountId: null, afterEarlierFile: false, rows: [] };
-  const creditCard = await ports.creditCard(read.accountId);
-  const plan = (rows: typeof read.rows) =>
-    ports.plan(
-      { candidates: ports.candidates },
-      {
-        batchId,
-        accountId: read.accountId,
+    const filledBefore = own.length > 0 ? await tx.filledBefore(batchId) : [];
+    const parts = [];
+    for (const part of own) {
+      const { accountId } = part.review;
+      const rows = fileRows(
+        f.sealed.events.events,
+        part.plan,
+        reviewUnderChoice(part.review, f.decisions),
+      ).rows;
+      const sameFileAppliedIn = await tx.sameFileApplied(batchFileId, accountId);
+      parts.push({
+        accountId,
         rows,
-        sameFileAppliedIn: read.sameFileAppliedIn,
-        sameFileIds: read.sameFileIds,
-        filledBefore: read.filledBefore,
-        creditCard,
-      },
+        sameFileAppliedIn,
+        // IMP-05@main-flows FR 12 (#2545): for the consented rows, asked about here too (`writtenIfConsented`).
+        sameFileIds:
+          sameFileAppliedIn !== null && rows.some((r) => r.filled || r.consented)
+            ? await tx.sameFileIn(batchFileId, sameFileAppliedIn)
+            : [],
+        filledBefore: rows.some((r) => r.filled) ? filledBefore : [],
+      });
+    }
+    return { parts, afterEarlierFile: parts.some((p) => taken.has(p.accountId)) };
+  });
+  const found: (DuplicatePreview & { readonly importable: boolean })[] = [];
+  for (const part of read.parts) {
+    const creditCard = await ports.creditCard(part.accountId);
+    const plan = (rows: typeof part.rows) =>
+      ports.plan(
+        { candidates: ports.candidates },
+        {
+          batchId,
+          accountId: part.accountId,
+          rows,
+          sameFileAppliedIn: part.sameFileAppliedIn,
+          sameFileIds: part.sameFileIds,
+          filledBefore: part.filledBefore,
+          creditCard,
+        },
+      );
+    const outcomes = await plan(part.rows);
+    const importable = await writtenIfConsented(part, outcomes, plan);
+    found.push(
+      ...outcomes
+        .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
+        .map((o) => ({ ...o, importable: importable.has(o.row) })),
     );
-  const outcomes = await plan(read.rows);
-  const importable = await writtenIfConsented(read, outcomes, plan);
+  }
   return {
-    accountId: read.accountId,
+    accountId: read.parts.length === 1 ? read.parts[0]!.accountId : null,
     afterEarlierFile: read.afterEarlierFile,
-    rows: outcomes
-      .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
-      .sort((a, b) => a.row - b.row)
-      .map((o) => ({ ...o, importable: importable.has(o.row) })),
+    rows: found.sort((a, b) => a.row - b.row),
   };
 }
 

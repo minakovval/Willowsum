@@ -16,6 +16,7 @@ import {
   importedRowInput,
   revertedAlready,
   revertInput,
+  withDescriptionMerchants,
   withFileCategories,
   type ApplyBatchesTx,
   type ApplyPorts,
@@ -68,6 +69,8 @@ export interface RestorePorts {
   readonly plan: ApplyPorts["plan"];
   /** The apply's: the space's new engine (IMP-01@engine FR 3). Absent — off. */
   readonly pendingOutsideBalance?: ApplyPorts["pendingOutsideBalance"];
+  /** The apply's: module categorization's merchant of a row's description for the job's space (BUD-14@PoC FR 19). */
+  readonly merchantsOf?: NonNullable<ApplyPorts["merchantsOf"]>;
   /** Module accounts' `walletCurrencies` for the job's space: the currencies the account has now; null — not an account of the space. */
   readonly walletCurrencies?: (accountId: string) => Promise<readonly string[] | null>;
   /**
@@ -155,7 +158,9 @@ export async function restoreSkippedRows(
         if (want.size === 0) continue;
         const read = fileRows(events, part.plan, reviewUnderChoice(part.review, decisions));
         // #1724: the category the file names for each row, as the apply gave it before the rollback.
-        const written = await withFileCategories(ports, fileId, read, events, toCreate, choices, true);
+        // BUD-14@PoC FR 19: the same merchant of the description as the apply writes, over the part's rows as there.
+        const merged = await withDescriptionMerchants(read, sealed.analysis, ports);
+        const written = await withFileCategories(ports, fileId, merged, events, toCreate, choices, true);
         // IMP-01@engine FR 3: the «Невдала» rows of another batch's reversal that is rolled back now.
         const failed = pendingOutsideBalance ? read.failedRows.filter((r) => want.has(r.row)) : [];
         files.push({ fileId, accountId, rows: written.rows.filter((r) => want.has(r.row)), failed });

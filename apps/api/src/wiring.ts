@@ -41,6 +41,7 @@ import {
   createImportCategoryCarry,
   createRefundCategories,
   createTransactionCategoryRead,
+  createImportMerchants,
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory, createFileCategoryCreation } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
@@ -1000,6 +1001,8 @@ export function workerQueues(
                 },
                 ...(importedAccounts ? { removeImportedWallet: importedAccounts.removeImportedWallet } : {}),
               },
+              // BUD-14@PoC FR 19: the restored rows get the merchant of their description, as the apply's (main.ts).
+              merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
               // #1724: the categories the file's labels name, checked before the restored rows get them.
               categories: createFileCategoryCreation({
                 db: databases.for("categories"),
