@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/excel/kind.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/workbook.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/dates.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/signs.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/rows.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/books.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/reader-notes.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/excel/kind.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/workbook.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/dates.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/signs.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/rows.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/books.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/reader-notes.test.ts`, `apps/api/src/modules/file-parsers/application/engine/signs.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/excel/shown.test.ts`
 
 **Мета.** Як учасник простору, я хочу завантажити виписку в Excel, щоб прочиталися саме ті значення, які бачить банк, а не їхній вигляд на екрані.
 

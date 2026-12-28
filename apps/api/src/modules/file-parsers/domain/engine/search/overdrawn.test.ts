@@ -1,0 +1,76 @@
+// Marks of the amounts against balances printed without a sign (ENG-06@engine FR 3). Every row here is invented.
+import { Decimal } from "@willowsum/domain-kernel";
+import { describe, expect, it } from "vitest";
+
+import type { DirectionInput } from "../direction/decide.ts";
+import { belowZero, marksAgainstBalance, type MarkColumn } from "./overdrawn.ts";
+
+const AMOUNTS = [-10, -5, 100, -20, -7, 15, -3, -8];
+const dec = (value: number) => new Decimal(String(value));
+
+/** Unsigned amounts and balances of an account that starts at `start`. */
+function input(start: number, word: (amount: number) => string | null = () => null): DirectionInput {
+  let balance = start;
+  return {
+    rows: AMOUNTS.map((amount) => ({
+      cells: [{ value: dec(Math.abs(amount)), sign: null, word: word(amount) }],
+      type: null,
+      balance: dec(Math.abs((balance += amount))),
+    })),
+    headers: ["Amount"],
+    balanceMeans: "money",
+    opening: null,
+    closing: null,
+    headerContradicts: false,
+    dateColumns: [[AMOUNTS.map((_, i) => `2026-05-1${i}`)]],
+    others: [],
+  };
+}
+const column = (out: string, into: string, beside = true): MarkColumn => ({
+  marks: AMOUNTS.map((amount) => (amount < 0 ? out : into)),
+  beside,
+});
+
+describe("marks against unsigned balances", () => {
+  it.each([
+    ["D", "C"],
+    ["DR.", "CR."],
+  ])("ENG-06@engine FR 3: «%s» and «%s» that every link refutes are told as against", (out, into) => {
+    expect(marksAgainstBalance(input(-2000), [column(out, into)], true)?.says).toBe("against");
+  });
+
+  it("ENG-06@engine FR 3: words beside the amount are weighed the same way", () => {
+    const words = (amount: number) => (amount < 0 ? "Debit" : "Credit");
+    expect(marksAgainstBalance(input(-2000, words), [], true)?.says).toBe("against");
+    expect(marksAgainstBalance(input(1000, words), [], true)).toBeNull();
+  });
+
+  it("ENG-06@engine FR 3: bare marks the balances prove are taken only beside the amount", () => {
+    expect(marksAgainstBalance(input(1000), [column("D", "C")], true)?.says).toBe("with");
+    expect(marksAgainstBalance(input(1000), [column("D", "C", false)], true)).toBeNull();
+    expect(marksAgainstBalance(input(1000), [column("D", "C")], false)).toBeNull();
+  });
+
+  it("ENG-06@engine FR 3: a column with a row of no mark, or a signed balance, says nothing", () => {
+    const gap = { marks: ["D", "D", "", "D", "D", "C", "D", "D"], beside: true };
+    expect(marksAgainstBalance(input(-2000), [gap], true)).toBeNull();
+    const signed = input(-2000);
+    const rows = signed.rows.map((row) => ({ ...row, balance: row.balance!.negated() }));
+    expect(marksAgainstBalance({ ...signed, rows }, [column("D", "C")], true)).toBeNull();
+  });
+
+  it("ENG-05@engine FR 7: below zero turns every balance and keeps a printed minus", () => {
+    const turned = belowZero({ ...input(-2000), opening: dec(2000), closing: dec(-1938) });
+    expect(turned.rows.map(({ balance }) => balance!.toFixed())).toEqual([
+      "-2010",
+      "-2015",
+      "-1915",
+      "-1935",
+      "-1942",
+      "-1927",
+      "-1930",
+      "-1938",
+    ]);
+    expect([turned.opening!.toFixed(), turned.closing!.toFixed()]).toEqual(["-2000", "-1938"]);
+  });
+});
