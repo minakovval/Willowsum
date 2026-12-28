@@ -42,10 +42,11 @@ export interface Reading {
   readonly unproven?: readonly Property[];
   readonly outcome: Outcome;
   readonly balance: BalanceState;
-  /** The file is of a format the engine knows (FR 10); null — the engine does not say. */
-  readonly knownFormat: boolean | null;
-  /** The correct reading stood first among the engine's readings (FR 10); null — the engine does not say. */
-  readonly profileFirst: boolean | null;
+  /**
+   * The readings the engine offers, the one it puts first first (FR 10); null — it offers none. The engine never sees the
+   * truth, so whether the first is right is the measure's to say.
+   */
+  readonly offered: readonly (readonly ReadOperation[])[] | null;
 }
 
 /**

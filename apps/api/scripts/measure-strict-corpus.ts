@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prettyJson } from "./lib/corpus/json.ts";
-import { checkDefects } from "./lib/measure/defects.ts";
+import { checkDefects, fixtureProblems } from "./lib/measure/defects.ts";
 import {
   checkEngines,
   enginesOf,
@@ -42,11 +42,9 @@ const reports = await measureEngines(files, REGISTRY, { variants: true });
 for (const [name, report] of Object.entries(reports))
   console.log([`Engine «${name}»:`, ...reportLines(report), ""].join("\n"));
 console.log(sideBySide(reports).join("\n"));
-const defects = checkDefects(
-  JSON.parse(readFileSync(join(corpus, "fixed-defects.json"), "utf8")),
-  { corpus, api: join(corpus, "..") },
-  REGISTRY.next !== null,
-);
+const list: unknown = JSON.parse(readFileSync(join(corpus, "fixed-defects.json"), "utf8"));
+const checked = checkDefects(list, { corpus, api: join(corpus, "..") }, REGISTRY.next !== null);
+const defects = { ...checked, problems: [...checked.problems, ...fixtureProblems(list, corpus)] };
 console.log(`\nЧекають на тест нового рушія: ${defects.waiting}`);
 const profiles = checkProfiles();
 if (profiles.lines.length > 0) console.log(["", ...profiles.lines].join("\n"));
@@ -55,7 +53,7 @@ const base: BaselineFile = existsSync(path)
   ? (JSON.parse(readFileSync(path, "utf8")) as BaselineFile)
   : empty;
 if (process.argv.includes("--write-baseline")) {
-  const { refused, written } = rewriteOf(base, REGISTRY, reports);
+  const { refused, written, notes } = rewriteOf(base, REGISTRY, reports);
   if (refused.length + defects.problems.length + profiles.problems.length > 0)
     fail(["", "Baseline not written:", ...refused, ...defects.problems, ...profiles.problems]);
   for (const { name } of enginesOf(REGISTRY)) {
@@ -69,10 +67,12 @@ if (process.argv.includes("--write-baseline")) {
     for (const [title, lines] of accepted)
       if (lines.length > 0) console.log(["", `${title} (${name}):`, ...lines].join("\n"));
   }
+  if (notes.length > 0) console.log(["", ...notes].join("\n"));
   writeFileSync(path, prettyJson(written));
   console.log(`\nWritten: ${path}`);
 } else {
-  const { problems, excused, pending } = checkEngines(base, REGISTRY, reports);
+  const { problems, excused, pending, notes } = checkEngines(base, REGISTRY, reports);
+  if (notes.length > 0) console.log(["", ...notes].join("\n"));
   if (excused.length > 0) console.log(["", "Now asked for lack of proof:", ...excused].join("\n"));
   if (pending.length > 0) console.log(["", "Ще не виконано:", ...pending].join("\n"));
   const red = [...problems, ...defects.problems, ...profiles.problems];

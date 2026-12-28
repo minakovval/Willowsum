@@ -61,8 +61,7 @@ const answer = (over: Partial<Reading> = {}): Reading => ({
   covers: [],
   outcome: "none",
   balance: "no-balances",
-  knownFormat: null,
-  profileFirst: null,
+  offered: null,
   ...over,
 });
 const wrongSum = answer({ operations: [op({ amount: "-11.00" })] });
