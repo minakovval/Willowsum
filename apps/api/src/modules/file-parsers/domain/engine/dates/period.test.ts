@@ -83,6 +83,14 @@ describe("ENG-04@engine FR 1: what is no period", () => {
     ["a filter before from and to", [["Filter", "From", "01.04.2026", "To", "30.04.2026"]]],
     ["an interest range", ["Interest period: 01.04.2026 - 30.04.2026"]],
     ["a promotion beside its range", [["Promo offer 5%", "01.04.2026 - 30.04.2026"]]],
+    ["a label in the line above", ["Interest period:", "01.04.2026 - 30.04.2026"]],
+    [
+      "a column head above the range",
+      [
+        ["Interest period", "Rate"],
+        ["01.04.2026 - 15.04.2026", "5%"],
+      ],
+    ],
     [
       "balances with dates in the label",
       [

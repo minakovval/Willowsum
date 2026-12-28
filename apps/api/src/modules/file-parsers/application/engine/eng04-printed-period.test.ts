@@ -40,7 +40,7 @@ describe("ENG-04@engine: the period printed beside a table is read", () => {
     expect(datesOf(reading)).toEqual(APRIL_READ);
   });
 
-  it("ENG-04@engine FR 5: dates without a year take it from a period over the new year", () => {
+  it("ENG-04@engine edge case 1 (FR 5): dates without a year take it from a period over the new year", () => {
     const reading = read(
       [
         "Period: 15.12.2025–14.01.2026",
@@ -63,14 +63,13 @@ describe("ENG-04@engine: the period printed beside a table is read", () => {
     expect(asked(reading)).not.toContain("date-order");
   });
 
-  it("ENG-04@engine FR 1: a period that reads two ways proves nothing, the order is asked", () => {
-    const reading = read([
-      "Period: 01/02/2026 – 12/02/2026",
-      OPENING,
-      HEADER,
-      ...rows(...Array.from({ length: 8 }, (_, i) => `0${i + 1}/02/2026`)),
-    ]);
-    expect(asked(reading)).toContain("date-order");
+  // A period that was not read asks the order too, so the same file with a period that proves it stands beside.
+  it("ENG-04@engine edge case 4 (FR 1, FR 2): a period that reads two ways proves nothing, the order is asked", () => {
+    const table = [OPENING, HEADER, ...rows(...Array.from({ length: 8 }, (_, i) => `0${i + 1}/02/2026`))];
+    const twoWays = "Period: 01/02/2026 – 12/02/2026";
+    expect(printedPeriod([[twoWays]], [0])).toEqual(["01/02/2026", "12/02/2026"]);
+    expect(asked(read([twoWays, ...table]))).toContain("date-order");
+    expect(asked(read(["Period: 01/02/2026 – 13/02/2026", ...table]))).not.toContain("date-order");
   });
 
   // The reading carries no date marks yet, so the mark is asked of the date code with the period found in the lines.

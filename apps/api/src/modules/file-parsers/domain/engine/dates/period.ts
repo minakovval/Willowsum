@@ -97,7 +97,7 @@ function isLabel(cell: string): boolean {
 /** Neighbouring cells of one row that hold only dates and known words. */
 type Block = readonly Item[];
 
-function blocksOf(row: readonly string[], budget: Budget): Block[] {
+function blocksOf(row: readonly string[], budget: Budget, headed: boolean): Block[] {
   const filled = row.slice(0, MAX_CELLS).filter((cell) => cell.trim() !== "");
   const blocks: Block[] = [];
   let open: Item[] = [];
@@ -105,7 +105,8 @@ function blocksOf(row: readonly string[], budget: Budget): Block[] {
   const close = () => {
     // Without a word that names the period, a label of something else before the dates takes them.
     const named = open.some((item) => !isDate(item) && PERIOD_NOUNS.has(item.word));
-    if (open.some(isDate) && (named || before === null || !isLabel(before))) blocks.push(open);
+    const taken = before === null ? headed : isLabel(before);
+    if (open.some(isDate) && (named || !taken)) blocks.push(open);
     open = [];
   };
   for (const cell of filled) {
@@ -165,8 +166,13 @@ export function printedPeriod(
   const budget: Budget = { left: MAX_DATE_TRIES };
   const found: Ends[] = [];
   let previous: { record: number; blocks: Block[] } | null = null;
+  // The last line with anything in it: a label there takes a bare range of the next one.
+  let heading: readonly string[] = [];
   for (const record of looked) {
-    const blocks = blocksOf(cells[record] ?? [], budget);
+    const row = cells[record] ?? [];
+    const headed = heading.some((cell) => isLabel(cell) && itemsOf(cell, budget) === null);
+    const blocks = blocksOf(row, budget, headed);
+    if (row.some((cell) => cell.trim() !== "")) heading = row.slice(0, MAX_CELLS);
     found.push(...blocks.flatMap((block) => (rangeOf(block) ? [rangeOf(block)!] : [])));
     if (previous && previous.record === record - 1) {
       const from = endOf(previous.blocks, START_WORDS, END_WORDS);
@@ -178,6 +184,7 @@ export function printedPeriod(
   // Ends without a year tell the date code nothing: they never stand against a period that has both years.
   const dated = found.filter((ends) => ends.every((end) => end.dated));
   const usable = dated.length > 0 ? dated : found;
-  if (usable.length === 0 || new Set(usable.map(keyOf)).size !== 1) return null;
+  // A search cut short may have missed a second period.
+  if (budget.left <= 0 || usable.length === 0 || new Set(usable.map(keyOf)).size !== 1) return null;
   return [usable[0]![0].date, usable[0]![1].date];
 }
