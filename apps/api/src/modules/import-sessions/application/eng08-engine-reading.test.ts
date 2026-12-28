@@ -959,7 +959,10 @@ describe("ENG-06@engine FR 7: the basis of a column's role", () => {
   it("ENG-06@engine FR 7: a reading stored before the basis was kept is shown with its roles alone", async () => {
     const w = await world(PROVEN);
     const old = w.sealed();
-    for (const column of old.engine!.tables[0]!.columns as { basis?: string; because?: string }[]) {
+    for (const column of old.engine!.tables[0]!.columns as unknown as {
+      basis?: string;
+      because?: string;
+    }[]) {
       delete column.basis;
       delete column.because;
     }

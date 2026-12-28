@@ -169,6 +169,7 @@ interface Reading {
     readonly variants: { answers: unknown; reads?: Read[] }[];
   }[];
   readonly tables: {
+    readonly firstRecord: number;
     readonly rows: number;
     readonly columns: { header: string | null; role: string | null }[];
   }[];
