@@ -90,7 +90,7 @@ function body(
                 overdueDays: null,
                 amount: money("1700.00"),
               },
-              { kind: "loan", accountId: LOAN, amount: money("200.00") },
+              { kind: "loan", accountId: LOAN, paid: false, amount: money("200.00") },
             ],
             total: money("1900.00"),
           },
@@ -310,6 +310,29 @@ describe("BUD-03@poc b) the breakdown", () => {
     ]);
     expect(within(dialog).getByRole("button", { name: "Перейти: Дохід" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Перейти: Категорії" })).toBeTruthy();
+  });
+
+  it("BUD-03@poc AC12, FR 8: a paid loan payment stays in the breakdown as its own line marked «сплачено», and the note of «Регулярні платежі» says so", async () => {
+    const figures = body().figures!;
+    await open({
+      [SPENDABLE]: {
+        status: 200,
+        body: body({
+          figures: {
+            regularPayments: {
+              ...figures.regularPayments,
+              items: figures.regularPayments.items.map((i) => (i.kind === "loan" ? { ...i, paid: true } : i)),
+            },
+          },
+        }),
+      },
+    });
+    fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
+    const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
+    const row = (await within(dialog).findByText("Автокредит")).closest("li")!;
+    expect(plain(row.textContent)).toContain("сплачено");
+    expect(plain(row.textContent)).toContain("200 €");
+    expect(plain(dialog.textContent)).toContain("а також сплачені платежі за кредитами цього місяця");
   });
 
   it("BUD-03@poc FR 8: a source account past the first page of accounts is named in the breakdown", async () => {

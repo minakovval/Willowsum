@@ -1,4 +1,4 @@
-import { AmountOutOfRangeError, Decimal, type Money } from "@willowsum/domain-kernel";
+import { AmountOutOfRangeError, Decimal, Money } from "@willowsum/domain-kernel";
 import { servicesWithTodayOnce } from "../../../../platform/space-today.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
@@ -49,6 +49,8 @@ export interface BudgetLoanInterest {
     householdId: string,
     from: string,
     to: string,
+    /** The bank's interest operations of budget loans too (they are transactions already, never counted from here). */
+    options?: { readonly budgetBankRows?: boolean },
   ): Promise<
     readonly {
       readonly accountId: string;
@@ -102,6 +104,33 @@ export function budgetReads(options: {
     },
     window: (householdId, accountIds, from, to, currency) =>
       counted(householdId, accountIds, from, to, currency),
+    async loanInterest(householdId, accountIds, period, currency, since) {
+      const byLoan = new Map<string, Money>();
+      if (!options.loanInterest) return byLoan;
+      const { from, to } = periodDays(period);
+      const budgetAccounts = new Set(accountIds);
+      // The calculated interest and the bank's own operation, as `counted` has them: budget accounts, from `since`.
+      const rows = (
+        await options.loanInterest.spending(householdId, from, to, { budgetBankRows: true })
+      ).filter(
+        (l) =>
+          budgetAccounts.has(l.accountId) &&
+          (since === undefined || l.date >= since) &&
+          !overBudgetCap(l.amount),
+      );
+      if (rows.length === 0) return byLoan;
+      const read = await options.fx.total(
+        rows.map((l) => ({ amount: l.amount, date: l.date })),
+        currency,
+      );
+      read.items.forEach((item, i) => {
+        // No rate: the spending has none of it either, and the card shows no sum.
+        if (item.kind === "rate-unavailable") return;
+        const id = rows[i]!.accountId;
+        byLoan.set(id, (byLoan.get(id) ?? Money.zero(currency)).minus(item.value));
+      });
+      return byLoan;
+    },
     historyStart: (householdId, accountIds) => options.transactions.firstDate(householdId, accountIds),
     historyEnd: (householdId, accountIds, until) =>
       options.transactions.lastDate(householdId, accountIds, until),

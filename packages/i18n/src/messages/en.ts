@@ -1468,6 +1468,8 @@ export const en: Messages = {
   "planning.spend.income.note": "plan {plan} · actual {actual} · the larger of the two",
   "planning.spend.spent.note": "including «Outside the plan», without goal spends",
   "planning.spend.regular.note": "not paid yet, overdue ones included",
+  "planning.spend.regular.note.paidLoans":
+    "not paid yet, overdue ones included, plus this month's paid loan payments",
   "planning.spend.mandatory": "Mandatory categories: {amount} still needed",
   "planning.spend.goals.title": "Goal contributions",
   "planning.spend.goals.note": "planned for {month}",
@@ -1475,6 +1477,7 @@ export const en: Messages = {
   "planning.spend.go": "Go to: {source}",
   "planning.spend.item.payment": "Regular payment",
   "planning.spend.item.loan": "Loan",
+  "planning.spend.item.paid": "paid",
   "planning.spend.item.goal": "Goal",
   "planning.spend.item.debt": "Debt",
   "planning.spend.error.title": "Error. Could not calculate the sum",

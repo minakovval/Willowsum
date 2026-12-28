@@ -419,6 +419,8 @@ export async function loanSpending(
   householdId: string,
   from: string,
   to: string,
+  /** BUD-03@PoC FR 5: the bank's rows of budget loans too — to know the interest the budget's spending has. */
+  options?: { readonly budgetBankRows?: boolean },
 ): Promise<LoanSpending[]> {
   const result: LoanSpending[] = [];
   const inDates = (date: string) => date >= from && date <= to;
@@ -435,7 +437,7 @@ export async function loanSpending(
     for (const m of months) {
       // #1215: a loan account in the budget has its bank rows among the budget's own transactions already.
       for (const o of m.bankInterest)
-        if (inDates(o.date) && !budget.has(loan.accountId))
+        if (inDates(o.date) && (options?.budgetBankRows === true || !budget.has(loan.accountId)))
           result.push({
             accountId: loan.accountId,
             categoryId: own.get(o.id) ?? null,

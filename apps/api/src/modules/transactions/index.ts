@@ -15,6 +15,7 @@ import {
 import type { CategoryUsage } from "../categories/index.ts";
 import { ApiProblem } from "../../platform/http/problem.ts";
 import {
+  accountPaymentTotals,
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
@@ -1443,6 +1444,13 @@ export interface AccountPayments {
     from: string,
     to: string,
   ): Promise<ReadonlySet<string>>;
+  /** The same payments summed exactly by account, one amount per currency (BUD-03@PoC FR 5). */
+  totalsIn(
+    householdId: string,
+    accountIds: readonly string[],
+    from: string,
+    to: string,
+  ): Promise<ReadonlyMap<string, readonly Money[]>>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -1450,6 +1458,8 @@ export function createAccountPayments(db: ModuleDatabase): AccountPayments {
   return {
     paidIn: (householdId, accountIds, from, to) =>
       db.inHousehold(householdId, (q) => accountsPaidIn(q, householdId, accountIds, from, to)),
+    totalsIn: (householdId, accountIds, from, to) =>
+      db.inHousehold(householdId, (q) => accountPaymentTotals(q, householdId, accountIds, from, to)),
   };
 }
 

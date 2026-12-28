@@ -417,7 +417,8 @@ from, to)` — позначені перекази між власними ра�
   (кредитів) за датами, сторони переказу теж, без злитих дублів, з джерелом (`manual`, `imported`), найстаріші спершу.
 - `createAccountPayments(db)` → `AccountPayments` для `budget` (#567, BUD-03 п. 5), лише читання: `paidIn(householdId,
 accountIds, from, to)` — рахунки (кредити), на які в ці дати надійшла показана транзакція з додатною сумою (сторона
-  переказу теж; без злитих дублів).
+  переказу теж; без злитих дублів); `totalsIn(householdId, accountIds, from, to)` — точні суми цих самих надходжень
+  за рахунком і валютою.
 - `createAccountInflows(db)` → `AccountInflows` для `recurring` (BUD-07 п. 16), лише читання: `inflows(householdId,
 accountIds, from, to)` — ті самі надходження (`accountId`, `transactionId`, `date`), від найстаршого; не більше 5 000
   найновіших (індекс `transactions_by_account`).

@@ -48,18 +48,24 @@ export function createBudgetObligations(ports: {
     readonly interest?: Pick<LoanInterest, "carriedAt">;
   };
 }): BudgetObligations {
-  /** The debt left on each wallet of the loans on `date` (positive — owed), by journal account. */
+  /**
+   * The debt left on each wallet of the loans on `date` (positive — owed), by journal account; `added` — the interest
+   * calculated after `before`, which the debt holds.
+   */
   async function debtsOn(
     householdId: string,
     accounts: readonly CreditAccount[],
     date: string,
-  ): Promise<ReadonlyMap<string, Money>> {
+    /** Null — no loan is held: `added` is not needed. */
+    before: string | null,
+  ): Promise<{ debts: ReadonlyMap<string, Money>; added: ReadonlyMap<string, Money> }> {
     const debts = new Map<string, Money>();
-    if (!ports.debts || accounts.length === 0) return debts;
+    const added = new Map<string, Money>();
+    if (!ports.debts || accounts.length === 0) return { debts, added };
     const { ledger, interest } = ports.debts;
-    const carried: ReadonlyMap<string, Money> = interest
-      ? ((await interest.carriedAt(householdId, [date]))[0] ?? new Map())
-      : new Map();
+    const [carried = new Map<string, Money>(), earlier = new Map<string, Money>()] = interest
+      ? await interest.carriedAt(householdId, before === null ? [date] : [date, before])
+      : [];
     for (const wallet of accounts.flatMap((a) => a.subaccounts)) {
       const journal = await ledger.balanceAt(householdId, wallet.ledgerAccountId, date);
       const owed = carried.get(wallet.ledgerAccountId);
@@ -67,8 +73,34 @@ export function createBudgetObligations(ports: {
         wallet.ledgerAccountId,
         owed && owed.currency === journal.currency ? journal.plus(owed) : journal,
       );
+      if (before === null || !owed || owed.currency !== journal.currency) continue;
+      const old = earlier.get(wallet.ledgerAccountId);
+      const month = old && old.currency === owed.currency ? owed.minus(old) : owed;
+      if (!month.isNegative()) added.set(wallet.ledgerAccountId, month);
     }
-    return debts;
+    return { debts, added };
+  }
+
+  /**
+   * BUD-03@PoC FR 5 (owner decision 2026-12-28): what a paid loan's month holds back — the monthly payment, never more
+   * than the debt before the month's payments (the debt now and what came into the account, less the month's calculated
+   * interest). Null — nothing was owed.
+   */
+  function heldFor(
+    account: CreditAccount,
+    payment: Money,
+    { debts, added }: Awaited<ReturnType<typeof debtsOn>>,
+    received: readonly Money[],
+  ): Money | null {
+    const before = new Map<string, Money>();
+    for (const w of account.subaccounts) {
+      let owed = debts.get(w.ledgerAccountId);
+      if (!owed) continue;
+      for (const r of received) if (r.currency === owed.currency) owed = owed.plus(r);
+      const interest = added.get(w.ledgerAccountId);
+      before.set(w.ledgerAccountId, interest ? owed.minus(interest) : owed);
+    }
+    return loanDue(account, payment, before);
   }
 
   /**
@@ -129,24 +161,57 @@ export function createBudgetObligations(ports: {
               days.from,
               days.to,
             );
-      // #588 item 3: a loan already paid in the month keeps its minimum («Розподіл» sums every minimum, paid or not);
-      // only an unpaid one reads its debt — repaid adds nothing, the debt left below the payment is the last payment.
-      const unpaid = withPayment.filter((l) => !paid.has(l.account.accountId));
-      const debts =
-        !ports.debts || unpaid.length === 0
-          ? new Map<string, Money>()
-          : await debtsOn(
+      // FR 5: a payment made before the budget started (`from`) holds nothing.
+      const since = from !== undefined && from > days.from ? from : days.from;
+      const paidBefore =
+        since === days.from || paid.size === 0
+          ? new Set<string>()
+          : await ports.payments.paidIn(
               householdId,
-              unpaid.map((l) => l.account),
-              today < days.to ? today : days.to,
+              [...paid],
+              days.from,
+              new Date(Date.parse(`${since}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
             );
-      const loans: { accountId: string; amount: Money }[] = [];
-      for (const { account, payment } of withPayment) {
-        const amount = paid.has(account.accountId) ? payment : loanDue(account, payment, debts);
-        if (amount !== null) loans.push({ accountId: account.accountId, amount });
+      // The month's payment is its first one: made before the start — nothing is held, whatever follows it.
+      const paidSince = new Set([...paid].filter((id) => !paidBefore.has(id)));
+      // #588 item 3: a loan already paid in the month keeps its minimum («Розподіл» sums every minimum, paid or not);
+      // an unpaid one reads its debt — repaid adds nothing, the debt left below the payment is the last payment.
+      const read = withPayment.filter(
+        (l) => !paid.has(l.account.accountId) || paidSince.has(l.account.accountId),
+      );
+      const date = today < days.to ? today : days.to;
+      const dayBefore = new Date(Date.parse(`${days.from}T00:00:00Z`) - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const loans: { accountId: string; amount: Money; held: Money | null }[] = [];
+      try {
+        const state = await debtsOn(
+          householdId,
+          read.map((l) => l.account),
+          date,
+          paidSince.size === 0 ? null : date < dayBefore ? date : dayBefore,
+        );
+        const received =
+          !ports.debts || paidSince.size === 0
+            ? new Map<string, readonly Money[]>()
+            : await ports.payments.totalsIn(householdId, [...paidSince], days.from, date);
+        for (const { account, payment } of withPayment) {
+          const id = account.accountId;
+          const amount = paid.has(id) ? payment : loanDue(account, payment, state.debts);
+          const held = paidSince.has(id) ? heldFor(account, payment, state, received.get(id) ?? []) : null;
+          if (amount !== null) loans.push({ accountId: id, amount, held });
+        }
+      } catch (error) {
+        // A debt or a month's inflows beyond the money type: no figure, never a 500 (#567).
+        if (error instanceof AmountOutOfRangeError) return null;
+        throw error;
       }
       // The cap before any sum or conversion: the rates' reader adds the amounts up itself (#567).
-      const amounts = [...charges.map((c) => c.expected), ...loans.map((l) => l.amount)];
+      const amounts = [
+        ...charges.map((c) => c.expected),
+        ...loans.map((l) => l.amount),
+        ...loans.flatMap((l) => (l.held ? [l.held] : [])),
+      ];
       if (amounts.some(tooBig)) return null;
       let reported: Awaited<ReturnType<typeof ports.fx.total>>;
       try {
@@ -165,6 +230,8 @@ export function createBudgetObligations(ports: {
         if (item.kind === "rate-unavailable" || tooBig(item.value)) return null;
         values.push(item.value);
       }
+      // The held amounts follow the charges and the minimums in `values`, in the loans' order.
+      let next = charges.length + loans.length;
       const result: PeriodObligations = {
         recurring: charges.map((c, i) => ({
           categoryId: c.categoryId,
@@ -178,6 +245,7 @@ export function createBudgetObligations(ports: {
           accountId: l.accountId,
           amount: values[charges.length + i]!,
           paid: paid.has(l.accountId),
+          ...(l.held ? { held: values[next++]! } : {}),
         })),
         approximate: reported.approximate,
       };

@@ -197,7 +197,7 @@ FLW-38@poc, JRN-05@poc, JRN-06@poc.
     необов'язкових категорій для відтінку; null — немає), `income` (`plan` місяця, `actual`, `stillExpected` — регулярні
     доходи, що ще очікуються, `expected` = факт + вони, `value` — більше з плану й очікуваного, `pending` — «очікується»),
     `spent` (`total`, `limited`, `outsidePlan`), `regularPayments` (`items`: `recurring` — `paymentId`, `categoryId`,
-    `dueOn`, `overdueDays`; `loan` — `accountId`; `total`), `goals` (`items` — `goalId`, `planned` за «Планом», типово
+    `dueOn`, `overdueDays`; `loan` — `accountId`, `paid` (сплачений платіж місяця, що далі зменшує суму; п. 5); `total`), `goals` (`items` — `goalId`, `planned` за «Планом», типово
     потрібний, `contributed` цього місяця, `amount` = max(0, різниця); `total`), `plannedExpenses` (`items` — `accountId`;
     `total`), `mandatory` (`categories` — ще потрібно; `total`), `mini` (5 рядків: `income`, `spent`, `regular`,
     `goals` — з запланованими витратами, `mandatory`); `approximate` (`nearestRateCount`, `unavailableCount` — як у
@@ -226,7 +226,8 @@ FLW-38@poc, JRN-05@poc, JRN-06@poc.
   2026-11-30; відповідає `createLoanInterest` модуля cashflow): відсотки платежів по кредитах — витрата в «Відсотки за
   кредитами» в усіх читаннях `amounts`/`window` (факт категорій, «Можна витратити», знімок, порівняння, майстер), як у
   «Грошовому потоці»: розраховані — завжди, операція відсотків від банку — лише коли рахунок кредиту не в рахунках
-  бюджету (інакше вона вже серед транзакцій);
+  бюджету (інакше вона вже серед транзакцій); з `{ budgetBankRows: true }` — і вона для рахунків бюджету
+  (`BudgetReads.loanInterest`: відсотки, що вже у витратах, віднімаються від сплаченого платежу, BUD-03 п. 5);
   `pendingLoanPayments` — `BudgetPendingLoanPayments.of(householdId)` (відповідає `createPendingLoanPayments` модуля
   cashflow): ці транзакції не входять у жодне читання `amounts`/`window` (BUD-02@poc п. 12);
   `obligations` — `BudgetObligations.month(householdId, period, currency, from?, today)` (`today` — `today(space)`, який викликач прочитав один раз до своєї транзакції; ARC-03@poc FR 7: те саме для `BudgetPlanSources.goals(…, today)` і `extraPayments(…, today)`; портів «сьогодні» в адаптері більше немає) → `PeriodObligations` або null
@@ -248,7 +249,9 @@ FLW-38@poc, JRN-05@poc, JRN-06@poc.
   `Ledger.balanceAt` (ledger), `LoanInterest.carriedAt` (cashflow `createLoanInterest`), `SpaceTodays` (household) —
   борг кредиту на сьогодні простору (для минулого місяця — на його останній день): погашений кредит (борг кожного
   гаманця ≤ 0) щомісячного платежу не додає, залишок боргу, менший за платіж (лише у валюті платежу), — останній платіж
-  (`loanDue`); без `debts` (тести) — платіж повністю.
+  (`loanDue`); без `debts` (тести) — платіж повністю. BUD-03 п. 5 (рішення власника 2026-12-28): `debtMinimums[].held` —
+  що далі віднімає «Можна витратити» за сплачений у місяці кредит: щомісячний платіж, не більше боргу перед платежами
+  місяця (`AccountPayments.totalsIn` і розраховані відсотки місяця); `amount` і `paid` — без змін.
 - `createBudgetCategoryUsage(db, services)` → `CategoryUsage` модуля categories (BUD-01 п. 12, AC 22; рішення власника
   2026-11-26; `src/main.ts`): записи бюджету категорії не тримають її. Порт `limits`: `held(householdId, ids)` — які
   мають ліміт, план доходу чи клітинку «План»; `entries(householdId, id)` → `{ limit, stored, planCells }` (ліміт поточного

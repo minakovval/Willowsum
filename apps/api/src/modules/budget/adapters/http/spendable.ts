@@ -6,6 +6,7 @@ import {
   byId,
   countsFrom,
   isIncluded,
+  paidLoanInterest,
   periodPlan,
   planCellsInEffect,
   spendableAmounts,
@@ -82,8 +83,8 @@ const figuresSchema = z.object({
   /** «Уже витрачене»: `limited` — in the categories with a limit; `outsidePlan` — «Поза планом» and «Без категорії». */
   spent: z.object({ total: moneySchema, limited: moneySchema, outsidePlan: moneySchema }),
   /**
-   * FR 5, FR 8: the unpaid regular payments of the period (overdue ones with `overdueDays`) and the unpaid monthly
-   * payments of loans, each with its source (`paymentId` — module recurring; `accountId` — the loan account).
+   * FR 5, FR 8: the unpaid regular payments of the period (overdue ones with `overdueDays`), the unpaid monthly
+   * payments of loans and the paid ones still held back (`paid`), each with its source (`paymentId` — module recurring; `accountId` — the loan account).
    */
   regularPayments: z.object({
     items: z.array(
@@ -97,7 +98,13 @@ const figuresSchema = z.object({
           overdueDays: z.number().int().nullable(),
           amount: moneySchema,
         }),
-        z.object({ kind: z.literal("loan"), accountId: z.uuid(), amount: moneySchema }),
+        z.object({
+          kind: z.literal("loan"),
+          accountId: z.uuid(),
+          /** True — paid this month and still held back: the monthly payment less its interest in «витрачено». */
+          paid: z.boolean(),
+          amount: moneySchema,
+        }),
       ]),
     ),
     total: moneySchema,
@@ -268,7 +275,17 @@ export const getSpendableRoute = defineRoute({
       return { ...base, figures: null, unavailable, approximate };
     const zero = Money.zero(budget.currency);
     const stillExpected = obligations.incomeExpected ?? zero;
+    const loanInterest = await paidLoanInterest(
+      deps,
+      householdId,
+      accountIds,
+      period,
+      budget.currency,
+      from,
+      obligations,
+    );
     const s = spendable({
+      loanInterest,
       today,
       period,
       incomePlan: plan.incomePlan,
@@ -319,7 +336,18 @@ export const getSpendableRoute = defineRoute({
               })),
             ...obligations.debtMinimums
               .filter((d) => !d.paid)
-              .map((d) => ({ kind: "loan" as const, accountId: d.accountId, amount: money(d.amount) })),
+              .map((d) => ({
+                kind: "loan" as const,
+                accountId: d.accountId,
+                paid: false,
+                amount: money(d.amount),
+              })),
+            ...s.paidLoans.map((l) => ({
+              kind: "loan" as const,
+              accountId: l.accountId,
+              paid: true,
+              amount: money(l.amount),
+            })),
           ],
           total: money(s.regularPayments),
         },
