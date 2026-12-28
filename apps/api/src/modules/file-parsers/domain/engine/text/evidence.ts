@@ -109,6 +109,53 @@ const signWeight = (sign: string): number =>
 
 const USUAL = new Set(Array.from(LANGUAGE_LETTERS.join("") + COMMON_SIGNS));
 
+const isUsual = (c: string): boolean => USUAL.has(c) || USUAL.has(c.toLowerCase()) || /\p{Sc}/u.test(c);
+
+/**
+ * Characters of three or four bytes a text holds: Thai, Vietnamese, punctuation and signs, CJK, emoji. DOS Cyrillic
+ * makes such sequences too («умо»), but of other characters.
+ */
+const WIDE_TEXT =
+  /[\u0e00-\u0e7f\u1e00-\u1eff\u2000-\u214f\u3000-\u30ff\u4e00-\u9fff\uac00-\ud7a3\uff00-\uffef\u{1f000}-\u{1faff}\u{20000}-\u{3ffff}]/u;
+
+/**
+ * A file that is not strictly UTF-8 but mostly is: most of its sequences outside ASCII are whole UTF-8 characters, and
+ * most of those are ones a text holds. Pairs of bytes of a single-byte page make valid sequences too («Сі» is one), but
+ * rarely such characters and seldom more of them than of broken bytes. A character cut at the very end is no broken one.
+ */
+export function isDamagedUtf8(bytes: Uint8Array): boolean {
+  let whole = 0;
+  let usual = 0;
+  let broken = 0;
+  let cut = false;
+  for (let i = 0; i < bytes.length;) {
+    const lead = bytes[i]!;
+    if (lead < 128) {
+      i++;
+      continue;
+    }
+    const size = lead < 0xc2 ? 0 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : lead < 0xf5 ? 4 : 0;
+    let low = lead === 0xe0 ? 0xa0 : lead === 0xf0 ? 0x90 : 0x80;
+    let high = lead === 0xed ? 0x9f : lead === 0xf4 ? 0x8f : 0xbf;
+    let k = 1;
+    for (; k < size && i + k < bytes.length && bytes[i + k]! >= low && bytes[i + k]! <= high; k++) {
+      low = 0x80;
+      high = 0xbf;
+    }
+    if (size > 0 && k === size) {
+      whole++;
+      let code = lead & (0x7f >> size);
+      for (let j = 1; j < size; j++) code = (code << 6) | (bytes[i + j]! & 63);
+      const char = String.fromCodePoint(code);
+      if (size === 2 ? isUsual(char) : WIDE_TEXT.test(char)) usual++;
+    } else if (size > 0 && i + k === bytes.length) cut = true;
+    else broken++;
+    i += k;
+  }
+  // A file that only ends inside a character: one other is too little, «Рік» in Windows-1251 reads so too.
+  return whole > broken && whole > Number(cut) && usual * 2 > whole;
+}
+
 /**
  * One or two characters outside ASCII, none of them usual in any language here: «Ні» in Windows-1251 is also valid
  * UTF-8 (an archaic Greek letter), so strict UTF-8 alone is no proof.
@@ -152,6 +199,7 @@ const DELIMITERS = new Set(Array.from("¦│┃║¤"));
 
 const FIGURE_SEPARATORS = new Set(Array.from(" .,-/'", (c) => c.charCodeAt(0)));
 const MAX_WORDS = 20_000;
+const WORD_BYTES = 64;
 const isDigit = (b: number | undefined) => b !== undefined && b >= 48 && b <= 57;
 
 function besideFigure(bytes: Uint8Array, from: number, step: 1 | -1, spaces: ReadonlySet<number>): boolean {
@@ -214,9 +262,10 @@ export function figuresDepend(
     let changes = false;
     for (; end < bytes.length && letter(bytes[end]!); end++) if (differs[bytes[end]!]) changes = true;
     if (changes && (besideFigure(bytes, i - 1, -1, spaces) || besideFigure(bytes, end, 1, spaces))) {
-      // Longer than a month or currency word with its neighbours: the beginning is enough.
-      const word = String.fromCharCode(...bytes.subarray(i, Math.min(end, i + 64)));
-      if (!words.has(word)) {
+      // Longer than a month or currency word with its neighbours: its beginning and its end are enough.
+      for (const from of end - i > WORD_BYTES ? [i, end - WORD_BYTES] : [i]) {
+        const word = String.fromCharCode(...bytes.subarray(from, Math.min(end, from + WORD_BYTES)));
+        if (words.has(word)) continue;
         if (words.size === MAX_WORDS) return true;
         words.add(word);
         // «5 травня<NBSP>Shop»: that space is a letter in another reading, so each reading cuts its own words.

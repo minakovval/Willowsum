@@ -5,6 +5,7 @@ import {
   collectEvidence,
   figuresDepend,
   isAlive,
+  isDamagedUtf8,
   isDoubtfulUtf8,
   isValid,
   sameText,
@@ -28,6 +29,7 @@ export type TextRefusal =
   | "too-many-rows"
   | "too-many-columns"
   | "too-many-cells"
+  | "cell-too-long"
   /** For the worker that owns the emergency timer: «розбір тривав надто довго». */
   | "timeout";
 
@@ -105,7 +107,8 @@ function unmarkedUtf16(bytes: Uint8Array): "utf-16le" | "utf-16be" | null {
     else odd++;
   }
   const zeros = even + odd;
-  if (zeros === 0 || bytes.length % 2 !== 0 || zeros < bytes.length / 20) return null;
+  // One zero byte is a stray one as often as half a character: such a file is read as it stands, with a question.
+  if (zeros < 2 || bytes.length % 2 !== 0 || zeros < bytes.length / 20) return null;
   if (odd >= 0.9 * zeros) return "utf-16le";
   return even >= 0.9 * zeros ? "utf-16be" : null;
 }
@@ -190,26 +193,34 @@ function choose(bytes: Uint8Array, evidence: Evidence, declared: Declared): Choi
   return { encoding, basis: named ? "strong" : "proof", alternatives, named };
 }
 
+/** No more lines than a table may have: a longer file is refused. */
 function replacementLines(text: string): number[] {
-  if (!text.includes("\ufffd")) return [];
   const lines: number[] = [];
+  const last = text.lastIndexOf("\ufffd");
   let line = 1;
-  for (const [found] of text.matchAll(/\r\n?|\n|\ufffd/g)) {
-    if (found !== "\ufffd") line++;
-    else if (lines.at(-1) !== line) lines.push(line);
+  for (let i = 0; i <= last && lines.length < TABLE_LIMITS.maxLines; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 0xfffd) {
+      if (lines.at(-1) !== line) lines.push(line);
+    } else if (code === 10 || (code === 13 && text.charCodeAt(i + 1) !== 10)) line++;
   }
   return lines;
 }
+
+/** The DOS end-of-file byte 0x1A: one at the very end is no part of the text; any other is a control character. */
+export const withoutEndMark = (text: string): string =>
+  text.endsWith("\x1a") && !text.endsWith("\x1a\x1a") ? text.slice(0, -1) : text;
 
 /** FR 3: a control character is no text, in any encoding: a cut UTF-16 file leaves zero bytes, for one. */
 const CONTROL = /[^\P{Cc}\t\n\r]/u;
 
 function result(
-  text: string,
+  decoded: string,
   encoding: TextEncoding,
   declared: Declared,
   rest: Partial<FileText> = {},
 ): FileText {
+  const text = withoutEndMark(decoded);
   return {
     kind: "text",
     text,
@@ -258,6 +269,13 @@ export function readText(bytes: Uint8Array, options: { declared?: string | null 
   }
   const evidence = collectEvidence(bytes);
   const { encoding, basis, alternatives, named } = choose(bytes, evidence, declared);
+  // FR 3: one stray byte must not turn the whole file into another page unasked: UTF-8 with U+FFFD is offered first.
+  if (isDamagedUtf8(bytes)) {
+    return result(new TextDecoder("utf-8").decode(bytes), "utf-8", declared, {
+      basis: "open",
+      alternatives: [encoding, ...alternatives],
+    });
+  }
   return result(decodeSingleByte(bytes, encoding), encoding, declared, {
     basis,
     alternatives,

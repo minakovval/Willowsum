@@ -16,6 +16,7 @@ import {
   type PreviousStatement,
   type SearchResult,
   type Variant,
+  looksUnsplit,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
 import { masked } from "./plain.ts";
@@ -67,13 +68,18 @@ const withoutDates = (cell: string): string => cell.replace(DATED, " ").trim();
 const datedLine = (line: readonly string[]): boolean =>
   line.some((cell) => withoutDates(cell) !== cell.trim());
 
-/** «Refund;250»: two cells, words and a short whole number that is no year. */
-function labelledWhole(line: readonly string[]): boolean {
+/** A whole number of two to five digits that is no year. */
+const SUM_LABELLED = /^(?!(?:19|20)\d\d$)\d{2,5}$/;
+/** Any short whole number: one such line may count anything, two neighbours are rows of a list. */
+const WHOLE = /^\d{1,5}$/;
+
+/** «Refund;250»: two cells, words and a short whole number. */
+function labelledWhole(line: readonly string[], whole = SUM_LABELLED): boolean {
   const filled = line.map((cell) => cell.trim()).filter((cell) => cell !== "");
   return (
     filled.length === 2 &&
     filled.some((cell) => /^\D*\p{L}\D*$/u.test(cell)) &&
-    filled.some((cell) => /^(?!(?:19|20)\d\d$)\d{2,5}$/.test(cell))
+    filled.some((cell) => whole.test(cell))
   );
 }
 
@@ -212,9 +218,15 @@ export function compose(
       tables.some((table) => !readTables.has(table.firstRecord) && within(table, record)),
   );
   const figures = new Set(figureLines(cells, unread).map(({ record }) => record));
+  const listed = new Set(unread.filter((record) => labelledWhole(cells[record]!, WHOLE)));
   // A short whole number with words is told unless the words name a balance or a total.
   const outsideMoney = unread.filter(
-    (record) => printsMoney(source, record) || (!figures.has(record) && labelledWhole(cells[record]!)),
+    (record) =>
+      printsMoney(source, record) ||
+      (!figures.has(record) &&
+        (looksUnsplit(cells[record]!) ||
+          labelledWhole(cells[record]!) ||
+          (listed.has(record) && (listed.has(record - 1) || listed.has(record + 1))))),
   );
   // A dated line of money outside every table may be an operation nobody counted.
   const lost = outsideMoney.some((record) => !figures.has(record) && datedLine(cells[record]!));

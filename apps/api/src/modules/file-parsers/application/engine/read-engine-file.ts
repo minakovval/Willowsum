@@ -18,12 +18,20 @@ import {
   type FileText,
   readWorkbook,
   splitTable,
+  TABLE_DELIMITERS,
+  hasOverlongRun,
+  narrowed,
+  widened,
+  withoutEndMark,
   CELL_KINDS,
   type FoundTable,
+  type Reading,
   type SingleByteEncoding,
   type SplitCandidate,
+  type TableSplit,
   type Unzip,
 } from "../../domain/engine/index.ts";
+import { TABLE_LIMITS } from "../../domain/table.ts";
 import { shapedAnswers } from "./answers.ts";
 import { compose, openField, type Money, type Source } from "./compose.ts";
 import { masked, plain } from "./plain.ts";
@@ -96,12 +104,103 @@ const textSource = (candidate: SplitCandidate): Source => {
   };
 };
 
+/**
+ * The records of the operations a proof takes on trust: without a printed opening balance, the oldest of each table has
+ * nothing before its running balance that would check it.
+ */
+export function uncheckedOf({ status, tables }: EngineReading): number[] {
+  if (status.groups.some(({ opening }) => opening !== null)) return [];
+  return tables.flatMap(({ chronological }) => chronological?.slice(0, 1) ?? []);
+}
+
+/** What `chooseReading` compares of one cut of the file: operations by record, with their words (ENG-02 FR 2). */
+export function comparable({ tables, status, ...rest }: EngineReading, records: number): Reading {
+  return {
+    operations: tables.flatMap((table) =>
+      table.operations.map((operation) => ({
+        line: records > operation.record ? operation.record : 0,
+        date: operation.date,
+        amount: new Decimal(operation.amount ?? "0"),
+        description: operation.text ?? "",
+        pending: operation.pending ?? false,
+      })),
+    ),
+    proven: status.status === "verified",
+    unchecked: uncheckedOf({ ...rest, tables, status }),
+  };
+}
+
 /** Whether an open encoding changes a number, a date or the delimiter, and not only the descriptions (ENG-08 FR 8). */
 function encodingDecides(bytes: Uint8Array, { encoding, alternatives, text }: FileText): boolean {
   const single = SINGLE_BYTE_ENCODINGS.find((one) => one === encoding);
   // Elsewhere the reader opens it only for figures or for a text that is none.
   if (!single || /[^\P{Cc}\t\n\r]/u.test(text)) return true;
   return figuresDepend(bytes, collectEvidence(bytes), single, alternatives);
+}
+
+const hasLongCell = ({ records }: SplitCandidate): boolean =>
+  records.some(({ cells }) => cells.some((cell) => cell.length > TABLE_LIMITS.maxCellChars));
+
+const offGrid = ({ records }: SplitCandidate): number =>
+  records.filter(({ marks }) => marks.includes("off-grid")).length;
+
+const sameCells = (a: SplitCandidate, b: SplitCandidate): boolean =>
+  a.records.length === b.records.length &&
+  a.records.every(({ cells }, i) => cells.join("\n") === b.records[i]!.cells.join("\n"));
+
+const typedShare = ({ typed }: SplitCandidate): number => (typed.of === 0 ? 0 : typed.count / typed.of);
+
+interface Readings {
+  readonly candidates: readonly SplitCandidate[];
+  readonly onlyOnePlausible: boolean;
+  /** The columns aligned by spaces are others once a wide character counts as two: that reading is not proven. */
+  readonly doubtful: SplitCandidate | null;
+}
+
+/**
+ * The splitter's readings, and two it does not see: those of the rows below a `sep=` line that states a delimiter the
+ * file does not use, and the columns of a file aligned for wide characters.
+ */
+function readingsOf(
+  text: string,
+  { candidates, onlyOnePlausible }: Extract<TableSplit, { kind: "split" }>,
+): Readings {
+  let all = [...candidates];
+  let one = onlyOnePlausible;
+  const stated = all.find((candidate) => candidate.stated);
+  if (stated) {
+    // The line stays, emptied: records keep their numbers.
+    const below = splitTable(text.replace(/^[^\r\n]*/, ""));
+    const missed = (below.kind === "split" ? below.candidates : []).filter(
+      // Only one whose cells are dates and figures no less often than the stated reading's: a description with
+      // commas must not put a true `sep=;` in doubt.
+      (c) =>
+        c.plausible &&
+        c.delimiter !== null &&
+        typedShare(c) >= typedShare(stated) &&
+        !all.some((seen) => seen.delimiter === c.delimiter),
+    );
+    all = [...all, ...missed];
+    one &&= missed.length === 0;
+  }
+  const wide = widened(text);
+  const split = wide === null ? null : splitTable(wide);
+  const found = split?.kind === "split" ? split.candidates.find((c) => c.delimiter === null) : undefined;
+  if (!found?.plausible) return { candidates: all, onlyOnePlausible: one, doubtful: null };
+  const columns: SplitCandidate = {
+    ...found,
+    records: found.records.map((record) => ({ ...record, cells: record.cells.map(narrowed) })),
+  };
+  const own = all.find((c) => c.delimiter === null);
+  if (own ? sameCells(own, columns) : all.some((c) => c.plausible)) {
+    return { candidates: all, onlyOnePlausible: one, doubtful: null };
+  }
+  const pick = own && offGrid(own) < offGrid(columns) ? own : columns;
+  return {
+    candidates: own ? all.map((c) => (c === own ? pick : c)) : [pick, ...all],
+    onlyOnePlausible: own ? one : true,
+    doubtful: pick,
+  };
 }
 
 function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers): EngineReading {
@@ -117,11 +216,17 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
     encoding = undefined;
   }
   if (encoding !== undefined && encoding !== base.encoding) {
-    text = decodeSingleByte(bytes, encoding as SingleByteEncoding);
+    text = withoutEndMark(decodeSingleByte(bytes, encoding as SingleByteEncoding));
   }
+  if (hasOverlongRun(text, TABLE_DELIMITERS)) return nothing("cell-too-long");
   const split = splitTable(text);
   if (split.kind === "refused") return nothing(split.reason);
-  const { candidates } = split;
+  const { candidates, onlyOnePlausible, doubtful } = readingsOf(text, split);
+  const given = candidates.find((candidate) => (candidate.delimiter ?? "") === answers.delimiter);
+  const best = candidates.filter((c, at) => at === 0 || c.plausible || c === given);
+  if (best.some(hasLongCell)) return nothing("cell-too-long");
+  // Nothing splits, so there is no table and no delimiter to ask about.
+  if (candidates.length === 0) return nothing("no-transactions");
   const open: EngineOpenField[] = [];
   const asked = base.basis === "open" && encoding === undefined;
   const blocks = asked && encodingDecides(bytes, base);
@@ -129,18 +234,18 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
     const variants = encodings.map((value) => ({ answers: { encoding: value } }));
     open.push(openField("encoding", { variants, blocks }));
   }
-  const finish = (read: EngineReading, { delimiter }: SplitCandidate) => {
-    const reading = read.refused ? read : { ...read, delimiter };
-    return withExtra(blocks && !reading.refused ? { ...notProven(reading), review: true } : reading, {
+  const finish = (read: EngineReading, candidate: SplitCandidate) => {
+    const reading = read.refused ? read : { ...read, delimiter: candidate.delimiter };
+    const unproven = (blocks || candidate === doubtful) && !reading.refused;
+    return withExtra(unproven ? { ...notProven(reading), review: true } : reading, {
       open,
       rejected,
       skipped: [],
     });
   };
-  const given = candidates.find((candidate) => (candidate.delimiter ?? "") === answers.delimiter);
   if (answers.delimiter !== undefined && !given) refuse("delimiter");
   if (given) return finish(composed(textSource(given), input, answers), given);
-  if (split.onlyOnePlausible || candidates.length === 1) {
+  if (onlyOnePlausible || candidates.length === 1) {
     const one = candidates.find((candidate) => candidate.plausible) ?? candidates[0]!;
     return finish(composed(textSource(one), input, answers), one);
   }
@@ -149,20 +254,7 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
     const source = textSource(candidate);
     return { candidate, reading: composed(source, input, answers), source };
   });
-  const choice = chooseReading(
-    tried.map(({ reading, source }) => ({
-      operations: reading.tables.flatMap((table) =>
-        table.operations.map((operation) => ({
-          line: source.cells.length > operation.record ? operation.record : 0,
-          date: operation.date,
-          amount: new Decimal(operation.amount ?? "0"),
-          description: "",
-          pending: operation.pending ?? false,
-        })),
-      ),
-      proven: reading.status.status === "verified",
-    })),
-  );
+  const choice = chooseReading(tried.map(({ reading, source }) => comparable(reading, source.cells.length)));
   if (choice.kind === "decided") {
     const { reading, candidate } = tried[choice.reading]!;
     return finish(reading, candidate);
