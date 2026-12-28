@@ -89,7 +89,7 @@ const valueOf = (m: TrendMonth, key: SortKey): string | null =>
 
 /**
  * BUD-16@PoC b) (row 133), S-133 «Тренд» (PocPlanTrend): the spending of the completed periods as columns with the
- * lines of income and budget, a category filter, the period switch «1М · 3М · 1Р · Усе» and the table of the same
+ * plan of each as a mark (BUD-06@poc FR 7; the income stands in the table), a category filter, the period switch «1М · 3М · 1Р · Усе» and the table of the same
  * numbers. Facts only (BUD-16 FR 5). A column and a row open the transactions of their month.
  *
  * The hatched part «з цілей» of a column is not drawn: the server does not return it yet (owner question in the PR);
@@ -242,24 +242,13 @@ function TrendScreenBody({ today }: { today: string }) {
               goodWhen: "down",
             },
           ]}
-          lines={[
-            {
-              id: "income",
-              name: t("trend.series.income"),
-              values: values((m) => m.income),
-              tone: "chart-group-income-2",
-              marker: "square",
-              goodWhen: "up",
-            },
-            {
-              id: "plan",
-              name: t("trend.series.plan"),
-              values: values((m) => m.plan),
-              dash: [12, 4],
-              marker: "diamond",
-              step: true,
-            },
-          ]}
+          target={{
+            name: t("trend.series.plan"),
+            overName: t("trend.series.over"),
+            values: values((m) => m.plan),
+            label: (amount) => t("trend.mark.plan", { amount }),
+            overLabel: (amount) => t("trend.mark.over", { amount }),
+          }}
           currency={currency}
           height={300}
           legend
