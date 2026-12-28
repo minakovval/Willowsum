@@ -23,7 +23,11 @@ import {
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
 import { logEvent } from "../../../platform/telemetry/signals.ts";
-import type { AccountOperations, SheetFingerprintAccounts } from "../../transactions/index.ts";
+import type {
+  AccountOperations,
+  ImportCandidates,
+  SheetFingerprintAccounts,
+} from "../../transactions/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
 import type { DailyRates } from "../application/debited-by-rate.ts";
 import { accountEvidence } from "../application/account-evidence.ts";
@@ -64,6 +68,8 @@ export interface ParseModules {
   readonly newEngine?: (householdId: string) => Promise<boolean>;
   /** ENG-09@engine FR 3: account memory, read for the hints of open fields; absent — there are none. */
   readonly accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
+  /** ENG-09@engine FR 9: transactions' operations of one account, compared with its hints; absent — not compared. */
+  readonly accountOperations?: Pick<ImportCandidates, "page">;
   /** ENG-07@engine FR 12: accounts' balance before a day (`createStartBalances`); absent — the app gives no start. */
   readonly startBalances?: StartBalances;
   /** ENG-06@engine FR 9: the daily rates of fx-rates; absent — no sum is calculated. */
@@ -214,6 +220,7 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     ...(modules.accountMemory
       ? { accountMemory: modules.accountMemory, memoryFailed: memoryFailed("read") }
       : {}),
+    ...(modules.accountOperations ? { accountOperations: modules.accountOperations } : {}),
     ...(modules.startBalances
       ? {
           startBalance: (householdId: string, accountId: string, currency: string, day: string) =>

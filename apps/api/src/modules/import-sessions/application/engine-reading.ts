@@ -94,10 +94,22 @@ export interface ShownRemembered extends Omit<RememberedTable, "fields" | "forma
 
 /** The fields of the file, not of a table. */
 const OF_FILE = new Set(["encoding", "delimiter"]);
+/** The answer a mark is about, where a variant of another field may settle it too. */
+const SETTLES: Readonly<Record<string, keyof NonNullable<EngineAnswers["tables"]>[string]>> = {
+  "date-order": "dateOrder",
+  "primary-date": "primaryDate",
+  direction: "direction",
+  amount: "roles",
+  balance: "roles",
+  "balance-meaning": "moneyOrDebt",
+};
 const lastWord = (answers: EngineAnswers, table: number) =>
   answers.tables?.[String(table)]?.states?.at(-1)?.value;
 
-/** ENG-09@engine FR 3, FR 4: the offers of fields the person sees open; a table left with none is not told. */
+/**
+ * ENG-09@engine FR 3, FR 4, FR 9: the offers of fields the person sees open; a table left with none is not told. «Differs
+ * this time» is told also where its answer is settled inside another field's variants (AC 10: the direction).
+ */
 export function shownRemembered(
   open: EngineReading["open"],
   remembered: readonly RememberedTable[],
@@ -112,9 +124,14 @@ export function shownRemembered(
             o.table === (OF_FILE.has(field) ? null : header.table) &&
             (word === false || o.variants.some((v) => lastWord(v.answers, header.table) === word)),
         );
+        const inside =
+          mark === "differs-this-time" &&
+          open.some((o) =>
+            o.variants.some((v) => v.answers.tables?.[String(header.table)]?.[SETTLES[field]!] !== undefined),
+          );
         const offer = { field, answers, mark };
         // Several words of a changed column are one mark.
-        return seen ? [[JSON.stringify(offer), offer] as const] : [];
+        return seen || inside ? [[JSON.stringify(offer), offer] as const] : [];
       }),
     );
     return served.size > 0

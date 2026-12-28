@@ -166,8 +166,10 @@ const readingSchema = z.object({
         similarity: z.number(),
         /** Columns of the file that changed or appeared, from 0. */
         changedColumns: z.array(z.number().int()),
-        /** `answers` are sent as they are to answer the field; empty for `format-changed`. */
+        /** `answers` are sent as they are to answer the field; empty for `format-changed` and `differs-this-time`. */
         fields: z.array(z.object({ field: code, answers: answersSchema, mark: code })),
+        /** ENG-09@engine FR 9: false — «not checked against previous operations». */
+        checked: z.boolean().optional(),
       }),
     )
     .optional(),
