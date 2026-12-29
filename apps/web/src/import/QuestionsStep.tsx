@@ -128,6 +128,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const [fromRows, setFromRows] = useState<ReadonlySet<string>>(new Set());
   const sentFrom = (fileId: string, rows: boolean) =>
     setFromRows((s) => (rows ? new Set(s).add(fileId) : new Set([...s].filter((id) => id !== fileId))));
+  const [shownRows, setShownRows] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const onShown = useCallback(
+    (fileId: string, seen: string | null) => setShownRows((m) => new Map(m).set(fileId, seen)),
+    [],
+  );
   // IMP-05@main-flows FR 10–12: the file whose empty amounts are being filled, and the block to focus once it is drawn.
   const [filling, setFilling] = useState<string | null>(null);
   const focusBlock = useRef<{ id: string; from: unknown } | null>(null);
@@ -171,6 +176,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     awaited.current.observe(document.body, { childList: true, subtree: true });
   }, [typed, view, t, locale]);
 
+  // The card of rows looked at goes: the focus its button had goes on.
+  const [gone, setGone] = useState<unknown>(null);
+  useEffect(() => {
+    if (gone) focusBlock.current = { id: "engine-next", from: gone };
+  }, [gone]);
   useEffect(() => {
     const want = focusBlock.current;
     if (!want || view === want.from || view.kind !== "ready") return;
@@ -288,7 +298,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     blocked !== null &&
     !noAccounts &&
     !questions.some((q) => q.blocking) &&
-    !(blocked.refusal.code === "engine-fields" && (cards.length > 0 || askedThere.length > 0));
+    !(blocked.refusal.code === "engine-fields" && (cards.length > 0 || askedThere.length > 0)) &&
+    // «Потрібен перегляд рядків» is answered on the card of the file.
+    !(
+      blocked.refusal.code === "review-rows" &&
+      blocked.refusal.files.every((f) => questions.some((q) => q.fileId === f.fileId))
+    );
   // The rows of the duplicate preview that stand for an operation already recorded.
   const recordedOf = (fileId: string): ReadonlySet<number> =>
     new Set(
@@ -357,9 +372,25 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     doubt.unread > 0 && t("importQ.engine.unread", { n: num(doubt.unread) }),
   ];
 
+  // The rows the server asks to look at, by file read by the new engine: the card of each shows them.
+  const lookOf = (fileId: string) =>
+    view.readiness.refusals
+      .flatMap((r) => (r.code === "review-rows" ? r.files : []))
+      .find((f) => f.fileId === fileId)?.rows ?? null;
   const ofCard = (q: Question) =>
-    q.kind === "checksum" && view.files.find((f) => f.fileId === q.fileId)?.engine?.length === 0;
+    q.kind === "looked" ||
+    (q.kind === "checksum" && view.files.find((f) => f.fileId === q.fileId)?.engine?.length === 0);
   const checked = new Set(questions.filter(ofCard).map((q) => q.fileId));
+  // With several files to look at, each card has its own «Я переглянув рядки».
+  const lookers = [...checked].filter((id) => lookOf(id) !== null);
+  const looker = lookers.length === 1 ? lookers[0]! : null;
+  const looked = (fileId: string, parseId: string) => {
+    const from = view;
+    sentFrom(fileId, false);
+    void step
+      .decideReading(fileId, { kind: "rows-reviewed", fileId, parseId })
+      .then((ok) => ok && setGone(from));
+  };
   // What offers «Виправити правила» of a file on its own card: the list of files does not offer it twice.
   const linked = new Set([...checked, ...cards.map((c) => c.file.fileId)]);
 
@@ -373,7 +404,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         ariaLabel={t("importQ.openFile.of", { file })}
       />
     );
-    const checkCard = (fileId: string, checksum: ChecksumQuestion) => (
+    const checkCard = (fileId: string, checksum: ChecksumQuestion | null) => (
       <CheckCard
         key={q.id}
         id={q.id}
@@ -382,8 +413,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         file={nameOf(fileId)}
         round={step.round}
         checksum={checksum}
+        looked={lookOf(fileId)}
         named={view.files.length > 1}
+        ownLook={looker !== fileId}
         onReading={onReading}
+        seen={shownRows.get(fileId)}
+        onShown={onShown}
         posting={step.posting.has(fileId)}
         failed={fromRows.has(fileId) ? null : (step.cardFailures.get(fileId) ?? null)}
         rulesHref={hrefFor(rulesPath(batchId, fileId, null, "review"))}
@@ -392,6 +427,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           sentFrom(fileId, false);
           void step.decideReading(fileId, { kind: "balance", fileId, choice, parseId });
         }}
+        onLooked={(parseId) => looked(fileId, parseId)}
         onAnswer={(parseId, set, clear) => {
           sentFrom(fileId, false);
           return step.answerCard(fileId, parseId, set, clear).then((done) => done === "saved");
@@ -621,6 +657,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           </>,
         );
       }
+      case "looked":
+        return checkCard(q.fileId, null);
       case "checksum":
         // ENG-08@engine: of a file read by the new engine the sum is settled in the card with its rows.
         if (ofCard(q)) return checkCard(q.fileId, q);
@@ -702,6 +740,24 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
 
   const files = view.files.length;
   const status = t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
+  const lookReading = looker === null ? undefined : readings.get(looker);
+  const lookSeen = looker === null ? undefined : shownRows.get(looker);
+  const lookUnseen = typeof lookReading !== "object" || lookSeen !== lookReading?.parseId;
+  const lookWaits = questions.some(
+    (q) => q.kind === "checksum" && q.fileId === looker && q.selected === null,
+  );
+  // With one file to look at, the look takes the place of «Застосувати» in the bar until it is made.
+  const lookPrimary = looker !== null && {
+    label: t("importCheck.looked"),
+    disabled: lookWaits || lookUnseen,
+    reason: lookWaits
+      ? t("importCheck.choose")
+      : t(lookReading === "error" || lookSeen === "error" ? "importRead.error" : "importQ.engine.loading"),
+    loading: looker !== null && step.posting.has(looker),
+    onClick: () => {
+      if (!lookUnseen) looked(looker, lookSeen!);
+    },
+  };
   const compareQ = compare
     ? questions.find((q) => q.kind === "duplicates" && q.fileId === compare)
     : undefined;
@@ -1048,6 +1104,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
             spendNewPairs(batchId);
             window.location.assign(hrefFor(importPath(batchId, "result")));
           },
+          ...lookPrimary,
         }}
       />
     </div>

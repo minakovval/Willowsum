@@ -86,7 +86,8 @@ export function useReading(batchId: string, fileId: string, round: number) {
       live = false;
     };
   }, [api, batchId, fileId, round, tries]);
-  return { reading, retry: () => setTries((n) => n + 1) };
+  const retry = useCallback(() => setTries((n) => n + 1), []);
+  return { reading, retry };
 }
 
 const SHEET_REASONS = ["sheet-empty", "no-operations", "rows-unread"];
@@ -314,6 +315,14 @@ function ReadRows(
 }
 
 type Keep = (record: number, of: string, sum: string | null) => void;
+/** The checks of a balance: only they break «the balance» at a row. */
+const BALANCE_KINDS: readonly string[] = [
+  "closing-balance",
+  "balance-chain",
+  "previous-closing-balance",
+  "opening-balance",
+];
+export const ofBalance = (difference: Difference) => !difference || BALANCE_KINDS.includes(difference.kind);
 type Difference = Reading["status"]["groups"][number]["difference"];
 
 /** A count check is out by a number of operations: said in words, never as money. Null for every other check. */

@@ -358,7 +358,7 @@ export function useQuestionsStep(batchId: string) {
     [api, batchId, send],
   );
 
-  /** IMP-17 FR 2: the balance choice; resolves to whether it was taken. */
+  /** ENG-07@engine FR 14, IMP-17 FR 2: the look and the balance choice; resolves to whether it was taken. */
   const decideReading = useCallback(
     (fileId: string, decision: DecisionInput) =>
       send(fileId, () => decide(api, batchId, [decision])).then(({ data }) => data !== null),
