@@ -65,6 +65,7 @@ const registry = (over: Partial<Registry> = {}): Registry => ({
   today: engine("today"),
   next: null,
   switchedOn: false,
+  oldRetired: false,
   ...over,
 });
 const unverified = (names: readonly string[]) => (name: string) =>
@@ -96,15 +97,20 @@ describe("the limits", () => {
     expect(meets({ part, whole }, 97)).toBe(passes);
   });
 
-  it("ENG-12@engine AC8: 96,5 % of balances is red for a switched-on engine and exactly 97 % is green", async () => {
+  it("ENG-12@engine AC8: 96,5 % of balances is red once the old engine is retired, exactly 97 % is green", async () => {
     const dir = folder({ working: 100, "new-held-out": 100 });
-    const failing = (n: number) =>
+    const failing = (n: number, oldRetired = true) =>
       registry({
         next: engine("next", unverified(Array.from({ length: n }, (_, i) => `working-${i}.csv`))),
         switchedOn: true,
+        oldRetired,
       });
     const red = await checked(dir, failing(7), failing(7));
-    expect(red.verdict.problems).toEqual(["next: balance reconciled 96,5 % (193/200), at least 97 % wanted"]);
+    const missed = ["next: balance reconciled 96,5 % (193/200), at least 97 % wanted"];
+    expect(red.verdict.problems).toEqual(missed);
+    // Switched on with the old one still kept: shown as not met yet, and not red.
+    const kept = await checked(dir, failing(7, false), failing(7, false));
+    expect(kept.verdict).toMatchObject({ problems: [], pending: missed });
     const green = await checked(dir, failing(6), failing(6));
     expect(green.verdict.problems).toEqual([]);
   });
@@ -163,7 +169,7 @@ describe("the limits", () => {
     expect(rewriteOf(base, is, reports).refused).toEqual(verdict.problems);
   });
 
-  it("ENG-12@engine FR 10: before the switch a missed limit is printed as not yet met, after it the check is red", async () => {
+  it("ENG-12@engine FR 14: until the old engine is retired a missed limit is printed as not yet met, after it the check is red", async () => {
     const dir = folder({ working: 2 });
     const silent = engine("next", () => ({ balance: "unverified", offered: null }));
     const off = registry({ next: silent });
@@ -175,12 +181,14 @@ describe("the limits", () => {
     ];
     expect(before.verdict.pending).toEqual(misses);
     const on = registry({ next: silent, switchedOn: true });
-    expect((await checked(dir, on, on)).verdict.problems).toEqual(misses);
+    expect((await checked(dir, on, on)).verdict).toMatchObject({ problems: [], pending: misses });
+    const alone = { ...on, oldRetired: true };
+    expect((await checked(dir, alone, alone)).verdict.problems).toEqual(misses);
   });
 
-  it("ENG-12@engine FR 10: a switched-on engine with no file to count is red", async () => {
+  it("ENG-12@engine FR 14: an engine with no fallback and no file to count is red", async () => {
     const dir = folder({ working: 1 }, { "working-0.csv": { knownFormat: false } });
-    const on = registry({ next: engine("next"), switchedOn: true });
+    const on = registry({ next: engine("next"), switchedOn: true, oldRetired: true });
     expect((await checked(dir, on, on)).verdict.problems).toEqual([
       "next: balance reconciled немає файлів, at least 97 % wanted",
       "next: profile first «не міряється», at least 93 % wanted",
@@ -192,6 +200,12 @@ describe("the limits", () => {
     const { verdict } = await checked(dir, registry(), registry({ switchedOn: true }));
     expect(verdict.problems).toEqual(["the new engine is switched on and absent"]);
     expect(REGISTRY.next !== null || !REGISTRY.switchedOn).toBe(true);
+  });
+
+  it("ENG-12@engine FR 14: the old engine is not retired while the new one is off", async () => {
+    const dir = folder({ working: 1 });
+    const { verdict } = await checked(dir, registry(), registry({ oldRetired: true }));
+    expect(verdict.problems).toEqual(["the old engine is retired and the new one is not switched on"]);
   });
 
   it("ENG-12@engine AC14: a new silent error in «from-imports» is red and the shares of «working» do not change", async () => {

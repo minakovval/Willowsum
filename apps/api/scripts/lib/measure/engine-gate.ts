@@ -6,13 +6,14 @@
 import type { Registry } from "./engines.ts";
 import { baselineOf, gate, refusals, type Baseline, type Verdict } from "./gate.ts";
 import {
-  absoluteMisses,
   agreeRate,
   balanceRate,
   controlChanged,
   fallenRates,
   profileRate,
+  rateMisses,
   rateText,
+  silentMisses,
 } from "./limits.ts";
 import { NAMED_GROUPS } from "./marks.ts";
 import type { Engine } from "./reading.ts";
@@ -49,7 +50,7 @@ const orphans = (file: BaselineFile, registry: Registry): string[] =>
     .map((name) => `${name}: in the baseline, not in the registry`);
 
 export interface EnginesVerdict extends Verdict {
-  /** Absolute limits the new engine does not meet yet: it is not switched on. */
+  /** What the new engine does not meet yet and does not have to: it is not switched on, or the old one is still kept. */
   readonly pending: readonly string[];
   /** Rates that could not be compared. */
   readonly notes: readonly string[];
@@ -62,6 +63,8 @@ export function checkEngines(file: BaselineFile, registry: Registry, reports: Re
   const notes: string[] = [];
   if (registry.switchedOn && registry.next === null)
     problems.push("the new engine is switched on and absent");
+  if (registry.oldRetired && !registry.switchedOn)
+    problems.push("the old engine is retired and the new one is not switched on");
   for (const { name } of enginesOf(registry)) {
     const now = baselineOf(reports[name]!);
     const base = sectionOf(file, registry, name);
@@ -74,9 +77,9 @@ export function checkEngines(file: BaselineFile, registry: Registry, reports: Re
       notes.push(...controlChanged(base, now).map(named));
     }
     if (name === registry.next?.name) {
-      const misses = absoluteMisses(now.rates, now.files).map(named);
-      if (registry.switchedOn) problems.push(...misses);
-      else pending.push(...misses);
+      const { switchedOn, oldRetired } = registry;
+      (switchedOn && oldRetired ? problems : pending).push(...rateMisses(now.rates).map(named));
+      (switchedOn ? problems : pending).push(...silentMisses(now.files).map(named));
     }
   }
   return { problems, excused, pending, notes };
