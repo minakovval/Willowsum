@@ -261,16 +261,10 @@
   background: var(--ws-surface-inset);
 }
 
-/* BUD-17 (design v2, owner 2026-12-28, replaces #2115): at rest an editable cell has no frame and no fill, only a dotted
-   underline (3 : 1); the frame and the fill come with hover and focus. An abbreviated sum keeps its darker underline. */
+/* BUD-17 (design v2, owner 2026-12-29): at rest an editable cell has no frame, fill or underline; the frame and the fill
+   come with hover and focus. An abbreviated sum keeps its own underline (below). */
 [data-design="v2"] .plan-cell:not([readonly]) {
-  border-block-end-style: dotted;
-  border-block-end-color: var(--ws-border-control);
   background: transparent;
-}
-
-[data-design="v2"] .plan-cell[data-abbreviated]:not([readonly]) {
-  border-block-end-color: currentColor;
 }
 
 [data-design="v2"] .plan-cell:not([readonly]):hover {
@@ -316,4 +310,14 @@
   font-weight: var(--ws-text-table-head-weight);
   letter-spacing: var(--ws-text-table-head-tracking);
   text-transform: none;
+}
+
+/* BUD-17 (design v2, owner 2026-12-29): the totals stand on grey, the rows and their names on the card. Every ground is
+   opaque: the first column is sticky. */
+[data-design="v2"] .plan-table :is(.plan-row, .plan-group) th {
+  background: var(--ws-surface-200);
+}
+
+[data-design="v2"] .plan-table :is(.plan-section, .plan-unallocated) :is(th, td) {
+  background: var(--ws-surface-300);
 }

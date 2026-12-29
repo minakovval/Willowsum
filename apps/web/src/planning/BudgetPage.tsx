@@ -434,6 +434,11 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
                   : t("planning.budget.income.expected");
               const share = shareText(t, locale, figureOf(c, future), total);
               const name = names.get(c.categoryId) ?? "";
+              const of = (
+                <span className="ws-muted bud-income-plan">
+                  {t("planning.budget.income.of", { amount: money(c.plan) })}
+                </span>
+              );
               return (
                 <li key={c.categoryId} data-state={mark ?? undefined}>
                   <span className="bud-name">
@@ -441,12 +446,18 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
                   </span>
                   <span className="bud-income-figures">
                     {c.actual ? <strong className="bud-income-sum">{money(c.actual)}</strong> : null}{" "}
-                    <span className="ws-muted bud-income-plan">
-                      {t("planning.budget.income.of", { amount: money(c.plan) })}
-                    </span>
+                    {design === "v2" ? (
+                      // Owner 2026-12-29: design v2 says the state with a word after «з N», not with an icon alone.
+                      <span className="bud-income-of">
+                        {of}
+                        {mark ? <StatusMark id={mark === "reached" ? "e1.received" : "e1.expected"} /> : null}
+                      </span>
+                    ) : (
+                      of
+                    )}
                     <span className="bud-income-tail">
                       {share ? <span className="ws-muted bud-income-share">{share}</span> : null}
-                      {mark ? (
+                      {mark && design !== "v2" ? (
                         <span role="img" aria-label={label} title={label} className="bud-income-mark">
                           {mark === "reached" ? "✓" : "…"}
                         </span>
