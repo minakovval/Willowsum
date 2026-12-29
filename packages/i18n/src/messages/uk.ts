@@ -4602,6 +4602,13 @@ export const uk = {
   "import.draft.continue": "Продовжити імпорт",
   "import.draft.error": "Не вдалося відкрити чернетку. Спробуйте ще раз.",
   "import.draft.disabled": "Є незавершений імпорт — продовжте його з банера.",
+  "importAgain.title": "Прочитайте файл ще раз",
+  "importAgain.titleMany": "Прочитайте файли ще раз",
+  "importAgain.text":
+    "Спосіб читання файлів змінився: попереднє читання й відповіді щодо цього файлу вже не діють, нічого не записано.",
+  "importAgain.textMany":
+    "Спосіб читання файлів змінився: попереднє читання й відповіді щодо цих файлів вже не діють, нічого не записано.",
+  "importAgain.action": "Прочитати ще раз",
   "import.draft.cancel": "Скасувати імпорт",
   "import.draft.cancel.title": "Скасувати незавершений імпорт?",
   "import.draft.cancel.text":

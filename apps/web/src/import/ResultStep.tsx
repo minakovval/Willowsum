@@ -28,6 +28,7 @@ import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
+import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 
 const ISSUE = {
   unreadable: "importReview.issue.unreadable",
@@ -129,6 +130,8 @@ export function ResultStep({ batchId }: { batchId: string }) {
           </WizardBarFrame>
         </>,
       );
+    case "read-again":
+      return shell(<ReadAgainPanel batchId={batchId} onRead={step.retry} />);
     case "missing":
       return shell(
         <EmptyState

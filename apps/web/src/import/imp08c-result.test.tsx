@@ -1402,6 +1402,10 @@ describe("IMP-04@main-flows FR 4 — a re-imported table's «Взяти» and «
     holdPicks(BATCH, F1, new Map([["missing:00000000-0000-4000-8000-0000000000a3", "remove"]]));
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => COMPARED,
+      [`GET /v1/import/batches/${BATCH}/readiness`]: () => ({
+        status: 200,
+        body: { ready: true, refusals: [], codes: [], files: [] },
+      }),
       "POST /v1/import/sheet-decisions": () => ({ status: 200, body: { applied: 2 } }),
     });
     renderAt(at, client, { strict: true });
@@ -1425,6 +1429,10 @@ describe("IMP-04@main-flows FR 4 — a re-imported table's «Взяти» and «
   it("IMP-04@main-flows FR 4: decisions the server refuses stop before the apply — nothing is applied, the step says so", async () => {
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => COMPARED,
+      [`GET /v1/import/batches/${BATCH}/readiness`]: () => ({
+        status: 200,
+        body: { ready: true, refusals: [], codes: [], files: [] },
+      }),
       "POST /v1/import/sheet-decisions": () => problem(409, "TRANSACTION_MERGED"),
     });
     renderAt(at, client);

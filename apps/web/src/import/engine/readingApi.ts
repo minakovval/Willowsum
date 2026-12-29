@@ -1,6 +1,7 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../../auth/api.ts";
 import type { Json } from "../api.ts";
+import { noteReadAgain } from "../readAgain.ts";
 
 /** ENG-08@engine FR 2, FR 5: a file's reading by the new engine and the answers to its open fields; asked only
  * for a parse the engine left a field open in (`checks.engine`), so with the engine off nothing is requested. */
@@ -36,11 +37,14 @@ export const sendAnswer = (
   set: Answers,
   clear?: Cleared,
 ): Promise<Outcome<Answered>> =>
-  outcome(
-    api.POST("/v1/import/batches/{batchId}/files/{fileId}/reading/answers", {
-      params: { path: { batchId, fileId } },
-      body: { parseId, ...(clear ? { clear: [...clear] } : { set }) },
-    }),
+  noteReadAgain(
+    batchId,
+    outcome(
+      api.POST("/v1/import/batches/{batchId}/files/{fileId}/reading/answers", {
+        params: { path: { batchId, fileId } },
+        body: { parseId, ...(clear ? { clear: [...clear] } : { set }) },
+      }),
+    ),
   );
 
 export const loadRows = (
@@ -51,11 +55,14 @@ export const loadRows = (
   kind: string | null,
   cursor: string | null,
 ): Promise<Outcome<Json<operations["listImportEngineRows"]>>> =>
-  outcome(
-    api.GET("/v1/import/batches/{batchId}/files/{fileId}/reading/rows", {
-      params: {
-        path: { batchId, fileId },
-        query: { view, limit: 50, ...(kind && { class: kind }), ...(cursor && { cursor }) },
-      },
-    }),
+  noteReadAgain(
+    batchId,
+    outcome(
+      api.GET("/v1/import/batches/{batchId}/files/{fileId}/reading/rows", {
+        params: {
+          path: { batchId, fileId },
+          query: { view, limit: 50, ...(kind && { class: kind }), ...(cursor && { cursor }) },
+        },
+      }),
+    ),
   );

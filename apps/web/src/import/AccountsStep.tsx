@@ -48,6 +48,7 @@ import { useWalletMoves } from "./useWalletMoves.ts";
 import { WalletMoves } from "./WalletMoves.tsx";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
+import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 
 const SOURCE = {
   column: "importAccounts.source.column",
@@ -134,6 +135,13 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       <div className="imp" aria-busy="true">
         {head}
         <Skeleton variant="row" lines={3} />
+      </div>
+    );
+  if (view.kind === "readAgain")
+    return (
+      <div className="imp">
+        {head}
+        <ReadAgainPanel batchId={batchId} onRead={step.reload} />
       </div>
     );
   if (view.kind === "missing")

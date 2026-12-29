@@ -17,8 +17,9 @@ import {
   type RollbackMode,
 } from "./resultApi.ts";
 import { newPairRows, refusedRows, type RefusedRow } from "./resultModel.ts";
-import { failureOf, type Failure } from "./useReviewStep.ts";
+import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 import { sendSheetDecisions } from "./reimport/sheetDecisions.ts";
+import { isReadAgain } from "./readAgain.ts";
 
 type Api = ReturnType<typeof useAuthApi>;
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
@@ -36,6 +37,8 @@ export type ResultView =
   | { readonly kind: "missing" }
   | { readonly kind: "cancelled" }
   | { readonly kind: "not-parsed" }
+  /** ENG-08@engine FR 16: files have to be read again before anything is applied. */
+  | { readonly kind: "read-again" }
   /** The server does not apply the batch yet (IMP-08@main-flows FR 13); `refusals` null — the reason cannot be read. */
   | { readonly kind: "blocked"; readonly refusals: readonly Refusal[] | null }
   | { readonly kind: "error"; readonly where: "batch" | "apply" | "result"; readonly failure: Failure }
@@ -114,16 +117,29 @@ async function run(
     if (!intent) {
       // Opened by address: a batch the server would refuse says why at once, with no «Застосувати».
       const r = await loadReadiness(api, batchId);
+      if (!r.ok && problemOf(r)?.code === "MODULE_UNAVAILABLE")
+        return { kind: "error", where: "batch", failure: failureOf(r) };
+      if (r.ok && r.data.readAgain) return { kind: "read-again" };
       return r.ok && !r.data.ready ? { kind: "blocked", refusals: r.data.refusals } : { kind: "ready" };
     }
     setView({ kind: "applying" });
     // IMP-04@main-flows FR 4 (scenario 5): a re-imported table's «Взяти» and «Прибрати» go first; the apply then writes
     // only the new rows.
+    // ENG-08@engine FR 16: they write to the books, so a batch to read again is stopped before the first of them.
+    let stop: ResultView | null = null;
     const sheet = await sendSheetDecisions(
       api,
       batchId,
       b.data.fileList.flatMap((f) => (f.status === "accepted" ? [f.id] : [])),
+      async () => {
+        const r = await bounded(loadReadiness(api, batchId));
+        if (!r.ok) stop = { kind: "error", where: "apply", failure: failureOf(r) };
+        else if (r.data.readAgain) stop = { kind: "read-again" };
+        return stop === null;
+      },
     );
+    if (stop) return stop;
+    if (isReadAgain(sheet)) return { kind: "read-again" };
     if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
     setView({ kind: "applying", sent: true });
     const a = await applyBatch(api, batchId);
@@ -136,6 +152,7 @@ async function run(
 }
 
 async function refusal(api: Api, o: Failed, batch: BatchDetail): Promise<ResultView> {
+  if (isReadAgain(o)) return { kind: "read-again" };
   const failure = failureOf(o);
   const p = problemOf(o);
   if (p?.code === "IMPORT_ROWS_REFUSED")
@@ -159,6 +176,7 @@ async function refusal(api: Api, o: Failed, batch: BatchDetail): Promise<ResultV
   // The problem's text is the same for every refusal: the batch's readiness names the reason.
   if (p?.code === "IMPORT_NOT_READY") {
     const r = await loadReadiness(api, batch.id);
+    if (r.ok && r.data.readAgain) return { kind: "read-again" };
     return { kind: "blocked", refusals: r.ok && !r.data.ready ? r.data.refusals : null };
   }
   return { kind: "error", where: "apply", failure };
