@@ -17,4 +17,9 @@ describe("the calendar of «Регулярні платежі»", () => {
     expect(css).toMatch(/\.rec-cal-more \{ position: absolute;/);
     expect(css).toMatch(/\.rec-cal-more \.ws-popover-host > button \{ min-height: var\(--ws-space-5\);/);
   });
+
+  it("BUD-07@poc: puts the marker beside the name, so a long amount can't grow the day", () => {
+    expect(css).toMatch(/\.rec-cal-cell > \.rec-cal-items > \.rec-cal-item \{ display: grid;/);
+    expect(css).toMatch(/> \.rec-cal-amount \{ grid-area: 2 \/ 1 \/ auto \/ -1; white-space: nowrap; \}/);
+  });
 });

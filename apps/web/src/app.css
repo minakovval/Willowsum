@@ -1654,6 +1654,17 @@ code {
   min-width: 0;
 }
 
+/* In a day the marker stands on the line of the name: a long amount can't push it to a third line and grow the day. */
+.rec-cal-cell > .rec-cal-items > .rec-cal-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.rec-cal-cell > .rec-cal-items > .rec-cal-item > .rec-cal-amount {
+  grid-area: 2 / 1 / auto / -1;
+  white-space: nowrap;
+}
+
 .rec-cal-name {
   overflow: hidden;
   text-overflow: ellipsis;
