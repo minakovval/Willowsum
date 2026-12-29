@@ -97,10 +97,6 @@
   margin: 0;
 }
 
-.debts-outcome--chosen {
-  border-color: var(--ws-brand);
-}
-
 .debts-big--warning {
   color: var(--ws-on-warning);
 }
@@ -191,10 +187,6 @@
   margin-block-end: var(--ws-space-4);
 }
 
-.debts-result-cols + .debts-saving {
-  margin-block-start: var(--ws-space-4);
-}
-
 .debts-chart-plot {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -248,4 +240,149 @@
 .debts-rate input {
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * BUD-19@poc FR 6 «Коли закриється кожен борг»: a name column and a track; the gridlines lie behind the tracks. In a
+ * narrow card the name stands above its bar. The bar's fill is mixed with the ink, so that the months inside it in the
+ * surface colour keep their contrast in both themes.
+ */
+.debts-payoff {
+  --debts-name: 11rem;
+  --debts-gap: var(--ws-space-4);
+  margin-block-end: var(--ws-space-4);
+  container-type: inline-size;
+}
+
+.debts-payoff-summary {
+  margin: 0;
+}
+
+.debts-payoff-plot {
+  position: relative;
+  display: grid;
+  gap: var(--ws-space-4);
+  margin-block-start: var(--ws-space-4);
+}
+
+.debts-payoff-grid,
+.debts-payoff-axis {
+  margin-inline-start: calc(var(--debts-name) + var(--debts-gap));
+}
+
+.debts-payoff-grid {
+  position: absolute;
+  inset: 0 0 var(--ws-space-5);
+}
+
+.debts-payoff-grid svg {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.debts-payoff-group,
+.debts-payoff-group ul {
+  position: relative;
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debts-payoff-name {
+  justify-self: start;
+  margin: 0;
+  font-size: 1rem;
+  background: var(--ws-surface-200);
+}
+
+.debts-payoff-group li {
+  display: grid;
+  grid-template-columns: var(--debts-name) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--debts-gap);
+}
+
+.debts-payoff-debt {
+  overflow-wrap: anywhere;
+  color: var(--ws-ink-muted);
+}
+
+.debts-payoff-track {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-block-size: 1.25rem;
+}
+
+.debts-payoff-bar {
+  flex: none;
+  block-size: 1.25rem;
+  border-radius: var(--ws-radius-sm);
+  background: color-mix(in srgb, var(--debts-tone) 82%, var(--ws-ink));
+}
+
+.debts-payoff-bar--labelled {
+  box-sizing: border-box;
+  padding-inline-end: var(--ws-space-2);
+  text-align: end;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--ws-surface-200);
+}
+
+.debts-payoff-after {
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.debts-payoff-axis {
+  position: relative;
+  block-size: var(--ws-space-4);
+}
+
+.debts-payoff-axis span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.debts-payoff-axis span[data-edge="start"] {
+  transform: none;
+}
+
+.debts-payoff-axis span[data-edge="end"] {
+  transform: translateX(-100%);
+}
+
+@container (width < 34rem) {
+  .debts-payoff-grid,
+  .debts-payoff-axis {
+    margin-inline-start: 0;
+  }
+
+  .debts-payoff-group li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .debts-payoff-debt {
+    justify-self: start;
+    position: relative;
+    background: var(--ws-surface-200);
+  }
+
+  /* A narrow axis names every other mark, so the names never run into each other. */
+  .debts-payoff-axis span:nth-child(even) {
+    display: none;
+  }
+}
+
+/* «План погашення»: the saving sentence stands apart from the two columns. */
+.debts-result-cols + .debts-saving {
+  margin-block-start: var(--ws-space-4);
 }

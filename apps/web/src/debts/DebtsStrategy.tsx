@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Money } from "@willowsum/domain-kernel";
-import { formatPercent, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatPercent, useI18n } from "@willowsum/i18n";
 import { AmountField, Button, Field, Select } from "@willowsum/ui";
 import { useStrategies, type Debt, type Strategies } from "./api.ts";
 import { formatAmount, formatMonth, money } from "./format.ts";
@@ -15,12 +15,7 @@ import {
   type Entries,
 } from "./model.ts";
 import { DebtName, Disclaimer } from "./parts.tsx";
-
-type Kind = "avalanche" | "snowball";
-const KINDS: readonly { id: Kind; label: MessageKey; hint: MessageKey }[] = [
-  { id: "avalanche", label: "debts.strategy.avalanche", hint: "debts.strategy.avalancheHint" },
-  { id: "snowball", label: "debts.strategy.snowball", hint: "debts.strategy.snowballHint" },
-];
+import { KINDS, PayoffChart, type Kind } from "./PayoffChart.tsx";
 
 /**
  * S-145 «Стратегія» (BUD-19@PoC FR 6, AC3, AC5): the debts with their minimum payments, «Усього на борги / міс.»
@@ -165,7 +160,10 @@ export function DebtsStrategy({ debts }: { debts: readonly Debt[] }) {
       ) : null}
       {currencies.length === 0 ? <p className="ws-card ws-muted">{t("debts.strategy.none")}</p> : null}
       {result ? (
-        <Compared result={result} kind={kind} currency={currency} busy={calc.kind === "loading"} />
+        <>
+          <PayoffChart debts={debts} result={result} currency={currency} busy={calc.kind === "loading"} />
+          <Difference result={result} currency={currency} />
+        </>
       ) : null}
       {result ? <Order debts={debts} result={result} kind={kind} /> : null}
       <Disclaimer />
@@ -173,68 +171,20 @@ export function DebtsStrategy({ debts }: { debts: readonly Debt[] }) {
   );
 }
 
-function Compared({
-  result,
-  kind,
-  currency,
-  busy,
-}: {
-  result: Strategies;
-  kind: Kind;
-  currency: string;
-  busy: boolean;
-}) {
+/** The difference between the strategies in words, neutral: no «recommended» mark (FR 6, AC3). */
+function Difference({ result, currency }: { result: Strategies; currency: string }) {
   const { t, locale } = useI18n();
   const a = result.avalanche;
   const s = result.snowball;
-  let diff: string | null = null;
-  if (a.totalInterest && s.totalInterest) {
-    const gap = Money.of(a.totalInterest.amount, currency).minus(Money.of(s.totalInterest.amount, currency));
-    const amount = formatAmount(locale, (gap.isNegative() ? gap.negated() : gap).toDecimalString(), currency);
-    diff =
-      a.months === s.months
-        ? t("debts.strategy.diffSame", { months: String(a.months), amount })
-        : t("debts.strategy.diffMonths", { avalanche: String(a.months), snowball: String(s.months), amount });
-  }
+  if (!a.totalInterest || !s.totalInterest) return null;
+  const gap = Money.of(a.totalInterest.amount, currency).minus(Money.of(s.totalInterest.amount, currency));
+  const amount = formatAmount(locale, (gap.isNegative() ? gap.negated() : gap).toDecimalString(), currency);
   return (
-    <section aria-busy={busy} className="debts-strategies">
-      <div className="debts-result-cols">
-        {KINDS.map((k) => {
-          const r = result[k.id];
-          return (
-            <div
-              key={k.id}
-              className={`ws-card debts-outcome${kind === k.id ? " debts-outcome--chosen" : ""}`}
-            >
-              <p className="debts-strong">
-                {t(k.label)} <span className="ws-muted debts-small">{t(k.hint)}</span>{" "}
-                {kind === k.id ? (
-                  <span className="debts-badge debts-badge--muted">{t("debts.strategy.chosen")}</span>
-                ) : null}
-              </p>
-              {r.status === "paid" && r.months !== null ? (
-                <>
-                  <p className="debts-big">{t("debts.strategy.allPaid", { months: String(r.months) })}</p>
-                  <p className="ws-muted">
-                    {t("debts.strategy.detail", {
-                      month: r.payoffMonth ? formatMonth(locale, r.payoffMonth, "long") : "—",
-                      interest: r.totalInterest
-                        ? formatAmount(locale, r.totalInterest.amount, currency)
-                        : "—",
-                    })}
-                  </p>
-                </>
-              ) : (
-                <p className="debts-big debts-big--warning">
-                  {r.status === "over-limit" ? t("debts.overLimit") : t("debts.notDecreasing")}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {diff ? <p className="debts-saving">{diff}</p> : null}
-    </section>
+    <p className="debts-saving">
+      {a.months === s.months
+        ? t("debts.strategy.diffSame", { months: String(a.months), amount })
+        : t("debts.strategy.diffMonths", { avalanche: String(a.months), snowball: String(s.months), amount })}
+    </p>
   );
 }
 
