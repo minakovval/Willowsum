@@ -86,6 +86,10 @@ export function CheckCard(props: CheckCardProps) {
   const heading = bad?.difference
     ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
     : t("importRead.status.mismatch.short");
+  // Only counts are off: no check of a balance failed, so the choice about it needs a reason said.
+  const failedGroups = shown?.status.groups.filter((g) => g.status === "mismatch") ?? [];
+  const countOnly =
+    failedGroups.length > 0 && failedGroups.every((g) => g.difference?.kind.startsWith("count-"));
   const waits = checksum !== null && checksum.selected === null;
   // Nobody confirms rows they have not seen: only the parse whose rows are on screen is sent.
   const unseen = shown !== null && props.seen !== shown.parseId;
@@ -145,6 +149,7 @@ export function CheckCard(props: CheckCardProps) {
       {checksum ? (
         <>
           <h4>{t("importCheck.choice")}</h4>
+          {countOnly ? <p className="imp-q-text">{t("importCheck.choice.count")}</p> : null}
           <ChoiceGroup
             mode="select"
             label={t("importCheck.choice")}

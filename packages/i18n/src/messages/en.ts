@@ -6259,6 +6259,8 @@ export const en: Messages = {
   "importCheck.all": "Show all transactions: {n}",
   "importCheck.shown": "Shown: {n} of {total} rows to look at.",
   "importCheck.choice": "What should happen to the balance?",
+  "importCheck.choice.count":
+    "It is the number of transactions that does not match, not a balance, but a transaction may be missing or extra, so decide whether to take the balance from the file.",
   "importCheck.then.update": "The account balance will be as in the file.",
   "importCheck.then.keep": "The account balance changes only by the transactions.",
   "importCheck.gap.between":
@@ -6273,7 +6275,7 @@ export const en: Messages = {
   "importCheck.looked": "I have looked at the rows",
   "importCheck.choose": "First choose what should happen to the balance.",
   "importCheck.changed":
-    "The file was read again meanwhile, so nothing was marked. Look at the rows once more.",
+    "The file was read again meanwhile, so your answer was not saved. Check the card once more.",
   "importRead.open": "Left-out rows:",
   "importRead.title": "{rows} in the file",
   "importRead.text": "Every row is counted. What did not become a transaction is shown here with the reason.",

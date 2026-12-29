@@ -502,9 +502,30 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     show(client);
     await card(/^Перегляньте рядки$/);
     await userEvent.click(await ready());
-    expect(await screen.findByText(/прочитано заново, тому нічого не позначено/)).toBeTruthy();
+    expect(await screen.findByText(/прочитано заново, тому відповідь не збережено/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Я переглянув рядки" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
+  });
+});
+
+describe("ENG-08@engine: the words of a refused answer", () => {
+  it("ENG-08@engine FR11: a balance choice refused (409) says the answer was not saved, not that nothing was marked", async () => {
+    const { client } = api(
+      { reading: gap(), mismatch: true, look: [3] },
+      {
+        ...operations,
+        [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(409, "BATCH_STATE_CONFLICT"),
+      },
+    );
+    show(client);
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("table");
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    expect(
+      await within(c).findByText(
+        "Файл тим часом прочитано заново, тому відповідь не збережено. Перевірте картку ще раз.",
+      ),
+    ).toBeTruthy();
   });
 });
 
@@ -1217,6 +1238,21 @@ describe("ENG-07@engine: a printed figure that is no balance", () => {
       expect(within(c).queryByText("Рядки біля розриву")).toBeNull();
     },
   );
+
+  it("ENG-07@engine FR14: a count that is off says above the choice why the balance is asked about", async () => {
+    const words =
+      "Не збігається кількість операцій, а не залишок, проте якоїсь операції може бракувати або бути зайвою, тож вирішіть, чи брати залишок із файлу.";
+    show(api({ reading: printed("count-all", "-2"), mismatch: true }, operations).client);
+    const c = await card(/^Не сходиться: у файлі надруковано іншу кількість операцій/);
+    const note = await within(c).findByText(words);
+    const choice = within(c).getByRole("radiogroup", { name: "Що робити із залишком?" });
+    expect(note.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    show(api({ reading: gap(), mismatch: true }, operations).client);
+    const other = await card(/^Не сходиться на/);
+    await within(other).findByRole("table");
+    expect(within(other).queryByText(words)).toBeNull();
+  });
 
   it.each(["turnover-in", "turnover-out", "printed-total", "count-all"])(
     "ENG-07@engine FR4: with %s no row is said to break the balance",
