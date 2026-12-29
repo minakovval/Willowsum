@@ -13,6 +13,7 @@ import {
   type Finding,
   type FigureRecord,
 } from "./table/totals.ts";
+import { figureLines } from "./status/figures.ts";
 import {
   cutColumns,
   extentOf,
@@ -379,6 +380,8 @@ const FOUND: Readonly<Record<Finding, readonly [RecordClass, RecordReason]>> = {
   "total-or-operation": ["unrecognised", "total-or-operation"],
 };
 
+const BALANCE_LINES: ReadonlySet<string> = new Set(["opening", "closing"]);
+const DATE_SHAPE = /\d{1,4}[./-]\d{1,2}[./-]\d{1,4}/;
 const NO_FIGURES: Figures = { findings: new Map(), sumLike: new Set(), carryLike: new Set() };
 
 /** ENG-02 FR 6, FR 11 over the data records of one table. */
@@ -568,6 +571,15 @@ function accountFor(
     else if (layout?.balanceRecords.has(index)) verdict = plain("balance", "known-balance");
     else if (layout?.totalRecords.has(index)) verdict = plain("total", "known-total");
     else if (finding !== undefined) verdict = plain(...FOUND[finding]);
+    // ENG-02@engine FR 6: an undated line under the operations that names a balance of the statement is that balance.
+    else if (
+      !before &&
+      (outside || row!.date === null) &&
+      // A dated line is for the status to explain (ENG-07@engine FR 2).
+      !record.some((cell) => DATE_SHAPE.test(cell)) &&
+      figureLines(cells, [index]).some(({ kind }) => BALANCE_LINES.has(kind))
+    )
+      verdict = plain("balance", "balance-word");
     else if (outside && (lost() || (marks[index]?.includes("off-grid") && looksLikeData(record))))
       verdict = plain("unrecognised", "outside-table");
     else if (outside && before) verdict = plain("intro", "before-table");
