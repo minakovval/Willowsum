@@ -322,6 +322,94 @@ describe("ENG-08@engine: the card", () => {
     expect(within(c).queryByRole("button", { name: "Змінити" })).toBeNull();
   });
 
+  /** As the server sends it: the mark with no answers. */
+  const differs = (field: string) => ({ field, mark: "differs-this-time", answers: {} });
+  const nothingFilled = (c: HTMLElement) => {
+    within(c).getByText("цього разу інакше");
+    expect(chosen(c)).toHaveLength(0);
+    expect(c.querySelector(".imp-card-filled")).toBeNull();
+    expect(c.textContent).not.toMatch(/як у попередньому файлі|answer\.|importCard/);
+    expect(within(c).queryByRole("button", { name: "Підтвердити" })).toBeNull();
+    expect(within(c).queryByRole("button", { name: "Змінити" })).toBeNull();
+    expect(apply().getAttribute("aria-disabled")).toBe("true");
+  };
+
+  it("ENG-09@engine AC10: the direction that differs this time is not filled in — the card says so over both variants", async () => {
+    const shared = variantsOf(["dmy"], ["as-marked", "reversed"]);
+    const reading = readingOf([{ field: "direction", variants: shared }], memoryOf(differs("direction")));
+    show(api({ reading }).client);
+    const c = await card();
+    expect(choices(c)[0]).toHaveLength(2);
+    nothingFilled(c);
+  });
+
+  it("ENG-09@engine AC10: the direction settled inside another field's variants is marked on that field's row", async () => {
+    const amount = (column: string, value: "as-marked" | "reversed") => ({
+      answers: {
+        tables: { "0": { roles: { amount: Number(column) }, direction: [{ field: "table", value }] } },
+      },
+      reads: [readOf(1, "2024-04-03", column === "2" ? "20" : "18.4", value === "as-marked" ? "-20" : "20")],
+    });
+    const reading = readingOf(
+      [
+        { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+        { field: "amount", variants: [amount("2", "as-marked"), amount("3", "reversed")] },
+      ],
+      memoryOf(differs("direction")),
+    );
+    show(api({ reading }).client);
+    const c = await card();
+    const marked = within(c).getByText("цього разу інакше").closest(".imp-card-field")!;
+    within(marked as HTMLElement).getByRole("heading", { level: 4, name: /сум/i });
+    expect(choices(c)).toHaveLength(2);
+    nothingFilled(c);
+  });
+
+  it("ENG-09@engine: edge case 5 — a date order that differs this time shows both variants, none chosen", async () => {
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf(differs("date-order")),
+    );
+    show(api({ reading }).client);
+    const c = await card();
+    expect(choices(c)[0]).toHaveLength(2);
+    expect(plain(c.textContent)).toMatch(/3 квіт\. 2024[^]*4 бер\. 2024/);
+    nothingFilled(c);
+  });
+
+  it("ENG-09@engine AC14: a card filled from memory that was not compared says so in words, once", async () => {
+    const offer = (field: string, answers: (typeof JOINT)[number]["answers"]) => ({
+      field,
+      mark: "as-previous",
+      answers,
+    });
+    const reading = (checked: boolean | undefined, mark = "as-previous") => {
+      const memory = memoryOf(
+        { ...offer("date-order", fieldD("mdy").answers), mark },
+        { ...offer("amount", fieldA("3", "18.4").answers), mark },
+      );
+      return readingOf(
+        [
+          { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+          { field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] },
+        ],
+        { remembered: memory.remembered!.map((r) => ({ ...r, ...(checked !== undefined && { checked }) })) },
+      );
+    };
+    const caption = "не звірено з попередніми операціями";
+    show(api({ reading: reading(false) }).client);
+    let c = await card();
+    expect(c.querySelectorAll(".imp-card-filled")).toHaveLength(2);
+    expect(within(c).getAllByText(caption)).toHaveLength(1);
+    // Checked, not told either way, and nothing filled: no caption.
+    for (const other of [reading(true), reading(undefined), reading(false, "format-changed")]) {
+      cleanup();
+      show(api({ reading: other }).client);
+      c = await card();
+      expect(within(c).queryByText(caption)).toBeNull();
+    }
+  });
+
   it("ENG-08@engine AC5: the date order unanswered — no variant is chosen and «Застосувати» is unavailable with its reason", async () => {
     show(
       api({ reading: readingOf([{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }]) }).client,

@@ -112,6 +112,15 @@ export function ConfirmCard(props: {
   };
   const filled = (f: CardField) => f.remembered?.mark === "as-previous" && !editing.has(f.key);
   const remembered = model.fields.filter(filled).map((f) => f.remembered!.answers);
+  // ENG-09@engine FR 9: said once for a table, under the first row memory fills from it.
+  const told = new Set<number>();
+  const uncheckedAt = new Set(
+    model.fields.filter(filled).flatMap((f) => {
+      const news = f.remembered!.unchecked.filter((table) => !told.has(table));
+      for (const table of news) told.add(table);
+      return news.length > 0 ? [f.key] : [];
+    }),
+  );
   // A note's own «Виправити правила» is not repeated in the footer.
   const rulesNoted = model.fields.some((f) => f.note?.to === "rules" && !filled(f));
   const several = model.fields.length > 1;
@@ -201,6 +210,7 @@ export function ConfirmCard(props: {
           {f.reopened ? <Badge tone="attention" label={t("importCard.again")} /> : null}
           {f.remembered && f.remembered.mark !== "as-previous" ? markOf(f) : null}
           {body(f)}
+          {uncheckedAt.has(f.key) ? <p className="imp-note">{t("importCard.unchecked")}</p> : null}
         </div>
       ))}
       <p className="imp-note" role="status" aria-live="polite">

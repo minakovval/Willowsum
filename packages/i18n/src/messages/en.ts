@@ -6364,6 +6364,8 @@ export const en: Messages = {
   "importCard.mark.as-previous": "as in the previous file",
   "importCard.mark.format-changed": "the file looks different",
   "importCard.mark.conflict": "the file says otherwise",
+  "importCard.mark.differs-this-time": "different this time",
+  "importCard.unchecked": "not checked against earlier transactions",
   "importCard.change": "Change",
   "importCard.change.of": "Change: {heading}",
   "importCard.confirm": "Confirm",
