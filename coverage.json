@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-28T23:56:17.631Z",
-  "sha": "864a8cb32623710e9716dcd87261fd8f3b1b6f01",
+  "generatedAt": "2026-12-29T00:14:25.232Z",
+  "sha": "ac3a993244e41d80aa6daaac27b77f22dcc6ac3d",
   "releases": [
     {
       "release": "PoC",
@@ -914,7 +914,7 @@
   ],
   "distinct": {
     "covered": 3919,
-    "mentions": 23794
+    "mentions": 23797
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1608,6 +1608,7 @@
     "BUD-17:ea434f739eb1f2e6",
     "BUD-17:f0389e196ea8f4f2",
     "BUD-19:09f054fc68fcb080",
+    "BUD-19:0d0cb8e12f4fd2a7",
     "BUD-19:102a650eade1d42f",
     "BUD-19:2634cb773da001d7",
     "BUD-19:2f8f0b1c0686e1a8",
@@ -1620,7 +1621,6 @@
     "BUD-19:4c8c89cbe2c58c71",
     "BUD-19:538d57cd656c5cc8",
     "BUD-19:60c7c5fdfe598b7c",
-    "BUD-19:6aa33df2bd17af04",
     "BUD-19:6b9f1f90779baec7",
     "BUD-19:84ee3edcd2ae6eb6",
     "BUD-19:85bcb2436b7b3d3d",
@@ -3667,7 +3667,7 @@
     "FLW-44:67adda99380f151c",
     "FLW-44:6d5114f1b22a760a",
     "FLW-44:92f838a174897ac3",
-    "FLW-44:9eaa421b0357491d",
+    "FLW-44:b25da62986b2e08e",
     "FLW-44:c88fb06030acd11d",
     "FLW-44:cb764ac25ce39ea2",
     "FLW-44:d61440640ca62288",
