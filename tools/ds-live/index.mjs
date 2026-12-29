@@ -64,6 +64,10 @@ export const PARTS = {
     { suffix: 'Lines', title: 'лінії', hide: ['.gallery-charts > p', '[data-case="view-button"]', '[data-case^="bar-"]', '.gallery-charts__grid'] },
     { suffix: 'LineStates', title: 'стани ліній', hide: [`.gallery-charts > :not(${CHARTS_STATES})`] },
   ],
+  'g-icons': [
+    { suffix: '', title: 'набір', hide: ['#g-icons-insurance', ':not(.gallery-icon-group) > h3:has(+ .gallery-icons--pairs)', ':not(.gallery-icon-group) > .gallery-icons--pairs'] },
+    { suffix: 'Pairs', title: 'страхування й похідні', hide: ['.gallery-icon-group:not(#g-icons-insurance)'] },
+  ],
   'g-status': [
     { suffix: '', title: 'родини А–Ж', hide: [...STATUS_MORE, '.gallery-status__case'] },
     { suffix: 'More', title: 'решта родин і приклади', hide: ['.gallery-status > p', `.gallery-status__family:not(${STATUS_MORE.join(', ')})`] },
