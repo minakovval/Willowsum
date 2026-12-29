@@ -55,8 +55,11 @@ const MAX_REFUSALS = 20;
 /** A save that failed for no row's sake: «busy» — the file is still being read, «general» — anything else. */
 export type SaveFailure = "busy" | "general";
 
-const saveFailureOf = (o: Failed): SaveFailure =>
-  o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT" ? "busy" : "general";
+/** The server still reads a file of the batch. */
+const isBusy = (o: Outcome<unknown>): boolean =>
+  !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
+
+const saveFailureOf = (o: Failed): SaveFailure => (isBusy(o) ? "busy" : "general");
 
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 
@@ -472,13 +475,17 @@ export function useAccountsStep(
         );
         return;
       }
-      const [r, a, p, may, currency] = await Promise.all([
+      const [first, a, parse, may, currency] = await Promise.all([
         loadAccountRows(api, batchId),
         loadActiveAccounts(api),
         loadParse(api, batchId),
         loadCanCreateAccounts(api),
         loadSpaceCurrency(api),
       ]);
+      let [r, p] = [first, parse];
+      // Entered while a file is still being read: the rows and the parse are asked again when it has been.
+      if (live && isBusy(r) && (await settled()))
+        [r, p] = await Promise.all([loadAccountRows(api, batchId), loadParse(api, batchId)]);
       if (!live) return;
       fallbackRef.current = currency;
       setFallback(currency);
@@ -620,7 +627,7 @@ export function useAccountsStep(
     return () => {
       live = false;
     };
-  }, [api, batchId, chain, round, save, saved, put]);
+  }, [api, batchId, chain, round, save, saved, put, settled]);
 
   const choose = useCallback(
     (id: string, picked: Choice, remember?: Undo) => {
@@ -739,6 +746,9 @@ export function useAccountsStep(
       if (!out.ok || !alive.current) return out;
       for (const [fileId, data] of previewed.current)
         if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
+      // The server reads the file with the choice: the rows are asked when it has. Given up, the read below says so.
+      await settled();
+      if (!alive.current) return out;
       const read = await loadAccountRows(api, batchId);
       if (!alive.current) return out;
       if (!read.ok) {
@@ -765,7 +775,7 @@ export function useAccountsStep(
       if (reread) setRound((n) => n + 1);
       return out;
     },
-    [api, batchId, rows, engine, save, saved, put, onAnswered],
+    [api, batchId, rows, engine, save, saved, put, settled, onAnswered],
   );
 
   /**

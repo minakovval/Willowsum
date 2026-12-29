@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useI18n, type MessageKey } from "@willowsum/i18n";
+import { useI18n } from "@willowsum/i18n";
 import { Banner } from "@willowsum/ui";
 import type { Failure } from "../useReviewStep.ts";
 import type { DecisionInput } from "../reviewApi.ts";
@@ -103,7 +103,7 @@ export function AnswerNotes({ notes }: { notes: ReturnType<typeof useAnswerNotes
               .map((l) =>
                 l.kind === "file-account" && l.accounts.length === 0
                   ? t("reparse.lost.file-account.own")
-                  : t(`reparse.lost.${l.kind}` as MessageKey, {
+                  : t(`reparse.lost.${l.kind}`, {
                       count: String(l.count),
                       names: l.accounts.map((a) => a.name).join(", "),
                     }),
