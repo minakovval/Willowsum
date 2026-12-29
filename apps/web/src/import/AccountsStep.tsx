@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
+import type { AccountRow } from "./accountsApi.ts";
 import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
 import { JoinedNote, JoinedSummary, OfferNote } from "./AccountJoin.tsx";
 import { AccountProposal } from "./AccountProposal.tsx";
@@ -38,7 +39,7 @@ import {
   type Shown,
 } from "./accountsModel.ts";
 import { rowsText } from "./model.ts";
-import { isEngineRow, useAccountsStep } from "./useAccountsStep.ts";
+import { isEngineRow, sameListed, useAccountsStep } from "./useAccountsStep.ts";
 import { AccountCard } from "./engine/AccountCard.tsx";
 import { AnswerNotes, useAnswerNotes } from "./engine/AnswerNotes.tsx";
 import { AccountQuestion, useEngineAnswer } from "./engine/AccountQuestion.tsx";
@@ -182,6 +183,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const of = cards.filter((s) => s.row.parts.some((p) => p.fileId === fileId));
     return of.length === 1 && of[0]!.row.parts.length === 1 ? of[0]!.id : null;
   };
+  // Two accounts of one file with the same name, days and currency say the first row of each.
+  const nameOf = (r: AccountRow) => {
+    const { fileId, key } = r.parts[0]!;
+    const first = step.engine.get(fileId)?.rows.get(key ?? "own");
+    const twin = step.rows.some((x) => x !== r && x.parts[0]!.fileId === fileId && sameListed(r, x));
+    const name = r.name ?? t("importAccounts.unnamed");
+    return twin && first ? t("importAccounts.engine.firstRow", { name, row: first }) : name;
+  };
   const question = (q: (typeof questions)[number]) => (
     <AccountQuestion
       key={q.key}
@@ -259,7 +268,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const choice: Choice = bare ? { action: "existing" } : (choices.get(id) ?? s.choice);
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
-    const name = r.name ?? t("importAccounts.unnamed");
+    const name = nameOf(r);
     const noCurrency = choice.action === "create" && currencyUnknown(r);
     const creating = choice.action === "create" && !noCurrency;
     const currency = currencyFact(s);
@@ -453,7 +462,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 placeholder={t("importAccounts.merge.placeholder")}
                 options={targets.map((x) => ({
                   value: rowId(x),
-                  label: x.name ?? t("importAccounts.unnamed"),
+                  label: nameOf(x),
                 }))}
                 onChange={(v) => {
                   const target = targets.find((x) => rowId(x) === v);
@@ -587,6 +596,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             </>
           )
         }
+        suggested={step.suggested.has(id)}
         variants={variantsOf(r, existing, block === null).map((v) => ({
           key: v.account?.id ?? "create",
           label: v.account ? (

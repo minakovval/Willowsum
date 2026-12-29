@@ -4409,10 +4409,12 @@ export const en: Messages = {
   "importAccounts.engine.intro":
     "Accounts in your files: {count}. Choose where the transactions of each one go.",
   "importAccounts.engine.answer": "Your answer:",
+  "importAccounts.engine.suggestion": "Suggested:",
   "importAccounts.engine.change": "Change: {name}",
   "importAccounts.engine.choose": "Which account this is: {name}",
   "importAccounts.engine.other": "Another account or currency",
   "importAccounts.engine.decide": "Choose what to do",
+  "importAccounts.engine.firstRow": "{name}, first row {row}",
   "importAccounts.engine.created": "Create an account in {currencies}",
   "importAccounts.engine.why.number": "The same last 4 digits",
   "importAccounts.engine.moneyOrDebt": "Is the balance your money or your debt?",

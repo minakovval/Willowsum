@@ -246,6 +246,13 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     expect(await second.findByText("Ваша відповідь:")).toBeTruthy();
   });
 
+  it("ENG-08@engine FR4: two accounts of one file told apart by nothing else say their first row", async () => {
+    const twins = [row(F1, "a0", "…4417"), row(F1, "a1", "…4417", { rowCount: 48 })];
+    renderAt(at, api({ rows: twins }).client);
+    expect(await screen.findByRole("region", { name: "…4417, перший рядок 2" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "…4417, перший рядок 3" })).toBeTruthy();
+  });
+
   it("ENG-08@engine FR4: an account with another number is never offered for the currency alone", async () => {
     const { client } = api({ rows: [row(F1, "a0", "…4417"), row(F1, "a1", "…0932")] });
     renderAt(at, client);
@@ -261,11 +268,17 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     });
     renderAt(at, client);
     const first = await card("…4417");
-    expect(first.getByText("Ваша відповідь:")).toBeTruthy();
+    // Not chosen by the person: it is a suggestion, not their answer.
+    expect(first.getByText("Пропозиція:")).toBeTruthy();
+    expect(first.queryByText("Ваша відповідь:")).toBeNull();
     expect(first.getByRole("button", { name: "Змінити: …4417" })).toBeTruthy();
     expect((await card("Savings")).queryByText("Ваша відповідь:")).toBeNull();
     await waitFor(() => expect(decided.get(`${F1}|a0`)).toMatchObject({ accountId: ACC1 }));
     expect(decided.size).toBe(1);
+    await userEvent.click(first.getByRole("button", { name: "Змінити: …4417" }));
+    await userEvent.click(first.getByRole("button", { name: /Це мій наявний: Daily/ }));
+    expect(await first.findByText("Ваша відповідь:")).toBeTruthy();
+    expect(first.queryByText("Пропозиція:")).toBeNull();
   });
 
   it("IMP-08@engine AC4 FR2: «гроші чи борг» of the only account is asked in its card, with no default", async () => {

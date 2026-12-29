@@ -110,7 +110,7 @@ export const isEngineRow = (r: AccountRow, engine: ReadonlyMap<string, EngineFil
   !r.joined && !r.offer && r.parts.every((p) => engine.has(p.fileId));
 
 /** Whether a row read again is the same account of the file: a listed one while its name, days and currency are. */
-const sameListed = (before: AccountRow | undefined, now: AccountRow | undefined): boolean => {
+export const sameListed = (before: AccountRow | undefined, now: AccountRow | undefined): boolean => {
   const told = (r: AccountRow) => JSON.stringify([r.name, r.period?.from, r.period?.to, r.currency]);
   return !before || (!!now && (now.parts[0]!.key === null || told(before) === told(now)));
 };
@@ -204,6 +204,8 @@ export function useAccountsStep(
   const fallbackRef = useRef<string | null>(null);
   /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
   const typed = useRef(new Set<string>());
+  /** Rows that show the server's offer the person has not chosen: it is named a suggestion. */
+  const suggested = useRef(new Set<string>());
   const alive = useRef(true);
   const current = useRef(choices);
   /** A read in place keeps the choices saved since it began. */
@@ -501,6 +503,7 @@ export function useAccountsStep(
           const d: Choice | undefined =
             kept ?? (sure?.proposal.sure ? { action: "existing", accountId: sure.account.id } : undefined);
           if (!d) continue;
+          if (!kept) suggested.current.add(id);
           initial.set(id, d);
           if (complete(d, row)) fresh.set(id, d);
         } else if (!row.awaitsConfirmation) {
@@ -550,6 +553,7 @@ export function useAccountsStep(
   const choose = useCallback(
     (id: string, picked: Choice, remember?: Undo) => {
       let choice = picked;
+      suggested.current.delete(id);
       const next = new Map(current.current);
       const old = next.get(id);
       if (choice.action === "merge" && old && old.action !== "merge") before.current.set(id, old);
@@ -884,6 +888,7 @@ export function useAccountsStep(
   const refresh = useCallback(() => setRound((n) => n + 1), []);
 
   return {
+    suggested: suggested.current as ReadonlySet<string>,
     view,
     engine,
     refresh,
