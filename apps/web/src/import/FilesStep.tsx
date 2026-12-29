@@ -433,7 +433,11 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
             batchId && window.location.assign(stepHref(batchId, afterFiles[1]?.id ?? "accounts")),
           disabled: block !== null || !batchId || readAgain.length > 0,
           reason: t(
-            block === null && readAgain.length > 0 ? "importAgain.title" : NEXT_REASON[block ?? "busy"],
+            block === null && readAgain.length > 0
+              ? readAgain.length > 1
+                ? "importAgain.titleMany"
+                : "importAgain.title"
+              : NEXT_REASON[block ?? "busy"],
           ),
         }}
       />

@@ -149,13 +149,15 @@ const open = (
 ) => renderAt(`#${importPath(BATCH, step === "files" ? undefined : step)}`, client);
 /** Every write but the page's own note of the step it is on. */
 const writes = (calls: Call[]) => calls.filter((c) => c.method !== "GET" && c.method !== "PUT");
-const panel = () => screen.findByRole("heading", { name: TITLE });
+/** One file or several: «файл» or «файли». */
+const HEADING = /^Прочитайте файли? ще раз$/;
+const panel = () => screen.findByRole("heading", { name: HEADING });
 const press = async () => {
   const button = await screen.findByRole("button", { name: AGAIN });
   await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
   await userEvent.click(button);
 };
-const gone = () => waitFor(() => expect(screen.queryByRole("heading", { name: TITLE })).toBeNull());
+const gone = () => waitFor(() => expect(screen.queryByRole("heading", { name: HEADING })).toBeNull());
 
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
@@ -175,6 +177,7 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
     await panel();
     expect(await screen.findByText(NAMES[F1]!)).toBeTruthy();
     expect(screen.getByText(NAMES[F2]!)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Прочитайте файли ще раз" })).toBeTruthy();
     expect(screen.getByText(/Спосіб читання файлів змінився/)).toBeTruthy();
     expect(screen.getByRole("button", { name: AGAIN })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
@@ -236,6 +239,9 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
     await press();
     const alert = await screen.findByText("Не вдалося оновити стан файлів.");
     expect(screen.getByRole("heading", { name: TITLE })).toBeTruthy();
+    // One way to try again, and the focus of the pressed button is not lost.
+    expect(screen.queryByRole("button", { name: AGAIN })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: TITLE })));
     await userEvent.click(
       within(alert.closest('[role="alert"]') as HTMLElement).getByRole("button", {
         name: "Спробувати ще раз",
@@ -243,6 +249,14 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
     );
     await gone();
     expect(posts("/parse")).toHaveLength(2);
+  });
+
+  it("ENG-08@engine FR 16: a file still to be read again after the reading is a failure, not an endless progress", async () => {
+    const { client } = api({ post: () => ok({ id: BATCH, state: "processing" }) });
+    open("review", client);
+    await press();
+    expect(await screen.findByText("Не вдалося оновити стан файлів.")).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("ENG-08@engine FR 16: a file that cannot be read now goes the unreadable-file way", async () => {
@@ -297,7 +311,7 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
       });
       open(step, client);
       expect(await screen.findByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
-      expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
+      expect(screen.queryByRole("heading", { name: HEADING })).toBeNull();
       expect(writes(calls)).toEqual([]);
       cleanup();
       resetAuthState();
@@ -341,7 +355,7 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
     const { client } = api({ again: false });
     open("accounts", client);
     expect(await screen.findByRole("table", { name: "Рахунки з файлів імпорту" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
+    expect(screen.queryByRole("heading", { name: HEADING })).toBeNull();
   });
 });
 

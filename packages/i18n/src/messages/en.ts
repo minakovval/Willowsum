@@ -4644,6 +4644,7 @@ export const en: Messages = {
   "import.draft.error": "Could not open the draft. Try again.",
   "import.draft.disabled": "There is an unfinished import — continue it from the banner.",
   "importAgain.title": "Read the file again",
+  "importAgain.titleMany": "Read the files again",
   "importAgain.text":
     "The way files are read has changed, so the earlier reading and answers for this file no longer apply and nothing has been recorded.",
   "importAgain.textMany":

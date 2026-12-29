@@ -44,12 +44,15 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
 
   useEffect(() => {
     alive.current = true;
-    // Only a focus that went with the replaced content is placed.
-    if (document.activeElement === null || document.activeElement === document.body) title.current?.focus();
     return () => {
       alive.current = false;
     };
   }, []);
+
+  // Only a focus that went with the replaced content or a replaced button is placed.
+  useEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) title.current?.focus();
+  }, [state]);
 
   useEffect(() => {
     let live = true;
@@ -83,7 +86,9 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
         const p = await bounded(loadParse(api, batchId));
         if (!alive.current) return false;
         if (!p.ok) return false;
-        if (!p.data.files.some((f) => wanted.has(f.fileId) && f.state === "pending")) return true;
+        const asked = p.data.files.filter((f) => wanted.has(f.fileId));
+        // Still to be read again after the reading: said as a failure, never an endless progress.
+        if (!asked.some((f) => f.state === "pending")) return !asked.some((f) => f.readAgain);
         await new Promise((r) => setTimeout(r, POLLING.ms));
       }
     })();
@@ -97,7 +102,7 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
   return (
     <section className="ws-card imp-q" aria-labelledby={titleId}>
       <h2 id={titleId} ref={title} tabIndex={-1} className="imp-q-title">
-        {t("importAgain.title")}
+        {t(names.length > 1 ? "importAgain.titleMany" : "importAgain.title")}
       </h2>
       <p className="imp-note" role="alert">
         {t(names.length > 1 ? "importAgain.textMany" : "importAgain.text")}
@@ -140,12 +145,18 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
           onRetry={() => void read()}
         />
       ) : null}
-      <Button
-        label={t("importAgain.action")}
-        loading={state === "reading"}
-        disabled={files === null}
-        onClick={() => void read()}
-      />
+      {/* After a failure «Спробувати ще раз» is the same press: one button, not two. */}
+      {state === "failed" || state === "unloaded" ? null : (
+        <div className="imp-actions">
+          <Button
+            label={t("importAgain.action")}
+            variant="primary"
+            loading={state === "reading"}
+            disabled={files === null}
+            onClick={() => void read()}
+          />
+        </div>
+      )}
       <CancelDraft
         batchId={batchId}
         files={names.join(", ")}
