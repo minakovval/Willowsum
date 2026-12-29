@@ -419,7 +419,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 onChange={(v) => step.choose(id, { action: "existing", accountId: v })}
               />
             ) : null}
-            {picking && offeredAccount ? (
+            {offeredAccount ? (
               <AccountProposal
                 rowName={name}
                 accountName={offeredAccount.account.name}
@@ -593,7 +593,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         }))}
         manual={manual.has(id)}
         onManual={setOpen}
-        decision={!bare || r.awaitsConfirmation ? view.cells.decision : null}
+        decision={view.cells.decision}
       >
         {onlyCard(fileId) === id ? questions.filter((q) => q.fileId === fileId).map(question) : null}
       </AccountCard>

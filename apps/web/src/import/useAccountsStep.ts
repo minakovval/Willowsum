@@ -104,6 +104,12 @@ function joined(list: readonly CurrencyPreview[]): CurrencyPreview {
 export const isEngineRow = (r: AccountRow, engine: ReadonlyMap<string, EngineFile>): boolean =>
   !r.joined && !r.offer && r.parts.every((p) => engine.has(p.fileId));
 
+/** Whether a row read again is the same account of the file: a listed one while its name, days and currency are. */
+const sameListed = (before: AccountRow, now: AccountRow): boolean => {
+  const told = (r: AccountRow) => JSON.stringify([r.name, r.period?.from, r.period?.to, r.currency]);
+  return now.parts[0]!.key === null || told(before) === told(now);
+};
+
 /** What names a file's account that the file does not name, and what one file of a joined row is made with. */
 interface Naming {
   readonly files: ReadonlyMap<string, string>;
@@ -413,8 +419,9 @@ export function useAccountsStep(batchId: string) {
         const id = rowId(row);
         const saved = savedChoice(row, ids);
         // The person's choice the server may not have, or one made with an offered balance that has changed.
-        const kept = current.current.get(id);
+        // Read again, a key may name another account of the file: the choice was not made for that one.
         const before = prior.get(id);
+        const kept = before && !sameListed(before, row) ? undefined : current.current.get(id);
         const again = kept && before ? reoffered(kept, before, row) : kept;
         const own = unsaved.current.has(id) || recent.current.has(id);
         if (again && (own || again !== kept)) {

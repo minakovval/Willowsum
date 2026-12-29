@@ -66,6 +66,8 @@ interface Model {
   decide?: () => Reply | Promise<Reply | undefined> | undefined;
   accounts?: () => Promise<unknown> | undefined;
   parse?: () => Reply | undefined;
+  /** The rows the server lists now, in place of `rows`. */
+  listed?: () => ReturnType<typeof row>[] | undefined;
 }
 
 function api(m: Model = {}) {
@@ -92,7 +94,7 @@ function api(m: Model = {}) {
       }),
     [`GET /v1/import/batches/${BATCH}/accounts`]: async () => {
       // As the server: the rows carry the decisions saved before this read began.
-      const now = rows.map((r) => {
+      const now = (m.listed?.() ?? rows).map((r) => {
         const d = decided.get(`${r.parts[0]!.fileId}|${r.parts[0]!.key ?? "own"}`);
         return d?.action ? { ...r, decision: d.action, balances: d.balances ?? [] } : r;
       });
@@ -571,4 +573,107 @@ describe("ENG-08@engine AC12: the card of «Перевірка» and the questio
     expect(fileCard()).toBeNull();
     expect(screen.queryByText(/ваші гроші чи ваш борг/)).toBeNull();
   });
+});
+
+describe("IMP-08@engine FR2: a choice belongs to the account it was made for, not to its key", () => {
+  const settled = () => new Promise((r) => setTimeout(r, 300));
+  /** `a0` names another account after the file is read again; the server has dropped what was said of the old one. */
+  function moving(proposed: Record<string, unknown>, reply: Reply) {
+    let moved = false;
+    const model = api({
+      rows: [row(F1, "a0", "…4417", proposed), row(F1, "a1", "Savings")],
+      reading: readingOf([moneyField]),
+      answer: () => {
+        moved = true;
+        model.decided.clear();
+        return reply;
+      },
+      listed: () => (moved ? [row(F1, "a0", "Savings"), row(F1, "a1", "…4417")] : undefined),
+    });
+    return model;
+  }
+  const answered = ok({ state: "parsed", parseId: PARSE, reopened: [] });
+
+  it("ENG-08@engine FR4: a choice is not moved onto another account that took its key after an answer", async () => {
+    const { client, decided } = moving({}, answered);
+    renderAt(at, client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: /Це мій наявний: Daily/ }));
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("ENG-08@engine FR4: nor after a 409, when the file was read again elsewhere", async () => {
+    const { client, decided } = moving({}, problem(409, "BATCH_STATE_CONFLICT"));
+    renderAt(at, client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: /Це мій наявний: Daily/ }));
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("IMP-08@engine FR2: a sure offer of one account is not kept for another under the same key", async () => {
+    const { client, decided } = moving({ proposed: sure }, answered);
+    renderAt(at, client);
+    await card("…4417");
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("ENG-08@engine FR4: the same name with another period under the same key does not keep the choice", async () => {
+    let moved = false;
+    const june = { period: { from: "2024-06-01", to: "2024-06-30" } };
+    const { client, decided } = api({
+      rows: [row(F1, "a0", "…4417"), row(F1, "a1", "Savings")],
+      reading: readingOf([moneyField]),
+      answer: () => {
+        moved = true;
+        decided.clear();
+        return answered;
+      },
+      listed: () => (moved ? [row(F1, "a0", "…4417", june), row(F1, "a1", "Savings")] : undefined),
+    });
+    renderAt(at, client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: /Це мій наявний: Daily/ }));
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("IMP-08@engine FR2: an offer that is not sure is not chosen beforehand", async () => {
+    const { client, sent } = api({
+      rows: [row(F1, null, "Card", { proposed: { ...sure, sure: false } })],
+    });
+    renderAt(at, client);
+    await card("Card");
+    await settled();
+    expect(sent("/decisions")).toEqual([]);
+    expect(closed()).toBe(true);
+  });
+
+  it("ENG-08@engine FR4: an account of another currency is not a variant", async () => {
+    const { client } = api({ rows: [row(F1, null, "Card", { currency: "USD" })] });
+    renderAt(at, client);
+    const one = await card("Card");
+    expect(one.queryByRole("button", { name: /Це мій наявний: Daily/ })).toBeNull();
+  });
+});
+
+describe("IMP-08@engine FR2: the step says why an account is offered and never offers one for its currency", () => {
+  for (const sureFlag of [true, false])
+    it(`IMP-08@engine FR2: the card says why the account is offered, sure=${sureFlag}`, async () => {
+      const proposed = { accountId: ACC1, sure: sureFlag, reasons: [{ kind: "number" }] };
+      const { client } = api({ rows: [row(F1, "a0", "…9999", { proposed }), row(F1, "a1", "Savings")] });
+      renderAt(at, client);
+      const c = await card("…9999");
+      const line = c.getByText(/збігається номер картки чи рахунку/).parentElement!;
+      expect(/перевірте/i.test(line.textContent!)).toBe(!sureFlag);
+      expect(line.textContent!.startsWith("!")).toBe(!sureFlag);
+      expect((await card("Savings")).queryByRole("button", { name: /Це мій наявний/ })).toBeNull();
+    });
 });

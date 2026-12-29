@@ -107,7 +107,7 @@ export interface Variant {
 
 const last4 = (text: string | null | undefined): string | null => /(\d{4})\s*$/.exec(text ?? "")?.[1] ?? null;
 
-/** One-tap variants from facts only: the offer, the one account with the same last 4 digits, else in the same currency. */
+/** One-tap variants from facts only: the offer, the one account with the same last 4 digits. */
 export function variantsOf(row: AccountRow, accounts: readonly AccountItem[], mayCreate: boolean): Variant[] {
   const fit = accounts.filter((a) => !row.currency || a.currencies.some((c) => c.currency === row.currency));
   const out: Variant[] = [];
@@ -119,9 +119,6 @@ export function variantsOf(row: AccountRow, accounts: readonly AccountItem[], ma
   const tail = last4(row.name);
   const same = tail === null ? [] : fit.filter((a) => last4(a.number?.masked) === tail);
   if (same.length === 1) add(same[0]!, "importAccounts.engine.why.number");
-  // Never an account whose number differs from the one the file names.
-  else if (out.length === 0 && row.currency && fit.length === 1 && !(tail && last4(fit[0]!.number?.masked)))
-    add(fit[0]!, "importAccounts.engine.why.currency");
   if (mayCreate) out.push({ action: "create" });
   return out;
 }
