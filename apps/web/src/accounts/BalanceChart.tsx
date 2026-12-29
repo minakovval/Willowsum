@@ -7,7 +7,8 @@ const HEIGHT = 150;
 
 /**
  * GRID-02@PoC FR 16, AC9 (CHT-01 FR 12): the tools of the balance chart beside the card's heading — the shared period
- * switch «1М · 3М · 1Р · Усе». No view button: no other view of this chart is planned (owner's decision 2026-12-29).
+ * switch «1М · 3М · 1Р · Усе». No view button in the PoC: it comes back with the
+ * chart's other views in the accounts release (owner's decision 2026-12-29).
  */
 export function BalanceChartTools({
   range,
