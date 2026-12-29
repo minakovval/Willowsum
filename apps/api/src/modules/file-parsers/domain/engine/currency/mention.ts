@@ -38,6 +38,9 @@ const UNKNOWN: readonly string[] = Object.freeze([]);
 /** Lines above a table and column names are longer than cells. */
 const MAX_LINE_CHARS = 512;
 
+/** A short form where a column name says its money: in brackets, after a comma, or as the last word. */
+const NAMED_SHORT = /[([]\s*([\p{L}.]{2,4})\s*[)\]]|(?:,|\s)\s*([\p{L}.]{2,4})$/gu;
+
 const plain = (text: string, bound: number = MAX_LINE_CHARS): string =>
   stripInvisible(text.slice(0, bound)).normalize("NFC").trim();
 
@@ -54,6 +57,12 @@ export function mentionOf(text: string, place: MentionPlace): Mention {
       sign === "$" ? DOLLAR_LETTERS.exec(seen.slice(Math.max(0, index - 3), index))?.[0] : undefined;
     const own = letters === undefined ? undefined : data.DOLLAR_PREFIXES.get(letters);
     shared.push(own ?? data.SIGNS[sign.toLowerCase()] ?? UNKNOWN);
+  }
+  if (place === "header") {
+    for (const [, bracketed, last] of seen.matchAll(NAMED_SHORT)) {
+      const named = shortForm((bracketed ?? last)!);
+      if (named) shared.push(named);
+    }
   }
   if (place === "cell" && seen.length === 3 && isCurrencyCode(seen.toUpperCase())) {
     return { codes: [seen.toUpperCase()], shared };

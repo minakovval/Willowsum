@@ -87,7 +87,7 @@ import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput }
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
 import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
-import { besideOf, directionCell, mayBeMoney, namesFee, readTable, type Table } from "./roles.ts";
+import { besideOf, directionCell, mayBeMoney, namesFee, namesMoney, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
 import {
   knownMeaning,
@@ -1027,7 +1027,11 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   if (unreadColumns.some(({ filled }) => filled.some(Boolean))) return null;
   const cellsOf = (column: number) => data.map((record) => context.input.cells[record]![column] ?? "");
   // Whole figures that grow by one are taken for a counter and codes for currencies, whatever the header says of money.
-  const counted = [...figures.values()].filter((own) => own.excluded && !own.hint.quantity);
+  // A quantity is no money, unless its name speaks of money too («Paid units») beside a column nobody names an amount.
+  const counted = [...figures.values()].filter(
+    ({ column, excluded, hint: own }) =>
+      excluded && (!own.quantity || (!hint.amount && namesMoney(headers[column]!))),
+  );
   const beside = [...texts, ...currencies, ...counted.map((own) => own.column)];
   if (beside.some((column) => mayBeMoney(headers[column]!, cellsOf(column), hint.amount))) return null;
   const only = judgeFee(context, { amount, balance: null }, true);
@@ -1667,7 +1671,7 @@ function variantsOf<T extends AmountColumns | number | null>(all: readonly T[], 
 }
 
 function currencyOf(
-  { input, table }: Context,
+  { input, table, figureLines }: Context,
   read: Read,
   direction: Direction,
   signed: ReadonlyMap<number, Decimal | null>,
@@ -1694,6 +1698,7 @@ function currencyOf(
       signed,
       bySign: direction.kind === "sign",
       lines: input.lines ?? [],
+      printed: figureLines.map((line) => line.mention),
       chosenCurrency: input.chosenCurrency ?? null,
       country: input.country ?? null,
       answer: answers?.currency,

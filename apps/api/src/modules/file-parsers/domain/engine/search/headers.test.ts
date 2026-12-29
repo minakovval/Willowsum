@@ -35,7 +35,8 @@ describe.each(Object.entries(HEADER_ROWS))("%s", (language, words) => {
     const result = search([[words.date, words.amount, words.text, words.balance], ...rows]);
     expect({ amount: result.amount, balance: result.balance }).toEqual({ amount: 1, balance: 3 });
     expect(result.columns.map((rule) => rule.value)).toEqual(["date", "amount", "description", "balance"]);
-    expect(openFields(result)).toEqual([]);
+    // A sign several currencies share, with no account currency to settle it, is asked about (ENG-05@engine FR 3).
+    expect(openFields(result)).toEqual(/\(\p{Sc}\)/u.test(words.amount) ? ["currency"] : []);
     expect(signed(result)).toEqual(AMOUNTS.map((cents) => (cents / 100).toFixed(2)));
   });
 
