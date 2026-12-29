@@ -65,7 +65,7 @@ describe("ENG-09@engine: a change", () => {
     save();
     const list = await screen.findByRole("region", { name: "Раніше додано за старою відповіддю" });
     expect(plain(list.textContent)).toContain("synthetic-1.csv");
-    expect(plain(list.textContent)).toContain("Операцій: 41");
+    expect(plain(list.textContent)).toContain("Операцій в імпорті: 41");
     expect(screen.getByText("Діятимуть із наступного файлу.")).toBeTruthy();
     expect(screen.getByText("Змін немає")).toBeTruthy();
     expect(writes(calls)).toEqual([
@@ -396,7 +396,7 @@ describe("ENG-09@engine: when a request fails or is repeated", () => {
       ...listed(),
       [`GET /v1/import/batches/${rows[0]!.batchId}`]: ok(preview),
       [`GET /v1/import/batches/${rows[0]!.batchId}/rollback`]: ok(counts),
-      [`POST /v1/import/batches/${rows[0]!.batchId}/rollback`]: "network",
+      [`POST /v1/import/batches/${rows[0]!.batchId}/rollback`]: problem(403, "FORBIDDEN"),
       [`GET /v1/import/batches/${rows[1]!.batchId}`]: ok(preview),
       [`GET /v1/import/batches/${rows[1]!.batchId}/rollback`]: ok(counts),
     });

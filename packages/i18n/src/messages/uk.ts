@@ -3177,7 +3177,7 @@ export const uk = {
   "accountMemory.affected.title": "Раніше додано за старою відповіддю",
   "accountMemory.affected.text":
     "Ці операції самі не зміняться. Щоб прочитати файл по-новому, скасуйте імпорт і завантажте файл ще раз.",
-  "accountMemory.affected.count": "Операцій: {count}",
+  "accountMemory.affected.count": "Операцій в імпорті: {count}",
   "accountMemory.affected.added": "додано {date}",
   "accountMemory.affected.cancelled": "імпорт скасовано",
   "accountMemory.affected.closed": "Скасувати цей імпорт не можна",

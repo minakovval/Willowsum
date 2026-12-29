@@ -3193,7 +3193,7 @@ export const en: Messages = {
   "accountMemory.affected.title": "Added earlier with the old answer",
   "accountMemory.affected.text":
     "These transactions do not change by themselves. To read the file the new way, cancel the import and upload the file again.",
-  "accountMemory.affected.count": "Transactions: {count}",
+  "accountMemory.affected.count": "Transactions in the import: {count}",
   "accountMemory.affected.added": "added {date}",
   "accountMemory.affected.cancelled": "import cancelled",
   "accountMemory.affected.closed": "This import cannot be cancelled",

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatDate, formatNumber, useI18n } from "@willowsum/i18n";
+import { formatNumber, useI18n } from "@willowsum/i18n";
 import { Banner, Button, ChangedValue } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { loadBatch } from "../../import/api.ts";
 import { RollbackDialog } from "../../import/RollbackDialog.tsx";
 import { rollbackBatch, type RollbackMode } from "../../import/resultApi.ts";
+import { whenText } from "../../import/resultModel.ts";
 import { failureOf, type Failure } from "../../import/useReviewStep.ts";
 import { refreshReviewCount } from "../../transactions/reviewCount.ts";
 import type { Affected, FieldName } from "./memoryModel.ts";
@@ -12,7 +13,9 @@ import type { Affected, FieldName } from "./memoryModel.ts";
 /** One saved change: the version is the one the server answered. */
 export type Change = { readonly formatId: string; readonly field: FieldName; readonly version: number };
 
-type Found = { kind: "loading" } | { kind: "error" } | { kind: "ready"; items: Affected[]; more: boolean };
+/** One import: the server answers one item per file, and the count of each is that of the whole import. */
+type Row = Omit<Affected, "fileId" | "fileName" | "accountId"> & { fileNames: string[] };
+type Found = { kind: "loading" } | { kind: "error" } | { kind: "ready"; items: Row[]; more: boolean };
 type Target = { batchId: string; appliedAt: string; until: string };
 /** What did not work for one import, told on its row. */
 type Failed = { batchId: string; step: "open" | "rollback" | "unknown" };
@@ -31,7 +34,8 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
   const [failure, setFailure] = useState<Failure | null>(null);
   const [cancelled, setCancelled] = useState<ReadonlySet<string>>(new Set());
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+  const busy = useRef(false);
   const [failed, setFailed] = useState<Failed | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -56,7 +60,13 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
         more ||= a.data.more;
         for (const item of a.data.items) items.set(`${item.batchId}/${item.fileId}`, item);
       }
-      const newest = [...items.values()].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+      const imports = new Map<string, Row>();
+      for (const { batchId, fileName, appliedAt, transactions, cancellable } of items.values()) {
+        const row = imports.get(batchId);
+        if (row) row.fileNames.push(fileName);
+        else imports.set(batchId, { batchId, appliedAt, transactions, cancellable, fileNames: [fileName] });
+      }
+      const newest = [...imports.values()].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
       setFound({ kind: "ready", items: newest, more });
     });
     return () => {
@@ -64,16 +74,31 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
     };
   }, [api, accountId, changes, attempt]);
 
-  const ask = async (item: Affected) => {
-    setOpening(true);
+  // For an import whose button is gone: focus goes to the list's heading.
+  const focusTitle = useCallback(() => void setTimeout(() => title.current?.focus(), 0), []);
+  const close = useCallback(
+    (batchId: string) => {
+      setClosed((was) => new Set(was).add(batchId));
+      focusTitle();
+    },
+    [focusTitle],
+  );
+
+  const ask = async (item: Row) => {
+    if (busy.current) return;
+    busy.current = true;
+    setOpening(item.batchId);
     setFailed(null);
     setFailure(null);
     const b = await loadBatch(api, item.batchId);
-    setOpening(false);
+    busy.current = false;
+    setOpening(null);
     if (!b.ok) return setFailed({ batchId: item.batchId, step: "open" });
     const until = b.data.rollbackUntil;
-    if (b.data.state === "rolled-back") setCancelled((was) => new Set(was).add(item.batchId));
-    else if (b.data.state !== "applied" || !until) setClosed((was) => new Set(was).add(item.batchId));
+    if (b.data.state === "rolled-back") {
+      setCancelled((was) => new Set(was).add(item.batchId));
+      focusTitle();
+    } else if (b.data.state !== "applied" || !until || b.data.cancelAllowed === false) close(item.batchId);
     else setTarget({ batchId: item.batchId, appliedAt: item.appliedAt, until });
   };
 
@@ -87,7 +112,15 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
       // The answer may be lost: the batch says whether it was cancelled.
       const b = o.ok ? null : await loadBatch(api, target.batchId);
       setRolling(false);
-      if (!o.ok && b && !b.ok) {
+      const done = o.ok || (b?.ok === true && b.data.state === "rolled-back");
+      // A retry cannot succeed: the time to cancel has passed.
+      if (!done && !o.ok && o.kind === "problem" && o.problem.code === "IMPORT_ROLLBACK_EXPIRED") {
+        close(target.batchId);
+        return true;
+      }
+      // Only a refusal says that nothing was cancelled: after no answer or a 5xx the server may still finish.
+      const refused = !o.ok && o.kind === "problem" && o.problem.status < 500;
+      if (!o.ok && b && (!b.ok || (b.data.state !== "rolled-back" && !refused))) {
         // Not known: the dialog's «не вдалося» would be untrue, the row says what to do.
         setFailed({ batchId: target.batchId, step: "unknown" });
         return true;
@@ -99,11 +132,10 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
       }
       setCancelled((was) => new Set(was).add(target.batchId));
       void refreshReviewCount(api);
-      // The button that opened the dialog is gone: focus goes to the list's heading.
-      setTimeout(() => title.current?.focus(), 0);
+      focusTitle();
       return true;
     },
-    [api, target],
+    [api, target, close, focusTitle],
   );
 
   if (found.kind === "loading") return null;
@@ -128,14 +160,16 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
             count: formatNumber(locale, String(item.transactions)),
           });
           return (
-            <li key={`${item.batchId}/${item.fileId}`} className="ws-divided-item">
+            <li key={item.batchId} className="ws-divided-item">
               <span className="acm-main">
-                <bdi>{item.fileName}</bdi>
+                {item.fileNames.map((name, n) => (
+                  <bdi key={n}>{name}</bdi>
+                ))}
                 <span className="imp-note">
                   {cancelled.has(item.batchId) ? (
                     <ChangedValue before={count} after={t("accountMemory.affected.cancelled")} />
                   ) : (
-                    `${count}, ${t("accountMemory.affected.added", { date: formatDate(locale, item.appliedAt.slice(0, 10)) })}`
+                    `${count}, ${t("accountMemory.affected.added", { date: whenText(locale, item.appliedAt) })}`
                   )}
                 </span>
                 {failed?.batchId === item.batchId ? (
@@ -149,8 +183,8 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
               ) : (
                 <Button
                   label={t("importDone.cancel.action")}
-                  ariaLabel={`${t("importDone.cancel.action")}: ${item.fileName}`}
-                  loading={opening}
+                  ariaLabel={`${t("importDone.cancel.action")}: ${item.fileNames.join(", ")}`}
+                  loading={opening === item.batchId}
                   onClick={() => void ask(item)}
                 />
               )}
