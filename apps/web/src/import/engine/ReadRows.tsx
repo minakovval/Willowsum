@@ -87,6 +87,14 @@ const MARK_WORDS: Readonly<Record<string, string>> = {
   total: "possible-total",
   balance: "possible-balance",
   dateAbove: "date-from-row-above",
+  outsidePeriod: "outside-period",
+  before1970: "before-1970",
+  // `not-yet-posted` always comes with `after-upload`, so it has no words of its own.
+  afterUpload: "after-upload",
+  monthDoubtful: "month-doubtful",
+  yearPlace: "year-place-doubtful",
+  calendar: "calendar-inferred",
+  dateOrder: "conflicting-orders",
 };
 export function Marks({ row }: { row: EngineRow }) {
   const { t } = useI18n();
