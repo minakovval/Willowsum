@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
@@ -91,6 +91,11 @@ export function useReading(batchId: string, fileId: string, round: number) {
 
 const SHEET_REASONS = ["sheet-empty", "no-operations", "rows-unread"];
 
+/** Sums typed and not saved, by record, kept above the lists; `of` says which row each was typed for. */
+type Drafts = Map<number, { of: string; sum: string | null }>;
+const rowId = (r: EngineRow) => JSON.stringify([r.record, r.row, r.text, r.currency]);
+const sumsOf = (set: Answers) => Object.values(set.tables ?? {}).flatMap((x) => x.debited ?? []);
+
 interface ReadRowsProps {
   readonly batchId: string;
   readonly fileId: string;
@@ -100,12 +105,13 @@ interface ReadRowsProps {
   readonly typable: ReadonlySet<number>;
   readonly typed: number;
   readonly posting: boolean;
+  readonly drafts: Drafts;
   readonly onType: (row: number) => void;
   /** Resolves to whether the answer was saved. */
   readonly onAnswer: (set: Answers, clear?: Cleared) => Promise<boolean>;
 }
 
-export type FileRowsProps = Omit<ReadRowsProps, "reading" | "onAnswer"> & {
+export type FileRowsProps = Omit<ReadRowsProps, "reading" | "onAnswer" | "drafts"> & {
   /** The person has just answered about the file: its rows are shown at once. */
   readonly answered: boolean;
   /** The batch has several files: the card says which it is of. */
@@ -133,6 +139,7 @@ export function FileRows(props: FileRowsProps) {
   const { t } = useI18n();
   const { fileId, onReading } = props;
   const { reading, retry } = useReading(props.batchId, fileId, props.round);
+  const [drafts] = useState<Drafts>(() => new Map());
   useEffect(() => onReading(fileId, reading), [fileId, onReading, reading]);
   if (typeof reading === "string" || !reading)
     return (
@@ -155,6 +162,7 @@ export function FileRows(props: FileRowsProps) {
     <ReadRows
       {...props}
       reading={reading}
+      drafts={drafts}
       onAnswer={(set, clear) => props.onAnswer(reading.parseId, set, clear)}
     />
   );
@@ -179,7 +187,24 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
       .filter((field) => field !== "debited")
       .map((field) => ({ table: Number(table), field })),
   );
-  const sheets = [...new Set(reading.blocks.flatMap((b) => b.sheets))];
+  // A delimited file is one sheet with no name: it has no list of sheets.
+  const sheets = [...new Set(reading.blocks.flatMap((b) => b.sheets))].filter(Boolean);
+  const skippedSheets = reading.skippedSheets.filter((s) => s.name);
+  // ENG-08@engine edge case 10: the answer that failed can be sent again.
+  const [sent, setSent] = useState<Parameters<ReadRowsProps["onAnswer"]> | null>(null);
+  const onAnswer: ReadRowsProps["onAnswer"] = async (set, clear) => {
+    setSent([set, clear]);
+    const saved = await props.onAnswer(set, clear);
+    // A saved sum is no draft, unless typed over meanwhile.
+    for (const x of saved ? sumsOf(set) : [])
+      if (props.drafts.get(x.record)?.sum === x.value.replace("-", "")) props.drafts.delete(x.record);
+    return saved;
+  };
+  const keep: Keep = (record, of, sum) => {
+    props.drafts.set(record, { of, sum });
+    setSent((was) => (was && sumsOf(was[0]).some((x) => x.record === record) ? null : was));
+  };
+  const listProps = { ...props, onAnswer, keep };
   const id = useId();
   const title = t("importRead.title", { rows: rowsText(t, locale, counts.operations + skipped) });
   return (
@@ -204,21 +229,21 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
           key={group.class}
           label={t(`importRead.group.${group.class}` as MessageKey, { n: num(group.count) })}
         >
-          <Rows key={reading.parseId} {...props} view="skipped" kind={group.class} />
+          <Rows key={reading.parseId} {...listProps} view="skipped" kind={group.class} />
         </Group>
       ))}
       <Group label={t("importRead.group.read", { n: num(counts.operations) })}>
-        <Rows key={reading.parseId} {...props} view="operations" kind={null} />
+        <Rows key={reading.parseId} {...listProps} view="operations" kind={null} />
         {answered.map(({ table, field }) => (
           <Button
             key={`${table}:${field}`}
             loading={props.posting}
             label={t("importRead.answer.change", { field: t(headingOf(field)) })}
-            onClick={() => void props.onAnswer({}, [{ table, field }])}
+            onClick={() => void onAnswer({}, [{ table, field }])}
           />
         ))}
       </Group>
-      {sheets.length + reading.skippedSheets.length > 0 ? (
+      {sheets.length + skippedSheets.length > 0 ? (
         <>
           <h4>{t("importRead.sheets")}</h4>
           <ul className="imp-read-list">
@@ -227,7 +252,7 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
                 <bdi>{name}</bdi> — {t("importRead.sheet.read")}
               </li>
             ))}
-            {reading.skippedSheets.map((s) => (
+            {skippedSheets.map((s) => (
               <li key={s.name}>
                 <bdi>{s.name}</bdi> —{" "}
                 {t("importRead.sheet.skipped", {
@@ -252,11 +277,15 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
             failed.failure.supportId && {
               text: t("importCard.failed.code", { code: failed.failure.supportId }),
             })}
+          {...(!failed.conflict &&
+            sent && { action: { label: t("importCard.retry"), onAction: () => void onAnswer(...sent) } })}
         />
       ) : null}
     </section>
   );
 }
+
+type Keep = (record: number, of: string, sum: string | null) => void;
 
 /** The card's heading of an answered field is its name here too. */
 const HEADING_OF: Readonly<Record<string, string>> = {
@@ -284,7 +313,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 const OnceOpen = ({ children }: { children: ReactNode }) => <div className="imp-card-field">{children}</div>;
 
-function Rows(props: ReadRowsProps & { view: "operations" | "skipped"; kind: string | null }) {
+function Rows(props: ReadRowsProps & { keep: Keep; view: "operations" | "skipped"; kind: string | null }) {
   const { batchId, fileId, view, kind } = props;
   const { t } = useI18n();
   const api = useAuthApi();
@@ -338,7 +367,7 @@ function Rows(props: ReadRowsProps & { view: "operations" | "skipped"; kind: str
     <>
       <ul className="imp-read-list">
         {items.map((r) => (
-          <li key={r.record}>
+          <li key={rowId(r)}>
             <Row {...props} row={r} originalPage={originalPage} />
           </li>
         ))}
@@ -355,13 +384,19 @@ function Rows(props: ReadRowsProps & { view: "operations" | "skipped"; kind: str
 
 /** One row: its date and words, the amount of an operation or the reason it is none. */
 function Row(
-  props: ReadRowsProps & { row: EngineRow; originalPage: (page: number) => ReturnType<typeof loadOriginal> },
+  props: ReadRowsProps & {
+    keep: Keep;
+    row: EngineRow;
+    originalPage: (page: number) => ReturnType<typeof loadOriginal>;
+  },
 ) {
   const { row, reading, typable, originalPage } = props;
   const { t, locale } = useI18n();
-  const [cells, setCells] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [sum, setSum] = useState<string | null>(null);
+  const [cells, setCells] = useState<readonly string[]>([]);
+  const of = rowId(row);
+  const [draft] = useState(() => props.drafts.get(row.record));
+  const [editing, setEditing] = useState(draft?.of === of);
+  const [sum, setSum] = useState(draft?.of === of ? draft.sum : null);
   const wordless = row.text === null && row.row !== null;
   useEffect(() => {
     if (!wordless) return;
@@ -369,7 +404,7 @@ function Row(
     const at = row.row!;
     void originalPage(Math.ceil(at / ORIGINAL_PAGE_ROWS)).then((o) => {
       const found = o.ok ? o.data.rows.find((x) => x.row === at) : undefined;
-      if (live && found) setCells(found.cells.filter((c) => c.trim() !== "").join(" · "));
+      if (live && found) setCells(found.cells.filter((c) => c.trim() !== ""));
     });
     return () => {
       live = false;
@@ -383,7 +418,12 @@ function Row(
       .pop() ?? 0;
   const yours = reading.answers.tables?.[String(table)]?.debited?.some((x) => x.record === row.record);
   const read = row.reason === null;
-  const words = row.text ?? cells;
+  const words = (row.text ? [row.text] : cells).map((word, i) => (
+    <Fragment key={i}>
+      {i > 0 ? " · " : null}
+      <bdi>{word}</bdi>
+    </Fragment>
+  ));
   const why = read ? null : reasonOf(row);
   const save = () => {
     // The typed sum keeps the direction the row was read with.
@@ -397,11 +437,11 @@ function Row(
     <>
       <p>
         {row.date ? `${formatDate(locale, row.date)} · ` : null}
-        {words ? (
-          <bdi>{words}</bdi>
-        ) : row.row !== null ? (
-          t("importRead.row", { row: formatNumber(locale, String(row.row)) })
-        ) : null}
+        {words.length > 0
+          ? words
+          : row.row !== null
+            ? t("importRead.row", { row: formatNumber(locale, String(row.row)) })
+            : null}
         {row.amount && row.currency ? (
           <>
             {" "}
@@ -421,7 +461,10 @@ function Row(
               label={t("importRead.amount")}
               currency={row.currency}
               value={sum}
-              onChange={setSum}
+              onChange={(next) => {
+                props.keep(row.record, of, next);
+                setSum(next);
+              }}
             />
             <Button
               label={t("importRead.save")}
@@ -434,7 +477,7 @@ function Row(
           <Button
             label={t("importRead.change")}
             {...(row.row !== null && {
-              "aria-label": t("importRead.change.of", {
+              ariaLabel: t("importRead.change.of", {
                 row: formatNumber(locale, String(row.row)),
               }),
             })}
@@ -445,7 +488,7 @@ function Row(
       {!read && row.row !== null && typable.has(row.row) ? (
         <Button
           label={t("importRead.type")}
-          aria-label={t("importRead.type.of", { row: formatNumber(locale, String(row.row)) })}
+          ariaLabel={t("importRead.type.of", { row: formatNumber(locale, String(row.row)) })}
           onClick={() => props.onType(row.row!)}
         />
       ) : null}

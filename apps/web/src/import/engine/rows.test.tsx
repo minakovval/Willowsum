@@ -590,4 +590,201 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     expect(plain(s.textContent)).toContain("Пропущено: 3");
     expect(plain(within(s).getByRole("heading", { level: 3 }).textContent)).toBe("У файлі 7 рядків");
   });
+
+  const PARSE_2 = "00000000-0000-4000-8000-0000000000a2";
+  const tableAt = (firstRecord: number) => ({ firstRecord, columns: [], rows: 1 });
+  const byRate = (record: number) => row(record, { rateDate: "2024-05-03" });
+
+  it("ENG-08@engine FR6: a typed sum goes to the table its row is of", async () => {
+    const { client, calls } = api(
+      { reading: counted({ tables: [tableAt(0), tableAt(10)] }) },
+      rowsRoute(() => ({ items: [byRate(12)] })),
+    );
+    show(client);
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await open(s, /^Змінити суму/);
+    await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
+    await open(s, /^Зберегти суму$/);
+    await waitFor(() =>
+      expect(answers(calls)).toEqual([
+        { parseId: PARSE, set: { tables: { "10": { debited: [{ record: 12, value: "-13.10" }] } } } },
+      ]),
+    );
+  });
+
+  it("ENG-08@engine FR11: after an answer the open list is of the new reading; zero is no sum to save", async () => {
+    let asks = 0;
+    const { client, calls } = api(
+      { reading: counted(), after: counted({ parseId: PARSE_2 }) },
+      rowsRoute(() => ({ items: [{ ...byRate(1), text: asks++ ? "Second reading" : "First reading" }] })),
+    );
+    show(client);
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await open(s, /^Змінити суму/);
+    const field = within(s).getByLabelText(/Списано з рахунку/);
+    await userEvent.type(field, "0,00");
+    await open(s, /^Зберегти суму$/);
+    expect(answers(calls)).toEqual([]);
+    await userEvent.clear(field);
+    await userEvent.type(field, "13,10");
+    await open(s, /^Зберегти суму$/);
+    expect(await screen.findByText("Second reading")).toBeTruthy();
+    expect(screen.queryByText("First reading")).toBeNull();
+  });
+
+  it("ENG-08@engine FR11: saving one sum keeps the sum typed for another row", async () => {
+    const { client, calls } = api(
+      { reading: counted(), after: counted({ parseId: PARSE_2 }) },
+      rowsRoute(() => ({ items: [byRate(1), byRate(2)] })),
+    );
+    show(client);
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await userEvent.click(within(s).getAllByRole("button", { name: /^Змінити суму/ })[0]!);
+    await userEvent.type(within(s).getAllByLabelText(/Списано з рахунку/)[0]!, "13,10");
+    await userEvent.click(within(s).getAllByRole("button", { name: /^Змінити суму/ })[0]!);
+    await userEvent.type(within(s).getAllByLabelText(/Списано з рахунку/)[1]!, "14,20");
+    await userEvent.click(within(s).getAllByRole("button", { name: /^Зберегти суму$/ })[0]!);
+    await waitFor(() => expect(answers(calls)).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 500));
+    expect([...document.querySelectorAll("input")].map((x) => x.value).join()).toContain("14,20");
+  });
+
+  it("ENG-08@engine FR11: «Змінити суму» names its row", async () => {
+    show(
+      api(
+        { reading: counted() },
+        rowsRoute(() => ({ items: [byRate(1)] })),
+      ).client,
+    );
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await within(s).findByText("Purchase 1");
+    expect(within(s).getByRole("button", { name: /^Змінити суму, рядок 2/ })).toBeTruthy();
+  });
+
+  it("ENG-08@engine edge case 10: a failed «Змінити відповідь» offers «Спробувати ще раз», which sends it again", async () => {
+    const { client, calls } = api(
+      {
+        reading: counted({ answers: { tables: { "0": { dateOrder: "mdy" } } } }),
+        answer: () => problem(500, "INTERNAL_ERROR"),
+      },
+      rowsRoute(() => ({ items: [row(1)] })),
+    );
+    show(client);
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await within(s).findByText("Purchase 1");
+    await open(s, /^Змінити відповідь: /);
+    await userEvent.click(await within(s).findByRole("button", { name: "Спробувати ще раз" }));
+    await waitFor(() => expect(answers(calls)).toHaveLength(2));
+    expect(answers(calls)[1]).toEqual(answers(calls)[0]);
+  });
+
+  it("ENG-08@engine edge case 10: a sum saved by «Спробувати ще раз» leaves no open field; one typed over is not sent", async () => {
+    let fail = true;
+    const { client, calls } = api(
+      {
+        reading: counted(),
+        after: counted({ parseId: PARSE_2 }),
+        answer: () => (fail ? problem(500, "INTERNAL_ERROR") : (undefined as unknown as Reply)),
+      },
+      rowsRoute(() => ({ items: [byRate(1)] })),
+    );
+    show(client);
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await open(s, /^Змінити суму/);
+    const field = () => within(s).getByLabelText(/Списано з рахунку/);
+    await userEvent.type(field(), "13,10");
+    await open(s, /^Зберегти суму$/);
+    await within(s).findByRole("button", { name: "Спробувати ще раз" });
+    await userEvent.clear(field());
+    await userEvent.type(field(), "14,20");
+    expect(within(s).queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
+    await open(s, /^Зберегти суму$/);
+    await within(s).findByRole("button", { name: "Спробувати ще раз" });
+    fail = false;
+    await open(s, /^Спробувати ще раз$/);
+    await waitFor(() => expect(within(s).queryByLabelText(/Списано з рахунку/)).toBeNull());
+    expect(answers(calls)).toHaveLength(3);
+    expect(answers(calls)[2]).toEqual(answers(calls)[1]);
+  });
+
+  it.each([
+    ["the same row", "Purchase 1", "13,10"],
+    ["another row", "Another purchase", null],
+  ])(
+    "ENG-08@engine FR11: after a 409 with a new reading the typed sum stays only with %s",
+    async (_, text, kept) => {
+      let parse = PARSE;
+      const { client } = api(
+        {
+          reading: counted(),
+          answer: () => {
+            parse = PARSE_2;
+            return problem(409, "BATCH_STATE_CONFLICT");
+          },
+        },
+        {
+          [`GET ${FILE}/reading`]: (): Reply => ({
+            status: 200,
+            body: { reading: counted({ parseId: parse }) },
+          }),
+          ...rowsRoute(() => ({ items: [{ ...byRate(1), text: parse === PARSE ? "Purchase 1" : text }] })),
+        },
+      );
+      show(client);
+      const s = await section();
+      await open(s, /^Операції: 4$/);
+      await open(s, /^Змінити суму/);
+      await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
+      await open(s, /^Зберегти суму$/);
+      await within(s).findByText(/перечитано/);
+      if (parse === PARSE_2 && text !== "Purchase 1") await within(s).findByText(text);
+      if (kept)
+        await waitFor(() =>
+          expect((within(s).getByLabelText(/Списано з рахунку/) as HTMLInputElement).value).toContain(kept),
+        );
+      else {
+        expect(within(s).queryByLabelText(/Списано з рахунку/)).toBeNull();
+        expect(within(s).getByRole("button", { name: /^Змінити суму/ })).toBeTruthy();
+      }
+    },
+  );
+
+  it("ENG-08@engine FR11: a file with no named sheets has no list of sheets; a sheet name is kept apart", async () => {
+    const block = { id: 1, last4: null, currency: null, owner: { value: null, basis: "none" as const } };
+    const sheet = (name: string) =>
+      counted({ blocks: [{ ...block, sheets: [name], records: 4, marks: [] }] });
+    show(api({ reading: sheet("") }).client);
+    expect(within(await section()).queryByRole("heading", { name: "Аркуші файлу" })).toBeNull();
+    cleanup();
+    show(
+      api({
+        reading: counted({
+          blocks: [{ ...block, sheets: ["אפריל"], records: 4, marks: [] }],
+          skippedSheets: [{ name: "הערות", reason: "no-operations" }],
+        }),
+      }).client,
+    );
+    const s = await section();
+    expect(within(s).getByText("אפריל").tagName).toBe("BDI");
+    expect(within(s).getByText("הערות").tagName).toBe("BDI");
+  });
+
+  it("ENG-08@engine edge case 11: every cell of a row without words is kept apart", async () => {
+    show(
+      api(
+        { reading: counted() },
+        rowsRoute(() => ({ items: [skipped(1, "total", "known-total", { row: 2, text: null })] })),
+      ).client,
+    );
+    const s = await section();
+    await open(s, /^Підсумки: 2$/);
+    expect((await within(s).findByText("Netflix")).tagName).toBe("BDI");
+    expect(within(s).getByText("12.50").tagName).toBe("BDI");
+  });
 });
