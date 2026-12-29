@@ -40,6 +40,7 @@ export {
   shapedAnswers,
   balanceTarget,
   withBalance,
+  REVIEW_ROWS_MAX,
   TABLE_ANSWER_KEYS,
 } from "./application/index.ts";
 export type {
