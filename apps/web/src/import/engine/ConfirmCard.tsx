@@ -40,7 +40,7 @@ const Lines = ({ option }: { option: Pick<Option, "lines"> }) => (
 );
 
 /** «У файлі: …»: the original cells of one row, as the file prints them. */
-function FileRow({ batchId, fileId, row }: { batchId: string; fileId: string; row: number }) {
+export function FileRow({ batchId, fileId, row }: { batchId: string; fileId: string; row: number }) {
   const { t } = useI18n();
   const api = useAuthApi();
   const [cells, setCells] = useState<readonly string[] | null>(null);

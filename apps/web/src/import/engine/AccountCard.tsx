@@ -1,0 +1,100 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useI18n } from "@willowsum/i18n";
+import { Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
+import { FileRow } from "./ConfirmCard.tsx";
+import "./card.css";
+
+export interface CardVariant {
+  readonly key: string;
+  readonly label: ReactNode;
+  readonly note: string | null;
+  readonly onPick: () => void;
+}
+
+/** ENG-08@engine FR 4, AC 12 (approved screen «Рахунки»): one account of the file and the choice of the app's one. */
+export function AccountCard(props: {
+  batchId: string;
+  fileId: string;
+  name: string;
+  details: string;
+  row: number | null;
+  currency: ReactNode;
+  /** The chosen account in words; null — nothing (complete) is chosen. */
+  answer: ReactNode | null;
+  variants: readonly CardVariant[];
+  /** «Інший рахунок або валюта»: the selects of the step are shown in `decision`. */
+  manual: boolean;
+  onManual: (open: boolean) => void;
+  /** What goes with a choice: the balance for today, the currencies to add, a refusal. */
+  decision: ReactNode;
+  children?: ReactNode;
+}) {
+  const { batchId, fileId, name, row, answer } = props;
+  const { t } = useI18n();
+  const [changing, setChanging] = useState(false);
+  const change = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  // The tapped variant is gone once answered: the focus goes to «Змінити».
+  useEffect(() => {
+    if (!picked.current || answer === null) return;
+    picked.current = false;
+    change.current?.querySelector("button")?.focus();
+  });
+  const open = answer === null || changing;
+  return (
+    <section className="ws-card imp-q" aria-label={name}>
+      <h3>
+        <bdi>{name}</bdi>
+      </h3>
+      <p className="imp-note">{props.details}</p>
+      {row !== null ? <FileRow batchId={batchId} fileId={fileId} row={row} /> : null}
+      {props.currency}
+      {answer !== null ? (
+        <div className="imp-card-filled" ref={change}>
+          <span>
+            {t("importAccounts.engine.answer")} <strong>{answer}</strong>
+          </span>
+          <Button
+            variant="quiet"
+            label={t("importCard.change")}
+            ariaLabel={t("importAccounts.engine.change", { name })}
+            onClick={() => setChanging(!changing)}
+          />
+        </div>
+      ) : null}
+      {open ? (
+        <>
+          <ChoiceGroup mode="action" label={t("importAccounts.engine.choose", { name })}>
+            <div className="imp-card-variants">
+              {props.variants.map((v) => (
+                <ChoiceCard
+                  key={v.key}
+                  onChoose={() => {
+                    picked.current = true;
+                    setChanging(false);
+                    props.onManual(false);
+                    v.onPick();
+                  }}
+                >
+                  <span className="imp-card-option">
+                    <strong>{v.label}</strong>
+                    {v.note ? <span className="imp-note">{v.note}</span> : null}
+                  </span>
+                </ChoiceCard>
+              ))}
+            </div>
+          </ChoiceGroup>
+          <div>
+            <Button
+              label={t("importAccounts.engine.other")}
+              ariaLabel={`${t("importAccounts.engine.other")}: ${name}`}
+              onClick={() => props.onManual(!props.manual)}
+            />
+          </div>
+        </>
+      ) : null}
+      {props.decision}
+      {props.children}
+    </section>
+  );
+}
