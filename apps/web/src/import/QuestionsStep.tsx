@@ -228,7 +228,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               reopened: step.reopened.get(f.fileId) ?? new Set(),
             })
           : null;
-      return model ? [{ file: f, parseId: reading!.parseId, model }] : [];
+      return model ? [{ file: f, reading: reading!, parseId: reading!.parseId, model }] : [];
     });
   }, [view, locale, step.reopened, askedThere]);
 
@@ -942,7 +942,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       />
       <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
         <div className="imp-q-list">
-          {cards.map(({ file, parseId, model }) => (
+          {cards.map(({ file, reading, parseId, model }) => (
             <ConfirmCard
               // A new reading is a new card: no answer or cells of the old one stay on it.
               key={`${file.fileId}:${parseId}`}
@@ -950,6 +950,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               fileId={file.fileId}
               file={file.name}
               model={model}
+              reading={reading}
               posting={step.posting.has(file.fileId)}
               failed={step.cardFailures.get(file.fileId) ?? null}
               accountsHref={stepHref(batchId, "accounts")}

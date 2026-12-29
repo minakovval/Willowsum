@@ -187,6 +187,9 @@ export function useAccountsStep(
   } | null>(null);
   const [regrouping, setRegrouping] = useState(false);
   const busy = useRef(false);
+  /** The regrouping and the reading of the step in flight: neither draws or sends over the other. */
+  const grouping = useRef<Promise<void>>(Promise.resolve());
+  const reading = useRef<Promise<void>>(Promise.resolve());
   /** The rows with an offer to join: their defaults are saved on leaving only, so the offer stays after a reload. */
   const held = useRef(new Set<string>());
   const [view, setView] = useState<AccountsView>({ kind: "loading" });
@@ -402,7 +405,7 @@ export function useAccountsStep(
         // The server reads a file again: the same choices are sent once more, by themselves, when it has.
         if (!waited && saveFailureOf(failed.out) === "busy") {
           waited = true;
-          const ready = (await settled()) && (await loadAccountRows(api, batchId));
+          const ready = (await settled()) && (await bounded(loadAccountRows(api, batchId)));
           if (!alive.current) return false;
           if (ready && ready.ok) {
             anew.current = byId(arranged(ready.data.accounts, naming.current));
@@ -462,7 +465,12 @@ export function useAccountsStep(
 
   useEffect(() => {
     let live = true;
+    let drawn = () => {};
+    reading.current = new Promise((done) => {
+      drawn = done;
+    });
     void (async () => {
+      await grouping.current; // rows being split or joined are read after it
       await saved(); // a choice on its way is saved first
       recent.current.clear();
       // Nothing chosen before the panel is sent for the new reading.
@@ -473,7 +481,8 @@ export function useAccountsStep(
         refusals.current.clear();
         engineSeen.current = false;
       }
-      const b = await loadBatch(api, batchId);
+      // Each read is bounded: «Розділити» and «Об’єднати» wait for this reading to end.
+      const b = await bounded(loadBatch(api, batchId));
       if (!live) return;
       if (!b.ok) {
         setView(
@@ -484,22 +493,25 @@ export function useAccountsStep(
         return;
       }
       const [first, a, parse, may, currency] = await Promise.all([
-        loadAccountRows(api, batchId),
-        loadActiveAccounts(api),
-        loadParse(api, batchId),
+        bounded(loadAccountRows(api, batchId)),
+        bounded(loadActiveAccounts(api)),
+        bounded(loadParse(api, batchId)),
         loadCanCreateAccounts(api),
         loadSpaceCurrency(api),
       ]);
       let [r, p] = [first, parse];
       // Entered while a file is still being read: the rows and the parse are asked again when it has been.
       if (live && isBusy(r) && (await settled()))
-        [r, p] = await Promise.all([loadAccountRows(api, batchId), loadParse(api, batchId)]);
+        [r, p] = await Promise.all([
+          bounded(loadAccountRows(api, batchId)),
+          bounded(loadParse(api, batchId)),
+        ]);
       if (!live) return;
       fallbackRef.current = currency;
       setFallback(currency);
       // ENG-08@engine FR 16: an unknown flag state fails readiness too; then nothing of the step is shown.
       if (!p.ok && p.kind === "problem" && p.problem.code === "MODULE_UNAVAILABLE") {
-        const ready = await loadReadiness(api, batchId);
+        const ready = await bounded(loadReadiness(api, batchId));
         if (!live) return;
         if (!ready.ok && ready.kind === "problem" && ready.problem.code === "MODULE_UNAVAILABLE")
           return setView({ kind: "error", failure: failureOf(ready), where: "rows" });
@@ -630,8 +642,10 @@ export function useAccountsStep(
       setRefused(new Map());
       setSaveFailed(null);
       setView({ kind: "ready" });
-      await save(sorted, fresh);
-    })();
+      const last = save(sorted, fresh);
+      drawn();
+      await last;
+    })().finally(drawn);
     return () => {
       live = false;
     };
@@ -752,36 +766,42 @@ export function useAccountsStep(
       await saved();
       const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
       if (!out.ok || !alive.current) return out;
-      for (const [fileId, data] of previewed.current)
-        if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
-      // The server reads the file with the choice: the rows are asked when it has. Given up, the read below says so.
-      // A failed question ends the wait at once: the dialog is not held for every try.
-      await settled(true);
-      if (!alive.current) return out;
-      const read = await loadAccountRows(api, batchId);
-      if (!alive.current) return out;
-      if (!read.ok) {
-        setView({ kind: "error", failure: failureOf(read), where: "rows" });
-        return out;
+      // The choice is saved from here on: whatever throws is a failed read of the rows, not a failed save.
+      try {
+        for (const [fileId, data] of previewed.current)
+          if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
+        // The server reads the file with the choice: the rows are asked when it has. Given up, the read below says so.
+        // A failed question ends the wait at once: the dialog is not held for every try.
+        await settled(true);
+        if (!alive.current) return out;
+        const read = await loadAccountRows(api, batchId);
+        if (!alive.current) return out;
+        if (!read.ok) {
+          setView({ kind: "error", failure: failureOf(read), where: "rows" });
+          return out;
+        }
+        const next = arranged(read.data.accounts, naming.current);
+        const again = next.find((x) => rowId(x) === id);
+        // The new engine read the file again: a key may name another account. This row's currency changed as asked.
+        const reread = row.parts.some((p) => engine.has(p.fileId));
+        if (reread) {
+          const prior = byId(rows);
+          if (again) prior.set(id, { ...row, currency: again.currency });
+          const listed = byId(next);
+          put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
+        }
+        setRows(next);
+        anew.current = null;
+        const had = current.current.get(id);
+        const mine = again && had ? reoffered(had, row, again) : had;
+        if (mine && mine !== had) put(new Map(current.current).set(id, mine));
+        if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
+        // The new engine read the file again: the next answer needs its new parse.
+        if (reread) setRound((n) => n + 1);
+      } catch {
+        if (alive.current)
+          setView({ kind: "error", failure: failureOf({ ok: false, kind: "network" }), where: "rows" });
       }
-      const next = arranged(read.data.accounts, naming.current);
-      const again = next.find((x) => rowId(x) === id);
-      // The new engine read the file again: a key may name another account. This row's currency changed as asked.
-      const reread = row.parts.some((p) => engine.has(p.fileId));
-      if (reread) {
-        const prior = byId(rows);
-        if (again) prior.set(id, { ...row, currency: again.currency });
-        const listed = byId(next);
-        put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
-      }
-      setRows(next);
-      anew.current = null;
-      const had = current.current.get(id);
-      const mine = again && had ? reoffered(had, row, again) : had;
-      if (mine && mine !== had) put(new Map(current.current).set(id, mine));
-      if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
-      // The new engine read the file again: the next answer needs its new parse.
-      if (reread) setRound((n) => n + 1);
       return out;
     },
     [api, batchId, rows, engine, save, saved, put, settled, onAnswered],
@@ -796,7 +816,15 @@ export function useAccountsStep(
       if (busy.current) return false;
       busy.current = true;
       setRegrouping(true);
+      let done = () => {};
+      grouping.current = new Promise((end) => {
+        done = end;
+      });
       try {
+        // A reading under way would draw, and save, the rows as they were before: it ends first.
+        await reading.current;
+        // The panel «Прочитайте файл ще раз» stands: nothing chosen before it is sent.
+        if (!alive.current || stale.current) return false;
         await saved();
         let out = await bounded(saveAccountDecisions(api, batchId, decisions));
         // ENG-08@engine: the server reads a file again — sent once more when it has, as a choice is.
@@ -807,8 +835,8 @@ export function useAccountsStep(
           if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
           return false;
         }
-        let read = await loadAccountRows(api, batchId);
-        if (isBusy(read) && (await settled())) read = await loadAccountRows(api, batchId);
+        let read = await bounded(loadAccountRows(api, batchId));
+        if (isBusy(read) && (await settled())) read = await bounded(loadAccountRows(api, batchId));
         if (!alive.current) return false;
         if (!read.ok) {
           setView({ kind: "error", failure: failureOf(read), where: "rows" });
@@ -840,6 +868,7 @@ export function useAccountsStep(
       } finally {
         busy.current = false;
         setRegrouping(false);
+        done();
       }
     },
     [api, batchId, existing, put, save, saved, settled],
@@ -968,7 +997,8 @@ export function useAccountsStep(
       }
       await saved();
       leaving.current = false;
-      if (!alive.current || unsaved.current.size > 0) return;
+      // «Розділити»/«Об’єднати» pressed while this waited: it is not left behind.
+      if (!alive.current || busy.current || unsaved.current.size > 0) return;
       if (
         shownRows(rows, current.current, fallbackRef.current).every((s) =>
           complete(current.current.get(s.id), s.row),

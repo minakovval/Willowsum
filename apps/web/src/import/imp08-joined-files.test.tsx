@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { tellReadAgain } from "./readAgain.ts";
 import { POLLING } from "./useImportStep.ts";
+import { REQUEST_LIMIT } from "./useReviewStep.ts";
 
 /**
  * IMP-08@main-flows FR 21 (IMP-08@import FR 22): the step «Рахунки» shows files of one account as one row, says why and
@@ -446,6 +448,68 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
   );
 
   it.each([
+    ["the default", "proven"],
+    ["the person", "offered"],
+  ] as const)(
+    "ENG-08@engine FR 16: «Розділити» of a row joined by %s, pressed while the step reads itself again, is kept",
+    async (_by, group) => {
+      POLLING.ms = 30;
+      const s = server({ group });
+      const busy = rereading(s);
+      busy.refusing(`POST /v1/import/batches/${BATCH}/decisions`);
+      busy.refusing(`GET /v1/import/batches/${BATCH}/accounts`);
+      await open(s);
+      if (group === "offered") fireEvent.click(await screen.findByRole("button", { name: /^Об’єднати$/ }));
+      const split = await screen.findByRole("button", { name: /^Розділити/ });
+      await waitFor(() => expect(posted(s.calls).length).toBeGreaterThan(0));
+      await waitFor(() => expect(split.getAttribute("aria-busy")).not.toBe("true"));
+      // The parse asked with the rows, after the wait, answers late: the split is saved between the two.
+      const parseAt = `GET /v1/import/batches/${BATCH}/parse`;
+      const parse = s.routes[parseAt]!;
+      let done = 0;
+      s.routes[parseAt] = async (c) => {
+        const reply = await parse(c);
+        if (busy.state.left === 0 && ++done > 1) await new Promise((r) => setTimeout(r, 150));
+        return reply;
+      };
+      busy.state.left = 6;
+      // As an answer to a question of the new engine does: the step is read again in place.
+      tellReadAgain(BATCH);
+      await waitFor(() => expect(busy.state.left).toBeLessThan(6));
+      fireEvent.click(split);
+      await new Promise((r) => setTimeout(r, 1000));
+      expect({ shown: rowCount(), saved: s.ids.map((id) => s.own.get(id)?.action) }).toEqual({
+        shown: 3,
+        saved: ["create", "create", "create"],
+      });
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: «Розділити» pressed while «Далі» waits for a save is not left behind", async () => {
+    POLLING.ms = 30;
+    const s = server({ group: "proven" });
+    const at_ = `POST /v1/import/batches/${BATCH}/decisions`;
+    const post = s.routes[at_]!;
+    const busy = rereading(s);
+    let first = true;
+    s.routes[at_] = async (c) => {
+      if (first) {
+        first = false;
+        await new Promise((r) => setTimeout(r, 150));
+        busy.state.left = 3; // the saved default starts a reading
+        return post(c);
+      }
+      return busy.state.left > 0 ? problem(409, "BATCH_STATE_CONFLICT") : post(c);
+    };
+    await open(s);
+    const split = await screen.findByRole("button", { name: /^Розділити/ });
+    fireEvent.click(nextButton());
+    fireEvent.click(split);
+    await waitFor(() => expect(s.own.get(s.ids[1]!)?.action).toBe("create"));
+    expect(window.location.hash).toBe(at);
+  });
+
+  it.each([
     ["AC53", "balance-mismatch", /залишок наприкінці одного файлу не дорівнює залишку на початку наступного/],
     ["AC54", "overlap", /періоди файлів перекриваються/],
   ])(
@@ -674,5 +738,125 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
           CATALOGUES[locale][`importAccounts.reason.${code}` as never],
           `${locale} ${code}`,
         ).toBeTruthy();
+  });
+});
+
+describe("ENG-08@engine FR 16: «Розділити» and the reading of the step in place", () => {
+  const POST = `POST /v1/import/batches/${BATCH}/decisions`;
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const actions = (s: ReturnType<typeof server>) => s.ids.map((id) => s.own.get(id)?.action);
+  /** The step with one joined row whose default is saved and nothing on its way. */
+  const settledStep = async () => {
+    const s = server({ group: "proven" });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    await pause(50);
+    return s;
+  };
+  const slow = (s: ReturnType<typeof server>, route: string, ms: number) => {
+    const reply = s.routes[route]!;
+    s.routes[route] = async (c) => {
+      await pause(ms);
+      return reply(c);
+    };
+  };
+  const press = () => fireEvent.click(screen.getByRole("button", { name: /^Розділити/ }));
+
+  it("ENG-08@engine FR 16: a reading started while the split is saved draws and saves nothing over it", async () => {
+    const s = await settledStep();
+    slow(s, POST, 200);
+    press();
+    tellReadAgain(BATCH);
+    await pause(1200);
+    expect({ shown: rowCount(), saved: actions(s) }).toEqual({
+      shown: 3,
+      saved: ["create", "create", "create"],
+    });
+  });
+
+  it("ENG-08@engine FR 16: the panel «Прочитайте файл ще раз» shown while the split waits: it is not sent", async () => {
+    const s = await settledStep();
+    slow(s, `GET /v1/import/batches/${BATCH}`, 200);
+    tellReadAgain(BATCH);
+    await pause(20);
+    press();
+    tellReadAgain(BATCH);
+    await pause(800);
+    expect(posted(s.calls)).toHaveLength(1);
+  });
+
+  it("IMP-08@main-flows FR 8: «Далі» pressed while the split is saved does not leave the step", async () => {
+    const s = await settledStep();
+    slow(s, POST, 200);
+    press();
+    fireEvent.click(nextButton());
+    await pause(50);
+    expect(window.location.hash).toBe(at);
+    await waitFor(() => expect(rowCount()).toBe(3));
+  });
+
+  it("ENG-08@engine FR 16: a reading of the step that never answers does not hold «Розділити» for ever", async () => {
+    const limit = REQUEST_LIMIT.ms;
+    try {
+      const s = await settledStep();
+      REQUEST_LIMIT.ms = 200;
+      s.routes[`GET /v1/import/batches/${BATCH}`] = () => new Promise<Reply>(() => {});
+      tellReadAgain(BATCH);
+      await pause(20);
+      press();
+      await waitFor(() => expect(actions(s)).toEqual(["create", "create", "create"]), { timeout: 2000 });
+    } finally {
+      REQUEST_LIMIT.ms = limit;
+    }
+  });
+});
+
+describe("ENG-08@engine FR 16: every read behind «Розділити» has a limit", () => {
+  const BASE = `/v1/import/batches/${BATCH}`;
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const actions = (s: ReturnType<typeof server>) => s.ids.map((id) => s.own.get(id)?.action);
+  const APART = ["create", "create", "create"];
+  const limit = REQUEST_LIMIT.ms;
+  afterEach(() => {
+    REQUEST_LIMIT.ms = limit;
+  });
+  const settledStep = async () => {
+    const s = server({ group: "proven" });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    await pause(50);
+    REQUEST_LIMIT.ms = 200;
+    return s;
+  };
+  const press = () => fireEvent.click(screen.getByRole("button", { name: /^Розділити/ }));
+
+  it.each([
+    [`GET ${BASE}/accounts`],
+    [`GET ${BASE}/parse`],
+    ["GET /v1/accounts"],
+    ["GET /v1/me/permissions"],
+    ["GET /v1/space"],
+  ])(
+    "ENG-08@engine FR 16: %s never answers while the step is read again: the split is still saved",
+    async (route) => {
+      const s = await settledStep();
+      POLLING.ms = 20;
+      s.routes[route] = () => new Promise<Reply>(() => {});
+      tellReadAgain(BATCH);
+      await pause(20);
+      press();
+      await waitFor(() => expect(actions(s)).toEqual(APART), { timeout: 3000 });
+    },
+  );
+
+  it("ENG-08@engine FR 16: the rows never come after the split is saved: the step says so", async () => {
+    const s = await settledStep();
+    s.routes[`GET ${BASE}/accounts`] = () => new Promise<Reply>(() => {});
+    press();
+    expect(
+      await screen.findByText("Не вдалося завантажити рахунки з файлів.", {}, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(actions(s)).toEqual(APART);
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
