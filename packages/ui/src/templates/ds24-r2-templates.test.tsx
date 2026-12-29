@@ -8,6 +8,7 @@ import { ListPanelTemplate } from "./ListPanelTemplate.tsx";
 import { ListRowTemplate } from "./ListRowTemplate.tsx";
 import { PageLayoutGrid, PageLayoutSkeleton, type PageLayoutDescription } from "./PageLayout.tsx";
 import { TableTemplate } from "./TableTemplate.tsx";
+import { installMatchMedia } from "../test-utils/matchMedia.ts";
 
 afterEach(() => {
   cleanup();
@@ -405,17 +406,36 @@ describe("DS-24@ui-base FR 6: the skeleton from the layout description", () => {
       expect(shapes.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("DS-24@ui-base FR 6, CMP-22@poc AC2: «Ще завантажується…» comes after 3 s, out of flow; with reduced motion the shapes are static", () => {
+  it("DS-24@ui-base FR 6, CMP-22@poc AC2: «Ще завантажується…» comes after 10 s, out of flow; with reduced motion the shapes are static", () => {
     vi.useFakeTimers();
     const { container } = render(<PageLayoutSkeleton layout={LAYOUT} />);
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
     act(() => {
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(9999);
+    });
+    expect(screen.queryByText("Ще завантажується…")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
     expect(screen.getByText("Ще завантажується…")).toBeTruthy();
     expect(block(".ws-skeleton-slow")).toContain("position: absolute");
     expect(container.querySelector(".ws-layout-skeleton")).not.toBeNull();
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*?\.ws-skeleton/);
+  });
+
+  it("DS-24@ui-base FR 6, CMP-22@poc AC2: with reduced motion the line of a page skeleton comes after 3 s", () => {
+    vi.useFakeTimers();
+    installMatchMedia({ reducedMotion: true });
+    render(<PageLayoutSkeleton layout={LAYOUT} />);
+    act(() => {
+      vi.advanceTimersByTime(2999);
+    });
+    expect(screen.queryByText("Ще завантажується…")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByText("Ще завантажується…")).toBeTruthy();
+    Reflect.deleteProperty(window, "matchMedia");
   });
 
   it("DS-24@ui-base FR 6: the description is data; a one-row or zero count still gives one row", () => {

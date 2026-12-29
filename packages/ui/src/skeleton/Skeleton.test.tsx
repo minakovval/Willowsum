@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { renderToStaticMarkup } from "react-dom/server";
+import { installMatchMedia } from "../test-utils/matchMedia.ts";
 import { motion, space } from "../tokens/index.ts";
 import { Skeleton } from "./Skeleton.tsx";
 
@@ -13,6 +14,7 @@ const shapes = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>(".ws
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  Reflect.deleteProperty(window, "matchMedia");
 });
 
 describe("CMP-22@poc Skeleton", () => {
@@ -53,7 +55,7 @@ describe("CMP-22@poc Skeleton", () => {
     expect(shapes(field)[0]!.classList.contains("ws-skeleton--field")).toBe(true);
   });
 
-  it("CMP-22@poc AC2: after 3 s of loading «Ще завантажується…» appears under the skeleton in 14/20 px `ink-muted`", () => {
+  it("CMP-22@poc AC2: after 10 s of loading «Ще завантажується…» appears under the skeleton in 14/20 px `ink-muted`", () => {
     vi.useFakeTimers();
     const { container } = render(<Skeleton variant="row" lines={5} />);
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
@@ -63,13 +65,34 @@ describe("CMP-22@poc Skeleton", () => {
 
     act(() => vi.advanceTimersByTime(1));
     const slow = screen.getByText("Ще завантажується…");
-    expect(motion["duration-skeleton-slow"]).toBe(3000);
+    expect(motion["duration-skeleton-slow"]).toBe(10_000);
     // Under the shapes, not inside them.
     const shapesBox = container.querySelector(".ws-skeleton-shapes")!;
     expect(shapesBox.compareDocumentPosition(slow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(shapesBox.contains(slow)).toBe(false);
     expect(slow.classList.contains("ws-text-body-sm")).toBe(true);
     expect(slow.classList.contains("ws-muted")).toBe(true);
+  });
+
+  it("CMP-22@poc AC2: with reduced motion the line appears after 3 s, not before", () => {
+    vi.useFakeTimers();
+    installMatchMedia({ reducedMotion: true });
+    render(<Skeleton variant="row" lines={3} />);
+    expect(motion["duration-skeleton-slow-still"]).toBe(3000);
+    act(() => vi.advanceTimersByTime(2999));
+    expect(screen.queryByText("Ще завантажується…")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText("Ще завантажується…")).toBeTruthy();
+  });
+
+  it("CMP-22@poc AC2: with motion allowed by the system the line does not come at 3 s", () => {
+    vi.useFakeTimers();
+    installMatchMedia({ reducedMotion: false });
+    render(<Skeleton variant="row" lines={3} />);
+    act(() => vi.advanceTimersByTime(9999));
+    expect(screen.queryByText("Ще завантажується…")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText("Ще завантажується…")).toBeTruthy();
   });
 
   it("CMP-22@poc AC2: a consumer that already knows the load is slow passes `slow`; English text from the catalogue", async () => {

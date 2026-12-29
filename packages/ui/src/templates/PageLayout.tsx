@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { motion } from "../tokens/motion.ts";
 import { DelayedShapes, SkeletonShapes } from "../skeleton/Skeleton.tsx";
+import { useSkeletonSlow } from "../skeleton/useSkeletonSlow.ts";
 
 /** What an area of the page holds: the skeleton draws the form of it (CMP-22 «Вміст»). */
 export type LayoutShape =
@@ -138,7 +138,7 @@ function AreaShape({ shape }: { shape: LayoutShape }) {
 /**
  * CMP-22@PoC AC5 / DS-24@ui-base FR 6: the skeleton of a page. The same grid as `PageLayoutGrid`, then inside each
  * area the form of its content (table rows, calendar cells, list rows). One busy region and one «Завантаження» for
- * the whole page, the shapes hidden from screen readers; «Ще завантажується…» after 3 s, out of flow.
+ * the whole page, the shapes hidden from screen readers; «Ще завантажується…» after 10 s (3 s with reduced motion), out of flow.
  */
 export function PageLayoutSkeleton({
   layout,
@@ -151,14 +151,10 @@ export function PageLayoutSkeleton({
 }) {
   const t = useT();
   const [announce, setAnnounce] = useState(false);
-  const [late, setLate] = useState(false);
+  const late = useSkeletonSlow();
   useEffect(() => {
     const frame = requestAnimationFrame(() => setAnnounce(true));
-    const timer = setTimeout(() => setLate(true), motion["duration-skeleton-slow"]);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
+    return () => cancelAnimationFrame(frame);
   }, []);
   return (
     <div className="ws-layout-skeleton">
