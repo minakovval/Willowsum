@@ -17,7 +17,7 @@ import {
   type RollbackMode,
 } from "./resultApi.ts";
 import { newPairRows, refusedRows, type RefusedRow } from "./resultModel.ts";
-import { failureOf, type Failure } from "./useReviewStep.ts";
+import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 import { sendSheetDecisions } from "./reimport/sheetDecisions.ts";
 import { isReadAgain } from "./readAgain.ts";
 
@@ -125,11 +125,20 @@ async function run(
     setView({ kind: "applying" });
     // IMP-04@main-flows FR 4 (scenario 5): a re-imported table's «Взяти» and «Прибрати» go first; the apply then writes
     // only the new rows.
+    // ENG-08@engine FR 16: they write to the books, so a batch to read again is stopped before the first of them.
+    let stop: ResultView | null = null;
     const sheet = await sendSheetDecisions(
       api,
       batchId,
       b.data.fileList.flatMap((f) => (f.status === "accepted" ? [f.id] : [])),
+      async () => {
+        const r = await bounded(loadReadiness(api, batchId));
+        if (!r.ok) stop = { kind: "error", where: "apply", failure: failureOf(r) };
+        else if (r.data.readAgain) stop = { kind: "read-again" };
+        return stop === null;
+      },
     );
+    if (stop) return stop;
     if (isReadAgain(sheet)) return { kind: "read-again" };
     if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
     setView({ kind: "applying", sent: true });

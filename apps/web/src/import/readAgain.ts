@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { Outcome } from "../auth/api.ts";
 
 /**
@@ -34,4 +34,39 @@ export function useOnReadAgain(batchId: string, reload: () => void): void {
       listeners.delete(listener);
     };
   }, [batchId, reload]);
+}
+
+/**
+ * For a step that saves by itself: the first refusal reads the step again, the next one of the same chain shows the panel,
+ * so a refusal the parse does not confirm cannot go round for ever. `shut` — the panel stands, a load under way draws
+ * nothing over it; `saved` — a save went through, the chain is over; `reset` — the person asked to load again.
+ */
+export function useReadAgainOnce(batchId: string, refresh: () => void, show: () => void) {
+  const told = useRef(false);
+  const shut = useRef(false);
+  useOnReadAgain(
+    batchId,
+    useCallback(() => {
+      if (!told.current) {
+        told.current = true;
+        refresh();
+      } else {
+        shut.current = true;
+        show();
+      }
+    }, [refresh, show]),
+  );
+  return useMemo(
+    () => ({
+      shut,
+      saved: () => {
+        told.current = false;
+      },
+      reset: () => {
+        told.current = false;
+        shut.current = false;
+      },
+    }),
+    [],
+  );
 }

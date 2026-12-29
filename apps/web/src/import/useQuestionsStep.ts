@@ -391,7 +391,10 @@ export function useQuestionsStep(batchId: string) {
 
   // Reads the step again in place (no «loading» view): decisions were saved outside `answer`.
   const refresh = useCallback(() => setRound((n) => n + 1), []);
-  useOnReadAgain(batchId, refresh);
+  useOnReadAgain(
+    batchId,
+    useCallback(() => setView({ kind: "readAgain" }), []),
+  );
 
   return {
     view,

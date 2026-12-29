@@ -35,12 +35,15 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
   const t = useT();
   const api = useAuthApi();
   const [files, setFiles] = useState<readonly Named[] | null>(null);
+  /** Every file of the draft: cancelling deletes all of them. */
+  const [all, setAll] = useState<readonly string[] | null>(null);
   const [state, setState] = useState<"idle" | "reading" | "failed" | "unloaded">("idle");
   const [round, setRound] = useState(0);
   const sending = useRef(false);
   const alive = useRef(true);
   const title = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
+  const textId = useId();
 
   useEffect(() => {
     alive.current = true;
@@ -61,6 +64,7 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
       if (!live) return;
       if (!b.ok || !p.ok) return setState("unloaded");
       const stale = new Set(p.data.files.filter((f) => f.readAgain).map((f) => f.fileId));
+      setAll(b.data.fileList.map((f) => f.fileName));
       setFiles(b.data.fileList.filter((f) => stale.has(f.id)).map((f) => ({ id: f.id, name: f.fileName })));
       setState("idle");
     })();
@@ -94,17 +98,19 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
     })();
     sending.current = false;
     if (!alive.current) return;
+    // The step may keep the panel (its own loading failed): it does not stay «reading».
+    setState(done ? "idle" : "failed");
     if (done) onRead();
-    else setState("failed");
   }, [api, batchId, onRead]);
 
   const names = (files ?? []).map((f) => f.name);
   return (
     <section className="ws-card imp-q" aria-labelledby={titleId}>
-      <h2 id={titleId} ref={title} tabIndex={-1} className="imp-q-title">
+      {/* The title takes the focus and the reason is read with it. */}
+      <h2 id={titleId} ref={title} tabIndex={-1} aria-describedby={textId} className="imp-q-title">
         {t(names.length > 1 ? "importAgain.titleMany" : "importAgain.title")}
       </h2>
-      <p className="imp-note" role="alert">
+      <p id={textId} className="imp-note">
         {t(names.length > 1 ? "importAgain.textMany" : "importAgain.text")}
       </p>
       <ul>
@@ -157,11 +163,13 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
           />
         </div>
       )}
-      <CancelDraft
-        batchId={batchId}
-        files={names.join(", ")}
-        onGone={() => window.location.assign(hrefFor(pageBeforeWizard() ?? TRANSACTIONS.path))}
-      />
+      {all ? (
+        <CancelDraft
+          batchId={batchId}
+          files={all.join(", ")}
+          onGone={() => window.location.assign(hrefFor(pageBeforeWizard() ?? TRANSACTIONS.path))}
+        />
+      ) : null}
     </section>
   );
 }

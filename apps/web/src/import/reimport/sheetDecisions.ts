@@ -35,8 +35,11 @@ export async function sendSheetDecisions(
   batchId: string,
   /** The batch's accepted files (a rejected one has no rows). */
   fileIds: readonly string[],
+  /** Asked once, when there is something to send and before any of it is; `false` stops with nothing written. */
+  mayWrite: () => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<Outcome<{ applied: number }>> {
   let applied = 0;
+  let asked = false;
   for (const fileId of fileIds) {
     const c = await bounded(loadTableComparison(api, batchId, fileId));
     if (!c.ok) return c;
@@ -45,6 +48,10 @@ export async function sendSheetDecisions(
     const choices = new Map(defaultChoices(shown));
     for (const [id, choice] of picksOf(batchId, fileId)) if (choices.has(id)) choices.set(id, choice);
     const decisions = decisionsOf(shown, choices);
+    if (decisions.length > 0 && !asked) {
+      if (!(await mayWrite())) break;
+      asked = true;
+    }
     for (let i = 0; i < decisions.length; i += DECISIONS_CHUNK) {
       const o = await bounded(applyDecisions(api, decisions.slice(i, i + DECISIONS_CHUNK)));
       if (!o.ok) return o;
