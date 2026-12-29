@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner } from "@willowsum/ui";
+import type { Failure } from "../useReviewStep.ts";
 import type { DecisionInput } from "../reviewApi.ts";
 import type { Answered, Answers } from "./readingApi.ts";
 
@@ -45,6 +46,28 @@ export function useAnswerNotes() {
   }, []);
 
   return { lost, sumsDropped, answered, chosenAgain };
+}
+
+/** An answer the server did not take; «Повторити» is offered only where another try can be taken. */
+export function AnswerFailed({ failure, onRetry }: { failure: Failure; onRetry: (() => void) | undefined }) {
+  const { t } = useI18n();
+  // ENG-08@engine FR 7: the answer would leave the file with no operation: the same one is refused again.
+  if (failure.rejection === "NO_TRANSACTIONS")
+    return (
+      <Banner
+        tone="error"
+        title={t("importCard.nothingLeft.title")}
+        text={t("importCard.nothingLeft.text")}
+      />
+    );
+  return (
+    <Banner
+      tone="error"
+      title={t(failure.network ? "importCard.failed.network" : "importCard.failed.server")}
+      text={failure.supportId ? t("importCard.failed.code", { code: failure.supportId }) : undefined}
+      action={onRetry ? { label: t("importCard.retry"), onAction: onRetry } : undefined}
+    />
+  );
 }
 
 export function AnswerNotes({ notes }: { notes: ReturnType<typeof useAnswerNotes> }) {

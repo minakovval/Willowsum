@@ -8,6 +8,7 @@ import type { Failure } from "../useReviewStep.ts";
 import { mergedAnswers, type CardField, type CardModel, type Option, type Sentence } from "./cardModel.ts";
 import type { Answers } from "./readingApi.ts";
 import "./card.css";
+import { AnswerFailed } from "./AnswerNotes.tsx";
 
 export interface CardFailure {
   /** The file was read again meanwhile (409): the card shows the new reading. */
@@ -227,16 +228,7 @@ export function ConfirmCard(props: {
       {failed?.conflict ? <Banner tone="warning" title={t("importCard.conflict")} /> : null}
       {failed && !failed.conflict ? (
         <div ref={retryBox}>
-          <Banner
-            tone="error"
-            title={t(failed.failure.network ? "importCard.failed.network" : "importCard.failed.server")}
-            text={
-              failed.failure.supportId
-                ? t("importCard.failed.code", { code: failed.failure.supportId })
-                : undefined
-            }
-            action={sent ? { label: t("importCard.retry"), onAction: () => answer(sent) } : undefined}
-          />
+          <AnswerFailed failure={failed.failure} onRetry={sent ? () => answer(sent) : undefined} />
         </div>
       ) : null}
       <div className="imp-q-foot">

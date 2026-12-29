@@ -6389,6 +6389,8 @@ export const en: Messages = {
   "importCard.sumsDropped.title": "The amounts you entered no longer apply",
   "importCard.sumsDropped.text":
     "The file was read differently, so the rows where you entered an amount are skipped again. Enter the amounts again.",
+  "importCard.nothingLeft.title": "Answer not saved: nothing would be left to import from this file",
+  "importCard.nothingLeft.text": "Choose an account or remove the file on the “Files” step.",
   "importCard.conflict": "The file was read again meanwhile. Check the variants and pick again.",
   "importCard.failed.network": "The answer was not saved: no connection to the server.",
   "importCard.failed.server": "The answer was not saved: the server could not take it.",

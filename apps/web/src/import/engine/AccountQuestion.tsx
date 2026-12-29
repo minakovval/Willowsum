@@ -3,7 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import { Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { bounded, failureOf, type Failure } from "../useReviewStep.ts";
-import type { Undone } from "./AnswerNotes.tsx";
+import { AnswerFailed, type Undone } from "./AnswerNotes.tsx";
 import { FileRow } from "./ConfirmCard.tsx";
 import type { Question } from "./accountQuestions.ts";
 import { sendAnswer, type Answers } from "./readingApi.ts";
@@ -116,14 +116,7 @@ export function AccountQuestion({
       </p>
       {mine?.conflict ? <Banner tone="warning" title={t("importCard.conflict")} /> : null}
       {mine && !mine.conflict ? (
-        <Banner
-          tone="error"
-          title={t(mine.failure.network ? "importCard.failed.network" : "importCard.failed.server")}
-          text={
-            mine.failure.supportId ? t("importCard.failed.code", { code: mine.failure.supportId }) : undefined
-          }
-          action={{ label: t("importCard.retry"), onAction: () => void send(mine.question, mine.answers) }}
-        />
+        <AnswerFailed failure={mine.failure} onRetry={() => void send(mine.question, mine.answers)} />
       ) : null}
     </div>
   );
