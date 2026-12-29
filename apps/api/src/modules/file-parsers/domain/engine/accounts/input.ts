@@ -42,7 +42,9 @@ export type FileMark =
   | "account-line-after-rows"
   | "account-line-unread"
   | "currency-line-between-rows"
-  | "columns-name-accounts";
+  | "columns-name-accounts"
+  | "several-cards"
+  | "headed-blocks";
 
 export interface SkippedSheet {
   readonly sheet: number;

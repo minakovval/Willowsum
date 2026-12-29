@@ -238,14 +238,8 @@ describe("accounts of one file", () => {
     expect(sizes(confirmed)).toEqual([1, 1]);
   });
 
-  it("ENG-05@engine edge case 10 (FR 8, 11): a card number column is one account", () => {
-    for (const header of [
-      "Card number",
-      "Номер картки",
-      "Receipt number",
-      "Transaction ID",
-      "Counterparty account",
-    ]) {
+  it("ENG-05@engine edge case 10 (FR 8, 11): a receipt or operation number column is one account", () => {
+    for (const header of ["Receipt number", "Transaction ID", "Counterparty account"]) {
       const rows = [
         ["Date", header, "Amount"],
         ["2026-01-01", "411111111111", "-5"],
@@ -253,6 +247,18 @@ describe("accounts of one file", () => {
       ];
       const reading = decideAccounts(book([{ rows }]));
       expect([header, sizes(reading), reading.split.basis]).toEqual([header, [2], "proof"]);
+    }
+  });
+
+  it("ENG-05@engine edge case 10 (FR 11): two card numbers in a column ask, «one» first", () => {
+    for (const header of ["Card number", "Номер картки"]) {
+      const rows = [
+        ["Date", header, "Amount"],
+        ["2026-01-01", "411111111111", "-5"],
+        ["2026-01-02", "555555554444", "-6"],
+      ];
+      const reading = decideAccounts(book([{ rows }]));
+      expect([header, sizes(reading), reading.split.alive]).toEqual([header, [2], ["one", "several"]]);
     }
   });
 
@@ -278,7 +284,7 @@ describe("accounts of one file", () => {
     expect(owners(one)).toEqual(["a"]);
   });
 
-  it("ENG-05@engine edge case 10 (FR 11): card lines offer no split and differ from no account number", () => {
+  it("ENG-05@engine edge case 10 (FR 11): two cards in lines ask and differ from no account number", () => {
     const rows = [
       ["Card: **** 1234"],
       ["Date", "Amount"],
@@ -287,8 +293,10 @@ describe("accounts of one file", () => {
       ["2026-01-02", "-6"],
     ];
     const chosen = { id: "a", number: "00123456" };
-    const reading = decideAccounts(book([{ rows }], { chosen }));
-    expect([sizes(reading), reading.split.basis, owners(reading)]).toEqual([[2], "proof", ["a"]]);
+    const input = book([{ rows }], { chosen });
+    const reading = decideAccounts(input);
+    expect([sizes(reading), reading.split.alive, owners(reading)]).toEqual([[2], ["one", "several"], [null]]);
+    expect(sizes(answerAccounts(input, reading, { field: "split", value: "several" }))).toEqual([1, 1]);
     const one = decideAccounts(book([{ rows: rows.slice(0, 3) }], { chosen }));
     expect([one.blocks[0]!.last4, owners(one)]).toEqual(["1234", ["a"]]);
   });
