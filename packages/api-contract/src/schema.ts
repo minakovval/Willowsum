@@ -28422,6 +28422,7 @@ export interface operations {
                             position: number;
                             previousFileId: string | null;
                             profileSetVersion?: string;
+                            readAgain?: boolean;
                             recipe: {
                                 /** @enum {string} */
                                 format: "match" | "changed" | "unknown";
@@ -28723,6 +28724,18 @@ export interface operations {
                                 sign: number;
                             };
                         }[];
+                        readAgain?: {
+                            /** @constant */
+                            code: "read-again";
+                            files: {
+                                /** Format: uuid */
+                                fileId: string;
+                            }[];
+                            message: {
+                                en: string;
+                                uk: string;
+                            };
+                        };
                         ready: boolean;
                         refusals: ({
                             /** @constant */
@@ -34539,7 +34552,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        features: ("accounts.manual" | "accounts.snapshots" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.obvious-pairs" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
+                        features: ("accounts.manual" | "accounts.snapshots" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.obvious-pairs" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.reading-engine" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
                     };
                 };
             };

@@ -329,6 +329,13 @@ export const FLAGS = {
     description:
       "Правила з історії розбору (BUD-21@PoC a): файл історії з розбором користувача — завантаження, ролі колонок, перевірка розпізнавання, виправлення, підтвердження, «Видалити файл»; маршрути /v1/import/history-files; виведення пропозицій правил (BUD-21@PoC c) — /v1/category-rule-derivations",
   },
+  "import.reading-engine": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-29",
+    requires: "data.import",
+    description: "ENG-08@engine FR 16: the space's statement files are read by the new reading engine",
+  },
   "import.legacy-currencies": {
     kind: "release",
     owner: "product-owner",

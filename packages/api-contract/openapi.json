@@ -64661,6 +64661,9 @@
                               "failed"
                             ]
                           },
+                          "readAgain": {
+                            "type": "boolean"
+                          },
                           "refusal": {
                             "anyOf": [
                               {
@@ -66442,6 +66445,55 @@
                         ],
                         "x-extensible-enum": true
                       }
+                    },
+                    "readAgain": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "const": "read-again",
+                          "x-extensible-enum": true
+                        },
+                        "message": {
+                          "type": "object",
+                          "properties": {
+                            "uk": {
+                              "type": "string"
+                            },
+                            "en": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "uk",
+                            "en"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fileId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            "required": [
+                              "fileId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "files"
+                      ],
+                      "additionalProperties": false
                     },
                     "files": {
                       "type": "array",
@@ -85262,6 +85314,7 @@
                           "budget.cashflow",
                           "data.import",
                           "categorization.history-rules",
+                          "import.reading-engine",
                           "import.legacy-currencies",
                           "fx.frequency",
                           "debts.payoff"

@@ -66,6 +66,7 @@ import {
   readAnew,
   type EngineAnswer,
   type NewEnginePorts,
+  pinEngine,
 } from "./engine-read.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
@@ -878,7 +879,8 @@ export async function runParse(
   let reissued: readonly string[] = [];
   let spaceCandidates: readonly AccountCandidate[] | null = null;
   // ENG-09@engine FR 10: with the new engine a template is never applied by itself, it only orders the card's variants.
-  const engineReads = !corrected && !!ports.readEngine && !!(await ports.newEngine?.(householdId));
+  const pinned = await pinEngine(ports, householdId);
+  const engineReads = !corrected && !!ports.readEngine && (await pinned.newEngine(householdId));
   const readOwn = (statement: StatementOptions) =>
     readFile(ports, householdId, parse, bytes, statement, accountId, !engineReads);
   try {
@@ -891,7 +893,7 @@ export async function runParse(
       match = accountFor(checkedDetected(read.parsed.checks, institutions), candidates);
       // IMP-08@main-flows FR 7 (G3 part 3): the accounts a new card number may be the re-issue of.
       reissued = reissuedFor(checkedDetected(read.parsed.checks, institutions), candidates);
-      if (!chosen && match?.kind === "picked" && !(await toldNoAccount(tx, ports, householdId, job))) {
+      if (!chosen && match?.kind === "picked" && !(await toldNoAccount(tx, pinned, householdId, job))) {
         const found = await ports.account(householdId, match.accountId);
         if (found) {
           account = found;
@@ -927,7 +929,7 @@ export async function runParse(
       };
       // The answers kept with the file, so that a queued parse of it keeps them (FR 6).
       const stored = () => storedAnswers(tx, ports, householdId, job.batchFileId);
-      anew = await readAnew(tx, ports, engineFile, stored);
+      anew = await readAnew(tx, pinned, engineFile, stored);
       // ENG-05@engine FR 10: another amount column than before reopens the answers on it; read once more without them.
       if (job.columns && anew && !("refusal" in anew)) {
         const before = await stored();
@@ -939,7 +941,7 @@ export async function runParse(
           await tx.saveEngineAnswers(job.batchId, job.batchFileId, answersSealed, deps.now());
           // Audited with the write: the second reading may refuse the file, and the answers stay reopened.
           handOffs.push(...(await reopenedHandOffs(tx, deps, job.batchId, parse.requestedBy, [reopened])));
-          anew = await readAnew(tx, ports, engineFile, stored);
+          anew = await readAnew(tx, pinned, engineFile, stored);
         }
       }
     } catch (error) {

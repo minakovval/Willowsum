@@ -30,6 +30,7 @@ import {
   type DuplicatePreview,
   type ReviewRow,
   TYPED_FIELDS,
+  pinEngine,
 } from "../../application/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { previewSchema, reparseContext, reparseGuarded } from "./reparse-routes.ts";
@@ -651,11 +652,13 @@ export const previewImportAccountCurrencyRoute = defineRoute({
     const wallets = async (id: string) => (await walletsOf(ctx, [id])).get(id);
     const choice = { kind: "account-currency" as const, ...body };
     // ENG-05@engine FR 10: the new engine's files are read again with the choice.
-    const anew = await parse?.reparse?.newEngine?.(ctx.principal.householdId);
+    // ENG-08@engine FR 16: the flag asked once for the whole request.
+    const pinned = parse?.reparse ? await pinEngine(parse.reparse, ctx.principal.householdId) : undefined;
+    const anew = await pinned?.newEngine(ctx.principal.householdId);
     const open = opener(ctx);
     const out: Awaited<ReturnType<typeof previewCurrencyChoice>> = anew
       ? await reparseGuarded(() =>
-          previewCurrencyChoice(reparseContext(ctx), wallets, params.batchId, choice),
+          previewCurrencyChoice({ ...reparseContext(ctx), ports: pinned! }, wallets, params.batchId, choice),
         )
       : await guarded(() =>
           inSpace(ctx, (q) => previewAccountCurrency(applyTx(q), open, wallets, params.batchId, choice)),

@@ -223,10 +223,15 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `sheetAccounts?` — transactions `createSheetFingerprintAccounts` для рахунків таблиці з минулого імпорту; `now`, `newId`) воркер виконує `import-sessions.parse-file`
   (`PARSE_FILE_JOB`); мертві задачі розбору щодня повертає та сама задача відновлення.
 - ENG-08@engine FR 16: порти `ParsePorts.newEngine?(householdId)` і `readEngine?` (ізольований процес). Поки прапорець
-  вимкнений (wiring.ts і main.ts завжди дають `false`) чи порту немає, розбір не змінюється. Увімкнений: після старого
+  вимкнений чи порту немає, розбір не змінюється. main.ts і wiring.ts дають прапорець простору `import.reading-engine`
+  (`readingEngineFlag`): невідомий стан — 503 команді й повтор задачі, не старий рушій; задача й запит питають раз. Увімкнений: після старого
   читання файл читає новий рушій (`application/engine-read.ts`), його відмова — відмова файлу, читання запечатане в
   `SealedParse.engine`, `engine_version` — версія нового рушія; старе читання нове не заміняє; виправлений файл помилок
   читається по-старому. Повторне читання з іншим шаблоном для такого розбору відмовляє (409 стану партії).
+- ENG-08@engine FR 16, простір вимкнено з незастосованою чернеткою (`application/read-again.ts`): файли з
+  `checks.engine` — `readAgain: true` у `GET …/parse`, `readAgain {code: "read-again"}` і `ready: false` у readiness;
+  apply — `IMPORT_NOT_READY`, decisions (крім пропуску файлу) — `IMPORT_DECISION_INVALID`, відповіді —
+  `BATCH_STATE_CONFLICT`, усюди `issue: "read-again"`. Вихід — названий `POST …/parse` або скасування.
 - ENG-08@engine FR 5–7, FR 13 (серверна частина, за портом `newEngine`): відповіді людини зберігаються з файлом партії
   (`file_engine_answers`, 0028; запечатані ключем простору, `engine-answers:<id файлу партії>`). `GET …/files/{fileId}/reading` —
   читання нового рушія й чинні відповіді (`null` без порту; номери — останні 4 символи); `POST …/reading/answers`

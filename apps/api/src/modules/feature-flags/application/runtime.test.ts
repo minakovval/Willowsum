@@ -4,6 +4,7 @@ import {
   createFlagRuntime,
   flagOn,
   flagOnForAll,
+  FlagStateUnknown,
   flagsOn,
   flagsReadiness,
   KILL_SWITCH_MAX_DELAY_MS,
@@ -357,5 +358,51 @@ describe("CICD-06: a failed test-space lookup keeps the function hidden (404, no
     expect(asked).toBe(2);
     store.isTestHousehold = real;
     expect(await runtime.isEnabled(h, "household.core")).toBe(true);
+  });
+});
+
+describe("ENG-08@engine, AC 24: the strict question of a flag says «unknown», never «off», when the state is not known", () => {
+  const flag = "import.reading-engine";
+
+  it("ENG-08@engine, AC 24: known state — the same answer as isEnabled; never loaded or 60 s old — it fails", async () => {
+    const store = memoryFlagStore();
+    const c = clock();
+    const runtime = createFlagRuntime(store, { now: c.now });
+    store.fail = true;
+    await expect(runtime.isEnabledStrict(h, flag)).rejects.toThrow(FlagStateUnknown);
+    expect(await runtime.isEnabled(h, flag)).toBe(false);
+    store.fail = false;
+    c.advance(1);
+    expect(await runtime.isEnabledStrict(h, flag)).toBe(false);
+    await store.setRollout("data.import", { stage: "all" });
+    await store.setRollout(flag, { stage: "all" });
+    c.advance(REFRESH_MS);
+    expect(await runtime.isEnabledStrict(h, flag)).toBe(true);
+    store.fail = true;
+    c.advance(KILL_SWITCH_MAX_DELAY_MS);
+    await expect(runtime.isEnabledStrict(h, flag)).rejects.toThrow(FlagStateUnknown);
+  });
+
+  it("ENG-08@engine, AC 24: a failed or late test-space lookup fails too, while isEnabled stays closed", async () => {
+    const store = memoryFlagStore();
+    await store.setRollout("data.import", { stage: "all" });
+    await store.setRollout(flag, { stage: "test" });
+    const lookup = vi.spyOn(store, "isTestHousehold").mockRejectedValue(new Error("lookup"));
+    const runtime = createFlagRuntime(store, { now: clock().now });
+    await expect(runtime.isEnabledStrict(h, flag)).rejects.toThrow(FlagStateUnknown);
+    expect(await runtime.isEnabled(h, flag)).toBe(false);
+    vi.useFakeTimers();
+    lookup.mockReturnValue(new Promise<boolean>(() => undefined));
+    const late = expect(runtime.isEnabledStrict(h, flag)).rejects.toThrow(FlagStateUnknown);
+    await vi.advanceTimersByTimeAsync(LOAD_WAIT_MS);
+    await late;
+    vi.useRealTimers();
+    lookup.mockResolvedValue(true);
+    expect(await runtime.isEnabledStrict(h, flag)).toBe(true);
+  });
+
+  it("ENG-08@engine, AC 21: an unknown key is a programming error", async () => {
+    const runtime = createFlagRuntime(memoryFlagStore());
+    await expect(runtime.isEnabledStrict(h, "no.such")).rejects.toThrow(/Unknown flag/);
   });
 });

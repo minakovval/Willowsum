@@ -1,4 +1,5 @@
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
+import { filesToReadAgain, READ_AGAIN } from "./read-again.ts";
 import {
   duplicateKey,
   operationKey,
@@ -135,9 +136,9 @@ export class ApplyUnsupported extends Error {
 
 /** IMP-05 FR 11: the batch is not ready; the readiness route explains each code. */
 export class ApplyNotReady extends Error {
-  readonly codes: readonly ReadinessCode[];
+  readonly codes: readonly (ReadinessCode | typeof READ_AGAIN)[];
 
-  constructor(codes: readonly ReadinessCode[]) {
+  constructor(codes: readonly (ReadinessCode | typeof READ_AGAIN)[]) {
     super(`The batch is not ready: ${codes.join(", ")}`);
     this.name = "ApplyNotReady";
     this.codes = codes;
@@ -252,6 +253,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   };
 
 export interface ApplyPorts {
+  /** ENG-08@engine FR 16: whether the space is on the new engine, one answer per request; absent — off. */
+  readonly engineOn?: () => Promise<boolean>;
   /** IMP-01@engine FR 3: the space's new engine — a «в обробці» row does not move the balance. Absent — off. */
   readonly pendingOutsideBalance?: () => Promise<boolean>;
   /** This module's transaction bound to the caller's space. */
@@ -1005,13 +1008,20 @@ export function accountParts(
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
 
 /** Step A's checks in the transaction (the batch locked); nothing written. */
-async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | StoredApplication> {
+async function check(
+  tx: ApplyBatchesTx,
+  batchId: string,
+  engineOn: (() => Promise<boolean>) | undefined,
+): Promise<Checked | StoredApplication> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const stored = await tx.application(batchId);
   if (stored && !stored.inProgress) return stored;
   if (stored ? batch.state !== "applied" : !DECIDING.has(batch.state))
     throw new BatchStateErrorFor(batch.state);
+  // ENG-08@engine FR 16: under the batch's lock; an apply already started is finished as it was accepted.
+  if (!stored && (await filesToReadAgain(tx, batch, engineOn)).size > 0)
+    throw new ApplyNotReady([READ_AGAIN]);
   const reviews = await tx.reviews(batchId);
   const failed = new Set(await tx.failedParses(batchId));
   const accepted = (await tx.files(batchId)).filter((f) => f.fileId !== null && !failed.has(f.id));
@@ -1265,7 +1275,7 @@ export async function applyBatch(
   actorId: string,
   batchId: string,
 ): Promise<Handed<Applied>> {
-  const checked = await ports.run((tx) => check(tx, batchId));
+  const checked = await ports.run((tx) => check(tx, batchId, ports.engineOn));
   if (!("files" in checked)) return { result: { application: checked, first: false }, handOffs: [] };
   const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));
 

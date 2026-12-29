@@ -212,6 +212,7 @@ import {
   workerHouseholds,
   markReportsRatesChanged,
   workerQueues,
+  readingEngineFlag,
   createCardAccounts,
 } from "./wiring.ts";
 
@@ -1001,7 +1002,7 @@ const server = buildServer({
               clock: systemClock,
               newId: randomUUID,
               // ENG-09@engine FR 13: the account memory's routes; off with the new engine (ENG-08 FR 16).
-              newEngine: () => Promise.resolve(false),
+              newEngine: readingEngineFlag(flags),
             }),
             // IMP-01 b: import batches; each original is stored by file-storage (type by content, the space's key).
             ...(files
@@ -1055,8 +1056,8 @@ const server = buildServer({
                         // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
                         legacyCurrencies: (householdId) =>
                           flags.isEnabled(householdId, "import.legacy-currencies"),
-                        // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
-                        newEngine: () => Promise.resolve(false),
+                        // ENG-08@engine FR 16: per space.
+                        newEngine: readingEngineFlag(flags),
                         // ENG-09@engine FR 9: the account's operations the hints are compared with.
                         accountOperations: createImportCandidates(databases.for("transactions")),
                         // ENG-09@engine FR 3: hints for the open fields, read only where the new engine is on.
@@ -1127,7 +1128,7 @@ const server = buildServer({
                       // IMP-01@engine FR 3: off until the new engine has its flag (row 14 of the plan).
                       pendingOutsideBalance: () => Promise.resolve(false),
                       // ENG-09@engine FR 1: what was confirmed is remembered; off with the new engine (ENG-08 FR 16).
-                      newEngine: () => Promise.resolve(false),
+                      newEngine: readingEngineFlag(flags),
                       accountMemory: createImportRecipesAccountMemory({
                         db: databases.for("import-recipes"),
                         keys: createSpaceKeys(databases.for("household"), audit, kms),

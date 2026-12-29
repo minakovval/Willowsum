@@ -354,6 +354,18 @@ async function withMemory(
   }
 }
 
+/**
+ * ENG-08@engine FR 16: the flag asked once, and that answer for all of one job or request, so a switch in the middle
+ * never mixes the two readings.
+ */
+export async function pinEngine<P extends Pick<NewEnginePorts, "newEngine">>(
+  ports: P,
+  householdId: string,
+): Promise<P & { newEngine(householdId: string): Promise<boolean> }> {
+  const on = !!(await ports.newEngine?.(householdId));
+  return { ...ports, newEngine: () => Promise.resolve(on) };
+}
+
 /** Null — the space is not on the new engine: nothing else is read or asked. */
 export async function readAnew(
   tx: Previous,
