@@ -13,8 +13,8 @@
  * every release flag on (and the operational flags they require, where unset), then the deploy's load of the template
  * library (IMP-10@PoC FR 3). Every role process gets the same file
  * storage and link key: the S3 of `pnpm local:up`, or without Docker the directory `<state>/files`. Letters stay inside the API process (synthetic mail), so the prompt prints the confirmation
- * link of an email typed there; `engine`, `engine on [email]` and `engine off [email]` there show and switch the new
- * import engine per space (ENG-08@engine FR 16, docs/ops/engine-switch.md). Module roles belong to the whole cluster and this run sets their passwords, so it
+ * link of an email typed there; `engine`, `engine on` and `engine off` there show and switch the new import engine
+ * for every space of this computer (ENG-08@engine FR 16, docs/ops/engine-switch.md; on by default). Module roles belong to the whole cluster and this run sets their passwords, so it
  * holds the cluster lock (tools/test-guards/cluster-lock.mjs) until it stops: integration runs on the same server wait.
  *
  * On macOS beside other tools (#363): the role ports are picked free on every start and the roles listen only on
@@ -45,11 +45,12 @@ import { acquireClusterLock } from "../test/cluster-lock.ts";
 import { runFlags } from "./lib/flags-step.ts";
 import { loadImportLibrary } from "./lib/load-library-step.ts";
 import {
+  ENGINE_EMAIL,
   ENGINE_HELP,
+  RAISE_ENGINE_SQL,
   UNFINISHED_STATES,
-  chooseEngineSpaces,
   engineChangeMessage,
-  engineFlagCommands,
+  engineFlagCommand,
   engineStateMessage,
   type EngineSpace,
   type EngineState,
@@ -217,6 +218,8 @@ async function prepareDatabase(created: boolean, password: string): Promise<void
         )
         .catch((error: Error) => console.log(`Flag ${key} is not turned on: ${error.message}`));
     }
+    // ENG-08@engine FR 16: the new engine for every space, also where the earlier command left it at «test».
+    await owner.query(RAISE_ENGINE_SQL);
   });
 }
 
@@ -466,13 +469,10 @@ async function readEngineState(): Promise<EngineState> {
   });
 }
 
-/** `engine on|off [email]` (ENG-08@engine FR 16): through scripts/flags.ts, so FlagAdmin validates and audits. */
-async function switchEngine(on: boolean, email: string | undefined): Promise<string> {
-  const before = await readEngineState();
-  const chosen = chooseEngineSpaces(before.spaces, email);
-  if ("refusal" in chosen) return chosen.refusal;
-  for (const args of engineFlagCommands(before, chosen.spaces, on)) await runFlags(flagsEnv, args);
-  return engineChangeMessage(before, await readEngineState(), chosen.spaces, on);
+/** `engine on|off` (ENG-08@engine FR 16): through scripts/flags.ts, so FlagAdmin validates and audits. */
+async function switchEngine(on: boolean): Promise<string> {
+  await runFlags(flagsEnv, engineFlagCommand(await readEngineState(), on));
+  return engineChangeMessage(await readEngineState(), on);
 }
 
 let flagsEnv: NodeJS.ProcessEnv = {};
@@ -586,7 +586,7 @@ Logs: ${shown(logDir)}/{api,worker,scheduler,web}.log
 
 Letters are not sent. Type the email you signed up with and press Enter to get its confirmation link.
 Type «limits» to reset the sign-up limits. Ctrl+C stops everything; your data is kept.
-Новий рушій імпорту: «engine on» увімкнути, «engine off» повернути старий, «engine» подивитись.
+Новий рушій імпорту увімкнений: «engine off» повернути старий, «engine on» увімкнути знову, «engine» подивитись.
 `);
 
 const rl = createInterface({ input: process.stdin });
@@ -599,7 +599,8 @@ for await (const line of rl) {
       await withClient(devUrl, (c) => c.query("DELETE FROM identity.throttle_events"));
       console.log("Sign-up limits cleared.");
     } else if (command.kind === "engine-state") console.log(engineStateMessage(await readEngineState()));
-    else if (command.kind === "engine") console.log(await switchEngine(command.on, command.email));
+    else if (command.kind === "engine") console.log(await switchEngine(command.on));
+    else if (command.kind === "engine-email") console.log(ENGINE_EMAIL);
     else if (command.kind === "engine-help") console.log(ENGINE_HELP);
   } catch (error) {
     console.log(`Error: ${(error as Error).message}`);

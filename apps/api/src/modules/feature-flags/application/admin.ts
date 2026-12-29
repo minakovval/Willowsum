@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { isFlagKey, overdueFullRollouts, rollout, FLAGS, type Rollout } from "../domain/index.ts";
+import {
+  isFlagKey,
+  overdueFullRollouts,
+  rollout,
+  storedOrDefault,
+  FLAGS,
+  type Rollout,
+} from "../domain/index.ts";
 import type { FlagActor, FlagAudit, FlagSnapshot, FlagStore } from "./ports.ts";
 
 /** Audit entity types of this module. */
@@ -55,11 +62,13 @@ export function createFlagAdmin(deps: {
       const who = actor.parse(by);
       if (!isFlagKey(key)) throw new Error(`Unknown flag ${key} (feature-flags)`);
       const after = rollout.parse(next);
-      const current = (await store.snapshot()).rollouts.get(key) ?? { stage: "off" as const };
+      const current = storedOrDefault(key, (await store.snapshot()).rollouts.get(key));
       if (current.stage === after.stage && percentOf(current) === percentOf(after)) {
         return { before: current, after };
       }
-      const { id, before } = await store.setRollout(key, after);
+      const stored = await store.setRollout(key, after);
+      const id = stored.id;
+      const before = storedOrDefault(key, stored.before);
       await audit.recordPlatform({
         actor: who,
         channel: "system",

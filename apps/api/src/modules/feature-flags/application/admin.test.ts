@@ -82,3 +82,30 @@ describe("CICD-06: flags change only through the internal interface, and every c
     expect((await store.snapshot()).rollouts.size).toBe(0);
   });
 });
+
+describe("ENG-08@engine FR 16: switching off a flag that is on by default", () => {
+  it("ENG-08@engine FR 16: «off» over the default is saved and audited with «all» before; «all» changes nothing", async () => {
+    const { admin, audit, store } = setup();
+    const key = "import.reading-engine";
+    expect(await admin.setRollout(staff, key, { stage: "all" })).toEqual({
+      before: { stage: "all" },
+      after: { stage: "all" },
+    });
+    expect((await store.snapshot()).rollouts.has(key)).toBe(false);
+    expect(audit.recordPlatform).not.toHaveBeenCalled();
+    expect(await admin.setRollout(staff, key, { stage: "off" })).toEqual({
+      before: { stage: "all" },
+      after: { stage: "off" },
+    });
+    expect((await store.snapshot()).rollouts.get(key)).toEqual({ stage: "off" });
+    expect(audit.recordPlatform).toHaveBeenCalledWith(
+      expect.objectContaining({
+        changes: [
+          { field: "flag", before: key, after: key, sensitive: false },
+          { field: "stage", before: "all", after: "off", sensitive: false },
+          { field: "percent", before: "100", after: "0", sensitive: false },
+        ],
+      }),
+    );
+  });
+});

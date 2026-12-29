@@ -41,10 +41,17 @@ export const E2E_WORKER_CONCURRENCY = "8";
  */
 export const E2E_DB_CONNECTION_BUDGET = String(Number(E2E_WORKER_CONCURRENCY) * JOB_CONNECTIONS + 1);
 
-/** The flags the stack turns on: all but those switched on only by hand (`byHand`). */
-export const E2E_FLAG_KEYS: readonly string[] = Object.entries<FlagDefinition>(FLAGS)
-  .filter(([, flag]) => !flag.byHand)
-  .map(([key]) => key);
+const flagKeys = (onByDefault: boolean): readonly string[] =>
+  Object.entries<FlagDefinition>(FLAGS)
+    .filter(([, flag]) => Boolean(flag.onByDefault) === onByDefault)
+    .map(([key]) => key);
+/** The flags the stack turns on: all but those on by default (`onByDefault`). */
+export const E2E_FLAG_KEYS = flagKeys(false);
+/**
+ * Flags on by default that the stack stores at «test»: off for every space not marked, so the specs keep meeting the
+ * old reading engine; `enableFlagForSpacesOf` switches one on for a scenario.
+ */
+export const E2E_TEST_STAGE_KEYS = flagKeys(true);
 
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -128,14 +135,21 @@ async function startLocked(
     await enableContextLogin(owner, password);
     await enableProbeLogin(owner, password);
     // ACC-01: sign-up and sign-in are behind the release flag `identity.sign-in` (stage «all»), off by default.
-    // Every other flag too, except those switched on by hand (`enableFlagForSpacesOf`) (stage «all»; a flag without a
-    // stored state is off): the browser tests of whole flows (FLW-38,
+    // Every other flag too (stage «all»; a flag without a stored state is off), except those on by default, stored at
+    // «test» (E2E_TEST_STAGE_KEYS): the browser tests of whole flows (FLW-38,
     // FLW-44) meet the functions as a space does once they are released. The API reads the flags again every 15 s, so
     // they are in the database before it starts.
     for (const key of options.prepare ? [] : E2E_FLAG_KEYS) {
       await owner.query(
         `INSERT INTO feature_flags.flags (key, stage, percent, fully_enabled_at) VALUES ($1, 'all', 100, now())
          ON CONFLICT (key) DO UPDATE SET stage = 'all', percent = 100, fully_enabled_at = now()`,
+        [key],
+      );
+    }
+    for (const key of options.prepare ? [] : E2E_TEST_STAGE_KEYS) {
+      await owner.query(
+        `INSERT INTO feature_flags.flags (key, stage, percent) VALUES ($1, 'test', 0)
+         ON CONFLICT (key) DO UPDATE SET stage = 'test', percent = 0, fully_enabled_at = NULL`,
         [key],
       );
     }
@@ -299,7 +313,7 @@ export async function spacesOf(
 }
 
 /**
- * A flag the stack leaves off (`byHand`), on for one scenario's spaces only: the rollout stage «test» and the
+ * A flag the stack leaves off (E2E_TEST_STAGE_KEYS), on for one scenario's spaces only: the rollout stage «test» and the
  * account's spaces marked as test spaces, so the other specs of the shared stack are not touched. Returns once the
  * API and the worker have had to reload the flags.
  */

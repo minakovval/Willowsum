@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { FLAGS } from "./catalogue.ts";
 
 /**
  * Rollout of a flag (CICD-06 FR 1). A function ships «off»; the owner turns it on step by step:
- * - `off` — nobody (the default: a flag without a stored state is off);
+ * - `off` — nobody (the default: a flag without a stored state is off, unless it is `onByDefault`: then «all»);
  * - `test` — only the spaces marked as test spaces;
  * - `share` — test spaces plus `percent` % of all spaces, chosen by a deterministic bucket of each space;
  * - `all` — every space.
@@ -20,6 +21,16 @@ export const rollout = z.discriminatedUnion("stage", [
 export type Rollout = z.infer<typeof rollout>;
 
 export const OFF: Rollout = Object.freeze({ stage: "off" });
+const ALL: Rollout = Object.freeze({ stage: "all" });
+
+/** The state in force: the stored one; without it the flag's default («off», or «all» for `onByDefault`). */
+export function storedOrDefault(
+  key: string,
+  stored: Rollout | undefined,
+  catalogue: Readonly<Record<string, { readonly kind: string; readonly onByDefault?: boolean }>> = FLAGS,
+): Rollout {
+  return stored ?? (catalogue[key]?.onByDefault ? ALL : OFF);
+}
 
 /** Buckets per flag: a space is in the share when its bucket is below `percent`. */
 export const BUCKETS = 100;

@@ -36,10 +36,10 @@ export function memoryFlagStore(): FlagStore & {
       return testHouseholds.has(h);
     },
     setRollout: async (key: string, next: Rollout) => {
-      const before = rollouts.get(key) ?? { stage: "off" as const };
+      const before = rollouts.get(key);
       rollouts.set(key, next);
       if (next.stage !== "all") fullyEnabledAt.delete(key);
-      else if (before.stage !== "all") fullyEnabledAt.set(key, new Date());
+      else if (before?.stage !== "all") fullyEnabledAt.set(key, new Date());
       return { id: idOf(`flag:${key}`), before };
     },
     setKillSwitch: async (module: string, disabled: boolean) => {

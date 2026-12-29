@@ -12,7 +12,13 @@ import { ConfigError, loadConfig } from "../src/platform/config/config.ts";
 import { CONTEXT_ROLE } from "../src/platform/db/isolation.ts";
 import { ModuleDatabases } from "../src/platform/db/module-db.ts";
 import { moduleRoleName, topologicalOrder, type ModuleRules } from "../src/platform/modules/rules.ts";
-import { FLAGS_USAGE, parseFlagCommand, rolloutReminder, type FlagCommand } from "./lib/flags-cli.ts";
+import {
+  FLAGS_USAGE,
+  parseFlagCommand,
+  rolloutReminder,
+  shownFlags,
+  type FlagCommand,
+} from "./lib/flags-cli.ts";
 
 const modules = topologicalOrder(
   JSON.parse(readFileSync(new URL("../module-rules.json", import.meta.url), "utf8")) as ModuleRules,
@@ -56,7 +62,7 @@ try {
       console.log(
         JSON.stringify(
           {
-            flags: Object.fromEntries(state.rollouts),
+            flags: shownFlags(state.rollouts),
             killed: [...state.killed].sort(),
             overdue: await admin.overdue(new Date()),
           },

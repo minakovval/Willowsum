@@ -67,6 +67,7 @@ export {
   ROLLOUT_STAGES,
   bucketOf,
   flagReviewProblems,
+  storedOrDefault,
   utcDay,
 } from "./domain/index.ts";
 export type { FlagDefinition, FlagKey, FlagKind, Rollout, RolloutStage } from "./domain/index.ts";

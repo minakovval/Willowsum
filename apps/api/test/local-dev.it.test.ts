@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HOLDER_PID_ENV, LOCK_DATABASE, LOCK_NAME } from "../../../tools/test-guards/cluster-lock.mjs";
 import {
   LOCK_HOLDER_SQL,
+  RAISE_ENGINE_SQL,
   PARENT_ENTRY,
   ephemeralPort,
   isPortFree,
@@ -32,8 +33,15 @@ const database = `ws_t_ld_${randomBytes(4).toString("hex")}`;
 const stateDir = mkdtempSync(path.join(os.tmpdir(), "ws-local-dev-"));
 const pidsFile = path.join(stateDir, "pids.json");
 
-async function query<T extends pg.QueryResultRow>(sql: string, params: unknown[] = []): Promise<T[]> {
-  const c = new pg.Client({ connectionString: adminUrl });
+/** As the superuser, in the server's own database or in `db` (the run's one). */
+async function query<T extends pg.QueryResultRow>(
+  sql: string,
+  params: unknown[] = [],
+  db?: string,
+): Promise<T[]> {
+  const url = new URL(adminUrl);
+  if (db) url.pathname = `/${db}`;
+  const c = new pg.Client({ connectionString: url.toString() });
   await c.connect();
   try {
     return (await c.query<T>(sql, params)).rows;
@@ -286,6 +294,15 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
   it("a second start stops the leftovers of the first (same pid, start time and command line) and runs", async () => {
     const old = parsePidsFile(readFileSync(pidsFile, "utf8")).map((e) => e.pid);
     const before = (await query<{ now: Date }>("SELECT now()"))[0]!.now;
+    // ENG-08@engine FR 16: the first start stored no state for the engine flag (on by default); leave what the
+    // earlier `engine on` command left.
+    const stored = "SELECT stage FROM feature_flags.flags WHERE key = 'import.reading-engine'";
+    expect(await query(stored, [], database)).toEqual([]);
+    await query(
+      "INSERT INTO feature_flags.flags (key, stage, percent) VALUES ('import.reading-engine', 'test', 0)",
+      [],
+      database,
+    );
     second = await startRun();
     // The flag upsert on a second start moves changed_at (#363); every release flag is stored, including `data.bulk_actions`.
     expect(second.output()).not.toMatch(/Flag \S+ is not turned on/);
@@ -300,8 +317,10 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
     ).rows;
     await flagDb.end();
     expect(flags.length).toBeGreaterThan(0);
-    // ENG-08@engine FR 16: the reading engine is switched on only by hand, so local:dev stores no state for it.
-    expect(flags.map((f) => f.key)).not.toContain("import.reading-engine");
+    // ENG-08@engine FR 16: the state the earlier `engine on` command left («test») is raised to «all» at this start.
+    expect(
+      await query("SELECT stage FROM feature_flags.flags WHERE key = 'import.reading-engine'", [], database),
+    ).toEqual([{ stage: "all" }]);
     const release = new Set(releaseFlagKeys(FLAGS));
     for (const f of flags.filter((f) => release.has(f.key)))
       expect(f.changed_at.getTime(), f.key).toBeGreaterThanOrEqual(before.getTime());
@@ -312,15 +331,37 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
     expect(first.child.exitCode ?? first.child.signalCode).not.toBeNull();
   }, 180_000);
 
-  it("ENG-08@engine FR 16: `engine on` and `engine off` at the prompt switch the space through FlagAdmin", async () => {
-    expect(await prompt(second, "engine", /engine off email/)).toContain(`(${owner}): новий рушій вимкнений`);
-    const on = await prompt(second, "engine on nobody@example.com", /Нічого не змінено/);
-    expect(on).toContain(owner);
-    expect(await prompt(second, "engine on", /15 секунд/)).toContain("новий рушій увімкнений");
+  it("ENG-08@engine FR 16: `engine on` and `engine off` at the prompt switch every space through FlagAdmin", async () => {
+    expect(await prompt(second, "engine", /engine off\./)).toContain(`(${owner}): новий рушій увімкнений`);
+    expect(await prompt(second, `engine off ${owner}`, /Нічого не змінено/)).toContain("без email");
     expect(await prompt(second, "engine off", /15 секунд/)).toContain("знову старий рушій");
-    // Left on for the next start: a by-hand flag and its test-space mark survive prepareDatabase.
-    expect(await prompt(second, `engine on ${owner}`, /15 секунд/)).toContain("новий рушій увімкнений");
+    expect(await prompt(second, "engine on", /15 секунд/)).toContain("новий рушій увімкнений");
+    // Left off for the next start: a stored «off» survives it.
+    expect(await prompt(second, "engine off", /15 секунд/)).toContain("знову старий рушій");
   }, 180_000);
+
+  it("ENG-08@engine FR 16: the start-up raise takes «share» to «all» too and keeps «off»", async () => {
+    const stored = async () =>
+      (
+        await query<{ stage: string; percent: number }>(
+          "SELECT stage, percent FROM feature_flags.flags WHERE key = 'import.reading-engine'",
+          [],
+          database,
+        )
+      )[0];
+    const set = (stage: string, percent: number) =>
+      query(
+        "UPDATE feature_flags.flags SET stage = $1, percent = $2, fully_enabled_at = NULL WHERE key = 'import.reading-engine'",
+        [stage, percent],
+        database,
+      );
+    await set("share", 30);
+    await query(RAISE_ENGINE_SQL, [], database);
+    expect(await stored()).toEqual({ stage: "all", percent: 100 });
+    await set("off", 0);
+    await query(RAISE_ENGINE_SQL, [], database);
+    expect(await stored()).toEqual({ stage: "off", percent: 0 });
+  });
 
   it("acceptance: after SIGHUP to the script (its window closed) no child remains", async () => {
     const pids = children().map((e) => e.pid);
@@ -335,7 +376,7 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
   it("the script killed outright (SIGKILL, no handler runs): every child stops by itself", async () => {
     const run = await startRun();
     // ENG-08@engine FR 16: the switch made before the restart is still in force.
-    expect(await prompt(run, "engine", /engine off email/)).toContain(`(${owner}): новий рушій увімкнений`);
+    expect(await prompt(run, "engine", /engine off\./)).toContain(`(${owner}): новий рушій вимкнений`);
     const pids = children().map((e) => e.pid);
     run.child.kill("SIGKILL");
     expect(await allGone(pids, 30_000)).toEqual([]);
