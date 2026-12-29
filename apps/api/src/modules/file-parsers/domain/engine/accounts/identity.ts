@@ -36,7 +36,7 @@ function asciiDigit(char: string): string {
 const clean = (text: string): string =>
   stripInvisible(text.slice(0, MAX_CHARS * 5))
     .normalize("NFKC")
-    .replace(/\p{Cf}/gu, "")
+    .replace(/[\p{Cf}\uE000]/gu, "")
     .replace(/\p{Pd}|\u2212/gu, "-")
     .replace(/(?!\d)\p{Nd}/gu, asciiDigit)
     .replace(/\s+/g, " ")
@@ -48,19 +48,23 @@ const IBAN_ALL = new RegExp(IBAN.source, "giu");
 const MASKED = /(?:[\d][\d ]{0,9})?(?<![*•xX])[*•xX]{2,}[ *•xX-]{0,20}\d{4}(?!\d)/u;
 /** Digits parted by anything but letters: a card or account number however it is printed. */
 const LONG_NUMBER = /\d(?:[^\p{L}\d]{0,3}\d){7,}/gu;
-/** A card number with its expiry date or its code after it. */
-const CARD_AND_MORE = /^(\d{4}([ -]?)\d{4}\2\d{4}\2\d{4})[^\p{L}\d]+(?:\d{1,4}[ ./-]{1,3}\d{1,4}|\d{3,4})$/u;
+/** A card number, whole or in its printed groups, with its expiry date, its code or both after it. */
+const CARD_AND_MORE =
+  /^(\d{13,19}|\d{4}([ -])\d{4}\2\d{4}\2\d{4}|3\d{3}([ -])\d{6}\3\d{4,5})[^\p{L}\d]+(?:\d{1,4}[ ./-]{1,3}\d{1,4}(?:[^\p{L}\d]+\d{3,4})?|\d{3,4})$/u;
 const RUN = /\d(?:[ -]{0,3}\d){3,}/g;
 
 const digitsOf = (text: string): string => text.replace(/\D/g, "");
 const tail = (text: string): string => `…${text.slice(-4)}`;
 
-/** A text that may be shown: no IBAN and no long number whole. */
+/** A text that may be shown: no IBAN, no long number and no card number in any grouping whole. */
 export function shownText(text: string): string {
-  return clean(text)
+  let shown = clean(text)
     .replace(IBAN_ALL, (found) => tail(found.replace(/ /g, "")))
-    .replace(LONG_NUMBER, (found) => tail(digitsOf(found)))
-    .slice(0, MAX_NAME_CHARS);
+    .replace(LONG_NUMBER, (found) => tail(digitsOf(found)));
+  // Each turn takes at least 9 digits away.
+  for (let card = wholeCard(shown); card; card = wholeCard(shown))
+    shown = shown.slice(0, card.start) + tail(card.digits) + shown.slice(card.end);
+  return shown.slice(0, MAX_NAME_CHARS);
 }
 
 function passesLuhn(digits: string): boolean {
@@ -82,14 +86,110 @@ function cardIn(text: string, named: boolean): string | null {
   return null;
 }
 
-/** The check digits of an IBAN (ISO 13616). */
+/** The groups of a card (4-4-4-4, 4-6-5 or 4-6-4), whatever but a date stands between them. */
+const CARD_GROUPS =
+  /(?:\d{4}(?:[^\d\uE000]{0,9}\d{4}){3}|3\d{3}[^\d\uE000]{0,9}\d{6}[^\d\uE000]{0,9}\d{4,5})(?!\d)/u;
+/** The lengths of those groups: only they join across a word. */
+const PRINT_GROUPS = /^(?:4,4,4,4|4,6,[45])$/;
+const WORD = /\p{L}{4,}/u;
+
+/** A calendar date with its year, in either order. */
+const FULL_DATE =
+  /(?<!\d)(?:(?:19|20)\d\d([./-])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])([./-])(?:0?[1-9]|1[0-2])\2(?:19|20)\d\d)(?!\d)/g;
+/** A date's digits are no part of a number and no number runs across it; positions in the text stay. */
+const undated = (text: string): string => text.replace(FULL_DATE, (date) => "\uE000".repeat(date.length));
+
+/** A card number parted by letters or long gaps, or with more digits after it: `cardIn` does not see it. */
+function partedCard(text: string, named: boolean): string | null {
+  const plain = undated(text);
+  const group =
+    CARD_GROUPS.exec(plain)?.[0] ??
+    plain.split(/\uE000|\p{L}{4,}/u).find((part) => digitsOf(part).length >= 13);
+  const all = digitsOf(group ?? "");
+  const digits = all.length > 19 ? all.slice(0, 16) : all;
+  if (digits.length < 13) return null;
+  return named || (/^[2-6]/.test(digits) && passesLuhn(digits)) ? digits : null;
+}
+
+/** The length of an IBAN by its country: the ISO 13616 registry, then those that print one without being in it. */
+const IBAN_LENGTHS: ReadonlyMap<string, number> = new Map(
+  Object.entries({
+    15: "NO",
+    16: "BE",
+    18: "DK FI FK FO GL NL SD",
+    19: "MK SI",
+    20: "AT BA EE KZ LT LU MN XK",
+    21: "CH HR LI LV",
+    22: "BG BH CR DE GB GE IE ME RS VA",
+    23: "AE GI IL IQ OM SO TL",
+    24: "AD CZ ES MD PK RO SA SE SK TN VG",
+    25: "LY PT ST AO CV GW MZ",
+    26: "IS TR DZ IR",
+    27: "BI DJ FR GR IT MC MR SM CF CG CM GA GQ KM MG TD",
+    28: "AL AZ BY CY DO GT HN HU LB NI PL SV BF BJ CI MA ML NE SN TG",
+    29: "BR EG PS QA UA",
+    30: "JO KW MU YE",
+    31: "MT SC",
+    32: "LC",
+    33: "RU",
+  }).flatMap(([length, countries]) => countries.split(" ").map((code) => [code, Number(length)] as const)),
+);
+
+/** The country's length and the check digits of an IBAN: the check alone takes 1 in 97 of «MC5555…» for one. */
 function isIban(text: string): boolean {
+  if (IBAN_LENGTHS.get(text.slice(0, 2)) !== text.length) return false;
   let rest = 0;
   for (const char of text.slice(4) + text.slice(0, 4)) {
     const value = parseInt(char, 36);
     rest = (rest * (value > 9 ? 100 : 10) + value) % 97;
   }
   return rest === 1;
+}
+
+/**
+ * A whole card number printed in any grouping: the digits from the start of a run to the end of a run. No join grows
+ * past 19 digits, so the work stays linear.
+ */
+function wholeCard(text: string): { digits: string; start: number; end: number } | null {
+  const plain = undated(text);
+  const runs = [...plain.matchAll(/\d+/g)];
+  for (let from = 0; from < runs.length; from++) {
+    let digits = "";
+    let worded = false;
+    const groups: number[] = [];
+    for (let to = from; to < runs.length; to++) {
+      const { 0: run, index } = runs[to]!;
+      const before = to > from ? plain.slice(runs[to - 1]!.index + runs[to - 1]![0].length, index) : "";
+      digits += run;
+      if (digits.length > 19 || before.includes("\uE000")) break;
+      worded ||= WORD.test(before);
+      groups.push(run.length);
+      if (worded && !PRINT_GROUPS.test(groups.join())) continue;
+      if (digits.length >= 13 && /^[2-6]/.test(digits) && passesLuhn(digits))
+        return { digits, start: runs[from]!.index, end: index + run.length };
+    }
+  }
+  return null;
+}
+
+/**
+ * An account number in the printed groups of its country, proved by its own check digits (Polish 2-4-4-4-4-4-4, French
+ * 5-5-11-2): some of its groups may look like a card by chance.
+ */
+function isNational(printed: string): boolean {
+  const digits = digitsOf(printed);
+  if (/^\d{2}(?:[ -]\d{4}){6}$/.test(printed)) return isIban(`PL${digits}`);
+  return /^\d{5}[ -]\d{5}[ -]\d{11}[ -]\d{2}$/.test(printed) && BigInt(digits) % 97n === 0n;
+}
+
+/**
+ * The last guard: whatever read the text, neither a number nor a name leaves with a whole card number in it. Where a
+ * card is named, any digits enough for one count, also with others glued to them.
+ */
+function guarded(found: AccountRef, seen: string, named: boolean): AccountRef {
+  const card = wholeCard(seen);
+  if (card) return { ...found, number: null, last4: card.digits.slice(-4), name: null };
+  return named && digitsOf(seen).length >= 13 ? { ...found, number: null, name: null } : found;
 }
 
 /** «… 32 Savings»: words after an IBAN are not its last groups. */
@@ -144,7 +244,12 @@ export function accountOf(text: string, card = false): AccountRef | null {
   if (iban && last && last !== iban && isCurrencyCode(last)) iban = iban.slice(0, -last.length);
   if (iban) {
     const number = withoutWords(iban).replace(/ /g, "");
-    return ref("iban", number, { strong: true, number, last4: number.slice(-4) });
+    // «MC5555…», «№4111…»: a card number after two letters has the shape of an IBAN.
+    // The country's length and the check digits prove an IBAN, in a card's column or line too.
+    const inside = isIban(number) ? null : (cardIn(seen, named) ?? partedCard(seen, named));
+    if (inside) return ref("card", inside, { strong: true, last4: inside.slice(-4) });
+    const found = ref("iban", number, { strong: true, number, last4: number.slice(-4) });
+    return isIban(number) ? found : guarded(found, seen, named);
   }
   const full = cardIn(seen, named);
   if (full) return ref("card", full, { strong: true, last4: full.slice(-4) });
@@ -152,7 +257,8 @@ export function accountOf(text: string, card = false): AccountRef | null {
   if (masked) {
     const more = beside(seen, masked);
     const name = more ? besideName(masked, more) : null;
-    return ref("masked", masked.replace(/[^\d]+/g, "*") + keyEnd(more), { last4: masked.slice(-4), name });
+    const id = masked.replace(/[^\d]+/g, "*") + keyEnd(more);
+    return guarded(ref("masked", id, { last4: masked.slice(-4), name }), seen, named);
   }
   const printed = [...seen.matchAll(RUN)].map(([found]) => found);
   const runs = printed.map((found) => found.replace(/[ -]/g, ""));
@@ -167,15 +273,17 @@ export function accountOf(text: string, card = false): AccountRef | null {
     const strong = number.length >= MIN_STRONG_DIGITS && more === "";
     // Of a card-labelled number too short to be a card, only the end is kept.
     const kept = named ? null : number;
-    return ref("number", number + keyEnd(more), {
-      strong,
-      card: named,
-      number: kept,
-      last4: number.slice(-4),
-      name,
-    });
+    const last4 = number.slice(-4);
+    return guarded(
+      ref("number", number + keyEnd(more), { strong, card: named, number: kept, last4, name }),
+      isNational(whole) ? more : seen,
+      named,
+    );
   }
-  return ref("name", seen.toLowerCase(), { name: shownText(seen) });
+  // Digits parted by letters or long gaps may still be the whole number of a card.
+  const parted = partedCard(seen, named);
+  if (parted) return ref("card", parted, { last4: parted.slice(-4) });
+  return guarded(ref("name", seen.toLowerCase(), { name: shownText(seen) }), seen, named);
 }
 
 const DATES = /\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|(?<!\d)(?:19|20)\d{6}(?!\d)/g;
@@ -197,7 +305,8 @@ export function lineAccount(cells: readonly string[]): AccountRef | null {
     return found && { ...found, card };
   }
   const bare = accountOf(text);
-  const whole = bare?.key.startsWith("iban:") && text.replace(/ /g, "").length <= bare.number!.length + 3;
+  const whole =
+    bare?.key.startsWith("iban:") && text.replace(/ /g, "").length <= bare.key.length - "iban:".length + 3;
   if (whole) return bare;
   // A masked number alone on a line is a card's.
   return bare?.key.startsWith("masked:") && MASKED.exec(text)?.[0] === text ? { ...bare, card: true } : null;
