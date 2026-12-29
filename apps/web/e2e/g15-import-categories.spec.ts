@@ -147,6 +147,8 @@ async function answer(page: Page) {
       return send(200, { version: 5 });
     }
     if (path === `/v1/import/batches/${BATCH}/files/${F1}/categories`) return send(200, list(mode));
+    // ENG-08@engine FR 16: the step reads the files first; none of them has to be read again.
+    if (path === `/v1/import/batches/${BATCH}/parse`) return send(200, { batch, files: [] });
     if (path === "/v1/categories") return send(200, tree);
     if (path === `/v1/import/batches/${BATCH}`) return send(200, batch);
     if (path === "/v1/space")
