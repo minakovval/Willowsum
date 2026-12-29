@@ -190,11 +190,11 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
   // A delimited file is one sheet with no name: it has no list of sheets.
   const sheets = [...new Set(reading.blocks.flatMap((b) => b.sheets))].filter(Boolean);
   const skippedSheets = reading.skippedSheets.filter((s) => s.name);
-  // ENG-08@engine edge case 10: the answer that failed can be sent again.
-  const [sent, setSent] = useState<Parameters<ReadRowsProps["onAnswer"]> | null>(null);
-  const onAnswer: ReadRowsProps["onAnswer"] = async (set, clear) => {
-    setSent([set, clear]);
-    const saved = await props.onAnswer(set, clear);
+  // ENG-08@engine edge case 10: the answer that failed can be sent again, to the reading it was given for (else 409).
+  const [sent, setSent] = useState<[Answers, Cleared | undefined, ReadRowsProps["onAnswer"]] | null>(null);
+  const onAnswer = async (set: Answers, clear?: Cleared, send = props.onAnswer) => {
+    setSent([set, clear, send]);
+    const saved = await send(set, clear);
     // A saved sum is no draft, unless typed over meanwhile.
     for (const x of saved ? sumsOf(set) : [])
       if (props.drafts.get(x.record)?.sum === x.value.replace("-", "")) props.drafts.delete(x.record);

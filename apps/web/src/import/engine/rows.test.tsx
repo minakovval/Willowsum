@@ -8,6 +8,7 @@ import { fakeApi, plain, problem, resetAuthState, type Call, type Reply } from "
 import { importPath } from "../../routing/routes.ts";
 import { resetNavigationSession } from "../../routing/session.ts";
 import { QuestionsStep } from "../QuestionsStep.tsx";
+import { FileRows } from "./ReadRows.tsx";
 import { POLLING } from "../useImportStep.ts";
 import { fieldD, readingOf } from "./test/fixtures.ts";
 import type { EngineRow, Reading } from "./readingApi.ts";
@@ -786,5 +787,57 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     await open(s, /^Підсумки: 2$/);
     expect((await within(s).findByText("Netflix")).tagName).toBe("BDI");
     expect(within(s).getByText("12.50").tagName).toBe("BDI");
+  });
+
+  it("ENG-08@engine edge case 10: «Спробувати ще раз» after the file was read anew still answers the reading it was typed for", async () => {
+    let parse = PARSE;
+    const { client } = api(
+      { reading: counted() },
+      {
+        [`GET ${FILE}/reading`]: (): Reply => ({
+          status: 200,
+          body: { reading: counted({ parseId: parse }) },
+        }),
+        ...rowsRoute(() => ({
+          items: [{ ...byRate(1), text: parse === PARSE ? "Purchase 1" : "Another purchase" }],
+        })),
+      },
+    );
+    const onAnswer = vi.fn(async () => false);
+    const onReading = vi.fn();
+    const failure = { code: null, supportId: undefined, network: true };
+    const step = (round: number) => (
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={client}>
+          <FileRows
+            batchId={BATCH}
+            fileId={F1}
+            file="synthetic.csv"
+            typable={new Set()}
+            typed={0}
+            posting={false}
+            answered={false}
+            named={false}
+            round={round}
+            failed={{ conflict: false, failure }}
+            onType={() => undefined}
+            onReading={onReading}
+            onAnswer={onAnswer}
+          />
+        </AuthApiProvider>
+      </I18nProvider>
+    );
+    const { rerender } = render(step(0));
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await open(s, /^Змінити суму/);
+    await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
+    await open(s, /^Зберегти суму$/);
+    parse = PARSE_2;
+    rerender(step(1));
+    await within(s).findByText("Another purchase");
+    await open(s, /^Спробувати ще раз$/);
+    // The server refuses an answer to a reading that is gone (409): it never lands on a row of the new one.
+    expect(onAnswer.mock.calls.map((c: unknown[]) => c[0])).toEqual([PARSE, PARSE]);
   });
 });
