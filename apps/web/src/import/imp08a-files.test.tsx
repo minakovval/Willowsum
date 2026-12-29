@@ -510,6 +510,49 @@ describe("main-flows PR 8 — the card of a file says what was found, and asks o
     expect(disabled(nextButton())).toBe(true);
   });
 
+  /** ENG-08@engine FR 4: a parse of the new engine says which fields are still open (`checks.engine`). */
+  const engineFile = (name: string, open: unknown[], parsedRows: number) => ({
+    name,
+    rowCount: 32,
+    checks: { engine: { open } },
+    card: { ...TABLE_CARD, sheets: [], rows: { parsed: parsedRows, inTable: 32 } },
+  });
+
+  it("ENG-08@engine FR 4, IMP-08@main-flows FR 3: a file of the new engine with an open field is not held by the share of rows read — «Готовий», no «0 з 32», no warning, «Далі» is open", async () => {
+    const { client } = page([engineFile("novyi.csv", [{ field: "sign", table: 0 }], 0)]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("novyi.csv");
+    const file = stateOf("novyi.csv");
+    expect(file.getByText("Готовий")).toBeTruthy();
+    expect(file.getByText(/Період/)).toBeTruthy();
+    expect(file.queryByText(/Розібрано рядків/)).toBeNull();
+    expect(file.queryByText(/Розібрано замало рядків/)).toBeNull();
+    expect(screen.queryByText(/потребує відповіді: [1-9]/)).toBeNull();
+    await waitFor(() => expect(disabled(nextButton())).toBe(false));
+  });
+
+  it("ENG-08@engine FR 14: a file of the new engine with nothing open and rows unread is not held either — the count stays shown", async () => {
+    const { client } = page([engineFile("chytanyi.csv", [], 10)]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("chytanyi.csv");
+    const file = stateOf("chytanyi.csv");
+    expect(file.getByText("Готовий")).toBeTruthy();
+    expect(file.getByText(/Розібрано рядків: 10 з 32/)).toBeTruthy();
+    expect(file.queryByText(/Розібрано замало рядків/)).toBeNull();
+    await waitFor(() => expect(disabled(nextButton())).toBe(false));
+  });
+
+  it("IMP-09@main-flows FR 1: a file of the old engine with the same share still waits for an answer", async () => {
+    const { client } = page([{ ...engineFile("staryi.csv", [], 0), checks: null }]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("staryi.csv");
+    const file = stateOf("staryi.csv");
+    expect(file.getByText("Потрібна відповідь")).toBeTruthy();
+    expect(file.getByText(/Розібрано рядків: 0 з 32/)).toBeTruthy();
+    expect(file.getByText(/Розібрано замало рядків/)).toBeTruthy();
+    expect(disabled(nextButton())).toBe(true);
+  });
+
   it("FLW-10@poc AC2: a short statement with a row of errors is «Готовий» and «Далі» is available — the row is a question of «Перевірка»", async () => {
     const { client } = page([
       {

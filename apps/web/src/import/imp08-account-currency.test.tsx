@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { POLLING } from "./useImportStep.ts";
 
 /**
  * IMP-08@main-flows FR 7: the currency of each account on the step «Рахунки» — said with its ground, changeable, with the
@@ -366,6 +367,132 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  /** The server while it reads a file again: the parse says `pending`, the rows answer 409 until it is done. */
+  function reading_(until: () => number) {
+    let left = 0;
+    let asked = 0;
+    const start = () => (left = until());
+    const handlers: Handlers = {
+      [`GET /v1/import/batches/${BATCH}/parse`]: () => {
+        const pending = left > 0 ? 1 : 0;
+        if (left > 0) left -= 1;
+        return {
+          status: 200,
+          body: {
+            batch: { id: BATCH, state: "needs-review" },
+            progress: { pending, parsed: 1 - pending, failed: 0 },
+            files: [],
+          },
+        };
+      },
+      [`GET /v1/import/batches/${BATCH}/accounts`]: () => {
+        asked += 1;
+        return left > 0
+          ? problem(409, "BATCH_STATE_CONFLICT")
+          : { status: 200, body: { accounts: [travel(applied ? CHOSEN : WRONG)] } };
+      },
+      [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+        const list = (c.body as { decisions: { kind: string }[] }).decisions;
+        if (list.some((d) => d.kind === "account-currency")) {
+          applied = true;
+          start();
+        }
+        return { status: 200, body: { version: 4 } };
+      },
+    };
+    let applied = false;
+    return { handlers, start, asked: () => asked };
+  }
+  async function applyUah() {
+    const { dialog } = await openDialog("Подорожі");
+    choose(dialog, "UAH");
+    await dialog.findByText("Зміниться транзакцій: 12 з 240");
+    fireEvent.click(dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }));
+  }
+  const loadError = () => screen.queryByRole("button", { name: /Спробувати|Повторити/ });
+
+  it("IMP-08@main-flows FR 7: while the server reads the file again after «Застосувати», the step waits and then shows the rows, with no error", async () => {
+    POLLING.ms = 5;
+    const server = reading_(() => 3);
+    const { client } = api(() => [], server.handlers);
+    renderAt(at, client);
+    await ready();
+    await applyUah();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("Вказали ви")).toBeTruthy();
+    expect(loadError()).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 7: a read that does not end is the load error with a retry", async () => {
+    POLLING.ms = 0;
+    const server = reading_(() => Number.POSITIVE_INFINITY);
+    const { client } = api(() => [], server.handlers);
+    renderAt(at, client);
+    await ready();
+    await applyUah();
+    await waitFor(() => expect(loadError()).toBeTruthy());
+  });
+
+  it("IMP-08@main-flows FR 7: a failed parse request after «Застосувати» ends the wait with the load error", async () => {
+    POLLING.ms = 5;
+    const server = reading_(() => Number.POSITIVE_INFINITY);
+    let polls = 0;
+    const at_ = `GET /v1/import/batches/${BATCH}/parse`;
+    const parse = server.handlers[at_]!;
+    let failing = false;
+    server.handlers[at_] = (c) => {
+      if (!failing) return parse(c);
+      polls += 1;
+      return problem(500, "INTERNAL");
+    };
+    const { client } = api(() => [], server.handlers);
+    renderAt(at, client);
+    await ready();
+    failing = true;
+    await applyUah();
+    await waitFor(() => expect(loadError()).toBeTruthy());
+    expect(polls).toBe(1);
+  });
+
+  it("IMP-08@main-flows FR 7: a parse answer that names nothing pending closes the dialog after «Застосувати»", async () => {
+    // No `progress` at all: nothing is named as still being read.
+    const { client } = api(() => [travel(WRONG)], {
+      [`GET /v1/import/batches/${BATCH}/parse`]: () => ({ status: 200, body: { files: [] } }),
+    });
+    renderAt(at, client);
+    await ready();
+    await applyUah();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(loadError()).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 6: «Рахунки» entered while a file is still read waits for it, with no error", async () => {
+    POLLING.ms = 5;
+    const server = reading_(() => 3);
+    server.start();
+    const { client } = api(() => [], server.handlers);
+    renderAt(at, client);
+    await ready();
+    expect(screen.getByText("Подорожі")).toBeTruthy();
+    expect(loadError()).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 6: leaving the step ends the wait: nothing more is asked", async () => {
+    POLLING.ms = 20;
+    const server = reading_(() => Number.POSITIVE_INFINITY);
+    server.start();
+    const { client, calls } = api(() => [], server.handlers);
+    const polls = () => calls.filter((c) => c.path.endsWith("/parse")).length;
+    renderAt(at, client);
+    // It is waiting: the parse is asked again and again.
+    await waitFor(() => expect(polls()).toBeGreaterThan(3));
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+    const total = calls.length;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(calls.length).toBe(total);
+  });
+
   it("IMP-08@main-flows AC47: a save that fails keeps the dialog open with the reason and the row unchanged", async () => {
     const { client } = api(() => [travel()], {
       [`POST /v1/import/batches/${BATCH}/decisions`]: (c) =>
@@ -614,7 +741,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     answers[1]!({ status: 200, body: effect({ rowsChanged: 7 }) });
     await dialog.findByText("Зміниться транзакцій: 7 з 240");
     answers[0]!({ status: 200, body: effect({ rowsChanged: 12 }) });
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 150));
     expect(dialog.getByText("Зміниться транзакцій: 7 з 240")).toBeTruthy();
   });
 

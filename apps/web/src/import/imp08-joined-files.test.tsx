@@ -2,9 +2,10 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { CATALOGUES } from "@willowsum/i18n";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fakeApi, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { POLLING } from "./useImportStep.ts";
 
 /**
  * IMP-08@main-flows FR 21 (IMP-08@import FR 22): the step «Рахунки» shows files of one account as one row, says why and
@@ -206,7 +207,28 @@ beforeEach(() => {
   resetAuthState();
   resetNavigationSession();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  POLLING.ms = 1000;
+});
+
+/** ENG-08@engine: the server reads a file again for two reads of the parse; until then the listed routes are 409. */
+function rereading(s: ReturnType<typeof server>) {
+  const state = { left: 0 };
+  const parseAt = `GET /v1/import/batches/${BATCH}/parse`;
+  const parse = s.routes[parseAt]!;
+  s.routes[parseAt] = async (c) => {
+    const reply = (await parse(c)) as Exclude<Reply, "network">;
+    if (state.left === 0) return reply;
+    state.left -= 1;
+    return { ...reply, body: { ...(reply.body as object), progress: { pending: 1 } } };
+  };
+  const refusing = (at: string) => {
+    const route = s.routes[at]!;
+    s.routes[at] = (c) => (state.left > 0 ? problem(409, "BATCH_STATE_CONFLICT") : route(c));
+  };
+  return { state, refusing };
+}
 
 describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on «Рахунки»", () => {
   it("IMP-08@main-flows AC51: a proven group is one row with its files, years and reason, never a file name, and one account", async () => {
@@ -321,6 +343,107 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     expect(await screen.findByText(/не вдалося зберегти рішення/)).toBeTruthy();
     expect(rowCount()).toBe(1);
   });
+
+  for (const [name, group, press, after] of [
+    ["«Розділити»", "proven", /^Розділити/, 3],
+    ["«Об’єднати»", "offered", /^Об’єднати$/, 1],
+  ] as const) {
+    it(`ENG-08@engine FR 16: ${name} pressed while a file is read again is sent once the server has read it`, async () => {
+      POLLING.ms = 5;
+      const s = server({ group });
+      const busy = rereading(s);
+      busy.refusing(`POST /v1/import/batches/${BATCH}/decisions`);
+      await open(s);
+      const button = await screen.findByRole("button", { name: press });
+      await waitFor(() => expect(posted(s.calls).length).toBe(group === "proven" ? 1 : 0));
+      busy.state.left = 2;
+      fireEvent.click(button);
+      await waitFor(() => expect(rowCount()).toBe(after));
+      expect(screen.queryByText(/зайнят|не вдалося зберегти/i)).toBeNull();
+    });
+
+    it(`ENG-08@engine FR 16: ${name} whose save starts a re-reading lists the rows when the server has read`, async () => {
+      POLLING.ms = 5;
+      const s = server({ group });
+      const busy = rereading(s);
+      busy.refusing(`GET /v1/import/batches/${BATCH}/accounts`);
+      const at = `POST /v1/import/batches/${BATCH}/decisions`;
+      const post = s.routes[at]!;
+      let starts = false;
+      s.routes[at] = (c) => {
+        if (starts) busy.state.left = 2;
+        starts = false;
+        return post(c);
+      };
+      await open(s);
+      const button = await screen.findByRole("button", { name: press });
+      await waitFor(() => expect(posted(s.calls).length).toBe(group === "proven" ? 1 : 0));
+      starts = true;
+      fireEvent.click(button);
+      await waitFor(() => expect(rowCount()).toBe(after));
+    });
+  }
+
+  /** Files with no closing balance, joined by the person; then «Розділити» is pressed while the server reads again. */
+  async function splitWhileRead() {
+    POLLING.ms = 40;
+    const s = server({ group: "offered", files: FILES.map(({ from, to }) => ({ from, to })) });
+    const busy = rereading(s);
+    busy.refusing(`POST /v1/import/batches/${BATCH}/decisions`);
+    await open(s);
+    fireEvent.click(await screen.findByRole("button", { name: /^Об’єднати$/ }));
+    const split = await screen.findByRole("button", { name: /^Розділити/ });
+    await waitFor(() => expect(split.getAttribute("aria-disabled")).not.toBe("true"));
+    const sent = posted(s.calls).length;
+    busy.state.left = 3;
+    fireEvent.click(split);
+    await waitFor(() => expect(posted(s.calls).length).toBe(sent + 1));
+    return s;
+  }
+  const merged = (s: ReturnType<typeof server>) => s.ids.filter((id) => s.own.get(id)?.intoFile).length;
+
+  it("ENG-08@engine FR 16: «Далі» pressed while «Розділити» waits for the server does not leave without it", async () => {
+    const s = await splitWhileRead();
+    const here = window.location.hash;
+    fireEvent.click(nextButton());
+    expect(window.location.hash).toBe(here);
+    await waitFor(() => expect(rowCount()).toBe(3));
+    expect(merged(s)).toBe(0);
+  });
+
+  it("ENG-08@engine FR 16: the row cannot be changed while its «Розділити» waits, so the server ends with what is shown", async () => {
+    const s = await splitWhileRead();
+    const pick = table().getAllByRole("combobox", { name: /^Що зробити з рахунком/ })[0]!;
+    if (!pick.closest("[inert]")) fireEvent.change(pick, { target: { value: "skip" } });
+    await waitFor(() => expect(rowCount()).toBe(3));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(merged(s)).toBe(0);
+  });
+
+  it.each([
+    ["«Розділити»", "proven", /^Розділити/],
+    ["«Об’єднати»", "offered", /^Об’єднати$/],
+  ] as const)(
+    "ENG-08@engine FR 16: a failed %s gives the focus back to the pressed button",
+    async (_name, group, press) => {
+      POLLING.ms = 5;
+      const s = server({ group });
+      const at = `POST /v1/import/batches/${BATCH}/decisions`;
+      const post = s.routes[at]!;
+      let refuse = false;
+      s.routes[at] = (c) => (refuse ? { status: 500, body: {} } : post(c));
+      await open(s);
+      const button = await screen.findByRole("button", { name: press });
+      await waitFor(() => expect(posted(s.calls).length).toBe(group === "proven" ? 1 : 0));
+      refuse = true;
+      button.focus();
+      fireEvent.click(button);
+      // What `inert` does to the focus in a browser; jsdom leaves it on the button.
+      button.blur();
+      await screen.findByText(/не вдалося зберегти рішення/);
+      await waitFor(() => expect(document.activeElement).toBe(button));
+    },
+  );
 
   it.each([
     ["AC53", "balance-mismatch", /залишок наприкінці одного файлу не дорівнює залишку на початку наступного/],
