@@ -109,6 +109,13 @@ describe("ENG-07@engine FR 14: the look at the rows", () => {
     },
   );
 
+  it("noted 2: a group decision of the whole batch removes the mark of every file looked at", async () => {
+    const b = batch(review(1, { engine: ENGINE }));
+    await b.send(looked);
+    await b.send({ kind: "group", fileId: null, group: "review", action: "exclude" });
+    expect(b.stored(looked)).toBeUndefined();
+  });
+
   it("noted 2: the group decision «accept» keeps the mark", async () => {
     const b = batch(review(1, { engine: ENGINE }));
     await b.send(looked);

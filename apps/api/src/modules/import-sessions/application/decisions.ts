@@ -649,15 +649,24 @@ async function dropLooks(
   inputs: readonly DecisionInput[],
 ): Promise<readonly Decided[]> {
   const taken: Decided[] = [];
+  const changes = inputs.flatMap((d, at) =>
+    CHANGES_ROWS.has(d.kind) || (d.kind === "group" && d.action !== "accept")
+      ? [{ fileId: d.fileId, at }]
+      : [],
+  );
+  if (changes.length === 0) return taken;
+  // A group decision of the whole batch (no file) changes the rows of every file looked at.
+  const everyFile = changes.some(({ fileId }) => fileId === null)
+    ? (await tx.decisions(batchId)).flatMap(({ fileId, decision }) =>
+        decision.kind === "rows-reviewed" && fileId !== null ? [fileId] : [],
+      )
+    : [];
+  const lookedAfter = (fileId: string, at: number) =>
+    inputs.slice(at + 1).some((x) => x.kind === "rows-reviewed" && x.fileId === fileId);
   const changed = new Set(
-    inputs.flatMap((d, i) => {
-      const changes = CHANGES_ROWS.has(d.kind) || (d.kind === "group" && d.action !== "accept");
-      if (!changes || d.fileId === null) return [];
-      const lookedAfter = inputs
-        .slice(i + 1)
-        .some((x) => x.kind === "rows-reviewed" && x.fileId === d.fileId);
-      return lookedAfter ? [] : [d.fileId];
-    }),
+    changes.flatMap(({ fileId, at }) =>
+      (fileId === null ? everyFile : [fileId]).filter((id) => !lookedAfter(id, at)),
+    ),
   );
   for (const fileId of changed) {
     const all = await tx.decisions(batchId);
