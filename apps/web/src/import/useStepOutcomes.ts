@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { useAuthApi } from "../auth/api.ts";
-import { loadActiveAccounts } from "./api.ts";
+import { loadActiveAccounts, loadParse } from "./api.ts";
 import { loadAccountRows, saveAccountDecisions } from "./accountsApi.ts";
-import { decisionsOf, defaultChoice, savedChoice, rowId, type Choice } from "./accountsModel.ts";
+import { decisionsOf, defaultChoice, proposedOf, savedChoice, rowId, type Choice } from "./accountsModel.ts";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 
 /**
  * IMP-08@main-flows AC 29: «Рахунки» is passed at once when the files hold one account and it is already in the space — the
  * row matches one open account (the card's mask) or is bound to one; its decision «Це мій наявний» is then saved here, as the
  * step itself would. Any other batch — several rows, a row to create, a row waiting for a confirmation, a read that failed —
- * leaves the step to the person. `enabled` waits until the files are parsed.
+ * leaves the step to the person. `enabled` waits until the files are parsed. For a file the new engine read, the step is
+ * passed only on the server's sure offer or a bound account: a match by the previous account or the digits is shown there.
  */
 export function useAccountsPassed(batchId: string | null, enabled: boolean): boolean {
   const api = useAuthApi();
@@ -33,6 +34,17 @@ export function useAccountsPassed(batchId: string | null, enabled: boolean): boo
           : defaultChoice(only, a.data);
       }
       if (choice.action !== "existing" || !choice.accountId) return setPassed(false);
+      // ENG-08@engine FR 4: a guess of the screen is not saved over a file the new engine read.
+      if (!saved && !only.accountId && !proposedOf(only, a.data)?.proposal.sure) {
+        const p = await loadParse(api, batchId);
+        if (!live) return;
+        const engine = (fileId: string) =>
+          !p.ok ||
+          p.data.files.some(
+            (f) => f.fileId === fileId && !!(f.checks as { engine?: unknown } | null)?.engine,
+          );
+        if (only.parts.some((part) => engine(part.fileId))) return setPassed(false);
+      }
       if (!saved) {
         const out = await saveAccountDecisions(api, batchId, decisionsOf(only, choice, rows));
         if (!live || !out.ok) return setPassed(false);

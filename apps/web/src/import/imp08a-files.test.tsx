@@ -1646,4 +1646,27 @@ describe("IMP-08@main-flows AC29: «Рахунки» is passed when the one acco
     fireEvent.click(next.closest("a, button")!);
     expect(window.location.hash).toBe(`#${importPath(BATCH, "accounts")}`);
   });
+
+  it.each([
+    ["only the digits match", null, 0],
+    ["the server is sure of the account", { accountId: CURRENT, sure: true, evidence: [] }, 1],
+  ])("ENG-08@engine FR4: a file of the new engine, %s — saved %#", async (_name, proposed, saves) => {
+    const engine = parsed(F1, { accountId: null, checks: { engine: { open: [] } } });
+    const { client, of } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "a.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([engine]) },
+      "GET /v1/import/batches/{b}/accounts": {
+        status: 200,
+        body: { accounts: [accountRow({ proposed })] },
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("a.csv");
+    await screen.findByText(saves ? "Далі: перевірка" : "Далі: рахунки");
+    await waitFor(() => expect(of("GET", "/v1/import/batches/{b}/parse").length).toBeGreaterThan(1));
+    expect(of("POST", "/v1/import/batches/{b}/decisions")).toHaveLength(saves);
+  });
 });

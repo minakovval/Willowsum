@@ -463,7 +463,10 @@ export function useAccountsStep(
           initial.set(id, d);
           if (complete(d, row)) fresh.set(id, d);
         } else if (!row.awaitsConfirmation) {
-          const d = defaultChoice(row, a.data);
+          let d = defaultChoice(row, a.data);
+          // ENG-08@engine FR 4: the screen's own «Створити» of a joined row is no answer to «гроші чи борг».
+          if (d.action === "create" && row.joined && row.parts.some((p) => read.data.has(p.fileId)))
+            d = { ...d, byDefault: true };
           initial.set(rowId(row), d);
           // A choice that still needs an answer (the account, its currency) is not sent: it would refuse the others.
           if (!complete(d, row)) continue;

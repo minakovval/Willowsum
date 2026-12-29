@@ -891,4 +891,26 @@ describe("ENG-08@engine: what the step «Рахунки» saves by itself", () =
     await waitFor(() => expect(screen.queryByRole("button", { name: "Це мій борг" })).toBeNull());
     expect(closed()).toBe(false);
   });
+
+  it("ENG-08@engine FR4: the screen's own new account of a joined row is sent as its default, a chosen one is not", async () => {
+    const joined = {
+      parts: [
+        { fileId: F1, key: null },
+        { fileId: F2, key: null },
+      ],
+      joined: { status: "proven", reasons: [], gaps: [] },
+    };
+    const { client, sent } = api({ rows: [row(F1, null, "Card", joined)] });
+    renderAt(at, client);
+    await waitFor(() => expect(sent("/decisions")).toHaveLength(1));
+    const made = (i: number) => (sent("/decisions")[i] as { decisions: Record<string, unknown>[] }).decisions;
+    expect(made(0)[0]).toMatchObject({ fileId: F1, action: "create", byDefault: true });
+    expect(made(0)[1]).toMatchObject({ fileId: F2, action: "merge", intoFile: F1 });
+    const select = () => screen.getByRole("combobox", { name: /Що зробити/ });
+    await userEvent.selectOptions(select(), "skip");
+    await userEvent.selectOptions(select(), "create");
+    await waitFor(() => expect(sent("/decisions")).toHaveLength(3));
+    expect(made(2)[0]).toMatchObject({ action: "create" });
+    expect(made(2)[0]).not.toHaveProperty("byDefault");
+  });
 });
