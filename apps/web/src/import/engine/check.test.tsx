@@ -474,6 +474,27 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
   });
 
+  it.each([false, true])(
+    "ENG-07@engine FR 14: a look asked with an empty list of rows has its card, all operations and «Я переглянув рядки» (two files: %s)",
+    async (second) => {
+      const { client, calls } = api({ reading: counted(), look: [], second }, operations);
+      show(client);
+      const c = (await screen.findAllByRole("heading", { level: 3, name: "Перегляньте рядки" }))[0]!.closest(
+        "section",
+      )!;
+      expect(await within(c).findByRole("button", { name: /^Показати всі операції/ })).toBeTruthy();
+      // With one file the look is the bar's action; with two each card has its own.
+      const scope = second ? within(c) : screen;
+      const looked = await scope.findByRole("button", { name: "Я переглянув рядки" });
+      expect(c.contains(looked)).toBe(second);
+      await waitFor(() => expect(looked.getAttribute("aria-disabled")).not.toBe("true"));
+      await userEvent.click(looked);
+      await waitFor(() =>
+        expect(posted(calls)).toEqual([{ kind: "rows-reviewed", fileId: F1, parseId: PARSE }]),
+      );
+    },
+  );
+
   it("ENG-08@engine FR11, FR14: a verified file with only a row to look at has no empty list of skipped rows", async () => {
     const reading = counted({
       status: { status: "verified", groups: [], outOfMovement: [] },
