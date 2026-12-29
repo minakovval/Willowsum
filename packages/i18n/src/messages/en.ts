@@ -3145,7 +3145,7 @@ export const en: Messages = {
   "accountCard.balance.on": "on {date}",
   "accountCard.chart.label": "Balance, {currency}, {period}",
   "accountMemory.title": "How we read this account's files",
-  "accountMemory.back": "Back to the account",
+  "accountMemory.back": "Open the account",
   "accountMemory.format": "Format {number}",
   "accountMemory.confirmed": "Confirmed {date} · columns: {count}",
   "accountMemory.intro":

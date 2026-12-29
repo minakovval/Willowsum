@@ -3129,7 +3129,7 @@ export const uk = {
   "accountCard.balance.on": "на {date}",
   "accountCard.chart.label": "Баланс, {currency}, {period}",
   "accountMemory.title": "Як ми читаємо файли цього рахунку",
-  "accountMemory.back": "До картки рахунку",
+  "accountMemory.back": "Повернутися до картки рахунку",
   "accountMemory.format": "Формат {number}",
   "accountMemory.confirmed": "Підтверджено {date} · колонок: {count}",
   "accountMemory.intro":
