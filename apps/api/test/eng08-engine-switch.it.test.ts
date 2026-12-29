@@ -231,15 +231,9 @@ async function byNewEngine(b: Batch): Promise<boolean> {
 const apply = (space: Space, b: Batch) => call(space, "POST", `${base(b)}/apply`);
 
 // ENG-08@engine FR 10: the look names the reading it was made on.
-const rowsReviewed = async (space: Space, b: Batch, parseId?: string) =>
+const rowsReviewed = (space: Space, b: Batch, parseId: string) =>
   call(space, "POST", `${base(b)}/decisions`, {
-    decisions: [
-      {
-        kind: "rows-reviewed",
-        fileId: b.fileId,
-        parseId: parseId ?? (await parseView(space, b)).files[0]!.parseId,
-      },
-    ],
+    decisions: [{ kind: "rows-reviewed", fileId: b.fileId, parseId }],
   });
 
 async function parseView(space: Space, b: Batch) {
@@ -379,7 +373,7 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
       code: "IMPORT_NOT_READY",
       errors: [{ path: "batchId", issue: "read-again" }],
     });
-    const decided = await rowsReviewed(space, b);
+    const decided = await rowsReviewed(space, b, parseId);
     expect(decided.statusCode, decided.body).toBe(422);
     expect(decided.json()).toMatchObject({
       code: "IMPORT_DECISION_INVALID",
@@ -542,7 +536,7 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     await rollout("all");
     const space = await newSpace();
     const b = await parsed(space, FILE);
-    const { parseId } = (await parseView(space, b)).files[0]!;
+    const { parseId } = (await shown(space, b))!;
     outage();
     for (const res of [
       await apply(space, b),

@@ -206,9 +206,24 @@ async function answer(space: Space, b: Batch, set: unknown) {
 const apply = (space: Space, b: Batch) => call(space, "POST", `/v1/import/batches/${b.batchId}/apply`);
 
 /** A file uploaded to the account, read, answered and applied. */
+/** ENG-07@engine AC 16: these files print no balance, so the look is given before «Застосувати». */
+async function look(space: Space, b: Batch) {
+  const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+    decisions: [
+      {
+        fileId: b.fileId,
+        kind: "rows-reviewed",
+        parseId: (await call(space, "GET", reading(b))).json().reading.parseId,
+      },
+    ],
+  });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
 async function applied(space: Space, bytes: Buffer, set: unknown = ANSWER, account = space.eur) {
   const b = await parsed(space, bytes, account);
   await answer(space, b, set);
+  await look(space, b);
   const res = await apply(space, b);
   expect(res.statusCode, res.body).toBe(200);
   return b;

@@ -242,9 +242,18 @@ function offered(remembered: readonly RememberedTable[] | undefined) {
 }
 
 /** The first file answered and applied: the account now has a memory of it. */
+/** ENG-07@engine AC 16: these files print no balance, so the look is given before «Застосувати». */
+async function look(space: Space, b: Batch) {
+  const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+    decisions: [{ fileId: b.fileId, kind: "rows-reviewed", parseId: (await shown(space, b))!.parseId }],
+  });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
 async function taught(space: Space, bytes: Buffer, set: unknown) {
   const b = await parsed(space, bytes);
   await answer(space, b, set);
+  await look(space, b);
   const res = await apply(space, b);
   expect(res.statusCode, res.body).toBe(200);
 }
@@ -361,6 +370,7 @@ describe("ENG-09 account memory after «Застосувати»", () => {
     const b = await parsed(other, SECOND);
     await answer(other, b, offered((await sealed(other, b)).remembered));
     expect((await shown(other, b)).open.filter((o) => o.blocks)).toEqual([]);
+    await look(other, b);
     const res = await apply(other, b);
     expect(res.statusCode, res.body).toBe(200);
   });
@@ -399,6 +409,7 @@ describe("ENG-09 account memory on a changed file and another account", () => {
     await answer(space, b, {
       tables: { "1": { ...ANSWER.tables["1"], states: [{ value: "Zetta", meaning: "passed" }] } },
     });
+    await look(space, b);
     expect((await apply(space, b)).statusCode).toBe(200);
     const next = csv(header, [state("02.05.2026", "Zetta", 3), state("04.05.2026", "Reverted", 4)]);
     const later = await parsed(space, next);

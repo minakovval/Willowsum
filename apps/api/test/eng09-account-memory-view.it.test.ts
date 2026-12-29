@@ -216,9 +216,18 @@ const offered = ({ table, fields }: Offered) => ({
 const apply = (space: Space, b: Batch) => call(space, "POST", `/v1/import/batches/${b.batchId}/apply`);
 
 /** The first file answered and applied: the account now has a memory of it. */
+/** ENG-07@engine AC 16: these files print no balance, so the look is given before «Застосувати». */
+async function look(space: Space, b: Batch) {
+  const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+    decisions: [{ fileId: b.fileId, kind: "rows-reviewed", parseId: (await shown(space, b))!.parseId }],
+  });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
 async function taught(space: Space, bytes: Buffer, set: unknown) {
   const b = await parsed(space, bytes);
   await answer(space, b, set);
+  await look(space, b);
   const res = await apply(space, b);
   expect(res.statusCode, res.body).toBe(200);
 }
