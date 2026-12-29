@@ -51,6 +51,9 @@ export const PERIOD_WORDS: ReadonlySet<string> = new Set(
 export const NUMBER_HEADER =
   /numm|num[eé]r|n[uú]mer|номер|(?<!\p{L})(?:no|nr|id|iban|code|код|sub)(?!\p{L})/u;
 
+/** Whole headers that say only «account»: values like sums or dates under them may still be numbers of accounts. */
+export const BARE_ACCOUNT: ReadonlySet<string> = new Set("konto,conta,счёт,rekening,a/c".split(","));
+
 /** Whole headers without an account word that may still name one: they only ask «one or several». */
 export const MAY_NAME_ACCOUNTS: ReadonlySet<string> = new Set([
   ..."wallet,гаманець,кошелек,кошелёк,portefeuille,cartera,portafoglio,portfel,geldbörse".split(","),

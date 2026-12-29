@@ -248,6 +248,14 @@ describe("ENG-05@engine FR 6: a short date beside a number is not part of a card
     expect(lineAccount([`Account: ${cell}`])!.key).toContain(cell.split(" ")[0]);
   });
 
+  it("the number of a cell stays beside a short date in brackets", () => {
+    expect(accountOf("2692401354 (04.07.26)")).toMatchObject({ number: "2692401354", last4: "1354" });
+  });
+
+  it("digits that run on after the shape of a date are no date", () => {
+    expect(accountOf("4111111-11-11-11111")).toMatchObject({ number: null, last4: "1111" });
+  });
+
   it.each(["****1234 20261121 20261218", "****1234 20261121-20261218"])("«%s»", (cell) => {
     expect(accountOf(cell)).toMatchObject({ last4: "1234" });
   });

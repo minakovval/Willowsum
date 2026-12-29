@@ -16,7 +16,7 @@ import {
   type AccountRef,
 } from "./identity.ts";
 import { blockHeadings, columnPerAccount, DATE, doubtfulColumn, holdsMoney } from "./signs.ts";
-import { ACCOUNT_HEADERS, NUMBER_HEADER } from "./words.ts";
+import { ACCOUNT_HEADERS, BARE_ACCOUNT, NUMBER_HEADER } from "./words.ts";
 
 /** A column with more values than this is not split into accounts (marked ✱ in the PR). */
 export const MAX_ACCOUNTS = 50;
@@ -193,7 +193,8 @@ function accountColumns(
   const doubtful = names.flatMap((name, i) => {
     const kind = doubtfulColumn(headers[i]!, name);
     if (kind === null) return [];
-    if (!NUMBER_HEADER.test(name) && holdsMoney(input.cells, records, i, DATE)) return [];
+    const numbers = NUMBER_HEADER.test(name) || BARE_ACCOUNT.has(name);
+    if (!numbers && holdsMoney(input.cells, records, i, DATE)) return [];
     if (kind === "card") cards.add(i);
     return [i];
   });
