@@ -118,10 +118,9 @@ function isBalanceOf(
   cells: readonly (readonly string[])[],
   rows: readonly number[],
   column: number,
-  rowCents: ReadonlyMap<number, bigint>,
+  moved: (row: number) => bigint,
 ): boolean {
   const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
-  const moved = (row: number) => rowCents.get(row)! - at(row, column);
   const follows = (newestFirst: boolean) =>
     rows.every((row, i) => {
       if (i === 0) return true;
@@ -130,6 +129,33 @@ function isBalanceOf(
       return newestFirst ? -step === moved(before) : step === moved(row);
     });
   return rows.length > 2 && (follows(false) || follows(true));
+}
+
+/**
+ * For a look under a name nobody knows: a balance whose chain breaks in a few places (a row left out) is still one. A
+ * row that moves nothing beside a column that stays proves nothing, so only the other links are counted.
+ */
+function mostlyBalanceOf(
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  column: number,
+  moved: (row: number) => bigint,
+): boolean {
+  const at = (row: number) => centsOf(cells[row]![column] ?? "");
+  const follows = (newestFirst: boolean) => {
+    let held = 0;
+    let broken = 0;
+    for (let i = 1; i < rows.length; i++) {
+      const [before, row] = [rows[i - 1]!, rows[i]!];
+      const step = newestFirst ? at(before) - at(row) : at(row) - at(before);
+      const by = moved(newestFirst ? before : row);
+      if (step !== by) broken++;
+      else if (step !== 0n) held++;
+      if (broken * 4 > rows.length - 1) return false;
+    }
+    return held > 1 && held >= broken * 3;
+  };
+  return follows(false) || follows(true);
 }
 
 /**
@@ -153,7 +179,9 @@ export function columnsPerAccount(
   const rowCents = new Map(
     rows.map((row) => [row, found.reduce((sum, one) => sum + centsOf(cells[row]![one] ?? ""), 0n)]),
   );
-  const balance = found.find((column) => isBalanceOf(cells, rows, column, rowCents));
+  const balance = found.find((column) =>
+    isBalanceOf(cells, rows, column, (row) => rowCents.get(row)! - centsOf(cells[row]![column] ?? "")),
+  );
   const sums = found.filter((column) => column !== balance);
   return sums.length > 1 ? sums : [];
 }
@@ -181,8 +209,8 @@ const LOOKS_PAID =
 /**
  * Whether nine in ten of the filled cells of a column are figures, as the old reading told a column of an account: with
  * or without decimals («-10», «150000.00»), with a currency or its word («-500 грн»), among a few remarks; a short table
- * may hold one remark beside two figures. With `strict` a figure with no decimals rules the column out: under no name
- * to tell them, such numbers are codes or counts.
+ * may hold one remark beside two figures. With `strict` figures with no decimals may not outnumber those with them:
+ * under no name to tell them, such numbers are codes or counts.
  */
 function holdsFigures(
   cells: readonly (readonly string[])[],
@@ -192,16 +220,17 @@ function holdsFigures(
 ): boolean {
   let figures = 0;
   let others = 0;
+  let whole = 0;
   for (const row of rows) {
     const text = (cells[row]![column] ?? "").trim();
     if (NOTHING.test(text) || isNoValue(text)) continue;
     const paid = !CODE.test(text) && LOOKS_PAID.test(text);
     const figure = paid || (!CODE.test(text) && rowShape(text) === "figure");
     if (strict ? paid : figure) figures++;
-    else if (strict && figure) return false;
+    else if (strict && figure) whole++;
     else if (++others > 1 && others * 10 > rows.length) return false;
   }
-  return figures > 0 && (others * 9 <= figures || (others === 1 && figures > 1));
+  return figures > 0 && whole <= figures && (others * 9 <= figures || (others === 1 && figures > 1));
 }
 
 /**
@@ -240,9 +269,9 @@ export function columnsBesideSum(
     const strict = !loose || !named(name);
     // With no name to tell it, a column the reading took for dates or the balance holds no other sum.
     if ((strict && read.has(column)) || !holdsFigures(cells, rows, column, strict)) return false;
-    return !moves.some((moved) =>
-      isBalanceOf(cells, rows, column, new Map(rows.map((row) => [row, moved(row) + at(row, column)]))),
-    );
+    // Nothing is summed ahead: most columns stop at their first link, and a file may have hundreds of them.
+    const isBalance = strict ? mostlyBalanceOf : isBalanceOf;
+    return !moves.some((moved) => isBalance(cells, rows, column, moved));
   });
   // Columns that add up to the sum in every row are its parts, not more money: a row with two of them is named already.
   const parts =

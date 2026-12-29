@@ -101,6 +101,9 @@ export const OTHER_FIGURES: readonly string[] = [
   // The two directions of one account, and the parts of a loan payment.
   ..."приход,расход,видаток,прибуток,списано,зараховано,ud,ind".split(","),
   ..."purchases,refunds,payment,escrow".split(","),
+  // Measures of goods, no money. Not «time» («Time deposit»), «volume» (a turnover) or «peso» (a currency).
+  ..."litre,litres,liter,liters,літри,літрів,литры,литров,litros,litri,litry".split(","),
+  ..."weight,вага,вес,gewicht,poids,waga,hmotnost".split(","),
   ..."amount,сума,сумма,betrag,montant,importe,importo,valor,wartość,kwota,částka,summa,belopp,beløp".split(
     ",",
   ),
