@@ -310,6 +310,10 @@ export function compose(
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
       currency: block.currency,
       owner: { value: block.owner.value, basis: block.owner.basis },
+      // Its rows go to another account than the one the file was uploaded into, so they must say which block they are.
+      ...(block.owner.value !== null &&
+        block.owner.value !== "skip" &&
+        block.owner.value !== account?.id && { elsewhere: true as const }),
       records: block.records.length,
       marks: block.marks,
       rows: new Set([...block.records, ...block.waiting]).size,
@@ -437,6 +441,7 @@ function accountsOf(
   const currencies = new Map<number, string>();
   const waiting = new Set<number>();
   const calculated = new Set<number>();
+  const byHand = new Set<number>();
   // Dated rows of a table that has no operation only because its columns are not chosen yet.
   const unchosen: number[] = [];
   const listed = tables.map((table, at) => {
@@ -451,6 +456,7 @@ function accountsOf(
     for (const record of reading?.ledger.records ?? []) records[record.index] = record;
     // ENG-06@engine FR 9: a row the debited sum alone makes an operation is one for the accounts too.
     const typable = new Set(reads[at]!.result?.money?.typable ?? []);
+    for (const record of typable) byHand.add(record);
     for (const { record, amount, date, rateDate } of reading?.operations ?? []) {
       if (rateDate !== undefined) calculated.add(record);
       if (typable.has(record) && amount !== null) {
@@ -498,6 +504,7 @@ function accountsOf(
     currencies,
     waiting,
     calculated,
+    typable: byHand,
     chosen: own && {
       id: own.id,
       number: own.number ?? null,
@@ -535,8 +542,20 @@ function accountsOf(
     }
     attempt({ ...kept, owners: new Map(kept.owners).set(Number(key), value) }, "owners");
   }
+  // ENG-05@engine FR 12: the person chose a new account for the file; its only block is that account's. It has no id
+  // yet, so the block tells no value.
+  if (!own && input.newAccountHolds !== undefined && reading.blocks.length === 1) {
+    const chosen = { id: NEW_ACCOUNT, number: null, currency: input.chosenCurrency ?? null };
+    const made = decideAccounts({ ...seen, chosen }, kept);
+    const [block] = made.blocks;
+    if (made.blocks.length === 1 && block!.owner.value === NEW_ACCOUNT)
+      reading = { ...made, blocks: [{ ...block!, owner: { ...block!.owner, value: null } }] };
+  }
   return { reading, choices };
 }
+
+/** Stands for the account still to be made while the accounts are decided; never leaves this file. */
+const NEW_ACCOUNT = "new";
 
 const digests = (line: readonly string[]): string[] =>
   line.flatMap((cell) => (cell.trim() === "" ? [] : textDigest(cell)));
@@ -820,7 +839,7 @@ function accountFields(reading: AccountsReading): EngineOpenField[] {
       ? [
           openField("accounts-split", {
             variants: reading.split.alive.map((value) => ({ answers: { accounts: { split: value } } })),
-            example: reading.blocks[0]?.records[0] ?? null,
+            example: reading.blocks[0]?.records[0] ?? reading.blocks[0]?.waiting[0] ?? null,
           }),
         ]
       : [];
@@ -834,7 +853,7 @@ function accountFields(reading: AccountsReading): EngineOpenField[] {
           variants: block.owner.alive.map((value) => ({
             answers: { accounts: { owners: { [block.id]: value } } },
           })),
-          example: block.records[0] ?? null,
+          example: block.records[0] ?? block.waiting[0] ?? null,
         }),
       ),
   ];

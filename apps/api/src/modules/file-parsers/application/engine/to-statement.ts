@@ -208,7 +208,8 @@ export function statementOfEngine(
   chosen: string | null = null,
 ): EngineStatement {
   const owned = ownedBlocks(reading);
-  const several = owned.length > 1;
+  // The rows of one account go where the file was uploaded only if that is their owner.
+  const several = owned.length > 1 || owned.some(({ elsewhere }) => elsewhere);
   const kept = keptOf(reading);
   const accountOf = (block: number | null) =>
     several && block !== null ? { account: accountKey(block) } : {};

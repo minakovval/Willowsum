@@ -109,6 +109,8 @@ export interface MoneyInput {
   /** The direction is read from the printed signs alone: no words, no pair of columns. */
   readonly bySign: boolean;
   readonly lines: readonly string[];
+  /** What the printed balances and totals say of their money, above the table or below it. */
+  readonly printed: readonly Mention[];
   readonly chosenCurrency: string | null;
   readonly country: string | null;
   readonly answer: CurrencyChoice | undefined;
@@ -525,14 +527,37 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     ...(chosen !== null ? [chosen] : lineCodes.length > 0 ? lineCodes : rowCodes),
     ...(signDiffers ? headerSaid.shared.flat() : []),
   ];
-  const variants: CurrencyChoice[] = named
+  // ENG-05@engine FR 3: a sign or a short name beside the account's own money that is of no such currency as the chosen
+  // one proves no code, so the person says which. With no account chosen the currency is asked together with it, and here
+  // only when no one currency fits every sign.
+  const shownSigns = [
+    ...[...records.flatMap(ownTexts), ...balanceSaid].map(({ mention }) => mention),
+    ...columnNames,
+    ...input.printed,
+  ].flatMap(({ shared }) => shared.filter((candidates) => candidates.length > 0));
+  const oneFits =
+    chosen === null &&
+    shownSigns.length > 0 &&
+    shownSigns[0]!.some((code) => shownSigns.every((candidates) => candidates.includes(code)));
+  const unsettled = oneFits
+    ? []
+    : shownSigns.filter((candidates) => chosen === null || !candidates.includes(chosen));
+  const bySigns = ones([chosen, ...unsettled.flat()]);
+  const listed: CurrencyChoice[] = named
     ? ones([named])
     : chain
       ? ones([chosen, ...lineCodes, ...rowCodes, ...likely])
       : [...(hasRowCodes ? [byRow] : []), ...(otherAccount ? [] : ones(likely))];
-  const conflict = chain
-    ? rowCodes.length + fileCodes.length > 0
-    : doubted || differs || (rowCodes.length > 0 && !everyRowOwn && fileCodes.length === 0);
+  const listedCodes = new Set(listed.map((choice) => (choice.kind === "one" ? choice.code : null)));
+  const variants =
+    unsettled.length > 0
+      ? [...listed, ...bySigns.filter((choice) => choice.kind === "one" && !listedCodes.has(choice.code))]
+      : listed;
+  const conflict =
+    unsettled.length > 0 ||
+    (chain
+      ? rowCodes.length + fileCodes.length > 0
+      : doubted || differs || (rowCodes.length > 0 && !everyRowOwn && fileCodes.length === 0));
   const asked = !parts && proven === null && conflict && variants.length > 0;
 
   const { answer } = input;

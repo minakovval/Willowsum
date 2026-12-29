@@ -909,7 +909,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": ["column-order"],
           "verified": false
@@ -936,7 +936,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 36,
           "transforms": []
         },
@@ -953,7 +953,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -962,7 +962,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 3,
+          "unproven": 0,
           "other": 61,
           "transforms": ["column-order"]
         },
@@ -1006,7 +1006,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1015,7 +1015,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1042,7 +1042,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 3,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1069,7 +1069,7 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1123,7 +1123,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 66,
           "transforms": ["column-order", "delimiter"],
           "verified": false
@@ -1132,7 +1132,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1240,7 +1240,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": ["column-order", "encoding"],
           "verified": false
@@ -1249,8 +1249,8 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 22,
-          "other": 81,
+          "unproven": 20,
+          "other": 71,
           "transforms": ["column-order", "delimiter"],
           "verified": false
         },
@@ -1285,7 +1285,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1294,8 +1294,8 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 15,
-          "other": 28,
+          "unproven": 12,
+          "other": 29,
           "transforms": [],
           "verified": false
         },
@@ -1321,7 +1321,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1330,8 +1330,8 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 3,
-          "other": 131,
+          "unproven": 0,
+          "other": 132,
           "transforms": ["column-order"]
         },
         "jo-three-decimals.csv": {
@@ -1356,7 +1356,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 15,
+          "unproven": 13,
           "other": 61,
           "transforms": ["encoding"],
           "verified": false
@@ -1365,7 +1365,7 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 15,
+          "unproven": 13,
           "other": 61,
           "transforms": ["column-order", "encoding"],
           "verified": false
@@ -1392,7 +1392,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1428,7 +1428,7 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1446,7 +1446,7 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1464,7 +1464,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1472,9 +1472,9 @@
         "no-ut-inn.csv": {
           "group": "working",
           "silent": {},
-          "ending": "several",
-          "unproven": 12,
-          "other": 13,
+          "ending": "one-tap",
+          "unproven": 0,
+          "other": 61,
           "transforms": [],
           "verified": false
         },
@@ -1482,7 +1482,7 @@
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1519,15 +1519,15 @@
           "silent": {},
           "ending": "one-tap",
           "unproven": 13,
-          "other": 6,
-          "transforms": ["column-order", "encoding"],
+          "other": 1,
+          "transforms": ["encoding"],
           "verified": false
         },
         "py-guaranies.csv": {
           "group": "working",
           "silent": {},
           "ending": "rules",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1545,7 +1545,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1554,7 +1554,7 @@
           "group": "working",
           "silent": {},
           "ending": "one-tap",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1563,7 +1563,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 3,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1572,7 +1572,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 3,
+          "unproven": 0,
           "other": 11,
           "transforms": []
         },
@@ -1599,7 +1599,7 @@
           "silent": {},
           "ending": "none",
           "unproven": 13,
-          "other": 12,
+          "other": 24,
           "transforms": ["encoding"],
           "verified": false
         },
@@ -1616,7 +1616,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 18,
+          "unproven": 19,
           "other": 71,
           "transforms": [],
           "verified": false
@@ -1633,9 +1633,9 @@
         "ua-cards-xlsx.xlsx": {
           "group": "working",
           "silent": {},
-          "ending": "one-tap",
-          "unproven": 0,
-          "other": 1,
+          "ending": "several",
+          "unproven": 1,
+          "other": 26,
           "transforms": []
         },
         "ua-own-running-total.csv": {
@@ -1678,7 +1678,7 @@
           "group": "working",
           "silent": {},
           "ending": "several",
-          "unproven": 2,
+          "unproven": 0,
           "other": 61,
           "transforms": [],
           "verified": false
@@ -1704,10 +1704,10 @@
         "za-space-dot.csv": {
           "group": "working",
           "silent": {},
-          "ending": "one-tap",
-          "unproven": 2,
-          "other": 66,
-          "transforms": ["column-order"],
+          "ending": "none",
+          "unproven": 0,
+          "other": 13,
+          "transforms": [],
           "verified": false
         }
       },
@@ -1715,8 +1715,8 @@
         "old-held-out": {
           "files": 21,
           "silent": {},
-          "unproven": 97,
-          "other": 694,
+          "unproven": 67,
+          "other": 742,
           "transforms": {
             "column-order": 4,
             "encoding": 3

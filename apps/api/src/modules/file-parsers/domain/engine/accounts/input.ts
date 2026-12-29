@@ -27,6 +27,8 @@ export interface AccountsInput {
   readonly waiting?: ReadonlySet<number>;
   /** Operations whose sum the app calculated at a rate: no balance chain is proven, broken or joined with them. */
   readonly calculated?: ReadonlySet<number>;
+  /** Rows that are operations only once a sum is given for them: giving one moves no block's number. */
+  readonly typable?: ReadonlySet<number>;
   /** The account of the app the person imports into. */
   readonly chosen?: {
     readonly id: string;
