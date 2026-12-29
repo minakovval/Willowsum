@@ -340,6 +340,7 @@ function readBook(
     excel,
     numeric: (record, column) => kinds[record]?.[column] === CELL_KINDS.number,
     unvalued: places.unvalued,
+    dated: (record, column) => kinds[record]?.[column] === CELL_KINDS.date,
     // A book of one sheet is numbered by the sheet's own rows.
     rowOf: (record) => (book.sheets.length === 1 ? book.sheets[0]!.records[record]!.line : record + 1),
   };

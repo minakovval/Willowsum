@@ -516,6 +516,17 @@ describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown 
     },
   );
 
+  it("ENG-08@engine FR 13: what the file proves of a table stays sealed and is not in the reading shown", async () => {
+    const w = await world(SECRET);
+    const [kept] = w.sealed().engine!.tables;
+    expect(kept).toHaveProperty("facts");
+    expect(kept!.columns[0]).toHaveProperty("look");
+    const view = await w.view();
+    const [shown] = view!.reading!.tables;
+    expect(shown).not.toHaveProperty("facts");
+    for (const column of shown!.columns) expect(Object.keys(column)).toEqual(["column", "header", "role"]);
+  });
+
   it("ENG-08@engine FR 6: the reading shown keeps only the last 4 characters of a card or an IBAN", async () => {
     const w = await world(SECRET);
     await w.answer({ set: { tables: { "1": { dateOrder: "dmy" } } } });
