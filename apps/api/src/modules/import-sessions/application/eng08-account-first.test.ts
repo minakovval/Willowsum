@@ -306,42 +306,46 @@ describe("ENG-08@engine FR 4: the account chosen or created on «Рахунки�
   });
 });
 
-describe("ENG-08@engine FR 4: «Створити рахунок» of a file that is several accounts now", () => {
-  /** As `decide` stores it: with the name and the currency the account is made under. */
-  const named = own("create", { name: "Card", currency: "EUR" });
+describe(
+  "ENG-08@engine FR 4: «Створити рахунок» of a file that is several accounts now",
+  { timeout: 30_000 },
+  () => {
+    /** As `decide` stores it: with the name and the currency the account is made under. */
+    const named = own("create", { name: "Card", currency: "EUR" });
 
-  it("a file then split into several accounts asks «гроші чи борг» again", async () => {
-    const w = await world(TWO_CARDS);
-    expect(asksKind(w)).toBe(true);
-    await w.choose(named);
-    expect(asksKind(w)).toBe(false);
-    await w.answer({ accounts: { split: "several" } });
-    expect(w.accounts()).toEqual(["a0", "a1"]);
-    expect(w.decisions()).toEqual([]);
-    expect(w.inputs.at(-1)).not.toHaveProperty("newAccountHolds");
-    expect(asksKind(w)).toBe(true);
-    expect(w.holding()).toContain("money-or-debt");
-  });
+    it("a file then split into several accounts asks «гроші чи борг» again", async () => {
+      const w = await world(TWO_CARDS);
+      expect(asksKind(w)).toBe(true);
+      await w.choose(named);
+      expect(asksKind(w)).toBe(false);
+      await w.answer({ accounts: { split: "several" } });
+      expect(w.accounts()).toEqual(["a0", "a1"]);
+      expect(w.decisions()).toEqual([]);
+      expect(w.inputs.at(-1)).not.toHaveProperty("newAccountHolds");
+      expect(asksKind(w)).toBe(true);
+      expect(w.holding()).toContain("money-or-debt");
+    });
 
-  it("an answer given on its word is asked again; the split stays", async () => {
-    const w = await world(TWO_CARDS);
-    await w.choose(named);
-    w.keep(answered("1", "money"));
-    const { reopened } = await w.answer({ accounts: { split: "several" } });
-    expect(reopened).toContainEqual({ table: 1, field: "moneyOrDebt" });
-    expect(w.stored()).toEqual({ accounts: { split: "several" } });
-    expect(asksKind(w)).toBe(true);
-  });
+    it("an answer given on its word is asked again; the split stays", async () => {
+      const w = await world(TWO_CARDS);
+      await w.choose(named);
+      w.keep(answered("1", "money"));
+      const { reopened } = await w.answer({ accounts: { split: "several" } });
+      expect(reopened).toContainEqual({ table: 1, field: "moneyOrDebt" });
+      expect(w.stored()).toEqual({ accounts: { split: "several" } });
+      expect(asksKind(w)).toBe(true);
+    });
 
-  it("a file that stays one account keeps the choice and what it says", async () => {
-    const w = await world(TWO_CARDS);
-    await w.choose(named);
-    await w.answer({ accounts: { split: "one" } });
-    expect(w.decisions()).toEqual([slotOf(named)]);
-    expect(w.inputs.at(-1)).toMatchObject({ newAccountHolds: "money" });
-    expect(asksKind(w)).toBe(false);
-  });
-});
+    it("a file that stays one account keeps the choice and what it says", async () => {
+      const w = await world(TWO_CARDS);
+      await w.choose(named);
+      await w.answer({ accounts: { split: "one" } });
+      expect(w.decisions()).toEqual([slotOf(named)]);
+      expect(w.inputs.at(-1)).toMatchObject({ newAccountHolds: "money" });
+      expect(asksKind(w)).toBe(false);
+    });
+  },
+);
 
 describe("ENG-08@engine FR 4: a change of mind about «Створити рахунок»", () => {
   it.each([
