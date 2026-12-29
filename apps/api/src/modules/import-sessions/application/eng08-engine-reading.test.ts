@@ -949,13 +949,13 @@ describe("ENG-07@engine FR 9: the answers route and the look", () => {
     expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
   });
 
-  it("ENG-07@engine AC16: the answers to what was asked waive the look", async () => {
+  it("ENG-07@engine AC14: a table without a printed balance is looked at after the card too", async () => {
     const w = await world(AMBIGUOUS);
     await w.answer(DAY_FIRST);
-    expect(w.review().checks.engine).toMatchObject({ open: [], review: null });
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "no-printed-figure" } });
     expect(w.sealed().engine!.status.groups.map((g) => g.status)).toEqual(["unverified"]);
     expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("engine-fields");
-    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("review-rows");
+    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).toContain("review-rows");
   });
 });
 
