@@ -45,6 +45,8 @@ export interface CheckCardProps {
   readonly checksum: ChecksumQuestion | null;
   /** The review's row numbers the server asks to look at; null — no look is asked. */
   readonly looked: readonly number[] | null;
+  /** How many rows the server asks to look at: `looked` lists at most the first 100 of them. */
+  readonly lookedCount: number;
   readonly posting: boolean;
   readonly failed: CardFailure | null;
   readonly rulesHref: string;
@@ -122,7 +124,9 @@ export function CheckCard(props: CheckCardProps) {
         />
       ) : null}
       {reading === "loading" ? <Skeleton variant="block" /> : null}
-      {reading === "error" ? <ErrorState role="alert" text={t("importRead.error")} onRetry={retry} /> : null}
+      {reading === "error" || reading === null ? (
+        <ErrorState role="alert" text={t("importRead.error")} onRetry={retry} />
+      ) : null}
       {shown ? (
         <Read
           key={`${shown.parseId}:${looked?.join(",")}:${mismatch}`}
@@ -211,7 +215,7 @@ function Read(props: CheckCardProps & ReadProps) {
   const rows = (looked ?? []).join(",");
   const followed = mismatch && atBalance && reading.status.groups.length <= 1;
   const starts = reading.tables.map((x) => x.firstRecord).join(",");
-  const { onStale, onShown } = props;
+  const { onStale, onShown, lookedCount } = props;
   useEffect(() => {
     let live = true;
     const record = new Set(records.split(",").filter(Boolean).map(Number));
@@ -256,8 +260,10 @@ function Read(props: CheckCardProps & ReadProps) {
         ...other.filter((r) => wanted(r) && !all.some((x) => x.record === r.record)),
       ].sort((a, b) => a.record - b.record);
       const cut = around.slice(0, SHOWN);
-      const marked = broken.size > 0 ? broken : mismatch && atBalance ? record : new Set<number>();
-      const wantedCount = Math.max(record.size, number.size, around.filter(flagged).length);
+      // With no balance printed at the rows, the check names all of them: none is where it breaks.
+      const running = all.some((r) => r.balance !== null);
+      const marked = broken.size > 0 ? broken : mismatch && atBalance && running ? record : new Set<number>();
+      const wantedCount = Math.max(record.size, number.size, around.filter(flagged).length, lookedCount);
       setFound({ rows: cut, breaks, marked, all, count: cut.filter(flagged).length, of: wantedCount });
     })();
     return () => {
@@ -269,6 +275,7 @@ function Read(props: CheckCardProps & ReadProps) {
     fileId,
     records,
     rows,
+    lookedCount,
     starts,
     followed,
     mismatch,
@@ -314,7 +321,7 @@ function Read(props: CheckCardProps & ReadProps) {
       {typeof found === "object" && found.rows.length > 0 ? (
         <NearRows
           found={found}
-          title={t(mismatch && atBalance ? "importCheck.gap" : "importCheck.look.rows")}
+          title={t(found.marked.size > 0 ? "importCheck.gap" : "importCheck.look.rows")}
         />
       ) : null}
       {typeof found === "object" && found.count < found.of ? (

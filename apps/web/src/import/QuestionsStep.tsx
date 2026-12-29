@@ -373,10 +373,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   ];
 
   // The rows the server asks to look at, by file read by the new engine: the card of each shows them.
-  const lookOf = (fileId: string) =>
+  const askedLook = (fileId: string) =>
     view.readiness.refusals
       .flatMap((r) => (r.code === "review-rows" ? r.files : []))
-      .find((f) => f.fileId === fileId)?.rows ?? null;
+      .find((f) => f.fileId === fileId);
+  const lookOf = (fileId: string) => askedLook(fileId)?.rows ?? null;
   const ofCard = (q: Question) =>
     q.kind === "looked" ||
     (q.kind === "checksum" && view.files.find((f) => f.fileId === q.fileId)?.engine?.length === 0);
@@ -414,6 +415,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         round={step.round}
         checksum={checksum}
         looked={lookOf(fileId)}
+        lookedCount={askedLook(fileId)?.count ?? 0}
         named={view.files.length > 1}
         ownLook={looker !== fileId}
         onReading={onReading}
@@ -742,7 +744,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const status = t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
   const lookReading = looker === null ? undefined : readings.get(looker);
   const lookSeen = looker === null ? undefined : shownRows.get(looker);
-  const lookUnseen = typeof lookReading !== "object" || lookSeen !== lookReading?.parseId;
+  // With no reading (the server has none, or it is not here yet) no rows were shown: nothing to confirm.
+  const lookParse = typeof lookReading === "object" ? (lookReading?.parseId ?? null) : null;
+  const lookUnseen = lookParse === null || lookSeen !== lookParse;
   const lookWaits = questions.some(
     (q) => q.kind === "checksum" && q.fileId === looker && q.selected === null,
   );
@@ -752,10 +756,14 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     disabled: lookWaits || lookUnseen,
     reason: lookWaits
       ? t("importCheck.choose")
-      : t(lookReading === "error" || lookSeen === "error" ? "importRead.error" : "importQ.engine.loading"),
+      : t(
+          lookReading === "error" || lookReading === null || lookSeen === "error"
+            ? "importRead.error"
+            : "importQ.engine.loading",
+        ),
     loading: looker !== null && step.posting.has(looker),
     onClick: () => {
-      if (!lookUnseen) looked(looker, lookSeen!);
+      if (!lookUnseen) looked(looker, lookParse);
     },
   };
   const compareQ = compare

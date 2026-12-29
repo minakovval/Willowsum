@@ -51,4 +51,16 @@ describe("ENG-08@engine: the break of a running balance", () => {
     expect(broken(rows)).toEqual([[5, "10"]]);
     expect(broken(rows, [0, 5])).toEqual([]);
   });
+
+  it("ENG-08@engine FR11: a fee or a pending row is not compared", () => {
+    const rows = [row(1, "1", "1"), row(2, "2", "3"), row(3, "3", "6")];
+    expect(broken([...rows, row(4, "4", "9", { fee: "1" })])).toEqual([]);
+    expect(broken([...rows, row(4, "4", "6", { pending: true })])).toEqual([]);
+    expect(broken([...rows, row(4, "4", "10", { pending: true }), row(5, "5", "11")])).toEqual([]);
+  });
+
+  it("ENG-08@engine FR11: a tie, or half of the pairs off, claims nothing", () => {
+    expect(broken([5, 5, 5, 5, 9].map((b, i) => row(i + 1, "0", String(b))))).toEqual([]);
+    expect(broken([row(1, "10", "100"), row(2, "5", "105"), row(3, "7", "200")])).toEqual([]);
+  });
 });

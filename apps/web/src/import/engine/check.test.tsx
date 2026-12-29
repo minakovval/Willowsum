@@ -583,6 +583,45 @@ describe("ENG-08@engine: only rows that were seen are confirmed", () => {
     expect(off(button!)).toBe(true);
   });
 
+  it("ENG-08@engine FR14: with no reading of the file no rows were shown, so nothing is confirmed", async () => {
+    const { client, calls } = api(
+      { reading: counted(), look: [3] },
+      { ...operations, [`GET ${FILE}/reading`]: () => ({ status: 200, body: { reading: null } }) },
+    );
+    show(client);
+    // The card says the rows could not be read and offers to try again.
+    await screen.findByRole("alert");
+    const button = screen.getByRole("button", { name: "Я переглянув рядки" });
+    expect(off(button)).toBe(true);
+    await userEvent.click(button);
+    expect(posted(calls)).toEqual([]);
+  });
+
+  it("ENG-08@engine FR11: with two accounts in the file no expected balance is named", async () => {
+    const one = gap();
+    const [group] = one.status.groups;
+    const reading: Reading = {
+      ...one,
+      status: { ...one.status, groups: [group!, { ...group!, account: "2", review: [] }] },
+    };
+    const { client } = api(
+      { reading, mismatch: true, look: [3] },
+      rowsRoute(() => ({
+        items: [
+          row(1, { amount: "-10", balance: "100" }),
+          row(2, { amount: "-20", balance: "80" }),
+          row(3, { amount: "-30", balance: "50" }),
+          row(4, { amount: "-40", balance: "5" }),
+          row(5, { amount: "-50", balance: "-45" }),
+        ],
+      })),
+    );
+    show(client);
+    const table = await screen.findByRole("table");
+    expect(plain(table.textContent)).toContain("Purchase 3");
+    expect(plain(table.textContent)).not.toContain("мав би бути");
+  });
+
   it("ENG-08@engine FR14: a file with no rows to show can still be confirmed", async () => {
     const { client } = api(
       { reading: counted(), look: [3] },
@@ -666,6 +705,52 @@ describe("ENG-08@engine: only rows that were seen are confirmed", () => {
     const c = await card(/^Перегляньте рядки$/);
     await within(c).findByRole("table");
     expect(plain(c.textContent)).toContain("Показано рядків, які варто переглянути: 12 з 15.");
+  });
+});
+
+describe("ENG-08@engine: the card claims no more than it knows", () => {
+  it("ENG-08@engine FR11: with no balance at the rows none of them is said to break it", async () => {
+    const reading = gap();
+    const difference = { kind: "closing-balance", value: "250.00" };
+    const groups = [{ ...reading.status.groups[0]!, difference, review: [1, 2, 3] }];
+    show(
+      api(
+        { reading: { ...reading, status: { ...reading.status, groups } }, mismatch: true, look: [2, 3, 4] },
+        rowsRoute(() => ({ items: [1, 2, 3].map((n) => row(n)) })),
+      ).client,
+    );
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("table", { name: "Рядки, на які варто глянути" });
+    expect(plain(c.textContent)).not.toContain("Тут залишок не сходиться");
+  });
+
+  it("ENG-08@engine FR11: the count of rows to look at is the server's, past the numbers it lists", async () => {
+    const items = Array.from({ length: 15 }, (_, i) => row(i + 1));
+    const { client } = api(
+      { reading: counted(), look: items.map((r) => r.row!) },
+      {
+        ...rowsRoute(() => ({ items })),
+        [`GET /v1/import/batches/${BATCH}/readiness`]: () => ({
+          status: 200,
+          body: {
+            ready: false,
+            codes: [],
+            files: [],
+            refusals: [
+              {
+                code: "review-rows",
+                message: { uk: "Потрібен перегляд рядків", en: "Rows need review" },
+                files: [{ fileId: F1, rows: items.map((r) => r.row), count: 150, reason: "marks" }],
+              },
+            ],
+          },
+        }),
+      },
+    );
+    show(client);
+    const c = await card(/^Перегляньте рядки$/);
+    await within(c).findByRole("table");
+    expect(plain(c.textContent)).toContain("12 з 150.");
   });
 });
 
