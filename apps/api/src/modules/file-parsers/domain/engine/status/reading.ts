@@ -196,17 +196,23 @@ function sunk(figures: PrintedFigures, { below }: ReadingStatusInput): PrintedFi
 
 /**
  * What explains the number of a balance on a date in this group: the opening or closing figure a passed check compared,
- * and in a proven chain the balance after each row, keyed by the day of the row.
+ * on a day not after the first operation or not before the last one, and in a proven chain the balance after each row,
+ * keyed by the day of the row.
  */
 function explained(
   { operations, figures, balancePlace, balanceMeans }: StatusGroup,
   { checks }: GroupStatus,
 ) {
   const passed = (kind: CheckKind) => checks.some((check) => check.kind === kind && check.state === "passed");
-  const ends = (["opening", "closing"] as const).flatMap((end) => {
+  const span = daysOf(
+    operations.map(({ date }) => date),
+    null,
+  );
+  const isEndOn = (end: "opening" | "closing", value: Decimal, on: string) => {
     const figure = figures[end];
-    return passed(`${end}-balance`) && figure && "value" in figure ? [figure.value.toString()] : [];
-  });
+    if (!span || !passed(`${end}-balance`) || !figure || !("value" in figure)) return false;
+    return figure.value.equals(value) && (end === "opening" ? on <= span.first : on >= span.last);
+  };
   const days = new Set<string>();
   if (passed("balance-chain")) {
     for (const { date, amount, balance } of operations) {
@@ -220,7 +226,7 @@ function explained(
     }
   }
   return (value: Decimal, on: string) =>
-    ends.includes(value.toString()) || days.has(`${on}:${value.toString()}`);
+    isEndOn("opening", value, on) || isEndOn("closing", value, on) || days.has(`${on}:${value.toString()}`);
 }
 
 /**

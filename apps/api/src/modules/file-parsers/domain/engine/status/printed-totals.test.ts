@@ -626,7 +626,7 @@ describe("a dated balance line that nothing explains", () => {
 
   it.each([
     ["the closing balance on a later date", [dated("21.05.2026", "1086.50"), CLOSING]],
-    ["the opening balance", [dated("21.05.2026", "1000.00")]],
+    ["the opening balance on the first day", [dated("13.05.2026", "1000.00")]],
     ["the closing balance on the last day", [dated("20.05.2026", "1086.50")]],
     ["the balance after a row of its day", [dated("16.05.2026", "1065.00"), CLOSING]],
   ])("ENG-07@engine FR 4: a line that repeats %s leaves the file «verified»", (_, tail) => {
