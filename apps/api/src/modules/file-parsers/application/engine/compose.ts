@@ -27,6 +27,7 @@ import {
   rowsOfTwoSums,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
+import { factsOf } from "./facts.ts";
 import { masked } from "./plain.ts";
 import { capped, tableGroups } from "./status.ts";
 import { shownWords, textDigest } from "./text.ts";
@@ -54,6 +55,8 @@ export interface Source {
   readonly numeric: (record: number, column: number) => boolean;
   /** A cell of a book whose value the file does not keep. */
   readonly unvalued?: (record: number, column: number) => boolean;
+  /** A cell of a book that holds a date as a value: it has no written order of day and month. */
+  readonly dated?: (record: number, column: number) => boolean;
   /** The number the old reading of the file gives the record's row. */
   readonly rowOf: (record: number) => number;
   /** Records told as unread money whatever their notation: the numbered rows of a skipped summary sheet. */
@@ -578,10 +581,11 @@ function withUnplaced(
 const WORDS = new Set<string | null>([null, "description", "unused"]);
 
 function tableOf(
-  { cells, rowOf, tables, signs }: Source,
+  source: Source,
   read: TableRead & { readonly header: number | null },
   blockOf: ReadonlyMap<number, number>,
 ): unknown {
+  const { cells, rowOf, tables, signs } = source;
   const result = read.result!;
   const table = result.table;
   const header = read.header;
@@ -597,6 +601,7 @@ function tableOf(
           into,
         }))
       : [];
+  const { looks, facts } = factsOf(source, result, read.kept, read.owed?.balanceMeans?.basis ?? null);
   return {
     ...(byRate.length > 0 && { byRate }),
     firstRecord: table,
@@ -604,10 +609,13 @@ function tableOf(
       column,
       header: header === null ? null : masked(cells[header]![column] ?? ""),
       role: rule.value,
+      basis: rule.basis,
+      look: looks[column]!,
       // The number format of a book adds a sign or letters to the column (ENG-13 FR 7).
       ...(marked?.has(column) && { formatSign: true as const }),
     })),
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
+    facts,
     chronological: result.reading?.chronological ?? null,
     operations: (result.reading?.operations ?? []).map((operation) => ({
       ...operation,

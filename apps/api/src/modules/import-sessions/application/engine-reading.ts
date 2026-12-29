@@ -337,7 +337,8 @@ export async function engineReadingOf(
       counts: classCounts(engine),
       tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,
-        columns: table.columns,
+        // What the file proves of a column is for account memory, not for the card.
+        columns: table.columns.map(({ column, header, role }) => ({ column, header, role })),
         roles: table.roles,
         rows: rows[at]!,
         operations: [],
