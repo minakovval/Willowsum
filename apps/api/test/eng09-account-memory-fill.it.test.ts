@@ -511,6 +511,17 @@ describe("ENG-09 account memory asks for one confirmation", () => {
 });
 
 describe("ENG-09 account memory on a changed file and another account", () => {
+  it("ENG-09 requirement FR-4: a new «Balance» column is not confirmed as «no balance» with the sum", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    // The printed balance does not add up, so the engine names it in no variant of the sum.
+    const rows = ["02.05.2026;D;-11.00;989.00", "04.05.2026;E;-6.00;700.00", "06.05.2026;F;90.00;1073.00"];
+    const b = await parsed(space, csv("Date;Description;Amount;Balance", rows));
+    const { fields } = await card(space, b);
+    expect(fields.find((f) => f.field === "balance")).toMatchObject({ answers: {}, mark: "format-changed" });
+    expect(fields.filter((f) => f.answers.tables?.["1"]?.roles)).toEqual([]);
+  });
+
   it("ENG-09 requirement FR-4: a renamed amount column has no answer and says the format changed", async () => {
     const space = await newSpace();
     await taught(space, FIRST, ANSWER);

@@ -697,7 +697,11 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
             marked.set(id, { table: t, field: { field: name, answers: {}, mark: "format-changed" } });
           continue;
         }
-        const answers = before?.answers ?? (found && hintOf(field, t, found.recall, found.held));
+        // The engine asks of a balance column by itself where no variant of the sum names it: the sum's answer would say
+        // there is none (FR 4).
+        const asksBalance = current.open.some((o) => o.field === "balance" && o.table === t);
+        const held = asksBalance ? undefined : found?.held;
+        const answers = before?.answers ?? (found && hintOf(field, t, found.recall, held));
         // The batch already offers this answer, under the other field the roles answer.
         if (!before && answers && prior?.fields.some((f) => same(f.answers, answers))) continue;
         if (!answers) continue;
