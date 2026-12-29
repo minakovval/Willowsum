@@ -27,7 +27,7 @@ export function MemoryEntry({ accountId }: { accountId: string }) {
     };
   }, [api, accountId]);
   return shown ? (
-    <p>
+    <p className="acard-memory">
       <a href={hrefFor(accountMemoryPath(accountId))}>{t("accountMemory.title")}</a>
     </p>
   ) : null;
