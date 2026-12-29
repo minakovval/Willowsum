@@ -322,8 +322,15 @@ function numberedAsOld(bytes: Uint8Array, sheets: BookSheets): readonly number[]
     return sheets.flatMap((sheet) => sheet.records).map((_, record) => record + 1);
   }
   let after = old.count;
+  // Decisions and writes go by the number: two records never share one, also where two sheets have one name.
+  const taken = new Set<number>();
   return sheets.flatMap((sheet) =>
-    sheet.records.map(({ line }) => old.numberOf(sheet.name, line - 1) ?? ++after),
+    sheet.records.map(({ line }) => {
+      const found = old.numberOf(sheet.name, line - 1);
+      const number = found === null || taken.has(found) ? ++after : found;
+      taken.add(number);
+      return number;
+    }),
   );
 }
 
@@ -372,7 +379,8 @@ function readBook(
         ? book.sheets[0]!.records[record]!.line
         : (numbers ??= numberedAsOld(bytes, book.sheets))[record]!,
   };
-  return withExtra(composed(source, input, answers), {
+  const read = composed(source, input, answers);
+  return withExtra(book.sheets.length > 1 ? { ...read, numbering: "sheets" } : read, {
     open: [],
     rejected: [],
     skipped: book.otherSheets.map((sheet) => ({ name: masked(sheet.name), reason: "not-a-worksheet" })),

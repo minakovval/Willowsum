@@ -148,7 +148,8 @@ function oldRowsOfTable(origins: readonly Origin[]): OldRows {
     const sheet = storable(name);
     let own = numbers.get(sheet);
     if (!own) numbers.set(sheet, (own = new Map()));
-    own.set(index, at + 1);
+    // Sheets of one name: the first row of the table is the one kept.
+    if (!own.has(index)) own.set(index, at + 1);
   }
   return { count: origins.length, numberOf: (sheet, index) => numbers.get(sheet)?.get(index) ?? null };
 }
