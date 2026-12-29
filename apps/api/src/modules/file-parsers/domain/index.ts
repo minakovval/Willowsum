@@ -153,6 +153,7 @@ export type {
   BatchFlag,
   BatchFlagCode,
   EngineChecks,
+  EngineMismatch,
   MismatchReason,
   Severity,
   StatementChecks,

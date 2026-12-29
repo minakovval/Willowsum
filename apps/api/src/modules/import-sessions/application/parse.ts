@@ -1,3 +1,4 @@
+import { lostChanges, removedByKind } from "./reread-decisions.ts";
 import {
   bankName,
   PARSE_PROFILE_SET_VERSION,
@@ -298,8 +299,9 @@ export async function requestParse(
   const moved = named && engine && (await engine.ports.newEngine?.(engine.householdId)) ? engine : null;
   const reviews = moved ? await tx.reviews(batchId) : [];
   let dropped = 0;
+  let lost: readonly Decided[] = [];
   if (named)
-    await dropStaleDecisions(
+    lost = await dropStaleDecisions(
       tx,
       batchId,
       todo.map((t) => ({
@@ -308,6 +310,15 @@ export async function requestParse(
       })),
     );
   else {
+    if ((await tx.reviews(batchId)).some((r) => r.checks.engine)) {
+      const engineRead = new Set(
+        (await tx.reviews(batchId)).filter((r) => r.checks.engine).map((r) => r.batchFileId),
+      );
+      lost = removedByKind(
+        (await tx.decisions(batchId)).filter((d) => d.fileId === null || engineRead.has(d.fileId)),
+        [],
+      );
+    }
     await tx.dropReview(batchId);
     dropped = await tx.dropEngineAnswers(batchId);
   }
@@ -365,6 +376,7 @@ export async function requestParse(
         after: String([...chosen.values()].filter((r) => r.recipeId).length),
       },
       ...(dropped > 0 ? [{ field: "files.answers.dropped", before: null, after: String(dropped) }] : []),
+      ...lostChanges(lost),
     ],
   });
   const answers = await reopenedHandOffs(tx, deps, batchId, actorId, reopened);
@@ -376,16 +388,24 @@ export async function requestParse(
  * batch's when the file had been read — with its checks. The file's own account and its currency stay for `recordChecks`
  * to keep or drop. Its checks stay with them, and while another file is put into this one (IMP-08 FR 21): they give the
  * decision its currency, and the proof of the joined files, until the new ones are recorded. An account the request
- * clears is not kept by the file's decision either: the file is read without it, so it is asked again.
+ * clears is not kept by the file's decision either: the file is read without it, so it is asked again. Returns the
+ * decisions removed from the files the new engine read, and the batch's own with them, for the audit.
  */
 async function dropStaleDecisions(
   tx: ParseBatchesTx,
   batchId: string,
   files: readonly { readonly fileId: string; readonly cleared: string | null }[],
-): Promise<void> {
-  const read = new Set((await tx.reviews(batchId)).map((r) => r.batchFileId));
+): Promise<readonly Decided[]> {
+  const reviews = await tx.reviews(batchId);
+  const read = new Set(reviews.map((r) => r.batchFileId));
+  const engineRead = new Set(
+    reviews.flatMap((r) =>
+      r.checks.engine && files.some((f) => f.fileId === r.batchFileId) ? [r.batchFileId] : [],
+    ),
+  );
+  const before = await tx.decisions(batchId);
   const joined = new Set(
-    (await tx.decisions(batchId)).flatMap(({ decision: d }) =>
+    before.flatMap(({ decision: d }) =>
       d.kind === "file-account" && d.intoFile !== undefined ? [d.intoFile] : [],
     ),
   );
@@ -403,6 +423,9 @@ async function dropStaleDecisions(
     if (own.length === 0 && !joined.has(fileId)) await tx.dropFileReview(batchId, fileId);
     for (const d of own) await tx.upsertDecision(batchId, d);
   }
+  if (engineRead.size === 0) return [];
+  const ofEngine = (d: Decided) => d.fileId === null || engineRead.has(d.fileId);
+  return removedByKind(before.filter(ofEngine), (await tx.decisions(batchId)).filter(ofEngine));
 }
 
 /** The kinds of account whose balances a statement is read against (a card's and a loan's debt is printed positive). */
@@ -489,7 +512,7 @@ export async function rereadForKind(
       batchFileId: fileId,
       parseId: next.parseId,
       ...(columns && { columns }),
-      ...(on && !reviews.get(fileId)!.checks.engine ? { oldReading: true } : {}),
+      ...(!reviews.get(fileId)?.checks?.engine ? { oldReading: true } : {}),
     });
     queued += 1;
   }
@@ -855,8 +878,23 @@ export async function runParse(
     // apply takes a batch's checks, and this file has no rows now. The files joined with it are judged without it.
     // The batch first: a joined file's own job may be changing the same decisions (as `finishBatch`: parse, then batch).
     await tx.lockBatch(job.batchId);
+    const byEngine = (await tx.reviews(job.batchId)).some(
+      (r) => r.batchFileId === job.batchFileId && r.checks.engine,
+    );
+    const before = byEngine ? await tx.decisions(job.batchId) : [];
     await releaseJoined(tx, job.batchId, job.batchFileId);
     await tx.dropFileReview(job.batchId, job.batchFileId);
+    // Every data change writes an audit entry: the person's decisions this reading had are gone with it.
+    const lost = byEngine ? removedByKind(before, await tx.decisions(job.batchId)) : [];
+    if (lost.length > 0)
+      handOffs.push(
+        await handOff(tx, deps, {
+          entityId: job.batchId,
+          actorAccountId: parse.requestedBy,
+          action: "update",
+          changes: lostChanges(lost),
+        }),
+      );
     return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
   };
   if (!file?.fileId) return refuse("FILE_MISSING");
@@ -958,7 +996,7 @@ export async function runParse(
   // Null only where the new engine was not asked: the flag is off, or the file is a corrected one.
   const made = anew?.made ?? null;
   const reading = made?.parsed ?? read.parsed;
-  if (reading.events.events.length === 0) return refuse("NO_TRANSACTIONS");
+  if (reading.events.events.length === 0 && !reading.checks.engine?.skipped) return refuse("NO_TRANSACTIONS");
   // IMP-14@import FR 4, FR 5: the batch this file corrects — one of this space only (the lookup is the space's) — and
   // its account, offered when the original's files were all for the one; the balance of a correction is not reconciled.
   const corrects =
@@ -1015,7 +1053,7 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    ...(made ? { engineEvents: parsed.events.events } : {}),
+    engineEvents: made ? parsed.events.events : [],
     checks: await withAccountEvidence(
       ports,
       householdId,

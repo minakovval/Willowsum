@@ -607,7 +607,7 @@ describe("ENG-09 account memory and a file that proves another thing", () => {
     expect(refused.statusCode, refused.body).toBe(409);
     expect(refused.body).toContain("review-rows");
     const looked = await call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
-      decisions: [{ fileId: b.fileId, kind: "rows-reviewed" }],
+      decisions: [{ fileId: b.fileId, kind: "rows-reviewed", parseId: card.parseId }],
     });
     expect(looked.statusCode, looked.body).toBe(200);
     const res = await apply(space, b);

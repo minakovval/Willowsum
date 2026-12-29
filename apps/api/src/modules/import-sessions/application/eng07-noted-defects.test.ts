@@ -37,13 +37,14 @@ const review = (n: number, checks: object = {}): FileReview =>
   }) as unknown as FileReview;
 
 function batch(...reviews: FileReview[]) {
+  const space = { on: true };
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const slots = new Map<string, Decided>();
   const tx = {
     lockBatch: async () => ({ id: BATCH, state: "parsed" }),
     files: async () => [...files.keys()].map((k, i) => ({ id: k, fileId: "f", position: i + 1 })),
     failedParses: async () => [],
-    parses: async () => [...files.keys()].map((k) => ({ batchFileId: k, parseId: id(7) })),
+    parses: async () => [...files.keys()].map((k) => ({ batchFileId: k, parseId: id(7), state: "parsed" })),
     reviews: async () => [...files.values()],
     upsertReview: async (r: FileReview) => void files.set(r.batchFileId, r),
     previousStatement: async () => null,
@@ -69,8 +70,9 @@ function batch(...reviews: FileReview[]) {
         undefined,
         undefined,
         new Map([[id(1), new Set([2])]]) as never,
-        async () => true,
+        async () => space.on,
       ),
+    space,
     stored: (d: DecisionInput) => slots.get(slotOf(d))?.decision,
     all: () => [...slots.values()],
   };
@@ -182,5 +184,59 @@ describe("ENG-08@engine FR 4: «Розділити» and «Об'єднати» a
     const b = batch(review(1), review(2));
     await b.send(create(1), merge(2, 1));
     expect(holdsOf(id(1), null, false, b.all())).toBeNull();
+  });
+});
+
+describe("ENG-07@engine FR 14: a look given after the row decision", () => {
+  it("noted 2: «Я переглянув рядки» sent with a row decision, after it, stays", async () => {
+    const b = batch(review(1, { engine: ENGINE }));
+    await b.send({ kind: "row", fileId: id(1), row: 2, action: "exclude" }, looked);
+    expect(b.stored(looked)).toBeDefined();
+  });
+});
+
+describe("ENG-08@engine FR 10: a balance choice names its reading", () => {
+  it("noted 4: a balance choice of a new-engine file without parseId is refused", async () => {
+    const b = batch(review(1, { engine: ENGINE }));
+    await expect(b.send({ kind: "balance", fileId: id(1), choice: "keep" })).rejects.toMatchObject({
+      issue: "PARSE_ID_REQUIRED",
+    });
+    expect(b.all()).toEqual([]);
+  });
+});
+
+describe("IMP-17@engine FR 1: what «Лишити як є» was said of", () => {
+  const made = (checks: object) =>
+    review(1, { engine: ENGINE, bounds: { closing: "1.00", currency: "EUR" }, ...checks });
+  const mismatch = (group: number) => ({ group, currency: "EUR", kind: "closing-balance", value: "-1" });
+
+  it("noted 3: another difference of an account's balance is another mismatch", () => {
+    const of = (difference: string) =>
+      made({ accountBalances: [{ key: "a", status: "mismatch", difference, row: 2, breaks: [] }] });
+    expect(sameMismatch(of("-1"), of("-2"))).toBe(false);
+    expect(sameMismatch(of("-1"), of("-1"))).toBe(true);
+  });
+
+  it("noted 3: a choice saved without the list holds only while there is one difference", () => {
+    const saved = made({ engine: ENGINE });
+    const now = (...groups: number[]) => made({ engine: { ...ENGINE, mismatches: groups.map(mismatch) } });
+    expect(sameMismatch(saved, now(0))).toBe(true);
+    expect(sameMismatch(saved, now(0, 1))).toBe(false);
+  });
+});
+
+describe("ENG-08@engine FR 16: nothing is put into a file of the engine that is off", () => {
+  it("noted 10: an old file is not merged into a new-engine file", async () => {
+    const b = batch(review(1), review(2, { engine: ENGINE }));
+    b.space.on = false;
+    await expect(b.send(merge(1, 2))).rejects.toMatchObject({ issue: "read-again" });
+    expect(b.all()).toEqual([]);
+  });
+
+  it("noted 10: a skipped new-engine file is not taken back", async () => {
+    const b = batch(review(1), review(2, { engine: ENGINE }));
+    await b.send(own(2, { action: "skip" }));
+    b.space.on = false;
+    await expect(b.send(create(2))).rejects.toMatchObject({ issue: "read-again" });
   });
 });

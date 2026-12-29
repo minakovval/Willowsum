@@ -230,9 +230,16 @@ async function byNewEngine(b: Batch): Promise<boolean> {
 
 const apply = (space: Space, b: Batch) => call(space, "POST", `${base(b)}/apply`);
 
-const rowsReviewed = (space: Space, b: Batch) =>
+// ENG-08@engine FR 10: the look names the reading it was made on.
+const rowsReviewed = async (space: Space, b: Batch, parseId?: string) =>
   call(space, "POST", `${base(b)}/decisions`, {
-    decisions: [{ kind: "rows-reviewed", fileId: b.fileId }],
+    decisions: [
+      {
+        kind: "rows-reviewed",
+        fileId: b.fileId,
+        parseId: parseId ?? (await parseView(space, b)).files[0]!.parseId,
+      },
+    ],
   });
 
 async function parseView(space: Space, b: Batch) {
@@ -535,10 +542,11 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     await rollout("all");
     const space = await newSpace();
     const b = await parsed(space, FILE);
+    const { parseId } = (await parseView(space, b)).files[0]!;
     outage();
     for (const res of [
       await apply(space, b),
-      await rowsReviewed(space, b),
+      await rowsReviewed(space, b, parseId),
       await call(space, "GET", `${base(b)}/readiness`),
     ]) {
       expect(res.statusCode, res.body).toBe(503);

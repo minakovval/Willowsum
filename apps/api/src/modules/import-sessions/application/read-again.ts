@@ -37,6 +37,8 @@ export async function filesToReadAgain(
   tx: ReadingsTx,
   batch: { readonly id: string; readonly state: BatchState },
   engineOn: (() => Promise<boolean>) | undefined,
+  /** Also the skipped files of that engine: they are still its readings. */
+  skipped?: "with-skipped",
 ): Promise<ReadonlySet<string>> {
   if (!NOT_APPLIED.has(batch.state)) return new Set();
   const byEngine = (await tx.reviews(batch.id)).filter((r) => r.checks.engine);
@@ -47,7 +49,10 @@ export async function filesToReadAgain(
   const present = new Set((await tx.files(batch.id)).flatMap((f) => (f.fileId === null ? [] : [f.id])));
   const at = new Map((await tx.decisions(batch.id)).map((d) => [d.slot, d.decision]));
   const stale = byEngine.filter(
-    (r) => parsed.has(r.batchFileId) && present.has(r.batchFileId) && !ownSkipped(r, at),
+    (r) =>
+      parsed.has(r.batchFileId) &&
+      present.has(r.batchFileId) &&
+      (skipped !== undefined || !ownSkipped(r, at)),
   );
   if (stale.length === 0 || (await engineOn?.())) return new Set();
   return new Set(stale.map((r) => r.batchFileId));

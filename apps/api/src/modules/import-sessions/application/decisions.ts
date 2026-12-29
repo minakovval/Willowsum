@@ -1,7 +1,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import { filesToReadAgain, READ_AGAIN } from "./read-again.ts";
 import { sameFill, underFill } from "./fill-amount.ts";
-import { carryReread, countedByKind } from "./reread-decisions.ts";
+import { carryReread, lostChanges, removedByKind } from "./reread-decisions.ts";
 import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
 import {
   ACCOUNT_SOURCES,
@@ -109,7 +109,10 @@ export interface RecordInput {
   readonly account: { readonly id: string | null; readonly currency: string | null };
   readonly suggestedAccountId?: string | null;
   readonly checks: StatementChecks;
-  /** The operations of a reading by the new engine, which numbers the records of a file alike each time. */
+  /**
+   * Given by the parse job, which carries the decisions over here: the operations of a reading by the new engine, which
+   * numbers the records of a file alike each time; empty for the old one. Absent — the caller carries and audits them.
+   */
   readonly engineEvents?: readonly StatementEvent[];
 }
 
@@ -182,12 +185,18 @@ export async function recordChecks(
   const reviews = input.engineEvents ? await tx.reviews(input.batchId) : [];
   const before = reviews.find((r) => r.batchFileId === file.id);
   const held = new Set([...kept, ...chosen].map((d) => d.slot));
-  const reread = before
-    ? carryReread(before, review, reviews, await tx.decisions(input.batchId), input.engineEvents!, held)
-    : { carried: [], lost: [] };
+  const was = before && (before.checks.engine || checks.engine) ? await tx.decisions(input.batchId) : [];
+  const carried = was.length
+    ? carryReread(before!, review, reviews, was, input.engineEvents!, held).carried
+    : [];
   await tx.upsertReview(review);
   await tx.dropDecisions(input.batchId, file.id);
-  for (const d of [...kept, ...chosen, ...reread.carried]) await tx.upsertDecision(input.batchId, d);
+  for (const d of [...kept, ...chosen, ...carried]) await tx.upsertDecision(input.batchId, d);
+  // ENG-05@engine FR 10: every decision this record removes is told, also one that is never carried (the look).
+  const lost = removedByKind(
+    was.filter((d) => d.fileId === null || d.fileId === file.id),
+    [...kept, ...chosen, ...carried],
+  );
   await tx.updateBatch(input.batchId, batch.state, deps.now());
   const h = await enqueue(tx, deps, {
     entityId: input.batchId,
@@ -197,9 +206,7 @@ export async function recordChecks(
       { field: "files.checked", before: null, after: String(file.position) },
       { field: "files.flags", before: null, after: String(checks.flags.length) },
       { field: "files.history", before: null, after: review.history.status },
-      ...(reread.lost.length > 0
-        ? [{ field: "files.decisions.lost", before: null, after: countedByKind(reread.lost) }]
-        : []),
+      ...lostChanges(lost),
     ],
   });
   return { result: review, handOffs: [h] };
@@ -514,14 +521,31 @@ export async function decide(
   }
   // ENG-08@engine FR 16: nothing more is saved on a reading the space can no longer see; leaving a file out is.
   const stale = await filesToReadAgain(tx, batch, engineOn);
-  if (stale.size > 0)
+  // The same with the skipped ones: nothing is put into such a file either, and a skipped one is not taken back.
+  const unseen = await filesToReadAgain(tx, batch, engineOn, "with-skipped");
+  if (unseen.size > 0)
     for (const [i, d] of inputs.entries()) {
-      if (d.kind === "file-account" && d.account === OWN_ACCOUNT && d.action === "skip") continue;
+      const own = d.kind === "file-account" && d.account === OWN_ACCOUNT ? d : undefined;
+      if (own?.action === "skip") continue;
       const fileId = "fileId" in d ? d.fileId : null;
-      if (fileId === null || stale.has(fileId)) throw new DecisionRefused(READ_AGAIN, i);
+      const refused =
+        fileId === null
+          ? stale.size > 0
+          : stale.has(fileId) ||
+            (own !== undefined && unseen.has(fileId)) ||
+            (own?.intoFile !== undefined && unseen.has(own.intoFile.toLowerCase()));
+      if (refused) throw new DecisionRefused(READ_AGAIN, i);
     }
   const reviews = await checkedFiles(tx, batchId);
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
+  // ENG-08@engine FR 10: of a new reading, a look and a balance choice name the parse they were made on.
+  for (const [i, d] of inputs.entries())
+    if (
+      (d.kind === "balance" || d.kind === "rows-reviewed") &&
+      !d.parseId &&
+      files.get(d.fileId)?.checks.engine
+    )
+      throw new DecisionRefused("PARSE_ID_REQUIRED", i);
   const bound = await ownBoundFiles(tx, batchId, reviews);
   const at = deps.now();
   const stored = inputs.some((d) =>
@@ -561,7 +585,8 @@ export async function decide(
   refuseChains(decided, own);
   for (const d of answersOfOldFill(decided, stored, eventRows))
     await tx.upsertDecision(batchId, { ...d, decidedBy: actorId, decidedAt: at });
-  for (const d of decided) await tx.upsertDecision(batchId, d);
+  for (const d of markRegrouped(decided, stored)) await tx.upsertDecision(batchId, d);
+  await dropLooks(tx, batchId, inputs);
   const changed = new Map(ownCurrencies(files, decided, currencies, bound).map((r) => [r.batchFileId, r]));
   for (const r of mergedCurrencies(files, own)) changed.set(r.batchFileId, r);
   for (const review of changed.values()) await tx.upsertReview(review);
@@ -608,6 +633,68 @@ async function ownDecisionsAfter(
   for (const { decision: d } of [...stored, ...decided])
     if (d.kind === "file-account" && d.account === OWN_ACCOUNT) out.set(d.fileId, d);
   return out;
+}
+
+/** The decisions after which the rows are not the ones the person looked at. */
+const CHANGES_ROWS: ReadonlySet<DecisionInput["kind"]> = new Set(["row", "row-fields", "fill-amount"]);
+
+/**
+ * ENG-07@engine FR 14: a row changed after «Я переглянув рядки» takes the mark of its file back, so the person looks
+ * again. A «Я переглянув рядки» sent after the change in the same request stays.
+ */
+async function dropLooks(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  inputs: readonly DecisionInput[],
+): Promise<void> {
+  const changed = new Set(
+    inputs.flatMap((d, i) => {
+      if (!CHANGES_ROWS.has(d.kind) || d.fileId === null) return [];
+      const lookedAfter = inputs
+        .slice(i + 1)
+        .some((x) => x.kind === "rows-reviewed" && x.fileId === d.fileId);
+      return lookedAfter ? [] : [d.fileId];
+    }),
+  );
+  for (const fileId of changed) {
+    const all = await tx.decisions(batchId);
+    const mark = slotOf({ kind: "rows-reviewed", fileId });
+    if (!all.some((d) => d.slot === mark)) continue;
+    await tx.dropDecisions(batchId, fileId);
+    for (const d of all)
+      if ((d.fileId === fileId || d.fileId === null) && d.slot !== mark) await tx.upsertDecision(batchId, d);
+  }
+}
+
+/**
+ * ENG-08@engine FR 4: «Розділити» and «Об'єднати» send «Створити рахунок» by themselves. When the request adds or removes
+ * a file's `intoFile` against the saved decisions, its creates of those files are not the person's answer of what the
+ * account holds (`regrouped`, the server's own).
+ */
+function markRegrouped(decided: readonly Decided[], stored: readonly Decided[]): readonly Decided[] {
+  const ownOf = (all: readonly Decided[]) =>
+    new Map(
+      all.flatMap(({ fileId, decision: d }) =>
+        d.kind === "file-account" && d.account === OWN_ACCOUNT && fileId !== null
+          ? [[fileId, d] as const]
+          : [],
+      ),
+    );
+  const was = ownOf(stored);
+  const moved = new Set<string>();
+  for (const [fileId, d] of ownOf(decided)) {
+    const before = intoFileOf(was.get(fileId));
+    const now = intoFileOf(d);
+    if (before === now) continue;
+    moved.add(fileId);
+    if (before !== undefined) moved.add(before);
+    if (now !== undefined) moved.add(now);
+  }
+  return decided.map((d) =>
+    d.decision.kind === "file-account" && d.decision.action === "create" && moved.has(d.fileId!)
+      ? { ...d, decision: { ...d.decision, regrouped: true as const } }
+      : d,
+  );
 }
 
 const intoFileOf = (d: StoredDecision | undefined): string | undefined =>

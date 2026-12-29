@@ -96,6 +96,18 @@ export interface EngineChecks {
   readonly numbering?: "sheets";
   /** Null — the person need not confirm a look at the rows. */
   readonly review: { readonly reason: string; readonly rows: readonly number[] } | null;
+  /** IMP-17@engine FR 2: every group that does not agree, so a balance choice is told apart from another mismatch. */
+  readonly mismatches?: readonly EngineMismatch[];
+  /** IMP-15@engine: every account of the file is «Не імпортувати» — it has no operations and nothing is asked of it. */
+  readonly skipped?: true;
+}
+
+export interface EngineMismatch {
+  /** The group's place among the reading's groups (one per account and currency). */
+  readonly group: number;
+  readonly currency: string | null;
+  readonly kind: string;
+  readonly value: string;
 }
 
 export interface StatementChecks {

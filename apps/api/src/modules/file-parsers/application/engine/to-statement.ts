@@ -238,10 +238,19 @@ export function statementOfEngine(
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
   // One printed figure is not the balance of several accounts.
   const closing = several ? null : closingOf(kept, holds);
-  const engine = engineChecksOf(kept, answered, several);
+  const asked = engineChecksOf(kept, answered, several);
+  const engine =
+    reading.blocks.length > 0 && owned.length === 0
+      ? { open: [], systemAnswered: asked.systemAnswered, review: null, skipped: true as const }
+      : asked;
   const review = engine.review !== null || engine.open.length > 0;
   const mismatch = reading.status.status === "mismatch";
   const difference = reading.status.groups.find(({ status }) => status === "mismatch")?.difference?.value;
+  const mismatches = reading.status.groups.flatMap(({ status, currency, difference }, group) =>
+    status === "mismatch" && difference
+      ? [{ group, currency, kind: difference.kind, value: difference.value }]
+      : [],
+  );
   const flags: BatchFlag[] = [
     ...old.checks.flags.filter(({ code }) => KEPT_FLAGS.has(code)),
     // IMP-17@engine FR 1: a mismatch waits for the balance choice, whether or not a balance can be set.
@@ -309,7 +318,7 @@ export function statementOfEngine(
         ...(detected && { detected: withCurrency(detected, currency) }),
         ...(userColumns && { userColumns }),
         ...(sheets.length > 0 && { sheets }),
-        engine,
+        engine: { ...engine, ...(mismatches.length > 0 && { mismatches }) },
       },
     },
     engine: {

@@ -33,7 +33,7 @@ import {
   type AnswersChange,
 } from "./engine-answers.ts";
 import { rowFacts } from "./typed-fields.ts";
-import { carryReread, sameMismatch } from "./reread-decisions.ts";
+import { carryReread, lostChanges, removedByKind, sameMismatch, serverNotes } from "./reread-decisions.ts";
 import { underFill } from "./fill-amount.ts";
 import { eventsInAccountCurrency, reviewUnderChoice, severalOf } from "./account-currency.ts";
 import {
@@ -426,15 +426,10 @@ export function carryDecisions(
         several,
         eventRows,
       );
-      // #2379: `checkDecision` takes no server's note from its input; the account is the same, so its currency is too.
-      const held = stored.kind === "file-account" ? stored.heldCurrency : undefined;
       carried.push({
         ...d,
         slot: slotOf(input),
-        decision:
-          held !== undefined && decision.kind === "file-account"
-            ? { ...decision, heldCurrency: held }
-            : decision,
+        decision: { ...decision, ...serverNotes(stored) } as Decided["decision"],
       });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;
@@ -787,7 +782,9 @@ async function readAnswered(
   if (!answer) throw new BatchStateErrorFor("processing");
   if ("refusal" in answer) throw new ParseRefused(answer.refusal);
   const { parsed, engine } = answer.made;
-  if (parsed.events.events.length === 0) throw new ParseRefused("NO_TRANSACTIONS");
+  // IMP-15@engine: no operations is what «Не імпортувати» of every account means.
+  if (parsed.events.events.length === 0 && !parsed.checks.engine?.skipped)
+    throw new ParseRefused("NO_TRANSACTIONS");
   return {
     parsed,
     engine,
@@ -1334,10 +1331,17 @@ async function writeReading(
             },
           ],
     };
-    await tx.enqueueHandOff(entry);
+    // ENG-05@engine FR 10: what the new reading takes from the person is told, whichever engine wrote the reading before.
+    const ofFile = (d: Decided) => d.fileId === null || d.fileId === batchFileId;
+    const lost =
+      review.checks.engine || recorded.result.checks.engine
+        ? removedByKind(decisions.filter(ofFile), diff.carried.filter(ofFile))
+        : [];
+    const told = { ...entry, changes: [...entry.changes, ...lostChanges(lost)] };
+    await tx.enqueueHandOff(told);
     return {
       result: { ...withoutCarried(diff), state: moved!.state },
-      handOffs: [...recorded.handOffs, ...finished, entry],
+      handOffs: [...recorded.handOffs, ...finished, told],
     };
   });
   return { ...written, parseId };

@@ -510,10 +510,14 @@ describe("SEC-2646 through the API", () => {
     const space = await newSpace();
     const b = await parsed(space);
     await ON_TOP(space, b, { ...ANSWER, balance: { closing: "73603.99" } });
-    const res = await mark(space, b, { kind: "balance", choice: "update" });
+    const res = await mark(space, b, {
+      kind: "balance",
+      choice: "update",
+      parseId: (await shown(space, b)).parseId,
+    });
     expect(res.statusCode, res.body).toBe(200);
     expect((await ON_TOP(space, b, { balance: { closing: "7360.39" } })).statusCode).toBe(200);
-    const look = await mark(space, b, { kind: "rows-reviewed" });
+    const look = await mark(space, b, { kind: "rows-reviewed", parseId: (await shown(space, b)).parseId });
     expect(look.statusCode, look.body).toBe(200);
     expect(await stored(space, b)).toEqual(["rows-reviewed"]);
   });

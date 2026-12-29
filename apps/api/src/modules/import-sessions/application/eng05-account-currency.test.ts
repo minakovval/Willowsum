@@ -487,7 +487,20 @@ describe("ENG-05@engine FR 10: the person's decisions about rows after a re-read
     await w.run({ batchId: BATCH, batchFileId: FILE, parseId: w.parse().parseId });
     expect(w.review().checks.engine).toBeDefined();
     expect(w.decisions().map((d) => d.decision.kind)).not.toContain("row");
-    expect(lostAudit(w)).toEqual([]);
+    // AGENTS.md «Audit»: what goes is still told.
+    expect(lostAudit(w)).toEqual([expect.objectContaining({ after: "row:1" })]);
+  });
+
+  it("ENG-05@engine FR10: a reading by the old engine after the new one audits what it removes", async () => {
+    const w = await world(PLAIN);
+    await w.choose(create, currency("EUR"));
+    await w.choose(leftOut(rowAt(w, 0)));
+    w.own.on = false;
+    Object.assign(w.parse(), { state: "pending" });
+    w.own.state = "processing";
+    await w.run({ batchId: BATCH, batchFileId: FILE, parseId: w.parse().parseId });
+    expect(w.review().checks.engine).toBeUndefined();
+    expect(lostAudit(w)).toEqual([expect.objectContaining({ after: "row:1" })]);
   });
 
   it("ENG-05@engine FR10: what the new checks no longer take is lost; the rest is kept as it was", async () => {
