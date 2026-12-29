@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { AmountField, Badge, Banner, Button, Disclosure, ErrorState, Skeleton } from "@willowsum/ui";
+import {
+  AmountField,
+  Badge,
+  Banner,
+  Button,
+  Disclosure,
+  ErrorState,
+  IconButton,
+  Skeleton,
+} from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { rowsText } from "../model.ts";
 import { sumText } from "./cardModel.ts";
@@ -172,15 +181,18 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
   );
   const sheets = [...new Set(reading.blocks.flatMap((b) => b.sheets))];
   const id = useId();
+  const title = t("importRead.title", { rows: rowsText(t, locale, counts.operations + skipped) });
   return (
     <section className="ws-card imp-q" aria-labelledby={id}>
-      <h3 id={id}>{t("importRead.title", { rows: rowsText(t, locale, counts.operations + skipped) })}</h3>
+      <span className="ws-with-info">
+        <h3 id={id}>{title}</h3>
+        <IconButton icon="info" label={t("info.about", { name: title })} tooltip={t("importRead.text")} />
+      </span>
       {props.named ? (
         <p className="imp-note">
           <bdi>{props.file}</bdi>
         </p>
       ) : null}
-      <p className="imp-note">{t("importRead.text")}</p>
       <ul className="imp-read-facts">
         <li>{t("importRead.operations", { n: num(counts.operations) })}</li>
         <li>{t("importRead.skipped", { n: num(skipped) })}</li>
