@@ -209,6 +209,7 @@ function Memory({ accountId }: { accountId: string }) {
     setDrafts((was) =>
       Object.fromEntries(Object.entries(was).filter(([k]) => !gone.includes(k.split(":")[0]!))),
     );
+    if (asking.kind === "erase") setChanges([]);
     setNotice(asking.kind === "erase" ? "wiped" : "deleted");
     setAsking(null);
     setTimeout(() => heading.current?.focus(), 0);

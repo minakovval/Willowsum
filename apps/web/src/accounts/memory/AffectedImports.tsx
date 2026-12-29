@@ -6,6 +6,7 @@ import { loadBatch } from "../../import/api.ts";
 import { RollbackDialog } from "../../import/RollbackDialog.tsx";
 import { rollbackBatch, type RollbackMode } from "../../import/resultApi.ts";
 import { failureOf, type Failure } from "../../import/useReviewStep.ts";
+import { refreshReviewCount } from "../../transactions/reviewCount.ts";
 import type { Affected, FieldName } from "./memoryModel.ts";
 
 /** One saved change: the version is the one the server answered. */
@@ -89,6 +90,7 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
         return false;
       }
       setCancelled((was) => new Set(was).add(target.batchId));
+      void refreshReviewCount(api);
       // The button that opened the dialog is gone: focus goes to the list's heading.
       setTimeout(() => title.current?.focus(), 0);
       return true;

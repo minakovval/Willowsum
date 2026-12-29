@@ -464,6 +464,71 @@ describe("ENG-09@engine: when a request fails or is repeated", () => {
   });
 });
 
+describe("ENG-09@engine: what else on the screen follows", () => {
+  const one = imported(1);
+  const answers = {
+    [put("direction")]: changedAnswer(),
+    [affected]: ok({ items: [one], more: false }),
+    [`GET /v1/import/batches/${one.batchId}`]: ok({
+      state: "applied",
+      rollbackUntil: "2027-01-31T09:00:00Z",
+    }),
+    [`GET /v1/import/batches/${one.batchId}/rollback`]: ok({
+      batch: {},
+      rollback: {
+        transactions: 41,
+        changed: 0,
+        transfers: 0,
+        skippedLater: 0,
+        pairs: 0,
+        removal: { keepChanged: SIDE, all: SIDE },
+      },
+    }),
+    [`POST /v1/import/batches/${one.batchId}/rollback`]: ok({}),
+  };
+
+  async function cancelImport() {
+    await chooseReversed();
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" }));
+    const confirm = within(await screen.findByRole("dialog"))
+      .getAllByRole("button")
+      .at(-1)!;
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+    await screen.findByText("імпорт скасовано");
+  }
+
+  it("ENG-09@engine FR 7: «Стерти все» takes the list of affected imports away with the memory", async () => {
+    const { client } = api({ ...answers, [`DELETE ${BASE}`]: ok({ deleted: 1 }) });
+    renderAt(memory, client);
+    await cancelImport();
+    fireEvent.click(screen.getByRole("button", { name: "Стерти все" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Стерти" }));
+    await screen.findByText("Запам’ятоване стерто");
+    expect(screen.queryByRole("region", { name: "Раніше додано за старою відповіддю" })).toBeNull();
+  });
+
+  it("ENG-09@engine FR 7: after «Скасувати імпорт» the number on «Транзакції» is read again", async () => {
+    let count = 41;
+    const { client } = api({
+      ...answers,
+      "GET /v1/transaction-review": () => ok({ count, unreviewed: null }),
+      [`POST /v1/import/batches/${one.batchId}/rollback`]: () => {
+        count = 3;
+        return ok({});
+      },
+    });
+    renderAt(memory, client);
+    const link = () => screen.getAllByRole("link", { name: /^Транзакції/ })[0]!;
+    await waitFor(() => expect(link().textContent).toContain("41"));
+    await cancelImport();
+    await waitFor(() => expect(link().textContent).not.toContain("41"));
+    expect(link().textContent).toContain("3");
+  });
+});
+
 describe("ENG-09@engine: the direction of a sum in two columns", () => {
   const COLUMNS = "списання й зарахування в різних колонках";
   const two = format({
