@@ -166,7 +166,10 @@ export interface EngineFacts {
   /** `undistinguished`: the date columns are the same in all rows. */
   readonly primaryDate?: EngineFact<null> | { readonly undistinguished: true };
   readonly number?: EngineFact<"." | ",">;
-  /** A rule by type words is not told: its words are content of the file. */
+  /**
+   * Its columns are the amounts and, where its words are read, the column of direction words. Not told: a rule by type
+   * words, which are content of the file, and one by marks of a column no role names.
+   */
   readonly direction?: EngineFact<{ readonly rule: "as-marked" | "reversed" | "columns" }>;
   readonly fee?: EngineFact<"included" | "separate">;
 }
@@ -180,7 +183,10 @@ export interface EngineTable {
     readonly header: string | null;
     readonly role: string | null;
     readonly formatSign?: true;
-    /** Of the role. This, `look` and `facts` are absent in a reading stored before they were told. */
+    /**
+     * Of the role alone: a side that follows from a person's answer about money or debt may still say `proof` here, so
+     * memory stores and compares `facts`. This, `look` and `facts` are absent in a reading stored before they were told.
+     */
     readonly basis?: "proof" | "strong" | "person" | "open";
     readonly look?: EngineLook;
   }[];

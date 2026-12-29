@@ -549,7 +549,7 @@ function tableOf(
           into,
         }))
       : [];
-  const { looks, facts } = factsOf(source, result, read.kept);
+  const { looks, facts } = factsOf(source, result, read.kept, read.owed?.balanceMeans?.basis ?? null);
   return {
     ...(byRate.length > 0 && { byRate }),
     firstRecord: table,

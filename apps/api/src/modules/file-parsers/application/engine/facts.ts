@@ -6,6 +6,7 @@ import {
   isNoValue,
   parseDate,
   parseNumber,
+  sideOfWord,
   type ColumnRole,
   type SearchResult,
 } from "../../domain/engine/index.ts";
@@ -47,7 +48,9 @@ function notationsOf(cell: string, allows: Parameters<typeof parseNumber>[1]): N
   const found: Notation[] = [];
   if (parsed.sign === "parentheses") found.push("parentheses");
   if (parsed.sign === "minus") {
-    found.push(/[-\u2212][^0-9]*$/.test(cell) ? "trailing-minus" : "minus");
+    // The dash of «5.-» stands for the cents of a whole amount, and no sign follows it: the minus is before the number.
+    const behind = parsed.wholeMark === null && /[-\u2212][^0-9]*$/.test(cell);
+    found.push(behind ? "trailing-minus" : "minus");
   }
   if ([parsed.before, parsed.after].some((text) => text !== "" && allowsDirectionMark(text, "after"))) {
     found.push("word");
@@ -107,8 +110,11 @@ function agreed<V>(found: readonly { column: number; value: V | null; basis: str
   };
 }
 
-/** The amount columns, the outgoing one first; nothing unless the choice and their roles are proven. */
-function amountOf(result: SearchResult): EngineFacts["amount"] {
+/**
+ * The amount columns, the outgoing one first; nothing unless the choice and their roles are proven. Which of a pair is
+ * the outgoing one follows from what the balance counts (`meaning`): a person's word about that makes the pair theirs.
+ */
+function amountOf(result: SearchResult, meaning: string): EngineFacts["amount"] {
   const { amount, chosenBy, columns } = result;
   if (amount === null || !chosenBy) return undefined;
   const chosen = typeof amount === "number" ? [amount] : [amount.out, amount.in];
@@ -120,7 +126,11 @@ function amountOf(result: SearchResult): EngineFacts["amount"] {
   const at = found as number[];
   return {
     value: typeof amount === "number" ? "single" : "debit-credit",
-    basis: either(chosenBy, ...at.map((column) => columns[column]!.basis)),
+    basis: either(
+      chosenBy,
+      ...at.map((column) => columns[column]!.basis),
+      ...(at.length > 1 ? [meaning] : []),
+    ),
     columns: at,
   };
 }
@@ -146,17 +156,56 @@ function primaryOf(result: SearchResult): EngineFacts["primaryDate"] {
   return { value: null, basis: "person", columns: [result.dateColumns[Number(primary.value)]!] };
 }
 
-function directionOf(result: SearchResult, amount: EngineFacts["amount"]): EngineFacts["direction"] {
+/**
+ * The columns a rule by marks is read from: the amounts that print the marks and the column of direction words, where
+ * it is read (FR 1). Null unless one of them marks every row that moves money: the marks are then of a column no role
+ * names («D/C»), so the rule cannot be tied to it.
+ */
+function markedColumns(
+  source: Source,
+  result: SearchResult,
+  chosen: readonly number[],
+): readonly number[] | null {
+  const rows = result.rowsRead?.input.rows ?? [];
+  const types = rows.flatMap(({ type }) => (type?.trim() ? [type] : []));
+  // One value that is no direction word leaves the whole column unread.
+  const typed = types.length > 0 && types.every((type) => sideOfWord(type) !== null);
+  const marked = (record: number) =>
+    chosen.some((column) => {
+      const allows = result.numberColumns.get(column)?.allows;
+      return !!allows && notationsOf(source.cells[record]![column] ?? "", allows).includes("word");
+    });
+  const seen = rows.every(({ cells, type }, row) => {
+    if (cells.every((cell) => !cell || cell.value.isZero())) return true;
+    return (typed && !!type?.trim()) || marked(result.directionRecords[row]!);
+  });
+  if (rows.length === 0 || !seen) return null;
+  const own = result.columns.flatMap((rule, column) => (rule.value === "direction" ? [column] : []));
+  return typed ? [...chosen, ...own] : chosen;
+}
+
+/**
+ * The balances prove a direction only together with what they count, money or debt (ENG-05 FR 7), and only of the
+ * columns taken: where a person said either, the direction is theirs, not the file's.
+ */
+function directionOf(
+  source: Source,
+  result: SearchResult,
+  amount: EngineFacts["amount"],
+  meaning: string,
+): EngineFacts["direction"] {
   const rule = result.direction?.rule;
   const kind = result.direction?.kind;
   if (!amount || !rule || !proven(rule.basis)) return undefined;
   if (rule.value !== "as-marked" && rule.value !== "reversed") return undefined;
   // A pair read the other way round is no rule of the vocabulary; words of a type column are content.
   if (kind === "columns" ? rule.value !== "as-marked" : kind !== "sign" && kind !== "mark") return undefined;
+  const columns = kind === "mark" ? markedColumns(source, result, amount.columns) : amount.columns;
+  if (!columns) return undefined;
   return {
     value: { rule: kind === "columns" ? "columns" : rule.value },
-    basis: rule.basis,
-    columns: amount.columns,
+    basis: either(rule.basis, amount.basis, meaning),
+    columns,
   };
 }
 
@@ -170,7 +219,7 @@ function feeOf(result: SearchResult, kept: EngineTableAnswers): EngineFacts["fee
   if (!answered && (result.balance === null || result.chain !== "holds")) return undefined;
   return {
     value: feeIncluded ? "included" : "separate",
-    basis: answered ? "person" : "proof",
+    basis: answered ? "person" : chosenBy,
     columns: fees,
   };
 }
@@ -179,9 +228,11 @@ export function factsOf(
   source: Source,
   result: SearchResult,
   kept: EngineTableAnswers,
+  /** The basis of what the balance counts, money or debt; null where nothing told it. */
+  meaning: string | null,
 ): { readonly looks: readonly EngineLook[]; readonly facts: EngineFacts } {
   const looks = result.columns.map((_, column) => lookOf(source, result, column));
-  const amount = amountOf(result);
+  const amount = amountOf(result, meaning ?? "open");
   const dateOrder = agreed(
     result.dateColumns.map((column, at) => ({
       column,
@@ -202,7 +253,7 @@ export function factsOf(
     dateOrder: dateOrder as EngineFact<"dmy" | "mdy" | "ymd"> | undefined,
     primaryDate: primaryOf(result),
     number,
-    direction: directionOf(result, amount),
+    direction: directionOf(source, result, amount, meaning ?? "open"),
     fee: feeOf(result, kept),
   };
   return {

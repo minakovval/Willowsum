@@ -108,6 +108,69 @@ describe("ENG-09 the engine tells what the file proves of a table", () => {
     expect(tableOf(statement(amount)).columns[2]!.look!.signNotation).toBe(notation);
   });
 
+  it("ENG-09@engine FR 2: the dash of a whole amount «5.-» is no sign behind the number", () => {
+    const whole = AMOUNTS.map((cents) => cents * 100);
+    const table = tableOf([
+      "Opening balance;;;1000.00",
+      HEADER,
+      ...ledger(
+        (at, cents, balance) => `${may(at)};Shop ${at};${cents / 100}.-;${balance}`,
+        whole.map((cents) => cents / 100),
+      ),
+    ]);
+    expect(table.columns[2]!.look!.signNotation).toBe("minus");
+  });
+
+  it("ENG-09@engine FR 12: a direction read from a column of words is tied to that column too", () => {
+    const table = tableOf([
+      "Opening balance;;;;1000.00",
+      "Date;Description;Type;Amount;Balance",
+      ...ledger((at, c, balance) => {
+        const type = c < 0 ? "Debit" : "Credit";
+        return `${may(at)};Shop ${at};${type};${plain(Math.abs(c))};${balance}`;
+      }),
+    ]);
+    expect(table.facts!.direction!.columns).toEqual([3, 2]);
+  });
+
+  it("ENG-09@engine FR 12: a direction by marks of a column no role names is not told", () => {
+    const table = tableOf([
+      "Opening balance;;;;1000.00",
+      "Date;Description;D/C;Amount;Balance",
+      ...ledger((at, c, balance) => {
+        const mark = c < 0 ? "D" : "C";
+        return `${may(at)};Shop ${at};${mark};${plain(Math.abs(c))};${balance}`;
+      }),
+    ]);
+    expect(table.facts).not.toHaveProperty("direction");
+  });
+
+  it("ENG-09@engine FR 12: a type column that is not read for the direction is not named by it", () => {
+    const table = (head: string, line: (type: string, cents: number) => string) =>
+      tableOf([
+        "Opening balance;;;;1000.00",
+        head,
+        ...ledger(
+          (at, c, balance) => `${may(at)};Shop ${at};${line(at % 2 ? "Refund" : "Purchase", c)};${balance}`,
+        ),
+      ]);
+    // The words beside the amounts tell the side.
+    const beside = table(
+      "Date;Description;Type;Amount;Balance",
+      (type, c) => `${type};${plain(Math.abs(c))} ${c < 0 ? "DR" : "CR"}`,
+    );
+    expect(beside.columns[2]!.role).toBe("direction");
+    expect(beside.facts!.direction!.columns).toEqual([3]);
+    // The letters of a column no role names tell it.
+    const letters = table(
+      "Date;Description;Type;Amount;D/C;Balance",
+      (type, c) => `${type};${plain(Math.abs(c))};${c < 0 ? "D" : "C"}`,
+    );
+    expect(letters.columns[2]!.role).toBe("direction");
+    expect(letters.facts!.amount!.columns).toEqual([3]);
+    expect(letters.facts).not.toHaveProperty("direction");
+  });
+
   it("ENG-09@engine FR 2: two notations in one column tell none", () => {
     const table = tableOf(
       statement((cents, at) => (cents < 0 && at === 0 ? `(${plain(-cents)})` : plain(cents))),
