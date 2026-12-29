@@ -9,6 +9,7 @@ import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { AnswersRefused, reopenedByAccount } from "./engine-answers.ts";
 import { engineReadingOf } from "./engine-reading.ts";
 import {
+  requestParse,
   rereadForKind,
   runParse,
   type FileParse,
@@ -146,7 +147,8 @@ async function world(bytes: Uint8Array, setup: Setup = {}) {
       reviews = [];
       decisions = [];
     },
-    decisions: () => decisions,
+    decisions: (_batch: string, only?: { slots: string[] }) =>
+      only ? decisions.filter((d) => only.slots.includes(d.slot)) : decisions,
     upsertDecision: (_batch: string, one: Decided) => {
       decisions = [...decisions.filter((d) => d.slot !== one.slot), one];
     },
@@ -206,6 +208,7 @@ async function world(bytes: Uint8Array, setup: Setup = {}) {
   const walletsOf = async (accountId: string) => ACCOUNTS[accountId];
   return {
     methods,
+    tx,
     walletsOf,
     own,
     ctx,
@@ -487,7 +490,66 @@ describe("ENG-05@engine FR 10: the person's decisions about rows after a re-read
     await w.run({ batchId: BATCH, batchFileId: FILE, parseId: w.parse().parseId });
     expect(w.review().checks.engine).toBeDefined();
     expect(w.decisions().map((d) => d.decision.kind)).not.toContain("row");
-    expect(lostAudit(w)).toEqual([]);
+    // AGENTS.md «Audit»: what goes is still told.
+    expect(lostAudit(w)).toEqual([expect.objectContaining({ after: "row:1" })]);
+  });
+
+  it("ENG-05@engine FR10: a reading by the old engine after the new one audits what it removes", async () => {
+    const w = await world(PLAIN);
+    await w.choose(create, currency("EUR"));
+    await w.choose(leftOut(rowAt(w, 0)));
+    w.own.on = false;
+    Object.assign(w.parse(), { state: "pending" });
+    w.own.state = "processing";
+    await w.run({ batchId: BATCH, batchFileId: FILE, parseId: w.parse().parseId });
+    expect(w.review().checks.engine).toBeUndefined();
+    expect(lostAudit(w)).toEqual([expect.objectContaining({ after: "row:1" })]);
+  });
+
+  const decidedOnRows = async (w: World) => {
+    await w.choose(create, currency("EUR"));
+    await w.choose(typed(rowAt(w, 1)), leftOut(rowAt(w, 0)));
+    w.audit.length = 0;
+  };
+  const ALL_KINDS = "file-account:1,account-currency:1,row-fields:1,row:1";
+  /** The one audit entry of the loss: kinds and counts, nothing read from the file or typed by the person. */
+  const toldAsLost = (w: World, kinds = ALL_KINDS) => {
+    expect(lostAudit(w)).toEqual([{ field: "files.decisions.lost", before: null, after: kinds }]);
+    const entry = w.audit.find((h) => h.changes.some((c) => c.field === "files.decisions.lost"));
+    expect(JSON.stringify(entry)).not.toMatch(/Shop|Opening|55\.55|10\.00|2026;/);
+  };
+
+  it("ENG-05@engine FR10: a file read again and refused audits the decisions that go with its reading", async () => {
+    const w = await world(PLAIN);
+    await decidedOnRows(w);
+    Object.assign(w.ports, { original: async () => null });
+    Object.assign(w.parse(), { state: "pending" });
+    w.own.state = "processing";
+    await w.run({ batchId: BATCH, batchFileId: FILE, parseId: w.parse().parseId });
+    expect(w.parse()).toMatchObject({ state: "failed", refusalCode: "FILE_MISSING" });
+    expect(w.decisions()).toEqual([]);
+    toldAsLost(w);
+  });
+
+  it("ENG-05@engine FR10: «Розібрати» for all files again audits the decisions dropped with the review", async () => {
+    const w = await world(PLAIN);
+    await decidedOnRows(w);
+    const dropReview = vi.fn();
+    w.methods.dropReview = dropReview;
+    w.own.state = "needs-review";
+    await requestParse(w.ctx.deps as never, w.tx, "member", BATCH, []);
+    expect(dropReview).toHaveBeenCalledWith(BATCH);
+    toldAsLost(w);
+  });
+
+  it("ENG-05@engine FR10: «Розібрати» for a named file audits the row decisions it drops", async () => {
+    const w = await world(PLAIN);
+    await decidedOnRows(w);
+    w.methods.dropFileReview = vi.fn();
+    w.own.state = "needs-review";
+    await requestParse(w.ctx.deps as never, w.tx, "member", BATCH, [{ fileId: FILE }]);
+    expect(w.decisions().map((d) => d.decision.kind)).toEqual(["file-account", "account-currency"]);
+    toldAsLost(w, "row-fields:1,row:1");
   });
 
   it("ENG-05@engine FR10: what the new checks no longer take is lost; the rest is kept as it was", async () => {

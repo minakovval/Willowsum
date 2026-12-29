@@ -1,19 +1,32 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
+import type { FileChecks } from "./account-balances.ts";
 import { severalOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { underFill } from "./fill-amount.ts";
 import { checkDecision, DecisionRefused, slotOf, type Decided, type FileReview } from "./review.ts";
 import { rowFacts } from "./typed-fields.ts";
 
-/** Of a file the new engine read: the same closing balance, off by the same difference. The old engine's stay as they are. */
+/**
+ * Of a file the new engine read: the same closing balance, off by the same differences — of every currency and, for a
+ * file of several accounts, of every account. The old engine's stay as they are.
+ */
 export function sameMismatch({ checks: before }: FileReview, { checks: after }: FileReview): boolean {
   if (!before.engine && !after.engine) return true;
-  const of = ({ bounds, flags }: FileReview["checks"]) => [
-    bounds.closing,
-    bounds.currency,
-    flags.find(({ code }) => code === "checksum-mismatch")?.difference ?? null,
-  ];
-  return JSON.stringify(of(before)) === JSON.stringify(of(after));
+  const first = ({ flags }: FileReview["checks"]) =>
+    flags.find(({ code }) => code === "checksum-mismatch")?.difference ?? null;
+  const accounts = (checks: FileReview["checks"]) =>
+    ((checks as FileChecks).accountBalances ?? [])
+      .filter((b) => b.status === "mismatch")
+      .map((b) => [b.key, b.difference, b.row, b.breaks]);
+  const of = (checks: FileReview["checks"]) =>
+    JSON.stringify([checks.bounds.closing, checks.bounds.currency, first(checks), accounts(checks)]);
+  if (of(before) !== of(after)) return false;
+  const was = before.engine?.mismatches;
+  const now = after.engine?.mismatches;
+  // A choice saved on checks without the list was made on the first difference alone: it holds while that is the only one.
+  if (!was || !now) return (was ?? now ?? []).length <= 1;
+  const all = (list: typeof was) => JSON.stringify(list.map((m) => [m.group, m.currency, m.kind, m.value]));
+  return all(was) === all(now);
 }
 
 /**
@@ -22,7 +35,8 @@ export function sameMismatch({ checks: before }: FileReview, { checks: after }: 
  * A draft read before a workbook of several sheets was numbered as the original view shows it named other rows by the
  * same numbers: its decisions about rows are lost, never moved to another operation.
  * What was said of the account (its repeats, its balance, that it is the right one) is asked of another anew. `held` —
- * slots the caller keeps itself.
+ * slots the caller keeps itself. When only one of the two readings is the new engine's, their records are numbered
+ * differently: nothing is carried and every decision is lost, for the audit.
  */
 export function carryReread(
   before: FileReview,
@@ -34,7 +48,14 @@ export function carryReread(
 ): { readonly carried: readonly Decided[]; readonly lost: readonly Decided[] } {
   const carried: Decided[] = [];
   const lost: Decided[] = [];
-  if (!before.checks.engine || !after.checks.engine) return { carried, lost };
+  if (!before.checks.engine && !after.checks.engine) return { carried, lost };
+  if (!before.checks.engine || !after.checks.engine)
+    return {
+      carried,
+      lost: decisions.filter(
+        (d) => (d.fileId === null || d.fileId === after.batchFileId) && !held.has(d.slot) && !takenBack(d),
+      ),
+    };
   const fileId = after.batchFileId;
   const renumbered = before.checks.engine.numbering !== after.checks.engine.numbering;
   const rows = new Map(events.map((e) => [e.row, rowFacts(e)]));
@@ -61,8 +82,7 @@ export function carryReread(
     if (stored.kind === "rows-reviewed") continue;
     const own = "account" in stored && stored.account === OWN_ACCOUNT;
     if (own && !after.checks.accounts) continue;
-    if (stored.kind === "row-fields" && stored.fields === null) continue;
-    if (stored.kind === "fill-amount" && stored.column === null) continue;
+    if (takenBack(d)) continue;
     try {
       const gone = "row" in stored && (renumbered || !rows.has(stored.row));
       const stale =
@@ -84,18 +104,48 @@ export function carryReread(
         several,
         new Map([[fileId, rows]]),
       );
-      // #2379: `checkDecision` takes no server's note from its input.
-      const note =
-        stored.kind === "file-account" && stored.heldCurrency !== undefined
-          ? { heldCurrency: stored.heldCurrency }
-          : {};
-      carried.push({ ...d, slot: slotOf(stored), decision: { ...decision, ...note } as Decided["decision"] });
+      carried.push({
+        ...d,
+        slot: slotOf(stored),
+        decision: { ...decision, ...serverNotes(stored) } as Decided["decision"],
+      });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;
       lost.push(d);
     }
   }
   return { carried, lost };
+}
+
+/** #2379: `checkDecision` takes no server's note from its input, so a carried decision gets its notes back. */
+export function serverNotes(stored: Decided["decision"]) {
+  if (stored.kind !== "file-account") return {};
+  return {
+    ...(stored.heldCurrency !== undefined && { heldCurrency: stored.heldCurrency }),
+    ...(stored.regrouped && { regrouped: true as const }),
+  };
+}
+
+/** Typed fields or a choice of a column taken back: nothing of the person's is left to lose. */
+function takenBack({ decision: d }: Decided): boolean {
+  return (d.kind === "row-fields" && d.fields === null) || (d.kind === "fill-amount" && d.column === null);
+}
+
+/** For the audit: the decisions of `before` that are not in `after`, counted by kind alone. */
+export function removedByKind(before: readonly Decided[], after: readonly Decided[]): readonly Decided[] {
+  const left = new Map<string, number>();
+  for (const { decision } of after) left.set(decision.kind, (left.get(decision.kind) ?? 0) + 1);
+  return before.filter((d) => {
+    if (takenBack(d)) return false;
+    const spare = left.get(d.decision.kind) ?? 0;
+    left.set(d.decision.kind, spare - 1);
+    return spare <= 0;
+  });
+}
+
+/** The audit's change for decisions removed by a new reading: kinds and counts, never a value; none — no change. */
+export function lostChanges(lost: readonly Decided[]) {
+  return lost.length > 0 ? [{ field: "files.decisions.lost", before: null, after: countedByKind(lost) }] : [];
 }
 
 /** For the audit: kinds and counts only («row:2,balance:1»). */

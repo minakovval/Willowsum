@@ -272,6 +272,25 @@ describe("ENG-08@engine FR 5: an answer is applied to the file at once", () => {
     ]);
   });
 
+  it("ENG-05@engine FR 10: an answer whose new reading removes the look tells the audit", async () => {
+    const w = await world(AMBIGUOUS);
+    await w.answer(DAY_FIRST);
+    w.decide({
+      slot: `rows-reviewed:${FILE}`,
+      fileId: FILE,
+      decision: { kind: "rows-reviewed", fileId: FILE },
+      decidedBy: "member",
+      decidedAt: AT,
+    });
+    const { handOffs } = await w.answer({ set: { tables: { "1": { direction: reversed } } } });
+    expect(w.decisions()).toEqual([]);
+    expect(handOffs.at(-1)!.changes).toContainEqual({
+      field: "files.decisions.lost",
+      before: null,
+      after: "rows-reviewed:1",
+    });
+  });
+
   it("ENG-08@engine AC4: a changed date order reads the dates again, the other answers stay", async () => {
     const w = await world(AMBIGUOUS);
     await w.answer(DAY_FIRST);
@@ -949,13 +968,13 @@ describe("ENG-07@engine FR 9: the answers route and the look", () => {
     expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "not-covered" } });
   });
 
-  it("ENG-07@engine AC16: the answers to what was asked waive the look", async () => {
+  it("ENG-07@engine AC14: a table without a printed balance is looked at after the card too", async () => {
     const w = await world(AMBIGUOUS);
     await w.answer(DAY_FIRST);
-    expect(w.review().checks.engine).toMatchObject({ open: [], review: null });
+    expect(w.review().checks.engine).toMatchObject({ open: [], review: { reason: "no-printed-figure" } });
     expect(w.sealed().engine!.status.groups.map((g) => g.status)).toEqual(["unverified"]);
     expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("engine-fields");
-    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).not.toContain("review-rows");
+    expect(readiness([w.review()], []).refusals.map(({ code }) => code)).toContain("review-rows");
   });
 });
 

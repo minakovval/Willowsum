@@ -1076,6 +1076,13 @@ const server = buildServer({
                         startBalances: createStartBalances(
                           databases.for("accounts"),
                           createLedger(databases.for("ledger")),
+                          [
+                            createTransactionPendingPostings(databases.for("transactions"), {
+                              accounts: createAccountDirectory(databases.for("accounts")),
+                              ledger: createLedger(databases.for("ledger")),
+                              audit,
+                            }),
+                          ],
                         ),
                         readEngine: (bytes, input, answers) =>
                           apiParser!.readEngine(() => Promise.resolve(bytes), input, answers),

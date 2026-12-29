@@ -129,6 +129,11 @@ export type DecisionInput =
        */
       readonly heldCurrency?: string | null;
       /**
+       * ENG-08@engine FR 4, set by the server, with `create`: sent with a change of which files are one account, so it
+       * is no answer of what the account holds. Never taken from a request or sent.
+       */
+      readonly regrouped?: true;
+      /**
        * IMP-08@main-flows FR 21, only a file's own account with `create` and no `intoFile`: the screen saved its default
        * and the person did not answer. The apply does the same with it; an offer to join the file comes back.
        */
@@ -356,6 +361,8 @@ export type DecisionIssue =
   | "FIELD_INVALID"
   /** IMP-05@main-flows FR 7: a typed currency that is not known, or not accepted on the row's date. */
   | "FIELD_CURRENCY_INVALID"
+  /** ENG-08@engine FR 10: a look or a balance choice on a new reading without the parse it was made on. */
+  | "PARSE_ID_REQUIRED"
   /** ENG-08@engine FR 16: the space left the new engine — the file is read again first. */
   | "read-again";
 
@@ -953,10 +960,14 @@ function foreignCurrenciesAdded(f: FileReview, at: ReadonlyMap<string, StoredDec
 /**
  * IMP-08@main-flows FR 13, IMP-15@main-flows FR 3: «Пропустити» on the only account of a file (no list of accounts) —
  * the whole file is left out, whether it has an account bound or not. It asks nothing and none of its rows are written.
+ * Of a new reading, the same when the person skipped every account of it (`engine.skipped`).
  */
 export function ownSkipped(f: FileReview, at: ReadonlyMap<string, StoredDecision>): boolean {
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
-  return !f.checks.accounts && d?.kind === "file-account" && d.action === "skip";
+  return (
+    f.checks.engine?.skipped === true ||
+    (!f.checks.accounts && d?.kind === "file-account" && d.action === "skip")
+  );
 }
 
 /** The plan of a skipped file: its one account goes nowhere, so no part of it is applied. */

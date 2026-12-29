@@ -380,7 +380,8 @@ describe("ENG-08@engine FR 10: what the person confirms is the reading they look
     const held = await decide(space, b, { ...decision, parseId });
     expect(held.statusCode, held.body).toBe(200);
     expect(leakText(held.body)).not.toContain("parseId");
+    // ENG-08@engine FR 10: a decision that does not say which reading it was made on is refused.
     const plain = await decide(space, b, decision);
-    expect(plain.statusCode, plain.body).toBe(200);
+    expect([plain.statusCode, plain.json().code], plain.body).toEqual([422, "IMPORT_DECISION_INVALID"]);
   });
 });

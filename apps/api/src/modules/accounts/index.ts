@@ -204,7 +204,8 @@ export interface AccountStatements {
 
 /**
  * ENG-07@engine FR 12 (module import-sessions, the new engine): where the operations of a file start in the account —
- * its balance at the end of the day before `day`, or null when the journal cannot say for sure (`balanceBeforeDay`).
+ * its balance at the end of the day before `day`, or null when the journal cannot say for sure (`balanceBeforeDay`),
+ * also while another module's saved money of the account cannot be put in the journal (`PendingPostings`).
  */
 export interface StartBalances {
   balanceBefore(
@@ -215,13 +216,29 @@ export interface StartBalances {
   ): Promise<string | null>;
 }
 
-/** `db` is the accounts module's own database. */
-export function createStartBalances(db: ModuleDatabase, ledger: Ledger): StartBalances {
+/** `db` is the accounts module's own database; `pendingPostings` as in `AccountsServices`. */
+export function createStartBalances(
+  db: ModuleDatabase,
+  ledger: Ledger,
+  pendingPostings: AccountsServices["deps"]["pendingPostings"],
+): StartBalances {
   return {
-    balanceBefore: (householdId, accountId, currency, day) =>
-      db.inHousehold(householdId, (q) =>
-        balanceBeforeDay({ ledger }, accountsTx(q), householdId, accountId, currency, day),
-      ),
+    balanceBefore: async (householdId, accountId, currency, day) => {
+      // Before the accounts transaction: the other module's hand-off reads accounts on this pool (`settlePending`).
+      const settled = await settlePending({ pendingPostings }, householdId, accountId);
+      if (settled.kind !== "settled") return null;
+      return db.inHousehold(householdId, (q) =>
+        balanceBeforeDay(
+          { ledger, pendingPostings },
+          accountsTx(q),
+          householdId,
+          accountId,
+          currency,
+          day,
+          settled,
+        ),
+      );
+    },
   };
 }
 

@@ -347,13 +347,25 @@ describe("ENG-07@engine FR 9: an answer to nothing asked", () => {
     },
   );
 
-  it("ENG-07@engine FR 9: the answer to what was asked still waives the look", async () => {
+  const ASKED = {
+    roles: { amount: 2, balance: null },
+    direction: [{ field: "table" as const, value: "as-marked" as const }],
+  };
+
+  it("ENG-07@engine AC16: without a printed balance the answer to what was asked does not waive the look", async () => {
     const text = "Date;Description;Amount\n13.05.2026;Shop;-150.00\n14.05.2026;Cafe;-50.00";
-    const columns = {
-      roles: { amount: 2, balance: null },
-      direction: [{ field: "table" as const, value: "as-marked" as const }],
-    };
-    const got = await read({ text, answers: { tables: { "1": columns } } });
+    const got = await read({ text, answers: { tables: { "1": ASKED } } });
+    expect(got.engine).toMatchObject({ open: [], review: { reason: "no-printed-figure" } });
+    expect(codes(got.review)).toEqual(["review-rows"]);
+    expect(got.reads).toBe(2);
+  });
+
+  it("ENG-07@engine FR 9: with a printed balance the answer to what was asked still waives the look", async () => {
+    const text = "Date;Description;Amount;Balance\n13.05.2026;Shop;-150.00;850.00\n14.05.2026;Cafe;-50.00;";
+    const got = await read({
+      text,
+      answers: { tables: { "1": { ...ASKED, roles: { amount: 2, balance: 3 } } } },
+    });
     expect(got.engine).toMatchObject({ open: [], review: null });
     expect(got.reads).toBe(2);
   });

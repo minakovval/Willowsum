@@ -140,6 +140,7 @@ export type {
   DeclaredFigures,
   DetectedAccount,
   EngineChecks,
+  EngineMismatch,
   FileAccount,
   FileAccounts,
   HistoryGap,

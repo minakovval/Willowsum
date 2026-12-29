@@ -136,7 +136,8 @@ export function chosenCurrencyOf(
 
 /**
  * ENG-08@engine FR 4: what the engine is told the file's account holds. With no account bound, «Створити рахунок» the
- * person chose says money (an account made from a file is a current one); a default is no answer of theirs.
+ * person chose says money (an account made from a file is a current one); a default is no answer of theirs, nor is one
+ * sent with a change of which files are one account (`regrouped`).
  */
 export function holdsOf(
   fileId: string,
@@ -148,7 +149,9 @@ export function holdsOf(
   const at = decisionAt(decisions);
   const into = targetOf(at, fileId, OWN_ACCOUNT);
   const own = at.get(`file-account:${into.fileId}:${into.key}`);
-  return own?.kind === "file-account" && own.action === "create" && !own.byDefault ? "money" : null;
+  const answered =
+    own?.kind === "file-account" && own.action === "create" && !own.byDefault && !own.regrouped;
+  return answered ? "money" : null;
 }
 
 /** The end of the account's last applied statement; its rows are not kept, so an overlap proves nothing. */

@@ -12,7 +12,8 @@ export const REVIEW_ROWS_MAX = 10_000;
 /**
  * `answered` — the person's answers in force (the refused ones taken out) are not empty. No review: nothing marked,
  * unrecognised or otherwise doubted, no mismatch, nothing blocking open, and either a proof or the person's answers to
- * what was asked (FR 9). A file nobody was asked about and nobody proved is looked at.
+ * what was asked about a file that prints a balance (FR 9). A file nobody was asked about and nobody proved, or one
+ * without a printed balance and not proven, is looked at.
  */
 export function engineChecksOf(
   reading: EngineReading,
@@ -34,7 +35,11 @@ export function engineChecksOf(
   const unrecognised = unread.length > 0 || reading.unplaced.length > 0;
   const { status, groups } = reading.status;
   const mismatch = status === "mismatch";
-  const proven = status.startsWith("verified") || (answered && open.length === 0);
+  // FR 9: the answers to what was asked stand for the look only where the file prints a balance to hold them against.
+  const printed =
+    groups.some(({ opening, closing }) => opening !== null || closing !== null) ||
+    operations.some(({ balance }) => balance !== null);
+  const proven = status.startsWith("verified") || (printed && answered && open.length === 0);
   // ENG-07@engine FR 12: a typed balance over a start nobody printed or confirmed still asks for a look.
   const unconfirmed = status === "verified-by-person" && reading.entered?.startConfirmed !== true;
   const clean = !mismatch && !unrecognised && marked.length === 0 && !reading.review && !unconfirmed;

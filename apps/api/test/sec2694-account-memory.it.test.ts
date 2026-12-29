@@ -226,10 +226,19 @@ const formats = async (space: Space) =>
     ])
   ).rows.length;
 
+/** ENG-07@engine AC 16: these files print no balance, so the look is given before «Застосувати». */
+async function look(space: Space, b: Batch) {
+  const res = await call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+    decisions: [{ fileId: b.fileId, kind: "rows-reviewed", parseId: (await shown(space, b)).parseId }],
+  });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
 /** The first file answered and applied: the account now has a memory of it. */
 async function taught(space: Space, bytes: Buffer, set: unknown) {
   const b = await parsed(space, bytes);
   await answer(space, b, set);
+  await look(space, b);
   const res = await apply(space, b);
   expect(res.statusCode, res.body).toBe(200);
 }
@@ -321,6 +330,7 @@ describe("ENG-09 account memory: isolation", () => {
     const batch = await parsed(b, SECOND, a.eur);
     expect((await sealed(b, batch)).remembered).toBeUndefined();
     await answer(b, batch, ANSWER);
+    await look(b, batch);
     expect((await apply(b, batch)).statusCode).toBe(200);
     expect([await formats(a), await formats(b)]).toEqual([1, 1]);
   });
@@ -339,6 +349,7 @@ describe("ENG-09 account memory: isolation", () => {
     expect((await sealed(space, b)).remembered).toBeUndefined();
     await answer(space, b, ANSWER);
     expect((await sealed(space, b)).remembered).toBeUndefined();
+    await look(space, b);
     const done = await apply(space, b);
     expect(done.statusCode, done.body).toBe(200);
     const { rows } = await db.owner.query(
@@ -356,6 +367,7 @@ describe("ENG-09 account memory: isolation", () => {
     await answer(space, b, {
       tables: { "1": { ...ANSWER.tables["1"], states: [{ value: "Zetta", meaning: "passed" }] } },
     });
+    await look(space, b);
     expect((await apply(space, b)).statusCode).toBe(200);
     expect(await formats(space)).toBe(1);
     const { rows: tables } = await db.owner.query<{ t: string }>(
@@ -399,6 +411,7 @@ describe("ENG-09 account memory: isolation", () => {
     const b = await parsed(space, FIRST);
     await answer(space, b, ANSWER);
     remembered.length = 0;
+    await look(space, b);
     broken = new Error("Zzword of the file");
     try {
       const res = await apply(space, b);
