@@ -560,7 +560,7 @@ export const en: Messages = {
   "gallery.states.emptyArea": "Empty state, «area» variant",
   "gallery.states.emptyBlock": "Empty state, «block» variant",
   "gallery.states.emptyNoRights": "Empty state without the right to add: no action",
-  "gallery.states.loading": "Loading over 3 s",
+  "gallery.states.loading": "Loading over 10 s",
   "gallery.states.errorArea": "Error, «area» variant",
   "gallery.states.errorBlock": "Error, «block» variant, a working card beside it",
   "gallery.states.support": "Error after three failed retries: the main action is «Help and support»",

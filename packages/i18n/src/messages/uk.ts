@@ -557,7 +557,7 @@ export const uk = {
   "gallery.states.emptyArea": "Порожній стан, різновид «область»",
   "gallery.states.emptyBlock": "Порожній стан, різновид «блок»",
   "gallery.states.emptyNoRights": "Порожній стан без права додавати: дії немає",
-  "gallery.states.loading": "Завантаження понад 3 с",
+  "gallery.states.loading": "Завантаження понад 10 с",
   "gallery.states.errorArea": "Помилка, різновид «область»",
   "gallery.states.errorBlock": "Помилка, різновид «блок», поруч працює картка",
   "gallery.states.support": "Помилка після трьох невдалих повторів: основна дія «Довідка і підтримка»",
