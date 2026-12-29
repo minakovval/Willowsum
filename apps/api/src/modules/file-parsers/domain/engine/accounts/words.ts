@@ -101,13 +101,20 @@ export const OTHER_FIGURES: readonly string[] = [
   // The two directions of one account, and the parts of a loan payment.
   ..."приход,расход,видаток,прибуток,списано,зараховано,ud,ind".split(","),
   ..."purchases,refunds,payment,escrow".split(","),
-  // Measures of goods, no money. Not «time» («Time deposit»), «volume» (a turnover) or «peso» (a currency).
-  ..."litre,litres,liter,liters,літри,літрів,литры,литров,litros,litri,litry".split(","),
-  ..."weight,вага,вес,gewicht,poids,waga,hmotnost".split(","),
   ..."amount,сума,сумма,betrag,montant,importe,importo,valor,wartość,kwota,částka,summa,belopp,beløp".split(
     ",",
   ),
 ];
+
+/**
+ * A whole header, lower case, of a measure of goods, with its unit or without. Never one word of a longer name: «Weight
+ * loss» may be an account. Not «time», «volume» (a turnover) or «peso» (a currency).
+ */
+export const MEASURE_HEADER = new RegExp(
+  "^(?:lit(?:re|er)s?|літри|літрів|литры|литров|litros|litri|litry|weight|вага|вес|gewicht|poids|waga|hmotnost)" +
+    "(?:[\\s,(]+(?:kg|g|lbs?|l|кг|г|л)[.)]*)?$",
+  "u",
+);
 
 /** A heading of these words alone names a section of one account: a direction or a state of its operations. */
 export const SECTION_WORDS: readonly string[] = [

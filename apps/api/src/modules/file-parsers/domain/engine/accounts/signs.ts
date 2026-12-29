@@ -17,6 +17,7 @@ import {
   CARD_OF_OPERATION,
   CARD_WORD,
   MAY_NAME_ACCOUNTS,
+  MEASURE_HEADER,
   NOT_ACCOUNT,
   NOT_OWN_CARD,
   NUMBER_HEADER,
@@ -266,6 +267,8 @@ export function columnsBesideSum(
     const header = headers[column] ?? "";
     const name = header.trim();
     if (named(name) && (!own(name) || NUMBER_HEADER.test(header.toLowerCase()))) return false;
+    // Only beside a sum under a known name: beside «Cash» the question of accounts asks about such a column too.
+    if (!loose && MEASURE_HEADER.test(name.toLowerCase())) return false;
     const strict = !loose || !named(name);
     // With no name to tell it, a column the reading took for dates or the balance holds no other sum.
     if ((strict && read.has(column)) || !holdsFigures(cells, rows, column, strict)) return false;
