@@ -2567,6 +2567,20 @@ code {
 }
 
 /* CMP-61 gallery: the form of the popover, spaced as the one of a goal (`.goal-contribute`). */
+.gallery-more-actions {
+  display: grid;
+  gap: var(--ws-space-5);
+}
+
+.gallery-more-actions > p,
+.gallery-more-actions > figure {
+  margin: 0;
+}
+
+.gallery-more-actions figcaption {
+  margin-block-end: var(--ws-space-2);
+}
+
 .gallery-popover {
   display: grid;
   justify-items: start;
