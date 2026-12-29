@@ -170,6 +170,26 @@ describe("ENG-04@engine: the marks of the main date stand on the operation", () 
     expect(reviewed(reading)).toBe("marks");
   });
 
+  it("ENG-04@engine FR 3: a month name that is another month in another language is marked", () => {
+    const reading = read(eight(...Array.from({ length: 8 }, (_, i) => `${i + 3} lip 2025`)));
+    expect(marksOf(reading)).toEqual(Array(8).fill(["month-doubtful"]));
+    expect(reviewed(reading)).toBe("marks");
+  });
+
+  it("ENG-04@engine FR 3: a two-digit year that may stand in front is marked", () => {
+    const days = "24 24 24 25 25 25 26 26".split(" ");
+    const reading = read(eight(...days.map((day) => `${day}-Mar-23`)));
+    expect(marksOf(reading)).toEqual(Array(8).fill(["year-place-doubtful"]));
+    expect(reviewed(reading)).toBe("marks");
+  });
+
+  it("ENG-04@engine FR 3: a calendar taken from the digits of the years is marked", () => {
+    const reading = read(eight(...JUNE_DAYS.map((date) => date.replace("2026", "2569"))));
+    expect(datesOf(reading)).toEqual(JUNE_DAYS);
+    expect(marksOf(reading)).toEqual(Array(8).fill(["calendar-inferred"]));
+    expect(reviewed(reading)).toBe("marks");
+  });
+
   it("ENG-04@engine FR 7: rows read under conflicting orders are marked", () => {
     const reading = read([
       HEADER,
