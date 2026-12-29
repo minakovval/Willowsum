@@ -611,6 +611,18 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
 
   const proven: { readonly table: number; readonly field: RememberedField }[] = [];
   const contradicted = new Map<number, Omit<RememberedTable, "fields">>();
+  let unread = false;
+  /** Once memory cannot be read, the rest is not asked for, and what was found before stays told. */
+  const lastConfirmed = async (table: EngineTable) => {
+    if (unread) return null;
+    try {
+      return await search(table);
+    } catch (error) {
+      unread = true;
+      input.failed?.(error);
+      return null;
+    }
+  };
   for (const table of reading.tables) {
     const t = table.firstRecord;
     const provable = (Object.keys(PROVABLE) as Provable[]).some(
@@ -618,13 +630,20 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
     );
     if (foreign.has(t) || !provable) continue;
     const prior = input.prior?.find((p) => p.table === t);
-    const found = ofBatch(prior, await search(table));
-    // Without the batch's version its own marks stay while the field stays proven and closed.
-    const fields = found
-      ? contradictions(table, found, reading)
-      : (prior?.fields ?? []).filter(
-          (f) => f.contradicts && !reading.open.some((o) => o.field === f.field && o.table === t),
-        );
+    // The file is compared with what is confirmed last (FR 2), also when the batch was read with an older version: only
+    // the hints are of the batch's version (FR 5). Its own marks stay while the field stays proven and closed.
+    const found = await lastConfirmed(table);
+    const now = found ? contradictions(table, found, reading) : [];
+    const before =
+      found && ofBatch(prior, found)
+        ? []
+        : (prior?.fields ?? []).filter(
+            (f) =>
+              f.contradicts &&
+              !now.some((n) => n.field === f.field) &&
+              !reading.open.some((o) => o.field === f.field && o.table === t),
+          );
+    const fields = [...before, ...now];
     if (fields.length === 0) continue;
     contradicted.set(t, prior ?? headerOf(t, found!));
     proven.push(...fields.map((field) => ({ table: t, field })));

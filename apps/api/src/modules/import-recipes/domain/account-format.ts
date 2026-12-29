@@ -557,7 +557,10 @@ export function nextFormat(saved: AccountFormat | null, confirmed: Confirmed): N
       if ("empty" in kept) {
         if (kept.empty === "undistinguished" && untouched) fields[name] = saved.fields[name];
       } else if (kept.columns.length > 0 || untouched) fields[name] = { ...kept, columns: [...kept.columns] };
-    } else if ("columns" in now && !("empty" in kept) && sameColumns(now.columns, kept.columns)) {
+    } else if ("undistinguished" in now) {
+      // FR 12: columns this file cannot tell apart take nothing back from a value saved for them.
+      if (!("empty" in kept)) fields[name] = { ...kept, columns: [...kept.columns] };
+    } else if (!("empty" in kept) && sameColumns(now.columns, kept.columns)) {
       if (name === "states")
         fields[name] = { ...now, value: joined(kept.value as never[], now.value as never[]) };
       type Typed = { rule: string; types: { value: string }[] };

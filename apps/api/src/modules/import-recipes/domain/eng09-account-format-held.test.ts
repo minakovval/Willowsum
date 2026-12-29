@@ -1,6 +1,12 @@
 // ENG-09: the saved values of a format as a file's proof is compared with them.
 import { describe, expect, it } from "vitest";
-import { heldValues, replacedFields, type AccountFormat, type FileTable } from "./account-format.ts";
+import {
+  heldValues,
+  nextFormat,
+  replacedFields,
+  type AccountFormat,
+  type FileTable,
+} from "./account-format.ts";
 
 const look = (dateOrder: "dmy" | "mdy" | null = null) => ({
   type: null,
@@ -58,5 +64,19 @@ describe("ENG-09 requirement FR-4: saved values beside a changed file", () => {
     const now = { primaryDate: { undistinguished: true as const } };
     const confirmed = { table: file("date", "debit", "credit"), fields: now };
     expect(replacedFields(told, confirmed, { ...told, fields: now })).toEqual([]);
+  });
+});
+
+describe("ENG-09 requirement FR-12: date columns that one file cannot tell apart", () => {
+  const table = file("date", "debit", "credit");
+  const before: AccountFormat = {
+    ...saved,
+    columns: saved.columns.map((c, i) => (i === 0 ? { ...c, look: look("mdy") } : c)),
+    fields: { primaryDate: { ground: "person", value: null, columns: [1] } },
+  };
+
+  it("keep the primary date a person chose for them", () => {
+    const told = { table, fields: { primaryDate: { undistinguished: true as const } } };
+    expect(nextFormat(before, told)).toEqual({ kind: "same" });
   });
 });
