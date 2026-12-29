@@ -502,6 +502,18 @@ describe("ENG-09 account memory against what the account already has", () => {
     expect(card.fields.filter((f) => f.answers.tables?.["1"]?.direction)).toEqual([]);
   });
 
+  it("ENG-09 requirement FR-9: hidden operations of the account are not compared", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    await db.owner.query(`UPDATE transactions.transactions SET hidden = true WHERE household_id = $1`, [
+      space.householdId,
+    ]);
+    const flipped = csv(header, ["03.04.2026;Secretshop;10.00", "05.04.2026;B;5.00", "07.04.2026;C;-100.00"]);
+    const { remembered } = await sealed(space, await parsed(space, flipped));
+    expect(remembered![0]!.checked).toBe(false);
+    expect(remembered![0]!.fields.every((f) => f.mark === "as-previous")).toBe(true);
+  });
+
   it("ENG-09 requirement AC-14: a month with nothing shared is filled and marked not checked", async () => {
     const space = await newSpace();
     await taught(space, FIRST, ANSWER);

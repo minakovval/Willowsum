@@ -250,6 +250,23 @@ describe("ENG-09 requirement FR-9: continuing the previous statement", () => {
     expect(await check(april, [], { open, end: "2026-01-01" })).toEqual({ checked: false, differs: [] });
   });
 
+  it("only as the other order, with enough shared and no date against: still marked", async () => {
+    const lines = [
+      line("2026-01-04", "-10", "A"),
+      line("2026-02-04", "-5", "B"),
+      line("2026-03-04", "100", "C"),
+      line("2026-05-04", "-1", "D"),
+    ];
+    const operations = [
+      ...lines.slice(0, 3).map((l) => op(l.date!, l.amount!, l.text)),
+      op("2026-04-05", "-1", "D"),
+    ];
+    expect(await check(lines, operations, { open, end: "2026-04-02" })).toEqual({
+      checked: true,
+      differs: ["date-order"],
+    });
+  });
+
   it("both orders continue: not checked, whatever is shared", async () => {
     const lines = [
       line("2026-04-05", "-10", "A"),

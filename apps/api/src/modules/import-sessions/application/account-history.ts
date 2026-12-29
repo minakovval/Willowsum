@@ -88,17 +88,23 @@ function rowsOf(input: CheckInput) {
   const days: string[] = [];
   const otherOrder: (string | null)[] = [];
   let orderOpen = false;
+  // Looked up by table: a hostile file has tens of thousands of them.
+  const opened = new Map<number | null, Set<string>>();
+  for (const { table, field } of input.reading.open) {
+    const fields = opened.get(table);
+    if (fields) fields.add(field);
+    else opened.set(table, new Set([field]));
+  }
+  const unhinted = new Map(input.reading.tables.map((x) => [x.firstRecord, x]));
   for (const table of input.current.tables) {
     const t = table.firstRecord;
     if (input.skip.has(t)) continue;
-    const open = new Set(input.reading.open.filter((o) => o.table === t).map((o) => o.field));
-    const swaps = open.has("date-order");
+    const open = opened.get(t);
+    const swaps = open?.has("date-order") ?? false;
     orderOpen ||= swaps;
     const plain = new Map(
-      open.has("primary-date") || swaps
-        ? input.reading.tables
-            .find((x) => x.firstRecord === t)
-            ?.operations.map((o) => [o.record, o.date] as const)
+      open?.has("primary-date") || swaps
+        ? unhinted.get(t)?.operations.map((o) => [o.record, o.date] as const)
         : [],
     );
     for (const operation of table.operations) {
@@ -175,17 +181,39 @@ function movements({ current }: CheckInput): Map<number, Decimal> {
   return out;
 }
 
-/** Whether the table's balance grows with a debt; null — not told. */
-function growsWithDebt(input: CheckInput, table: number): boolean | null {
-  const key = String(table);
-  const told =
-    input.person.tables?.[key]?.moneyOrDebt ??
-    input.offers.map((o) => o.answers.tables?.[key]?.moneyOrDebt).find(Boolean);
-  if (told !== undefined) return told === "debt";
-  return input.debt ? null : false;
+/** Whether a table's balance grows with a debt; null — not told. */
+function growsWithDebt(input: CheckInput): (table: number) => boolean | null {
+  const offered = new Map<number, string>();
+  for (const { table, answers } of input.offers) {
+    const told = answers.tables?.[String(table)]?.moneyOrDebt;
+    if (told && !offered.has(table)) offered.set(table, told);
+  }
+  return (table) => {
+    const told = input.person.tables?.[String(table)]?.moneyOrDebt ?? offered.get(table);
+    if (told !== undefined) return told === "debt";
+    return input.debt ? null : false;
+  };
 }
 
 const contradicts = (bad: number, of: number) => bad >= MIN_CONTRADICTING && bad * 2 > of;
+
+/** Told by the whole file or by one table with enough shared operations: another table's rows do not outvote it. */
+function contradicted(of: readonly Match[], bad: (match: Match) => boolean): boolean {
+  const tables = new Map<number, { of: number; bad: number }>();
+  let all = 0;
+  for (const match of of) {
+    const count = tables.get(match.row.table) ?? { of: 0, bad: 0 };
+    tables.set(match.row.table, count);
+    count.of++;
+    if (!bad(match)) continue;
+    count.bad++;
+    all++;
+  }
+  return (
+    contradicts(all, of.length) ||
+    [...tables.values()].some((t) => t.of >= MIN_SHARED && contradicts(t.bad, t.of))
+  );
+}
 
 export async function checkAgainstAccount(input: CheckInput): Promise<CheckResult> {
   const { rows, days, otherOrder, orderOpen } = rowsOf(input);
@@ -219,27 +247,30 @@ export async function checkAgainstAccount(input: CheckInput): Promise<CheckResul
     return { checked: false, differs };
   }
   const dated = pairs.filter((p) => p.row.date !== null);
-  const otherDate = dated.filter((p) => !p.storedDate).length;
-  if (contradicts(otherDate, dated.length)) differs.add("date-order").add("primary-date");
+  if (contradicted(dated, (p) => !p.storedDate)) differs.add("date-order").add("primary-date");
+  // FR 9: a previous statement only the other order continues says so too.
+  if (other && !stored) differs.add("date-order");
 
-  const opposite = pairs.filter(
-    (p) => !p.operation.amount.isZero() && p.row.sum.isNegative() !== p.operation.amount.isNegative(),
-  ).length;
-  const sign = contradicts(opposite, pairs.length);
+  const sign = contradicted(
+    pairs,
+    ({ row, operation: { amount } }) => !amount.isZero() && row.sum.isNegative() !== amount.isNegative(),
+  );
   if (sign) differs.add("direction");
 
   const moved = movements(input);
-  let compared = 0;
-  let against = 0;
-  for (const { row, operation } of pairs) {
+  const debtOf = growsWithDebt(input);
+  const compared: Match[] = [];
+  const against = new Set<Match>();
+  for (const pair of pairs) {
+    const { row, operation } = pair;
     const delta = moved.get(row.record);
-    const debt = growsWithDebt(input, row.table);
+    const debt = debtOf(row.table);
     if (delta === undefined || debt === null || delta.isZero()) continue;
     if (!delta.abs().equals(operation.amount.abs())) continue;
-    compared++;
-    if (!delta.equals(debt ? operation.amount.negated() : operation.amount)) against++;
+    compared.push(pair);
+    if (!delta.equals(debt ? operation.amount.negated() : operation.amount)) against.add(pair);
   }
-  const balance = contradicts(against, compared);
+  const balance = contradicted(compared, (p) => against.has(p));
   if (balance) differs.add("direction").add("balance").add("balance-meaning");
 
   // The roles are one answer: it goes when two columns are what gives the sign, or when it brings the balance.

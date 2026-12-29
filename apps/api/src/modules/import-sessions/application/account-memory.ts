@@ -409,7 +409,19 @@ async function checked(
 ) {
   const { history, reading, person, prior } = input;
   const known = (h: Hint) => h.held && prior?.find((p) => p.table === h.table)?.checked !== undefined;
-  if (!history || accepted.length === 0 || accepted.every(known)) return null;
+  if (!history || accepted.length === 0) return null;
+  // Compared under the hint the person has since answered otherwise: this reading was not.
+  const otherwise = (prior ?? []).some((p) =>
+    p.fields.some((f) => {
+      const key = answerKey(f.field as OpenName);
+      const at = (a: EngineAnswers) =>
+        (a.tables?.[String(p.table)] as Record<string, unknown> | undefined)?.[key];
+      const told = at(person);
+      const offered = at(f.answers);
+      return told !== undefined && offered !== undefined && !same(told, offered);
+    }),
+  );
+  if (accepted.every(known)) return otherwise ? { checked: false, differs: new Set<CheckedField>() } : null;
   const offers = accepted.map(({ table, field, offer }) => ({ table, field, answers: offer.answers }));
   try {
     return await checkAgainstAccount({ ...history, current, reading, skip, person, offers });
