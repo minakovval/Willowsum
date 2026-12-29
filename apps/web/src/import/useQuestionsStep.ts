@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import type { CardFailure } from "./engine/ConfirmCard.tsx";
 import { fieldKey } from "./engine/cardModel.ts";
-import { loadReading, sendAnswer, type Answered, type Answers, type Cleared } from "./engine/readingApi.ts";
+import { useAnswerNotes } from "./engine/AnswerNotes.tsx";
+import { loadReading, sendAnswer, type Answers, type Cleared } from "./engine/readingApi.ts";
 import {
   loadBatch,
   loadParse,
@@ -153,23 +154,10 @@ export function useQuestionsStep(batchId: string) {
     setPosting((s) => new Set([...s].filter((id) => !ids.includes(id))));
   }, []);
   const [cardFailures, setCardFailures] = useState<ReadonlyMap<string, CardFailure>>(new Map());
-  // What an answer of the card made the person choose again, by file.
-  const [lost, setLost] = useState<ReadonlyMap<string, Answered["decisionsLost"]>>(new Map());
   const [reopened, setReopened] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
-  /** Choices made again leave the note; the others of the file, of another kind, stay named in it. */
-  const chosenAgain = useCallback((made: readonly DecisionInput[]) => {
-    const again = (fileId: string, kind: string) =>
-      made.filter((d) => d.kind === kind && "fileId" in d && d.fileId === fileId).length;
-    setLost(
-      (m) =>
-        new Map(
-          [...m].map(([id, all]) => [
-            id,
-            all.map((l) => ({ ...l, count: l.count - again(id, l.kind) })).filter((l) => l.count > 0),
-          ]),
-        ),
-    );
-  }, []);
+  // What an answer of the card made the person choose or type again.
+  const notes = useAnswerNotes();
+  const { answered: note, chosenAgain } = notes;
 
   useEffect(() => {
     let live = true;
@@ -365,11 +353,11 @@ export function useQuestionsStep(batchId: string) {
           (OPENED_BY[field] ?? [field]).map((name) => fieldKey({ table, field: name })),
         );
         setReopened((m) => new Map(m).set(fileId, new Set(opened)));
-        setLost((m) => new Map(m).set(fileId, data.decisionsLost ?? []));
+        note(fileId, data, set);
       }
       return data ? "saved" : again ? "conflict" : null;
     },
-    [api, batchId, send],
+    [api, batchId, send, note],
   );
 
   /** ENG-07@engine FR 14, IMP-17 FR 2: the look and the balance choice; resolves to whether it was taken. */
@@ -406,7 +394,7 @@ export function useQuestionsStep(batchId: string) {
     posting,
     cardFailures,
     reopened,
-    lost,
+    notes,
     decideReading,
   };
 }

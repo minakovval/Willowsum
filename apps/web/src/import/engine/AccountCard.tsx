@@ -21,6 +21,8 @@ export function AccountCard(props: {
   currency: ReactNode;
   /** The chosen account in words; null — nothing (complete) is chosen. */
   answer: ReactNode | null;
+  /** The account shown is the server's offer the person has not chosen. */
+  suggested: boolean;
   variants: readonly CardVariant[];
   /** «Інший рахунок або валюта»: the selects of the step are shown in `decision`. */
   manual: boolean;
@@ -52,7 +54,8 @@ export function AccountCard(props: {
       {answer !== null ? (
         <div className="imp-card-filled" ref={change}>
           <span>
-            {t("importAccounts.engine.answer")} <strong>{answer}</strong>
+            {t(props.suggested ? "importAccounts.engine.suggestion" : "importAccounts.engine.answer")}{" "}
+            <strong>{answer}</strong>
           </span>
           <Button
             variant="quiet"

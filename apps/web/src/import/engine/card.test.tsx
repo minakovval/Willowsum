@@ -875,6 +875,48 @@ describe("ENG-08@engine: the states and the ways out", () => {
     expect(document.activeElement).toBe(within(group).getAllByRole("button")[0]);
   });
 
+  it("ENG-08@engine FR8: a held Enter on «Змінити» opens the variants and answers nothing", async () => {
+    const user = userEvent.setup();
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf({ field: "date-order", mark: "as-previous", answers: fieldD("mdy").answers }),
+    );
+    const { client, calls } = api({ reading });
+    show(client);
+    const c = await card();
+    within(c).getByRole("button", { name: "Змінити" }).focus();
+    await user.keyboard("{Enter>3/}");
+    expect(choices(c)[0]).toHaveLength(2);
+    expect(answers(calls)).toEqual([]);
+  });
+
+  it("ENG-08@engine FR7: an answer that dropped the typed sums says so, and the note stays over the re-read", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({
+      reading: joint(),
+      after: joint(),
+      reopened: [{ table: 0, field: "debited" }],
+    });
+    show(client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/reading")).length).toBe(2));
+    const note = (await screen.findByText("Вписані суми більше не діють")).closest('[role="status"]')!;
+    expect(note.textContent).toContain("знову серед пропущених. Впишіть суми ще раз.");
+    expect(note.textContent).not.toMatch(/\d/);
+  });
+
+  it("ENG-08@engine FR7: a refusal because nothing would be left to import says so and offers no retry", async () => {
+    const user = userEvent.setup();
+    const refused = problem(422, "IMPORT_REPARSE_REFUSED") as { status: number; body: object };
+    const answer = () => ({ ...refused, body: { ...refused.body, rejection: { code: "NO_TRANSACTIONS" } } });
+    show(api({ reading: joint(), answer }).client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("не лишиться що імпортувати");
+    expect(alert.textContent).toContain("приберіть файл на кроці «Файли»");
+    expect(screen.queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
+  });
+
   it("ENG-08@engine: after an answer that failed the focus is on «Спробувати ще раз»", async () => {
     const user = userEvent.setup();
     show(api({ reading: joint(), answer: () => problem(500, "INTERNAL") }).client);

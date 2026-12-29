@@ -62,7 +62,7 @@ function withoutRow(
 }
 
 const supportOf = (o: Failure): string | undefined => (o.kind === "problem" ? o.supportId : undefined);
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * IMP-08@PoC a) (wave 2, row 136): the state machine of the step «Рахунок і файли». The first file creates the batch

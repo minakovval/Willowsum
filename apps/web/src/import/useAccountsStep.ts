@@ -41,7 +41,10 @@ import {
   type Choice,
   type Facts,
 } from "./accountsModel.ts";
+import type { DecisionInput } from "./reviewApi.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
+import type { Undone } from "./engine/AnswerNotes.tsx";
+import { POLLING, sleep } from "./useImportStep.ts";
 import { loadEngineFiles, type EngineFile } from "./engine/accountFiles.ts";
 
 const MAX_DECISIONS = 200;
@@ -80,6 +83,9 @@ export interface Undo {
   readonly target: string;
 }
 
+/** How many times the parse is asked, `POLLING.ms` apart, while the server reads a file again. */
+const REREAD_TRIES = 30;
+
 /** The file accounts one row stands for. */
 const keysOf = (r: AccountRow): readonly FileAccountKey[] =>
   r.parts.map((p) => ({ fileId: p.fileId, account: p.key ?? "own" }));
@@ -105,7 +111,7 @@ export const isEngineRow = (r: AccountRow, engine: ReadonlyMap<string, EngineFil
   !r.joined && !r.offer && r.parts.every((p) => engine.has(p.fileId));
 
 /** Whether a row read again is the same account of the file: a listed one while its name, days and currency are. */
-const sameListed = (before: AccountRow | undefined, now: AccountRow | undefined): boolean => {
+export const sameListed = (before: AccountRow | undefined, now: AccountRow | undefined): boolean => {
   const told = (r: AccountRow) => JSON.stringify([r.name, r.period?.from, r.period?.to, r.currency]);
   return !before || (!!now && (now.parts[0]!.key === null || told(before) === told(now)));
 };
@@ -145,7 +151,11 @@ const idsOf = (rows: readonly AccountRow[]): ReadonlyMap<string, string> =>
  * a decision gets the default and it is saved at once (decisions are the draft's: nothing is made before «Застосувати»,
  * FR 8). A 403 or 402 on «Створити рахунок» turns that option off for the step and leaves the rows that had it unchosen.
  */
-export function useAccountsStep(batchId: string) {
+export function useAccountsStep(
+  batchId: string,
+  onAnswered: (fileId: string, data: Undone) => void,
+  onChosen: (made: readonly DecisionInput[]) => void,
+) {
   const api = useAuthApi();
   const { t, locale } = useI18n();
   /** IMP-08@main-flows FR 21: the neutral name of an account of several files; read when the rows are read. */
@@ -193,6 +203,10 @@ export function useAccountsStep(batchId: string) {
   /** IMP-08@main-flows FR 7: the space's currency, for an account made from a file that names none. */
   const [fallback, setFallback] = useState<string | null>(null);
   const fallbackRef = useRef<string | null>(null);
+  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
+  const typed = useRef(new Set<string>());
+  /** Rows that show the server's offer the person has not chosen: it is named a suggestion. */
+  const suggested = useRef(new Set<string>());
   const alive = useRef(true);
   const current = useRef(choices);
   /** A read in place keeps the choices saved since it began. */
@@ -200,6 +214,11 @@ export function useAccountsStep(batchId: string) {
   was.current = rows;
   const recent = useRef(new Set<string>());
   const engineSeen = useRef(false);
+  /** The rows as listed after a wait for a file read again; null — the rows on screen are the newest. */
+  const anew = useRef<Listed | null>(null);
+  /** The parse was read at least once: until then nothing says which reading a file had, and nothing is chosen. */
+  const parseRead = useRef(false);
+  const [parseUnread, setParseUnread] = useState(false);
   /** What names a file's one account that the file does not name, kept for reading the rows again. */
   const naming = useRef<Naming>({
     files: new Map(),
@@ -228,6 +247,16 @@ export function useAccountsStep(batchId: string) {
     };
   }, []);
 
+  /** Waits, a bounded number of times, until the server has no file left to read; false — it still has, or left. */
+  const settled = useCallback(async () => {
+    for (let tries = 0; tries < REREAD_TRIES && alive.current; tries++) {
+      const p = await bounded(loadParse(api, batchId));
+      if (p.ok && p.data.progress.pending === 0) return alive.current;
+      await sleep(POLLING.ms);
+    }
+    return false;
+  }, [api, batchId]);
+
   /** Saves the choices of the rows; a refusal of «Створити рахунок» (403, 402) is the step's, not an error. */
   const saveNow = useCallback(
     async (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
@@ -243,10 +272,39 @@ export function useAccountsStep(batchId: string) {
         }
       }
       let blockedOnce = false;
+      let waited = false;
       let tries = 0;
       const forget = (id: string) => {
         unsaved.current.delete(id);
         refusals.current.delete(id);
+      };
+      const shownBefore = byId(all);
+      let strayed = false;
+      // Read again, a key may name another account of the file: a choice made on the rows before is not sent over it,
+      // nor to it («Додати до іншого…»), nor is an offer the server no longer makes. Said, and the step is read anew.
+      const dropStrays = () => {
+        const listed = anew.current;
+        if (!listed) return;
+        const next = new Map(current.current);
+        const lost = new Map<string, number>();
+        let dropped = false;
+        for (const [id, c] of [...pending]) {
+          const offer = listed.get(id)?.proposed;
+          const offered = !suggested.current.has(id) || (!!offer?.sure && offer.accountId === c.accountId);
+          if (offered && keptChoice(c, id, shownBefore, listed)) continue;
+          dropped = true;
+          pending.delete(id);
+          forget(id);
+          next.delete(id);
+          const { fileId } = shownBefore.get(id)!.parts[0]!;
+          if (!suggested.current.delete(id)) lost.set(fileId, (lost.get(fileId) ?? 0) + 1);
+        }
+        if (!dropped) return;
+        strayed = true;
+        put(next);
+        for (const [fileId, count] of lost)
+          onAnswered(fileId, { decisionsLost: [{ kind: "file-account", count, accounts: [] }] });
+        setRound((n) => n + 1);
       };
       // Publishes what is left unsaved: a failure of no row's sake stays while such a row is left.
       const publish = (failure: SaveFailure | null) => {
@@ -254,6 +312,7 @@ export function useAccountsStep(batchId: string) {
         const left = [...unsaved.current].some((id) => !refusals.current.has(id));
         setSaveFailed((old) => (left ? (failure ?? old ?? "general") : null));
       };
+      dropStrays();
       for (;;) {
         const decisions: FileAccountDecision[] = [];
         const owners: string[] = [];
@@ -280,7 +339,7 @@ export function useAccountsStep(batchId: string) {
           const whole = [...changed.keys()].every((id) => !refusals.current.has(id) || pending.has(id));
           for (const id of pending.keys()) forget(id);
           publish(null);
-          return whole;
+          return whole && !strayed;
         }
         const why = blockOf(failed.out);
         if (why && !blockedOnce && failed.chunk.some((d) => d.action === "create")) {
@@ -309,6 +368,24 @@ export function useAccountsStep(batchId: string) {
           pending.delete(id);
           continue;
         }
+        // The server reads a file again: the same choices are sent once more, by themselves, when it has.
+        if (!waited && saveFailureOf(failed.out) === "busy") {
+          waited = true;
+          const ready = (await settled()) && (await loadAccountRows(api, batchId));
+          if (!alive.current) return false;
+          if (ready && ready.ok) {
+            anew.current = byId(arranged(ready.data.accounts, naming.current));
+            // The newest choice of the person wins; one that is not complete yet is not sent.
+            for (const id of [...pending.keys()]) {
+              const now = current.current.get(id);
+              const row = shownBefore.get(id);
+              if (now && row && complete(now, row)) pending.set(id, now);
+              else pending.delete(id);
+            }
+            dropStrays();
+            continue;
+          }
+        }
         // These choices were not judged this time: an older refusal of the row is not their reason.
         for (const id of pending.keys()) {
           unsaved.current.add(id);
@@ -318,7 +395,7 @@ export function useAccountsStep(batchId: string) {
         return false;
       }
     },
-    [api, batchId, put],
+    [api, batchId, put, settled, onAnswered],
   );
   /**
    * The saves, one after another in the order the choices were made: a later choice is never overwritten by an earlier
@@ -382,6 +459,9 @@ export function useAccountsStep(batchId: string) {
       // Without the parse, known new-engine files would look old: no default over them.
       if (!p.ok && engineSeen.current)
         return setView({ kind: "error", failure: failureOf(p), where: "rows" });
+      if (p.ok) parseRead.current = true;
+      const unread = !parseRead.current;
+      setParseUnread(unread);
       const read = await loadEngineFiles(api, batchId, p.ok ? p.data.files : []);
       if (!live) return;
       if (!read.ok) return setView({ kind: "error", failure: failureOf(read), where: "rows" });
@@ -430,26 +510,36 @@ export function useAccountsStep(batchId: string) {
         const before = prior.get(id);
         const kept = keptChoice(current.current.get(id), id, prior, listed);
         const again = kept && before ? reoffered(kept, before, row) : kept;
-        const own = unsaved.current.has(id) || recent.current.has(id);
-        if (again && (own || again !== kept)) {
+        // A balance being typed is the person's too: no read replaces it before the field is left.
+        const own = unsaved.current.has(id) || recent.current.has(id) || typed.current.has(id);
+        // A choice still to be completed is the person's alone: the server has nothing of it to show instead.
+        if (again && (own || again !== kept || !complete(again, row))) {
           initial.set(id, again);
           if (!complete(again, row)) continue;
           if (row.offer && !saved && !own) held.current.add(id);
-          else fresh.set(id, again);
+          // Half a balance is not sent: the field's own leaving saves it.
+          else if (!typed.current.has(id)) fresh.set(id, again);
         } else if (saved) initial.set(id, saved);
         else if (row.accountId) {
           // A file already bound to an account (chosen on its card or found): that account, nothing to save.
           initial.set(rowId(row), { action: "existing", accountId: row.accountId });
+        } else if (unread) {
+          // The file may be one of the new engine: no default of the screen is shown or saved over it.
+          if (kept) initial.set(id, kept);
         } else if (isEngineRow(row, read.data)) {
           // ENG-08@engine FR 4: nothing is chosen beforehand; only the server's sure offer (IMP-08@engine FR 2).
           const sure = proposedOf(row, a.data);
           const d: Choice | undefined =
             kept ?? (sure?.proposal.sure ? { action: "existing", accountId: sure.account.id } : undefined);
           if (!d) continue;
+          if (!kept) suggested.current.add(id);
           initial.set(id, d);
           if (complete(d, row)) fresh.set(id, d);
         } else if (!row.awaitsConfirmation) {
-          const d = defaultChoice(row, a.data);
+          let d = defaultChoice(row, a.data);
+          // ENG-08@engine FR 4: the screen's own «Створити» of a joined row is no answer to «гроші чи борг».
+          if (d.action === "create" && row.joined && row.parts.some((p) => read.data.has(p.fileId)))
+            d = { ...d, byDefault: true };
           initial.set(rowId(row), d);
           // A choice that still needs an answer (the account, its currency) is not sent: it would refuse the others.
           if (!complete(d, row)) continue;
@@ -474,6 +564,7 @@ export function useAccountsStep(batchId: string) {
         }
       setFacts(named);
       setRows(sorted);
+      anew.current = null;
       setExisting(a.data);
       put(initial);
       // The rows are read again: what the server has is on screen, no choice is left unsaved.
@@ -492,6 +583,8 @@ export function useAccountsStep(batchId: string) {
   const choose = useCallback(
     (id: string, picked: Choice, remember?: Undo) => {
       let choice = picked;
+      suggested.current.delete(id);
+      typed.current.delete(id);
       const next = new Map(current.current);
       const old = next.get(id);
       if (choice.action === "merge" && old && old.action !== "merge") before.current.set(id, old);
@@ -508,13 +601,20 @@ export function useAccountsStep(batchId: string) {
       setUndo(remember ?? null);
       setSplit(null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
-      if (row && complete(choice, row)) void save(rows, new Map([[id, choice]]));
+      if (row && complete(choice, row))
+        void save(rows, new Map([[id, choice]])).then(async (ok) => {
+          if (!ok) return;
+          onChosen(decisionsOf(row, choice, rows, fallbackRef.current));
+          // ENG-08@engine FR 6: what a file of the new engine asks may follow from the choice: read it again.
+          const into = choice.into ? rows.find((x) => rowId(x) === choice.into) : undefined;
+          if (![...row.parts, ...(into?.parts ?? [])].some((p) => engine.has(p.fileId))) return;
+          await settled();
+          if (alive.current) setRound((n) => n + 1);
+        });
     },
-    [rows, save, put],
+    [rows, save, put, onChosen, engine, settled],
   );
 
-  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
-  const typed = useRef(new Set<string>());
   /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
   const setBalance = useCallback((id: string, currency: string, amount: string | null) => {
     typed.current.add(id);
@@ -564,15 +664,23 @@ export function useAccountsStep(batchId: string) {
     [rows, save],
   );
 
+  /** ENG-08@engine FR 7: what the last preview said the choice drops, by file: said once the choice is saved. */
+  const previewed = useRef<readonly (readonly [string, Undone])[]>([]);
+  const previews = useRef(0);
   /** FR 7: what another currency of the row's account would change; nothing is stored. */
   const previewCurrency = useCallback(
     async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<CurrencyPreview>> => {
       const row = rows.find((x) => rowId(x) === id)!;
+      const keys = keysOf(row);
+      const asked = ++previews.current;
       const all = await Promise.all(
-        keysOf(row).map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
+        keys.map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
       );
       const bad = all.find((o) => !o.ok);
       if (bad) return bad;
+      // An earlier choice's preview that comes late is not the one applied.
+      if (asked === previews.current)
+        previewed.current = all.flatMap((o, i) => (o.ok ? [[keys[i]!.fileId, o.data] as const] : []));
       return { ok: true, data: joined(all.flatMap((o) => (o.ok ? [o.data] : []))) };
     },
     [api, batchId, rows],
@@ -587,6 +695,8 @@ export function useAccountsStep(batchId: string) {
       await saved();
       const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
       if (!out.ok || !alive.current) return out;
+      for (const [fileId, data] of previewed.current)
+        if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
       const read = await loadAccountRows(api, batchId);
       if (!alive.current) return out;
       if (!read.ok) {
@@ -604,6 +714,7 @@ export function useAccountsStep(batchId: string) {
         put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
       }
       setRows(next);
+      anew.current = null;
       const had = current.current.get(id);
       const mine = again && had ? reoffered(had, row, again) : had;
       if (mine && mine !== had) put(new Map(current.current).set(id, mine));
@@ -612,7 +723,7 @@ export function useAccountsStep(batchId: string) {
       if (reread) setRound((n) => n + 1);
       return out;
     },
-    [api, batchId, rows, engine, save, saved, put],
+    [api, batchId, rows, engine, save, saved, put, onAnswered],
   );
 
   /**
@@ -656,6 +767,7 @@ export function useAccountsStep(batchId: string) {
           choices.set(id, c);
         }
         setRows(next);
+        anew.current = null;
         put(choices);
         setUndo(null);
         if (fresh.size > 0) void save(next, fresh);
@@ -760,7 +872,13 @@ export function useAccountsStep(batchId: string) {
     async (go: () => void) => {
       if (leaving.current) return;
       // Nothing is on its way, nothing has failed and no default is held back: at once.
-      if (waitingSaves.current === 0 && unsaved.current.size === 0 && held.current.size === 0) return go();
+      if (
+        waitingSaves.current === 0 &&
+        unsaved.current.size === 0 &&
+        held.current.size === 0 &&
+        typed.current.size === 0
+      )
+        return go();
       leaving.current = true;
       // IMP-08@main-flows FR 21: a held default the person never answered is saved as such, also on a later try.
       const marked = new Map(current.current);
@@ -769,8 +887,11 @@ export function useAccountsStep(batchId: string) {
         if (c?.action === "create") marked.set(id, { ...c, byDefault: true });
       }
       put(marked);
-      if (unsaved.current.size > 0 || held.current.size > 0) {
-        const again = [...new Set([...unsaved.current, ...held.current])].flatMap(
+      // A balance whose field went away before it was left (a failed read of the step, say) was never sent.
+      const left = [...typed.current];
+      typed.current.clear();
+      if (unsaved.current.size > 0 || held.current.size > 0 || left.length > 0) {
+        const again = [...new Set([...unsaved.current, ...held.current, ...left])].flatMap(
           (id): [string, Choice][] => {
             const c = current.current.get(id);
             const row = rows.find((x) => rowId(x) === id);
@@ -813,9 +934,11 @@ export function useAccountsStep(batchId: string) {
   const refresh = useCallback(() => setRound((n) => n + 1), []);
 
   return {
+    suggested: suggested.current as ReadonlySet<string>,
     view,
     engine,
     refresh,
+    parseUnread,
     files,
     split,
     regrouping,

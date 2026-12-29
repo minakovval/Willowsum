@@ -89,6 +89,14 @@ function api(rows: () => unknown[], over: Handlers = {}, accounts: unknown[] = [
     [`POST /v1/import/batches/${BATCH}/decisions`]: () => ({ status: 200, body: { version: 4 } }),
     [`POST /v1/import/batches/${BATCH}/account-currency/preview`]: () => ({ status: 200, body: effect() }),
     "GET /v1/accounts": () => ({ status: 200, body: { items: accounts, nextCursor: null } }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
+      status: 200,
+      body: {
+        batch: { id: BATCH, state: "needs-review" },
+        progress: { pending: 0, parsed: 1, failed: 0 },
+        files: [],
+      },
+    }),
     "GET /v1/space": () => ({ status: 200, body: space }),
     ...over,
   });

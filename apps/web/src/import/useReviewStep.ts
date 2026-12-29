@@ -30,11 +30,23 @@ export interface Failure {
   readonly code: string | null;
   readonly supportId: string | undefined;
   readonly network: boolean;
+  /** Why the server would not read the file again (`rejection.code`). */
+  readonly rejection?: string;
 }
+
+const rejectionOf = (problem: object): { readonly rejection?: string } => {
+  const code = (problem as { rejection?: { code?: string } }).rejection?.code;
+  return code ? { rejection: code } : {};
+};
 
 export const failureOf = (o: Exclude<Outcome<unknown>, { ok: true }>): Failure =>
   o.kind === "problem"
-    ? { code: o.problem.code ?? null, supportId: o.supportId, network: false }
+    ? {
+        code: o.problem.code ?? null,
+        supportId: o.supportId,
+        network: false,
+        ...rejectionOf(o.problem),
+      }
     : { code: null, supportId: undefined, network: true };
 
 export type Base =
