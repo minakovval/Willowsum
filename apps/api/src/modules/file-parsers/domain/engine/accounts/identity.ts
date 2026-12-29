@@ -78,7 +78,7 @@ function passesLuhn(digits: string): boolean {
 
 /** The full card number in a text, or null: 13–19 digits of a card's shape, any such digits where a card is named. */
 function cardIn(text: string, named: boolean): string | null {
-  for (const [found] of text.matchAll(LONG_NUMBER)) {
+  for (const [found] of text.replace(TAIL_DATE, blank).matchAll(LONG_NUMBER)) {
     const digits = digitsOf(CARD_AND_MORE.exec(found)?.[1] ?? found);
     if (digits.length < 13 || digits.length > 19) continue;
     if (named || (/^[2-6]/.test(digits) && passesLuhn(digits))) return digits;
@@ -90,14 +90,23 @@ function cardIn(text: string, named: boolean): string | null {
 const CARD_GROUPS =
   /(?:\d{4}(?:[^\d\uE000]{0,9}\d{4}){3}|3\d{3}[^\d\uE000]{0,9}\d{6}[^\d\uE000]{0,9}\d{4,5})(?!\d)/u;
 /** The lengths of those groups: only they join across a word. */
-const PRINT_GROUPS = /^(?:4,4,4,4|4,6,[45])$/;
+const PRINT_GROUPS = /^(?:4,4,4,4(?:,3)?|4,6,[45])$/;
 const WORD = /\p{L}{4,}/u;
 
 /** A calendar date with its year, in either order. */
 const FULL_DATE =
   /(?<!\d)(?:(?:19|20)\d\d([./-])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])([./-])(?:0?[1-9]|1[0-2])\2(?:19|20)\d\d)(?!\d)/g;
+/** yyyymmdd with a real month and day. No card begins with 19 or 20, so none begins with such a run. */
+const DAY_RUN = /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;
+/**
+ * A two-digit year or yyyymmdd is a date only after a number too long to be a card's group, or a card could hide
+ * behind it: «4111 1111 11-11-11», «41111111 20261121».
+ */
+const TAIL_DATE =
+  /(?<=\d{7}[^\p{L}\d]{1,3})(?:(?:0?[1-9]|[12]\d|3[01])([./-])(?:0?[1-9]|1[0-2])\1\d\d|\d\d([./-])(?:0?[1-9]|1[0-2])\2(?:0?[1-9]|[12]\d|3[01]))(?![./-]?\d)|(?<=\d{9}[^\p{L}\d]{1,3})(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)/gu;
+const blank = (date: string): string => "\uE000".repeat(date.length);
 /** A date's digits are no part of a number and no number runs across it; positions in the text stay. */
-const undated = (text: string): string => text.replace(FULL_DATE, (date) => "\uE000".repeat(date.length));
+const undated = (text: string): string => text.replace(TAIL_DATE, blank).replace(FULL_DATE, blank);
 
 /** A card number parted by letters or long gaps, or with more digits after it: `cardIn` does not see it. */
 function partedCard(text: string, named: boolean): string | null {
@@ -154,6 +163,7 @@ function wholeCard(text: string): { digits: string; start: number; end: number }
   const plain = undated(text);
   const runs = [...plain.matchAll(/\d+/g)];
   for (let from = 0; from < runs.length; from++) {
+    if (DAY_RUN.test(runs[from]![0])) continue;
     let digits = "";
     let worded = false;
     const groups: number[] = [];

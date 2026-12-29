@@ -240,3 +240,38 @@ describe("ENG-05@engine FR 6: a card stays closed beside words and dates", () =>
     expect(digits(shownText(cell))).not.toContain(card);
   });
 });
+
+describe("ENG-05@engine FR 6: a short date beside a number is not part of a card", () => {
+  // Each pair of digit groups passes the card check by chance.
+  it.each(["2692401354 (04.07.26)", "2692401354 04.07.26", "269240105 20261121"])("«%s»", (cell) => {
+    expect(accountOf(cell)!.card).toBe(false);
+    expect(lineAccount([`Account: ${cell}`])!.key).toContain(cell.split(" ")[0]);
+  });
+
+  it.each(["****1234 20261121 20261218", "****1234 20261121-20261218"])("«%s»", (cell) => {
+    expect(accountOf(cell)).toMatchObject({ last4: "1234" });
+  });
+
+  it.each([
+    "4111 1111 1111 1111 12.07.26",
+    "4111111111111111 12.07.26",
+    "4111-11-11-1111-1111",
+    "411111 11-11-11 1111",
+    "411111 11-11-11 1111 12.07.26",
+    "41111103 20261121",
+  ])("«%s» still holds a card", (cell) => {
+    for (const found of MODES.map((card) => accountOf(cell, card)!)) expect(found.number).toBeNull();
+    expect(digits(shownText(cell)).length).toBeLessThan(13);
+  });
+
+  it("a card of 19 digits in its print groups stays closed beside words", () => {
+    const cell = ["4111", "1111", "1111", "1112", "001"].join(" then ");
+    expect(shownText(cell)).toBe("…2001");
+  });
+
+  it("a private-use sign between the groups hides no card", () => {
+    const cell = ["4111", "1111", "1111", "1111"].join("x\uE000");
+    expect(accountOf(cell)).toMatchObject({ number: null, last4: "1111", name: null });
+    expect(shownText(cell)).toBe("…1111");
+  });
+});
