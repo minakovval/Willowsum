@@ -123,6 +123,7 @@ import {
   createOneSidedFlagging,
   createTransactionRuleTags,
   createTransactionOneSidedBulkActions,
+  createTransactionPendingPostings,
   createTransactionPairing,
   createTransactionReviewBulkActions,
   createTransactionTagBulkActions,
@@ -1014,7 +1015,13 @@ export function workerQueues(
                   createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(
                     requests,
                   ),
-                startBalances: createStartBalances(databases.for("accounts"), ledger),
+                startBalances: createStartBalances(databases.for("accounts"), ledger, [
+                  createTransactionPendingPostings(databases.for("transactions"), {
+                    accounts: createAccountDirectory(databases.for("accounts")),
+                    ledger,
+                    audit,
+                  }),
+                ]),
                 readEngine: (bytes, input, answers) =>
                   importParser.readEngine(() => Promise.resolve(bytes), input, answers),
                 parser: importParser,
