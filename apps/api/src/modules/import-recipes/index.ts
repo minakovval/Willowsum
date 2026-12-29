@@ -3,7 +3,7 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import { signatureSimilarity, type FormatSignature } from "../file-parsers/index.ts";
+import { fingerprintOf, signatureSimilarity, type FormatSignature } from "../file-parsers/index.ts";
 import {
   eraseHouseholdRecipes,
   formatsTx,
@@ -27,6 +27,9 @@ import {
   type LibraryLoadResult,
   type LibrarySource,
   type Remembered,
+  SIMILAR_FORMAT_FROM,
+  templatesForOrdering,
+  type OrderingTemplate,
 } from "./application/index.ts";
 import { isStaleSchema, type Confirmed, type FileTable, type Recipe } from "./domain/index.ts";
 
@@ -149,10 +152,20 @@ export interface ImportRecipesReader {
    * setting of this account of the space (a template of scope «рахунок» bound by `iban`); null — none. Never the whole value.
    */
   pinnedIbanTail(householdId: string, accountId: string): Promise<string | null>;
+  /**
+   * IMP-07@engine FR 1, FR 2: the templates that order the variants of a file's open fields, best first — the space's
+   * (`templatesForOrdering`), then the library's published one for this exact format. `accountId` — the account the
+   * file itself names; null — none. They are never applied.
+   */
+  orderingTemplates(
+    householdId: string,
+    signature: FormatSignature,
+    accountId: string | null,
+  ): Promise<readonly OrderingTemplate[]>;
 }
 
-/** IMP-07 FR 7: the header similarity from which a template is reported as «формат змінився». */
-export const SIMILAR_FORMAT_FROM = 0.5;
+/** Above the space's limit of templates, so that none is left out. */
+const ORDERING_LISTED = 500;
 
 const FINGERPRINT = /^fp1:[0-9a-f]{64}$/;
 
@@ -224,6 +237,16 @@ export function createImportRecipesReader(
       const library = await libraryForFormat(db, fingerprint, today());
       return library ? libraryOf(library) : null;
     },
+    async orderingTemplates(householdId, signature, accountId) {
+      if (!UUID.test(householdId) || (accountId !== null && !UUID.test(accountId))) return [];
+      const found = await spaceTx(db, householdId)((tx) => tx.list(ORDERING_LISTED));
+      const own = found.filter((t) => t.householdId === householdId);
+      const ordered = templatesForOrdering(own, signature, accountId);
+      const library = await libraryForFormat(db, fingerprintOf(signature), today());
+      if (!library) return ordered;
+      const { recipe } = library;
+      return [...ordered, { from: { kind: "library" }, recipe, header: null, sameFormat: true }];
+    },
     async similarFormat(householdId, signature, accountId = null) {
       if (!UUID.test(householdId) || (accountId !== null && !UUID.test(accountId))) return null;
       const found = await spaceTx(db, householdId)((tx) => tx.withSignature(accountId));
@@ -283,6 +306,7 @@ export {
   type SampleParser,
   type SampleReport,
 } from "./application/index.ts";
+export type { OrderingTemplate } from "./application/index.ts";
 export { LIBRARY_FIELD_LABELS, LIBRARY_STATUSES } from "./domain/index.ts";
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).

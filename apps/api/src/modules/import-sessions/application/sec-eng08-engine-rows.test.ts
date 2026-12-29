@@ -32,6 +32,7 @@ function context(operations: object[], { on = true } = {}) {
   const tx = {
     findBatch: async (id: string) => (id === BATCH ? { id, state: "needs-review" } : null),
     files: async () => [{ id: FILE, fileId: OTHER }],
+    reviews: async () => [],
     parses: async () => [
       { batchFileId: FILE, parseId: PARSE, state: "parsed", rowsSealed: new Uint8Array([1]) },
     ],

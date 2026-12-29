@@ -25965,6 +25965,10 @@ export interface operations {
                                             };
                                         };
                                     };
+                                    from?: {
+                                        kind: string;
+                                        name?: string;
+                                    };
                                     reads?: ({
                                         amount: string | null;
                                         balance: string | null;

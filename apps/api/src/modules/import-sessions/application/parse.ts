@@ -17,6 +17,7 @@ import {
   shapedAnswers,
   type EngineAnswers,
 } from "../../file-parsers/index.ts";
+import type { OrderingTemplate } from "../../import-recipes/index.ts";
 import {
   accountFor,
   reissuedFor,
@@ -632,6 +633,12 @@ export interface ParsePorts extends NewEnginePorts {
     fingerprint: string,
     accountId: string | null,
   ): Promise<ParseRecipe | null>;
+  /** IMP-07@engine FR 1: the templates that order the variants of a new-engine reading; absent — none do. */
+  orderingTemplates?(
+    householdId: string,
+    signature: FormatSignature,
+    accountId: string | null,
+  ): Promise<readonly OrderingTemplate[]>;
   /** IMP-07 FR 7: the template of a similar format (not applied); absent — none is looked for. */
   similarFormat?(
     householdId: string,
@@ -863,8 +870,12 @@ export async function runParse(
   let match: AccountPick | null = null;
   let reissued: readonly string[] = [];
   let spaceCandidates: readonly AccountCandidate[] | null = null;
+  // ENG-09@engine FR 10: with the new engine a template is never applied by itself, it only orders the card's variants.
+  const engineReads = !corrected && !!ports.readEngine && !!(await ports.newEngine?.(householdId));
+  const readOwn = (statement: StatementOptions) =>
+    readFile(ports, householdId, parse, bytes, statement, accountId, !engineReads);
   try {
-    read = await readFile(ports, householdId, parse, bytes, statementFor(chosen), accountId);
+    read = await readOwn(statementFor(chosen));
     // IMP-08 FR 2 (row 230b): the file's account among the space's accounts (`accountFor`). A file the person chose no
     // account for gets the one that fits, and is parsed again for it (its currencies and kind change the checks).
     if (ports.candidates) {
@@ -878,7 +889,7 @@ export async function runParse(
         if (found) {
           account = found;
           accountId = match.accountId;
-          read = await readFile(ports, householdId, parse, bytes, statementFor(found), accountId);
+          read = await readOwn(statementFor(found));
         } else match = { kind: "none" };
       }
     }
@@ -886,7 +897,7 @@ export async function runParse(
     // column of categories is read as a statement (the bank's categories); the answer, once given, is stored and wins.
     if (job.initial === true && !asStatement && read.parsed.checks.card?.categoryQuestion === true) {
       asStatement = true;
-      read = await readFile(ports, householdId, parse, bytes, statementFor(account), accountId);
+      read = await readOwn(statementFor(account));
     }
   } catch (error) {
     if (error instanceof ParseRefused) return refuse(error.code);
@@ -1155,6 +1166,8 @@ async function readFile(
   statement: StatementOptions,
   /** The file's account (chosen or picked), whose templates come first (IMP-07 FR 6); null — none. */
   accountId: string | null,
+  /** Whether a template of the file's format is applied by itself; one the parse names is applied always. */
+  automatic: boolean,
 ): Promise<Read> {
   const recipe = parse.recipeId ? await ports.recipe(householdId, parse.recipeId) : null;
   if (recipe) {
@@ -1187,6 +1200,8 @@ async function readFile(
       signature && ports.similarFormat ? await ports.similarFormat(householdId, signature, accountId) : null;
     return { parsed, recipe: null, recipeFormat: null, similar, signature: signature ?? null };
   }
+  if (!automatic)
+    return { parsed, recipe: null, recipeFormat: null, signature: parsed.reading.format?.signature ?? null };
   return {
     parsed: await withRecipe(ports, householdId, bytes, statement, found),
     recipe: found,

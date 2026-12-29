@@ -1,13 +1,15 @@
 // ENG-08@engine FR 6: what the new engine read in one file of a batch, with the person's answers in force — as it is
 // shown: no digest, and no whole account number, IBAN or card number in any text of the file.
 import { Decimal } from "@willowsum/domain-kernel";
-import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";
-import { maskCells } from "../domain/index.ts";
+import type { EngineAnswers, EngineReading, FormatSignature } from "../../file-parsers/index.ts";
+import { accountFor, maskCells } from "../domain/index.ts";
 import type { RememberedField, RememberedTable } from "./account-memory.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { without } from "./engine-answers.ts";
 import { parsePurpose, storedAnswers, type SealedParse } from "./parse.ts";
 import type { ReparseContext } from "./reparse.ts";
+import type { FileReview } from "./review.ts";
+import { orderByTemplates, type OrderedVariant } from "./template-order.ts";
 
 /** An id of the app: its digit groups are not a number of the person's. */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -238,6 +240,20 @@ export interface EngineReadingView {
 
 type ReadingContext = Pick<ReparseContext, "run" | "open" | "ports" | "householdId">;
 
+/**
+ * IMP-07@engine FR 1: the templates of the file's format. A template of an account counts only where the card number or
+ * IBAN printed in the file names that account: neither the person's choice of account nor the bank's name does.
+ */
+async function templatesOf(ctx: ReadingContext, signature: FormatSignature, review: FileReview | undefined) {
+  const { ports, householdId } = ctx;
+  if (!ports.orderingTemplates) return [];
+  const detected = review?.checks.detected;
+  const match =
+    detected?.mask && ports.candidates ? accountFor(detected, await ports.candidates(householdId)) : null;
+  const named = match?.kind === "picked" && match.by === "number" ? match.accountId : null;
+  return ports.orderingTemplates(householdId, signature, named);
+}
+
 /** The file's reading, opened; null as `engineReadingOf`. */
 async function sealedReadingOf(ctx: ReadingContext, batchId: string, batchFileId: string) {
   const found = await ctx.run(async (tx) => {
@@ -250,6 +266,7 @@ async function sealedReadingOf(ctx: ReadingContext, batchId: string, batchFileId
     return {
       parse,
       rowsSealed: parse.rowsSealed,
+      review: (await tx.reviews(batchId)).find((r) => r.batchFileId === batchFileId),
       answers: await storedAnswers(tx, ctx.ports, ctx.householdId, batchFileId),
     };
   });
@@ -257,7 +274,7 @@ async function sealedReadingOf(ctx: ReadingContext, batchId: string, batchFileId
   const { parseId } = found.parse;
   const plain = await ctx.open(parsePurpose(batchFileId, parseId), found.rowsSealed);
   const { engine, remembered } = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  return engine ? { parseId, engine, remembered: remembered ?? [], answers: found.answers } : null;
+  return engine ? { ...found, parseId, engine, remembered: remembered ?? [] } : null;
 }
 
 /** Null — the space is not on the new engine, or the file's parse has no reading of it. Nothing is written. */
@@ -270,6 +287,10 @@ export async function engineReadingOf(
   if (!found) return null;
   const { parseId, engine } = found;
   const offers = shownRemembered(engine.open, found.remembered);
+  const { fileFormat } = found.parse;
+  const templates =
+    fileFormat && engine.open.length > 0 ? await templatesOf(ctx, fileFormat, found.review) : [];
+  const open = orderByTemplates(engine.open, engine.tables, templates);
   const rows = rowCounts(engine);
   // An answer a later parse of the file could not use stays kept, and is not told as in force.
   const { balance, ...answers } = without(found.answers, engine.rejected).answers;
@@ -278,9 +299,11 @@ export async function engineReadingOf(
     balanceEntry: engine.balanceEntry ?? null,
     reading: maskedAll({
       status: engine.status,
-      open: engine.open.map((field) => ({
+      open: open.map((field) => ({
         ...field,
-        variants: field.variants.map((v) => (v.reads ? { ...v, reads: plainMoney(v.reads) } : v)),
+        variants: field.variants.map((v: OrderedVariant): OrderedVariant =>
+          v.reads ? { ...v, reads: plainMoney(v.reads) } : v,
+        ),
       })),
       // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
       blocks: engine.blocks.map((block) => ({

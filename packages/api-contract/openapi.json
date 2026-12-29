@@ -57454,6 +57454,22 @@
                                               }
                                             ]
                                           }
+                                        },
+                                        "from": {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "x-extensible-enum": true
+                                            },
+                                            "name": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [

@@ -2,6 +2,7 @@
 // Uses ports; adapters are wired in ../index.ts.
 export { readOptionsOf, recipeFromAnalysis, rulesOf, validateRecipe } from "./validate.ts";
 export * from "./recipes.ts";
+export { SIMILAR_FORMAT_FROM, templatesForOrdering, type OrderingTemplate } from "./ordering.ts";
 export { applyHandOff, type RecipesAudit } from "./hand-off.ts";
 export {
   checkLibrarySource,
