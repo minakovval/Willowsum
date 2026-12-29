@@ -118,6 +118,10 @@ export interface ChecksumQuestion extends Base {
   readonly difference: string | null;
   readonly choices: readonly BalanceChoice[];
 }
+/** The rows of a file read by the new engine that the person is asked to look at. */
+export interface LookedQuestion extends Base {
+  readonly kind: "looked";
+}
 export interface FlagQuestion extends Base {
   readonly kind: "flag";
   readonly code: ReviewFile["flags"][number]["code"];
@@ -139,7 +143,8 @@ export type Question =
   | ErrorsQuestion
   | ChecksumQuestion
   | FlagQuestion
-  | HistoryQuestion;
+  | HistoryQuestion
+  | LookedQuestion;
 
 /** What the step reads about one file besides the batch's readiness. */
 export interface FileData {
@@ -288,6 +293,22 @@ export function questionsOf(
         choices: waiting?.choices ?? ["update", "keep"],
       });
     }
+    // ENG-07@engine FR 14: the rows of a settled reading wait to be looked at; with a sum that does not add up the
+    // same card asks both.
+    // Of a file read the old way the same refusal speaks of its error rows.
+    const unlooked =
+      file.engine?.length === 0 &&
+      readiness.refusals.some(
+        (r) => r.code === "review-rows" && r.files.some((f) => f.fileId === file.fileId),
+      );
+    if (unlooked && !sum)
+      out.push({
+        id: `looked:${file.fileId}`,
+        kind: "looked",
+        fileId: file.fileId,
+        row: null,
+        blocking: true,
+      });
     // IMP-08@engine FR 3: of a file read by the new engine the date order, the number and the sign are asked by its
     // confirmation card alone.
     const date = file.engine ? null : dateQuestion(file, review, d);
