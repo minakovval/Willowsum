@@ -230,7 +230,8 @@ export function CurrencyDialog({
   const apply = async () => {
     setApplying(true);
     setApplyError(null);
-    const out = await onApply(choice);
+    // Whatever is thrown is a failed apply: the dialog is not left busy.
+    const out = await onApply(choice).catch((): Outcome<unknown> => ({ ok: false, kind: "network" }));
     if (out.ok) return onClose();
     setApplying(false);
     const issue = issueOf(out);

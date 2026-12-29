@@ -454,6 +454,18 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(polls).toBe(1);
   });
 
+  it("IMP-08@main-flows FR 7: a parse answer that names nothing pending closes the dialog after «Застосувати»", async () => {
+    // No `progress` at all: nothing is named as still being read.
+    const { client } = api(() => [travel(WRONG)], {
+      [`GET /v1/import/batches/${BATCH}/parse`]: () => ({ status: 200, body: { files: [] } }),
+    });
+    renderAt(at, client);
+    await ready();
+    await applyUah();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(loadError()).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 6: «Рахунки» entered while a file is still read waits for it, with no error", async () => {
     POLLING.ms = 5;
     const server = reading_(() => 3);

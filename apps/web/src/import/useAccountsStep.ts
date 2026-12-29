@@ -272,7 +272,8 @@ export function useAccountsStep(
     async (stopOnFailure = false) => {
       for (let tries = 0; tries < REREAD_TRIES && alive.current; tries++) {
         const p = await bounded(loadParse(api, batchId));
-        if (p.ok && p.data.progress.pending === 0) return alive.current;
+        // An answer that names nothing pending, `progress` or not, has nothing left to wait for.
+        if (p.ok && !p.data.progress?.pending) return alive.current;
         if (!p.ok && stopOnFailure) return false;
         await sleep(POLLING.ms);
       }
