@@ -10,7 +10,10 @@ export interface AccountMatch {
   readonly keys: ReadonlyMap<string, string>;
   /** Every account of both readings is matched (IMP-15 FR 7: the confirmation of a wide file's accounts). */
   readonly all: boolean;
-  /** Neither reading has a list of accounts and the file's currency is the same: its one account is the same. */
+  /**
+   * Neither reading has a list of accounts: the file's one account is the same, unless a currency known before is now
+   * another. A currency not told before and told now is no other account (ENG-08@engine FR 7).
+   */
   readonly own: boolean;
 }
 
@@ -26,8 +29,11 @@ function uniqueIdentities(found: FileAccounts): Map<string, string> {
 
 export function matchAccounts(before: StatementChecks, after: StatementChecks): AccountMatch {
   const [old, now] = [before.accounts, after.accounts];
-  if (!old || !now)
-    return { keys: new Map(), all: false, own: !old && !now && before.currency === after.currency };
+  if (!old || !now) {
+    // The new engine tells the currency only once the amounts are read: before an answer about a row there is none.
+    const currency = before.currency === null || before.currency === after.currency;
+    return { keys: new Map(), all: false, own: !old && !now && currency };
+  }
   const next = uniqueIdentities(now);
   const keys = new Map(
     [...uniqueIdentities(old)].flatMap(([id, key]) => {

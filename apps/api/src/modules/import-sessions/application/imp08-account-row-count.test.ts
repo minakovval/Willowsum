@@ -82,3 +82,27 @@ describe("IMP-08@main-flows FR 6: the count of a statement's row", () => {
     expect(both(null).map((r) => [r.parts.length, r.rowCount])).toEqual([[2, null]]);
   });
 });
+
+describe("ENG-08@engine AC 12: rows a table's question keeps unread are still the account's rows", () => {
+  const waiting = (table: number | null): FileReview => {
+    const f = review(1, 0);
+    return {
+      ...f,
+      checks: {
+        ...f.checks,
+        flags: [],
+        card: { rows: { parsed: 0, inTable: 66 } },
+        engine: { open: [{ field: table === null ? "account" : "date-order", table }] },
+      } as unknown as StatementChecks,
+    };
+  };
+  const count = (f: FileReview) => accountRows([f], [])[0]!.rowCount;
+
+  it("ENG-08@engine AC 12: every row of the table while its question is open", () => {
+    expect(count(waiting(0))).toBe(66);
+  });
+
+  it("ENG-08@engine AC 12: a question about the file leaves the recorded count", () => {
+    expect(count(waiting(null))).toBe(0);
+  });
+});
