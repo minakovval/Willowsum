@@ -115,16 +115,24 @@ export function ConfirmCard(props: {
     onAnswer(answers);
   };
   const filled = (f: CardField) => f.remembered?.mark === "as-previous" && !editing.has(f.key);
-  const remembered = model.fields.filter(filled).map((f) => f.remembered!.answers);
+  // ENG-09@engine FR 3: stands on the hints of its table, so only while memory fills every question of it.
+  const hinted = model.hinted.filter((h) => {
+    const asked = model.fields.filter((f) => f.tables?.includes(h.table) ?? true);
+    return asked.length > 0 && asked.every(filled);
+  });
+  const memory = [...model.fields.filter(filled).map((f) => ({ key: f.key, ...f.remembered! })), ...hinted];
+  const remembered = memory.map((m) => m.answers);
   // ENG-09@engine FR 9: said once for a table, under the first row memory fills from it.
   const told = new Set<number>();
   const uncheckedAt = new Set(
-    model.fields.filter(filled).flatMap((f) => {
-      const news = f.remembered!.unchecked.filter((table) => !told.has(table));
+    memory.flatMap((m) => {
+      const news = m.unchecked.filter((table) => !told.has(table));
       for (const table of news) told.add(table);
-      return news.length > 0 ? [f.key] : [];
+      return news.length > 0 ? [m.key] : [];
     }),
   );
+  const unchecked = (key: string) =>
+    uncheckedAt.has(key) ? <p className="imp-note">{t("importCard.unchecked")}</p> : null;
   // A note's own «Виправити правила» is not repeated in the footer.
   const rulesNoted = model.fields.some((f) => f.note?.to === "rules" && !filled(f));
   const several = model.fields.length > 1;
@@ -156,6 +164,8 @@ export function ConfirmCard(props: {
             {...(several && { ariaLabel: changeName(f) })}
             onClick={() => {
               opened.current = f.key;
+              // A refused «Підтвердити» is not sent again with what is being changed.
+              setSent(null);
               setEditing(new Set([...editing, f.key]));
             }}
           />
@@ -223,7 +233,17 @@ export function ConfirmCard(props: {
           {f.reopened ? <Badge tone="attention" label={t("importCard.again")} /> : null}
           {f.remembered && f.remembered.mark !== "as-previous" ? markOf(f) : null}
           {body(f)}
-          {uncheckedAt.has(f.key) ? <p className="imp-note">{t("importCard.unchecked")}</p> : null}
+          {unchecked(f.key)}
+        </div>
+      ))}
+      {hinted.map((h) => (
+        <div key={h.key} className="imp-card-field">
+          <h4>{h.heading}</h4>
+          <div className="imp-card-filled">
+            <Lines option={h} />
+            <Badge tone="info" label={t("importCard.mark.as-previous")} />
+          </div>
+          {unchecked(h.key)}
         </div>
       ))}
       <p className="imp-note" role="status" aria-live="polite">

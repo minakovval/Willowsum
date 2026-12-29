@@ -6,7 +6,7 @@ import {
   type Locale,
   type MessageKey,
 } from "@willowsum/i18n";
-import type { Answers, OpenField, Read, Reading } from "./readingApi.ts";
+import type { Answers, OpenField, Read, Reading, RememberedField } from "./readingApi.ts";
 
 /** ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: a file's confirmation card. Pure; money stays text.
  * No text names an encoding, a format, a role, a column letter or a field code. */
@@ -42,6 +42,8 @@ export interface CardField {
     readonly unchecked: readonly number[];
   } | null;
   readonly reopened: boolean;
+  /** The tables the question is about; null — the whole file. */
+  readonly tables: readonly number[] | null;
   /** The row of the file that tells this field apart from another of the same name; null: none has it. */
   readonly row: number | null;
   /** A field with no variants: the sentence and where to go. */
@@ -50,9 +52,20 @@ export interface CardField {
 
 type Mark = "as-previous" | "format-changed" | "conflict" | "differs-this-time";
 
+/** ENG-09@engine FR 3: a remembered answer that is not asked, because it stands on the hints of its table. */
+export interface HintedAnswer {
+  readonly key: string;
+  readonly table: number;
+  readonly heading: string;
+  readonly lines: readonly Sentence[];
+  readonly answers: Answers;
+  readonly unchecked: readonly number[];
+}
+
 export interface CardModel {
   readonly joint: boolean;
   readonly fields: readonly CardField[];
+  readonly hinted: readonly HintedAnswer[];
   /** IMP-08@engine FR 3: how many questions this card adds to the title of the step. */
   readonly questions: number;
   /** How many rows of the file an answer affects. */
@@ -409,7 +422,7 @@ function sharedRows(fields: readonly OpenField[]): boolean {
   return fields.every((f) => list(f) === list(first));
 }
 
-function headingOf(field: OpenField, w: Words): string {
+function headingOf(field: { readonly field: string }, w: Words): string {
   return w(`heading.${HEADINGS.has(field.field) ? field.field : "unknown"}`);
 }
 
@@ -420,10 +433,63 @@ function noteOf(field: OpenField, locale: Locale, w: Words): NonNullable<CardFie
   return { to: "rules", text: w("note.rules", { button: translate(locale, "importRules.open") }) };
 }
 
+const tablesOf = (f: OpenField): readonly number[] | null =>
+  f.tables ?? (f.table === null ? null : [f.table]);
+
+/**
+ * Whether every value of a table's answers has words of its own: nothing is sent that the card does not say. An item
+ * the words would not tell apart (a state, a record, the sign of one row) counts as having none.
+ */
+function saidWhole(table: object, key: string, reading: Reading, ctx: CardContext, w: Words): boolean {
+  return Object.entries(table).every(
+    ([name, value]) =>
+      name !== "states" &&
+      name !== "recordClasses" &&
+      [value].flat().every((item: { readonly field?: unknown }) => {
+        if (item.field === "row") return false;
+        const one = { [name]: Array.isArray(value) ? [item] : item };
+        return answerWords({ tables: { [key]: one } }, reading, ctx, w).length > 0;
+      }),
+  );
+}
+
+/** The `afterHints` answers the card can say whole; `unasked` are the blocking fields it has no question for. */
+function hintedOf(
+  unasked: readonly OpenField[],
+  reading: Reading,
+  ctx: CardContext,
+  w: Words,
+): HintedAnswer[] {
+  return (reading.remembered ?? []).flatMap((r) => {
+    if (unasked.some((f) => tablesOf(f)?.includes(r.table) ?? true)) return [];
+    const key = String(r.table);
+    return r.fields.flatMap((x: RememberedField, i): HintedAnswer[] => {
+      const table = x.answers.tables?.[key];
+      // Only what is of this table alone: the hints of another one are not looked at.
+      const alone =
+        Object.keys(x.answers).join() === "tables" && Object.keys(x.answers.tables!).join() === key;
+      if (!x.afterHints || x.mark !== "as-previous" || !table || !alone) return [];
+      if (reading.open.some((o) => o.field === x.field && o.table === r.table)) return [];
+      const words = answerWords(x.answers, reading, ctx, w);
+      if (words.length === 0 || !saidWhole(table, key, reading, ctx, w)) return [];
+      return [
+        {
+          key: `${key}:${x.field}:${i}`,
+          table: r.table,
+          heading: headingOf(x, w),
+          lines: [joined(words)],
+          answers: x.answers,
+          unchecked: r.checked === false ? [r.table] : [],
+        },
+      ];
+    });
+  });
+}
+
 function rowsAffected(fields: readonly OpenField[], reading: Reading): number {
   const all = reading.tables.reduce((n, t) => n + t.rows, 0);
   const of = (f: OpenField) => {
-    const tables = f.tables ?? (f.table === null ? null : [f.table]);
+    const tables = tablesOf(f);
     if (tables) return reading.tables.reduce((n, t) => n + (tables.includes(t.firstRecord) ? t.rows : 0), 0);
     return f.block === null ? all : (reading.blocks.find((b) => b.id === f.block)?.records ?? all);
   };
@@ -460,6 +526,7 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
       options,
       remembered: rememberedOf([f], options, open, reading, ctx, w),
       reopened: reopened(f),
+      tables: tablesOf(f),
       note: f.variants.length > 0 ? null : noteOf(f, ctx.locale, w),
     };
   };
@@ -472,6 +539,7 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
       options,
       remembered: rememberedOf(rowed, options, open, reading, ctx, w),
       reopened: rowed.some(reopened),
+      tables: rowed.some((f) => tablesOf(f) === null) ? null : rowed.flatMap((f) => tablesOf(f)!),
       note: null,
     };
   };
@@ -486,7 +554,9 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
       }),
     ),
   ];
-  return { joint, fields, questions: fields.length, rows: rowsAffected(open, reading), examples };
+  const unasked = asked.filter((f) => !open.includes(f));
+  const hinted = hintedOf(unasked, reading, ctx, w);
+  return { joint, fields, hinted, questions: fields.length, rows: rowsAffected(open, reading), examples };
 }
 
 /** What tells one item of a list answer from another, as the server merges them; other values are replaced. */
