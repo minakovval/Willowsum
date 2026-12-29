@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-29T16:16:15.061Z",
+  "builtAt": "2026-12-29T16:56:25.510Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -1052,33 +1052,16 @@
       "state": "у нормі"
     },
     {
-      "id": "d28-ds",
-      "title": "Реліз ds",
-      "question": "Релізи: стан і прогноз",
-      "owner": "розробка",
-      "href": "#week",
-      "value": 1.3,
-      "unit": "тижнів до готовності",
-      "parts": [
-        "SP залишилось: 12",
-        "прогноз: 2027-01-21",
-        "стан: active"
-      ],
-      "threshold": 12,
-      "over": false,
-      "state": "у нормі"
-    },
-    {
       "id": "d28-screens",
       "title": "Реліз screens",
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 1.3,
+      "value": 1.2,
       "unit": "тижнів до готовності",
       "parts": [
         "SP залишилось: немає даних",
-        "прогноз: 2027-01-21",
+        "прогноз: 2027-01-14",
         "стан: planned"
       ],
       "threshold": 12,
@@ -1091,11 +1074,11 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 2,
+      "value": 1.9,
       "unit": "тижнів до готовності",
       "parts": [
         "SP залишилось: 140",
-        "прогноз: 2027-01-28",
+        "прогноз: 2027-01-21",
         "стан: planned"
       ],
       "threshold": 12,
@@ -1108,10 +1091,27 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 3.5,
+      "value": 3.4,
       "unit": "тижнів до готовності",
       "parts": [
         "SP залишилось: 210",
+        "прогноз: 2027-02-04",
+        "стан: planned"
+      ],
+      "threshold": 12,
+      "over": false,
+      "state": "у нормі"
+    },
+    {
+      "id": "d28-shop-orders",
+      "title": "Реліз shop-orders",
+      "question": "Релізи: стан і прогноз",
+      "owner": "розробка",
+      "href": "#week",
+      "value": 3.4,
+      "unit": "тижнів до готовності",
+      "parts": [
+        "SP залишилось: немає даних",
         "прогноз: 2027-02-04",
         "стан: planned"
       ],
@@ -1125,21 +1125,21 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 750,
+      "value": 738,
       "unit": "пунктів вимог",
       "parts": [
-        "PoC: 2605 → 2633",
+        "PoC: 2608 → 2633",
         "main-flows: 393 → 428",
         "engine: 0 → 340",
         "accounts: 1258 → 1358",
         "import: 800 → 844",
         "ds: 709 → 840",
-        "budget: 781 → 793",
-        "family: 2842 → 2860",
+        "budget: 784 → 793",
+        "family: 2845 → 2860",
         "web-mobile: 982 → 983",
         "capital-1: 885 → 900",
         "beta: 880 → 881",
-        "billing: 2384 → 2408",
+        "billing: 2387 → 2408",
         "mobile-apps: 2192 → 2191"
       ],
       "threshold": 20,
@@ -1165,7 +1165,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 268.2,
+      "value": 269.6,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-29",
@@ -1184,17 +1184,16 @@
       "href": "#week",
       "value": 91,
       "unit": "днів (найбільший)",
-      "have": 35,
-      "of": 35,
+      "have": 34,
+      "of": 34,
       "parts": [
         "main-flows: +7 дн.",
         "cloud: +7 дн.",
         "admin: +7 дн.",
         "accounts: +7 дн.",
         "import: +14 дн.",
-        "ds: +21 дн.",
-        "screens: +21 дн.",
-        "budget: +28 дн.",
+        "screens: +14 дн.",
+        "budget: +21 дн.",
         "family: +35 дн.",
         "shop-orders: +35 дн.",
         "web-mobile: +35 дн.",
@@ -1207,7 +1206,7 @@
         "beta: +70 дн.",
         "ocr-ltr: +70 дн.",
         "ocr-rtl-cjk: +70 дн.",
-        "aggregators: +77 дн.",
+        "aggregators: +70 дн.",
         "billing: +77 дн.",
         "vault: +91 дн.",
         "billing-2: +91 дн.",
@@ -1259,7 +1258,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 10334,
+      "value": 10374,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
@@ -1271,10 +1270,10 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 16.1,
+      "value": 15.7,
       "unit": "%",
-      "have": 35,
-      "of": 217,
+      "have": 34,
+      "of": 216,
       "parts": [
         "виправлених записів: 1",
         "відновлених записів: 0"
@@ -1300,8 +1299,8 @@
   "numbers": {
     "blocks": 46,
     "withValue": 32,
-    "have": 70,
-    "of": 434
+    "have": 68,
+    "of": 432
   },
   "resources": {
     "schema": 1,
