@@ -214,6 +214,8 @@ export function useAccountsStep(
   was.current = rows;
   const recent = useRef(new Set<string>());
   const engineSeen = useRef(false);
+  /** The rows as listed after a wait for a file read again; null — the rows on screen are the newest. */
+  const anew = useRef<Listed | null>(null);
   /** The parse was read at least once: until then nothing says which reading a file had, and nothing is chosen. */
   const parseRead = useRef(false);
   const [parseUnread, setParseUnread] = useState(false);
@@ -276,12 +278,41 @@ export function useAccountsStep(
         unsaved.current.delete(id);
         refusals.current.delete(id);
       };
+      const shownBefore = byId(all);
+      let strayed = false;
+      // Read again, a key may name another account of the file: a choice made on the rows before is not sent over it,
+      // nor to it («Додати до іншого…»), nor is an offer the server no longer makes. Said, and the step is read anew.
+      const dropStrays = () => {
+        const listed = anew.current;
+        if (!listed) return;
+        const next = new Map(current.current);
+        const lost = new Map<string, number>();
+        let dropped = false;
+        for (const [id, c] of [...pending]) {
+          const offer = listed.get(id)?.proposed;
+          const offered = !suggested.current.has(id) || (!!offer?.sure && offer.accountId === c.accountId);
+          if (offered && keptChoice(c, id, shownBefore, listed)) continue;
+          dropped = true;
+          pending.delete(id);
+          forget(id);
+          next.delete(id);
+          const { fileId } = shownBefore.get(id)!.parts[0]!;
+          if (!suggested.current.delete(id)) lost.set(fileId, (lost.get(fileId) ?? 0) + 1);
+        }
+        if (!dropped) return;
+        strayed = true;
+        put(next);
+        for (const [fileId, count] of lost)
+          onAnswered(fileId, { decisionsLost: [{ kind: "file-account", count, accounts: [] }] });
+        setRound((n) => n + 1);
+      };
       // Publishes what is left unsaved: a failure of no row's sake stays while such a row is left.
       const publish = (failure: SaveFailure | null) => {
         setRefused(new Map(refusals.current));
         const left = [...unsaved.current].some((id) => !refusals.current.has(id));
         setSaveFailed((old) => (left ? (failure ?? old ?? "general") : null));
       };
+      dropStrays();
       for (;;) {
         const decisions: FileAccountDecision[] = [];
         const owners: string[] = [];
@@ -308,7 +339,7 @@ export function useAccountsStep(
           const whole = [...changed.keys()].every((id) => !refusals.current.has(id) || pending.has(id));
           for (const id of pending.keys()) forget(id);
           publish(null);
-          return whole;
+          return whole && !strayed;
         }
         const why = blockOf(failed.out);
         if (why && !blockedOnce && failed.chunk.some((d) => d.action === "create")) {
@@ -343,20 +374,16 @@ export function useAccountsStep(
           const ready = (await settled()) && (await loadAccountRows(api, batchId));
           if (!alive.current) return false;
           if (ready && ready.ok) {
-            const before = byId(all);
-            const listed = byId(arranged(ready.data.accounts, naming.current));
-            // Read again, a key may name another account of the file: such a choice is not sent over it.
-            const moved = [...pending.keys()].filter((id) => !sameListed(before.get(id), listed.get(id)));
-            if (moved.length === 0) {
-              // The newest choice of the person wins; one that is not complete yet is not sent.
-              for (const id of pending.keys()) {
-                const now = current.current.get(id);
-                const row = before.get(id);
-                if (now && row && complete(now, row)) pending.set(id, now);
-                else pending.delete(id);
-              }
-              continue;
+            anew.current = byId(arranged(ready.data.accounts, naming.current));
+            // The newest choice of the person wins; one that is not complete yet is not sent.
+            for (const id of [...pending.keys()]) {
+              const now = current.current.get(id);
+              const row = shownBefore.get(id);
+              if (now && row && complete(now, row)) pending.set(id, now);
+              else pending.delete(id);
             }
+            dropStrays();
+            continue;
           }
         }
         // These choices were not judged this time: an older refusal of the row is not their reason.
@@ -368,7 +395,7 @@ export function useAccountsStep(
         return false;
       }
     },
-    [api, batchId, put, settled],
+    [api, batchId, put, settled, onAnswered],
   );
   /**
    * The saves, one after another in the order the choices were made: a later choice is never overwritten by an earlier
@@ -490,7 +517,8 @@ export function useAccountsStep(
           initial.set(id, again);
           if (!complete(again, row)) continue;
           if (row.offer && !saved && !own) held.current.add(id);
-          else fresh.set(id, again);
+          // Half a balance is not sent: the field's own leaving saves it.
+          else if (!typed.current.has(id)) fresh.set(id, again);
         } else if (saved) initial.set(id, saved);
         else if (row.accountId) {
           // A file already bound to an account (chosen on its card or found): that account, nothing to save.
@@ -536,6 +564,7 @@ export function useAccountsStep(
         }
       setFacts(named);
       setRows(sorted);
+      anew.current = null;
       setExisting(a.data);
       put(initial);
       // The rows are read again: what the server has is on screen, no choice is left unsaved.
@@ -555,6 +584,7 @@ export function useAccountsStep(
     (id: string, picked: Choice, remember?: Undo) => {
       let choice = picked;
       suggested.current.delete(id);
+      typed.current.delete(id);
       const next = new Map(current.current);
       const old = next.get(id);
       if (choice.action === "merge" && old && old.action !== "merge") before.current.set(id, old);
@@ -636,17 +666,21 @@ export function useAccountsStep(
 
   /** ENG-08@engine FR 7: what the last preview said the choice drops, by file: said once the choice is saved. */
   const previewed = useRef<readonly (readonly [string, Undone])[]>([]);
+  const previews = useRef(0);
   /** FR 7: what another currency of the row's account would change; nothing is stored. */
   const previewCurrency = useCallback(
     async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<CurrencyPreview>> => {
       const row = rows.find((x) => rowId(x) === id)!;
       const keys = keysOf(row);
+      const asked = ++previews.current;
       const all = await Promise.all(
         keys.map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
       );
       const bad = all.find((o) => !o.ok);
       if (bad) return bad;
-      previewed.current = all.flatMap((o, i) => (o.ok ? [[keys[i]!.fileId, o.data] as const] : []));
+      // An earlier choice's preview that comes late is not the one applied.
+      if (asked === previews.current)
+        previewed.current = all.flatMap((o, i) => (o.ok ? [[keys[i]!.fileId, o.data] as const] : []));
       return { ok: true, data: joined(all.flatMap((o) => (o.ok ? [o.data] : []))) };
     },
     [api, batchId, rows],
@@ -680,6 +714,7 @@ export function useAccountsStep(
         put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
       }
       setRows(next);
+      anew.current = null;
       const had = current.current.get(id);
       const mine = again && had ? reoffered(had, row, again) : had;
       if (mine && mine !== had) put(new Map(current.current).set(id, mine));
@@ -732,6 +767,7 @@ export function useAccountsStep(
           choices.set(id, c);
         }
         setRows(next);
+        anew.current = null;
         put(choices);
         setUndo(null);
         if (fresh.size > 0) void save(next, fresh);

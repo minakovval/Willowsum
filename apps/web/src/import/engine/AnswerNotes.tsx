@@ -11,6 +11,17 @@ export interface Undone {
   readonly decisionsLost?: Answered["decisionsLost"];
 }
 
+/** The losses of two answers of one file, by kind. */
+function added(before: Answered["decisionsLost"], now: Answered["decisionsLost"]): Answered["decisionsLost"] {
+  const all = new Map(before.map((l) => [l.kind, l]));
+  for (const l of now) {
+    const old = all.get(l.kind);
+    const accounts = new Map([...(old?.accounts ?? []), ...l.accounts].map((a) => [a.name, a]));
+    all.set(l.kind, { ...l, count: (old?.count ?? 0) + l.count, accounts: [...accounts.values()] });
+  }
+  return [...all.values()];
+}
+
 /** ENG-08@engine FR 7: what the answers of the step dropped, by file, until the person has done it again. */
 export function useAnswerNotes() {
   const [lost, setLost] = useState<ReadonlyMap<string, Answered["decisionsLost"]>>(new Map());
@@ -18,7 +29,8 @@ export function useAnswerNotes() {
   const [sumsDropped, setSumsDropped] = useState<ReadonlySet<string>>(new Set());
 
   const answered = useCallback((fileId: string, data: Undone, set: Answers = {}) => {
-    setLost((m) => new Map(m).set(fileId, data.decisionsLost ?? []));
+    // What an earlier answer dropped stays named: a later one that drops nothing says nothing about it.
+    setLost((m) => new Map(m).set(fileId, added(m.get(fileId) ?? [], data.decisionsLost ?? [])));
     const dropped = (data.reopened ?? []).some((r) => r.field === "debited");
     const typed = Object.values(set.tables ?? {}).some((x) => (x.debited?.length ?? 0) > 0);
     if (dropped || typed)
