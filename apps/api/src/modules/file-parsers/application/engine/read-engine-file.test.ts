@@ -1,6 +1,6 @@
 // ENG-08: the new engine reads a whole file, bytes in and plain data out. Every file here is invented.
-import { execFileSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { spawn, type ChildProcess } from "node:child_process";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { book, oneSheet, row, text, num } from "../../domain/engine/excel/testing.ts";
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
@@ -223,38 +223,80 @@ describe("ENG-08 the engine reads a whole file", () => {
   it("ENG-08: a book with no rows is refused", () => {
     expect(readEngineFile(oneSheet(""), ACCOUNT, {}, zlibUnzip).refused).not.toBeNull();
   });
+});
 
-  // The bound is the requirement's, and it is of the re-read: the first pass, which also warms the code up, is not timed.
-  it("ENG-08@engine FR 5: the second pass over 5000 rows, the re-read with an answer, takes under 2 s", () => {
-    const many = Array.from({ length: 5000 }, (_, i) => AMOUNTS[i % AMOUNTS.length]!);
-    let balance = 10_000_000;
-    const lines = [HEADER];
-    for (const [i, amount] of many.entries()) {
-      balance += amount;
-      const day = String(1 + Math.floor(i / 200)).padStart(2, "0");
-      lines.push(`${day}/05/2026;Shop ${i};${(amount / 100).toFixed(2)};${(balance / 100).toFixed(2)}`);
-    }
-    // CI runs the unit tests with v8 coverage, which doubles this time (1250 ms without, 2356 ms with): the reading is
-    // timed in a plain node process, where the code runs as the product runs it. One first pass, then one timed run.
-    const script = `
-      import { readFileSync } from "node:fs";
-      import { zlibUnzip } from ${moduleUrl("../../adapters/excel/unzip.ts")};
-      import { readEngineFile } from ${moduleUrl("./read-engine-file.ts")};
-      const file = new Uint8Array(readFileSync(0));
-      const input = ${JSON.stringify(ACCOUNT)};
-      readEngineFile(file, input, {}, zlibUnzip);
+// Two tests over one plain node process: starting it, the first pass and the timed second pass in one test outran
+// vitest's 5000 ms on a loaded machine. The first pass also warms the code up and is not timed.
+// CI runs the unit tests with v8 coverage, which doubles the time (1250 ms without, 2356 ms with): in a plain node
+// process the code runs as the product runs it.
+describe("ENG-08 the reading of 5000 rows and its re-read", () => {
+  const script = `
+    import { zlibUnzip } from ${moduleUrl("../../adapters/excel/unzip.ts")};
+    import { readEngineFile } from ${moduleUrl("./read-engine-file.ts")};
+    const input = ${JSON.stringify(ACCOUNT)};
+    process.on("message", ({ file, answers }) => {
       const started = performance.now();
-      const reading = readEngineFile(file, input, { tables: { "1": { dateOrder: "dmy" } } }, zlibUnzip);
+      const reading = readEngineFile(file, input, answers, zlibUnzip);
       const took = performance.now() - started;
       const operations = reading.tables.flatMap((table) => table.operations).length;
-      process.stdout.write(JSON.stringify({ took, operations }));
-    `;
-    const env = { ...process.env, NODE_OPTIONS: "", NODE_V8_COVERAGE: "" };
-    const run = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
-      input: bytes(lines),
-      env,
+      process.send({ took, operations });
     });
-    const { took, operations } = JSON.parse(run.toString()) as { took: number; operations: number };
+    process.send("ready");
+  `;
+  let balance = 10_000_000;
+  const lines = [HEADER];
+  for (let i = 0; i < 5000; i++) {
+    const amount = AMOUNTS[i % AMOUNTS.length]!;
+    balance += amount;
+    const day = String(1 + Math.floor(i / 200)).padStart(2, "0");
+    lines.push(`${day}/05/2026;Shop ${i};${(amount / 100).toFixed(2)};${(balance / 100).toFixed(2)}`);
+  }
+  const file = bytes(lines);
+
+  let child: ChildProcess;
+  /** The child's next message; its error or early end fails the wait instead of leaving it hanging. */
+  let reply: <T>() => Promise<T>;
+  beforeAll(async () => {
+    const env = { ...process.env, NODE_OPTIONS: "", NODE_V8_COVERAGE: "" };
+    child = spawn(process.execPath, ["--input-type=module", "--eval", script], {
+      env,
+      stdio: ["ignore", "ignore", "pipe", "ipc"],
+      serialization: "advanced",
+    });
+    let errors = "";
+    child.stderr!.on("data", (chunk) => (errors += chunk));
+    const ended = new Promise<never>((_, reject) => {
+      child.on("error", reject);
+      child.on("close", (code, signal) =>
+        reject(new Error(`the reading process ended (${signal ?? code}): ${errors}`)),
+      );
+    });
+    ended.catch(() => {}); // also ends in afterAll, when nothing waits
+    reply = <T>() => Promise.race([ended, new Promise<T>((done) => child.once("message", done as never))]);
+    await reply();
+  });
+  afterAll(() => {
+    child.kill();
+  });
+
+  type Pass = { took: number; operations: number };
+  const pass = (answers: EngineAnswers) => {
+    const next = reply<Pass>();
+    child.send({ file, answers });
+    return next;
+  };
+  // Run once, by whichever test asks first: the second test run alone still times a second pass.
+  let first: Promise<Pass> | undefined;
+  const firstPass = () => (first ??= pass({}));
+
+  it("ENG-08@engine FR 5: the first pass over 5000 rows reads 5000 operations", async () => {
+    expect((await firstPass()).operations).toBe(5000);
+  });
+
+  // The bound is the requirement's, and it is of the re-read.
+  it("ENG-08@engine FR 5: the second pass over 5000 rows, the re-read with an answer, takes under 2 s", async () => {
+    await firstPass();
+    const { took, operations } = await pass({ tables: { "1": { dateOrder: "dmy" } } });
     process.stdout.write(`ENG-08 FR 5: the second pass over 5000 rows took ${Math.round(took)} ms\n`);
     expect(operations).toBe(5000);
     expect(took).toBeLessThan(2000);
