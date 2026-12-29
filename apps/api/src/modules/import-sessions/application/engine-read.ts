@@ -14,9 +14,12 @@ import {
   type StatementParse,
 } from "../../file-parsers/index.ts";
 import type { ImportRecipesAccountMemory } from "../../import-recipes/index.ts";
+import { importedText, type ImportCandidates } from "../../transactions/index.ts";
+import { maskNumbers } from "../domain/mask.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import type { AccountOperation } from "./account-history.ts";
 import { fillFromMemory, type RememberedTable } from "./account-memory.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
@@ -54,7 +57,9 @@ export interface NewEnginePorts {
   ): Promise<BothReadings>;
   /** ENG-09@engine FR 3: the confirmed formats of an account, read for hints only; absent — there are none. */
   accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
-  /** Memory could not be read: the file is read without hints. */
+  /** ENG-09@engine FR 9: the account's operations the hints are compared with; absent — nothing is compared. */
+  accountOperations?: Pick<ImportCandidates, "page">;
+  /** Memory could not be read: the file is read without hints, or they stay not checked. */
   memoryFailed?(error: unknown): void;
 }
 
@@ -215,8 +220,63 @@ async function askedOf(
   return bare?.open.some(({ blocks }) => blocks) ?? false;
 }
 
+/** FR 9: the most operations of an account one file is compared with; over it the card is not checked. */
+const COMPARED_MAX = 20_000;
+const PAGE = 5_000;
+
+/** The account's imported operations of these days: not hidden, cancelled, rolled back or merged. */
+async function operationsOf(
+  port: Pick<ImportCandidates, "page">,
+  householdId: string,
+  accountId: string,
+  from: string,
+  to: string,
+): Promise<readonly AccountOperation[] | null> {
+  const out: AccountOperation[] = [];
+  let after: { date: string; id: string } | undefined;
+  for (let read = 0; read <= COMPARED_MAX;) {
+    const page = await port.page(householdId, { accountId, from, to, limit: PAGE, ...(after && { after }) });
+    for (const t of page) {
+      if (t.source !== "imported" || t.hidden || t.merged || t.bankStatus === "failed") continue;
+      const sum = t.bankAmount ?? t.amount;
+      out.push({ date: t.date, amount: sum.amount, currency: sum.currency, description: t.description });
+    }
+    read += page.length;
+    if (page.length < PAGE) return read > COMPARED_MAX ? null : out;
+    after = { date: page.at(-1)!.date, id: page.at(-1)!.transactionId };
+  }
+  return null;
+}
+
+/** What the hints of an account's file are compared with (FR 9); nothing is read until it is asked. */
+function historyOf(
+  tx: Previous,
+  ports: NewEnginePorts,
+  file: Omit<EngineFile, "old">,
+  made: EngineStatement,
+) {
+  const { accountOperations } = ports;
+  const { householdId, accountId, account } = file;
+  if (!accountOperations || accountId === null || account === null) return undefined;
+  return {
+    descriptions: new Map(
+      made.parsed.events.events.map((e) => [
+        e.row,
+        importedText(maskNumbers(e.description), "description") ?? null,
+      ]),
+    ),
+    currency: account.currencies.length === 1 ? account.currencies[0]! : null,
+    debt: file.debt,
+    operations: (from: string, to: string) =>
+      operationsOf(accountOperations, householdId, accountId, from, to),
+    previousEnd: async () => (await tx.previousStatement(accountId, file.batchId))?.bounds?.end ?? null,
+    failed: (error: unknown) => ports.memoryFailed?.(error),
+  };
+}
+
 /** `answer` with what memory offers for the fields it leaves open (ENG-09@engine FR 3): the reading itself is as it was. */
 async function withMemory(
+  tx: Previous,
   ports: NewEnginePorts,
   file: Omit<EngineFile, "old">,
   input: EngineInput,
@@ -229,6 +289,7 @@ async function withMemory(
   if (!accountMemory || !readEngine || accountId === null || account === null) return answer;
   if (!("made" in answer)) return answer;
   const run = (held: EngineAnswers) => readEngine(bytes, input, held);
+  const history = historyOf(tx, ports, file, answer.made);
   try {
     const remembered = await fillFromMemory({
       find: (table) => accountMemory.find(householdId, accountId, table),
@@ -238,6 +299,7 @@ async function withMemory(
       accountId,
       prior: file.remembered,
       reads: file.hintReads ?? HINT_READS,
+      ...(history && { history }),
     });
     return remembered.length > 0 ? { ...answer, remembered } : answer;
   } catch (error) {
@@ -263,7 +325,7 @@ export async function readAnew(
   const summed = await readAtRates(ports.rates, await run(given), given, run);
   const read = await balanced(ports, file, told, summed, given);
   const asked = await askedOf(ports, file.bytes, input, read, given);
-  return withMemory(ports, file, input, read, given, answerOf(file.old, read, told, asked));
+  return withMemory(tx, ports, file, input, read, given, answerOf(file.old, read, told, asked));
 }
 
 /**
@@ -287,5 +349,5 @@ export async function readBothAnew(
   const read = await balanced(ports, file, told, summed, answers);
   const asked = await askedOf(ports, file.bytes, input, read, answers);
   const answer = answerOf(old, read, told, asked);
-  return { old, answer: await withMemory(ports, file, input, read, answers, answer) };
+  return { old, answer: await withMemory(tx, ports, file, input, read, answers, answer) };
 }

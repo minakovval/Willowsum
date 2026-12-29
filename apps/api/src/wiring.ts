@@ -108,6 +108,7 @@ import {
   createLiabilitiesWorkerQueue,
 } from "./modules/liabilities/index.ts";
 import {
+  createImportCandidates,
   createImportedTransactions,
   createHoldSettlement,
   createTransferCandidates,
@@ -972,6 +973,8 @@ export function workerQueues(
                 // a history file's read (BUD-21 a) takes the same turns.
                 // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
                 newEngine: () => Promise.resolve(false),
+                // ENG-09@engine FR 9: the account's operations the hints are compared with.
+                accountOperations: createImportCandidates(databases.for("transactions")),
                 // ENG-09@engine FR 3: hints for the open fields, read only where the new engine is on.
                 accountMemory: createImportRecipesAccountMemory({
                   db: databases.for("import-recipes"),

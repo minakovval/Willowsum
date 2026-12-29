@@ -25991,6 +25991,7 @@ export interface operations {
                             parseId: string;
                             remembered?: {
                                 changedColumns: number[];
+                                checked?: boolean;
                                 fields: {
                                     answers: {
                                         accounts?: {

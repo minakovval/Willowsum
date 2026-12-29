@@ -42,6 +42,8 @@ export interface PrintedFigures {
   readonly turnoverOut?: PrintedFigure | null;
   readonly countIn?: PrintedFigure | null;
   readonly countOut?: PrintedFigure | null;
+  /** All operations, zeros too. */
+  readonly countAll?: PrintedFigure | null;
 }
 
 export interface PreviousStatement {
@@ -156,6 +158,7 @@ const ORDER: readonly CheckKind[] = [
   "printed-total",
   "count-in",
   "count-out",
+  "count-all",
 ];
 const BALANCE_KINDS = ORDER.slice(0, 4);
 
@@ -364,6 +367,11 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
   });
   // Both turnovers hold every amount between them.
   if (turnovers.every((made) => made.state === "passed")) covered.fill(1);
+
+  // The count of all operations proves no money: it covers nothing.
+  if (figures.countAll) {
+    compare("count-all", printed(figures.countAll), read ? new Decimal(n.toString()) : null, all);
+  }
 
   for (const { record, value, computed } of group.unmatched ?? []) {
     const made = compare("printed-total", { origin: "printed", record, value }, computed, [record]);
