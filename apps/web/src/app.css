@@ -1554,6 +1554,11 @@ code {
 }
 
 /* BUD-07@PoC c) S-141: the calendar of the month, its legend, the summary and the status column. Tokens only. */
+/* The day's list of «ще N» leaves the card: `.rec-card` clips. */
+.rec-calendar {
+  overflow: visible;
+}
+
 .rec-cal {
   display: grid;
   padding: 0 var(--ws-space-4) var(--ws-space-3);
@@ -1575,6 +1580,7 @@ code {
 }
 
 .rec-cal-cell {
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--ws-space-1);
@@ -1601,7 +1607,26 @@ code {
   list-style: none;
 }
 
-/* «ще N» and the day's list it opens. */
+/* «ще N» stands beside the day number, so every day keeps one height; then the day's list it opens. */
+.rec-cal-more {
+  position: absolute;
+  inset-block-start: calc(var(--ws-space-1) / 2);
+  inset-inline-end: calc(var(--ws-space-1) / 2);
+}
+
+.rec-cal-more .ws-popover-host > button {
+  min-height: var(--ws-space-5);
+  height: var(--ws-space-5);
+  padding: 0 calc(var(--ws-space-1) * 1.5);
+}
+
+/* A narrow cell has no room beside the number. */
+@media (max-width: 48rem) {
+  .rec-cal-more {
+    position: static;
+  }
+}
+
 .rec-cal-more .ws-popover {
   inline-size: calc(var(--ws-space-8) * 6);
   color: var(--ws-ink);

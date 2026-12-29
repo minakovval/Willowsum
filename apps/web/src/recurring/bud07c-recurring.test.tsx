@@ -850,8 +850,11 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     await screen.findByRole("table");
     const grid = screen.getByRole("grid", { name: "Календар" });
     const cell = grid.querySelector("[data-date='2026-11-10']") as HTMLElement;
-    expect(within(cell).getByText("Зарплата · Олена")).toBeTruthy();
-    expect(within(cell).getByText("Статус: Дохід не надійшов · 6 днів")).toBeTruthy();
+    // A day shows its first payment; the second one of the day is in the list of «ще 1».
+    fireEvent.click(within(cell).getByRole("button", { name: "ще 1" }));
+    const day = within(screen.getByRole("dialog", { name: /^Платежі 10\s/ }));
+    expect(day.getByText("Зарплата · Олена")).toBeTruthy();
+    expect(day.getByText("Статус: Дохід не надійшов · 6 днів")).toBeTruthy();
     expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe("2026-11-16");
     const legend = document.querySelector(".rec-legend") as HTMLElement;
     const titles = [...legend.querySelectorAll(".rec-legend-group > .rec-label")].map((e) => e.textContent);
@@ -962,6 +965,14 @@ describe("BUD-07@poc: a full day of the calendar and the account of a payment", 
     );
     const calendar = await screen.findByRole("grid", { name: "Календар" });
     const more = await within(calendar).findByRole("button", { name: /^ще \d+$/ });
+    const day = more.closest<HTMLElement>('[role="gridcell"]')!;
+    expect(
+      within(day)
+        .getAllByRole("listitem")
+        .filter((li) => li.matches(".rec-cal-item")),
+    ).toHaveLength(1);
+    expect(within(day).getByText("Платіж 1")).toBeTruthy();
+    expect(more.textContent).toBe("ще 9");
     fireEvent.click(more);
     const dialog = screen.getByRole("dialog", { name: /^Платежі 18\s/ });
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
@@ -970,6 +981,16 @@ describe("BUD-07@poc: a full day of the calendar and the account of a payment", 
     fireEvent.keyDown(close, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(more);
+  });
+
+  it("BUD-07@poc: a day with one payment has no «ще N» button", async () => {
+    vi.setSystemTime(new Date("2026-10-16T10:00:00Z"));
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const calendar = screen.getByRole("grid", { name: "Календар" });
+    const day = calendar.querySelector<HTMLElement>("[data-date='2026-10-10']")!;
+    expect(within(day).getByText("Квартплата")).toBeTruthy();
+    expect(within(day).queryByRole("button")).toBeNull();
   });
 
   it("DS-01@poc: the account number stands on its own line under the account name and both are still read", async () => {
