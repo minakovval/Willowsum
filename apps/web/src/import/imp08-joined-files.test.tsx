@@ -384,6 +384,67 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     });
   }
 
+  /** Files with no closing balance, joined by the person; then «Розділити» is pressed while the server reads again. */
+  async function splitWhileRead() {
+    POLLING.ms = 40;
+    const s = server({ group: "offered", files: FILES.map(({ from, to }) => ({ from, to })) });
+    const busy = rereading(s);
+    busy.refusing(`POST /v1/import/batches/${BATCH}/decisions`);
+    await open(s);
+    fireEvent.click(await screen.findByRole("button", { name: /^Об’єднати$/ }));
+    const split = await screen.findByRole("button", { name: /^Розділити/ });
+    await waitFor(() => expect(split.getAttribute("aria-disabled")).not.toBe("true"));
+    const sent = posted(s.calls).length;
+    busy.state.left = 3;
+    fireEvent.click(split);
+    await waitFor(() => expect(posted(s.calls).length).toBe(sent + 1));
+    return s;
+  }
+  const merged = (s: ReturnType<typeof server>) => s.ids.filter((id) => s.own.get(id)?.intoFile).length;
+
+  it("ENG-08@engine FR 16: «Далі» pressed while «Розділити» waits for the server does not leave without it", async () => {
+    const s = await splitWhileRead();
+    const here = window.location.hash;
+    fireEvent.click(nextButton());
+    expect(window.location.hash).toBe(here);
+    await waitFor(() => expect(rowCount()).toBe(3));
+    expect(merged(s)).toBe(0);
+  });
+
+  it("ENG-08@engine FR 16: the row cannot be changed while its «Розділити» waits, so the server ends with what is shown", async () => {
+    const s = await splitWhileRead();
+    const pick = table().getAllByRole("combobox", { name: /^Що зробити з рахунком/ })[0]!;
+    if (!pick.closest("[inert]")) fireEvent.change(pick, { target: { value: "skip" } });
+    await waitFor(() => expect(rowCount()).toBe(3));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(merged(s)).toBe(0);
+  });
+
+  it.each([
+    ["«Розділити»", "proven", /^Розділити/],
+    ["«Об’єднати»", "offered", /^Об’єднати$/],
+  ] as const)(
+    "ENG-08@engine FR 16: a failed %s gives the focus back to the pressed button",
+    async (_name, group, press) => {
+      POLLING.ms = 5;
+      const s = server({ group });
+      const at = `POST /v1/import/batches/${BATCH}/decisions`;
+      const post = s.routes[at]!;
+      let refuse = false;
+      s.routes[at] = (c) => (refuse ? { status: 500, body: {} } : post(c));
+      await open(s);
+      const button = await screen.findByRole("button", { name: press });
+      await waitFor(() => expect(posted(s.calls).length).toBe(group === "proven" ? 1 : 0));
+      refuse = true;
+      button.focus();
+      fireEvent.click(button);
+      // What `inert` does to the focus in a browser; jsdom leaves it on the button.
+      button.blur();
+      await screen.findByText(/не вдалося зберегти рішення/);
+      await waitFor(() => expect(document.activeElement).toBe(button));
+    },
+  );
+
   it.each([
     ["AC53", "balance-mismatch", /залишок наприкінці одного файлу не дорівнює залишку на початку наступного/],
     ["AC54", "overlap", /періоди файлів перекриваються/],

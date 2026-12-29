@@ -433,6 +433,27 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     await waitFor(() => expect(loadError()).toBeTruthy());
   });
 
+  it("IMP-08@main-flows FR 7: a failed parse request after «Застосувати» ends the wait with the load error", async () => {
+    POLLING.ms = 5;
+    const server = reading_(() => Number.POSITIVE_INFINITY);
+    let polls = 0;
+    const at_ = `GET /v1/import/batches/${BATCH}/parse`;
+    const parse = server.handlers[at_]!;
+    let failing = false;
+    server.handlers[at_] = (c) => {
+      if (!failing) return parse(c);
+      polls += 1;
+      return problem(500, "INTERNAL");
+    };
+    const { client } = api(() => [], server.handlers);
+    renderAt(at, client);
+    await ready();
+    failing = true;
+    await applyUah();
+    await waitFor(() => expect(loadError()).toBeTruthy());
+    expect(polls).toBe(1);
+  });
+
   it("IMP-08@main-flows FR 6: «Рахунки» entered while a file is still read waits for it, with no error", async () => {
     POLLING.ms = 5;
     const server = reading_(() => 3);

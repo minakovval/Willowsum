@@ -264,15 +264,22 @@ export function useAccountsStep(
     };
   }, []);
 
-  /** Waits, a bounded number of times, until the server has no file left to read; false — it still has, or left. */
-  const settled = useCallback(async () => {
-    for (let tries = 0; tries < REREAD_TRIES && alive.current; tries++) {
-      const p = await bounded(loadParse(api, batchId));
-      if (p.ok && p.data.progress.pending === 0) return alive.current;
-      await sleep(POLLING.ms);
-    }
-    return false;
-  }, [api, batchId]);
+  /**
+   * Waits, a bounded number of times, until the server has no file left to read; false — it still has, or left, or
+   * `stopOnFailure` and the question itself failed.
+   */
+  const settled = useCallback(
+    async (stopOnFailure = false) => {
+      for (let tries = 0; tries < REREAD_TRIES && alive.current; tries++) {
+        const p = await bounded(loadParse(api, batchId));
+        if (p.ok && p.data.progress.pending === 0) return alive.current;
+        if (!p.ok && stopOnFailure) return false;
+        await sleep(POLLING.ms);
+      }
+      return false;
+    },
+    [api, batchId],
+  );
 
   /** Saves the choices of the rows; a refusal of «Створити рахунок» (403, 402) is the step's, not an error. */
   const saveNow = useCallback(
@@ -747,7 +754,8 @@ export function useAccountsStep(
       for (const [fileId, data] of previewed.current)
         if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
       // The server reads the file with the choice: the rows are asked when it has. Given up, the read below says so.
-      await settled();
+      // A failed question ends the wait at once: the dialog is not held for every try.
+      await settled(true);
       if (!alive.current) return out;
       const read = await loadAccountRows(api, batchId);
       if (!alive.current) return out;
@@ -926,7 +934,8 @@ export function useAccountsStep(
    */
   const leave = useCallback(
     async (go: () => void) => {
-      if (leaving.current) return;
+      // «Розділити»/«Об’єднати» still waits for the server: leaving now would drop it unsaved.
+      if (leaving.current || busy.current) return;
       // Nothing is on its way, nothing has failed and no default is held back: at once.
       if (
         waitingSaves.current === 0 &&

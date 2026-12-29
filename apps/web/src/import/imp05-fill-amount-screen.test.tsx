@@ -384,6 +384,20 @@ describe("IMP-05@main-flows FR 10: filling empty amounts from another column", (
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("ENG-08@engine FR 16: «Перечитати іншим шаблоном» closed by «Прочитайте файл ще раз» stays closed after the reading", async () => {
+    const { client } = api();
+    show(client);
+    await opener();
+    fireEvent.click(screen.getByRole("button", { name: "Перечитати іншим шаблоном" }));
+    await screen.findByRole("dialog");
+    await act(async () => tellReadAgain(BATCH));
+    const again = await screen.findByRole("button", { name: "Прочитати ще раз" });
+    await waitFor(() => expect(again.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(again);
+    await opener();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("chooses nothing by itself and asks for the preview only after both choices", async () => {
     const { client, calls } = api({ columns: 1 });
     show(client);

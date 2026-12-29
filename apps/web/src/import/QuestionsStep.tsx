@@ -147,7 +147,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const [typing, setTyping] = useState<TypingRow | null>(null);
   const focusRow = useRef<{ fileId: string; row: number; typed: boolean; from: typeof view } | null>(null);
   // ENG-08@engine FR 16: «Прочитайте файл ще раз» replaces the step; its dialogs do not open again after the reading.
-  if (view.kind === "readAgain" && (filling || typing)) {
+  if (view.kind === "readAgain" && (filling || typing || reparse)) {
+    setReparse(null);
     setFilling(null);
     setTyping(null);
   }

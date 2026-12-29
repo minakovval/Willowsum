@@ -109,10 +109,30 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   /** The row whose account currency is being changed (FR 7). */
   const [editing, setEditing] = useState<string | null>(null);
   /** IMP-08@main-flows FR 21: the control to focus once the rows are split or joined (`data-focus`). */
-  const [focus, setFocus] = useState<{ readonly target: string } | null>(null);
+  const [focus, setFocus] = useState<{ readonly target: string } | { readonly back: () => void } | null>(
+    null,
+  );
   useEffect(() => {
-    if (focus) document.querySelector<HTMLElement>(`[data-focus="${focus.target}"]`)?.focus();
+    if (!focus) return;
+    if ("back" in focus) focus.back();
+    else document.querySelector<HTMLElement>(`[data-focus="${focus.target}"]`)?.focus();
   }, [focus]);
+  /**
+   * `inert` takes the focus from the pressed «Розділити»/«Об’єднати»: when it was not done, the focus goes back to that
+   * button, or to the first control of its row — unless the person has moved it elsewhere meanwhile.
+   */
+  const giveBack = () => {
+    const pressed = document.activeElement as HTMLElement | null;
+    const row = pressed?.closest("tr, section, p");
+    return () =>
+      setFocus({
+        back: () => {
+          if (!pressed || pressed === document.body) return;
+          if (document.activeElement !== document.body && document.activeElement !== pressed) return;
+          (pressed.isConnected ? pressed : row?.querySelector<HTMLElement>("button, select"))?.focus();
+        },
+      });
+  };
 
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "accounts");
   const head = (
@@ -356,8 +376,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                     ? {
                         id,
                         busy: step.regrouping,
-                        onSplit: () =>
-                          void step.splitRow(id).then((ok) => ok && setFocus({ target: "rejoin" })),
+                        onSplit: () => {
+                          const back = giveBack();
+                          void step.splitRow(id).then((ok) => (ok ? setFocus({ target: "rejoin" }) : back()));
+                        },
                       }
                     : null
                 }
@@ -369,9 +391,12 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 canJoin={block === null && !currencyNeeded}
                 currencyNeeded={currencyNeeded}
                 busy={step.regrouping}
-                onJoin={() =>
-                  void step.join(offer.fileIds).then((to) => to && setFocus({ target: `split-${to}` }))
-                }
+                onJoin={() => {
+                  const back = giveBack();
+                  void step
+                    .join(offer.fileIds)
+                    .then((to) => (to ? setFocus({ target: `split-${to}` }) : back()));
+                }}
               />
             ) : null}
           </span>
@@ -671,109 +696,115 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
-      <AnswerNotes notes={notes} />
-      {step.parseUnread ? (
-        <Banner
-          tone="warning"
-          inline
-          title={t("importAccounts.parseUnread.title")}
-          text={t("importAccounts.parseUnread.text")}
-          action={{ label: t("importCard.retry"), onAction: step.refresh }}
-        />
-      ) : null}
-      {refusedRows.length > 0 ? (
-        <Banner
-          tone="error"
-          inline
-          title={t("importAccounts.refused.title")}
-          text={t(
-            step.saveFailed || step.unresolved > 0
-              ? "importAccounts.refused.fix"
-              : "importAccounts.refused.saved",
-          )}
-        >
-          <ul className="imp-acc-refusals">
-            {refusedRows.map((x) => (
-              <li key={x.id}>
-                {x.name}: {x.reason}
-              </li>
-            ))}
-          </ul>
-        </Banner>
-      ) : null}
-      {step.saveFailed === "busy" ? (
-        <Banner tone="error" inline title={t("importAccounts.saveBusy")} />
-      ) : step.saveFailed ? (
-        <Banner
-          tone="error"
-          inline
-          title={t("importAccounts.saveFailed")}
-          text={t("importAccounts.saveFailed.text")}
-        />
-      ) : null}
-      {step.waiting.length > 0 ? (
-        <Banner
-          tone="info"
-          inline
-          title={t("importAccounts.confirm.title")}
-          text={t("importAccounts.confirm.text")}
-          action={{ label: t("importAccounts.confirm.action"), onAction: () => void step.confirm() }}
-        />
-      ) : null}
-
-      {step.split ? (
-        <p className="imp-note" role="status">
-          {t("importAccounts.split.done", {
-            files: t(`importAccounts.joined.files.${pluralForm(locale, step.split.count)}` as MessageKey, {
-              count: step.split.count,
-            }),
-          })}{" "}
-          <Button
-            label={t("importAccounts.split.undo")}
-            variant="quiet"
-            loading={step.regrouping}
-            data-focus="rejoin"
-            onClick={() => void step.joinBack().then((to) => to && setFocus({ target: `split-${to}` }))}
+      {/* While «Розділити»/«Об’єднати» waits for the server, nothing here may change what it sends. */}
+      <div className="imp" inert={step.regrouping}>
+        <AnswerNotes notes={notes} />
+        {step.parseUnread ? (
+          <Banner
+            tone="warning"
+            inline
+            title={t("importAccounts.parseUnread.title")}
+            text={t("importAccounts.parseUnread.text")}
+            action={{ label: t("importCard.retry"), onAction: step.refresh }}
           />
-        </p>
-      ) : null}
-
-      {fileCards}
-
-      {tableRows.length > 0 || cards.length === 0 ? (
-        <Table
-          caption={t("importAccounts.table")}
-          columns={[
-            { key: "account", label: t("importAccounts.col.account"), width: "36%" },
-            { key: "count", label: t("importAccounts.col.count"), width: "28%" },
-            { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
-          ]}
-          rows={tableRows}
-          state={tableRows.length === 0 ? "empty" : "ready"}
-          empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
-        />
-      ) : null}
-
-      {step.undo ? (
-        <p className="imp-note" role="status">
-          {t("importAccounts.undo.text", { name: step.undo.name, target: step.undo.target })}{" "}
-          <Button
-            label={t("importAccounts.undo.action")}
-            variant="quiet"
-            onClick={() => step.undoMerge(step.undo!.id)}
+        ) : null}
+        {refusedRows.length > 0 ? (
+          <Banner
+            tone="error"
+            inline
+            title={t("importAccounts.refused.title")}
+            text={t(
+              step.saveFailed || step.unresolved > 0
+                ? "importAccounts.refused.fix"
+                : "importAccounts.refused.saved",
+            )}
+          >
+            <ul className="imp-acc-refusals">
+              {refusedRows.map((x) => (
+                <li key={x.id}>
+                  {x.name}: {x.reason}
+                </li>
+              ))}
+            </ul>
+          </Banner>
+        ) : null}
+        {step.saveFailed === "busy" ? (
+          <Banner tone="error" inline title={t("importAccounts.saveBusy")} />
+        ) : step.saveFailed ? (
+          <Banner
+            tone="error"
+            inline
+            title={t("importAccounts.saveFailed")}
+            text={t("importAccounts.saveFailed.text")}
           />
-        </p>
-      ) : null}
-      <WalletMoves
-        accounts={existing}
-        busy={wallets.busy}
-        canSplit={step.mayCreate}
-        notice={wallets.notice}
-        moves={wallets.moves}
-        onSplit={(id, code) => void wallets.split(id, code)}
-        onJoin={(target, other, names) => void wallets.join(target, other, names)}
-        onUndo={(m) => void wallets.undo(m)}
-      />
+        ) : null}
+        {step.waiting.length > 0 ? (
+          <Banner
+            tone="info"
+            inline
+            title={t("importAccounts.confirm.title")}
+            text={t("importAccounts.confirm.text")}
+            action={{ label: t("importAccounts.confirm.action"), onAction: () => void step.confirm() }}
+          />
+        ) : null}
+
+        {step.split ? (
+          <p className="imp-note" role="status">
+            {t("importAccounts.split.done", {
+              files: t(`importAccounts.joined.files.${pluralForm(locale, step.split.count)}` as MessageKey, {
+                count: step.split.count,
+              }),
+            })}{" "}
+            <Button
+              label={t("importAccounts.split.undo")}
+              variant="quiet"
+              loading={step.regrouping}
+              data-focus="rejoin"
+              onClick={() => {
+                const back = giveBack();
+                void step.joinBack().then((to) => (to ? setFocus({ target: `split-${to}` }) : back()));
+              }}
+            />
+          </p>
+        ) : null}
+
+        {fileCards}
+
+        {tableRows.length > 0 || cards.length === 0 ? (
+          <Table
+            caption={t("importAccounts.table")}
+            columns={[
+              { key: "account", label: t("importAccounts.col.account"), width: "36%" },
+              { key: "count", label: t("importAccounts.col.count"), width: "28%" },
+              { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
+            ]}
+            rows={tableRows}
+            state={tableRows.length === 0 ? "empty" : "ready"}
+            empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
+          />
+        ) : null}
+
+        {step.undo ? (
+          <p className="imp-note" role="status">
+            {t("importAccounts.undo.text", { name: step.undo.name, target: step.undo.target })}{" "}
+            <Button
+              label={t("importAccounts.undo.action")}
+              variant="quiet"
+              onClick={() => step.undoMerge(step.undo!.id)}
+            />
+          </p>
+        ) : null}
+        <WalletMoves
+          accounts={existing}
+          busy={wallets.busy}
+          canSplit={step.mayCreate}
+          notice={wallets.notice}
+          moves={wallets.moves}
+          onSplit={(id, code) => void wallets.split(id, code)}
+          onJoin={(target, other, names) => void wallets.join(target, other, names)}
+          onUndo={(m) => void wallets.undo(m)}
+        />
+      </div>
       <p className="imp-note">{t("importAccounts.transfers")}</p>
 
       {edited && editedFact ? (
@@ -809,6 +840,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
               ? step.refresh()
               : void step.leave(() => window.location.assign(stepHref(batchId, next))),
           disabled: blocked,
+          loading: step.regrouping,
           reason,
         }}
       />
