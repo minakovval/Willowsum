@@ -167,9 +167,16 @@ function markedColumns(
   chosen: readonly number[],
 ): readonly number[] | null {
   const rows = result.rowsRead?.input.rows ?? [];
-  const types = rows.flatMap(({ type }) => (type?.trim() ? [type] : []));
-  // One value that is no direction word leaves the whole column unread.
-  const typed = types.length > 0 && types.every((type) => sideOfWord(type) !== null);
+  // One value that is no direction word leaves the whole column unread. A row on a side its word does not say was read
+  // from another column: the person took the marks of «D/C» against the balances.
+  const typed =
+    rows.some(({ type }) => !!type?.trim()) &&
+    rows.every(({ type }, row) => {
+      if (!type?.trim()) return true;
+      const side = result.direction!.rows[row]!.side;
+      const word = sideOfWord(type);
+      return word !== null && (side === null || side === word);
+    });
   const marked = (record: number) =>
     chosen.some((column) => {
       const allows = result.numberColumns.get(column)?.allows;

@@ -171,6 +171,60 @@ describe("ENG-09 the engine tells what the file proves of a table", () => {
     expect(letters.facts).not.toHaveProperty("direction");
   });
 
+  it("ENG-09@engine FR 12: a type column is not named where the person took the marks of another one", () => {
+    // An account in the red: the balances are printed as sizes, against the letters of «D/C».
+    const lines = (type: (cents: number, at: number) => string) => {
+      let owed = 500000;
+      return [
+        "Date;Description;Type;Amount;D/C;Balance",
+        ...AMOUNTS.map((c, at) => {
+          const cells = [type(c, at), plain(Math.abs(c)), c < 0 ? "D" : "C", plain((owed -= c))];
+          return `${may(at)};Shop ${at};${cells.join(";")}`;
+        }),
+      ];
+    };
+    const answers: EngineAnswers = {
+      tables: { "1": { direction: [{ field: "table", value: "as-marked" }] } },
+    };
+    // The words say the opposite of the letters taken: naming their column would turn every sign of the next file.
+    const letters = tableOf(
+      lines((c, at) => (at === 3 ? "Neutral" : c < 0 ? "Credit" : "Debit")),
+      answers,
+    );
+    expect(letters.columns[2]!.role).toBe("direction");
+    expect(letters.facts!.amount!.columns).toEqual([3]);
+    expect(letters.facts).not.toHaveProperty("direction");
+    // The words of the type column itself, taken by the same answer, are named, a neutral row among them too.
+    for (const neutral of [-1, 3]) {
+      const own = tableOf(
+        lines((c, at) => (at === neutral ? "Neutral" : c < 0 ? "Debit" : "Credit")),
+        answers,
+      );
+      expect(own.facts!.direction).toEqual({
+        value: { rule: "as-marked" },
+        basis: "person",
+        columns: [3, 2],
+      });
+    }
+  });
+
+  it("ENG-09@engine FR 12: a row that moves money must be marked, a zero need not", () => {
+    const unmarked = (unmarkedCents: (cents: number) => boolean, amounts = AMOUNTS) =>
+      tableOf([
+        "Opening balance;;;;1000.00",
+        "Date;Description;Type;Amount;Balance",
+        ...ledger((at, c, balance) => {
+          const type = unmarkedCents(c) ? "" : c < 0 ? "Debit" : "Credit";
+          return `${may(at)};Shop ${at};${type};${plain(Math.abs(c))};${balance}`;
+        }, amounts),
+      ]).facts!;
+    const zero = unmarked((c) => c === 0, [...AMOUNTS.slice(0, 4), 0, ...AMOUNTS.slice(4)]);
+    expect(zero.direction!.columns).toEqual([3, 2]);
+    const credits = unmarked((c) => c > 0);
+    expect(credits.amount!.columns).toEqual([3]);
+    expect(credits).not.toHaveProperty("direction");
+  });
+
   it("ENG-09@engine FR 2: two notations in one column tell none", () => {
     const table = tableOf(
       statement((cents, at) => (cents < 0 && at === 0 ? `(${plain(-cents)})` : plain(cents))),
