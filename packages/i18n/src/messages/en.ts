@@ -2291,7 +2291,6 @@ export const en: Messages = {
     "CMP-61: a small form from a button — a dialog with no backdrop. Esc or a press outside closes it and returns focus to the button.",
   "gallery.popover.open": "Contribute",
   "gallery.popover.name": "Contribute to “Trip to Italy”",
-  "gallery.popover.field": "Amount",
   "gallery.popover.cancel": "Cancel",
   "gallery.popover.submit": "Add contribution",
   "gallery.link.title": "Link",

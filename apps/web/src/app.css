@@ -2551,17 +2551,41 @@ code {
   min-inline-size: 0;
 }
 
+/* 16 px below, as `.ws-toolbar` keeps above every list of the app. */
 .gallery-view-switch__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--ws-space-2);
+  margin-block-end: var(--ws-space-4);
 }
 
 .gallery-view-switch__title {
   margin: 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+/* CMP-61 gallery: the form of the popover, spaced as the one of a goal (`.goal-contribute`). */
+.gallery-popover {
+  display: grid;
+  justify-items: start;
+  gap: var(--ws-space-4);
+}
+
+.gallery-popover > p {
+  margin: 0;
+}
+
+.gallery-popover__form {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.gallery-popover__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ws-space-2);
 }
 
 .gallery-tabs {

@@ -2273,7 +2273,6 @@ export const uk = {
     "CMP-61: невелика форма від кнопки — діалог без затемнення. Esc або натискання поза нею закриває її й повертає фокус на кнопку.",
   "gallery.popover.open": "Внести",
   "gallery.popover.name": "Внести у «Відпустка в Італії»",
-  "gallery.popover.field": "Сума",
   "gallery.popover.cancel": "Скасувати",
   "gallery.popover.submit": "Додати внесок",
   "gallery.link.title": "Посилання",
