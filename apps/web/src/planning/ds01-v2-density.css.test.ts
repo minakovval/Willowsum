@@ -52,10 +52,9 @@ describe("DS-01@poc: the cards of design v2", () => {
     expect(rule(APP, `${V2} .acard-card-head > .ws-icon-button`)).toContain("margin-inline-end: calc(");
   });
 
-  it("DS-01@poc: totals end where the amounts of the rows do, and the mark stands before the share", () => {
+  it("DS-01@poc: totals end where the amounts of the rows do", () => {
     expect(rule(SPEND, `${V2} .bud-spend-total`)).toContain("padding-inline-end: calc(");
     expect(rule(FLOW, `${V2} .flow-band-total`)).toContain("padding-inline-end: calc(");
-    expect(rule(BUDGET, `${V2} .bud-income-tail .bud-income-mark`)).toContain("order: -1");
   });
 
   it("DS-01@poc: the state word and the percent of the limit share one line under the bar", () => {

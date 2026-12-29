@@ -886,22 +886,15 @@
   inset-block-start: var(--ws-space-1);
 }
 
-/* The mark «очікується» was a text «…», which reads as cut-off text: a dot, as in «Регулярні платежі». */
-[data-design="v2"] .bud-income-list .bud-income-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--ws-space-4);
-  block-size: calc(var(--ws-space-4) + var(--ws-space-1));
-}
-
-[data-design="v2"] .bud-income-list [data-state="expected"] .bud-income-mark {
-  font-size: 0;
-}
-
-[data-design="v2"] .bud-income-list [data-state="expected"] .bud-income-mark::before {
-  content: "\2022";
-  font-size: var(--ws-text-body-size);
+/* BUD-02@PoC FR 9 (owner 2026-12-29): «з N» and the status word of an income row; the word wraps under the sum of the
+   plan when the card is narrow. */
+[data-design="v2"] .bud-income-of {
+  display: flex;
+  grid-column: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--ws-space-2);
+  min-inline-size: 0;
 }
 
 [data-design="v2"] .bud-head:has(.bud-settings-title > span):has(+ .ws-page-tabs) {
@@ -917,11 +910,6 @@
   font-weight: var(--ws-text-table-head-weight);
   letter-spacing: var(--ws-text-table-head-tracking);
   text-transform: none;
-}
-
-/* Design v2 (DS-01 alignment): the mark ✓ stands before the share, so sums and shares keep one right edge. */
-[data-design="v2"] .bud-income-tail .bud-income-mark {
-  order: -1;
 }
 
 /* Owner, 2026-12-28: a name that renames on press. Plain text at rest; the pencil keeps its place, so hover and focus
