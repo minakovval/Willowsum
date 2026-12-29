@@ -38,7 +38,8 @@ export function engineChecksOf(
   // ENG-07@engine FR 12: a typed balance over a start nobody printed or confirmed still asks for a look.
   const unconfirmed = status === "verified-by-person" && reading.entered?.startConfirmed !== true;
   const clean = !mismatch && !unrecognised && marked.length === 0 && !reading.review && !unconfirmed;
-  if (clean && open.length === 0 && proven) return { open, systemAnswered, review: null };
+  const numbering = reading.numbering && { numbering: reading.numbering };
+  if (clean && open.length === 0 && proven) return { open, systemAnswered, ...numbering, review: null };
 
   const rowOf = new Map([...reading.report, ...operations].map(({ record, row }) => [record, row] as const));
   const rows = [
@@ -60,5 +61,5 @@ export function engineChecksOf(
           : status.startsWith("verified")
             ? "marks"
             : (groups.find((group) => !group.status.startsWith("verified"))?.reason ?? "no-operations");
-  return { open, systemAnswered, review: { reason, rows: rows.slice(0, REVIEW_ROWS_MAX) } };
+  return { open, systemAnswered, ...numbering, review: { reason, rows: rows.slice(0, REVIEW_ROWS_MAX) } };
 }

@@ -249,6 +249,8 @@ export interface EngineReading {
   readonly refused: string | null;
   /** What a text file's records were cut by, answered or not (null: aligned columns); absent for a book. */
   readonly delimiter?: string | null;
+  /** As `EngineChecks.numbering`. */
+  readonly numbering?: "sheets";
   readonly tables: readonly EngineTable[];
   readonly open: readonly EngineOpenField[];
   readonly blocks: readonly EngineBlock[];

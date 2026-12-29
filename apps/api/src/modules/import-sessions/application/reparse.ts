@@ -1293,7 +1293,9 @@ async function writeReading(
       // delimiter is the one each reading used: any answer may settle it where the file leaves it open.
       answered !== undefined &&
         answered.stored.encoding === answered.answers.encoding &&
-        cur.sealed.engine?.delimiter === next.engine?.delimiter,
+        cur.sealed.engine?.delimiter === next.engine?.delimiter &&
+        // A draft of the earlier numbering of a workbook names other rows by the same numbers.
+        cur.sealed.engine?.numbering === next.engine?.numbering,
     );
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);

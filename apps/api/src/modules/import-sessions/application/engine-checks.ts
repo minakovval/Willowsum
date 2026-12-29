@@ -28,14 +28,17 @@ export function maskedEngine(given: unknown): EngineChecks {
     if (table !== null && !isCount(table)) return HELD;
     fields.push({ field: one["field"], table });
   }
+  // Anything but the known mark is no mark: a row's decision is then asked again, never moved.
+  const numbering = given["numbering"] === "sheets" && { numbering: "sheets" as const };
   if (review !== null) {
     const { reason, rows } = review;
     if (!isCode(reason) || !Array.isArray(rows) || !(rows as unknown[]).every(isCount)) return HELD;
     return {
       open: fields.slice(0, ITEMS_MAX),
       systemAnswered,
+      ...numbering,
       review: { reason, rows: (rows as number[]).slice(0, ROWS_MAX) },
     };
   }
-  return { open: fields.slice(0, ITEMS_MAX), systemAnswered, review: null };
+  return { open: fields.slice(0, ITEMS_MAX), systemAnswered, ...numbering, review: null };
 }
