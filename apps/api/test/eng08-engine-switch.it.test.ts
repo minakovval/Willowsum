@@ -328,7 +328,7 @@ afterAll(async () => {
 
 describe("ENG-08@engine FR 16: the reading engine is switched per space", () => {
   // First: no other test has stored a state of the engine flag yet.
-  it("ENG-08@engine FR 16: only data.import on, no stored engine state — a new space's file is read by the new engine", async () => {
+  it("ENG-08@engine, AC 25: only data.import on, no stored engine state — a new space's file is read by the new engine", async () => {
     await store.setRollout("data.import", { stage: "all" });
     flagNow += REFRESH_MS;
     expect((await store.snapshot()).rollouts.has("import.reading-engine")).toBe(false);

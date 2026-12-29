@@ -427,7 +427,7 @@ describe("ENG-08@engine FR 16: the reading engine is on by default (`onByDefault
     expect(await runtime.isEnabledForAll("import.legacy-currencies")).toBe(false);
   });
 
-  it("ENG-08@engine FR 16: a stored «off» wins over the default", async () => {
+  it("ENG-08@engine, AC 25: a stored «off» wins over the default", async () => {
     const runtime = await loaded("off");
     expect(await runtime.isEnabled(h, flag)).toBe(false);
     expect(await runtime.isEnabledStrict(h, flag)).toBe(false);
