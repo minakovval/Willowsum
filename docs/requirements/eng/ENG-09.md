@@ -25,7 +25,7 @@
 - [engine] Спільні правила: П-5, П-6, П-8, П-10, П-12
 - [engine] Сценарії: —
 - [engine] Модуль: import-recipes, import-sessions, file-parsers
-- [engine] Перевіряється: `apps/api/src/modules/import-sessions/application/eng09-account-history.test.ts`, `apps/api/test/eng09-account-memory-fill.it.test.ts`, `apps/api/src/modules/import-sessions/application/sec2742-account-history.test.ts`, `apps/api/src/modules/import-sessions/application/sec2742-compared-operations.test.ts`
+- [engine] Перевіряється: `apps/api/src/modules/import-sessions/application/eng09-account-history.test.ts`, `apps/api/test/eng09-account-memory-fill.it.test.ts`, `apps/api/test/sec2742-account-history.test.ts`, `apps/api/test/sec2742-compared-operations.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу, щоб другий файл того самого рахунку прийшов із уже заповненою карткою, а змінений банком формат не зіпсував мої дані.
 

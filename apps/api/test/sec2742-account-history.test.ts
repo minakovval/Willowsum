@@ -1,12 +1,15 @@
 // Security review of #2742 (ENG-09@engine FR 9): a contradicted hint is not offered as checked. Every value is invented.
 import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
-import type { EngineAnswers, EngineInput } from "../../file-parsers/index.ts";
-import { zlibUnzip } from "../../file-parsers/adapters/excel/unzip.ts";
-import { readEngineFile } from "../../file-parsers/application/engine/read-engine-file.ts";
-import type { FoundFormat } from "../../import-recipes/index.ts";
-import type { AccountOperation } from "./account-history.ts";
-import { fillFromMemory, type RememberedTable } from "./account-memory.ts";
+import type { EngineAnswers, EngineInput } from "../src/modules/file-parsers/index.ts";
+import { zlibUnzip } from "../src/modules/file-parsers/adapters/excel/unzip.ts";
+import { readEngineFile } from "../src/modules/file-parsers/application/engine/read-engine-file.ts";
+import type { FoundFormat } from "../src/modules/import-recipes/index.ts";
+import type { AccountOperation } from "../src/modules/import-sessions/application/account-history.ts";
+import {
+  fillFromMemory,
+  type RememberedTable,
+} from "../src/modules/import-sessions/application/account-memory.ts";
 
 const input = {
   uploadedOn: "2026-12-26",

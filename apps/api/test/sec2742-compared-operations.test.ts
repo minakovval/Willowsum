@@ -1,14 +1,17 @@
 // Security review of #2742 (ENG-09@engine FR 9): which operations are compared, and guards no test held. Invented values.
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import { describe, expect, it, vi } from "vitest";
-import { zlibUnzip } from "../../file-parsers/adapters/excel/unzip.ts";
-import { readEngineFile } from "../../file-parsers/application/engine/read-engine-file.ts";
-import type { EngineAnswers, EngineInput, EngineReading } from "../../file-parsers/index.ts";
-import type { FoundFormat } from "../../import-recipes/index.ts";
-import type { ImportCandidate, ImportCandidatesQuery } from "../../transactions/index.ts";
-import { checkAgainstAccount } from "./account-history.ts";
-import { fillFromMemory, type RememberedTable } from "./account-memory.ts";
-import { readAnew } from "./engine-read.ts";
+import { zlibUnzip } from "../src/modules/file-parsers/adapters/excel/unzip.ts";
+import { readEngineFile } from "../src/modules/file-parsers/application/engine/read-engine-file.ts";
+import type { EngineAnswers, EngineInput, EngineReading } from "../src/modules/file-parsers/index.ts";
+import type { FoundFormat } from "../src/modules/import-recipes/index.ts";
+import type { ImportCandidate, ImportCandidatesQuery } from "../src/modules/transactions/index.ts";
+import { checkAgainstAccount } from "../src/modules/import-sessions/application/account-history.ts";
+import {
+  fillFromMemory,
+  type RememberedTable,
+} from "../src/modules/import-sessions/application/account-memory.ts";
+import { readAnew } from "../src/modules/import-sessions/application/engine-read.ts";
 
 const LINES = ["Date;Description;Amount", "03.04.2026;A;-10.00", "05.04.2026;B;-5.00", "07.04.2026;C;100.00"];
 const found = {
