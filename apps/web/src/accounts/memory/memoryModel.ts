@@ -1,17 +1,29 @@
 import type { paths } from "@willowsum/api-contract";
 import type { MessageKey, Translate } from "@willowsum/i18n";
 
-/** Account memory as the web reads it (ENG-09@engine FR 6, FR 13): the list's formats and their fields. */
+/** Account memory as the web reads it (ENG-09@engine FR 6, FR 13): the list's formats and what a person changes. */
 export type Format =
   paths["/v1/import/accounts/{accountId}/formats"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
 export type Field = Format["fields"][number];
 export type FieldName = Field["field"];
+export type Affected =
+  paths["/v1/import/accounts/{accountId}/formats/{formatId}/affected-imports"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
+
+/** What a person chose for one field: a value on its columns, or «питати щоразу». */
+export type Draft = { readonly ask: true } | { readonly value: unknown; readonly columns: number[] };
+
+/** The remembered or chosen «Сума»: one column or two, and which. */
+export type Sum = { readonly value: unknown; readonly columns: readonly number[] };
+
 export type Side = "in" | "out";
 export type Meaning = "passed" | "pending" | "void";
 export type Direction =
   { rule: "as-marked" | "reversed" | "columns" } | { rule: "type"; types: { value: string; side: Side }[] };
 export type CurrencyValue = { kind: "one"; code: string } | { kind: "by-row"; rest: string | null };
 export type State = { value: string; meaning: Meaning };
+
+export const ENCODINGS = ["utf-8", "utf-16le", "utf-16be", "windows-1251", "windows-1252", "cp866", "koi8-u"];
+export const DELIMITERS = [",", ";", "\t", "|"] as const;
 
 export const fieldName = (t: Translate, name: FieldName): string =>
   t(`accountMemory.field.${name}` as MessageKey);

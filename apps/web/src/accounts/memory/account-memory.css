@@ -24,3 +24,20 @@
   gap: var(--ws-space-1);
   overflow-wrap: anywhere;
 }
+.acm-wide {
+  flex: 1 1 100%;
+  display: grid;
+  gap: var(--ws-space-3);
+}
+.acm-variants,
+.acm-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--ws-space-3);
+  align-items: end;
+}
+.acm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
