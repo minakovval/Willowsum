@@ -380,8 +380,13 @@ describe("ENG-09 account memory: isolation", () => {
     remembered.length = 0;
     on = false;
     try {
+      // ENG-08@engine AC 22: what the new engine read is not applied once the space is off it.
       const res = await apply(space, b);
-      expect(res.statusCode, res.body).toBe(200);
+      expect(res.statusCode, res.body).toBe(409);
+      expect(res.json()).toMatchObject({
+        code: "IMPORT_NOT_READY",
+        errors: [{ path: "batchId", issue: "read-again" }],
+      });
     } finally {
       on = true;
     }

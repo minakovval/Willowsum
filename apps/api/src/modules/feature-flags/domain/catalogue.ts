@@ -41,6 +41,11 @@ export const flagDefinition = z
     fullyEnabledOn: isoDate.optional(),
     /** A sub-function's flag: the flag of its function, which must be on too (as for a route's flags). */
     requires: z.string().min(1).optional(),
+    /**
+     * Switched on only by a person, with scripts/flags.ts: no setup that opens every function (`pnpm local:dev`,
+     * the e2e stack) turns it on.
+     */
+    byHand: z.literal(true).optional(),
     description: z.string().min(1).max(300),
   })
   .strict()
@@ -334,6 +339,7 @@ export const FLAGS = {
     owner: "product-owner",
     reviewBy: "2027-03-29",
     requires: "data.import",
+    byHand: true,
     description: "ENG-08@engine FR 16: the space's statement files are read by the new reading engine",
   },
   "import.legacy-currencies": {

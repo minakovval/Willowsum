@@ -236,7 +236,7 @@ export function presentBatch(
  * ENG-08@engine FR 16: the space's engine flag for one request — asked when first needed, then the same answer; without
  * the port it is off.
  */
-function engineFlagOf(services: ImportSessionsServices, householdId: string): () => Promise<boolean> {
+export function engineFlagOf(services: ImportSessionsServices, householdId: string): () => Promise<boolean> {
   const ask = services.apply?.newEngine ?? services.parse?.reparse?.newEngine;
   let answer: Promise<boolean> | undefined;
   return () => (answer ??= ask ? ask(householdId) : Promise.resolve(false));

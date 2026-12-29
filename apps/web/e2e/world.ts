@@ -61,7 +61,7 @@ export class World {
     this.seedAddress = `2001:db8:${h.slice(0, 4)}:${h.slice(4, 8)}::1`;
   }
 
-  /** A new person, signed in, with a space; the stack has every flag on (e2e-support.ts). */
+  /** A new person, signed in, with a space; the stack has every flag on but the hand-switched ones (e2e-support.ts). */
   static async create(browser: Browser): Promise<World> {
     const baseUrl = env("WS_E2E_BASE_URL");
     const databaseUrl = env("WS_E2E_DATABASE_URL");

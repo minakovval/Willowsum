@@ -13,7 +13,7 @@ import {
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
@@ -313,6 +313,7 @@ beforeAll(async () => {
             }),
             newEngine,
           },
+          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -389,6 +390,33 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     const applied = await apply(space, b);
     expect(applied.statusCode, applied.body).toBe(200);
     expect(await transactions(space)).toBe(3);
+  });
+
+  it("ENG-08@engine, AC 22: the comparison of a re-uploaded table says «read again» after the switch-off, and works while on", async () => {
+    await rollout("all");
+    const space = await newSpace();
+    const b = await parsed(space, FILE);
+    const comparison = () => call(space, "GET", `${base(b)}/files/${b.fileId}/comparison`);
+    const on = await comparison();
+    expect(on.statusCode, on.body).toBe(200);
+
+    await rollout("off");
+    const refused = await comparison();
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json()).toMatchObject({
+      code: "BATCH_STATE_CONFLICT",
+      errors: [{ path: "batchId", issue: "read-again" }],
+    });
+
+    outage();
+    const unknown = await comparison();
+    expect(unknown.statusCode, unknown.body).toBe(503);
+    expect(unknown.json()).toMatchObject({ code: "MODULE_UNAVAILABLE" });
+
+    await rollout("off");
+    await readAgain(space, b);
+    const after = await comparison();
+    expect(after.statusCode, after.body).toBe(200);
   });
 
   it("ENG-08@engine, AC 22: a stale file that is left out is not asked for again and writes nothing", async () => {

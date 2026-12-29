@@ -1,6 +1,6 @@
 # Модуль feature-flags
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-29
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -49,6 +49,10 @@ CICD-06@poc (п. 1–3), ARC-01@poc (п. 7: кожна функція має к�
   — кошик 0–99 (FNV-1a від «<ключ>:<простір>»).
 - Типи `FlagRuntime`, `FlagAdmin`, `FlagActor`, `FlagSnapshot`, `FlagDefinition`, `FlagKey`, `FlagKind`, `Rollout`,
   `RolloutStage`; константи `REFRESH_MS`, `LOAD_WAIT_MS`, `KILL_SWITCH_MAX_DELAY_MS`, `FULL_ROLLOUT_MAX_DAYS`, `ROLLOUT_STAGES`.
+
+`byHand: true` (зараз `import.reading-engine`) — вмикає лише людина: `pnpm local:dev` і e2e-стек, що відкривають усі
+функції, його не чіпають. Для тестового простору: `node scripts/flags.ts rollout import.reading-engine test` і
+`node scripts/flags.ts test-space <id> on`, обидві з `--actor`; в e2e — `enableFlagForSpacesOf` (`test/e2e-support.ts`).
 
 Етапи (`Rollout`): `off` (типово: прапорець без збереженого стану), `test` (лише тестові простори), `share` + `percent`
 1–99 (тестові простори + простори з кошиком < `percent`), `all`.

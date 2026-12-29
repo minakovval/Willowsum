@@ -34,7 +34,7 @@ import {
 } from "../../application/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { previewSchema, reparseContext, reparseGuarded } from "./reparse-routes.ts";
-import { guarded, owner, walletsOf } from "./routes.ts";
+import { engineFlagOf, guarded, owner, walletsOf } from "./routes.ts";
 import { importSessionsServices } from "./services.ts";
 import { opener } from "./opener.ts";
 
@@ -545,11 +545,13 @@ export const getImportTableComparisonRoute = defineRoute({
     const { preview } = importSessionsServices(ctx);
     if (!preview) throw new ApiProblem("INTERNAL");
     const { householdId } = ctx.principal;
+    const engineOn = engineFlagOf(importSessionsServices(ctx), householdId);
     const out = await guarded(() =>
       tableComparisonOf(
         (work) => inSpace(ctx, (q) => work(applyTx(q))),
         open,
         {
+          engineOn,
           compare: (accountId, rows) =>
             compareTableRows({ importCandidates: preview.candidates }, householdId, { accountId, rows }),
         },

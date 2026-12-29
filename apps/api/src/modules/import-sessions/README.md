@@ -232,6 +232,8 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `checks.engine` — `readAgain: true` у `GET …/parse`, `readAgain {code: "read-again"}` і `ready: false` у readiness;
   apply — `IMPORT_NOT_READY`, decisions (крім пропуску файлу) — `IMPORT_DECISION_INVALID`, відповіді —
   `BATCH_STATE_CONFLICT`, усюди `issue: "read-again"`. Вихід — названий `POST …/parse` або скасування.
+  Порівняння повторної таблиці (`GET …/comparison`) для такого файлу — 409 `read-again`, як на відповіді.
+  Прапорець `byHand`: сам не вмикається; для тестового простору — `node scripts/flags.ts` (`feature-flags` README).
 - ENG-08@engine FR 5–7, FR 13 (серверна частина, за портом `newEngine`): відповіді людини зберігаються з файлом партії
   (`file_engine_answers`, 0028; запечатані ключем простору, `engine-answers:<id файлу партії>`). `GET …/files/{fileId}/reading` —
   читання нового рушія й чинні відповіді (`null` без порту; номери — останні 4 символи); `POST …/reading/answers`
