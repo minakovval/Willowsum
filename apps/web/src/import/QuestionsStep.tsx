@@ -27,6 +27,7 @@ import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
+import { CheckCard } from "./engine/CheckCard.tsx";
 import { FileRows, type FileReading } from "./engine/ReadRows.tsx";
 import { doubtOf } from "./engine/doubt.ts";
 import { ConfirmCard } from "./engine/ConfirmCard.tsx";
@@ -36,6 +37,7 @@ import { OriginalPane } from "./OriginalPane.tsx";
 import { blockerOf } from "./readiness.ts";
 import {
   decisionOf,
+  type ChecksumQuestion,
   type DateOrder,
   type Decimal,
   type Question,
@@ -83,6 +85,8 @@ const isolating = (
 
 const FLAG_KNOWN = ["card-sign", "no-transactions"];
 
+const ignoreReading = () => {};
+
 /**
  * IMP-08@main-flows FR 12, FR 13, AC 2–9 (G16; boards «Review» and «ReviewDupes5»): the step «Перевірка» — only the
  * questions whose answer changes what is written, each with the variant the system chose already marked, «Відкрити
@@ -120,6 +124,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     (fileId: string, reading: FileReading) => setReadings((m) => new Map(m).set(fileId, reading)),
     [],
   );
+  // The files whose last answer was sent from «Пропущені рядки»: its failure is said there, else on the check card.
+  const [fromRows, setFromRows] = useState<ReadonlySet<string>>(new Set());
+  const sentFrom = (fileId: string, rows: boolean) =>
+    setFromRows((s) => (rows ? new Set(s).add(fileId) : new Set([...s].filter((id) => id !== fileId))));
   // IMP-05@main-flows FR 10–12: the file whose empty amounts are being filled, and the block to focus once it is drawn.
   const [filling, setFilling] = useState<string | null>(null);
   const focusBlock = useRef<{ id: string; from: unknown } | null>(null);
@@ -349,6 +357,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     doubt.unread > 0 && t("importQ.engine.unread", { n: num(doubt.unread) }),
   ];
 
+  const ofCard = (q: Question) =>
+    q.kind === "checksum" && view.files.find((f) => f.fileId === q.fileId)?.engine?.length === 0;
+  const checked = new Set(questions.filter(ofCard).map((q) => q.fileId));
+  // What offers «Виправити правила» of a file on its own card: the list of files does not offer it twice.
+  const linked = new Set([...checked, ...cards.map((c) => c.file.fileId)]);
+
   const card = (q: Question): ReactNode => {
     const file = nameOf(q.fileId);
     const busy = step.deciding;
@@ -357,6 +371,31 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         label={t("importQ.openFile")}
         onClick={() => setOpen({ fileId: q.fileId, row: q.row })}
         ariaLabel={t("importQ.openFile.of", { file })}
+      />
+    );
+    const checkCard = (fileId: string, checksum: ChecksumQuestion) => (
+      <CheckCard
+        key={q.id}
+        id={q.id}
+        batchId={batchId}
+        fileId={fileId}
+        file={nameOf(fileId)}
+        round={step.round}
+        checksum={checksum}
+        named={view.files.length > 1}
+        onReading={onReading}
+        posting={step.posting.has(fileId)}
+        failed={fromRows.has(fileId) ? null : (step.cardFailures.get(fileId) ?? null)}
+        rulesHref={hrefFor(rulesPath(batchId, fileId, null, "review"))}
+        filesHref={stepHref(batchId, "files")}
+        onBalance={(choice, parseId) => {
+          sentFrom(fileId, false);
+          void step.decideReading(fileId, { kind: "balance", fileId, choice, parseId });
+        }}
+        onAnswer={(parseId, set, clear) => {
+          sentFrom(fileId, false);
+          return step.answerCard(fileId, parseId, set, clear).then((done) => done === "saved");
+        }}
       />
     );
     const frame = (title: ReactNode, text: ReactNode, body: ReactNode, extra?: ReactNode) => (
@@ -583,6 +622,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         );
       }
       case "checksum":
+        // ENG-08@engine: of a file read by the new engine the sum is settled in the card with its rows.
+        if (ofCard(q)) return checkCard(q.fileId, q);
         return frame(
           t("importReview.flag.checksum-mismatch.title"),
           isolating(
@@ -750,10 +791,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 setReparse({ fileId: f.fileId, n: opened + 1 });
               }}
             />
-            <Button
-              label={t("importRules.open")}
-              href={hrefFor(rulesPath(batchId, f.fileId, null, "review"))}
-            />
+            {linked.has(f.fileId) ? null : (
+              <Button
+                label={t("importRules.open")}
+                href={hrefFor(rulesPath(batchId, f.fileId, null, "review"))}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -772,6 +815,25 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           })}
         />
       ) : null}
+      {[...step.lost].map(([fileId, lost]) =>
+        lost.length > 0 ? (
+          <Banner
+            key={fileId}
+            tone="warning"
+            title={t("reparse.lost.title", { count: String(lost.reduce((n, l) => n + l.count, 0)) })}
+            text={lost
+              .map((l) =>
+                l.kind === "file-account" && l.accounts.length === 0
+                  ? t("reparse.lost.file-account.own")
+                  : t(`reparse.lost.${l.kind}` as MessageKey, {
+                      count: String(l.count),
+                      names: l.accounts.map((a) => a.name).join(", "),
+                    }),
+              )
+              .join(" · ")}
+          />
+        ) : null,
+      )}
       {reparse ? (
         <ReparseDialog
           key={reparse.n}
@@ -835,33 +897,6 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               }}
             />
           ))}
-          {view.files.map((f) =>
-            // ENG-08@engine FR 11: once nothing of the file is left to confirm, every row of it can be looked at.
-            f.engine?.length === 0 ? (
-              <FileRows
-                key={f.fileId}
-                batchId={batchId}
-                fileId={f.fileId}
-                file={f.name}
-                answered={step.reopened.has(f.fileId)}
-                named={view.files.length > 1}
-                onReading={onReading}
-                round={step.round}
-                typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
-                typed={typed.get(f.fileId)?.length ?? 0}
-                posting={step.posting.has(f.fileId)}
-                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
-                failed={step.cardFailures.get(f.fileId) ?? null}
-                onAnswer={(parseId, set, clear) => {
-                  const from = view;
-                  return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
-                    if (done) focusBlock.current = { id: "engine-next", from };
-                    return done === "saved";
-                  });
-                }}
-              />
-            ) : null,
-          )}
           {questions.map((q) => (
             <div key={q.id}>
               {card(q)}
@@ -876,6 +911,39 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               ) : null}
             </div>
           ))}
+          {view.files.map((f) =>
+            // ENG-08@engine FR 11: once nothing of the file is left to confirm, every row of it can be looked at.
+            f.engine?.length === 0 ? (
+              <FileRows
+                key={f.fileId}
+                batchId={batchId}
+                fileId={f.fileId}
+                file={f.name}
+                answered={step.reopened.has(f.fileId)}
+                named={view.files.length > 1}
+                statusSaid={checked.has(f.fileId)}
+                onReading={checked.has(f.fileId) ? ignoreReading : onReading}
+                round={step.round}
+                typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
+                typed={typed.get(f.fileId)?.length ?? 0}
+                posting={step.posting.has(f.fileId)}
+                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
+                failed={
+                  checked.has(f.fileId) && !fromRows.has(f.fileId)
+                    ? null
+                    : (step.cardFailures.get(f.fileId) ?? null)
+                }
+                onAnswer={(parseId, set, clear) => {
+                  const from = view;
+                  sentFrom(f.fileId, true);
+                  return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
+                    if (done) focusBlock.current = { id: "engine-next", from };
+                    return done === "saved";
+                  });
+                }}
+              />
+            ) : null,
+          )}
           {view.files.map((f) => {
             const choice = fillChoiceOf(view.data.get(f.fileId)?.decisions ?? [], f.fileId);
             return choice ? (
