@@ -503,6 +503,7 @@ function cardLines(
   t: Translate,
   locale: Locale,
   card: FileRow["card"],
+  unsettled: boolean,
 ): { main: string[]; technical: string | null } {
   if (!card) return { main: [], technical: null };
   const technical =
@@ -518,9 +519,9 @@ function cardLines(
           to: formatDate(locale, card.period.to),
         })
       : null,
-    t("import.card.share", { parsed: card.rows.parsed, total: card.rows.inTable }),
+    unsettled ? null : t("import.card.share", { parsed: card.rows.parsed, total: card.rows.inTable }),
   ].filter((x): x is string => x !== null);
-  const main = [first.join(" · ")];
+  const main = first.length > 0 ? [first.join(" · ")] : [];
   const names = (reason: "continuation" | "no-transactions") =>
     card.sheets
       .filter((x) => x.reason === reason)
@@ -549,7 +550,7 @@ function FileLine(p: LineProps) {
     row.kind === "statement" && tail ? t("import.card.card", { tail }) : null,
     row.rowCount !== null ? transactionsText(t, locale, row.rowCount) : null,
   ].filter((x): x is string => x !== null);
-  const lines = cardLines(t, locale, row.card);
+  const lines = cardLines(t, locale, row.card, row.unsettled);
   const technical = [lines.technical, row.sizeBytes !== null ? sizeText(t, locale, row.sizeBytes) : null]
     .filter((x): x is string => x !== null)
     .join(" · ");

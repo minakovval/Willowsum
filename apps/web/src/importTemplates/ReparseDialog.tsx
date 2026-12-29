@@ -345,7 +345,7 @@ function LostChoices({ data }: { data: ReparsePreview }) {
               <li key={l.kind}>
                 {l.kind === "file-account" && l.accounts.length === 0
                   ? t("reparse.lost.file-account.own")
-                  : t(`reparse.lost.${l.kind}` as MessageKey, {
+                  : t(`reparse.lost.${l.kind}`, {
                       count: String(l.count),
                       names: l.accounts.map(name).join(", "),
                     })}

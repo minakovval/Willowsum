@@ -247,13 +247,15 @@ function edges({ tables, report }: Blocks): ReadonlyMap<string, readonly [number
 
 /**
  * ENG-05@engine FR 12: an owner is given to a block by its number, and a row that becomes an operation may make a block
- * and move the numbers. The owners are asked again where a number they name is now of other rows.
+ * and move the numbers. The owners are asked again where a number they name is now of other rows, and where there is one
+ * account more.
  */
 export function reopenedByBlocks(answers: EngineAnswers, before: Blocks, after: Blocks) {
   const [was, now] = [edges(before), edges(after)];
-  const moved = Object.keys(answers.accounts?.owners ?? {}).some(
-    (id) => was.has(id) && canonical(was.get(id)) !== canonical(now.get(id)),
-  );
+  const given = Object.keys(answers.accounts?.owners ?? {});
+  const moved =
+    given.some((id) => was.has(id) && canonical(was.get(id)) !== canonical(now.get(id))) ||
+    (given.length > 0 && [...now.keys()].some((id) => !was.has(id)));
   return without(answers, moved ? [{ table: null, field: "owners" }] : []);
 }
 

@@ -129,15 +129,16 @@ describe("ENG-05@engine FR 5, 8, 11: account lines and columns", () => {
 describe("ENG-05@engine FR 12: whose a row of money not read is", () => {
   const [MAIN, OTHER] = [["Account: 00123456"], ["Account: GB82WEST12345698765432"]];
   /** The rows without an amount wait; every block as its end digits, and the rows waiting in it. */
-  const waiting = (...rows: (readonly string[])[]) => {
+  const unreadRows = (...rows: (readonly string[])[]) => {
     const input = book(one(HEADER, ...rows));
     const unread = rows.flatMap((row, i) => (["wait", "line"].includes(row[1]!) ? [i + 1] : []));
     const records = input.ledger.records.map((record, i) =>
       unread.includes(i) ? { ...record, class: "unrecognised" as const, amount: null } : record,
     );
-    const given = { ...input, ledger: { records }, waiting: new Set(unread) };
-    return decideAccounts(given).blocks.map((block) => [block.last4, block.waiting]);
+    return decideAccounts({ ...input, ledger: { records }, waiting: new Set(unread) });
   };
+  const waiting = (...rows: (readonly string[])[]) =>
+    unreadRows(...rows).blocks.map((block) => [block.last4, block.waiting]);
   const WAIT = ["2026-01-01", "wait", "", ""];
 
   it("a row above the line of an account is not that account's", () => {
@@ -159,6 +160,21 @@ describe("ENG-05@engine FR 12: whose a row of money not read is", () => {
       ["3456", [3]],
       ["5432", []],
     ]);
+  });
+
+  it("an account named last, with only money not read below it, has its own block", () => {
+    expect(waiting(MAIN, ROW, OTHER, WAIT)).toEqual([
+      ["3456", []],
+      ["5432", [4]],
+    ]);
+  });
+
+  it("the owner of a block with no operation read is asked with its row not read as the example", () => {
+    const reading = unreadRows(MAIN, ROW, OTHER, WAIT);
+    const block = reading.blocks.find(({ last4 }) => last4 === "5432")!;
+    expect(accountQuestions(reading)).toContainEqual(
+      expect.objectContaining({ field: "owner", block: block.id, example: 4 }),
+    );
   });
 });
 

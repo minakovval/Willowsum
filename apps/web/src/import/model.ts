@@ -35,6 +35,11 @@ export interface FileRow {
    * sheets, the one question about categories); `null` until the parse says them, and for a parse kept before they were.
    */
   readonly card: FileCard | null;
+  /**
+   * ENG-08@engine FR 4: the new engine still has a field open (`checks.engine.open`), so the rows are not read yet and
+   * the card says no share of them.
+   */
+  readonly unsettled: boolean;
 }
 
 /** `files[].card` of the parse (main-flows PR 7). */
@@ -78,6 +83,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
     detected: null,
     kind: null,
     card: null,
+    unsettled: false,
   }));
   const server: FileRow[] = s.files.map((f) => {
     const base = {
@@ -93,6 +99,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
       detected: null,
       kind: null,
       card: null,
+      unsettled: false,
     };
     if (f.status === "rejected") return { ...base, phase: "rejected" as const, code: f.rejectionCode };
     const p = s.parse.get(f.id);
@@ -113,8 +120,11 @@ export function rowsOf(s: Snapshot): FileRow[] {
         : p.detected
           ? ("statement" as const)
           : null);
+    // `checks` is open in the contract: `engine` is there only for a file the new engine read.
+    const engine = p.checks?.engine as { open?: readonly unknown[] } | undefined;
     return {
       ...base,
+      unsettled: !!engine?.open?.length,
       rowCount: p.rowCount,
       accountId: p.accountId,
       recipeFormat: p.recipe?.format ?? null,
@@ -124,7 +134,9 @@ export function rowsOf(s: Snapshot): FileRow[] {
       // IMP-08@main-flows FR 3, FR 8, AC29, AC30: no account is asked here — a file with none found yet (its only
       // account, key «own», or a list of them) goes to «Рахунки», which matches or creates it; a found account that
       // does not fit is the «Перевірка» question (FR 12).
-      phase: readTooLittle(p.card) ? ("needs-rules" as const) : ("ready" as const),
+      // ENG-08@engine FR 4, FR 14: the share holds no file of the new engine — what is open is asked on «Рахунки»
+      // and «Перевірка», after this step.
+      phase: !engine && readTooLittle(p.card) ? ("needs-rules" as const) : ("ready" as const),
     };
   });
   return [...server, ...local];

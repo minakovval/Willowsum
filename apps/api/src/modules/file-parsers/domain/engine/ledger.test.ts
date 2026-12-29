@@ -336,3 +336,22 @@ describe("identity", () => {
     }
   });
 });
+
+describe("a line under the operations that names a balance", () => {
+  const ops = [row("2026-03-01", "Shop", "-10"), row("2026-03-02", "Cafe", "-5")];
+
+  it("ENG-02@engine FR 6: an undated one outside the description column is a balance", () => {
+    const ledger = read([...ops, ["Endsaldo", "", "85", "", ""]]);
+    expect(classes(ledger)).toEqual(["header", "operation", "operation", "balance"]);
+  });
+
+  it("ENG-02@engine FR 6: a dated line with more than the word stays an operation", () => {
+    const ledger = read([...ops, row("2026-03-03", "Endsaldo Korrektur", "-10")]);
+    expect(classes(ledger).at(-1)).toBe("operation");
+  });
+
+  it("ENG-02@engine FR 6: a line with a date the column cannot read is not taken for a balance", () => {
+    const ledger = read([...ops, ["03.03.2026", "Endsaldo", "-10", "", ""]]);
+    expect(classes(ledger).at(-1)).not.toBe("balance");
+  });
+});

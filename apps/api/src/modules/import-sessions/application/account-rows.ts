@@ -194,6 +194,12 @@ function provenShare(
   };
 }
 
+/** ENG-08@engine AC 12: while a table's question keeps the rows unread, they are still the account's rows. */
+function rowsOfFile({ card, engine }: FileReview["checks"]): number | null {
+  if (!card) return null;
+  return engine?.open.some(({ table }) => table !== null) ? card.rows.inTable : card.rows.parsed;
+}
+
 /** The count without the operations two files both hold; unknown stays unknown. */
 const less = (rows: number | null, repeated: number): number | null =>
   rows === null ? null : rows - repeated;
@@ -324,7 +330,7 @@ export function accountRows(
             : null,
         // FR 6: the rows the parse read (date and amount), recorded with the file's card; checks recorded before it
         // have none — unknown, never guessed.
-        rowCount: f.checks.card?.rows.parsed ?? null,
+        rowCount: rowsOfFile(f.checks),
         decision: decided?.action ?? null,
         // A skipped file goes to no account, also a bound one: it never joins the row of another file (FR 2).
         accountId:

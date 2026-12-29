@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -9,6 +9,7 @@ import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { resetNewPairs } from "./newPairs.ts";
 import { QuestionsStep } from "./QuestionsStep.tsx";
+import { tellReadAgain } from "./readAgain.ts";
 import { fieldsToSend, formOf, refusalOf } from "./typedFields.ts";
 import { POLLING } from "./useImportStep.ts";
 
@@ -316,6 +317,19 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(within(list).getByRole("button", { name: "Змінити, рядок 4" })),
     );
+  });
+
+  it("ENG-08@engine FR 16: the dialog closed by «Прочитайте файл ще раз» stays closed after the reading", async () => {
+    const { client } = api();
+    show(client);
+    await userEvent.click(await button("Вписати, рядок 4"));
+    await dialog();
+    await act(async () => tellReadAgain(BATCH));
+    const again = await button("Прочитати ще раз");
+    await waitFor(() => expect(again.getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(again);
+    await button("Вписати, рядок 4");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps the fields typed before and returns the read values", async () => {

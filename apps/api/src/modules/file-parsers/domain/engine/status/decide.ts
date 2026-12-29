@@ -14,6 +14,7 @@ import {
   type Reference,
   type Unavailable,
 } from "../facts/checks.ts";
+import type { PrintedFigure, PrintedFigures } from "../facts/figure-types.ts";
 import { FactsError } from "../facts/rule.ts";
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 
@@ -30,21 +31,7 @@ export interface StatusOperation {
   readonly balance: Decimal | null;
 }
 
-export type PrintedFigure =
-  | { readonly record: number; readonly column?: number; readonly value: Decimal }
-  | { readonly unavailable: Unavailable };
-
-export interface PrintedFigures {
-  readonly opening?: PrintedFigure | null;
-  readonly closing?: PrintedFigure | null;
-  /** By direction, as money: «in» is what comes in, on a card too. */
-  readonly turnoverIn?: PrintedFigure | null;
-  readonly turnoverOut?: PrintedFigure | null;
-  readonly countIn?: PrintedFigure | null;
-  readonly countOut?: PrintedFigure | null;
-  /** All operations, zeros too. */
-  readonly countAll?: PrintedFigure | null;
-}
+export type { PrintedFigure, PrintedFigures };
 
 export interface PreviousStatement {
   readonly account: string | null;

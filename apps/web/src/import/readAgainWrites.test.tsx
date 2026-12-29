@@ -8,6 +8,7 @@ import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } fro
 import { importPath } from "../routing/routes.ts";
 import { armApply } from "./applyIntent.ts";
 import { useReading } from "./engine/ReadRows.tsx";
+import { tellReadAgain } from "./readAgain.ts";
 import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 import { sendSheetDecisions } from "./reimport/sheetDecisions.ts";
 import { useEngineAnswer } from "./engine/AccountQuestion.tsx";
@@ -466,4 +467,78 @@ it("ENG-08@engine FR 16: the title takes the focus and carries the reason; no se
   const said = document.getElementById(title.getAttribute("aria-describedby") ?? "");
   expect(said?.textContent).toContain("Спосіб читання файлів змінився");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("ENG-08@engine FR 16: a reload with nothing to save does not let an unconfirmed refusal start over", async () => {
+  const f = api({
+    [`GET ${BASE}/accounts`]: () =>
+      ok({
+        accounts: [
+          {
+            parts: [{ fileId: F1, key: null }],
+            name: "…4417",
+            source: "statement",
+            currency: "EUR",
+            period: null,
+            rowCount: 1,
+            decision: "existing",
+            accountId: ACC,
+            into: null,
+            awaitsConfirmation: false,
+          },
+        ],
+      }),
+  });
+  const { result } = renderHook(() => useAccountsStep(BATCH, nothing, nothing), { wrapper: f.wrapper });
+  await waitFor(() => expect(result.current.view.kind).toBe("ready"));
+  await act(async () => {
+    tellReadAgain(BATCH);
+    await wait(100);
+  });
+  expect(result.current.view.kind).toBe("ready");
+  expect(f.n("POST", `${BASE}/decisions`)).toEqual([]);
+  await act(async () => {
+    tellReadAgain(BATCH);
+    await wait(100);
+  });
+  expect(result.current.view.kind).toBe("readAgain");
+});
+
+it("ENG-08@engine FR 16: a load under way draws nothing over the panel", async () => {
+  let held: Promise<void> | null = null;
+  let release = () => {};
+  const f = api({
+    [`GET ${BASE}/accounts`]: async () => {
+      await held;
+      return ok({ accounts: [] });
+    },
+  });
+  const { result } = renderHook(() => useAccountsStep(BATCH, nothing, nothing), { wrapper: f.wrapper });
+  await waitFor(() => expect(result.current.view.kind).toBe("ready"));
+  held = new Promise<void>((r) => (release = r));
+  await act(async () => {
+    tellReadAgain(BATCH);
+    await wait(20);
+    tellReadAgain(BATCH);
+  });
+  expect(result.current.view.kind).toBe("readAgain");
+  await act(async () => {
+    release();
+    await wait(100);
+  });
+  expect(result.current.view.kind).toBe("readAgain");
+});
+
+it("ENG-08@engine FR 16: two presses before the button is drawn busy send one request", async () => {
+  const f = api({ [`POST ${BASE}/parse`]: () => ok({ id: BATCH, state: "processing" }) });
+  f.state.again = true;
+  render(<ReadAgainPanel batchId={BATCH} onRead={() => {}} />, { wrapper: f.wrapper });
+  const button = await screen.findByRole("button", { name: "Прочитати ще раз" });
+  await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
+  await act(async () => {
+    button.click();
+    button.click();
+    await wait(50);
+  });
+  expect(f.n("POST", `${BASE}/parse`)).toHaveLength(1);
 });

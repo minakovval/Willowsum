@@ -85,6 +85,24 @@ describe("printed ends of a file without a balance column", () => {
   });
 });
 
+describe("balance lines under the operations, outside the description column", () => {
+  it.each([
+    ["right below", []],
+    ["after an empty line", [""]],
+  ])("ENG-02@engine FR 6: «Anfangssaldo» and «Endsaldo» %s are printed balances", (_, gap) => {
+    const ends = ["Anfangssaldo;;1000.00", "Endsaldo;;1086.50"];
+    const reading = read([HEADER, ...ROWS, ...gap, ...ends]);
+    expect(amountsOf(reading)).toEqual(["-10", "-5", "100", "-20", "-7.5", "-3", "40", "-8"]);
+    expect(reading.status.status).toBe("verified");
+    expect(reading.open).toEqual([]);
+    // ENG-08@engine AC 13: a row in no operation is shown with its words.
+    expect(reading.report.filter((line) => line.class === "balance").map((line) => line.text)).toEqual([
+      expect.stringContaining("Anfangssaldo"),
+      expect.stringContaining("Endsaldo"),
+    ]);
+  });
+});
+
 describe("printed ends and a short currency form", () => {
   it("ENG-07@engine FR 5: rows in «Ft» and «€» prove nothing", () => {
     const rows = ROWS.map((row, i) => `${row}${i % 2 ? " Ft" : " €"}`);

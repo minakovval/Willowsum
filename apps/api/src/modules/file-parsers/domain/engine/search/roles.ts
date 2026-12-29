@@ -1,5 +1,6 @@
 // What each column of a table may be (ENG-06 FR 1, FR 4), from its values and, only for the order of the variants, its
 // header words. Header words never prove a role and never remove the only candidate.
+import { isCurrencyCode } from "@willowsum/domain-kernel";
 import type { Decimal } from "@willowsum/domain-kernel";
 
 import { isCurrencyBeside } from "../currency/beside.ts";
@@ -231,17 +232,29 @@ const mostlyNumber = (cell: string): boolean =>
   /\p{Nd}/u.test(cell) &&
   (cell.match(/\p{L}/gu)?.length ?? 0) <= MAX_LETTERS_BESIDE;
 
+/** Whether a column name speaks of money, whatever else it says. */
+export function namesMoney(header: string): boolean {
+  const { amount, credit, debit, balance } = wordHint(header);
+  return amount || credit || debit || balance || named(header, HEADER_WORDS.money);
+}
+
+/** A whole cell that reads as an amount with a currency code beside its number: «EUR 540», «1 000,00 CHF». */
+const CODED_AMOUNT =
+  /^[-+\u2212(]?\s*(?:([A-Z]{3})\s*[-+\u2212(]?\s*\p{Nd}[\p{Nd}\s.,'\u2019]*|\p{Nd}[\p{Nd}\s.,'\u2019]*[-+\u2212)]?\s*([A-Z]{3}))\s*[-+\u2212)]?$/u;
+const codedAmount = (cell: string): boolean => {
+  const found = cell.length <= MAX_SHAPED_CHARS ? CODED_AMOUNT.exec(cell.trim()) : null;
+  return !!found && isCurrencyCode((found[1] ?? found[2])!);
+};
+
 /**
  * Whether a text column may hold money that is not read, however its currency is written: any number under a header of
  * money, and any number at all where the column to be proven is itself not named an amount; beside a column named an
- * amount, a short text with a number and a sign of money. Wider than `unreadColumns`: it only stops a proof.
+ * amount, a short text with a number and a sign of money, or an amount with its code. Wider than `unreadColumns`: it
+ * only stops a proof.
  */
 export function mayBeMoney(header: string, cells: readonly string[], amountNamed: boolean): boolean {
-  const { amount, credit, debit, balance } = wordHint(header);
-  if (!amountNamed || amount || credit || debit || balance || named(header, HEADER_WORDS.money)) {
-    return cells.some((cell) => /\p{Nd}/u.test(cell));
-  }
-  return cells.some((cell) => mostlyNumber(cell) && /\p{Sc}/u.test(cell));
+  if (!amountNamed || namesMoney(header)) return cells.some((cell) => /\p{Nd}/u.test(cell));
+  return cells.some((cell) => codedAmount(cell) || (mostlyNumber(cell) && /\p{Sc}/u.test(cell)));
 }
 
 function hintOf(header: string, known: WordHint): HeaderHint {
