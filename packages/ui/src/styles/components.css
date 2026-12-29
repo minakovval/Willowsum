@@ -515,6 +515,11 @@
   margin: 0;
 }
 
+/* The «Показано: …» status of a ViewSwitch: the same, without the -1px margin. */
+.ws-view-switch > .ws-visually-hidden {
+  margin: 0;
+}
+
 /* The loading status of a Skeleton: without the -1px margin, so a page caught while loading adds no hard-coded value to the U1 check. */
 .ws-skeleton-status {
   margin: 0;
