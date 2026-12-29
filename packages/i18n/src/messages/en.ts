@@ -3149,7 +3149,7 @@ export const en: Messages = {
   "accountMemory.format": "Format {number}",
   "accountMemory.confirmed": "Confirmed {date} · columns: {count}",
   "accountMemory.intro":
-    "Remembered from your answers. In the next file we fill this into the card and you confirm it. Nothing is applied silently.",
+    "Remembered from the file and your answers. In the next file we fill this into the card and you confirm it. Nothing is applied silently.",
   "accountMemory.empty": "Nothing is remembered about this account's files yet.",
   "accountMemory.error": "Could not show what is remembered.",
   "accountMemory.change": "Change",

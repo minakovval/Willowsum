@@ -77,15 +77,18 @@ function Memory({ accountId }: { accountId: string }) {
         outcome(api.GET("/v1/import/accounts/{accountId}/formats", { params: { path: { accountId } } })),
         outcome(api.GET("/v1/me/permissions")),
       ]);
-      if (list.ok && me.ok) {
+      if (list.ok && (me.ok || keep)) {
         // A format deleted elsewhere takes the choices made for it along.
         const there = new Set(list.data.items.flatMap((f) => f.fields.map((x) => keyOf(f, x))));
         setDrafts((was) => Object.fromEntries(Object.entries(was).filter(([k]) => there.has(k))));
-        setLoad({
+        setLoad((was) => ({
           kind: "ready",
           formats: list.data.items,
-          canWrite: me.data.permissions.some((p) => p === "household.data.write"),
-        });
+          // The rights did not answer: what the screen already knew stays, the server checks every change anyway.
+          canWrite: me.ok
+            ? me.data.permissions.some((p) => p === "household.data.write")
+            : was.kind === "ready" && was.canWrite,
+        }));
         return list.data.items;
       }
       if (!list.ok && list.kind === "problem" && list.problem.code === "NOT_FOUND")
@@ -187,6 +190,7 @@ function Memory({ accountId }: { accountId: string }) {
     if (!asking) return;
     setBusy(true);
     setAskFailed(false);
+    setNotice(null);
     const o = await outcome(
       asking.kind === "erase"
         ? api.DELETE("/v1/import/accounts/{accountId}/formats", { params: { path: { accountId } } })
