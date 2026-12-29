@@ -7,6 +7,7 @@ import { importPath } from "../../routing/routes.ts";
 import { resetNavigationSession } from "../../routing/session.ts";
 import { readingOf, readOf } from "./test/fixtures.ts";
 import type { Reading } from "./readingApi.ts";
+import { POLLING } from "../useImportStep.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -100,7 +101,9 @@ function api(m: Model = {}) {
       // As the server: the rows carry the decisions saved before this read began.
       const now = (m.listed?.() ?? rows).map((r) => {
         const d = decided.get(`${r.parts[0]!.fileId}|${r.parts[0]!.key ?? "own"}`);
-        return d?.action ? { ...r, decision: d.action, balances: d.balances ?? [] } : r;
+        if (!d?.action) return r;
+        const kept = { accountId: d.accountId ?? r.accountId, into: d.into ?? null };
+        return { ...r, ...kept, decision: d.action, balances: d.balances ?? [] };
       });
       await m.accounts?.();
       return ok({ accounts: now });
@@ -190,6 +193,7 @@ beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
+  POLLING.ms = 1;
 });
 afterEach(cleanup);
 
@@ -912,5 +916,57 @@ describe("ENG-08@engine: what the step «Рахунки» saves by itself", () =
     await waitFor(() => expect(sent("/decisions")).toHaveLength(3));
     expect(made(2)[0]).toMatchObject({ action: "create" });
     expect(made(2)[0]).not.toHaveProperty("byDefault");
+  });
+
+  it("ENG-08@engine FR6: a chosen account reads the step again, so «гроші чи борг» follows it; focus stays", async () => {
+    const model = api({ rows: [row(F1, null, "Card")], reading: readingOf([moneyField]) });
+    const reading = `GET /v1/import/batches/${BATCH}/files/${F1}/reading`;
+    renderAt(at, model.client);
+    await screen.findByRole("button", { name: "Це мій борг" });
+    const reads = () => model.calls.filter((c) => `${c.method} ${c.path}` === reading).length;
+    const before = reads();
+    await userEvent.click((await card("Card")).getByRole("button", { name: /^Створити рахунок/ }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await card("Card")).getByText("Ваша відповідь:")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Змінити");
+    expect(model.sent("/decisions")).toHaveLength(1);
+  });
+
+  it("IMP-08@main-flows FR2: a choice refused while the file is read again is sent once more by itself", async () => {
+    let busy = 1;
+    let pending = 1;
+    const { client, sent, calls } = api({
+      decide: () => (busy-- > 0 ? problem(409, "BATCH_STATE_CONFLICT") : undefined),
+      parse: () =>
+        busy <= 0 && pending-- > 0
+          ? ok({ batch: { id: BATCH, state: "processing" }, progress: { pending: 1 }, files: [] })
+          : undefined,
+    });
+    renderAt(at, client);
+    await userEvent.click((await card("Savings")).getByRole("button", { name: /Створити рахунок/ }));
+    await waitFor(() => expect(sent("/decisions")).toHaveLength(2));
+    expect(sent("/decisions")[1]).toEqual(sent("/decisions")[0]);
+    expect(calls.filter((c) => c.path.endsWith("/parse")).length).toBeGreaterThan(2);
+    expect(screen.queryByText(/Файл ще читається/)).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR2: a file that stays in reading is told as busy after a bounded wait", async () => {
+    POLLING.ms = 1;
+    let refused = false;
+    const { client, sent } = api({
+      decide: () => {
+        refused = true;
+        return problem(409, "BATCH_STATE_CONFLICT");
+      },
+      parse: () =>
+        refused
+          ? ok({ batch: { id: BATCH, state: "processing" }, progress: { pending: 1 }, files: [] })
+          : undefined,
+    });
+    renderAt(at, client);
+    await userEvent.click((await card("Savings")).getByRole("button", { name: /Створити рахунок/ }));
+    expect(await screen.findByText(/Файл ще читається/)).toBeTruthy();
+    expect(sent("/decisions")).toHaveLength(1);
   });
 });

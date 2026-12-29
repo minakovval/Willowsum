@@ -62,7 +62,10 @@ function api(rows: unknown[], over: Handlers = {}) {
   return fakeApi({
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
     [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: rows } }),
-    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({ status: 200, body: { files: [] } }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
+      status: 200,
+      body: { files: [], progress: { pending: 0 } },
+    }),
     [`POST /v1/import/batches/${BATCH}/decisions`]: () => ({ status: 200, body: { version: 4 } }),
     "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
     ...over,
@@ -178,7 +181,7 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
         n += 1;
         return n === 1
           ? { status: 200, body: { version: 4 } }
-          : n === 2
+          : n <= 3
             ? problem(409, "BATCH_STATE_CONFLICT")
             : "network";
       },
@@ -188,6 +191,7 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     const field = within(
       body().getByRole("group", { name: "Залишок на сьогодні, UAH, для рахунку Готівка" }),
     ).getByRole("textbox");
+    // A 409 is sent once more by itself (the 3rd request); only then is it told.
     const type = (v: string) => {
       fireEvent.focus(field);
       fireEvent.change(field, { target: { value: v } });
@@ -196,7 +200,7 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
     type("10");
     await screen.findByText(/Файл ще читається/);
     type("20");
-    await waitFor(() => expect(n).toBe(3));
+    await waitFor(() => expect(n).toBe(4));
     await screen.findByText(/не вдалося зберегти рішення/);
   });
 

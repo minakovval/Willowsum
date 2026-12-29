@@ -43,6 +43,7 @@ import {
 } from "./accountsModel.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 import type { Undone } from "./engine/AnswerNotes.tsx";
+import { POLLING, sleep } from "./useImportStep.ts";
 import { loadEngineFiles, type EngineFile } from "./engine/accountFiles.ts";
 
 const MAX_DECISIONS = 200;
@@ -80,6 +81,9 @@ export interface Undo {
   readonly name: string;
   readonly target: string;
 }
+
+/** How many times the parse is asked, `POLLING.ms` apart, while the server reads a file again. */
+const REREAD_TRIES = 30;
 
 /** The file accounts one row stands for. */
 const keysOf = (r: AccountRow): readonly FileAccountKey[] =>
@@ -198,6 +202,8 @@ export function useAccountsStep(
   /** IMP-08@main-flows FR 7: the space's currency, for an account made from a file that names none. */
   const [fallback, setFallback] = useState<string | null>(null);
   const fallbackRef = useRef<string | null>(null);
+  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
+  const typed = useRef(new Set<string>());
   const alive = useRef(true);
   const current = useRef(choices);
   /** A read in place keeps the choices saved since it began. */
@@ -236,6 +242,16 @@ export function useAccountsStep(
     };
   }, []);
 
+  /** Waits, a bounded number of times, until the server has no file left to read; false — it still has, or left. */
+  const settled = useCallback(async () => {
+    for (let tries = 0; tries < REREAD_TRIES && alive.current; tries++) {
+      const p = await bounded(loadParse(api, batchId));
+      if (p.ok && p.data.progress.pending === 0) return alive.current;
+      await sleep(POLLING.ms);
+    }
+    return false;
+  }, [api, batchId]);
+
   /** Saves the choices of the rows; a refusal of «Створити рахунок» (403, 402) is the step's, not an error. */
   const saveNow = useCallback(
     async (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
@@ -251,6 +267,7 @@ export function useAccountsStep(
         }
       }
       let blockedOnce = false;
+      let waited = false;
       let tries = 0;
       const forget = (id: string) => {
         unsaved.current.delete(id);
@@ -317,6 +334,28 @@ export function useAccountsStep(
           pending.delete(id);
           continue;
         }
+        // The server reads a file again: the same choices are sent once more, by themselves, when it has.
+        if (!waited && saveFailureOf(failed.out) === "busy") {
+          waited = true;
+          const ready = (await settled()) && (await loadAccountRows(api, batchId));
+          if (!alive.current) return false;
+          if (ready && ready.ok) {
+            const before = byId(all);
+            const listed = byId(arranged(ready.data.accounts, naming.current));
+            // Read again, a key may name another account of the file: such a choice is not sent over it.
+            const moved = [...pending.keys()].filter((id) => !sameListed(before.get(id), listed.get(id)));
+            if (moved.length === 0) {
+              // The newest choice of the person wins; one that is not complete yet is not sent.
+              for (const id of pending.keys()) {
+                const now = current.current.get(id);
+                const row = before.get(id);
+                if (now && row && complete(now, row)) pending.set(id, now);
+                else pending.delete(id);
+              }
+              continue;
+            }
+          }
+        }
         // These choices were not judged this time: an older refusal of the row is not their reason.
         for (const id of pending.keys()) {
           unsaved.current.add(id);
@@ -326,7 +365,7 @@ export function useAccountsStep(
         return false;
       }
     },
-    [api, batchId, put],
+    [api, batchId, put, settled],
   );
   /**
    * The saves, one after another in the order the choices were made: a later choice is never overwritten by an earlier
@@ -441,8 +480,10 @@ export function useAccountsStep(
         const before = prior.get(id);
         const kept = keptChoice(current.current.get(id), id, prior, listed);
         const again = kept && before ? reoffered(kept, before, row) : kept;
-        const own = unsaved.current.has(id) || recent.current.has(id);
-        if (again && (own || again !== kept)) {
+        // A balance being typed is the person's too: no read replaces it before the field is left.
+        const own = unsaved.current.has(id) || recent.current.has(id) || typed.current.has(id);
+        // A choice still to be completed is the person's alone: the server has nothing of it to show instead.
+        if (again && (own || again !== kept || !complete(again, row))) {
           initial.set(id, again);
           if (!complete(again, row)) continue;
           if (row.offer && !saved && !own) held.current.add(id);
@@ -526,15 +567,19 @@ export function useAccountsStep(
       setSplit(null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
       if (row && complete(choice, row))
-        void save(rows, new Map([[id, choice]])).then((ok) => {
-          if (ok) onChosen(decisionsOf(row, choice, rows, fallbackRef.current));
+        void save(rows, new Map([[id, choice]])).then(async (ok) => {
+          if (!ok) return;
+          onChosen(decisionsOf(row, choice, rows, fallbackRef.current));
+          // ENG-08@engine FR 6: what a file of the new engine asks may follow from the choice: read it again.
+          const into = choice.into ? rows.find((x) => rowId(x) === choice.into) : undefined;
+          if (![...row.parts, ...(into?.parts ?? [])].some((p) => engine.has(p.fileId))) return;
+          await settled();
+          if (alive.current) setRound((n) => n + 1);
         });
     },
-    [rows, save, put, onChosen],
+    [rows, save, put, onChosen, engine, settled],
   );
 
-  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
-  const typed = useRef(new Set<string>());
   /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
   const setBalance = useCallback((id: string, currency: string, amount: string | null) => {
     typed.current.add(id);
