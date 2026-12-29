@@ -138,6 +138,8 @@ export interface ParseJob {
   readonly initial?: boolean | undefined;
   /** ENG-05@engine FR 10: the amount columns of the reading the chosen currency replaces. */
   readonly columns?: TableColumn[] | undefined;
+  /** ENG-08@engine FR 16: a re-read the app starts itself of the old engine's reading stays with the old engine. */
+  readonly oldReading?: boolean | undefined;
 }
 
 /** The answers kept with a file (ENG-08@engine FR 6), of their shape; none kept — empty. */
@@ -487,6 +489,7 @@ export async function rereadForKind(
       batchFileId: fileId,
       parseId: next.parseId,
       ...(columns && { columns }),
+      ...(on && !reviews.get(fileId)!.checks.engine ? { oldReading: true } : {}),
     });
     queued += 1;
   }
@@ -879,7 +882,9 @@ export async function runParse(
   let reissued: readonly string[] = [];
   let spaceCandidates: readonly AccountCandidate[] | null = null;
   // ENG-09@engine FR 10: with the new engine a template is never applied by itself, it only orders the card's variants.
-  const pinned = await pinEngine(ports, householdId);
+  const pinned = job.oldReading
+    ? { ...ports, newEngine: () => Promise.resolve(false) }
+    : await pinEngine(ports, householdId);
   const engineReads = !corrected && !!ports.readEngine && (await pinned.newEngine(householdId));
   const readOwn = (statement: StatementOptions) =>
     readFile(ports, householdId, parse, bytes, statement, accountId, !engineReads);

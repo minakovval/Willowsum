@@ -5,7 +5,7 @@
  */
 import type { BatchState } from "../domain/index.ts";
 import { BatchStateErrorFor } from "./batches.ts";
-import { ownSkipped, type DecisionInput, type FileReview } from "./review.ts";
+import { ownSkipped, type Decided, type FileReview } from "./review.ts";
 
 /** The one machine-readable reason: the readiness, the apply's and the decisions' `issue`, the answers' `issue`. */
 export const READ_AGAIN = "read-again";
@@ -25,7 +25,7 @@ interface ReadingsTx {
   files(batchId: string): Promise<readonly { readonly id: string; readonly fileId: string | null }[]>;
   reviews(batchId: string): Promise<readonly FileReview[]>;
   parses(batchId: string): Promise<readonly { readonly batchFileId: string; readonly state: string }[]>;
-  decisions(batchId: string): Promise<readonly { readonly slot: string; readonly decision: DecisionInput }[]>;
+  decisions(batchId: string): Promise<readonly Pick<Decided, "slot" | "decision">[]>;
 }
 
 /**

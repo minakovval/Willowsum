@@ -149,7 +149,7 @@ interface Batch {
   readonly fileId: string;
 }
 
-async function parsed(space: Space, bytes: Buffer, account = space.eur): Promise<Batch> {
+async function parsed(space: Space, bytes: Buffer, account: string | null = space.eur): Promise<Batch> {
   const created = await createBatchBeside(db.owner, space, () =>
     call(space, "POST", "/v1/import/batches", {}),
   );
@@ -175,7 +175,7 @@ async function parsed(space: Space, bytes: Buffer, account = space.eur): Promise
   expect(res.statusCode, res.body).toBe(201);
   const fileId = (res.json().files as { id: string }[])[0]!.id;
   const parse = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
-    files: [{ fileId, accountId: account }],
+    files: [{ fileId, ...(account ? { accountId: account } : {}) }],
   });
   expect(parse.statusCode, parse.body).toBe(200);
   await work(space.householdId);
@@ -390,6 +390,21 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     expect(await transactions(space)).toBe(3);
   });
 
+  it("ENG-08@engine, AC 22: a stale file that is left out is not asked for again and writes nothing", async () => {
+    await rollout("all");
+    const space = await newSpace();
+    const b = await parsed(space, FILE, null);
+    await rollout("off");
+    const left = await call(space, "POST", `${base(b)}/decisions`, {
+      decisions: [{ kind: "file-account", fileId: b.fileId, account: "own", action: "skip" }],
+    });
+    expect(left.statusCode, left.body).toBe(200);
+    expect((await readiness(space, b)).readAgain).toBeUndefined();
+    const applied = await apply(space, b);
+    expect(applied.statusCode, applied.body).toBe(200);
+    expect(await transactions(space)).toBe(0);
+  });
+
   it("ENG-08@engine, AC 22: a draft whose file is to be read again can be cancelled", async () => {
     await rollout("all");
     const space = await newSpace();
@@ -416,6 +431,25 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     await rollout("all");
     await readAgain(second, again);
     expect(await byNewEngine(again)).toBe(true);
+  });
+
+  it("ENG-08@engine, AC 23: an old card draft keeps the old reading when «Рахунки» has it read again", async () => {
+    await rollout("off");
+    const space = await newSpace();
+    const card = addAccount(space.householdId);
+    const key = `${space.householdId}/${card}`;
+    accountsOf.set(key, { ...accountsOf.get(key)!, kind: "credit-card" });
+    const b = await parsed(space, FILE, null);
+    await rollout("all");
+    const res = await call(space, "POST", `${base(b)}/decisions`, {
+      decisions: [
+        { kind: "file-account", fileId: b.fileId, account: "own", action: "existing", accountId: card },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    expect((await parseView(space, b)).files[0]!.state).toBe("parsed");
+    expect(await byNewEngine(b)).toBe(false);
   });
 
   it("ENG-08@engine, AC 22: an applied batch stays as it was after the switch-off and is rolled back", async () => {
