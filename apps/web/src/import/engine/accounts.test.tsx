@@ -852,3 +852,43 @@ describe("IMP-08@engine FR2: a re-read moves no choice through its target or thr
     expect(await screen.findByText("Вписані суми більше не діють")).toBeTruthy();
   });
 });
+
+describe("ENG-08@engine: what the step «Рахунки» saves by itself", () => {
+  const nav = () => window.location.hash;
+
+  it("IMP-08@main-flows FR2: while the parse was never read nothing is chosen or saved; «Далі» reads it again", async () => {
+    let broken = true;
+    const { client, sent, calls } = api({
+      rows: [row(F1, null, "Card")],
+      engine: false,
+      parse: () => (broken ? problem(503, "MODULE_UNAVAILABLE") : undefined),
+    });
+    renderAt(at, client);
+    expect(await screen.findByText("Не вдалося прочитати, як розібрано файли")).toBeTruthy();
+    expect(screen.getByRole("table")).toBeTruthy();
+    const reads = () => calls.filter((c) => c.path.endsWith("/parse")).length;
+    expect(sent("/decisions")).toHaveLength(0);
+    expect(closed()).toBe(false);
+    const before = reads();
+    await userEvent.click(next());
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect(nav()).toBe(at);
+    expect(sent("/decisions")).toHaveLength(0);
+    broken = false;
+    await press("Спробувати ще раз");
+    // Read, the step goes on as normal: the old file's default is chosen and saved.
+    await waitFor(() => expect(sent("/decisions")).toHaveLength(1));
+    expect(screen.queryByText("Не вдалося прочитати, як розібрано файли")).toBeNull();
+  });
+
+  it("ENG-08@engine FR7: the open questions of a file with nothing to import do not show and do not hold «Далі»", async () => {
+    const { client } = api({ rows: [row(F1, null, "Card")], reading: readingOf([moneyField]) });
+    renderAt(at, client);
+    await screen.findByRole("button", { name: "Це мій борг" });
+    expect(closed()).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Інший рахунок або валюта: Card" }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Що зробити/ }), "skip");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Це мій борг" })).toBeNull());
+    expect(closed()).toBe(false);
+  });
+});

@@ -4403,6 +4403,8 @@ export const uk = {
   "importAccounts.column.removed": "Колонку прибрано з рахунків: її рядки не імпортуються.",
   "importAccounts.empty": "У файлах немає рахунків.",
   "importAccounts.error.rows": "Не вдалося завантажити рахунки з файлів.",
+  "importAccounts.parseUnread.title": "Не вдалося прочитати, як розібрано файли",
+  "importAccounts.parseUnread.text": "Поки це не прочитано, крок нічого не зберігає сам.",
   "importAccounts.saveFailed": "Помилка: не вдалося зберегти рішення. Спробуйте ще раз.",
   "importAccounts.currency.unknown":
     "Валюту цього рахунку не розпізнано, тому створити його поки не можна. Виберіть наявний рахунок або пропустіть.",

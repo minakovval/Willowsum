@@ -205,6 +205,9 @@ export function useAccountsStep(
   was.current = rows;
   const recent = useRef(new Set<string>());
   const engineSeen = useRef(false);
+  /** The parse was read at least once: until then nothing says which reading a file had, and nothing is chosen. */
+  const parseRead = useRef(false);
+  const [parseUnread, setParseUnread] = useState(false);
   /** What names a file's one account that the file does not name, kept for reading the rows again. */
   const naming = useRef<Naming>({
     files: new Map(),
@@ -387,6 +390,9 @@ export function useAccountsStep(
       // Without the parse, known new-engine files would look old: no default over them.
       if (!p.ok && engineSeen.current)
         return setView({ kind: "error", failure: failureOf(p), where: "rows" });
+      if (p.ok) parseRead.current = true;
+      const unread = !parseRead.current;
+      setParseUnread(unread);
       const read = await loadEngineFiles(api, batchId, p.ok ? p.data.files : []);
       if (!live) return;
       if (!read.ok) return setView({ kind: "error", failure: failureOf(read), where: "rows" });
@@ -445,6 +451,9 @@ export function useAccountsStep(
         else if (row.accountId) {
           // A file already bound to an account (chosen on its card or found): that account, nothing to save.
           initial.set(rowId(row), { action: "existing", accountId: row.accountId });
+        } else if (unread) {
+          // The file may be one of the new engine: no default of the screen is shown or saved over it.
+          if (kept) initial.set(id, kept);
         } else if (isEngineRow(row, read.data)) {
           // ENG-08@engine FR 4: nothing is chosen beforehand; only the server's sure offer (IMP-08@engine FR 2).
           const sure = proposedOf(row, a.data);
@@ -830,6 +839,7 @@ export function useAccountsStep(
     view,
     engine,
     refresh,
+    parseUnread,
     files,
     split,
     regrouping,

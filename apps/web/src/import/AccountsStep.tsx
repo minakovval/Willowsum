@@ -163,12 +163,20 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   // ENG-08@engine FR 4: the accounts of files read by the new engine are cards, with the file's own questions.
   const isCard = (s: Shown) => isEngineRow(s.row, step.engine);
   const cards = shown.filter(isCard);
-  const questions = [...step.engine].flatMap(([fileId, file]) => questionsHere(fileId, file));
+  // A file none of whose accounts is imported asks nothing more: its open questions neither show nor hold «Далі».
+  const leftOut = (fileId: string) => {
+    const of = step.rows.filter((r) => r.parts.some((p) => p.fileId === fileId));
+    return of.length > 0 && of.every((r) => choices.get(rowId(r))?.action === "skip");
+  };
+  const questions = [...step.engine].flatMap(([fileId, file]) =>
+    questionsHere(fileId, file).filter((q) => q.answered !== null || !leftOut(fileId)),
+  );
   const asked = questions.filter((q) => q.answered === null);
   const counted = shown.filter((s) => !isCard(s) || choices.has(s.id));
   const made = createdCount(counted);
   const lacking = lackingCount(counted);
-  const blocked = step.waiting.length > 0 || step.unresolved > 0 || asked.length > 0;
+  // While the parse is unread «Далі» reads it again, so nothing holds it.
+  const blocked = !step.parseUnread && (step.waiting.length > 0 || step.unresolved > 0 || asked.length > 0);
   // A file with one account asks its questions in that account's card; of several, nothing says whose a row is.
   const onlyCard = (fileId: string) => {
     const of = cards.filter((s) => s.row.parts.some((p) => p.fileId === fileId));
@@ -646,6 +654,15 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         />
       ) : null}
       <AnswerNotes notes={notes} />
+      {step.parseUnread ? (
+        <Banner
+          tone="warning"
+          inline
+          title={t("importAccounts.parseUnread.title")}
+          text={t("importAccounts.parseUnread.text")}
+          action={{ label: t("importCard.retry"), onAction: step.refresh }}
+        />
+      ) : null}
       {refusedRows.length > 0 ? (
         <Banner
           tone="error"
@@ -769,7 +786,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           label: t("import.footer.nextTo", {
             step: (row.find((r) => r.id === next)?.label ?? "").toLocaleLowerCase(locale),
           }),
-          onClick: () => void step.leave(() => window.location.assign(stepHref(batchId, next))),
+          onClick: () =>
+            step.parseUnread
+              ? step.refresh()
+              : void step.leave(() => window.location.assign(stepHref(batchId, next))),
           disabled: blocked,
           reason,
         }}

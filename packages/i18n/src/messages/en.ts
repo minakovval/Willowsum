@@ -4436,6 +4436,8 @@ export const en: Messages = {
   "importAccounts.column.removed": "Column removed from the accounts: its rows are not imported.",
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",
+  "importAccounts.parseUnread.title": "Could not read how the files were parsed",
+  "importAccounts.parseUnread.text": "Until this is read, the step saves nothing by itself.",
   "importAccounts.saveFailed": "Error: could not save the choice. Try again.",
   "importAccounts.currency.unknown":
     "The currency of this account was not recognised, so it cannot be created yet. Choose an existing account or skip it.",
