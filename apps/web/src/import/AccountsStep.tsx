@@ -546,6 +546,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const account = existing.find((a) => a.id === chosen?.accountId);
     const into = step.rows.find((x) => rowId(x) === chosen?.into);
     const fileId = r.parts[0]!.fileId;
+    // Before the sum column is known no operation is read, but the file has rows.
+    const count = s.rowCount || (step.engine.get(fileId)?.unread ?? s.rowCount);
     const setOpen = (open: boolean) =>
       setManual((old) => new Set(open ? [...old, id] : [...old].filter((x) => x !== id)));
     return (
@@ -554,9 +556,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         batchId={batchId}
         fileId={fileId}
         name={name}
-        details={[s.rowCount === null ? "" : rowsText(t, locale, s.rowCount), period, file]
-          .filter(Boolean)
-          .join(" · ")}
+        details={[count === null ? "" : rowsText(t, locale, count), period, file].filter(Boolean).join(" · ")}
         row={step.engine.get(fileId)?.rows.get(r.parts[0]!.key ?? "own") ?? null}
         currency={
           currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null

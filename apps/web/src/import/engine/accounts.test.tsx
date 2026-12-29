@@ -66,6 +66,8 @@ interface Model {
   decide?: () => Reply | Promise<Reply | undefined> | undefined;
   accounts?: () => Promise<unknown> | undefined;
   parse?: () => Reply | undefined;
+  /** The operations of the file, in place of one in row 2. */
+  reviewed?: { row: number }[];
   /** The rows the server lists now, in place of `rows`. */
   listed?: () => ReturnType<typeof row>[] | undefined;
 }
@@ -148,7 +150,7 @@ function api(m: Model = {}) {
         ],
       }),
     [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: () =>
-      ok({ items: [{ row: 2 }], nextCursor: null }),
+      ok({ items: m.reviewed ?? [{ row: 2 }], nextCursor: null }),
     [`POST /v1/import/batches/${BATCH}/files/${F1}/reading/answers`]: async () => {
       const reply = await (m.answer?.() ?? ok({ state: "parsed", parseId: PARSE, reopened: [] }));
       if (reply !== "network" && reply.status === 200) {
@@ -279,6 +281,54 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     await userEvent.click(screen.getByRole("button", { name: /^Змінити: Залишок/ }));
     expect(screen.getByRole("button", { name: "Це мої гроші" })).toBeTruthy();
   });
+
+  it("ENG-08@engine AC12: before the sum column is known the card shows the file's rows and one of them", async () => {
+    const block = {
+      id: 0,
+      last4: null,
+      sheets: [],
+      currency: null,
+      marks: [],
+      records: 0,
+      rows: 7,
+      example: 4,
+    };
+    const { client } = api({
+      rows: [row(F1, null, "Card ··4417", { rowCount: 0 })],
+      reading: readingOf([], {
+        blocks: [{ ...block, owner: { value: null, basis: "open" } }],
+        lines: [{ record: 4, row: 3, text: null }],
+      }),
+      reviewed: [],
+    });
+    renderAt(at, client);
+    const one = await card("Card ··4417");
+    expect(one.getByText(/7 (рядків|транзакцій)/)).toBeTruthy();
+    expect(await one.findByText("Deposit")).toBeTruthy();
+  });
+
+  for (const [split, choices, change] of [
+    ["one", ["one"], null],
+    ["several", ["one"], ["Усе це один рахунок"]],
+    ["one", ["one", "several"], ["Усе це один рахунок", "Це кілька окремих рахунків"]],
+  ] as const)
+    it(`ENG-08@engine FR10: the answer «${split}» can be changed only to what the server takes: ${choices.join(", ")}`, async () => {
+      const { client } = api({
+        rows: [row(F1, null, "Card ··4417")],
+        reading: readingOf([], {
+          answers: { accounts: { split } },
+          accounts: { splitChoices: [...choices] },
+        }),
+      });
+      renderAt(at, client);
+      const asked = within(await screen.findByRole("group", { name: "Це один рахунок чи кілька?" }));
+      const button = asked.queryByRole("button", { name: /^Змінити/ });
+      expect(!!button).toBe(change !== null);
+      if (!button || !change) return;
+      await userEvent.click(button);
+      const names = asked.getAllByRole("button").map((b) => b.textContent);
+      expect(names).toEqual([...change]);
+    });
 
   it("ENG-08@engine FR6: of several accounts nothing says whose the row is — the question stands apart, one request at a time", async () => {
     let release = () => {};
