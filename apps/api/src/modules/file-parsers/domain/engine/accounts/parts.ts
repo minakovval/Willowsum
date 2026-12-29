@@ -162,7 +162,8 @@ function cardsInColumns(input: AccountsInput, tables: readonly AccountsTable[]):
       doubtfulColumn(header, headerOf(header)) === "card" ? [i] : [],
     );
     for (let index = table.firstRecord; columns.length > 0 && index <= table.lastRecord; index++) {
-      if (input.ledger.records[index]!.class !== "operation") continue;
+      // A card only in rows not read is a card of the file too.
+      if (input.ledger.records[index]!.class !== "operation" && !input.waiting?.has(index)) continue;
       for (const column of columns) {
         const text = input.cells[index]![column] ?? "";
         if (known.has(text)) continue;
@@ -253,6 +254,11 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
   const columnLines = tables.map(columnLine);
   const severalCards = cardsInColumns(input, tables);
   const fileCards = new Set<string>();
+  // Cards that lines name above rows not read alone: they are on no block (ENG-05 FR 5, FR 11).
+  const unreadCards = new Set<string>();
+  const cardsUnread = (refs: readonly AccountRef[]) => {
+    for (const ref of refs) if (ref.card) unreadCards.add(ref.last4 ?? ref.key);
+  };
   let t = 0;
   let sections = 0;
   let unplaced = false;
@@ -298,7 +304,8 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
         if (unread.length > 0 && ownsBlock()) close(unread);
         else if (unread.length > 0) {
           // That account has no block to show, so the file still says that it holds more than one.
-          if (head.refs.some((ref) => !ref.card)) unreadLine = true;
+          if (head.refs.some((ref) => !ref.card && ref.key !== found.key)) unreadLine = true;
+          cardsUnread(head.refs);
           head = { refs: [], said: head.said };
         }
         ahead = itself;
@@ -364,6 +371,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     }
     // A line after the last row that names another account: the rows above may be that account's.
     const late = head.refs.filter((found) => !found.card);
+    if (ahead.length > 0) cardsUnread(head.refs);
     if (section && late.some((found) => found.key !== section!.ref?.key)) {
       marks.add("account-line-after-rows");
       unplaced = true;
@@ -470,6 +478,11 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     }
   });
   // A card on one sheet and another on the next are two cards of the file, in lines or in columns (ENG-05 FR 11).
+  for (const card of unreadCards) fileCards.add(card);
+  // «Several» gives a block to each card but these, so whose the others are stays asked.
+  const placed = new Set(parts.map(({ ref }) => ref?.last4 ?? ref?.key));
+  if (useDoubtful && fileCards.size > 1 && [...unreadCards].some((card) => !placed.has(card)))
+    unplaced = true;
   if (fileCards.size > 1) marks.add(fileCards.size > MAX_ACCOUNTS ? "too-many-accounts" : "several-cards");
   return { parts, marks, skipped, unplaced };
 }

@@ -135,6 +135,54 @@ describe("the account of an operation in a file of several accounts", () => {
     });
   });
 
+  describe("ENG-05@engine FR 5, FR 11: a card whose rows are all unread is still a card of the file", () => {
+    const UNREAD = "13.05.2026;Shop unread;??;;";
+    const files: Record<string, readonly string[]> = {
+      above: [HEADER, "Card: **** 1111;;;;", UNREAD, "Card: **** 2222;;;;", ...ops],
+      between: [
+        HEADER,
+        "Card: **** 1111;;;;",
+        ...ops.slice(0, 4),
+        "Card: **** 2222;;;;",
+        UNREAD,
+        "Card: **** 1111;;;;",
+        ...ops.slice(4),
+      ],
+      below: [HEADER, "Card: **** 1111;;;;", ...ops, "Card: **** 2222;;;;", UNREAD],
+      "in a column": [
+        "Date;Description;Amount;Card",
+        ...rows.map((row, at) => (at < 7 ? `${row};**** 1111` : `${day(at)};Shop;??;**** 2222`)),
+      ],
+    };
+    const chosen = {
+      "an existing account": { account: { id: "a", currency: "EUR", holds: "money" as const } },
+      "a new account": { account: null, newAccountHolds: "money" as const, chosenCurrency: "EUR" },
+    };
+    const readTo = (lines: readonly string[], to: keyof typeof chosen, split?: "one" | "several") => {
+      const answers = { tables: { "1": COLUMNS }, ...(split && { accounts: { split } }) };
+      return readEngineFile(encode(lines), { uploadedOn: "2026-07-01", ...chosen[to] }, answers, zlibUnzip);
+    };
+    const cases = Object.keys(files).flatMap((file) =>
+      Object.keys(chosen).map((to) => [file, to as keyof typeof chosen] as const),
+    );
+    it.each(cases)("%s: %s does not take the operations unasked", (file, to) => {
+      expect(asked(readTo(files[file]!, to))).toContain("accounts-split");
+      const several = readTo(files[file]!, to, "several");
+      expect(several.blocks.every(({ owner }) => owner.basis === "open")).toBe(true);
+      const one = readTo(files[file]!, to, "one");
+      expect(one.blocks.map(({ owner }) => owner.basis)).toEqual(["person"]);
+    });
+
+    it("the same card or account named again asks nothing", () => {
+      const again = (...lines: readonly string[]) => [HEADER, ...lines, UNREAD, lines[0]!, ...ops];
+      for (const lines of [
+        again("Card: **** 1111;;;;"),
+        again("Account: 7777888899;;;;", "Card: **** 1111;;;;"),
+      ])
+        expect(asked(readTo(lines, "an existing account"))).toEqual([]);
+    });
+  });
+
   it("ENG-05@engine FR 5: a decision stays on its account when a typed sum adds another", () => {
     const answered = (typed: boolean) =>
       read(three, "EUR", {
