@@ -36,6 +36,7 @@ import { armApply } from "./applyIntent.ts";
 import { useReviewQuiet } from "./useStepOutcomes.ts";
 import { neighbour, stepHref, useWizardRow, type WizardStep } from "./useStepRow.ts";
 import "./import.css";
+import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 
 const FILTER_LABEL = {
   all: "importCat.filter.all",
@@ -196,6 +197,13 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
       <div className="imp" aria-busy="true">
         {head}
         <Skeleton variant="row" lines={3} />
+      </div>
+    );
+  if (view.kind === "readAgain")
+    return (
+      <div className="imp">
+        {head}
+        <ReadAgainPanel batchId={batchId} onRead={step.reload} />
       </div>
     );
   if (view.kind === "missing")

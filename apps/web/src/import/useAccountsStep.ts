@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import type { FileInfo } from "./AccountJoin.tsx";
-import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./api.ts";
+import { loadActiveAccounts, loadBatch, loadParse, loadReadiness, type AccountItem } from "./api.ts";
 import {
   loadAccountRows,
   type FileAccountDecision,
@@ -46,6 +46,7 @@ import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 import type { Undone } from "./engine/AnswerNotes.tsx";
 import { POLLING, sleep } from "./useImportStep.ts";
 import { loadEngineFiles, type EngineFile } from "./engine/accountFiles.ts";
+import { isReadAgain, useOnReadAgain } from "./readAgain.ts";
 
 const MAX_DECISIONS = 200;
 /** How many refused rows one save takes out and tries again without; the rest stay unsaved. */
@@ -73,6 +74,7 @@ const blockOf = (o: Failed): CreateBlock =>
 export type AccountsView =
   | { readonly kind: "loading" }
   | { readonly kind: "missing" }
+  | { readonly kind: "readAgain" }
   | { readonly kind: "error"; readonly failure: Failure; readonly where: "batch" | "rows" | "accounts" }
   | { readonly kind: "ready" };
 
@@ -341,6 +343,7 @@ export function useAccountsStep(
           publish(null);
           return whole && !strayed;
         }
+        if (isReadAgain(failed.out)) return false;
         const why = blockOf(failed.out);
         if (why && !blockedOnce && failed.chunk.some((d) => d.action === "create")) {
           blockedOnce = true;
@@ -454,6 +457,15 @@ export function useAccountsStep(
       if (!live) return;
       fallbackRef.current = currency;
       setFallback(currency);
+      // ENG-08@engine FR 16: an unknown flag state fails readiness too; then nothing of the step is shown.
+      if (!p.ok && p.kind === "problem" && p.problem.code === "MODULE_UNAVAILABLE") {
+        const ready = await loadReadiness(api, batchId);
+        if (!live) return;
+        if (!ready.ok && ready.kind === "problem" && ready.problem.code === "MODULE_UNAVAILABLE")
+          return setView({ kind: "error", failure: failureOf(ready), where: "rows" });
+      }
+      // ENG-08@engine FR 16: no rows, no default and nothing saved until the files are read again.
+      if (p.ok && p.data.files.some((f) => f.readAgain)) return setView({ kind: "readAgain" });
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
       if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
       // Without the parse, known new-engine files would look old: no default over them.
@@ -740,7 +752,7 @@ export function useAccountsStep(
         const out = await bounded(saveAccountDecisions(api, batchId, decisions));
         if (!alive.current) return false;
         if (!out.ok) {
-          setSaveFailed(saveFailureOf(out));
+          if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
           return false;
         }
         const read = await loadAccountRows(api, batchId);
@@ -858,7 +870,7 @@ export function useAccountsStep(
     );
     if (!alive.current) return;
     if (out.ok) setRound((n) => n + 1);
-    else setSaveFailed(saveFailureOf(out));
+    else if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
   }, [api, batchId, saved, waiting]);
 
   /** «Далі» is on its way: a second press does nothing. */
@@ -932,6 +944,7 @@ export function useAccountsStep(
 
   /** Reads the step again in place: an answer made the server read a file anew. */
   const refresh = useCallback(() => setRound((n) => n + 1), []);
+  useOnReadAgain(batchId, refresh);
 
   return {
     suggested: suggested.current as ReadonlySet<string>,

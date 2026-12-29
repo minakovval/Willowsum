@@ -12,6 +12,8 @@ import {
 import { chunks, defaultsOf, MAX_DECISIONS } from "./categoriesModel.ts";
 import { decide, type DecisionInput } from "./reviewApi.ts";
 import { failureOf, type Failure } from "./useReviewStep.ts";
+import { useOnReadAgain } from "./readAgain.ts";
+import { loadParse } from "./api.ts";
 
 /** One file of the step: its name and the list the API gave. */
 export interface Section {
@@ -23,6 +25,7 @@ export interface Section {
 export type CategoriesView =
   | { readonly kind: "loading" }
   | { readonly kind: "missing" }
+  | { readonly kind: "readAgain" }
   | { readonly kind: "error"; readonly failure: Failure }
   | { readonly kind: "ready"; readonly sections: readonly Section[]; readonly tree: CategoryTree };
 
@@ -113,6 +116,12 @@ export function useCategoriesStep(batchId: string) {
   useEffect(() => {
     let live = true;
     void (async () => {
+      // ENG-08@engine FR 16: asked before any default is saved.
+      const parse = await loadParse(api, batchId);
+      if (!live) return;
+      if (parse.ok && parse.data.files.some((f) => f.readAgain)) return setView({ kind: "readAgain" });
+      if (!parse.ok && parse.kind === "problem" && parse.problem.code === "MODULE_UNAVAILABLE")
+        return setView({ kind: "error", failure: failureOf(parse) });
       const tree = await loadCategoryTree(api);
       const read = await fill(await loadSections(api, batchId));
       if (!live) return;
@@ -176,8 +185,12 @@ export function useCategoriesStep(batchId: string) {
     [answer],
   );
 
+  const refresh = useCallback(() => setRound((n) => n + 1), []);
+  useOnReadAgain(batchId, refresh);
+
   return {
     view,
+    refresh,
     saveFailed,
     busy,
     choose,

@@ -1,6 +1,7 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { Json } from "./api.ts";
+import { noteReadAgain } from "./readAgain.ts";
 
 /**
  * IMP-08@PoC b) (wave 2, row 137): what the step «Перевірка розпізнавання» (S-171) reads and sends. The routes are the
@@ -106,11 +107,14 @@ export const decide = (
   batchId: string,
   decisions: readonly DecisionInput[],
 ): Promise<Outcome<unknown>> =>
-  outcome(
-    api.POST("/v1/import/batches/{batchId}/decisions", {
-      params: { path: { batchId } },
-      body: { decisions: [...decisions] },
-    }),
+  noteReadAgain(
+    batchId,
+    outcome(
+      api.POST("/v1/import/batches/{batchId}/decisions", {
+        params: { path: { batchId } },
+        body: { decisions: [...decisions] },
+      }),
+    ),
   );
 
 /** G16: the answers given so far (`GET …/decisions`, a page of 100 at a time), so a chosen variant is shown chosen after a reload. */
