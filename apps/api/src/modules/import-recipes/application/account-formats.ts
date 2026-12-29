@@ -8,6 +8,7 @@ import {
   compareTables,
   describeField,
   contentOf,
+  heldValues,
   nextFormat,
   recall,
   replacedFields,
@@ -18,6 +19,7 @@ import {
   type Confirmed,
   type FieldChange,
   type FileTable,
+  type Held,
   type Recall,
 } from "../domain/index.ts";
 import { ACCOUNT_FORMAT_ENTITY, TemplateChangedError, type RecipeHandOff } from "./recipes.ts";
@@ -178,6 +180,8 @@ export interface FoundFormat {
   readonly similarity: number;
   readonly changed: readonly ColumnChange[];
   readonly recall: Recall;
+  /** The saved values also of changed columns, to compare with what a file proves (FR 4). */
+  readonly held?: Held;
 }
 
 export async function findFormat(
@@ -202,6 +206,7 @@ export async function findFormat(
     similarity: best.comparison.similarity,
     changed: best.comparison.changed,
     recall: recall(best.content, table),
+    held: heldValues(best.content, table),
   };
 }
 
