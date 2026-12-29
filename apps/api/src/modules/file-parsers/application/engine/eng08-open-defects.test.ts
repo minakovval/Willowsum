@@ -32,19 +32,33 @@ const chained = (sign: (at: number) => string) => {
 const asked = (reading: ReturnType<typeof read>) => reading.open.map(({ field }) => field);
 
 describe("a currency the file leaves open is asked about", () => {
-  it("ENG-07@engine FR 7: two ambiguous signs beside a full balance chain", () => {
+  it("ENG-05@engine FR 3: two ambiguous signs beside a full balance chain", () => {
     const lines = ["Date;Description;Amount;Balance", ...chained((at) => (at % 2 ? " €" : " kr"))];
     expect(asked(read(lines, null))).toContain("currency");
   });
 
-  it.each(["kr", "TL", "US$"])("ENG-07@engine FR 7: «%s» beside the one printed balance", (sign) => {
-    const lines = [`Opening balance;;900.00 ${sign}`, ENDS[1]!, "Date;Description;Amount", ...rows];
-    expect(asked(read(lines, null))).toContain("currency");
+  const lone = (sign: string): Record<string, readonly string[]> => ({
+    "beside the one printed balance": [
+      `Opening balance;;900.00 ${sign}`,
+      ENDS[1]!,
+      "Date;Description;Amount",
+      ...rows,
+    ],
+    "in the header alone": [`Date;Description;Amount (${sign});Balance`, ...chained(() => "")],
+  });
+  const signs = ["kr", "TL", "US$"].flatMap((sign) =>
+    Object.keys(lone(sign)).map((where) => [sign, where] as const),
+  );
+
+  it.each(signs)("ENG-05@engine FR 3: «%s» %s is not the chosen account's euro", (sign, where) => {
+    expect(asked(read(lone(sign)[where]!, "EUR"))).toContain("currency");
   });
 
-  it.each(["Kr", "TL", "US$"])("ENG-07@engine FR 7: «%s» in the header alone", (sign) => {
-    const lines = [`Date;Description;Amount (${sign});Balance`, ...chained(() => "")];
-    expect(asked(read(lines, null))).toContain("currency");
+  it.each(signs)("ENG-05@engine FR 3: «%s» %s: with no account the currency goes with it", (sign, where) => {
+    const reading = read(lone(sign)[where]!, null);
+    expect(asked(reading)).not.toContain("currency");
+    // Not told by the file, so the step «Рахунки» asks for it; the sign is no proof.
+    expect(reading.tables[0]!.operations.every(({ currency }) => currency === null)).toBe(true);
   });
 });
 
@@ -67,7 +81,7 @@ describe("the account of an operation in a file of several accounts", () => {
   ];
   const owners = { split: "several" as const, owners: { "0": "a", "1": "other" } };
 
-  it("ENG-05@engine FR 4: rows below another account's line do not go to the account above it", () => {
+  it("ENG-05@engine FR 12: rows below another account's line do not go to the account above it", () => {
     const lines = [
       HEADER,
       `Account: IBAN ${iban};;;;`,
@@ -80,10 +94,45 @@ describe("the account of an operation in a file of several accounts", () => {
     expect(reading.blocks.find(({ id }) => id === block)?.last4).toBe("8899");
   });
 
-  it("ENG-05@engine FR 4: an unread row between two account lines stays with its account", () => {
+  it("ENG-05@engine FR 12: an unread row between two account lines stays with its account", () => {
     const reading = read(three, "EUR", { tables: { "1": COLUMNS }, accounts: owners });
     const unread = reading.report.find(({ record }) => record === 7);
     expect(reading.blocks.find(({ id }) => id === unread?.block)?.last4).toBe("5566");
+  });
+
+  describe("ENG-05@engine FR 5, FR 12: an account whose rows are all unread is still an account of the file", () => {
+    const UNREAD = "13.05.2026;Shop unread;??;;";
+    const COLUMN = "Date;Description;Amount;Account";
+    const files: Record<string, readonly string[]> = {
+      "numbered, above": [HEADER, "Account: 1111222233;;;;", UNREAD, "Account: 7777888899;;;;", ...ops],
+      "named, above": [HEADER, "Account: Everyday;;;;", UNREAD, "Account: Savings;;;;", ...ops],
+      "named, between": [
+        HEADER,
+        "Account: 1111222233;;;;",
+        ...ops.slice(0, 4),
+        "Account: Savings;;;;",
+        UNREAD,
+        "Account: 1111222233;;;;",
+        ...ops.slice(4),
+      ],
+      "in a column": [
+        COLUMN,
+        ...rows.map((row, at) => (at < 7 ? `${row};1111222233` : `${day(at)};Shop;??;4444555566`)),
+      ],
+    };
+    const chosen = {
+      "an existing account": { account: { id: "a", currency: "EUR", holds: "money" as const } },
+      "a new account": { account: null, newAccountHolds: "money" as const, chosenCurrency: "EUR" },
+    };
+    const cases = Object.keys(files).flatMap((file) =>
+      Object.keys(chosen).map((to) => [file, to as keyof typeof chosen] as const),
+    );
+    it.each(cases)("%s: %s does not take the operations unasked", (file, to) => {
+      const input = { uploadedOn: "2026-07-01", ...chosen[to] };
+      const reading = readEngineFile(encode(files[file]!), input, { tables: { "1": COLUMNS } }, zlibUnzip);
+      expect(asked(reading)).toContain("owner");
+      expect(reading.blocks.every(({ owner }) => owner.basis === "open")).toBe(true);
+    });
   });
 
   it("ENG-05@engine FR 5: a decision stays on its account when a typed sum adds another", () => {

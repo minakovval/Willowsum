@@ -31,7 +31,10 @@ export function matchAccounts(before: StatementChecks, after: StatementChecks): 
   const [old, now] = [before.accounts, after.accounts];
   if (!old || !now) {
     // The new engine tells the currency only once the amounts are read: before an answer about a row there is none.
-    const currency = before.currency === null || before.currency === after.currency;
+    // No currency because the file has several is not one that was not told. The reading used today keeps its rule.
+    const untold =
+      before.engine !== undefined && before.currency === null && (before.currencies?.length ?? 0) < 2;
+    const currency = untold || before.currency === after.currency;
     return { keys: new Map(), all: false, own: !old && !now && currency };
   }
   const next = uniqueIdentities(now);

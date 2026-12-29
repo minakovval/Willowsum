@@ -23,7 +23,10 @@ const listed = (...names: readonly string[]): FileAccounts => ({
 
 describe("the file's account across two readings (ENG-08@engine FR 7)", () => {
   it("is the same one when its currency, not told before, is told now", () => {
-    expect(matchAccounts(checks(null), checks("EUR")).own).toBe(true);
+    const engine = { ...checks(null), engine: {} } as unknown as StatementChecks;
+    expect(matchAccounts(engine, checks("EUR")).own).toBe(true);
+    // The reading used today keeps its rule.
+    expect(matchAccounts(checks(null), checks("EUR")).own).toBe(false);
   });
 
   it.each([
@@ -31,6 +34,11 @@ describe("the file's account across two readings (ENG-08@engine FR 7)", () => {
     ["not told", null],
   ])("is not the same one when its currency is now %s", (_, after) => {
     expect(matchAccounts(checks("EUR"), checks(after)).own).toBe(false);
+  });
+
+  it("is not the same one when the file had several currencies and now has another one", () => {
+    const mixed = { currency: null, currencies: ["EUR", "USD"], engine: {} } as unknown as StatementChecks;
+    expect(matchAccounts(mixed, checks("GBP")).own).toBe(false);
   });
 
   it("is not told apart from several: a list that appears or goes takes no answer of the one account", () => {

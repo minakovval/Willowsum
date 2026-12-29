@@ -240,7 +240,7 @@ export interface FileParts {
   readonly parts: readonly Part[];
   readonly marks: Set<FileMark>;
   readonly skipped: SkippedSheet[];
-  /** A line, a sheet name or a column of one value names an account that is on no block. */
+  /** A line, a sheet name or a column names an account that is on no block. */
   readonly unplaced: boolean;
 }
 
@@ -285,6 +285,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       for (const one of rows) wait(one.k, one.record, own);
       head = emptyHead();
     };
+    let unreadLine = false;
     // A line names the account of the rows below it alone: the waiting rows above it are not the next operation's.
     const naming = (index: number, found: AccountRef) => {
       const last = head.refs.at(-1);
@@ -295,14 +296,17 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
         const unread = ahead.slice(0, ahead.length - itself.length);
         // Rows not read since the line above are of its account, and so is that line: the next one starts anew.
         if (unread.length > 0 && ownsBlock()) close(unread);
-        else if (unread.length > 0) head = { refs: [], said: head.said };
+        else if (unread.length > 0) {
+          // That account has no block to show, so the file still says that it holds more than one.
+          if (head.refs.some((ref) => !ref.card)) unreadLine = true;
+          head = { refs: [], said: head.said };
+        }
         ahead = itself;
       }
       head.refs.push(found);
     };
     let unread = false;
     let blank = true;
-    let unreadLine = false;
     // A line of another currency below rows of the section: the next rows may be of another account.
     let otherCurrency = false;
     const headings = blockHeadings(input.cells, input.ledger.records, sheet.start, end, columnLines);
@@ -454,7 +458,9 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       for (const row of waiting.get(k) ?? []) {
         const place = placeOf(row);
         const part = unfollowed.has(row.section) ? partOf(row.section, place) : grouped.get(place.key);
-        part?.waiting.push(row.record);
+        if (part) part.waiting.push(row.record);
+        // An account that a column names only in rows not read has no block yet, but is an account of the file too.
+        else if (byColumn && place.ref) unplaced = true;
       }
       // By the part's own dates: accounts one below another restart them. A part of one day goes by its table.
       for (const part of grouped.values()) {

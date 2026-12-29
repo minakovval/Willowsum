@@ -527,14 +527,21 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     ...(chosen !== null ? [chosen] : lineCodes.length > 0 ? lineCodes : rowCodes),
     ...(signDiffers ? headerSaid.shared.flat() : []),
   ];
-  // A sign or a short name beside the account's own money that the chosen currency does not settle (ENG-07 FR 7): it
-  // proves no code, so the person says which. One the chosen currency fits asks nothing.
+  // ENG-05@engine FR 3: a sign or a short name beside the account's own money that is of no such currency as the chosen
+  // one proves no code, so the person says which. With no account chosen the currency is asked together with it, and here
+  // only when no one currency fits every sign.
   const shownSigns = [
     ...[...records.flatMap(ownTexts), ...balanceSaid].map(({ mention }) => mention),
     ...columnNames,
     ...input.printed,
   ].flatMap(({ shared }) => shared.filter((candidates) => candidates.length > 0));
-  const unsettled = shownSigns.filter((candidates) => chosen === null || !candidates.includes(chosen));
+  const oneFits =
+    chosen === null &&
+    shownSigns.length > 0 &&
+    shownSigns[0]!.some((code) => shownSigns.every((candidates) => candidates.includes(code)));
+  const unsettled = oneFits
+    ? []
+    : shownSigns.filter((candidates) => chosen === null || !candidates.includes(chosen));
   const bySigns = ones([chosen, ...unsettled.flat()]);
   const listed: CurrencyChoice[] = named
     ? ones([named])

@@ -381,6 +381,7 @@ const FOUND: Readonly<Record<Finding, readonly [RecordClass, RecordReason]>> = {
 };
 
 const BALANCE_LINES: ReadonlySet<string> = new Set(["opening", "closing"]);
+const BALANCE_CELLS_MAX = 16;
 const DATE_SHAPE = /\d{1,4}[./-]\d{1,2}[./-]\d{1,4}/;
 const NO_FIGURES: Figures = { findings: new Map(), sumLike: new Set(), carryLike: new Set() };
 
@@ -577,6 +578,8 @@ function accountFor(
       (outside || row!.date === null) &&
       // A dated line is for the status to explain (ENG-07@engine FR 2).
       !record.some((cell) => DATE_SHAPE.test(cell)) &&
+      // A balance line has a few cells; reading every wide line of a long run is slow (FR 7).
+      record.filter((cell) => cell !== "").length <= BALANCE_CELLS_MAX &&
       figureLines(cells, [index]).some(({ kind }) => BALANCE_LINES.has(kind))
     )
       verdict = plain("balance", "balance-word");
