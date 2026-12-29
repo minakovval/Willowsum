@@ -283,6 +283,7 @@ export type ChildId =
   | "newGoal"
   | "account"
   | "accountSettings"
+  | "accountMemory"
   | "debtsPlan"
   | "debtsStrategy"
   | "debtsProgress"
@@ -438,6 +439,18 @@ const ACCOUNT_SETTINGS_PATH = /^\/money\/accounts\/[0-9a-fA-F-]{36}\/settings$/;
 export const accountSettingsPath = (accountId: string): string =>
   ACCOUNT_SETTINGS.path.replace(":id", encodeURIComponent(accountId));
 
+/** ENG-09@engine FR 13: what is remembered about the statements of an account; it opens from the account's card. */
+const ACCOUNT_MEMORY: ChildDef = {
+  id: "accountMemory",
+  parent: ACCOUNTS,
+  path: `${ACCOUNTS.path}/:id/memory`,
+  title: "accountMemory.title",
+};
+const ACCOUNT_MEMORY_PATH = /^\/money\/accounts\/([0-9a-fA-F-]{36})\/memory$/;
+export const accountMemoryPath = (accountId: string): string =>
+  ACCOUNT_MEMORY.path.replace(":id", encodeURIComponent(accountId));
+export const memoryAccountIdOf = (path: string): string | null => ACCOUNT_MEMORY_PATH.exec(path)?.[1] ?? null;
+
 /** S-144 «План погашення»: where a saved plan and its extra payment are changed. */
 export const DEBTS_PLAN_PATH = `${DEBTS.path}/plan`;
 
@@ -524,6 +537,7 @@ export function resolveRoute(path: string): Route {
     CHILDREN.find((c) => c.path === path) ??
     (ACCOUNT_SETTINGS_PATH.test(path) ? ACCOUNT_SETTINGS : undefined) ??
     (ACCOUNT_PATH.test(path) ? ACCOUNT : undefined) ??
+    (ACCOUNT_MEMORY_PATH.test(path) ? ACCOUNT_MEMORY : undefined) ??
     (HISTORY_REVIEW_PATH.test(path) ? HISTORY_REVIEW : undefined) ??
     (TRANSACTION_PATH.test(path) ? TRANSACTION : undefined) ??
     (TRANSACTION_HISTORY_PATH.test(path) ? TRANSACTION_HISTORY : undefined);
