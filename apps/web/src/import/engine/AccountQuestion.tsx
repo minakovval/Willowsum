@@ -77,12 +77,14 @@ export function AccountQuestion({
           <span>
             {t("importAccounts.engine.answer")} <strong>{t(question.answered)}</strong>
           </span>
-          <Button
-            variant="quiet"
-            label={t("importCard.change")}
-            ariaLabel={t("importAccounts.engine.change", { name: heading })}
-            onClick={() => setChanging(true)}
-          />
+          {question.options.length > 0 ? (
+            <Button
+              variant="quiet"
+              label={t("importCard.change")}
+              ariaLabel={t("importAccounts.engine.change", { name: heading })}
+              onClick={() => setChanging(true)}
+            />
+          ) : null}
         </div>
       ) : (
         <ChoiceGroup mode="action" label={heading}>

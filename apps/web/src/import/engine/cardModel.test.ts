@@ -282,6 +282,27 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(words({ tables: { "0": { year: 2024 } } })).toEqual(["відповідь із попереднього файлу"]);
   });
 
+  it("ENG-08@engine FR8: a remembered sign by a word of the type column says the word and its direction", () => {
+    const line = (value: "out" | "in") =>
+      fieldOf(
+        readingOf(
+          dates,
+          memoryOf({
+            field: "date-order",
+            mark: "as-previous",
+            answers: { tables: { "0": { direction: [{ field: "type", type: "Продаж", value }] } } },
+          }),
+        ),
+      ).remembered!.lines[0]!;
+    const text = (value: "out" | "in") =>
+      line(value)
+        .map((s) => s.text)
+        .join("");
+    expect(text("out")).toBe("«Продаж» — витрата");
+    expect(text("in")).toBe("«Продаж» — надходження");
+    expect(line("out")).toContainEqual({ text: "Продаж", bdi: true });
+  });
+
   it("ENG-08@engine FR8: a row two fields share is filled only when both are remembered, and one conflict marks it", () => {
     const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
     const fields = [
@@ -336,6 +357,23 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(fieldOf(reading).remembered!.lines.map((line) => line.map((s) => s.text).join(""))).toEqual([
       "спочатку день, потім місяць, крапка відокремлює копійки",
     ]);
+  });
+
+  it("ENG-09@engine FR9: «differs this time» names no value and fills no row, the sole variant and the joint row included", () => {
+    const differs = { field: "date-order", mark: "differs-this-time", answers: {} };
+    const sole = fieldOf(readingOf([{ field: "date-order", variants: [fieldD("dmy")] }], memoryOf(differs)));
+    expect(sole.remembered).toMatchObject({ mark: "differs-this-time", lines: [] });
+    const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
+    const fields = [
+      { field: "date-order", variants: shared },
+      { field: "direction", variants: shared },
+    ];
+    const sign = { field: "direction", mark: "as-previous", answers: shared[2]!.answers };
+    const row = (...known: Parameters<typeof memoryOf>) => fieldOf(readingOf(fields, memoryOf(...known)));
+    expect(row(differs, sign).remembered).toMatchObject({ mark: "differs-this-time" });
+    // Said after a conflict and after a changed column.
+    for (const mark of ["conflict", "format-changed"])
+      expect(row(differs, { ...sign, mark }).remembered).toMatchObject({ mark });
   });
 
   it("ENG-08@engine FR2: the note of a field without variants names the button it shows, «Виправити правила»", () => {

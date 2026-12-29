@@ -7,13 +7,14 @@ type Column = Reading["tables"][number]["columns"][number];
 
 /**
  * ENG-06@engine FR 7: why the column has its role. A proof is by numbers only through the balances; a date is proven by
- * its look. A column without a role has no reason, only one still asked says so.
+ * its look. A column without a role has no reason, only one still asked says so; nor has a proof stored without its code.
  */
 function reasonOf({ role, basis, because }: Column): MessageKey | null {
   if (!basis || role === "unused") return null;
   if (basis === "open") return "importCard.columns.why.open";
   if (role === null) return null;
   if (basis === "person") return "importCard.columns.why.person";
+  if (basis === "proof" && !because) return null;
   return because === "balance-chain" ? "importCard.columns.why.numbers" : "importCard.columns.why.look";
 }
 

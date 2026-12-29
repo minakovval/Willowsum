@@ -359,6 +359,19 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     ).toEqual(["Операція", "Сума", "Залишок"]);
   });
 
+  it("ENG-08@engine FR11: a row to look at says its mark beside it", async () => {
+    const items = [row(1), row(2), row(3, { marks: ["fee-unchecked"] })];
+    show(
+      api(
+        { reading: gap(), mismatch: true, look: [2] },
+        rowsRoute(() => ({ items })),
+      ).client,
+    );
+    const c = await card(/^Не сходиться на/);
+    const word = await within(c).findByText("комісію не звірено");
+    expect(word.closest("tr")!.textContent).toContain("Purchase 3");
+  });
+
   it("ENG-08@engine FR11: sums the server masked are shown as they came and not compared", async () => {
     const masked = gap();
     const [group] = masked.status.groups;
@@ -478,6 +491,40 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
   });
 
+  it("ENG-09@engine FR 4: a file that proves another reading than the previous ones says what differs, not an open field", async () => {
+    const field = (name: string, mark: string) => ({ field: name, answers: {}, mark });
+    const remembered = [
+      {
+        table: 0,
+        format: { id: PARSE2, version: 1, number: 1 },
+        number: 1,
+        similarity: 0.8,
+        changedColumns: [1],
+        fields: [
+          field("date-order", "conflict"),
+          field("amount", "format-changed"),
+          field("later", "conflict"),
+        ],
+      },
+    ];
+    show(api({ reading: counted({ remembered }), look: [3] }, operations).client);
+    const c = await card(/^Перегляньте рядки$/);
+    await within(c).findByText("Purchase 2");
+    const text = plain(c.textContent);
+    expect(text).toContain("Цей файл читається інакше, ніж попередні: день і місяць, правила читання");
+    expect(text).toContain("Вигляд файлу змінився, тепер він читається інакше: колонка суми");
+    cleanup();
+
+    const asked = readingOf([
+      { field: "date-order", blocks: false, variants: [fieldD("dmy"), fieldD("mdy")] },
+    ]).open;
+    show(api({ reading: { ...counted({ remembered }), open: asked }, look: [3] }, operations).client);
+    const again = await card(/^Перегляньте рядки$/);
+    await within(again).findByText("Purchase 2");
+    expect(plain(again.textContent)).toContain("Вигляд файлу змінився, тепер він читається інакше");
+    expect(plain(again.textContent)).not.toContain("день і місяць");
+  });
+
   it("ENG-08@engine: a reading that changed (409) marks nothing as looked at and says so", async () => {
     const { client } = api(
       { reading: counted(), look: [3] },
@@ -489,9 +536,30 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     show(client);
     await card(/^Перегляньте рядки$/);
     await userEvent.click(await ready());
-    expect(await screen.findByText(/прочитано заново, тому нічого не позначено/)).toBeTruthy();
+    expect(await screen.findByText(/прочитано заново, тому відповідь не збережено/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Я переглянув рядки" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
+  });
+});
+
+describe("ENG-08@engine: the words of a refused answer", () => {
+  it("ENG-08@engine FR11: a balance choice refused (409) says the answer was not saved, not that nothing was marked", async () => {
+    const { client } = api(
+      { reading: gap(), mismatch: true, look: [3] },
+      {
+        ...operations,
+        [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(409, "BATCH_STATE_CONFLICT"),
+      },
+    );
+    show(client);
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("table");
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    expect(
+      await within(c).findByText(
+        "Файл тим часом прочитано заново, тому відповідь не збережено. Перевірте картку ще раз.",
+      ),
+    ).toBeTruthy();
   });
 });
 
@@ -1204,6 +1272,21 @@ describe("ENG-07@engine: a printed figure that is no balance", () => {
       expect(within(c).queryByText("Рядки біля розриву")).toBeNull();
     },
   );
+
+  it("ENG-07@engine FR14: a count that is off says above the choice why the balance is asked about", async () => {
+    const words =
+      "Не збігається кількість операцій, а не залишок, проте якоїсь операції може бракувати або бути зайвою, тож вирішіть, чи брати залишок із файлу.";
+    show(api({ reading: printed("count-all", "-2"), mismatch: true }, operations).client);
+    const c = await card(/^Не сходиться: у файлі надруковано іншу кількість операцій/);
+    const note = await within(c).findByText(words);
+    const choice = within(c).getByRole("radiogroup", { name: "Що робити із залишком?" });
+    expect(note.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    show(api({ reading: gap(), mismatch: true }, operations).client);
+    const other = await card(/^Не сходиться на/);
+    await within(other).findByRole("table");
+    expect(within(other).queryByText(words)).toBeNull();
+  });
 
   it.each(["turnover-in", "turnover-out", "printed-total", "count-all"])(
     "ENG-07@engine FR4: with %s no row is said to break the balance",

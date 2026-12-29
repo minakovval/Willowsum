@@ -38,6 +38,8 @@ export interface CardField {
     readonly mark: Mark;
     readonly answers: Answers;
     readonly lines: readonly Sentence[];
+    /** ENG-09@engine FR 9: the tables whose offers here were not compared with the account's operations. */
+    readonly unchecked: readonly number[];
   } | null;
   readonly reopened: boolean;
   /** The row of the file that tells this field apart from another of the same name; null: none has it. */
@@ -46,7 +48,7 @@ export interface CardField {
   readonly note: { readonly to: "accounts" | "rules"; readonly text: string } | null;
 }
 
-type Mark = "as-previous" | "format-changed" | "conflict";
+type Mark = "as-previous" | "format-changed" | "conflict" | "differs-this-time";
 
 export interface CardModel {
   readonly joint: boolean;
@@ -138,6 +140,11 @@ function partsOf(read: Read, text: string | null, ctx: CardContext, w: Words): M
 
 const textOf = (s: Sentence): string => s.map((x) => x.text).join("");
 
+/** The sentences without one said twice. */
+const unique = (parts: readonly Sentence[]): Sentence[] => [
+  ...new Map(parts.map((p) => [textOf(p), p])).values(),
+];
+
 const joined = (parts: readonly Sentence[]): Sentence =>
   parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
 
@@ -160,8 +167,10 @@ function dateWords(column: number, key: string, reading: Reading, w: Words): str
 }
 
 /** What the answers say in words, every one that has words, for a variant no row shows. */
-function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Words): string[] {
+function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Words): Sentence[] {
   const out: string[] = [];
+  // A sign remembered for a word of the file: «word» — expense or income.
+  const byWord: Sentence[] = [];
   if (answers.oldYear !== undefined)
     out.push(w("answer.oldYear", { year: [answers.oldYear].flat().at(-1)! }));
   for (const [key, a] of Object.entries(answers.tables ?? {})) {
@@ -173,6 +182,12 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     if (sign === "as-marked" || sign === "reversed") out.push(w(`answer.${sign}`));
     for (const d of a.direction ?? [])
       if (d.field === "row" && (d.value === "out" || d.value === "in")) out.push(w(`flow.${d.value}`));
+    for (const d of a.direction ?? [])
+      if (d.field === "type" && d.type !== undefined && (d.value === "out" || d.value === "in")) {
+        const said = w("answer.typeWord", { word: "\u0000", flow: w(`flow.${d.value}`) });
+        const [before, after] = said.split("\u0000");
+        byWord.push([{ text: before! }, { text: d.type, bdi: true }, { text: after! }]);
+      }
     if (a.currency?.kind === "one" && a.currency.code)
       out.push(w("answer.oneCurrency", { code: a.currency.code }));
     if (a.currency?.kind === "by-row")
@@ -189,7 +204,7 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
   if (split === "one" || split === "several") out.push(w(`answer.split.${split}`));
   const owner = Object.values(owners ?? {}).at(-1);
   if (owner !== undefined) out.push(w(owner === "skip" ? "answer.owner.leaveOut" : "answer.owner.account"));
-  return [...new Set(out)];
+  return unique([...byWord, ...out.map((text) => [{ text }])]);
 }
 
 /** The same answers, whatever the order of their keys. */
@@ -210,12 +225,39 @@ function holds(all: unknown, part: unknown): boolean {
 }
 
 /** The marks that fill nothing, the one that asks the most of the person first. */
-const UNFILLING = ["conflict", "format-changed"] as const;
+const UNFILLING = ["conflict", "format-changed", "differs-this-time"] as const;
+
+/** The answer a «differs this time» mark is about, by its field: as the server's SETTLES (engine-reading.ts). */
+const SETTLES: Readonly<Record<string, keyof NonNullable<Answers["tables"]>[string]>> = {
+  "date-order": "dateOrder",
+  "primary-date": "primaryDate",
+  direction: "direction",
+  amount: "roles",
+  balance: "roles",
+  "balance-meaning": "moneyOrDebt",
+};
+
+/**
+ * ENG-09@engine FR 9, AC 10: whether these fields' variants settle a field that «differs this time» and has no row of
+ * its own on the card — the mark is then said on this row.
+ */
+const differsInside = (fields: readonly OpenField[], own: readonly OpenField[], reading: Reading): boolean =>
+  reading.remembered?.some((r) =>
+    r.fields.some(
+      (x) =>
+        x.mark === "differs-this-time" &&
+        !own.some((o) => o.field === x.field && o.table === r.table) &&
+        fields.some((f) =>
+          f.variants.some((v) => v.answers.tables?.[String(r.table)]?.[SETTLES[x.field]!] !== undefined),
+        ),
+    ),
+  ) ?? false;
 
 /** The memory's say: one unfilling mark speaks for the joint row; it fills only with every field as-previous. */
 function rememberedOf(
   fields: readonly OpenField[],
   options: readonly Option[],
+  own: readonly OpenField[],
   reading: Reading,
   ctx: CardContext,
   w: Words,
@@ -225,24 +267,34 @@ function rememberedOf(
     const twin = reading.open.filter((o) => fieldKey(o) === fieldKey(f)).length > 1;
     // ENG-09@engine: what is of the whole file (no table) the server keeps under a table of it, the first one.
     return reading.remembered
-      ?.flatMap((r) => (f.table === null || r.table === f.table ? r.fields : []))
+      ?.flatMap((r) =>
+        f.table === null || r.table === f.table
+          ? r.fields.map((x) => ({ ...x, table: r.table, checked: r.checked }))
+          : [],
+      )
       .find((x) => x.field === f.field && (!twin || f.variants.some((v) => holds(v.answers, x.answers))));
   });
   const known = found.filter((x) => x !== undefined);
+  const inside = differsInside(fields, own, reading);
   const filling =
+    !inside &&
     known.length === fields.length &&
     known.every((x) => x.mark === "as-previous" && Object.keys(x.answers).length > 0);
+  const marks = [...known.map((x) => x.mark), ...(inside ? ["differs-this-time"] : [])];
   const mark: Mark | undefined =
-    UNFILLING.find((m) => known.some((x) => x.mark === m)) ?? (filling ? "as-previous" : undefined);
+    UNFILLING.find((m) => marks.includes(m)) ?? (filling ? "as-previous" : undefined);
   if (!mark) return null;
+  const unchecked = [...new Set(known.filter((x) => x.checked === false).map((x) => x.table))];
   const answers = mergedAnswers(known.map((x) => x.answers));
+  // No answers name no value: every variant would hold them.
+  if (Object.keys(answers).length === 0) return { mark, answers, lines: [], unchecked };
   const [variant, another] = options.filter((o) => holds(o.answers, answers));
-  if (variant && !another) return { mark, answers, lines: variant.lines };
+  if (variant && !another) return { mark, answers, lines: variant.lines, unchecked };
   const words = known.flatMap((x) => {
     const said = answerWords(x.answers, reading, ctx, w);
-    return said.length > 0 ? said : [w("answer.remembered")];
+    return said.length > 0 ? said : [[{ text: w("answer.remembered") }]];
   });
-  return { mark, answers, lines: [[{ text: [...new Set(words)].join(", ") }]] };
+  return { mark, answers, lines: [joined(unique(words))], unchecked };
 }
 
 /** A variant's answers without those every variant of the field carries: they were given before. */
@@ -340,8 +392,8 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
     [
       (i) => shown[i]![0]?.get("balance") ?? null,
       (i) => {
-        const said = answerWords(ownAnswers(field.variants, i), reading, ctx, w).join(", ");
-        return said ? [{ text: said }] : null;
+        const said = answerWords(ownAnswers(field.variants, i), reading, ctx, w);
+        return said.length > 0 ? joined(said) : null;
       },
     ],
     w,
@@ -406,7 +458,7 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
       row: twin && f.example !== null ? (rowOf.get(f.example) ?? null) : null,
       heading: headingOf(f, w),
       options,
-      remembered: rememberedOf([f], options, reading, ctx, w),
+      remembered: rememberedOf([f], options, open, reading, ctx, w),
       reopened: reopened(f),
       note: f.variants.length > 0 ? null : noteOf(f, ctx.locale, w),
     };
@@ -418,7 +470,7 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
       row: null,
       heading: w("row.title"),
       options,
-      remembered: rememberedOf(rowed, options, reading, ctx, w),
+      remembered: rememberedOf(rowed, options, open, reading, ctx, w),
       reopened: rowed.some(reopened),
       note: null,
     };

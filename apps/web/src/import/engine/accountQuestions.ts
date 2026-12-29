@@ -33,6 +33,7 @@ export interface Question {
   readonly heading: MessageKey;
   /** The record of the example row; null — answered, or the field names none. */
   readonly record: number | null;
+  /** Empty — the answer has no other value to change to. */
   readonly options: readonly { readonly label: MessageKey; readonly answers: Answers }[];
   /** The person's answer; null — open. */
   readonly answered: MessageKey | null;
@@ -76,13 +77,18 @@ export function questionsHere(fileId: string, file: EngineFile): readonly Questi
       out.push({ ...base, key, heading, record: null, answered: label, options });
   };
   const split = reading.answers.accounts?.split;
-  if (split)
+  if (split) {
+    // Only what the server takes: a file with nothing to tell accounts apart by is one account.
+    const choices = reading.accounts?.splitChoices ?? (["one", "several"] as const);
     answered(
       `${fileId}::accounts-split`,
       SPLIT_HEADING,
       SPLIT[split]!,
-      (["one", "several"] as const).map((v) => ({ label: SPLIT[v], answers: { accounts: { split: v } } })),
+      choices.some((v) => v !== split)
+        ? choices.map((v) => ({ label: SPLIT[v], answers: { accounts: { split: v } } }))
+        : [],
     );
+  }
   for (const [table, a] of Object.entries(reading.answers.tables ?? {})) {
     const value = a.moneyOrDebt;
     if (value !== "money" && value !== "debt") continue;

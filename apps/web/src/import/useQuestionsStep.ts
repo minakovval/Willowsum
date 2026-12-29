@@ -251,7 +251,11 @@ export function useQuestionsStep(batchId: string) {
             };
             if (!dups.ok) return dups;
             // Every error row of the file: the question names their reasons and lists them.
-            const errorItems = await errorRows(api, batchId, f.fileId, unbound.get(f.fileId));
+            // ENG-08@engine: while the card waits nothing shows them; only a typed row is still checked against them.
+            const waits = !!f.engine?.length;
+            const typed = d.data.some((x) => x.kind === "row-fields" && x.fileId === f.fileId);
+            const errorItems =
+              waits && !typed ? [] : await errorRows(api, batchId, f.fileId, unbound.get(f.fileId));
             if (!isRows(errorItems)) return errorItems;
             const { counts } = review.data;
             const shown = {
@@ -260,7 +264,7 @@ export function useQuestionsStep(batchId: string) {
             };
             // After the rows are skipped no error is left: the first skipped row stands for the answered question.
             const skipped =
-              errorItems.length === 0
+              !waits && errorItems.length === 0
                 ? await bounded(loadReviewRows(api, batchId, f.fileId, "excluded", null))
                 : null;
             const first = errorItems[0] ?? (skipped?.ok ? skipped.data.items[0] : undefined);
@@ -380,6 +384,8 @@ export function useQuestionsStep(batchId: string) {
 
   const reload = useCallback(() => {
     setView({ kind: "loading" });
+    setReopened(new Map());
+    setCardFailures(new Map());
     setRound((n) => n + 1);
   }, []);
 

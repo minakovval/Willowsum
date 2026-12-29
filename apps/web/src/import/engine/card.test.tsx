@@ -26,7 +26,7 @@ interface Model {
   /** The reading after an answer; default: nothing left open. */
   after?: Reading;
   reopened?: { table: number; field: string }[];
-  answer?: () => Reply;
+  answer?: (() => Reply) | undefined;
   errors?: number;
   /** The account the file is bound to; default: none. */
   account?: string;
@@ -322,6 +322,94 @@ describe("ENG-08@engine: the card", () => {
     expect(within(c).queryByRole("button", { name: "Змінити" })).toBeNull();
   });
 
+  /** As the server sends it: the mark with no answers. */
+  const differs = (field: string) => ({ field, mark: "differs-this-time", answers: {} });
+  const nothingFilled = (c: HTMLElement) => {
+    within(c).getByText("цього разу інакше");
+    expect(chosen(c)).toHaveLength(0);
+    expect(c.querySelector(".imp-card-filled")).toBeNull();
+    expect(c.textContent).not.toMatch(/як у попередньому файлі|answer\.|importCard/);
+    expect(within(c).queryByRole("button", { name: "Підтвердити" })).toBeNull();
+    expect(within(c).queryByRole("button", { name: "Змінити" })).toBeNull();
+    expect(apply().getAttribute("aria-disabled")).toBe("true");
+  };
+
+  it("ENG-09@engine AC10: the direction that differs this time is not filled in — the card says so over both variants", async () => {
+    const shared = variantsOf(["dmy"], ["as-marked", "reversed"]);
+    const reading = readingOf([{ field: "direction", variants: shared }], memoryOf(differs("direction")));
+    show(api({ reading }).client);
+    const c = await card();
+    expect(choices(c)[0]).toHaveLength(2);
+    nothingFilled(c);
+  });
+
+  it("ENG-09@engine AC10: the direction settled inside another field's variants is marked on that field's row", async () => {
+    const amount = (column: string, value: "as-marked" | "reversed") => ({
+      answers: {
+        tables: { "0": { roles: { amount: Number(column) }, direction: [{ field: "table", value }] } },
+      },
+      reads: [readOf(1, "2024-04-03", column === "2" ? "20" : "18.4", value === "as-marked" ? "-20" : "20")],
+    });
+    const reading = readingOf(
+      [
+        { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+        { field: "amount", variants: [amount("2", "as-marked"), amount("3", "reversed")] },
+      ],
+      memoryOf(differs("direction")),
+    );
+    show(api({ reading }).client);
+    const c = await card();
+    const marked = within(c).getByText("цього разу інакше").closest(".imp-card-field")!;
+    within(marked as HTMLElement).getByRole("heading", { level: 4, name: /сум/i });
+    expect(choices(c)).toHaveLength(2);
+    nothingFilled(c);
+  });
+
+  it("ENG-09@engine: edge case 5 — a date order that differs this time shows both variants, none chosen", async () => {
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf(differs("date-order")),
+    );
+    show(api({ reading }).client);
+    const c = await card();
+    expect(choices(c)[0]).toHaveLength(2);
+    expect(plain(c.textContent)).toMatch(/3 квіт\. 2024[^]*4 бер\. 2024/);
+    nothingFilled(c);
+  });
+
+  it("ENG-09@engine AC14: a card filled from memory that was not compared says so in words, once", async () => {
+    const offer = (field: string, answers: (typeof JOINT)[number]["answers"]) => ({
+      field,
+      mark: "as-previous",
+      answers,
+    });
+    const reading = (checked: boolean | undefined, mark = "as-previous") => {
+      const memory = memoryOf(
+        { ...offer("date-order", fieldD("mdy").answers), mark },
+        { ...offer("amount", fieldA("3", "18.4").answers), mark },
+      );
+      return readingOf(
+        [
+          { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+          { field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] },
+        ],
+        { remembered: memory.remembered!.map((r) => ({ ...r, ...(checked !== undefined && { checked }) })) },
+      );
+    };
+    const caption = "не звірено з попередніми операціями";
+    show(api({ reading: reading(false) }).client);
+    let c = await card();
+    expect(c.querySelectorAll(".imp-card-filled")).toHaveLength(2);
+    expect(within(c).getAllByText(caption)).toHaveLength(1);
+    // Checked, not told either way, and nothing filled: no caption.
+    for (const other of [reading(true), reading(undefined), reading(false, "format-changed")]) {
+      cleanup();
+      show(api({ reading: other }).client);
+      c = await card();
+      expect(within(c).queryByText(caption)).toBeNull();
+    }
+  });
+
   it("ENG-08@engine AC5: the date order unanswered — no variant is chosen and «Застосувати» is unavailable with its reason", async () => {
     show(
       api({ reading: readingOf([{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }]) }).client,
@@ -477,7 +565,8 @@ describe("ENG-08@engine: rows, sums and fields of the same name", () => {
     const { client, calls } = api({ reading: two });
     show(client);
     const c = await card();
-    expect(within(c).getAllByRole("button", { name: "Змінити" })).toHaveLength(2);
+    // Two fields of one heading are told apart by their number.
+    for (const n of [1, 2]) within(c).getByRole("button", { name: `Змінити: Чи пройшла операція? (${n})` });
     await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
     await user.click(within(c).getByRole("button", { name: "Підтвердити" }));
     await waitFor(() =>
@@ -736,6 +825,89 @@ describe("ENG-08@engine: the states and the ways out", () => {
     await card();
     await title(/^1 питання перед записом$/);
     expect(screen.queryByRole("button", { name: /Пропустити/ })).toBeNull();
+  });
+
+  it.each([
+    ["no typed row", [], []],
+    [
+      "a typed row",
+      [{ decision: { kind: "row-fields", fileId: F1, row: 2, fields: { amount: "-1" } } }],
+      ["error"],
+    ],
+  ])(
+    "ENG-08@engine: a file whose card waits pages through no error rows but for %s, and reads them once answered",
+    async (_name, decisions, waiting) => {
+      const user = userEvent.setup();
+      const asked: string[] = [];
+      show(
+        api(
+          { reading: joint() },
+          {
+            [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
+              status: 200,
+              body: { decisions, nextCursor: null },
+            }),
+            [`GET ${FILE}/review/rows`]: (_c, u) => {
+              asked.push(u.searchParams.get("filter")!);
+              return { status: 200, body: { items: [], nextCursor: null } };
+            },
+          },
+        ).client,
+      );
+      const c = await card();
+      expect(asked.filter((f) => f === "error" || f === "excluded")).toEqual(waiting);
+      await user.click(within(c).getAllByRole("button", { name: /Netflix/ })[0]!);
+      await waitFor(() => expect(asked).toContain("excluded"));
+      expect(asked).toContain("error");
+    },
+  );
+
+  it("ENG-08@engine: after «Змінити» the focus is on the first variant of its field", async () => {
+    const user = userEvent.setup();
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }],
+      memoryOf({ field: "date-order", mark: "as-previous", answers: fieldD("mdy").answers }),
+    );
+    show(api({ reading }).client);
+    const c = await card();
+    await user.click(within(c).getByRole("button", { name: "Змінити" }));
+    const group = within(c).getByRole("group");
+    expect(document.activeElement).toBe(within(group).getAllByRole("button")[0]);
+  });
+
+  it("ENG-08@engine: after an answer that failed the focus is on «Спробувати ще раз»", async () => {
+    const user = userEvent.setup();
+    show(api({ reading: joint(), answer: () => problem(500, "INTERNAL") }).client);
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[1]!);
+    const retry = await screen.findByRole("button", { name: "Спробувати ще раз" });
+    await waitFor(() => expect(document.activeElement).toBe(retry));
+  });
+
+  it.each([
+    ["the badge of a reopened field", undefined, "потрібно підтвердити знову"],
+    [
+      "the word of a file read again",
+      () => problem(409, "BATCH_STATE_CONFLICT"),
+      /Файл тим часом перечитано/,
+    ],
+  ])("ENG-08@engine: loading the step anew drops %s", async (_name, answer, old) => {
+    const user = userEvent.setup();
+    let reads = 0;
+    show(
+      api(
+        { reading: joint(), after: joint(), reopened: [{ table: 0, field: "direction" }], answer },
+        {
+          [`GET /v1/import/batches/${BATCH}/decisions`]: () =>
+            ++reads === 2
+              ? problem(500, "INTERNAL")
+              : { status: 200, body: { decisions: [], nextCursor: null } },
+        },
+      ).client,
+    );
+    await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await user.click(await screen.findByRole("button", { name: "Спробувати ще раз" }));
+    await card();
+    expect(screen.queryByText(old)).toBeNull();
   });
 
   it("ENG-08@engine: while the card waits the original offers no row to be typed in", async () => {

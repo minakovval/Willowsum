@@ -72,6 +72,38 @@ function reasonOf(row: EngineRow): string | null {
   if (known) return SAID_BY_GROUP[row.class]?.includes(known) ? null : known;
   return row.class === "operation" || row.class === "unrecognised" ? "other" : null;
 }
+/** ENG-08@engine FR 11: why a read row is to be looked at, by the marks of the server; `pending` asks no look. */
+const MARK_WORDS: Readonly<Record<string, string>> = {
+  noCurrency: "no-code-in-row currency-open",
+  otherCurrency: "row-code-differs",
+  originalCurrency: "original-currency-unknown",
+  decimals: "beyond-currency-digits",
+  rate: "rate-mismatch",
+  noAmount: "no-amount amount-column-open",
+  fee: "fee-unchecked",
+  state: "state-unplaced",
+  quote: "doubtful-quote",
+  header: "possible-header",
+  total: "possible-total",
+  balance: "possible-balance",
+  dateAbove: "date-from-row-above",
+  outsidePeriod: "outside-period",
+  before1970: "before-1970",
+  // `not-yet-posted` always comes with `after-upload`, so it has no words of its own.
+  afterUpload: "after-upload",
+  monthDoubtful: "month-doubtful",
+  yearPlace: "year-place-doubtful",
+  calendar: "calendar-inferred",
+  dateOrder: "conflicting-orders",
+};
+export function Marks({ row }: { row: EngineRow }) {
+  const { t } = useI18n();
+  const said = Object.entries(MARK_WORDS)
+    .filter(([, codes]) => codes.split(" ").some((code) => row.marks.includes(code)))
+    .map(([words]) => t(`importRead.mark.${words}` as MessageKey));
+  return said.length > 0 ? <span className="imp-note">{said.join("; ")}</span> : null;
+}
+
 /** The reading of one file, read again whenever the step is. */
 export function useReading(batchId: string, fileId: string, round: number) {
   const api = useAuthApi();
@@ -541,6 +573,7 @@ function Row(
         ) : null}
       </p>
       {why ? <p className="imp-note">{t(`importRead.reason.${why}` as MessageKey)}</p> : null}
+      <Marks row={row} />
       {yours ? <Badge tone="neutral" label={t("importRead.yours")} /> : null}
       {!yours && row.rateDate ? (
         <Badge tone="attention" label={t("importRead.rate", { date: formatDate(locale, row.rateDate) })} />

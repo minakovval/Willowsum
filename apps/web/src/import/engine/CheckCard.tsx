@@ -19,6 +19,7 @@ import { gapsOf, type Break } from "./gap.ts";
 import {
   countOut,
   FileStatus,
+  Marks,
   ofBalance,
   Rows,
   useAnswers,
@@ -85,6 +86,10 @@ export function CheckCard(props: CheckCardProps) {
   const heading = bad?.difference
     ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
     : t("importRead.status.mismatch.short");
+  // Only counts are off: no check of a balance failed, so the choice about it needs a reason said.
+  const failedGroups = shown?.status.groups.filter((g) => g.status === "mismatch") ?? [];
+  const countOnly =
+    failedGroups.length > 0 && failedGroups.every((g) => g.difference?.kind.startsWith("count-"));
   const waits = checksum !== null && checksum.selected === null;
   // Nobody confirms rows they have not seen: only the parse whose rows are on screen is sent.
   const unseen = shown !== null && props.seen !== shown.parseId;
@@ -127,6 +132,7 @@ export function CheckCard(props: CheckCardProps) {
       {reading === "error" || reading === null ? (
         <ErrorState role="alert" text={t("importRead.error")} onRetry={retry} />
       ) : null}
+      {shown ? <Contradicted reading={shown} /> : null}
       {shown ? (
         <Read
           key={`${shown.parseId}:${looked?.join(",")}:${mismatch}`}
@@ -144,6 +150,7 @@ export function CheckCard(props: CheckCardProps) {
       {checksum ? (
         <>
           <h4>{t("importCheck.choice")}</h4>
+          {countOnly ? <p className="imp-q-text">{t("importCheck.choice.count")}</p> : null}
           <ChoiceGroup
             mode="select"
             label={t("importCheck.choice")}
@@ -190,6 +197,47 @@ export function CheckCard(props: CheckCardProps) {
       ) : null}
     </section>
   );
+}
+
+/** What a file may prove against the account's memory (ENG-09@engine FR 3, FR 4), as the server names the fields. */
+const PROVEN: ReadonlySet<string> = new Set([
+  "date-order",
+  "primary-date",
+  "number",
+  "direction",
+  "amount",
+  "balance",
+  "fee",
+]);
+
+/** ENG-09@engine FR 3, FR 4: the file proves another reading than the previous files had; the file's own is in force. */
+function Contradicted({ reading }: { reading: Reading }) {
+  const { t } = useI18n();
+  const of = (mark: string) => [
+    ...new Set(
+      (reading.remembered ?? []).flatMap((r) =>
+        r.fields
+          // An open field says it at its own question.
+          .filter(
+            (f) => f.mark === mark && !reading.open.some((o) => o.field === f.field && o.table === r.table),
+          )
+          .map((f) => (PROVEN.has(f.field) ? f.field : "unknown")),
+      ),
+    ),
+  ];
+  return (["conflict", "format-changed"] as const).map((mark) => {
+    const fields = of(mark);
+    if (fields.length === 0) return null;
+    const what = fields.map((f) => t(`importCheck.memory.field.${f}` as MessageKey)).join(", ");
+    return (
+      <Banner
+        key={mark}
+        tone="warning"
+        title={t(`importCheck.memory.${mark}`, { what })}
+        text={t("importCheck.memory.text")}
+      />
+    );
+  });
 }
 
 interface ReadProps {
@@ -398,6 +446,7 @@ function NearRows({ found, title }: { found: Around; title: string }) {
                   t("importRead.row", { row: formatNumber(locale, String(r.row ?? r.record)) })
                 )}
                 {r.date ? <span className="imp-note">{formatDate(locale, r.date)}</span> : null}
+                <Marks row={r} />
                 {balances ? null : note(r)}
               </span>
             ),

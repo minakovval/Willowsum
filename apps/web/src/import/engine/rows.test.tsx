@@ -348,6 +348,42 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     expect(within(s).queryByRole("button", { name: /Це операція/ })).toBeNull();
   });
 
+  it("ENG-08@engine FR11: an operation with a mark says in words why it is to be looked at", async () => {
+    const marks = ["no-code-in-row", "currency-open", "rate-mismatch", "a-mark-to-come"];
+    show(
+      api(
+        { reading: counted() },
+        rowsRoute(() => ({ items: [row(1, { marks })] })),
+      ).client,
+    );
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    const why = await within(s).findByText(/у рядку не видно валюти/);
+    expect(why.textContent).toBe("у рядку не видно валюти; суми в різних валютах не сходяться за курсом");
+  });
+
+  it.each([
+    [["outside-period"], "дата поза періодом виписки"],
+    [["before-1970"], "дата раніша за 1970 рік"],
+    [["after-upload"], "дата пізніша за день завантаження файлу"],
+    [["after-upload", "not-yet-posted"], "дата пізніша за день завантаження файлу"],
+    [["month-doubtful"], "назва місяця різними мовами означає різні місяці"],
+    [["year-place-doubtful"], "не ясно, де в даті рік, а де день"],
+    [["calendar-inferred"], "рік переведено з буддійського календаря"],
+    [["conflicting-orders"], "дати у файлі записані в різному порядку"],
+  ])("ENG-08@engine FR11: the date marked %s says what is doubtful about it", async (marks, said) => {
+    show(
+      api(
+        { reading: counted() },
+        rowsRoute(() => ({ items: [row(1, { marks })] })),
+      ).client,
+    );
+    const s = await section();
+    await open(s, /^Операції: 4$/);
+    await within(s).findByText("Purchase 1");
+    expect(plain(s.querySelector("li .imp-note")!.textContent)).toBe(said);
+  });
+
   it("ENG-08@engine AC14 FR7: the operations show the new dates, and the answer can be changed from the same view", async () => {
     const { client, calls } = api(
       {
