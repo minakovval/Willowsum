@@ -2,6 +2,9 @@
 // then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
 import {
   AccountsError,
+  columnLine,
+  columnsBesideSum,
+  columnsPerAccount,
   decideAccounts,
   figureLines,
   ENGINE_VERSION,
@@ -20,6 +23,8 @@ import {
   looksUnsplit,
   printedPeriod,
   type FormatSigns,
+  wordingOf,
+  rowsOfTwoSums,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
 import { factsOf } from "./facts.ts";
@@ -253,7 +258,8 @@ export function compose(
       row.class === "operation" && !counted.has(row.record) ? [row.record] : [],
     );
   });
-  const unplaced = [...new Set([...outsideMoney, ...left])].sort((a, b) => a - b);
+  const halved = statements.flatMap((read) => [...twoSumRows(source, read), ...besideSumRows(source, read)]);
+  const unplaced = [...new Set([...outsideMoney, ...left, ...halved])].sort((a, b) => a - b);
   const replaced = range(0, cells.length).filter((record) =>
     cells[record]!.some((cell) => cell.includes("\ufffd")),
   );
@@ -363,6 +369,32 @@ function countedTwice(
   return false;
 }
 
+/**
+ * ENG-08@engine AC 20: a table is not split by columns. Of an operation with money in two columns that may each be an
+ * account's, one sum is taken and the other is in no operation, so its row asks for a look.
+ */
+function twoSumRows({ cells, tables }: Source, read: TableRead): number[] {
+  const operations = read.result!.reading?.operations ?? [];
+  const header = columnLine(tables.find(({ firstRecord }) => firstRecord === read.first)!);
+  if (operations.length === 0 || header < 0) return [];
+  const counted = operations.map(({ record }) => record);
+  // The signs are looked for in the unread rows too: a sum of a row nobody read counts for its column.
+  const unreadRows = read.result!.report.flatMap((line) =>
+    line.class === "operation" || line.class === "unrecognised" ? [line.record] : [],
+  );
+  const rows = [...new Set([...counted, ...unreadRows])].sort((a, b) => a - b);
+  return rowsOfTwoSums(cells, counted, columnsPerAccount(cells[header]!, cells, rows));
+}
+
+/** The same look where the other column has one sum, or sums without decimals: too little to be an account's sign. */
+function besideSumRows({ cells, tables }: Source, read: TableRead): number[] {
+  const { reading, amount } = read.result!;
+  const header = columnLine(tables.find(({ firstRecord }) => firstRecord === read.first)!);
+  if (!reading || header < 0 || typeof amount !== "number") return [];
+  const counted = reading.operations.map(({ record }) => record);
+  return rowsOfTwoSums(cells, counted, columnsBesideSum(cells[header]!, cells, counted, amount));
+}
+
 const within = (table: FoundTable, record: number): boolean =>
   table.headerRecords.includes(record) || (record >= table.firstRecord && record <= table.lastRecord);
 
@@ -391,6 +423,8 @@ function accountsOf(
   const currencies = new Map<number, string>();
   const waiting = new Set<number>();
   const calculated = new Set<number>();
+  // Dated rows of a table that has no operation only because its columns are not chosen yet.
+  const unchosen: number[] = [];
   const listed = tables.map((table, at) => {
     const reading = reads[at]!.result?.reading;
     for (const header of table.headerRecords) {
@@ -414,6 +448,14 @@ function accountsOf(
     );
     for (const record of [...typable, ...unreadLines]) {
       if (records[record]!.class !== "operation") waiting.add(record);
+    }
+    if (!reading?.operations.length) {
+      for (const { record, reason } of reads[at]!.result?.report ?? []) {
+        // A dated total or balance line is no operation once the columns are chosen, so it names no account now.
+        const line = cells[record]!;
+        if (reason !== "not-read" || !datedLine(line)) continue;
+        if (line.every((cell) => wordingOf(cell) === "other")) unchosen.push(record);
+      }
     }
     for (const { record, currency } of reading?.operations ?? []) {
       if (currency !== null) currencies.set(record, currency);
@@ -448,11 +490,21 @@ function accountsOf(
       currency: input.chosenCurrency !== undefined ? input.chosenCurrency : (own.currency ?? null),
     },
   };
+  // ENG-08@engine AC 20: several accounts are asked beside the sum column, not after it. Only a sign that no balance
+  // can overrule is asked so early, so the question is never taken back once the columns are chosen.
+  let seen = given;
+  if (unchosen.length > 0) {
+    const standing = [...records];
+    for (const at of unchosen) standing[at] = { ...standing[at]!, class: "operation" };
+    const ahead = { ...given, ledger: { records: standing } };
+    const found = decideAccounts(ahead);
+    if (found.split.basis === "open" && found.marks.length > 0) seen = ahead;
+  }
   let kept: AccountsAnswers = {};
-  let reading = decideAccounts(given, kept);
+  let reading = decideAccounts(seen, kept);
   const attempt = (next: AccountsAnswers, field: string) => {
     try {
-      reading = decideAccounts(given, next);
+      reading = decideAccounts(seen, next);
       kept = next;
     } catch (error) {
       if (!(error instanceof AccountsError)) throw error;

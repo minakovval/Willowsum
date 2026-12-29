@@ -51,13 +51,40 @@ export const PERIOD_WORDS: ReadonlySet<string> = new Set(
 export const NUMBER_HEADER =
   /numm|num[eé]r|n[uú]mer|номер|(?<!\p{L})(?:no|nr|id|iban|code|код|sub)(?!\p{L})/u;
 
+/** Whole headers that say only «account»: values like sums or dates under them may still be numbers of accounts. */
+export const BARE_ACCOUNT: ReadonlySet<string> = new Set("konto,conta,счёт,rekening,a/c".split(","));
+
 /** Whole headers without an account word that may still name one: they only ask «one or several». */
 export const MAY_NAME_ACCOUNTS: ReadonlySet<string> = new Set([
   ..."wallet,гаманець,кошелек,кошелёк,portefeuille,cartera,portafoglio,portfel,geldbörse".split(","),
   ..."account type,тип рахунку,тип счета,тип счёта,kontotyp,type de compte,tipo de cuenta".split(","),
   ..."tipo di conto,rodzaj rachunku,typ účtu".split(","),
   ..."product,продукт,produkt,produit,producto,prodotto".split(","),
+  // IMP-06@main-flows FR 1: a table's «Source» names the account the row belongs to.
+  ..."source,source of funds,джерело,джерело коштів,источник,рах".split(","),
 ]);
+
+/** A wallet beside other words of a header: «Wallet name», «Мій гаманець». */
+export const WALLET_WORD = /(?<!\p{L})(?:wallet|гаман(?:ець|ця)|кошел[её]к|кошелька)(?!\p{L})/u;
+
+/**
+ * With such a word a header of a card or a wallet says something else of the operation: whose it is, its kind, another
+ * party's, a sum.
+ */
+export const NOT_OWN_CARD = new RegExp(
+  [
+    "type|тип|holder|inhaber|titular|власник|владелец|counter|контрагент|payee|payer|recipient|beneficiary|sender|merchant",
+    "отримувач|платник|получател|відправник|отправител|empfänger|bénéficiaire|destinat|partner|other|their",
+    "transaction|транзакц|операц|operation|receipt|чек|квитанц|reference|референс|currency|валют|währung",
+    "balance|saldo|solde|залишок|остаток|amount|сума|сумма|betrag|montant|fee|комісі|комисси",
+    "(?<![\\p{L}])to(?![\\p{L}])",
+  ].join("|"),
+  "u",
+);
+
+/** The card an operation was made with: the word of an operation says nothing of another party here. */
+export const CARD_OF_OPERATION =
+  /^(?:(?:номер )?карт(?:ка|ки|а|ы) (?:операції|операции|транзакції|транзакции)|transaction card(?: number| no)?)$/u;
 
 /** Card headers beside the ones the dictionaries know as a card. */
 export const CARD_HEADERS: ReadonlySet<string> = new Set(
@@ -67,7 +94,7 @@ export const CARD_HEADERS: ReadonlySet<string> = new Set(
 /** A column of money with such a word is a figure of the operation, not an account of a wide table. */
 export const OTHER_FIGURES: readonly string[] = [
   ..."fee,fees,commission,комісія,комиссия,tax,taxes,vat,gst,hst,pst,tva,mwst,iva,пдв,ндс".split(","),
-  ..."rate,курс,points,cashback,кешбек,кэшбэк,rewards,miles,бали,бонуси,bonus".split(","),
+  ..."mcc,rate,курс,points,cashback,кешбек,кэшбэк,rewards,miles,бали,бонуси,bonus".split(","),
   ..."quantity,qty,кількість,количество,reference,ref,tip,tips,interest,відсотки,проценты".split(","),
   ..."discount,знижка,скидка,price,ціна,цена,value,gross,net,brutto,netto,limit,ліміт,лимит".split(","),
   ..."original,converted,spent,received,in,out,balance,залишок,остаток,баланс,sum,разом".split(","),

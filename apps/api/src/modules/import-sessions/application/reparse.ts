@@ -778,9 +778,6 @@ async function readAnswered(
   // The port went off since it was asked.
   if (!answer) throw new BatchStateErrorFor("processing");
   if ("refusal" in answer) throw new ParseRefused(answer.refusal);
-  // The old reading names more accounts than the new one sees and stands, which would take the answers out of reach:
-  // not taken.
-  if (!answer.made) throw new AnswersRefused([{ path: "set.accounts", issue: "SEVERAL_ACCOUNTS" }]);
   const { parsed, engine } = answer.made;
   if (parsed.events.events.length === 0) throw new ParseRefused("NO_TRANSACTIONS");
   return {

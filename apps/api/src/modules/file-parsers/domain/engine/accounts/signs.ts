@@ -4,6 +4,7 @@ import { monthOfName } from "../dates/month-names.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import { mentionsBalance, wordingOf } from "../table/totals.ts";
 import { DIRECTION_WORDS } from "../table/figure-words.ts";
+import { isNoValue, rowShape } from "../table/values.ts";
 import { addedWords } from "../words/hints.ts";
 import { DICTIONARIES, normalizeHeader, rolesOfHeader } from "../words/roles.ts";
 import type { Dictionary, HeaderRole } from "../words/types.ts";
@@ -12,16 +13,27 @@ import {
   ACCOUNT_HEADERS,
   ACCOUNT_STEMS,
   CARD_HEADERS,
+  CARD_OF_OPERATION,
+  CARD_WORD,
   MAY_NAME_ACCOUNTS,
   NOT_ACCOUNT,
+  NOT_OWN_CARD,
+  NUMBER_HEADER,
   OTHER_FIGURES,
   SECTION_WORDS,
+  WALLET_WORD,
 } from "./words.ts";
 
 /** How a column that only may name accounts is read; null for any other. `name` is its header as compared. */
 export function doubtfulColumn(header: string, name: string): "card" | "other" | null {
   if (ACCOUNT_HEADERS.has(name)) return null;
   if (CARD_HEADERS.has(name) || rolesOfHeader(header).some(({ role }) => role === "card")) return "card";
+  // ENG-08@engine FR 16: no older reading asks for the engine, so a card or a wallet beside other words asks here.
+  if (CARD_OF_OPERATION.test(name)) return "card";
+  if (!NOT_OWN_CARD.test(name)) {
+    if (CARD_WORD.test(name)) return "card";
+    if (WALLET_WORD.test(name)) return "other";
+  }
   return MAY_NAME_ACCOUNTS.has(name) || (ACCOUNT_STEMS.test(name) && !NOT_ACCOUNT.test(name))
     ? "other"
     : null;
@@ -123,25 +135,89 @@ function isBalanceOf(
  * A wide table (FR 8): two or more columns of money under names that are none of the known figures. A column with one
  * sum is not counted, nor a balance under a name no dictionary knows.
  */
-export function columnPerAccount(
+export function columnsPerAccount(
   headers: readonly string[],
   cells: readonly (readonly string[])[],
   rows: readonly number[],
-): boolean {
+): number[] {
   // With no header the dictionaries know (another language, a wrong encoding) no name is known to be an account's.
-  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return false;
+  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return [];
   const found = headers.flatMap((header, column) => {
     const name = header.trim();
     if (name === "" || name.length > LONGEST_HEADER || !/\p{L}/u.test(name) || namesFigure(name)) return [];
     return holdsMoney(cells, rows, column, undefined, 2) ? [column] : [];
   });
-  if (found.length < 2) return false;
+  if (found.length < 2) return [];
   // Each row is summed once: a sum of the others for every column costs the square of the columns.
   const rowCents = new Map(
     rows.map((row) => [row, found.reduce((sum, one) => sum + centsOf(cells[row]![one] ?? ""), 0n)]),
   );
   const balance = found.find((column) => isBalanceOf(cells, rows, column, rowCents));
-  return found.length - (balance === undefined ? 0 : 1) > 1;
+  const sums = found.filter((column) => column !== balance);
+  return sums.length > 1 ? sums : [];
+}
+
+export const columnPerAccount = (...table: Parameters<typeof columnsPerAccount>): boolean =>
+  columnsPerAccount(...table).length > 0;
+
+/** Of `rows`, those with money in two or more of `columns`. */
+export const rowsOfTwoSums = (
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  columns: readonly number[],
+): number[] =>
+  columns.length === 0
+    ? []
+    : rows.filter((row) => columns.filter((column) => centsOf(cells[row]![column] ?? "") !== 0n).length > 1);
+
+/** «0012» and a long run of digits are codes, not sums. */
+const CODE = /^(?:0\d|\d{10})/;
+
+/**
+ * Whether nine in ten of the filled cells of a column are figures, as the old reading told a column of an account: with
+ * or without decimals («-10», «150000.00»), with a currency or its word («-500 грн»), among a few remarks.
+ */
+function holdsFigures(
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  column: number,
+): boolean {
+  let figures = 0;
+  let others = 0;
+  for (const row of rows) {
+    const text = (cells[row]![column] ?? "").trim();
+    if (NOTHING.test(text) || isNoValue(text)) continue;
+    if (!CODE.test(text) && rowShape(text) === "figure") figures++;
+    else if (++others * 10 > rows.length) return false;
+  }
+  return figures > 0 && others * 9 <= figures;
+}
+
+/**
+ * ENG-08@engine AC 20: the columns beside the column of the sum that may hold another account's sums, when the sum
+ * itself stands under a name of its own («Cash», not «Amount»). For a look alone, never for the account question: one
+ * sum is enough, and it may be printed without decimals.
+ */
+export function columnsBesideSum(
+  headers: readonly string[],
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  taken: number,
+): number[] {
+  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return [];
+  const named = (column: number) => {
+    const name = (headers[column] ?? "").trim();
+    return name !== "" && name.length <= LONGEST_HEADER && /\p{L}/u.test(name) && !namesFigure(name);
+  };
+  if (!named(taken)) return [];
+  const others = headers.flatMap((header, column) => {
+    if (column === taken || !named(column) || NUMBER_HEADER.test(header.toLowerCase())) return [];
+    if (!holdsFigures(cells, rows, column)) return [];
+    const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
+    const cents = new Map(rows.map((row) => [row, at(row, taken) + at(row, column)]));
+    return isBalanceOf(cells, rows, column, cents) ? [] : [column];
+  });
+  return others.length > 0 ? [taken, ...others] : [];
 }
 
 const SECTION: ReadonlySet<string> = new Set(

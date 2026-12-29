@@ -922,7 +922,7 @@ export async function runParse(
       const stored = () => storedAnswers(tx, ports, householdId, job.batchFileId);
       anew = await readAnew(tx, ports, engineFile, stored);
       // ENG-05@engine FR 10: another amount column than before reopens the answers on it; read once more without them.
-      if (job.columns && anew && !("refusal" in anew) && anew.made) {
+      if (job.columns && anew && !("refusal" in anew)) {
         const before = await stored();
         const left = reopenedByColumns(before, job.columns, anew.made.engine.tables);
         if (left.dropped.length > 0) {
@@ -941,6 +941,7 @@ export async function runParse(
     }
     if (anew && "refusal" in anew) return refuse(anew.refusal);
   }
+  // Null only where the new engine was not asked: the flag is off, or the file is a corrected one.
   const made = anew?.made ?? null;
   const reading = made?.parsed ?? read.parsed;
   if (reading.events.events.length === 0) return refuse("NO_TRANSACTIONS");
