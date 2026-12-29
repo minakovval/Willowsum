@@ -57527,6 +57527,25 @@
                                 "additionalProperties": false
                               }
                             },
+                            "accounts": {
+                              "type": "object",
+                              "properties": {
+                                "splitChoices": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "one",
+                                      "several"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "splitChoices"
+                              ],
+                              "additionalProperties": false
+                            },
                             "blocks": {
                               "type": "array",
                               "items": {
@@ -57586,6 +57605,23 @@
                                       "type": "string",
                                       "x-extensible-enum": true
                                     }
+                                  },
+                                  "rows": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "example": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [

@@ -179,7 +179,7 @@ export function compose(
           previous,
         },
         table,
-        holds: account?.holds ?? null,
+        holds: account?.holds ?? input.newAccountHolds ?? null,
         texts,
         oldYear,
       },
@@ -300,6 +300,9 @@ export function compose(
     refused,
     tables: statements.map((read) => tableOf(source, read, blockOf)),
     open,
+    ...(accounts?.choices && {
+      splitChoices: accounts.choices.includes("several") ? ["one", "several"] : ["one"],
+    }),
     blocks: blocks.map((block) => ({
       id: block.id,
       name: block.name === null ? null : masked(block.name),
@@ -309,6 +312,8 @@ export function compose(
       owner: { value: block.owner.value, basis: block.owner.basis },
       records: block.records.length,
       marks: block.marks,
+      rows: new Set([...block.records, ...block.waiting]).size,
+      example: block.records[0] ?? block.waiting[0] ?? null,
     })),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
     report: withUnplaced(
@@ -407,7 +412,10 @@ function accountsOf(
   answers: EngineAnswers,
   reads: readonly TableRead[],
   rejected: EngineRejected[],
-): { readonly reading: AccountsReading } | null {
+): {
+  readonly reading: AccountsReading;
+  readonly choices: readonly ("one" | "several")[] | undefined;
+} | null {
   const { cells, sheets, tables } = source;
   if (tables.length === 0) return null;
   const records: LedgerRecord[] = cells.map((_, index) => ({
@@ -502,6 +510,8 @@ function accountsOf(
   }
   let kept: AccountsAnswers = {};
   let reading = decideAccounts(seen, kept);
+  // Listed before any answer: an answered split no longer says what else might have been said.
+  const choices = reading.split.basis === "open" ? reading.split.alive : undefined;
   const attempt = (next: AccountsAnswers, field: string) => {
     try {
       reading = decideAccounts(seen, next);
@@ -519,7 +529,7 @@ function accountsOf(
     }
     attempt({ ...kept, owners: new Map(kept.owners).set(Number(key), value) }, "owners");
   }
-  return { reading };
+  return { reading, choices };
 }
 
 const digests = (line: readonly string[]): string[] =>

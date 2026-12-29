@@ -134,6 +134,23 @@ export function chosenCurrencyOf(
   return choice?.kind === "account-currency" && !choice.multiCurrency ? choice.currency : null;
 }
 
+/**
+ * ENG-08@engine FR 4: what the engine is told the file's account holds. With no account bound, «Створити рахунок» the
+ * person chose says money (an account made from a file is a current one); a default is no answer of theirs.
+ */
+export function holdsOf(
+  fileId: string,
+  accountId: string | null,
+  debt: boolean,
+  decisions: readonly Decided[],
+): "debt" | "money" | null {
+  if (accountId !== null) return debt ? "debt" : "money";
+  const at = decisionAt(decisions);
+  const into = targetOf(at, fileId, OWN_ACCOUNT);
+  const own = at.get(`file-account:${into.fileId}:${into.key}`);
+  return own?.kind === "file-account" && own.action === "create" && !own.byDefault ? "money" : null;
+}
+
 /** The end of the account's last applied statement; its rows are not kept, so an overlap proves nothing. */
 async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<EnginePrevious | null> {
   if (file.accountId === null || file.debt) return null;
@@ -147,16 +164,16 @@ async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<
 /** What the engine is told of a file, but the country (the old reading's), and what its account holds. */
 async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
   const { accountId, account } = file;
-  const holds: "debt" | "money" | null = accountId === null ? null : file.debt ? "debt" : "money";
-  const chosenCurrency = chosenCurrencyOf(
-    file.fileId,
-    accountId === null ? null : account,
-    await tx.decisions(file.batchId),
-  );
+  const decisions = await tx.decisions(file.batchId);
+  const told = holdsOf(file.fileId, accountId, file.debt, decisions);
+  // Of the bound account alone: an account still to be made has no balance to ask about.
+  const holds = accountId === null ? null : told;
+  const chosenCurrency = chosenCurrencyOf(file.fileId, accountId === null ? null : account, decisions);
   const input: Omit<EngineInput, "country"> = {
     uploadedOn: file.uploadedAt.toISOString().slice(0, 10),
     account: accountId === null || holds === null ? null : { id: accountId, currency: chosenCurrency, holds },
     chosenCurrency,
+    ...(accountId === null && told === "money" && { newAccountHolds: told }),
     previous: await previousOf(tx, file),
   };
   return { input, holds };
