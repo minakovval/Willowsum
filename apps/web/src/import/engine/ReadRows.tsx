@@ -24,6 +24,8 @@ import {
   type Reading,
 } from "./readingApi.ts";
 import "./card.css";
+import { loadParse } from "../api.ts";
+import { isReadAgain, tellReadAgain } from "../readAgain.ts";
 
 /** By the words a person reads, the reasons a row is no operation (ENG-08@engine FR 11). */
 const WORDS: Readonly<Record<string, string>> = {
@@ -112,7 +114,15 @@ export function useReading(batchId: string, fileId: string, round: number) {
   useEffect(() => {
     let live = true;
     void loadReading(api, batchId, fileId).then((o) => {
-      if (live) setReading(o.ok ? (o.data.reading ?? null) : "error");
+      if (!live) return;
+      setReading(o.ok ? (o.data.reading ?? null) : "error");
+      if (!o.ok || o.data.reading) return;
+      // ENG-08@engine FR 16: no reading because the space left the engine — the step is read again and says so.
+      void loadParse(api, batchId).then((p) => {
+        if (!live || !p.ok || !p.data.files.some((f) => f.fileId === fileId && f.readAgain)) return;
+        setReading("loading");
+        tellReadAgain(batchId);
+      });
     });
     return () => {
       live = false;
@@ -459,7 +469,7 @@ export function Rows(
     async (cursor: string | null) => {
       const o = await loadRows(api, batchId, fileId, view, kind, cursor);
       // The reading changed meanwhile: the list starts again, without a word about it.
-      if (o.ok || o.kind !== "problem" || o.problem.code !== "BATCH_STATE_CONFLICT")
+      if (isReadAgain(o) || o.ok || o.kind !== "problem" || o.problem.code !== "BATCH_STATE_CONFLICT")
         return { from: cursor, o };
       return { from: null, o: await loadRows(api, batchId, fileId, view, kind, null) };
     },

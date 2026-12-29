@@ -34,6 +34,7 @@ import "./import.css";
 import { useImportStep } from "./useImportStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { useAccountsPassed } from "./useStepOutcomes.ts";
+import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 
 const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
@@ -141,8 +142,13 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     .map((r) => r.fileId!);
   const parsed = working ? settled.ids.filter((id) => rows.some((r) => r.fileId === id)) : readyIds;
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
+  // ENG-08@engine FR 16: files the space's engine can no longer show; the step waits until they are read again.
+  const readAgain = rows.flatMap((r) => (r.fileId && step.parse.get(r.fileId)?.readAgain ? [r.fileId] : []));
   // IMP-08@main-flows AC 29: one account that is already in the space — «Рахунки» is passed and «Далі» goes past it.
-  const passed = useAccountsPassed(batchId, !working && parsed.length > 0 && parsed.length === rows.length);
+  const passed = useAccountsPassed(
+    batchId,
+    !working && parsed.length > 0 && parsed.length === rows.length && readAgain.length === 0,
+  );
   if (!working && (passed !== settled.passed || readyIds.join() !== settled.ids.join()))
     setSettled({ ids: readyIds, passed });
   const accountsPassed = working ? settled.passed : passed;
@@ -346,6 +352,11 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         </section>
       ) : null}
 
+      {batchId && readAgain.length > 0 ? (
+        // Removing one of them draws the panel anew, with the names that are left.
+        <ReadAgainPanel key={readAgain.join()} batchId={batchId} onRead={step.retryResume} />
+      ) : null}
+
       {rows.length > 0 ? (
         <section className="imp-list" aria-label={t("import.list.label")}>
           <ul>
@@ -420,8 +431,14 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
           label: t("import.footer.nextTo", { step: nextStep.toLocaleLowerCase(locale) }),
           onClick: () =>
             batchId && window.location.assign(stepHref(batchId, afterFiles[1]?.id ?? "accounts")),
-          disabled: block !== null || !batchId,
-          reason: t(NEXT_REASON[block ?? "busy"]),
+          disabled: block !== null || !batchId || readAgain.length > 0,
+          reason: t(
+            block === null && readAgain.length > 0
+              ? readAgain.length > 1
+                ? "importAgain.titleMany"
+                : "importAgain.title"
+              : NEXT_REASON[block ?? "busy"],
+          ),
         }}
       />
     </div>

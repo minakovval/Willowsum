@@ -56,6 +56,7 @@ import { AnswerNotes } from "./engine/AnswerNotes.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
+import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 
 type T = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -244,6 +245,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       <div className="imp" aria-busy="true">
         {head}
         <Skeleton variant="row" lines={3} />
+      </div>
+    );
+  if (view.kind === "readAgain")
+    return (
+      <div className="imp">
+        {head}
+        <ReadAgainPanel batchId={batchId} onRead={step.reload} />
       </div>
     );
   if (view.kind === "missing")

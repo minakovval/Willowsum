@@ -12,6 +12,8 @@ import {
 import { chunks, defaultsOf, MAX_DECISIONS } from "./categoriesModel.ts";
 import { decide, type DecisionInput } from "./reviewApi.ts";
 import { failureOf, type Failure } from "./useReviewStep.ts";
+import { useReadAgainOnce } from "./readAgain.ts";
+import { loadParse } from "./api.ts";
 
 /** One file of the step: its name and the list the API gave. */
 export interface Section {
@@ -23,6 +25,7 @@ export interface Section {
 export type CategoriesView =
   | { readonly kind: "loading" }
   | { readonly kind: "missing" }
+  | { readonly kind: "readAgain" }
   | { readonly kind: "error"; readonly failure: Failure }
   | { readonly kind: "ready"; readonly sections: readonly Section[]; readonly tree: CategoryTree };
 
@@ -79,6 +82,13 @@ export function useCategoriesStep(batchId: string) {
   const [round, setRound] = useState(0);
   const alive = useRef(true);
 
+  const refresh = useCallback(() => setRound((n) => n + 1), []);
+  const chain = useReadAgainOnce(
+    batchId,
+    refresh,
+    useCallback(() => setView({ kind: "readAgain" }), []),
+  );
+
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -93,9 +103,10 @@ export function useCategoriesStep(batchId: string) {
         const o = await decide(api, batchId, part);
         if (!o.ok) return false;
       }
+      if (decisions.length > 0) chain.saved();
       return true;
     },
-    [api, batchId],
+    [api, batchId, chain],
   );
 
   /** FR 10: what the system suggests is the decision of a row that has none, saved before the list is shown. */
@@ -113,9 +124,15 @@ export function useCategoriesStep(batchId: string) {
   useEffect(() => {
     let live = true;
     void (async () => {
+      // ENG-08@engine FR 16: asked before any default is saved.
+      const parse = await loadParse(api, batchId);
+      if (!live) return;
+      if (parse.ok && parse.data.files.some((f) => f.readAgain)) return setView({ kind: "readAgain" });
+      if (!parse.ok && parse.kind === "problem" && parse.problem.code === "MODULE_UNAVAILABLE")
+        return setView({ kind: "error", failure: failureOf(parse) });
       const tree = await loadCategoryTree(api);
       const read = await fill(await loadSections(api, batchId));
-      if (!live) return;
+      if (!live || chain.shut.current) return;
       if (!read.ok) {
         setView(read.missing ? { kind: "missing" } : { kind: "error", failure: read.failure });
         return;
@@ -130,7 +147,7 @@ export function useCategoriesStep(batchId: string) {
     return () => {
       live = false;
     };
-  }, [api, batchId, fill, round]);
+  }, [api, batchId, chain, fill, round]);
 
   /** Saves answers and reads the lists again. */
   const answer = useCallback(
@@ -178,11 +195,13 @@ export function useCategoriesStep(batchId: string) {
 
   return {
     view,
+    refresh,
     saveFailed,
     busy,
     choose,
     setMode,
     reload: () => {
+      chain.reset();
       setView({ kind: "loading" });
       setRound((n) => n + 1);
     },

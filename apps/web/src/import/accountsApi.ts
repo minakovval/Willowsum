@@ -2,6 +2,7 @@ import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { Json } from "./api.ts";
 import type { DecisionInput } from "./reviewApi.ts";
+import { noteReadAgain } from "./readAgain.ts";
 
 /**
  * IMP-08@main-flows FR 6–8 (G14 part 1): what the step «Рахунки» reads and sends. The rows are the import-sessions
@@ -21,11 +22,14 @@ export const saveAccountDecisions = (
   batchId: string,
   decisions: readonly DecisionInput[],
 ): Promise<Outcome<unknown>> =>
-  outcome(
-    api.POST("/v1/import/batches/{batchId}/decisions", {
-      params: { path: { batchId } },
-      body: { decisions: [...decisions] },
-    }),
+  noteReadAgain(
+    batchId,
+    outcome(
+      api.POST("/v1/import/batches/{batchId}/decisions", {
+        params: { path: { batchId } },
+        body: { decisions: [...decisions] },
+      }),
+    ),
   );
 
 /**

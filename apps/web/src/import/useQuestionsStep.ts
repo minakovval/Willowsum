@@ -27,10 +27,13 @@ import {
 import { ownSkipped, reviewFiles, type ReviewFile } from "./reviewModel.ts";
 import { POLLING } from "./useImportStep.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
+import { isReadAgain, useOnReadAgain } from "./readAgain.ts";
 
 export type QuestionsView =
   | { readonly kind: "loading" }
   | { readonly kind: "missing" }
+  /** ENG-08@engine FR 16: files have to be read again; nothing else of the batch is read or saved. */
+  | { readonly kind: "readAgain" }
   | { readonly kind: "error"; readonly failure: Failure }
   | { readonly kind: "closed"; readonly state: BatchDetail["state"] }
   | {
@@ -189,6 +192,10 @@ export function useQuestionsStep(batchId: string) {
           if (!live) return;
           continue;
         }
+        if (p.data.files.some((f) => f.readAgain)) {
+          setView({ kind: "readAgain" });
+          return;
+        }
         const read = new Set(p.data.files.filter((f) => f.state === "parsed").map((f) => f.fileId));
         const compared = b.data.fileList
           .filter((f) => f.status === "accepted" && read.has(f.id))
@@ -310,7 +317,8 @@ export function useQuestionsStep(batchId: string) {
       for (let i = 0; i < decisions.length; i += 200) {
         const o = await bounded(decide(api, batchId, decisions.slice(i, i + 200)));
         if (!o.ok) {
-          setDecisionFailure(failureOf(o));
+          // The listener below reads the step again and shows the panel.
+          if (!isReadAgain(o)) setDecisionFailure(failureOf(o));
           // Chosen for an older reading: the step is read again, else every repeat names the same one.
           if (o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT") setRound((n) => n + 1);
           setDeciding(false);
@@ -334,6 +342,10 @@ export function useQuestionsStep(batchId: string) {
       setPosting((s) => new Set(s).add(fileId));
       setCardFailures((m) => new Map([...m].filter(([id]) => id !== fileId)));
       const o = await bounded(request());
+      if (isReadAgain(o)) {
+        release([fileId]);
+        return { data: null, again: false };
+      }
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
       if (!o.ok) setCardFailures((m) => new Map(m).set(fileId, { conflict, failure: failureOf(o) }));
       if (o.ok || conflict) {
@@ -379,6 +391,10 @@ export function useQuestionsStep(batchId: string) {
 
   // Reads the step again in place (no «loading» view): decisions were saved outside `answer`.
   const refresh = useCallback(() => setRound((n) => n + 1), []);
+  useOnReadAgain(
+    batchId,
+    useCallback(() => setView({ kind: "readAgain" }), []),
+  );
 
   return {
     view,
