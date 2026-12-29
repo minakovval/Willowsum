@@ -322,16 +322,22 @@ describe("ENG-09 account memory in the reading", () => {
     const { fields } = view.remembered![0]!;
     expect(fields.map((f) => f.field)).toContain("date-order");
     for (const offer of fields) {
-      expect(Object.keys(offer).sort()).toEqual(["answers", "field", "mark"]);
+      const later = "afterHints" in offer;
+      expect(Object.keys(offer).sort()).toEqual(
+        later ? ["afterHints", "answers", "field", "mark"] : ["answers", "field", "mark"],
+      );
       expect(offer.mark).toBe("as-previous");
-      expect(view.open).toContainEqual(expect.objectContaining({ field: offer.field, table: 1 }));
+      const asked = view.open.some((o) => o.field === offer.field && o.table === 1);
+      expect(asked).toBe(!later);
     }
   });
 
   it("ENG-09 requirement FR-3: the offered answers, sent as they are, close the fields and the offers go", async () => {
     const before = (await shown(space, second))!;
-    const fields = before.remembered![0]!.fields.map((f) => f.field);
-    await answer(space, second, offered(before.remembered![0]!));
+    // Only the offers of open fields are sent: what comes after them is offered again.
+    const now = before.remembered![0]!.fields.filter((f) => !("afterHints" in f));
+    const fields = now.map((f) => f.field);
+    await answer(space, second, offered({ ...before.remembered![0]!, fields: now }));
     const after = (await shown(space, second))!;
     expect(after.open.filter((o) => fields.includes(o.field))).toEqual([]);
     // The direction opens once the columns are known: memory offers it in the next reading.

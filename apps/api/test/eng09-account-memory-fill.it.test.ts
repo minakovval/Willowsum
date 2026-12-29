@@ -376,6 +376,56 @@ describe("ENG-09 account memory after «Застосувати»", () => {
   });
 });
 
+type Offer = RememberedTable["fields"][number] & { readonly afterHints?: true };
+
+/** The offers as the card is given them. */
+async function card(space: Space, b: Batch) {
+  const res = await call(space, "GET", reading(b));
+  const served = (res.json().reading.remembered ?? []) as (Omit<RememberedTable, "fields"> & {
+    fields: Offer[];
+  })[];
+  return { served, fields: served.flatMap((t) => t.fields), reading: res.json().reading };
+}
+
+describe("ENG-09 account memory asks for one confirmation", () => {
+  it("ENG-09 requirement AC-1: the offers of one reading, sent in one call, read as two calls do", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const [one, two] = [await parsed(space, SECOND), await parsed(space, SECOND)];
+
+    const first = await card(space, one);
+    expect(first.fields.some((f) => f.afterHints)).toBe(true);
+    await answer(space, one, offered(first.served));
+
+    const before = await card(space, two);
+    const open = before.served.map((t) => ({ ...t, fields: t.fields.filter((f) => !f.afterHints) }));
+    await answer(space, two, offered(open));
+    const rest = await card(space, two);
+    if (rest.fields.length > 0) await answer(space, two, offered(rest.served));
+
+    const [once, twice] = [await card(space, one), await card(space, two)];
+    expect(once.reading.open.filter((o: { blocks: boolean }) => o.blocks)).toEqual([]);
+    expect(once.fields).toEqual([]);
+    expect({ ...once.reading, parseId: null }).toEqual({ ...twice.reading, parseId: null });
+  });
+
+  it("ENG-09 requirement FR-4: only the date column renamed — the amount stays filled", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const renamed = csv("Booked;Description;Amount", ["02.05.2026;D;-11.00", "04.05.2026;E;-6.00"]);
+    const b = await parsed(space, renamed);
+    const { fields, served } = await card(space, b);
+    expect(fields.find((f) => f.field === "date-order")).toMatchObject({ mark: "format-changed" });
+    expect(fields.find((f) => f.field === "amount")).toMatchObject({
+      answers: { tables: { "1": { roles: { amount: 2, balance: null } } } },
+      mark: "as-previous",
+    });
+    await answer(space, b, offered(served));
+    const left = (await shown(space, b)).open.filter((o) => o.blocks).map((o) => o.field);
+    expect(left).toEqual(["date-order"]);
+  });
+});
+
 describe("ENG-09 account memory on a changed file and another account", () => {
   it("ENG-09 requirement FR-4: a renamed amount column has no answer and says the format changed", async () => {
     const space = await newSpace();

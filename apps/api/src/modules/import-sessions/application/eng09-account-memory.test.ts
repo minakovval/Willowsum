@@ -228,6 +228,31 @@ describe("ENG-09 requirement FR-3: what memory offers for open fields", () => {
     });
   });
 
+  it("ENG-09 requirement FR-4: «no balance column» of a changed table does not hold back the amount", async () => {
+    const single = told(own({ roles: { amount: 2, balance: null } }))!;
+    const roles = (balance: number | null) => own({ roles: { amount: 2, balance } });
+    const offered = async (held: string, variants: EngineAnswers[]) => {
+      const got = await fillFromMemory({
+        reads: 4,
+        find: async () =>
+          found(single, {
+            changed: [{ column: 1, saved: null, name: "new" }],
+            recall: { amount: single.fields.amount as never, balance: { empty: "format-changed" } },
+            held: { balance: { value: held, columns: [] } },
+          }),
+        read: async () => reading(),
+        person: {},
+        reading: reading({ open: [open("amount", variants)] }),
+      });
+      return got[0]?.fields.map((f) => f.answers) ?? [];
+    };
+    expect(await offered("none", [roles(null)])).toEqual([roles(null)]);
+    // The engine sees a column that may be the balance: the person says. A printed balance that changed: the same.
+    expect(await offered("none", [roles(null), roles(4)])).toEqual([]);
+    expect(await offered("none", [roles(4)])).toEqual([]);
+    expect(await offered("printed", [roles(null)])).toEqual([]);
+  });
+
   it("an answer the engine rejects is not offered", async () => {
     const got = await fillFromMemory({
       reads: 4,
@@ -468,6 +493,27 @@ describe("ENG-09 requirement FR-3: the offers the card is given", () => {
     const got = shownRemembered([open("date-order")], [entry([bound, hidden])]);
     expect(got).toEqual([told([order])]);
     expect(shownRemembered([open("date-order", [], 9)], [entry([order])])).toEqual([]);
+  });
+
+  it("ENG-09 requirement AC-1: an offer of a field not open yet goes with those it stands on", () => {
+    const sign = offer("direction", own({ direction: [{ field: "table", value: "reversed" }] }));
+    const later = { ...sign, underHints: true as const };
+    const fields = shownRemembered([open("date-order")], [entry([order, later])])[0]!.fields;
+    expect(fields).toEqual([order, { ...sign, afterHints: true }]);
+    // Open by now: an offer like any other.
+    const both = [open("date-order"), open("direction")];
+    expect(shownRemembered(both, [entry([order, later])])[0]!.fields).toEqual([order, sign]);
+    // One it may stand on is not served, or there is none: it is dropped.
+    const number = offer("number", own({ number: "," }));
+    expect(shownRemembered([open("date-order")], [entry([order, number, later])])).toEqual([told([order])]);
+    expect(shownRemembered([open("date-order")], [entry([later])])).toEqual([]);
+  });
+
+  it("ENG-09 requirement FR-4: a mark of a field that is not open is not served for being under hints", () => {
+    for (const mark of ["format-changed", "differs-this-time"] as const) {
+      const hidden = { field: "direction", answers: {}, mark, underHints: true as const };
+      expect(shownRemembered([open("date-order")], [entry([order, hidden])])).toEqual([told([order])]);
+    }
   });
 
   it("a field of the file is open for no table", () => {

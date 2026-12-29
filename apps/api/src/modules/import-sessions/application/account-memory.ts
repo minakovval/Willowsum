@@ -341,8 +341,16 @@ const tableHint = (table: number, key: keyof EngineTableAnswers, value: unknown)
   tables: { [String(table)]: { [key]: value } as EngineTableAnswers },
 });
 
-/** The answer of an open field that memory gives, taken from what the field offers itself; null — none. */
-export function hintOf(open: EngineOpenField, table: number, recalled: Recall): EngineAnswers | null {
+/**
+ * The answer of an open field that memory gives, taken from what the field offers itself; null — none. `held` — what
+ * memory holds, wherever it is in this file.
+ */
+export function hintOf(
+  open: EngineOpenField,
+  table: number,
+  recalled: Recall,
+  held?: Held,
+): EngineAnswers | null {
   // The year, the row questions and the questions about accounts are in no memory and no template.
   if (!Object.hasOwn(OPEN, open.field)) return null;
   const field = open.field as OpenName;
@@ -356,13 +364,18 @@ export function hintOf(open: EngineOpenField, table: number, recalled: Recall): 
     return variants.some((v) => v[field] === value) ? { [field]: value as string } : null;
   if (field === "amount" || field === "balance") {
     // The roles are one answer: every remembered half must match, and what is not remembered must not differ.
-    const held = (half: "amount" | "balance") => {
-      const r = recalled[half];
+    const half = (name: "amount" | "balance") => {
+      const r = recalled[name];
       return r && !("empty" in r) ? r : null;
     };
-    // FR 4: one answer fills both columns, so a changed half leaves the other unfilled too.
-    if ([recalled.amount, recalled.balance].some((r) => r && "empty" in r)) return null;
-    const [amount, balance] = [held("amount"), held("balance")];
+    // FR 4: one answer fills both columns, so a changed half leaves the other unfilled too. «No balance column» is
+    // empty in any changed table and is of no column: it does not hold back the unchanged sum while the engine offers
+    // no balance.
+    const none = held?.balance?.value === "none";
+    if ([recalled.amount, none ? undefined : recalled.balance].some((r) => r && "empty" in r)) return null;
+    const [amount, balance] = [half("amount"), half("balance")];
+    const unsure = none && recalled.balance && "empty" in recalled.balance;
+    if (unsure && variants.some((v) => own(v)?.roles && own(v)!.roles!.balance !== null)) return null;
     const matching = variants.flatMap((v) => {
       const roles = own(v)?.roles;
       if (!roles) return [];
@@ -684,7 +697,7 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
             marked.set(id, { table: t, field: { field: name, answers: {}, mark: "format-changed" } });
           continue;
         }
-        const answers = before?.answers ?? (found && hintOf(field, t, found.recall));
+        const answers = before?.answers ?? (found && hintOf(field, t, found.recall, found.held));
         // The batch already offers this answer, under the other field the roles answer.
         if (!before && answers && prior?.fields.some((f) => same(f.answers, answers))) continue;
         if (!answers) continue;
