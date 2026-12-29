@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-29T03:25:12.547Z",
-  "sha": "e064609ca5e381e98039de62bdaf5d104e6ff13a",
+  "generatedAt": "2026-12-29T03:48:21.664Z",
+  "sha": "1973e63e69cd0ba0bfa11bb57b1835de5e18ceee",
   "releases": [
     {
       "release": "PoC",
@@ -88,11 +88,11 @@
       "release": "engine",
       "slices": 20,
       "FR": {
-        "covered": 126,
+        "covered": 128,
         "total": 156
       },
       "AC": {
-        "covered": 116,
+        "covered": 119,
         "total": 178
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 1
       },
       "items": {
-        "covered": 242,
+        "covered": 247,
         "total": 335
       }
     },
@@ -128,11 +128,11 @@
       "release": "import",
       "slices": 27,
       "FR": {
-        "covered": 231,
+        "covered": 233,
         "total": 348
       },
       "AC": {
-        "covered": 310,
+        "covered": 312,
         "total": 439
       },
       "EC": {
@@ -140,7 +140,7 @@
         "total": 57
       },
       "items": {
-        "covered": 577,
+        "covered": 581,
         "total": 844
       }
     },
@@ -208,7 +208,7 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 393,
+        "covered": 394,
         "total": 1240
       },
       "AC": {
@@ -220,7 +220,7 @@
         "total": 337
       },
       "items": {
-        "covered": 900,
+        "covered": 901,
         "total": 2860
       }
     },
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3927,
-    "mentions": 23969
+    "covered": 3932,
+    "mentions": 24011
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3201,6 +3201,7 @@
     "ENG-08:aeda6d934c87036e",
     "ENG-08:ba071d61eda8fc87",
     "ENG-08:c8ca43b76dcfd6db",
+    "ENG-08:e6f9339160db267d",
     "ENG-08:f572390c4e07912f",
     "ENG-08:fe1ff358d8f20b01",
     "ENG-09:bc12e142d58e04de",
@@ -4242,6 +4243,7 @@
     "IMP-08:41ae4cdd30f12c10",
     "IMP-08:4257cfe8783aff91",
     "IMP-08:43021d753e6cada0",
+    "IMP-08:45b4bfa50f5f58d8",
     "IMP-08:4b5cc7c8b1334a04",
     "IMP-08:4e7a96fbb2e2e9f5",
     "IMP-08:50dd468d6957a7dd",
@@ -4278,6 +4280,7 @@
     "IMP-08:942425e871bd8930",
     "IMP-08:9445b6ad84aab95f",
     "IMP-08:950dca0566548b20",
+    "IMP-08:982debafa88e99ed",
     "IMP-08:988996822a309770",
     "IMP-08:9894dc68f5203ffa",
     "IMP-08:98dc75062d2dff17",
@@ -4395,6 +4398,7 @@
     "IMP-14:f7f390b1b5a3e9c9",
     "IMP-15:0f6bf6e2bd7e9649",
     "IMP-15:3ca7eba610d07959",
+    "IMP-15:3d5d2ae925b78754",
     "IMP-15:456252d46e417d58",
     "IMP-15:463c5efc3aff88ba",
     "IMP-15:4f338f3e1b949b5d",
@@ -4405,6 +4409,7 @@
     "IMP-15:7b2330a47d803897",
     "IMP-15:7e618c4ea4b417a7",
     "IMP-15:8921c7f2a5d07676",
+    "IMP-15:896e80da95723975",
     "IMP-15:96143a73d5df1617",
     "IMP-15:9c587e5258fc1d69",
     "IMP-15:b7812ece0e35ddda",
