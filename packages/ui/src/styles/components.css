@@ -187,6 +187,21 @@
   border-radius: var(--ws-radius-sm);
 }
 
+/* DS-01@poc FR 35: the «i» after a heading, label or value — 28 px that does not make its line taller, one gap. */
+.ws-icon-button-info {
+  flex: none;
+  margin-block: calc(var(--ws-space-1) * -1.5);
+  color: var(--ws-ink-muted);
+  vertical-align: middle;
+}
+
+.ws-with-info {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  max-width: 100%;
+}
+
 .ws-icon-button:hover,
 .ws-icon-button[aria-pressed="true"],
 .ws-icon-button[aria-expanded="true"] {

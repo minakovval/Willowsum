@@ -10,7 +10,7 @@
 - Спільні правила: —
 - Сценарії: —
 - Модуль: file-parsers, import-sessions
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/dates/column.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.property.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/dates/column.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/dates/period.test.ts`, `apps/api/src/modules/file-parsers/application/engine/eng04-printed-period.test.ts`
 
 **Мета.** Як учасник простору, я хочу, щоб дати з файлу читалися з доведеним порядком дня й місяця, щоб кожна операція потрапила у свій день і місяць.
 

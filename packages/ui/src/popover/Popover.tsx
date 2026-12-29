@@ -109,6 +109,8 @@ export function Popover({ open, onClose, label, anchor, align = "end", children 
       return;
     }
     if (event.key !== "Escape") return;
+    // An open explanation of an «i» inside took this Esc (DS-01 FR 35): the next one closes the popover.
+    if (event.defaultPrevented && (event.target as Element).matches(".ws-icon-button-info")) return;
     event.stopPropagation();
     onClose();
   };

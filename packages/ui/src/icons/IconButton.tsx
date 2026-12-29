@@ -55,12 +55,19 @@ export function IconButton({
   ref,
   ...rest
 }: IconButtonProps) {
-  const classes = ["ws-icon-button", compact && "ws-icon-button-compact", className]
+  // DS-01 FR 35: the «i» of an explanation has one look everywhere and opens by a tap too.
+  const info = icon === "info";
+  const classes = [
+    "ws-icon-button",
+    (compact || info) && "ws-icon-button-compact",
+    info && "ws-icon-button-info",
+    className,
+  ]
     .filter(Boolean)
     .join(" ");
   const dataAttributes = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-")));
   return (
-    <Tooltip text={tooltip === false ? "" : (tooltip ?? label)}>
+    <Tooltip text={tooltip === false ? "" : (tooltip ?? label)} openOnPress={info}>
       <button
         {...dataAttributes}
         ref={ref}

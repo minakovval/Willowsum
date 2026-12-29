@@ -146,6 +146,7 @@ export type {
   OperationDate,
   YearQuestion,
 } from "./dates/column.ts";
+export { printedPeriod } from "./dates/period.ts";
 export { DATE_ORDERS, parseDate, type DateOrder, type ParsedDate } from "./dates/parse.ts";
 export { headerKind, mentionOf, minorDigits } from "./currency/mention.ts";
 export type { HeaderKind, Mention, MentionPlace } from "./currency/mention.ts";

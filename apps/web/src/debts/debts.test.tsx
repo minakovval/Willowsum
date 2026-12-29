@@ -109,6 +109,11 @@ beforeEach(() => {
   window.localStorage.setItem("ws.view.liabilities", "table");
 });
 
+/** DS-01@poc AC36: the text behind the «i» — what a screen reader says for the button. */
+const aboutText = (name: string) =>
+  document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-describedby")!)!
+    .textContent;
+
 describe("BUD-19@poc S-143 «Борги»", () => {
   it("BUD-19@poc FR 11: «Борги» of «Планування» has the tabs «Борги · План погашення · Стратегія · Прогрес»", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
@@ -351,6 +356,7 @@ describe("BUD-19@poc S-146 «Прогрес»", () => {
     expect(screen.getByText("Плану немає").className).toContain("debts-badge");
     expect(screen.getAllByRole("progressbar")).toHaveLength(4);
     expect(plain(screen.getByText(/^Залишилось\s\d/).textContent)).toBe("Залишилось 119 міс.");
+    expect(aboutText("Пояснення: За боргами")).toBe("погашено від найбільшого залишку з виписки");
   });
 
   it("BUD-19@poc FR 8: no sharing of the progress as an image", async () => {
@@ -454,10 +460,14 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     await screen.findByText("Погашення через 26 міс.");
     expect(field(/Додатковий платіж/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Додати разовий платіж" })).toBeTruthy();
+    // DS-01@poc AC36: «i» after «Результат», the text behind it, no line on the page.
     const how = screen.getByRole("button", { name: "Як рахуємо" });
-    expect(how.getAttribute("aria-expanded")).toBe("false");
+    const tip = document.getElementById(how.getAttribute("aria-describedby")!)!;
+    expect(tip.textContent).toMatch(/залишок × ставка річних ÷ 12/);
+    expect(tip.hidden).toBe(true);
     fireEvent.click(how);
-    expect(screen.getByText(/залишок × ставка річних ÷ 12/)).toBeTruthy();
+    expect(tip.hidden).toBe(false);
+    expect(how.parentElement!.textContent).toContain("Результат");
     expect(screen.getByRole("link", { name: "Налаштування рахунку" }).getAttribute("href")).toBe(
       `#/money/accounts/${VISA}/settings`,
     );
@@ -804,12 +814,12 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: /Усього на борги/ }), {
       target: { value: "340" },
     });
-    expect(await screen.findByText("Усі борги погашено за 24 міс.")).toBeTruthy();
-    expect(screen.getByText("Усі борги погашено за 25 міс.")).toBeTruthy();
-    expect(plain(screen.getByText(/відсотки 1 581,51/).textContent)).toBe(
-      "листопад 2028 р. · відсотки 1 581,51 €",
+    expect(plain((await screen.findByText(/Avalanche: 24 міс/)).textContent)).toBe(
+      "Avalanche: 24 міс., відсотки 1 581,51 €",
     );
-    expect(plain(screen.getByText(/відсотки 1 728,57/).textContent)).toContain("1 728,57 €");
+    expect(plain(screen.getByText(/Snowball: 25 міс/).textContent)).toBe(
+      "Snowball: 25 міс., відсотки 1 728,57 €",
+    );
     expect(plain(screen.getByText(/різниця у відсотках/).textContent)).toBe(
       "Avalanche — 24 міс., Snowball — 25 міс.; різниця у відсотках — 147,06 €.",
     );
@@ -821,7 +831,7 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
 
   it("BUD-19@poc FR 6: the switch «Avalanche» / «Snowball» shows the payoff order of the chosen strategy; Mastercard closes earlier under Snowball", async () => {
     await enterMinimums(strategyApi());
-    await screen.findByText("Усі борги погашено за 24 міс.");
+    await screen.findByText(/Avalanche: 24 міс/);
     const rowsOf = () =>
       within(screen.getByRole("heading", { name: /Порядок погашення/ }).closest("section")!)
         .getAllByRole("row")
@@ -830,10 +840,56 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     expect(screen.getByRole("heading", { name: "Порядок погашення · Avalanche" })).toBeTruthy();
     expect(rowsOf()[0]).toContain("Mastercard Loan");
     expect(rowsOf()[0]).toContain("через 13 міс.");
+    // DS-01@poc AC36: how the order works is behind the «i» after the heading.
+    expect(aboutText("Пояснення: Порядок погашення")).toBe(
+      "після погашення боргу його платіж переходить на наступний",
+    );
     fireEvent.click(screen.getByRole("radio", { name: /Snowball/ }));
     expect(screen.getByRole("heading", { name: "Порядок погашення · Snowball" })).toBeTruthy();
     expect(rowsOf()[0]).toContain("через 9 міс.");
     expect((screen.getByRole("radio", { name: /Snowball/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  const barsOf = (name: RegExp) =>
+    within(screen.getByRole("list", { name }))
+      .getAllByRole("listitem")
+      .map((li) => plain(li.textContent));
+
+  it("BUD-19@poc FR 6: «Коли закриється кожен борг» — a bar per debt for both strategies, the earliest first, the name and the months in words", async () => {
+    await enterMinimums(strategyApi());
+    expect(await screen.findByRole("heading", { name: "Коли закриється кожен борг" })).toBeTruthy();
+    expect(barsOf(/Avalanche/)).toEqual(["Mastercard Loan13 міс.", "Visa Loan24 міс."]);
+    expect(barsOf(/Snowball/)).toEqual(["Mastercard Loan9 міс.", "Visa Loan25 міс."]);
+    // A debt has one colour in both strategies.
+    const tones = (name: RegExp) =>
+      [...screen.getByRole("list", { name }).querySelectorAll<HTMLElement>(".debts-payoff-bar")].map((b) =>
+        b.style.getPropertyValue("--debts-tone"),
+      );
+    expect(tones(/Avalanche/)).toEqual(tones(/Snowball/));
+    expect(new Set(tones(/Avalanche/)).size).toBe(2);
+  });
+
+  it("BUD-19@poc FR 6: a strategy that never pays the debts off says why instead of its bars", async () => {
+    const api = fakeApi({
+      "GET /v1/debts": { status: 200, body: { debts: [{ ...v100, monthlyPayment: at("100.00") }] } },
+      "POST /v1/debts/strategy": {
+        status: 200,
+        body: {
+          ...strategy,
+          snowball: {
+            status: "not-decreasing",
+            months: null,
+            payoffMonth: null,
+            totalInterest: null,
+            debts: [],
+          },
+        },
+      },
+    });
+    renderTab("strategy", api.client);
+    expect(await screen.findByText("Snowball: За цих умов борг не зменшується")).toBeTruthy();
+    expect(barsOf(/Avalanche/)).toHaveLength(1);
+    expect(screen.queryByRole("list", { name: /Snowball/ })).toBeNull();
   });
 
   it("BUD-19@poc FR 2: a debt without a minimum payment is asked for it and takes no part until it is entered; the debt the server leaves out says why", async () => {
@@ -874,7 +930,7 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     const api = strategyApi();
     await enterMinimums(api);
     const total = await screen.findByRole("textbox", { name: /Усього на борги/ });
-    await screen.findByText("Усі борги погашено за 24 міс.");
+    await screen.findByText(/Avalanche: 24 міс/);
     const before = api.calls.length;
     fireEvent.change(total, { target: { value: "100" } });
     expect(plain(screen.getByText(/Сума менша за мінімальні платежі/).textContent)).toContain("140,00 €");
@@ -918,7 +974,7 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     renderTab("strategy", api.client);
     expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося розрахувати стратегії");
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByText("Усі борги погашено за 24 міс.")).toBeTruthy();
+    expect(await screen.findByText(/Avalanche: 24 міс/)).toBeTruthy();
   });
 });
 
@@ -1023,7 +1079,7 @@ describe("FLW-44@poc a credit card with «Гасити щомісяця: …»",
     expect(total.getAttribute("value")).toMatch(/350,00/);
     // A card with its amount asks for nothing.
     expect(screen.queryByRole("textbox", { name: /Гасити щомісяця|гасити … \/ міс\./ })).toBeNull();
-    expect(await screen.findAllByText("Усі борги погашено за 30 міс.")).toHaveLength(2);
+    expect(await screen.findAllByText(/(Avalanche|Snowball): 30 міс/)).toHaveLength(2);
     expect(api.calls.find((c) => c.path === "/v1/debts/strategy")?.body).toEqual({
       total: { amount: "350", currency: "EUR" },
     });

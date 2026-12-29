@@ -29,7 +29,7 @@
 - [engine] Спільні правила: —
 - [engine] Сценарії: —
 - [engine] Модуль: file-parsers, import-sessions
-- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/dates/column.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.property.test.ts`
+- [engine] Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/dates/column.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/search/old-year.property.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/dates/period.test.ts`, `apps/api/src/modules/file-parsers/application/engine/eng04-printed-period.test.ts`
 
 [engine] **Мета.** Як учасник простору, я хочу, щоб дати з файлу читалися з доведеним порядком дня й місяця, щоб кожна операція потрапила у свій день і місяць.
 
