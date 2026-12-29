@@ -38,10 +38,11 @@ describe("row D1: planning screens in design v2", () => {
     expect(rule(budget, `${V2} .bud-table .ws-usage`)).toContain("margin-block-start: var(--ws-space-2)");
   });
 
-  it("the check and the dot of the card «Дохід» take one box, so the two rows line up", () => {
-    const mark = rule(budget, `${V2} .bud-income-list .bud-income-mark`);
-    expect(mark).toContain("inline-size: var(--ws-space-4)");
-    expect(mark).toContain("block-size: calc(var(--ws-space-4) + var(--ws-space-1))");
+  it("BUD-02@poc FR 9: the status word of «Дохід» follows «з N» and goes to the next line rather than overlaps", () => {
+    const of = rule(budget, `${V2} .bud-income-of`);
+    expect(of).toContain("grid-column: 1");
+    expect(of).toContain("flex-wrap: wrap");
+    expect(of).toContain("column-gap: var(--ws-space-2)");
   });
 
   it("the «…» of a group stands on the line of the group's name", () => {
@@ -65,12 +66,6 @@ describe("row D1: planning screens in design v2", () => {
     expect(rule(budget, `${V2} .bud-menu .ws-icon-button`)).toContain(
       "margin-block-start: calc(var(--ws-space-2) * -1)",
     );
-  });
-
-  it("the mark «очікується» of an income row is a dot, not an ellipsis that reads as cut-off text", () => {
-    const mark = `${V2} .bud-income-list [data-state="expected"] .bud-income-mark`;
-    expect(rule(budget, mark)).toContain("font-size: 0");
-    expect(rule(budget, `${mark}::before`)).toContain('content: "\\2022"');
   });
 
   it("the cards of «Борги» stand in one card of the page width", () => {

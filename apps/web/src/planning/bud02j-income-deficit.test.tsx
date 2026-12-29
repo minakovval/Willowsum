@@ -782,9 +782,31 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(plain(salary!.textContent)).toContain("Зарплата");
     expect(plain(salary!.textContent)).toContain("5 600 €");
     expect(plain(salary!.textContent)).toContain("з 5 000 €");
-    expect(within(salary as HTMLElement).getByRole("img", { name: "План досягнуто" })).toBeTruthy();
-    expect(plain(freelance!.textContent)).toContain("з 600 €");
-    expect(within(freelance as HTMLElement).getByRole("img", { name: "Очікується" })).toBeTruthy();
+    // Design v2 (owner 2026-12-29): a status with a word after «з N», not an icon alone; the share stays at the end.
+    const status = (li: Element) => li.querySelector(".bud-income-of > .ws-status")!;
+    expect(status(salary!).getAttribute("data-status")).toBe("e1.received");
+    expect(status(salary!).querySelector(".ws-status-word")!.textContent).toBe("Отримано");
+    expect(plain(salary!.textContent)).toContain("з 5 000 €✓Отримано");
+    expect(plain(freelance!.textContent)).toContain("з 600 €•Очікується");
+    expect(status(freelance!).getAttribute("data-status")).toBe("e1.expected");
+    expect(status(freelance!).getAttribute("data-ink")).toBe("ink-muted");
+    expect(salary!.querySelector(".bud-income-tail")!.textContent).toContain("%");
+    expect(within(salary as HTMLElement).queryByRole("img")).toBeNull();
+  });
+
+  it("BUD-02@poc FR 9: design v1 keeps the mark of an income row as before", async () => {
+    document.documentElement.setAttribute("data-design", "v1");
+    try {
+      open();
+      await screen.findByRole("table");
+      const card = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
+      const [salary, freelance] = [...card.querySelectorAll("li")];
+      expect(within(salary as HTMLElement).getByRole("img", { name: "План досягнуто" })).toBeTruthy();
+      expect(within(freelance as HTMLElement).getByRole("img", { name: "Очікується" })).toBeTruthy();
+      expect(card.querySelector(".ws-status, .bud-income-of")).toBeNull();
+    } finally {
+      document.documentElement.removeAttribute("data-design");
+    }
   });
 
   it("BUD-02@poc AC18: the income of a category without a plan comes with plan 0, and a future month shows the plans only", async () => {
