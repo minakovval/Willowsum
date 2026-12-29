@@ -299,8 +299,19 @@ test.describe("FLW-38@poc FR 5: the plan for the next period", () => {
 
 test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік»", () => {
   const bars = () => main().getByRole("button", { name: /^Витрати, / });
+  const expectViewMenu = async (name: string, built: string, planned: string[]) => {
+    await main().getByRole("button", { name }).click();
+    await expect(p.getByRole("menuitemradio", { name: built, exact: true })).toBeChecked();
+    for (const view of planned)
+      await expect(p.getByRole("menuitemradio", { name: view, exact: true })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    await p.keyboard.press("Escape");
+    await expect(p.getByRole("menu")).toHaveCount(0);
+  };
 
-  test("FLW-38@poc FR 6: «Тренд» — columns of spending for «1М · 3М · 1Р · Усе», the plan marks, the filter of a category, the view button inactive, a column opens the transactions of the period", async () => {
+  test("FLW-38@poc FR 6: «Тренд» — columns of spending for «1М · 3М · 1Р · Усе», the plan marks, the filter of a category, the view menu with the planned views greyed, a column opens the transactions of the period", async () => {
     await open("/planning/budget/trend");
     await expect(bars()).toHaveCount(6);
     await main().getByRole("radio", { name: "1М" }).check();
@@ -313,11 +324,8 @@ test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік
     await expect(main()).toContainText("План");
     await expect(main().locator(".ws-chart-target-mark")).not.toHaveCount(0);
     await expect(main().locator("path.ws-chart-line, path.ws-chart-step-path")).toHaveCount(0);
-    // The only view is «Стовпчики»: its button is shown inactive.
-    await expect(main().getByRole("button", { name: "Вигляд: Стовпчики" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    // The only built view is «Стовпчики»: the planned ones are greyed in its menu.
+    await expectViewMenu("Вигляд: Стовпчики", "Стовпчики", ["Лінії", "Відхилення"]);
     // A category: the columns are of that category.
     await main()
       .getByRole("button", { name: /Категорія/ })
@@ -334,14 +342,11 @@ test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік
     await expect(main()).toContainText("Знайдено");
   });
 
-  test("FLW-38@poc FR 6: «Грошовий потік» — the types «Місяць», «Квартал», «З початку року», «Рік»; the views «Місяць» and «Помісячно»; the charts have one view, its button inactive", async () => {
+  test("FLW-38@poc FR 6: «Грошовий потік» — the types «Місяць», «Квартал», «З початку року», «Рік»; the views «Місяць» and «Помісячно»; the charts have one view, the planned ones greyed in the view menu", async () => {
     await open(`/planning/budget/money-flow?type=month&period=${last}`);
     await expect(main()).toContainText("Куди пішов дохід");
     await expect(main()).toContainText("Розрахунок");
-    await expect(main().getByRole("button", { name: "Вигляд: Смуга" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await expectViewMenu("Вигляд: Смуга", "Смуга", ["Кільце", "Водоспад"]);
     // The type of the period: the four, no «Власний».
     await main().locator(".ws-period-button").click();
     for (const name of ["Місяць", "Квартал", "З початку року", "Рік"])
@@ -350,10 +355,7 @@ test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік
     await p.getByRole("radio", { name: "Рік", exact: true }).click();
     await p.getByRole("option", { name: last.slice(0, 4) }).click();
     // A longer period reads month by month: the charts of net flow and savings rate and the table.
-    await expect(main().getByRole("button", { name: "Вигляд: Стовпчики" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await expectViewMenu("Вигляд: Стовпчики", "Стовпчики", ["Лінії"]);
     const table = main().getByRole("table", { name: "Грошовий потік за місяцями" });
     await expect(table.getByRole("row", { name: new RegExp(label(last)) })).toContainText("900 €");
     await expect(table.getByRole("row", { name: new RegExp(label(last)) })).toContainText("22,5 %");

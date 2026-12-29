@@ -82,10 +82,11 @@ describe("icon set (DS-12)", () => {
     },
   );
 
-  it("DS-12@ds AC 9, FR 4: 101 icons in five groups (22, 12, 9, 52, 6), each once, and «інше» the one icon outside them", () => {
+  it("DS-12@ds AC 9, FR 4: 102 icons in five groups (22, 12, 9, 53, 6), each once, and «інше» the one icon outside them", () => {
     const { sections, assetTypes, moneyAndCover, actions, navigation, status } = ICON_GROUPS;
-    expect([sections, assetTypes, moneyAndCover, actions].map((g) => g.length)).toEqual([22, 12, 9, 52]);
+    expect([sections, assetTypes, moneyAndCover, actions].map((g) => g.length)).toEqual([22, 12, 9, 53]);
     expect(actions.slice(-5)).toEqual(["person", "globe", "key", "receipt", "wallet"]);
+    expect(actions[actions.indexOf("chart-waterfall") + 1]).toBe("deviation");
     // The board's «навігація і стан»: four pages without a section glyph and the two status glyphs.
     expect([...navigation, ...status]).toEqual([
       "money",
@@ -96,9 +97,9 @@ describe("icon set (DS-12)", () => {
       "info",
     ]);
     const grouped = Object.values(ICON_GROUPS).flat();
-    expect(new Set(grouped).size).toBe(101);
+    expect(new Set(grouped).size).toBe(102);
     expect(ICON_NAMES.filter((n) => !(grouped as string[]).includes(n))).toEqual([ICON_FALLBACK]);
-    expect(ICON_NAMES).toHaveLength(102);
+    expect(ICON_NAMES).toHaveLength(103);
   });
 
   it("DS-12@ds EC 1 and business rule: an asset type shows its own glyph, a type without one the generic «інше»", () => {

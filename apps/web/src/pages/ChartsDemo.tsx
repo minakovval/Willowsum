@@ -5,7 +5,6 @@ import type { Goal } from "../planning/goals/model.ts";
 import {
   BarChart,
   CHART_PERCENT,
-  CHART_VIEWS,
   ChartViewButton,
   LineChart,
   PeriodSwitch,
@@ -14,6 +13,11 @@ import {
   type LineSeries,
 } from "@willowsum/ui";
 
+/** DS-01@PoC FR 27: the charts with more than one planned view; the first of each list is built. */
+const VIEW_CARDS = [
+  { title: "trend.card.title", views: ["bars", "lines", "deviation"] },
+  { title: "flow.where.title", views: ["band", "donut", "waterfall"] },
+] as const;
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 /** DS-17@PoC, BUD-05@PoC AC 8: a synthetic goal with a long name for the chart «Проєкція» under the goal's card. */
 const DEMO_GOAL = {
@@ -173,8 +177,11 @@ export function ChartsDemo() {
         "view-button",
         t("gallery.charts.viewButton"),
         <div className="gallery-charts__views">
-          {CHART_VIEWS.map((view) => (
-            <ChartViewButton key={view} view={view} />
+          {VIEW_CARDS.map(({ title, views }) => (
+            <div key={title} className="gallery-charts__view-card">
+              <span className="ws-text-label">{t(title)}</span>
+              <ChartViewButton views={views} />
+            </div>
           ))}
         </div>,
       )}
