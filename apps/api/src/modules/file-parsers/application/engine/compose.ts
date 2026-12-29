@@ -297,7 +297,11 @@ export function compose(
       marks: block.marks,
     })),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
-    report: statements.flatMap((read) => reportOf(source, read, lineBlockOf)),
+    report: withUnplaced(
+      source,
+      statements.flatMap((read) => reportOf(source, read, lineBlockOf)),
+      unplaced,
+    ),
     unplaced,
     replaced,
     rejected,
@@ -475,14 +479,42 @@ function reportOf(
     class: line.class,
     reason: line.reason,
     marks: line.marks,
-    ...((line.class === "operation" || line.class === "unrecognised") &&
-      !counted.has(line.record) && {
-        text: shownWords(
-          cells[line.record]!.filter((_, column) => result.columns[column]?.value === "description"),
-        ),
-        cells: digests(cells[line.record]!),
-      }),
+    // ENG-08@engine FR 11, AC 13: a row in no operation is shown with its words, whatever the engine called it. The
+    // digests stay with the rows that may be an operation: only those become rows of the review.
+    ...(!counted.has(line.record) &&
+      (line.class === "operation" || line.class === "unrecognised"
+        ? {
+            text: shownWords(
+              cells[line.record]!.filter((_, column) => result.columns[column]?.value === "description"),
+            ),
+            cells: digests(cells[line.record]!),
+          }
+        : { text: shownWords(cells[line.record]!) })),
   }));
+}
+
+/**
+ * ENG-08@engine FR 11: an unplaced record in no table's report is still a row the person can find, by its number and its
+ * words. No account is told of it.
+ */
+function withUnplaced(
+  { cells, rowOf }: Source,
+  report: EngineReading["report"],
+  unplaced: readonly number[],
+): EngineReading["report"] {
+  const told = new Set(report.map(({ record }) => record));
+  const rest = unplaced
+    .filter((record) => !told.has(record))
+    .map((record) => ({
+      record,
+      row: rowOf(record),
+      block: null,
+      class: "unplaced",
+      reason: "unplaced",
+      marks: [],
+      text: shownWords(cells[record]!),
+    }));
+  return [...report, ...rest];
 }
 
 /** The roles whose cells are words about the operation. */

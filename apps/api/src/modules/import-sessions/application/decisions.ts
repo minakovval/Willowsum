@@ -45,7 +45,6 @@ import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { maskedEngine } from "./engine-checks.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { accountEvidenceOf, type StatementEnd } from "./account-evidence-of.ts";
-import type { ParseTx } from "./parse.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -476,6 +475,11 @@ function answersOfOldFill(
   });
 }
 
+/** The files' parses as they stand now (`ParseTx.parses`; named here, for `parse.ts` depends on this file). */
+interface ParsesNow {
+  parses(batchId: string): Promise<readonly { readonly batchFileId: string; readonly parseId: string }[]>;
+}
+
 /**
  * FR 10: the person's decisions on rows, groups, files and the batch, all or none. A decision replaces the one in its
  * slot, so each can be repeated until the batch is applied. AC7: a reading with more decimals than the currency allows
@@ -483,7 +487,7 @@ function answersOfOldFill(
  */
 export async function decide(
   deps: BatchesDeps,
-  tx: ReviewBatchesTx & Pick<ParseTx, "parses">,
+  tx: ReviewBatchesTx & ParsesNow,
   actorId: string,
   batchId: string,
   inputs: readonly DecisionInput[],

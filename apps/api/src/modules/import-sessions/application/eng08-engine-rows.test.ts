@@ -43,6 +43,30 @@ describe("ENG-08@engine FR 11: the counts account for every row of the report on
     expect(total(counts)).toBe(rows.length);
   });
 
+  it("ENG-08@engine AC13: a listed row has its number and its words, a long number only its last 4", async () => {
+    const reading = await read(
+      "Opening balance: 100.00",
+      "",
+      "Date;Description;Amount;Balance",
+      "13.04.2026;A;-10.00;90.00",
+      "15.04.2026;B;-5.00;85.00",
+      "17.04.2026;C;40.00;125.00",
+      "18.04.2026;D;-0.50;124.50",
+      ";Total card 4111 1111 1111 1111;24.50;",
+      ";Closing balance UA213223130000026007233566001;;124.50",
+    );
+    const skipped = rowsOfReading(reading).filter((r) => r.reason !== null && r.class !== "header");
+    expect(skipped.every((r) => r.row !== null)).toBe(true);
+    const shown = skipped.filter((r) => r.class !== "empty");
+    expect(shown.map((r) => [r.row, r.text])).toEqual([
+      [1, expect.stringContaining("Opening balance")],
+      [8, expect.stringContaining("Total card …1111")],
+      [9, expect.stringContaining("Closing balance …6001")],
+    ]);
+    expect(JSON.stringify(reading.report)).not.toMatch(/4111 1111|UA2132231/);
+    expect(total(classCounts(reading))).toBe(rowsOfReading(reading).length);
+  });
+
   it("ENG-08@engine FR 11: a record in both the report and unplaced is one row; one in neither other list is not lost", () => {
     const line = (record: number, kind: string) => ({
       record,

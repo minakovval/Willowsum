@@ -124,7 +124,7 @@ export function shownRemembered(
 /** One row of the reading, once: an operation read from it, or why it is none (the engine's codes). */
 export interface EngineRow {
   readonly record: number;
-  /** The number the review uses; null — the engine names the record only as unplaced. */
+  /** The number the review uses; null — only of a reading stored with an unplaced record that has no line. */
   readonly row: number | null;
   readonly class: string;
   /** Null for an operation that was read. */
@@ -143,7 +143,7 @@ export interface EngineRow {
 
 export type EngineRowsView = "operations" | "skipped";
 
-/** The class and reason of a record the engine lists as unplaced and gives no line: it has none of its own. */
+/** The class and reason of a record that a reading stored earlier lists as unplaced and gives no line. */
 const UNPLACED = "unplaced";
 const NO_FIGURES = {
   date: null,
@@ -238,7 +238,7 @@ export interface EngineReadingView {
 
 type ReadingContext = Pick<ReparseContext, "run" | "open" | "ports" | "householdId">;
 
-/** Null — the space is not on the new engine, or the file's parse has no reading of it. Nothing is written. */
+/** The file's reading, opened; null as `engineReadingOf`. */
 async function sealedReadingOf(ctx: ReadingContext, batchId: string, batchFileId: string) {
   const found = await ctx.run(async (tx) => {
     if (!(await tx.findBatch(batchId))) throw new BatchNotFoundError();
@@ -260,6 +260,7 @@ async function sealedReadingOf(ctx: ReadingContext, batchId: string, batchFileId
   return engine ? { parseId, engine, remembered: remembered ?? [], answers: found.answers } : null;
 }
 
+/** Null — the space is not on the new engine, or the file's parse has no reading of it. Nothing is written. */
 export async function engineReadingOf(
   ctx: ReadingContext,
   batchId: string,

@@ -330,6 +330,7 @@ describe("ENG-08@engine FR 11: the rows of a reading", () => {
       (await page(space, b, "view=skipped", { role: "editor", scoped: true })).status,
     );
     expect((await page(space, b, "view=skipped", { role: "editor" })).status).toBe(200);
+    expect((await page(space, b, "view=skipped", { role: "admin" })).status).toBe(200);
   });
 
   it("ENG-08@engine FR11: with the port off there is nothing, as for the reading", async () => {
