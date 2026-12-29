@@ -393,7 +393,7 @@ describe("ENG-09 the engine tells what the file proves of a table", () => {
     const keys = ["chronological", "columns", "facts", "firstRecord", "operations", "roles"];
     expect(Object.keys(table!).sort()).toEqual(keys);
     for (const column of table!.columns) {
-      expect(Object.keys(column).sort()).toEqual(["basis", "column", "header", "look", "role"]);
+      expect(Object.keys(column).sort()).toEqual(["basis", "because", "column", "header", "look", "role"]);
     }
     expect(table!.columns).toMatchObject([
       { column: 0, header: "Date", role: "date" },
