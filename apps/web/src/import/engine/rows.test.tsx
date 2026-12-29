@@ -344,6 +344,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     await within(s).findByText("Purchase 1");
     expect(plain(s.textContent)).toContain("не відбулася");
     expect(within(s).getAllByRole("button", { name: /Ввести суму/ })).toHaveLength(1);
+    expect(within(s).getByRole("button", { name: "Ввести суму, рядок 2" })).toBeTruthy();
     expect(within(s).queryByRole("button", { name: /Це операція/ })).toBeNull();
   });
 
@@ -818,6 +819,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
             posting={false}
             answered={false}
             named={false}
+            statusSaid={false}
             round={round}
             failed={{ conflict: false, failure }}
             onType={() => undefined}

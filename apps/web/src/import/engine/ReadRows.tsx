@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatDate, formatNumber, useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
   Badge,
@@ -96,7 +96,34 @@ type Drafts = Map<number, { of: string; sum: string | null }>;
 const rowId = (r: EngineRow) => JSON.stringify([r.record, r.row, r.text, r.currency]);
 const sumsOf = (set: Answers) => Object.values(set.tables ?? {}).flatMap((x) => x.debited ?? []);
 
-interface ReadRowsProps {
+/** Sends one answer to the reading it was made for; resolves to whether it was saved. */
+type Send = (set: Answers, clear?: Cleared) => Promise<boolean>;
+
+/**
+ * The answers of one card's lists of rows. A typed sum stays in `drafts` until it is saved. ENG-08@engine edge case 10:
+ * the answer that failed can be sent again, to the reading it was given for (else 409).
+ */
+export function useAnswers(drafts: Drafts) {
+  const [sent, setSent] = useState<[Answers, Cleared | undefined, Send] | null>(null);
+  const answer = async (set: Answers, clear: Cleared | undefined, send: Send) => {
+    setSent([set, clear, send]);
+    const saved = await send(set, clear);
+    // A saved sum is no draft, unless typed over meanwhile.
+    for (const x of saved ? sumsOf(set) : [])
+      if (drafts.get(x.record)?.sum === x.value.replace("-", "")) drafts.delete(x.record);
+    return saved;
+  };
+  const keep: Keep = (record, of, sum) => {
+    drafts.set(record, { of, sum });
+    setSent((was) => (was && sumsOf(was[0]).some((x) => x.record === record) ? null : was));
+  };
+  const retry = sent && (() => void answer(...sent));
+  /** Another action of the card was taken: there is no answer of the lists to repeat. */
+  const forget = () => setSent(null);
+  return { answer, keep, retry, forget };
+}
+
+export interface ReadRowsProps {
   readonly batchId: string;
   readonly fileId: string;
   readonly file: string;
@@ -116,6 +143,8 @@ export type FileRowsProps = Omit<ReadRowsProps, "reading" | "onAnswer" | "drafts
   readonly answered: boolean;
   /** The batch has several files: the card says which it is of. */
   readonly named: boolean;
+  /** Another card of the file already says its status. */
+  readonly statusSaid: boolean;
   /** The step was read again: so is the file's reading. */
   readonly round: number;
   /** What the step's heading may say of the file depends on its reading. */
@@ -176,7 +205,9 @@ export function FileRows(props: FileRowsProps) {
 }
 
 /** «Пропущені рядки»: what every row of the file became, the rows on a tap, the sheets and the answers in force. */
-function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure | null }) {
+function ReadRows(
+  props: ReadRowsProps & { named: boolean; statusSaid: boolean; failed: CardFailure | null },
+) {
   const { reading, typed, failed } = props;
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
@@ -190,22 +221,19 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
   // A delimited file is one sheet with no name: it has no list of sheets.
   const sheets = [...new Set(reading.blocks.flatMap((b) => b.sheets))].filter(Boolean);
   const skippedSheets = reading.skippedSheets.filter((s) => s.name);
-  // ENG-08@engine edge case 10: the answer that failed can be sent again, to the reading it was given for (else 409).
-  const [sent, setSent] = useState<[Answers, Cleared | undefined, ReadRowsProps["onAnswer"]] | null>(null);
-  const onAnswer = async (set: Answers, clear?: Cleared, send = props.onAnswer) => {
-    setSent([set, clear, send]);
-    const saved = await send(set, clear);
-    // A saved sum is no draft, unless typed over meanwhile.
-    for (const x of saved ? sumsOf(set) : [])
-      if (props.drafts.get(x.record)?.sum === x.value.replace("-", "")) props.drafts.delete(x.record);
-    return saved;
-  };
-  const keep: Keep = (record, of, sum) => {
-    props.drafts.set(record, { of, sum });
-    setSent((was) => (was && sumsOf(was[0]).some((x) => x.record === record) ? null : was));
-  };
+  const { answer, keep, retry } = useAnswers(props.drafts);
+  const onAnswer: Send = (set, clear) => answer(set, clear, props.onAnswer);
   const listProps = { ...props, onAnswer, keep };
   const id = useId();
+  // Nothing skipped and another card of the file already shows its rows: this one would only repeat them.
+  if (
+    props.statusSaid &&
+    !failed &&
+    toLookAt(reading) === 0 &&
+    answered.length === 0 &&
+    skippedSheets.length === 0
+  )
+    return null;
   const title = t("importRead.title", { rows: rowsText(t, locale, counts.operations + skipped) });
   return (
     <section className="ws-card imp-q" aria-labelledby={id}>
@@ -218,6 +246,7 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
           <bdi>{props.file}</bdi>
         </p>
       ) : null}
+      {props.statusSaid ? null : <FileStatus reading={reading} />}
       <ul className="imp-read-facts">
         <li>{t("importRead.operations", { n: num(counts.operations) })}</li>
         <li>{t("importRead.skipped", { n: num(skipped) })}</li>
@@ -277,8 +306,7 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
             failed.failure.supportId && {
               text: t("importCard.failed.code", { code: failed.failure.supportId }),
             })}
-          {...(!failed.conflict &&
-            sent && { action: { label: t("importCard.retry"), onAction: () => void onAnswer(...sent) } })}
+          {...(!failed.conflict && retry && { action: { label: t("importCard.retry"), onAction: retry } })}
         />
       ) : null}
     </section>
@@ -286,6 +314,53 @@ function ReadRows(props: ReadRowsProps & { named: boolean; failed: CardFailure |
 }
 
 type Keep = (record: number, of: string, sum: string | null) => void;
+type Difference = Reading["status"]["groups"][number]["difference"];
+
+/** A count check is out by a number of operations: said in words, never as money. Null for every other check. */
+export function countOut(t: ReturnType<typeof useI18n>["t"], locale: Locale, difference: Difference) {
+  if (!difference?.kind.startsWith("count-")) return null;
+  const count = difference.value.replace(/^-|\.0+$/g, "");
+  const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(Number(count));
+  const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
+  return t(`importCheck.count.${form}` as MessageKey, { count: formatNumber(locale, count) });
+}
+/** Why a status is «Не перевірено», where there are words for it (IMP-05@engine AC 3). */
+const UNVERIFIED: readonly string[] = ["no-printed-figure", "not-covered", "check-failed", "periods-overlap"];
+
+/** The status of each account of the file, with its currency (IMP-08@engine AC 3), and what the system chose. */
+export function FileStatus({ reading, short }: { reading: Reading; short?: boolean }) {
+  const { t, locale } = useI18n();
+  return (
+    <>
+      {reading.status.groups.map((g) => {
+        const last4 = reading.blocks.find((b) => String(b.id) === g.account)?.last4;
+        const sum = g.difference && g.currency ? sumText(locale, g.difference.value, g.currency) : "";
+        const words =
+          g.status === "mismatch"
+            ? // The card's heading says the difference: with one account out it is not said twice.
+              short && reading.status.groups.length === 1
+              ? t("importRead.status.mismatch.short")
+              : (countOut(t, locale, g.difference) ?? t("importRead.status.mismatch", { difference: sum }))
+            : g.status.startsWith("verified")
+              ? t("importRead.status.verified")
+              : t("importRead.status.unverified");
+        return (
+          <p key={`${g.account}:${g.currency}`}>
+            {last4 ? `•• ${last4} · ` : null}
+            {g.currency ? `${g.currency} · ` : null}
+            <b>{words}</b>
+            {!g.status.startsWith("verified") && g.status !== "mismatch" && UNVERIFIED.includes(g.reason)
+              ? `: ${t(`importRead.status.${g.reason}` as MessageKey)}`
+              : null}
+          </p>
+        );
+      })}
+      {reading.open.some((f) => f.field === "encoding" && !f.blocks) ? (
+        <Badge tone="info" label={t("importRead.status.systemText")} />
+      ) : null}
+    </>
+  );
+}
 
 /** The card's heading of an answered field is its name here too. */
 const HEADING_OF: Readonly<Record<string, string>> = {
@@ -313,7 +388,9 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 const OnceOpen = ({ children }: { children: ReactNode }) => <div className="imp-card-field">{children}</div>;
 
-function Rows(props: ReadRowsProps & { keep: Keep; view: "operations" | "skipped"; kind: string | null }) {
+export function Rows(
+  props: ReadRowsProps & { keep: Keep; view: "operations" | "skipped"; kind: string | null },
+) {
   const { batchId, fileId, view, kind } = props;
   const { t } = useI18n();
   const api = useAuthApi();

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { useAuthApi } from "../auth/api.ts";
+import { useAuthApi, type Outcome } from "../auth/api.ts";
 import type { CardFailure } from "./engine/ConfirmCard.tsx";
 import { fieldKey } from "./engine/cardModel.ts";
-import { loadReading, sendAnswer, type Answers, type Cleared } from "./engine/readingApi.ts";
+import { loadReading, sendAnswer, type Answered, type Answers, type Cleared } from "./engine/readingApi.ts";
 import {
   loadBatch,
   loadParse,
@@ -153,7 +153,14 @@ export function useQuestionsStep(batchId: string) {
     setPosting((s) => new Set([...s].filter((id) => !ids.includes(id))));
   }, []);
   const [cardFailures, setCardFailures] = useState<ReadonlyMap<string, CardFailure>>(new Map());
+  // What an answer of the card made the person choose again, by file.
+  const [lost, setLost] = useState<ReadonlyMap<string, Answered["decisionsLost"]>>(new Map());
   const [reopened, setReopened] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  /** The person has answered about these files again: the note about what to choose anew has been acted on. */
+  const chosenAgain = useCallback(
+    (ids: readonly string[]) => setLost((m) => new Map([...m].filter(([id]) => !ids.includes(id)))),
+    [],
+  );
 
   useEffect(() => {
     let live = true;
@@ -307,36 +314,55 @@ export function useQuestionsStep(batchId: string) {
           return false;
         }
       }
+      chosenAgain(decisions.flatMap((d) => ("fileId" in d && d.fileId ? [d.fileId] : [])));
       setRound((n) => n + 1);
       setDeciding(false);
       return true;
     },
-    [api, batchId],
+    [api, batchId, chosenAgain],
   );
 
-  /** ENG-08@engine FR 5, FR 7: one tap of the card — the answer to the reading shown, then the step is read again. */
-  const answerCard = useCallback(
-    async (fileId: string, parseId: string, set: Answers, clear?: Cleared) => {
+  /** ENG-08@engine FR 5, FR 7: one tap about a reading shown; on 409 nothing is taken and the card says so. */
+  const send = useCallback(
+    async <T>(
+      fileId: string,
+      request: () => Promise<Outcome<T>>,
+    ): Promise<{ data: T | null; again: boolean }> => {
       setPosting((s) => new Set(s).add(fileId));
-      const without = (m: ReadonlyMap<string, CardFailure>) =>
-        new Map([...m].filter(([id]) => id !== fileId));
-      setCardFailures(without);
-      const o = await bounded(sendAnswer(api, batchId, fileId, parseId, set, clear));
+      setCardFailures((m) => new Map([...m].filter(([id]) => id !== fileId)));
+      const o = await bounded(request());
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
-      if (o.ok) {
-        const again = o.data.reopened.flatMap(({ table, field }) =>
-          (OPENED_BY[field] ?? [field]).map((name) => fieldKey({ table, field: name })),
-        );
-        setReopened((m) => new Map(m).set(fileId, new Set(again)));
-      } else setCardFailures((m) => new Map(m).set(fileId, { conflict, failure: failureOf(o) }));
+      if (!o.ok) setCardFailures((m) => new Map(m).set(fileId, { conflict, failure: failureOf(o) }));
+      if (o.ok) chosenAgain([fileId]);
       if (o.ok || conflict) {
         answered.current.add(fileId);
         setRound((n) => n + 1);
       } else release([fileId]);
-      // Both draw a new card: the caller gives it the focus the pressed button lost.
-      return o.ok ? "saved" : conflict ? "conflict" : null;
+      return { data: o.ok ? o.data : null, again: o.ok || conflict };
     },
-    [api, batchId, release],
+    [release, chosenAgain],
+  );
+
+  const answerCard = useCallback(
+    async (fileId: string, parseId: string, set: Answers, clear?: Cleared) => {
+      const { data, again } = await send(fileId, () => sendAnswer(api, batchId, fileId, parseId, set, clear));
+      if (data) {
+        const opened = data.reopened.flatMap(({ table, field }) =>
+          (OPENED_BY[field] ?? [field]).map((name) => fieldKey({ table, field: name })),
+        );
+        setReopened((m) => new Map(m).set(fileId, new Set(opened)));
+        setLost((m) => new Map(m).set(fileId, data.decisionsLost ?? []));
+      }
+      return data ? "saved" : again ? "conflict" : null;
+    },
+    [api, batchId, send],
+  );
+
+  /** IMP-17 FR 2: the balance choice; resolves to whether it was taken. */
+  const decideReading = useCallback(
+    (fileId: string, decision: DecisionInput) =>
+      send(fileId, () => decide(api, batchId, [decision])).then(({ data }) => data !== null),
+    [api, batchId, send],
   );
 
   const reload = useCallback(() => {
@@ -361,5 +387,7 @@ export function useQuestionsStep(batchId: string) {
     posting,
     cardFailures,
     reopened,
+    lost,
+    decideReading,
   };
 }
