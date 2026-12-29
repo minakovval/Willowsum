@@ -149,6 +149,9 @@ interface Splitting {
   readonly rule: Rule<Split>;
 }
 
+/** Marks of a sign that «several» splits by, though nothing splits it unasked. */
+const SPLITTABLE: readonly FileMark[] = ["doubtful-account-column", "several-cards", "headed-blocks"];
+
 /** The blocks and the split rule, without the answer «one». */
 function splitting(input: AccountsInput, several: boolean, isPeriod: (part: Part) => boolean): Splitting {
   const read = readParts(input, several);
@@ -161,9 +164,9 @@ function splitting(input: AccountsInput, several: boolean, isPeriod: (part: Part
     rule = makeRule<Split>({ field, value: "several", basis: "proof", because: "balance-chain" });
   } else {
     // What cannot be split is only confirmed as one.
-    const splittable = groups.length > 1 || read.marks.has("doubtful-account-column");
+    const splittable = groups.length > 1 || SPLITTABLE.some((mark) => read.marks.has(mark));
     const periods = groups.every((group) => !named(group) && group.every(isPeriod));
-    const oneFirst = groups.length < 2 || periods;
+    const oneFirst = groups.length < 2 || periods || read.marks.has("several-cards");
     const alive: Split[] = !splittable ? ["one"] : oneFirst ? ["one", "several"] : ["several", "one"];
     rule = makeRule<Split>({ field, value: null, basis: "open", because: "no-proof", alive });
   }

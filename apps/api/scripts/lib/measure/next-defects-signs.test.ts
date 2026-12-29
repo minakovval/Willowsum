@@ -77,7 +77,8 @@ describe("ENG-12@engine FR 15: the sign, the sides and the rows that are operati
       "defects/d2293-second-table.csv",
       ["2026-03-02 500 \u00b7", "2026-03-05 -42.1 \u00b7"],
       {
-        asks: ["accounts-split", "amount", "date-order", "direction", "primary-date"],
+        // «Data contabile» holds dates, so it names no account (ENG-05 FR 8): the file does not ask about accounts.
+        asks: ["amount", "date-order", "direction", "primary-date"],
       },
     );
   });
