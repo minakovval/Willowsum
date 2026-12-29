@@ -1,11 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { plain, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
-import { A, api, BASE, F, field, format, memory, ok } from "./eng09-account-memory.test-helper.ts";
+import { api, BASE, F, field, format, memory, ok } from "./eng09-account-memory.test-helper.ts";
 
 /** ENG-09@engine «Пам'ять рахунку»: a choice after a re-read, lost answers, the editor. Synthetic data only. */
 const put = (name: string) => `PUT ${BASE}/${F}/fields/${name}`;
-const affected = `GET ${BASE}/${F}/affected-imports`;
 const columns = (names: string[]) => names.map((name, i) => ({ column: i + 1, name }));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const open = async (name: string) =>
@@ -74,80 +73,6 @@ it.each([
   expect(document.body.textContent).not.toMatch(UNTOUCHED);
 });
 
-const item = {
-  batchId: "00000000-0000-4000-8000-0000000000b1",
-  fileId: "00000000-0000-4000-8000-0000000000c1",
-  fileName: "synthetic-1.csv",
-  accountId: A,
-  appliedAt: "2026-06-01T09:00:00Z",
-  transactions: 4,
-  cancellable: true,
-};
-const BATCH = `/v1/import/batches/${item.batchId}`;
-const side = { keep: [], remove: [] };
-const SIDE = { accounts: side, categories: side, groups: side, wallets: side };
-const counts = {
-  batch: {},
-  rollback: {
-    transactions: 4,
-    changed: 0,
-    transfers: 0,
-    skippedLater: 0,
-    pairs: 0,
-    removal: { keepChanged: SIDE, all: SIDE },
-  },
-};
-
-it.each([
-  ["rolled back", "імпорт скасовано"],
-  [null, "Невідомо, чи скасовано імпорт. Натисніть «Скасувати імпорт» ще раз, щоб перевірити."],
-])("ENG-09@engine FR 7: a lost answer to a cancellation, the batch read as %s", async (read, told) => {
-  let sent = false;
-  const { client } = api({
-    [put("dateOrder")]: ok(format({ version: 4 })),
-    [affected]: ok({ items: [item], more: false }),
-    [`GET ${BATCH}`]: () =>
-      !sent
-        ? ok({ state: "applied", rollbackUntil: "2027-01-31T09:00:00Z" })
-        : read
-          ? ok({ state: "rolled-back", rollbackUntil: "2027-01-31T09:00:00Z" })
-          : "network",
-    [`GET ${BATCH}/rollback`]: ok(counts),
-    [`POST ${BATCH}/rollback`]: () => {
-      sent = true;
-      return "network";
-    },
-  });
-  renderAt(memory, client);
-  await open("Порядок дати");
-  press("Питати щоразу");
-  press("Зберегти");
-  fireEvent.click(await screen.findByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" }));
-  const confirm = within(await screen.findByRole("dialog"))
-    .getAllByRole("button")
-    .at(-1)!;
-  await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(confirm);
-  await screen.findByText(told);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(document.body.textContent).not.toMatch(/Імпорт не скасовано/);
-});
-
-it("ENG-09@engine FR 7: an import already cancelled is shown as cancelled", async () => {
-  const { client } = api({
-    [put("dateOrder")]: ok(format({ version: 4 })),
-    [affected]: ok({ items: [item], more: false }),
-    [`GET ${BATCH}`]: ok({ state: "rolled-back", rollbackUntil: "2027-01-31T09:00:00Z" }),
-  });
-  renderAt(memory, client);
-  await open("Порядок дати");
-  press("Питати щоразу");
-  press("Зберегти");
-  fireEvent.click(await screen.findByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" }));
-  await screen.findByText("імпорт скасовано");
-  expect(screen.queryByText("Скасувати цей імпорт не можна")).toBeNull();
-});
-
 it.each([
   { held: 2, title: "Зміни збережено", left: "Змін немає" },
   { held: 1, title: "Не вдалося зберегти", left: "Змін: 1. Діятимуть із наступного файлу" },
@@ -155,7 +80,6 @@ it.each([
   "ENG-09@engine FR 13: a lost answer to «Зберегти», the memory holds $held of 2 choices",
   async ({ held, title, left }) => {
     let now = format();
-    const asked: string[] = [];
     const { client, calls } = api({
       [`GET ${BASE}`]: () => ok({ items: [now] }),
       [put("direction")]: () => {
@@ -170,10 +94,6 @@ it.each([
         });
         return "network";
       },
-      [affected]: (_, url) => {
-        asked.push(url.search);
-        return ok({ items: [], more: false });
-      },
     });
     renderAt(memory, client);
     await open("Витрата чи надходження");
@@ -184,8 +104,6 @@ it.each([
     press("Зберегти");
     await screen.findByText(title);
     expect(screen.getByText(left)).toBeTruthy();
-    await waitFor(() => expect(asked).toContain("?field=direction&version=4"));
-    expect(asked).toHaveLength(held);
     expect(writes(calls)).toHaveLength(1);
   },
 );

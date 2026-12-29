@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { plain, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
-import { A, api, BASE, F, field, format, memory, ok } from "./eng09-account-memory.test-helper.ts";
+import { api, BASE, F, field, format, memory, ok } from "./eng09-account-memory.test-helper.ts";
 
 /** Security review of PR 2789 (ENG-09@engine FR 1, FR 13): a choice stays on the column it was made for. Synthetic data. */
 const NAMES = ["datum", "bedrag", "netto", "saldo"];
@@ -112,38 +112,6 @@ it("ENG-09@engine FR 13: after a refusal the choices that follow are not sent", 
   await screen.findByText("Пам’ять тим часом змінилася");
   expect(puts(calls)).toHaveLength(1);
   expect(screen.getByText("Змін: 2. Діятимуть із наступного файлу")).toBeTruthy();
-});
-
-it("ENG-09@engine FR 7: an import cancelled elsewhere meanwhile opens no cancellation", async () => {
-  const batchId = "00000000-0000-4000-8000-0000000000b1";
-  const { client } = api({
-    [`PUT ${BASE}/${F}/fields/dateOrder`]: ok(format({ version: 4 })),
-    [`GET ${BASE}/${F}/affected-imports`]: ok({
-      items: [
-        {
-          batchId,
-          fileId: "00000000-0000-4000-8000-0000000000c1",
-          fileName: "synthetic-1.csv",
-          accountId: A,
-          appliedAt: "2026-06-01T09:00:00Z",
-          transactions: 4,
-          cancellable: true,
-        },
-      ],
-      more: false,
-    }),
-    [`GET /v1/import/batches/${batchId}`]: ok({
-      state: "rolled-back",
-      rollbackUntil: "2027-01-31T09:00:00Z",
-    }),
-  });
-  renderAt(memory, client);
-  fireEvent.click(await screen.findByRole("button", { name: "Змінити: Порядок дати, Формат 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "Питати щоразу" }));
-  save();
-  fireEvent.click(await screen.findByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" }));
-  await waitFor(() => expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull());
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("ENG-09@engine FR 1: a sign rule chosen after the sum moved stands on the new column of the sum", async () => {

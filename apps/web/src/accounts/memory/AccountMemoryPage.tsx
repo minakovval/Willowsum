@@ -9,7 +9,6 @@ import { hrefFor, useHashPath } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { useAccount } from "../card.ts";
 import { maskedNumber } from "../format.ts";
-import { AffectedImports, type Change } from "./AffectedImports.tsx";
 import { FieldEditor } from "./FieldEditor.tsx";
 import {
   fieldName,
@@ -75,7 +74,6 @@ function Memory({ accountId }: { accountId: string }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [drafts, setDrafts] = useState<Readonly<Record<string, Draft>>>({});
   const [open, setOpen] = useState<string | null>(null);
-  const [changes, setChanges] = useState<readonly Change[]>([]);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -173,7 +171,7 @@ function Memory({ accountId }: { accountId: string }) {
   const save = async () => {
     setBusy(true);
     setNotice(null);
-    const done: Change[] = [];
+    const sent = new Set<string>();
     let result: Notice = "saved";
     const next = [...formats];
     for (const [key, draft] of Object.entries(drafts)) {
@@ -196,7 +194,7 @@ function Memory({ accountId }: { accountId: string }) {
         break;
       }
       next[at] = o.data;
-      done.push({ formatId, field, version: o.data.version });
+      sent.add(key);
       setDrafts((was) => without(was, key));
     }
     setLoad({ kind: "ready", formats: next, canWrite });
@@ -205,21 +203,18 @@ function Memory({ accountId }: { accountId: string }) {
     if (result === "failed") {
       // The answer may be lost: a choice the memory already holds is saved.
       const there = (await read("keep")) ?? [];
-      const sent = new Set(done.map((c) => `${c.formatId}:${c.field}`));
       const rest = Object.entries(drafts).filter(([key]) => !sent.has(key));
       const held = Object.entries(movedDrafts(next, there, Object.fromEntries(rest))).filter(
         ([key, draft]) => {
           const format = there.find((f) => key.startsWith(f.id))!;
           const field = format.fields.find((f) => keyOf(format, f) === key)!;
           if (!holds(field, draft)) return false;
-          done.push({ formatId: format.id, field: field.field, version: format.version });
           setDrafts((was) => without(was, key));
           return true;
         },
       );
       if (held.length === rest.length) result = "saved";
     }
-    if (done.length > 0) setChanges((was) => [...was, ...done]);
     // «removed», told by the read above, outlives the answer of the save.
     setNotice((was) => (was === "removed" ? was : result));
     setBusy(false);
@@ -252,7 +247,6 @@ function Memory({ accountId }: { accountId: string }) {
     setDrafts((was) =>
       Object.fromEntries(Object.entries(was).filter(([k]) => !gone.includes(k.split(":")[0]!))),
     );
-    if (asking.kind === "erase") setChanges([]);
     setNotice(asking.kind === "erase" ? "wiped" : "deleted");
     setAsking(null);
     setTimeout(() => heading.current?.focus(), 0);
@@ -404,7 +398,6 @@ function Memory({ accountId }: { accountId: string }) {
             </section>
           ))
         )}
-        {changes.length > 0 ? <AffectedImports accountId={accountId} changes={changes} /> : null}
         {canWrite && formats.length > 0 ? (
           <>
             <div className="imp-q-foot">
