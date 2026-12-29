@@ -586,7 +586,7 @@ export async function decide(
   for (const d of answersOfOldFill(decided, stored, eventRows))
     await tx.upsertDecision(batchId, { ...d, decidedBy: actorId, decidedAt: at });
   for (const d of markRegrouped(decided, stored)) await tx.upsertDecision(batchId, d);
-  await dropLooks(tx, batchId, inputs);
+  const unlooked = await dropLooks(tx, batchId, inputs);
   const changed = new Map(ownCurrencies(files, decided, currencies, bound).map((r) => [r.batchFileId, r]));
   for (const r of mergedCurrencies(files, own)) changed.set(r.batchFileId, r);
   for (const review of changed.values()) await tx.upsertReview(review);
@@ -599,6 +599,7 @@ export async function decide(
     changes: [
       { field: "decisions", before: null, after: String(inputs.length) },
       { field: "decisions.kinds", before: null, after: kinds },
+      ...lostChanges(unlooked),
     ],
   });
   // The answer is this request's decisions as stored (≤ DECISIONS_PER_REQUEST), never the whole batch's.
@@ -646,10 +647,12 @@ async function dropLooks(
   tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
   batchId: string,
   inputs: readonly DecisionInput[],
-): Promise<void> {
+): Promise<readonly Decided[]> {
+  const taken: Decided[] = [];
   const changed = new Set(
     inputs.flatMap((d, i) => {
-      if (!CHANGES_ROWS.has(d.kind) || d.fileId === null) return [];
+      const changes = CHANGES_ROWS.has(d.kind) || (d.kind === "group" && d.action !== "accept");
+      if (!changes || d.fileId === null) return [];
       const lookedAfter = inputs
         .slice(i + 1)
         .some((x) => x.kind === "rows-reviewed" && x.fileId === d.fileId);
@@ -659,11 +662,14 @@ async function dropLooks(
   for (const fileId of changed) {
     const all = await tx.decisions(batchId);
     const mark = slotOf({ kind: "rows-reviewed", fileId });
-    if (!all.some((d) => d.slot === mark)) continue;
+    const look = all.find((d) => d.slot === mark);
+    if (!look) continue;
+    taken.push(look);
     await tx.dropDecisions(batchId, fileId);
     for (const d of all)
       if ((d.fileId === fileId || d.fileId === null) && d.slot !== mark) await tx.upsertDecision(batchId, d);
   }
+  return taken;
 }
 
 /**

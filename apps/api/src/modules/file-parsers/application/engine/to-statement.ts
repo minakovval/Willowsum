@@ -239,8 +239,10 @@ export function statementOfEngine(
   // One printed figure is not the balance of several accounts.
   const closing = several ? null : closingOf(kept, holds);
   const asked = engineChecksOf(kept, answered, several);
+  // Rows of a table no account was told of yet are not the skipped account's: the file still asks about them.
+  const unreadSheet = (reading.skippedSheets ?? []).some(({ reason }) => reason === "rows-unread");
   const engine =
-    reading.blocks.length > 0 && owned.length === 0
+    reading.blocks.length > 0 && owned.length === 0 && events.length === 0 && !unreadSheet
       ? { open: [], systemAnswered: asked.systemAnswered, review: null, skipped: true as const }
       : asked;
   const review = engine.review !== null || engine.open.length > 0;

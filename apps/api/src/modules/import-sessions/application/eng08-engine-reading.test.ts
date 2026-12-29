@@ -272,6 +272,25 @@ describe("ENG-08@engine FR 5: an answer is applied to the file at once", () => {
     ]);
   });
 
+  it("ENG-05@engine FR 10: an answer whose new reading removes the look tells the audit", async () => {
+    const w = await world(AMBIGUOUS);
+    await w.answer(DAY_FIRST);
+    w.decide({
+      slot: `rows-reviewed:${FILE}`,
+      fileId: FILE,
+      decision: { kind: "rows-reviewed", fileId: FILE },
+      decidedBy: "member",
+      decidedAt: AT,
+    });
+    const { handOffs } = await w.answer({ set: { tables: { "1": { direction: reversed } } } });
+    expect(w.decisions()).toEqual([]);
+    expect(handOffs.at(-1)!.changes).toContainEqual({
+      field: "files.decisions.lost",
+      before: null,
+      after: "rows-reviewed:1",
+    });
+  });
+
   it("ENG-08@engine AC4: a changed date order reads the dates again, the other answers stay", async () => {
     const w = await world(AMBIGUOUS);
     await w.answer(DAY_FIRST);

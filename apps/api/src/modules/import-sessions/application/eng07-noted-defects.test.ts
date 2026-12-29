@@ -98,12 +98,31 @@ describe("ENG-07@engine FR 14: the look at the rows", () => {
     await b.send({ kind: "row", fileId: id(1), row: 2, action: "exclude" });
     expect(b.stored(looked)).toBeUndefined();
   });
+
+  it.each(["flip-sign", "exclude"] as const)(
+    "noted 2: the group decision «%s» after the look removes the mark",
+    async (action) => {
+      const b = batch(review(1, { engine: ENGINE }));
+      await b.send(looked);
+      await b.send({ kind: "group", fileId: id(1), group: "review", action });
+      expect(b.stored(looked)).toBeUndefined();
+    },
+  );
+
+  it("noted 2: the group decision «accept» keeps the mark", async () => {
+    const b = batch(review(1, { engine: ENGINE }));
+    await b.send(looked);
+    await b.send({ kind: "group", fileId: id(1), group: "review", action: "accept" });
+    expect(b.stored(looked)).toBeDefined();
+  });
 });
 
 describe("ENG-08@engine FR 10: the reading a decision was made on", () => {
   it("noted 4: «Я переглянув рядки» of a new-engine file without parseId is refused", async () => {
     const b = batch(review(1, { engine: ENGINE }));
-    await expect(b.send({ kind: "rows-reviewed", fileId: id(1) })).rejects.toThrow();
+    await expect(b.send({ kind: "rows-reviewed", fileId: id(1) })).rejects.toMatchObject({
+      issue: "PARSE_ID_REQUIRED",
+    });
   });
 });
 

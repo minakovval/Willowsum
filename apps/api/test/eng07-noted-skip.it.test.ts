@@ -236,5 +236,10 @@ describe("IMP-15@engine: «Не імпортувати»", () => {
       set: { accounts: { owners: { [view.blocks[0]!.id]: "skip" } } },
     });
     expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    const ready = await call(space, "GET", `/v1/import/batches/${b.batchId}/readiness`);
+    expect(ready.statusCode, ready.body).toBe(200);
+    const { refusals } = ready.json() as { refusals: unknown[] };
+    expect(JSON.stringify(refusals)).not.toContain(b.fileId);
   });
 });
