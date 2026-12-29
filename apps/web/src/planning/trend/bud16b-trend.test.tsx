@@ -122,11 +122,17 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     ).toBeTruthy();
   });
 
-  it("BUD-06@poc FR 7: the view button of the chart card is shown inactive — the chart has one view", async () => {
+  it("BUD-06@poc FR 7: the view button of the chart card opens the menu where only «Стовпчики» can be picked", async () => {
     open();
     await bars();
-    const view = screen.getByRole("button", { name: "Вигляд: Стовпчики" });
-    expect(view.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Вигляд: Стовпчики" }));
+    expect(
+      screen.getAllByRole("menuitemradio").map((i) => [i.textContent, i.getAttribute("aria-disabled")]),
+    ).toEqual([
+      ["Стовпчики", null],
+      ["Лінії", "true"],
+      ["Відхилення", "true"],
+    ]);
   });
 
   it("BUD-06@poc FR 7: «1М», «3М», «1Р» ask for the last 1, 3 and 12 completed periods; «Усе» for all periods of the budget", async () => {
@@ -412,29 +418,34 @@ describe("CMP-72@poc AC5: the period of the trend chart", () => {
 });
 
 describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
-  it("DS-01@poc AC35: on hover, keyboard focus and click the button is inactive (aria-disabled), named and tipped «Вигляд: Стовпчики», no view menu opens and the card shows only «Стовпчики»", async () => {
+  it("DS-01@poc AC35: the menu ticks «Стовпчики» and greys «Лінії» and «Відхилення» with the note; picking a greyed one by click, Enter or Space changes nothing and the card stays «Стовпчики»", async () => {
     open();
     await bars();
     const views = screen.getAllByRole("button", { name: /^Вигляд: / });
     expect(views).toHaveLength(1);
     const view = views[0]!;
     expect(view.getAttribute("aria-label")).toBe("Вигляд: Стовпчики");
-    expect(view.getAttribute("aria-disabled")).toBe("true");
-    expect(view.hasAttribute("disabled")).toBe(false);
+    expect(view.hasAttribute("aria-disabled")).toBe(false);
     fireEvent.mouseEnter(view);
     expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Стовпчики");
     fireEvent.mouseLeave(view);
     act(() => view.focus());
-    expect(document.activeElement).toBe(view);
-    expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Стовпчики");
-    const before = document.body.innerHTML;
     fireEvent.click(view);
-    fireEvent.keyDown(view, { key: "Enter" });
-    fireEvent.keyDown(view, { key: " " });
-    expect(document.body.innerHTML).toBe(before);
-    expect(screen.queryByRole("menu")).toBeNull();
-    expect(view.getAttribute("aria-expanded")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Лінії|Смуга|Графік|Таблиця/ })).toBeNull();
+    const items = screen.getAllByRole("menuitemradio");
+    expect(items.map((i) => [i.textContent, i.getAttribute("aria-checked")])).toEqual([
+      ["Стовпчики", "true"],
+      ["Лінії", "false"],
+      ["Відхилення", "false"],
+    ]);
+    expect(items.map((i) => i.getAttribute("aria-disabled"))).toEqual([null, "true", "true"]);
+    expect(screen.getByText("Сірі вигляди з'являться пізніше")).toBeTruthy();
+    for (const item of items.slice(1)) {
+      fireEvent.click(item); // Enter and Space on a native button are a click
+      fireEvent.keyDown(item, { key: "Enter" });
+      fireEvent.keyDown(item, { key: " " });
+    }
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(view.getAttribute("aria-label")).toBe("Вигляд: Стовпчики");
     expect(await bars()).toHaveLength(12);
   });
 });

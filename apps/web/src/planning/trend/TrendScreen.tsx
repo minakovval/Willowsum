@@ -225,8 +225,8 @@ function TrendScreenBody({ today }: { today: string }) {
           </div>
           <div className="trend-tools">
             <PeriodSwitch value={range} onChange={setRange} showChangeLabel={false} />
-            {/* BUD-06 FR 7, DS-01 FR27: the chart has one view, «Стовпчики»; the button is shown inactive. */}
-            <ChartViewButton view="bars" />
+            {/* BUD-06 FR 7, DS-01 FR27: only «Стовпчики» is built; the planned views stand greyed in the menu. */}
+            <ChartViewButton views={["bars", "lines", "deviation"]} />
           </div>
         </div>
         <BarChart

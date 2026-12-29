@@ -19,6 +19,8 @@ export function sameMismatch({ checks: before }: FileReview, { checks: after }: 
 /**
  * ENG-05@engine FR 10, AC 10: what the parse job keeps of a file's decisions when the new engine reads it again. The same
  * bytes number the records alike, so a row's decision goes by its number, kept only if the new checks still take it.
+ * A draft read before a workbook of several sheets was numbered as the original view shows it named other rows by the
+ * same numbers: its decisions about rows are lost, never moved to another operation.
  * What was said of the account (its repeats, its balance, that it is the right one) is asked of another anew. `held` —
  * slots the caller keeps itself.
  */
@@ -34,6 +36,7 @@ export function carryReread(
   const lost: Decided[] = [];
   if (!before.checks.engine || !after.checks.engine) return { carried, lost };
   const fileId = after.batchFileId;
+  const renumbered = before.checks.engine.numbering !== after.checks.engine.numbering;
   const rows = new Map(events.map((e) => [e.row, rowFacts(e)]));
   const files = new Map([...reviews, after].map((r) => [r.batchFileId, r]));
   // A listed account is told by its key, and is the same one only while its name, days, currency and first row are.
@@ -61,7 +64,7 @@ export function carryReread(
     if (stored.kind === "row-fields" && stored.fields === null) continue;
     if (stored.kind === "fill-amount" && stored.column === null) continue;
     try {
-      const gone = "row" in stored && !rows.has(stored.row);
+      const gone = "row" in stored && (renumbered || !rows.has(stored.row));
       const stale =
         stored.kind === "account" ||
         ("account" in stored && !same(stored.account)) ||

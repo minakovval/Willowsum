@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
+import { vi } from "vitest";
 import { useState } from "react";
 import { I18nProvider } from "@willowsum/i18n";
 import { colors, contrastRatio, layout, space } from "../tokens/index.ts";
@@ -301,6 +302,31 @@ describe("CMP-58@accounts ViewSwitch: states and accessibility", () => {
     fireEvent.click(button);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(rule('.ws-view-button[aria-disabled="true"]') + css).toMatch(/color:\s*var\(--ws-disabled-ink\)/);
+  });
+
+  it("CMP-58@accounts states, DS-01@poc FR27: a disabled view is reached by the arrows but is not picked by click, Enter or Space; the note says why", () => {
+    const onChange = vi.fn();
+    renderUk(
+      <ViewSwitch
+        variant="menu"
+        views={[CHART_VIEWS[0]!, { ...CHART_VIEWS[1]!, disabled: true }]}
+        value="band"
+        onChange={onChange}
+        note="Сірі вигляди з'являться пізніше"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Вигляд: Смуга" }));
+    const [built, planned] = screen.getAllByRole("menuitemradio");
+    fireEvent.keyDown(built!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(planned);
+    expect(planned!.getAttribute("aria-disabled")).toBe("true");
+    expect(tipOf(planned!).textContent).toBe("Сірі вигляди з'являться пізніше");
+    fireEvent.click(planned!); // Enter and Space on a native button are a click
+    fireEvent.keyDown(planned!, { key: "Enter" });
+    fireEvent.keyDown(planned!, { key: " " });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("CMP-58@accounts states: focus has the 3 px focus ring at a 2 px offset; the current item is not marked by colour alone (check mark, underline)", () => {

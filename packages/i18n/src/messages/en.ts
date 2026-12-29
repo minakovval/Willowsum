@@ -4115,7 +4115,8 @@ export const en: Messages = {
   "chart.view.bars": "Columns",
   "chart.view.band": "Band",
   "chart.view.lines": "Lines",
-  "chart.view.chart": "Chart",
+  "chart.view.deviation": "Deviation",
+  "chart.view.planned": "Greyed views will come later",
   "chart.view.donut": "Donut",
   "chart.view.waterfall": "Waterfall",
   "chart.view.cumulative": "Cumulative",
@@ -4184,7 +4185,7 @@ export const en: Messages = {
   "gallery.charts.intro":
     "The bar (CMP-47) and line (CMP-42) charts on synthetic values: every state of the «Spending trend» board, long names, negative values, 8 series, loading, empty and error. Hover or focus a column or a step to see the tooltip.",
   "gallery.charts.viewButton":
-    "The view button in a chart card header: one view, inactive, tooltip «View: …» (DS-01 FR27)",
+    "The view button in a chart card header: a menu of the planned views, the unbuilt ones greyed (DS-01 FR27)",
   "gallery.charts.barCategories":
     "Bars by category: the colour of the category chip, «Other · 4» grey and last, the budget line 12 / 4 (DS-01 item 24)",
   "gallery.charts.catFood": "Groceries",

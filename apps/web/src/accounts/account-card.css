@@ -335,7 +335,7 @@
   font-size: var(--ws-text-caption-size);
 }
 
-/* GRID-02@PoC FR 16: the period switch and the inactive view button beside the heading of «Баланс». */
+/* GRID-02@PoC FR 16: the period switch beside the heading of «Баланс». */
 .acard-chart-tools {
   display: flex;
   align-items: center;

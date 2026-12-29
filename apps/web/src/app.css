@@ -1269,7 +1269,16 @@ code {
 
 .gallery-charts__views {
   display: flex;
-  gap: var(--ws-space-2);
+  flex-wrap: wrap;
+  gap: var(--ws-space-6);
+}
+
+.gallery-charts__view-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+  min-inline-size: 18rem;
 }
 
 .gallery-charts__case {

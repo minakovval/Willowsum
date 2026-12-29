@@ -712,18 +712,12 @@ describe("GRID-02@poc FR 16 «Картка рахунку»: the balance chart",
     expect(ranges(urls)).toEqual(["3m"]);
   });
 
-  it("GRID-02@poc FR 16: beside the switch the view button is an inactive icon button «Вигляд: Графік», no view switch", async () => {
+  it("GRID-02@poc FR 16: the header of the balance block has the period switch and no view button", async () => {
     renderAt(at, api().client);
     const balance = await screen.findByRole("region", { name: "Баланс" });
-    const view = within(balance).getByRole("button", { name: "Вигляд: Графік" });
-    expect(view.getAttribute("aria-disabled")).toBe("true");
-    expect(view.textContent).toBe("");
-    expect(view.className).toContain("ws-icon-button");
-    expect(view.getAttribute("aria-pressed")).toBeNull();
-    // The view button and the period switch share one row of tools beside the heading.
-    expect(view.closest(".acard-chart-tools")).toBe(
-      within(balance).getByRole("radiogroup", { name: "Період графіка" }).closest(".acard-chart-tools"),
-    );
+    const switcher = await within(balance).findByRole("radiogroup", { name: "Період графіка" });
+    expect(switcher.closest(".acard-chart-tools")).not.toBeNull();
+    expect(within(balance).queryByRole("button", { name: /^Вигляд/ })).toBeNull();
     expect(
       within(balance)
         .queryAllByRole("radio")
@@ -861,7 +855,7 @@ describe("GRID-02@poc FR 16 «Картка рахунку»: the balance chart",
     expect(changes[1]).toContain("▼ 700,00 ₴ · 14,0 %");
   });
 
-  it("GRID-02@poc FR 16 (П-15): the chart's texts in English — «1M · 3M · 1Y · All», «View: Chart», the label and «for 3 months»", async () => {
+  it("GRID-02@poc FR 16 (П-15): the chart's texts in English — «1M · 3M · 1Y · All», no view button, the label and «for 3 months»", async () => {
     const { client } = api();
     render(
       <AuthApiProvider value={client}>
@@ -873,7 +867,7 @@ describe("GRID-02@poc FR 16 «Картка рахунку»: the balance chart",
         </I18nProvider>
       </AuthApiProvider>,
     );
-    expect(screen.getByRole("button", { name: "View: Chart" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^View/ })).toBeNull();
     const group = screen.getByRole("radiogroup", { name: "Chart period" });
     expect(
       within(group)

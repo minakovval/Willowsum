@@ -1,14 +1,12 @@
 import { useI18n } from "@willowsum/i18n";
-import { ChartViewButton } from "@willowsum/ui";
 import { formatMonth, formatAmount } from "./format.ts";
 import { linePath, maxBalance, monthRows, type Point } from "./model.ts";
 
 const SIZE = { width: "640", height: "200", pad: "8" };
 
 /**
- * BUD-19@PoC FR 10: the balance chart has one view, «Лінії» — the base and the scenario side by side. The view
- * button in the card's header is shown inactive (`aria-disabled`, tooltip and name «Вигляд: Лінії»); no view menu
- * opens. The text alternative is the table of the balance by month. The lines come from the server's schedules.
+ * BUD-19@PoC FR 10: the balance chart has one view, «Лінії» — the base and the scenario side by side. No view
+ * button: no other view of it is planned (DS-01 FR 27). The text alternative is the table of the balance by month. The lines come from the server's schedules.
  */
 export function ScheduleChart({
   base,
@@ -33,7 +31,6 @@ export function ScheduleChart({
         <h2 id="debts-chart-title" className="debts-card-title">
           {t("debts.chart.title")}
         </h2>
-        <ChartViewButton view="lines" />
       </header>
       {busy ? (
         <p className="ws-muted debts-small" role="status">
