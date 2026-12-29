@@ -99,7 +99,10 @@ describe("ENG-08@engine AC 20: several accounts are asked with the sum column", 
     ...["Картки", "Картку", "Card no", "Bank card", "Payment card", "Моя картка", "Картка списання"].map(
       (h) => [h, CARDS],
     ),
-    ...["Номер карти", "Карта/рахунок", "Card used"].map((h) => [h, CARDS]),
+    ...["Номер карти", "Карта/рахунок", "Card used", "Картка операції", "Transaction card"].map((h) => [
+      h,
+      CARDS,
+    ]),
   ] as [string, string[]][])(
     "a column «%s» with two values asks before the sum and after it",
     (header, of) => {

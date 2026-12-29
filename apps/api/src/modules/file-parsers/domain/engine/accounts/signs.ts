@@ -4,6 +4,7 @@ import { monthOfName } from "../dates/month-names.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import { mentionsBalance, wordingOf } from "../table/totals.ts";
 import { DIRECTION_WORDS } from "../table/figure-words.ts";
+import { isNoValue, rowShape } from "../table/values.ts";
 import { addedWords } from "../words/hints.ts";
 import { DICTIONARIES, normalizeHeader, rolesOfHeader } from "../words/roles.ts";
 import type { Dictionary, HeaderRole } from "../words/types.ts";
@@ -12,6 +13,7 @@ import {
   ACCOUNT_HEADERS,
   ACCOUNT_STEMS,
   CARD_HEADERS,
+  CARD_OF_OPERATION,
   CARD_WORD,
   MAY_NAME_ACCOUNTS,
   NOT_ACCOUNT,
@@ -27,6 +29,7 @@ export function doubtfulColumn(header: string, name: string): "card" | "other" |
   if (ACCOUNT_HEADERS.has(name)) return null;
   if (CARD_HEADERS.has(name) || rolesOfHeader(header).some(({ role }) => role === "card")) return "card";
   // ENG-08@engine FR 16: no older reading asks for the engine, so a card or a wallet beside other words asks here.
+  if (CARD_OF_OPERATION.test(name)) return "card";
   if (!NOT_OWN_CARD.test(name)) {
     if (CARD_WORD.test(name)) return "card";
     if (WALLET_WORD.test(name)) return "other";
@@ -167,9 +170,28 @@ export const rowsOfTwoSums = (
     ? []
     : rows.filter((row) => columns.filter((column) => centsOf(cells[row]![column] ?? "") !== 0n).length > 1);
 
-/** «-10», «1 200»: a sum of a table kept by hand has no decimals. */
-const WHOLE =
-  /^[-+−(]?\s?(?:\p{Sc}\s?)?(?:\d{1,3}(?:[\s,.'’]\d{3})+|[1-9]\d{0,8})\)?-?(?:\s?(?:\p{Sc}|[A-Z]{3}))?$/u;
+/** «0012» and a long run of digits are codes, not sums. */
+const CODE = /^(?:0\d|\d{10})/;
+
+/**
+ * Whether nine in ten of the filled cells of a column are figures, as the old reading told a column of an account: with
+ * or without decimals («-10», «150000.00»), with a currency or its word («-500 грн»), among a few remarks.
+ */
+function holdsFigures(
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  column: number,
+): boolean {
+  let figures = 0;
+  let others = 0;
+  for (const row of rows) {
+    const text = (cells[row]![column] ?? "").trim();
+    if (NOTHING.test(text) || isNoValue(text)) continue;
+    if (!CODE.test(text) && rowShape(text) === "figure") figures++;
+    else if (++others * 10 > rows.length) return false;
+  }
+  return figures > 0 && others * 9 <= figures;
+}
 
 /**
  * ENG-08@engine AC 20: the columns beside the column of the sum that may hold another account's sums, when the sum
@@ -190,7 +212,7 @@ export function columnsBesideSum(
   if (!named(taken)) return [];
   const others = headers.flatMap((header, column) => {
     if (column === taken || !named(column) || NUMBER_HEADER.test(header.toLowerCase())) return [];
-    if (!holdsMoney(cells, rows, column, WHOLE)) return [];
+    if (!holdsFigures(cells, rows, column)) return [];
     const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
     const cents = new Map(rows.map((row) => [row, at(row, taken) + at(row, column)]));
     return isBalanceOf(cells, rows, column, cents) ? [] : [column];

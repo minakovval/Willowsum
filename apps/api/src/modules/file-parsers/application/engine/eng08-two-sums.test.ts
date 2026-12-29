@@ -64,6 +64,20 @@ describe("ENG-08@engine AC 20: money in two columns that may each be an account'
     ],
     ["whole numbers", "Mono;Privat", ["-10;-1", "-20;", "-30;-3", "100;4"], [1, 3, 4]],
     ["thousands and a currency", "Main;Savings", ["-10;", "-20;-1 200 UAH", "-30;", "100;"], [2]],
+    [
+      "a sum of six digits",
+      "Mono;Privat",
+      ["-10.00;-1.00", "-20.00;-2.00", "-30.00;", "100.00;150000.00"],
+      [1, 2, 4],
+    ],
+    ["a currency word", "Mono;Privat", ["-10.00;", "-20.00;-500 грн", "-30.00;-3,50 zł", "100.00;"], [2, 3]],
+    [
+      "a currency first",
+      "Mono;Privat",
+      ["-10.00;", "-20.00;USD -500.00", "-30.00;$-3.00", "100.00;"],
+      [2, 3],
+    ],
+    ["a mark of no value", "Mono;Privat", ["-10.00;n/a", "-20.00;-500.00", "-30.00;", "100.00;"], [2]],
   ])("ENG-08@engine AC 20: %s — the sum not taken is named", (_, columns, rows, unplaced) => {
     const reading = answered(table(`Date;Text;${columns}`, rows));
     expect(operations(reading)).toHaveLength(4);
@@ -78,11 +92,21 @@ describe("ENG-08@engine AC 20: money in two columns that may each be an account'
     ["whole numbers beside a known sum", "Amount;Branch", ["-10.00;1", "-20.00;2", "-30.00;3", "100.00;4"]],
     ["numbers of a kind", "Mono;Shop no", ["-10.00;1", "-20.00;2", "-30.00;3", "100.00;4"]],
     ["codes with zeros", "Mono;Branch", ["-10.00;0012", "-20.00;0013", "-30.00;0012", "100.00;0015"]],
+    ["codes of shops", "Spend;MCC", ["-10.00;5411", "-20.00;5812", "-30.00;5411", "100.00;6012"]],
+    ["long numbers", "Mono;Receipt", ["-10.00;4000000001", "-20.00;4000000002", "-30.00;", "100.00;"]],
+    ["remarks with one number", "Mono;Remark", ["-10.00;lunch", "-20.00;5", "-30.00;taxi", "100.00;gift"]],
     ["a balance under an unknown name", "Mono;Left", ["-10;990", "-20;970", "-30;940", "100;1040"]],
   ])("ENG-08@engine AC 20: %s — no look for it", (_, columns, rows) => {
     const reading = answered(table(`Date;Text;${columns}`, rows));
     expect(operations(reading)).toHaveLength(4);
     expect(reading.unplaced).toEqual([]);
+  });
+
+  it("ENG-08@engine AC 20: one remark among the sums of a column does not hide them", () => {
+    const rows = Array.from({ length: 12 }, (_, at) => `-${at + 1}.00;${at === 0 ? "asked" : `-${at}.50`}`);
+    expect(answered(table("Date;Text;Mono;Privat", rows)).unplaced).toEqual([
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    ]);
   });
 
   it("ENG-08@engine AC 20: two columns of accounts beside a column of the sum — their rows are named", () => {

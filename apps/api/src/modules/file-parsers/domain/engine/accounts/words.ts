@@ -82,6 +82,10 @@ export const NOT_OWN_CARD = new RegExp(
   "u",
 );
 
+/** The card an operation was made with: the word of an operation says nothing of another party here. */
+export const CARD_OF_OPERATION =
+  /^(?:(?:номер )?карт(?:ка|ки|а|ы) (?:операції|операции|транзакції|транзакции)|transaction card(?: number| no)?)$/u;
+
 /** Card headers beside the ones the dictionaries know as a card. */
 export const CARD_HEADERS: ReadonlySet<string> = new Set(
   "card,card name,card number,картка,карта,номер картки,номер карты".split(","),
@@ -90,7 +94,7 @@ export const CARD_HEADERS: ReadonlySet<string> = new Set(
 /** A column of money with such a word is a figure of the operation, not an account of a wide table. */
 export const OTHER_FIGURES: readonly string[] = [
   ..."fee,fees,commission,комісія,комиссия,tax,taxes,vat,gst,hst,pst,tva,mwst,iva,пдв,ндс".split(","),
-  ..."rate,курс,points,cashback,кешбек,кэшбэк,rewards,miles,бали,бонуси,bonus".split(","),
+  ..."mcc,rate,курс,points,cashback,кешбек,кэшбэк,rewards,miles,бали,бонуси,bonus".split(","),
   ..."quantity,qty,кількість,количество,reference,ref,tip,tips,interest,відсотки,проценты".split(","),
   ..."discount,знижка,скидка,price,ціна,цена,value,gross,net,brutto,netto,limit,ліміт,лимит".split(","),
   ..."original,converted,spent,received,in,out,balance,залишок,остаток,баланс,sum,разом".split(","),
