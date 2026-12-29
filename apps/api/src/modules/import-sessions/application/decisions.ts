@@ -1,4 +1,5 @@
 import { Decimal } from "@willowsum/domain-kernel";
+import { filesToReadAgain, READ_AGAIN } from "./read-again.ts";
 import { sameFill, underFill } from "./fill-amount.ts";
 import { carryReread, countedByKind } from "./reread-decisions.ts";
 import { formsOf, joinFiles, judgeFiles, overtakenDefaults, type FormedParse } from "./account-join.ts";
@@ -477,7 +478,9 @@ function answersOfOldFill(
 
 /** The files' parses as they stand now (`ParseTx.parses`; named here, for `parse.ts` depends on this file). */
 interface ParsesNow {
-  parses(batchId: string): Promise<readonly { readonly batchFileId: string; readonly parseId: string }[]>;
+  parses(
+    batchId: string,
+  ): Promise<readonly { readonly batchFileId: string; readonly parseId: string; readonly state: string }[]>;
 }
 
 /**
@@ -496,6 +499,8 @@ export async function decide(
   wallets?: ReadonlyMap<string, readonly string[]>,
   /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
   eventRows?: EventRows,
+  /** ENG-08@engine FR 16: whether the space is on the new engine; absent — off. */
+  engineOn?: () => Promise<boolean>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -507,6 +512,14 @@ export async function decide(
     const now = new Map(parses.map((p) => [p.batchFileId, p.parseId]));
     if (looked.some((d) => now.get(d.fileId) !== d.parseId)) throw new BatchStateErrorFor(batch.state);
   }
+  // ENG-08@engine FR 16: nothing more is saved on a reading the space can no longer see; leaving a file out is.
+  const stale = await filesToReadAgain(tx, batch, engineOn);
+  if (stale.size > 0)
+    for (const [i, d] of inputs.entries()) {
+      if (d.kind === "file-account" && d.account === OWN_ACCOUNT && d.action === "skip") continue;
+      const fileId = "fileId" in d ? d.fileId : null;
+      if (fileId === null || stale.has(fileId)) throw new DecisionRefused(READ_AGAIN, i);
+    }
   const reviews = await checkedFiles(tx, batchId);
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);

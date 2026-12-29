@@ -1,6 +1,6 @@
 # Модуль feature-flags
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-29
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -27,6 +27,8 @@ CICD-06@poc (п. 1–3), ARC-01@poc (п. 7: кожна функція має к�
 - `createFlagRuntimeFor(db, options?)` → `FlagRuntime` (одна на процес API, `src/api.ts`):
   `isModuleAvailable(module)`, `moduleState(module)` (`on`, `killed` — вимикач, `unknown` — немає придатного стану; API
   відповідає 503 в обох останніх, але телеметрія рахує `unknown` як збій, ADR-0006), `isEnabled(householdId, flag)`,
+  `isEnabledStrict(householdId, flag)` (те саме, але за невідомого стану — не завантажено, старший за 60 с або
+  не відповів пошук тестового простору — кидає `FlagStateUnknown` замість «вимкнено»),
   `enabledFlags(householdId)`, `isEnabledForAll(flag)`, `refresh()`, `loaded`, `fresh`. Опція `onReloadHealth(клас помилки | undefined)` — один раз,
   коли перечитування починають падати, і один раз після відновлення (`main.ts` логує `flags.reload_failed` / `recovered`).
   Стан кешується; його вік рахується від початку завантаження; перший запит після `REFRESH_MS` (15 с) перечитує його і
@@ -47,6 +49,10 @@ CICD-06@poc (п. 1–3), ARC-01@poc (п. 7: кожна функція має к�
   — кошик 0–99 (FNV-1a від «<ключ>:<простір>»).
 - Типи `FlagRuntime`, `FlagAdmin`, `FlagActor`, `FlagSnapshot`, `FlagDefinition`, `FlagKey`, `FlagKind`, `Rollout`,
   `RolloutStage`; константи `REFRESH_MS`, `LOAD_WAIT_MS`, `KILL_SWITCH_MAX_DELAY_MS`, `FULL_ROLLOUT_MAX_DAYS`, `ROLLOUT_STAGES`.
+
+`byHand: true` (зараз `import.reading-engine`) — вмикає лише людина: `pnpm local:dev` і e2e-стек, що відкривають усі
+функції, його не чіпають. Для тестового простору: `node scripts/flags.ts rollout import.reading-engine test` і
+`node scripts/flags.ts test-space <id> on`, обидві з `--actor`; в e2e — `enableFlagForSpacesOf` (`test/e2e-support.ts`).
 
 Етапи (`Rollout`): `off` (типово: прапорець без збереженого стану), `test` (лише тестові простори), `share` + `percent`
 1–99 (тестові простори + простори з кошиком < `percent`), `all`.
@@ -86,7 +92,7 @@ CICD-06@poc (п. 1–3), ARC-01@poc (п. 7: кожна функція має к�
 `product-owner`, перегляд до 2027-02-28.
 `categorization.history-rules` — `release` (BUD-21@poc a: файл історії з розбором, `/v1/import/history-files`; c: виведення правил, `/v1/category-rule-derivations`), потребує
 `data.import`, власник `product-owner`, перегляд до 2027-02-27.
-`import.legacy-currencies` — `release` (IMP-02@import FR 9, FR 10: розбір виписки читає локальні назви валют, застарілі коди з позначкою наступника, RUR як RUB і валюту в заголовку суми; воркер розбору передає прапор як `StatementOptions.legacyCurrencies`), потребує `data.import`, власник `product-owner`, перегляд до 2027-03-15.
+`import.reading-engine` — `release` (ENG-08@engine FR 16: новий рушій читання файлів, окремо для кожного простору; рушій питає `isEnabledStrict`), потребує `data.import`, власник `product-owner`, перегляд до 2027-03-29. `import.legacy-currencies` — `release` (IMP-02@import FR 9, FR 10: розбір виписки читає локальні назви валют, застарілі коди з позначкою наступника, RUR як RUB і валюту в заголовку суми; воркер розбору передає прапор як `StatementOptions.legacyCurrencies`), потребує `data.import`, власник `product-owner`, перегляд до 2027-03-15.
 `transactions.review` — `release` (BUD-12@poc a: «До розбору», `/v1/transaction-review`,
 `/v1/transactions/{id}/review/confirm`, `/reopen`, масова дія «Підтвердити категорії»), потребує `transactions.manual`,
 власник `product-owner`, перегляд до 2027-02-16.

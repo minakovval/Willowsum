@@ -24,7 +24,7 @@ import {
   enableModuleLogin,
   enableProbeLogin,
 } from "../src/platform/db/migrate.ts";
-import { FLAGS } from "../src/modules/feature-flags/index.ts";
+import { FLAGS, REFRESH_MS, type FlagDefinition, type FlagKey } from "../src/modules/feature-flags/index.ts";
 import { HOLDER_PID_ENV } from "../../../tools/test-guards/cluster-lock.mjs";
 import { JOB_CONNECTIONS } from "../src/platform/db/connection-budget.ts";
 import { acquireClusterLock } from "./cluster-lock.ts";
@@ -40,6 +40,11 @@ export const E2E_WORKER_CONCURRENCY = "8";
  * ACC-POC-04 waited minutes for the category of two rows. The stack stays under PostgreSQL's 100 connections.
  */
 export const E2E_DB_CONNECTION_BUDGET = String(Number(E2E_WORKER_CONCURRENCY) * JOB_CONNECTIONS + 1);
+
+/** The flags the stack turns on: all but those switched on only by hand (`byHand`). */
+export const E2E_FLAG_KEYS: readonly string[] = Object.entries<FlagDefinition>(FLAGS)
+  .filter(([, flag]) => !flag.byHand)
+  .map(([key]) => key);
 
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -123,10 +128,11 @@ async function startLocked(
     await enableContextLogin(owner, password);
     await enableProbeLogin(owner, password);
     // ACC-01: sign-up and sign-in are behind the release flag `identity.sign-in` (stage «all»), off by default.
-    // Every other flag too (stage «all»; a flag without a stored state is off): the browser tests of whole flows (FLW-38,
+    // Every other flag too, except those switched on by hand (`enableFlagForSpacesOf`) (stage «all»; a flag without a
+    // stored state is off): the browser tests of whole flows (FLW-38,
     // FLW-44) meet the functions as a space does once they are released. The API reads the flags again every 15 s, so
     // they are in the database before it starts.
-    for (const key of options.prepare ? [] : Object.keys(FLAGS)) {
+    for (const key of options.prepare ? [] : E2E_FLAG_KEYS) {
       await owner.query(
         `INSERT INTO feature_flags.flags (key, stage, percent, fully_enabled_at) VALUES ($1, 'all', 100, now())
          ON CONFLICT (key) DO UPDATE SET stage = 'all', percent = 100, fully_enabled_at = now()`,
@@ -290,6 +296,37 @@ export async function spacesOf(
     ),
   );
   return rows;
+}
+
+/**
+ * A flag the stack leaves off (`byHand`), on for one scenario's spaces only: the rollout stage «test» and the
+ * account's spaces marked as test spaces, so the other specs of the shared stack are not touched. Returns once the
+ * API and the worker have had to reload the flags.
+ */
+export async function enableFlagForSpacesOf(
+  databaseUrl: string,
+  flag: FlagKey,
+  email: string,
+): Promise<void> {
+  await withOwner(databaseUrl, async (owner) => {
+    await owner.query(
+      `INSERT INTO feature_flags.flags (key, stage, percent) VALUES ($1, 'test', 0) ON CONFLICT (key) DO NOTHING`,
+      [flag],
+    );
+    const spaces = await owner.query<{ space_id: string }>(
+      `SELECT s.space_id FROM household.account_spaces s
+         JOIN identity.accounts a ON a.id = s.account_id
+        WHERE a.email_normalized = lower($1)`,
+      [email],
+    );
+    if (spaces.rows.length === 0) throw new Error("the account of this email has no space");
+    await owner.query(
+      `INSERT INTO feature_flags.test_households (household_id) SELECT unnest($1::uuid[])
+       ON CONFLICT (household_id) WHERE unmarked_at IS NULL DO NOTHING`,
+      [spaces.rows.map((r) => r.space_id)],
+    );
+  });
+  await new Promise((resolve) => setTimeout(resolve, REFRESH_MS + 1_000));
 }
 
 /** One statement as the database owner: the seeding of a state the product reaches only with time (a budget that began months ago). */

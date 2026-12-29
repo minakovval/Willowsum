@@ -34,6 +34,7 @@ export {
   AUDIT_ENTITY,
   checkFlagsReady,
   flagsReadiness,
+  FlagStateUnknown,
   KILL_SWITCH_MAX_DELAY_MS,
   LOAD_WAIT_MS,
   REFRESH_MS,

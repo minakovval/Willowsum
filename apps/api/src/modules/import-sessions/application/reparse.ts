@@ -5,8 +5,16 @@ import {
   type EngineRejected,
   type ReadOptions,
 } from "../../file-parsers/index.ts";
+import { ReadAgainRequired } from "./read-again.ts";
 import { choiceOver, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
-import { chosenCurrencyOf, holdsOf, readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
+import {
+  chosenCurrencyOf,
+  holdsOf,
+  readAnew,
+  readBothAnew,
+  type EngineAnswer,
+  pinEngine,
+} from "./engine-read.ts";
 import type { RememberedTable } from "./account-memory.ts";
 import {
   answersPlain,
@@ -938,7 +946,7 @@ async function previewGated(
  * stored, and no transaction is open while the worker reads.
  */
 export async function previewCurrencyChoice(
-  ctx: ReparseContext,
+  given: ReparseContext,
   walletsOf: Parameters<typeof previewAccountCurrency>[2],
   batchId: string,
   input: Parameters<typeof previewAccountCurrency>[4],
@@ -949,8 +957,9 @@ export async function previewCurrencyChoice(
   }
 > {
   const shown = (tx: ParseBatchesTx, rereads?: ReadonlyMap<string, RereadRows>) =>
-    previewAccountCurrency(tx, ctx.open, walletsOf, batchId, input, rereads);
-  if (!ctx.ports.readEngine || !(await ctx.ports.newEngine?.(ctx.householdId))) return ctx.run(shown);
+    previewAccountCurrency(tx, given.open, walletsOf, batchId, input, rereads);
+  const ctx = { ...given, ports: await pinEngine(given.ports, given.householdId) };
+  if (!ctx.ports.readEngine || !(await ctx.ports.newEngine(ctx.householdId))) return ctx.run(shown);
   const before = await ctx.run(async (tx) => {
     // Every refusal of the choice and of the batch's state comes first: a refused choice reads nothing.
     const plain = await shown(tx);
@@ -1370,17 +1379,20 @@ export async function applyAnswers(
 }
 
 async function answerGated(
-  ctx: ReparseContext,
+  given: ReparseContext,
   actorId: string,
   batchId: string,
   batchFileId: string,
   parseId: string,
   change: AnswersChange,
 ): Promise<Handed<AnswersResult>> {
+  // ENG-08@engine FR 16: the flag asked once for the whole answer.
+  const ctx = { ...given, ports: await pinEngine(given.ports, given.householdId) };
   const before = await ctx.run(async (tx) => {
     const cur = await current(tx, ctx.open, batchId, batchFileId, true);
-    if (!ctx.ports.readEngine || !(await ctx.ports.newEngine?.(ctx.householdId)))
-      throw new BatchStateErrorFor(cur.state);
+    if (!ctx.ports.readEngine) throw new BatchStateErrorFor(cur.state);
+    // ENG-08@engine FR 16: the reading is the new engine's, and the space has left it.
+    if (!(await ctx.ports.newEngine?.(ctx.householdId))) throw new ReadAgainRequired(cur.state);
     if (cur.parse.parseId !== parseId) throw new BatchStateErrorFor(cur.state);
     return {
       cur,

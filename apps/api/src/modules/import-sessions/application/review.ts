@@ -355,7 +355,9 @@ export type DecisionIssue =
   /** IMP-05@main-flows FR 7: a typed field that is not a value of its kind (a date, an amount, a text), or none at all. */
   | "FIELD_INVALID"
   /** IMP-05@main-flows FR 7: a typed currency that is not known, or not accepted on the row's date. */
-  | "FIELD_CURRENCY_INVALID";
+  | "FIELD_CURRENCY_INVALID"
+  /** ENG-08@engine FR 16: the space left the new engine — the file is read again first. */
+  | "read-again";
 
 export class DecisionRefused extends Error {
   readonly issue: DecisionIssue;

@@ -1,5 +1,7 @@
 // Application layer of import-sessions: use cases, transactions, permission checks (ARC-01 FR 5).
 // Uses ports; adapters are wired in ../index.ts.
+export { filesToReadAgain, READ_AGAIN, READ_AGAIN_MESSAGE, ReadAgainRequired } from "./read-again.ts";
+export { pinEngine } from "./engine-read.ts";
 export * from "./batches.ts";
 export * from "./draft.ts";
 export { applyHandOff, type BatchesAudit } from "./hand-off.ts";

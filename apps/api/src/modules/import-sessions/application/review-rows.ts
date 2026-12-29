@@ -35,6 +35,7 @@ import {
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
+import { filesToReadAgain, ReadAgainRequired } from "./read-again.ts";
 import {
   closesQuestion,
   dispositionsOf,
@@ -754,6 +755,8 @@ export interface TableComparison {
 }
 
 export interface ComparisonPorts {
+  /** The space's engine flag (ENG-08@engine FR 16); absent — the engine is off. */
+  readonly engineOn?: () => Promise<boolean>;
   /** Module duplicate-matching's `compareTableRows` for the caller's space (the apply's plan reads the same rows). */
   readonly compare: (
     accountId: string,
@@ -786,6 +789,9 @@ export async function tableComparisonOf(
     // A file of the batch that has no rows to apply (its parse failed or is not done) has nothing to compare.
     const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
     const batch = await tx.findBatch(batchId);
+    // ENG-08@engine FR 16: what the new engine read is not shown once the space is off it.
+    if (batch && (await filesToReadAgain(tx, batch, ports.engineOn)).has(batchFileId))
+      throw new ReadAgainRequired(batch.state);
     if (parse && parse.state !== "parsed" && (batch?.state === "parsed" || batch?.state === "needs-review"))
       return [];
     const f = await openFile(tx, open, batchId, batchFileId);

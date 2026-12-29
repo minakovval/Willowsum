@@ -247,10 +247,15 @@ export function roleEnv(options: {
   };
 }
 
-/** Every release flag (CICD-06): locally every function of the release is on. Operational flags keep their state. */
-export function releaseFlagKeys(flags: Readonly<Record<string, { readonly kind: FlagKind }>>): string[] {
+/**
+ * Every release flag (CICD-06): locally every function of the release is on. Operational flags keep their state, and so
+ * does a flag switched on only by hand (`byHand`).
+ */
+export function releaseFlagKeys(
+  flags: Readonly<Record<string, { readonly kind: FlagKind; readonly byHand?: boolean }>>,
+): string[] {
   return Object.entries(flags)
-    .filter(([, flag]) => flag.kind === "release")
+    .filter(([, flag]) => flag.kind === "release" && !flag.byHand)
     .map(([key]) => key)
     .sort();
 }
@@ -262,15 +267,17 @@ export function releaseFlagKeys(flags: Readonly<Record<string, { readonly kind: 
  * only where they have no state yet, so a state a person set (switched off to try something) is kept.
  */
 export function requiredOperationalFlagKeys(
-  flags: Readonly<Record<string, { readonly kind: FlagKind; readonly requires?: string }>>,
+  flags: Readonly<
+    Record<string, { readonly kind: FlagKind; readonly requires?: string; readonly byHand?: boolean }>
+  >,
 ): string[] {
   const keys = new Set<string>();
   for (const flag of Object.values(flags)) {
-    if (flag.kind !== "release") continue;
+    if (flag.kind !== "release" || flag.byHand) continue;
     for (let key = flag.requires, depth = 0; key !== undefined && depth < 10; depth++) {
       const required = flags[key];
       if (!required) break;
-      if (required.kind !== "release") keys.add(key);
+      if (required.kind !== "release" && !required.byHand) keys.add(key);
       key = required.requires;
     }
   }

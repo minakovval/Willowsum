@@ -1,6 +1,7 @@
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
 import { FLAGS } from "../../src/modules/feature-flags/index.ts";
+import { E2E_FLAG_KEYS } from "../../test/e2e-support.ts";
 import {
   DEV_DATABASE,
   WEB_PORT,
@@ -154,6 +155,21 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
     expect(keys).toContain("identity.sign-in");
     expect(keys).not.toContain("household.core");
     expect(keys.every((k) => FLAGS[k as keyof typeof FLAGS].kind === "release")).toBe(true);
+  });
+
+  it("ENG-08@engine FR 16: no setup that opens every function turns on a flag switched on by hand", () => {
+    expect(FLAGS["import.reading-engine"].byHand).toBe(true);
+    expect(releaseFlagKeys(FLAGS)).not.toContain("import.reading-engine");
+    expect(E2E_FLAG_KEYS).not.toContain("import.reading-engine");
+    expect(E2E_FLAG_KEYS).toContain("data.import");
+    expect(
+      requiredOperationalFlagKeys({
+        a: { kind: "release", requires: "b" },
+        b: { kind: "operational", byHand: true },
+        c: { kind: "release", byHand: true, requires: "d" },
+        d: { kind: "operational" },
+      }),
+    ).toEqual([]);
   });
 
   it("prints the confirmation link in the letter's format and reads the prompt", () => {

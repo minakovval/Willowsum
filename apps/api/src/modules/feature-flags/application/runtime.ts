@@ -25,6 +25,14 @@ const TEST_CACHE_MAX = 10_000;
  */
 export type ModuleState = "on" | "killed" | "unknown";
 
+/** `isEnabledStrict` could not tell: no usable flag state, or the test-space lookup was late or failed. */
+export class FlagStateUnknown extends Error {
+  constructor() {
+    super("flag state unknown (feature-flags)");
+    this.name = "FlagStateUnknown";
+  }
+}
+
 /** The flag and kill-switch check of the API (CICD-06): one per process, wired in src/api.ts. */
 export interface FlagRuntime {
   /** False while the module's kill switch is on (and before the state was ever loaded). */
@@ -33,6 +41,11 @@ export interface FlagRuntime {
   moduleState(module: string): Promise<ModuleState>;
   /** Is the flag on for this space? An unknown key is a programming error. */
   isEnabled(householdId: string, flag: string): Promise<boolean>;
+  /**
+   * `isEnabled` for a function where «off» is not a safe answer to «not known» (ENG-08@engine FR 16: the reading
+   * engine): an unknown state throws `FlagStateUnknown` instead of answering `false`.
+   */
+  isEnabledStrict(householdId: string, flag: string): Promise<boolean>;
   /** The flags that are on for this space (only those: a client never learns of a hidden function). */
   enabledFlags(householdId: string): Promise<FlagKey[]>;
   /**
@@ -199,26 +212,33 @@ export function createFlagRuntime(store: FlagStore, options: FlagRuntimeOptions 
   /**
    * Is the space a test space? Asked only at «test» and «share» (outside the share). Bounded like a reload: an
    * answer that does not come within LOAD_WAIT_MS, or a lookup that fails, counts as «not a test space» for this
-   * request (the function stays hidden — 404, not 500: fail closed) and is not remembered.
+   * request (the function stays hidden — 404, not 500: fail closed) and is not remembered. `strict` — such an
+   * answer throws `FlagStateUnknown` instead.
    */
-  const isTest = (householdId: string) => () => {
-    let cached = testCache.get(householdId);
-    if (!cached) {
-      if (testCache.size >= TEST_CACHE_MAX) testCache.clear();
-      const lookup = store.isTestHousehold(householdId);
-      testCache.set(householdId, lookup);
-      lookup.catch(() => testCache.delete(householdId));
-      cached = lookup;
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<boolean>((resolve) => {
-      timer = setTimeout(() => {
-        if (testCache.get(householdId) === cached) testCache.delete(householdId);
-        resolve(false);
-      }, LOAD_WAIT_MS);
-    });
-    return Promise.race([cached.catch(() => false), late]).finally(() => clearTimeout(timer));
-  };
+  const isTest =
+    (householdId: string, strict = false) =>
+    async (): Promise<boolean> => {
+      let cached = testCache.get(householdId);
+      if (!cached) {
+        if (testCache.size >= TEST_CACHE_MAX) testCache.clear();
+        const lookup = store.isTestHousehold(householdId);
+        testCache.set(householdId, lookup);
+        lookup.catch(() => testCache.delete(householdId));
+        cached = lookup;
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => {
+          if (testCache.get(householdId) === cached) testCache.delete(householdId);
+          resolve(undefined);
+        }, LOAD_WAIT_MS);
+      });
+      const answer = await Promise.race([cached.catch(() => undefined), late]).finally(() =>
+        clearTimeout(timer),
+      );
+      if (answer === undefined && strict) throw new FlagStateUnknown();
+      return answer ?? false;
+    };
 
   return {
     get loaded() {
@@ -241,6 +261,12 @@ export function createFlagRuntime(store: FlagStore, options: FlagRuntimeOptions 
       if (!Object.hasOwn(FLAGS, flag)) throw new Error(`Unknown flag ${flag} (feature-flags)`);
       const s = await current();
       return s !== undefined && flagOn(s, flag, householdId, isTest(householdId));
+    },
+    isEnabledStrict: async (householdId, flag) => {
+      if (!Object.hasOwn(FLAGS, flag)) throw new Error(`Unknown flag ${flag} (feature-flags)`);
+      const s = await current();
+      if (s === undefined) throw new FlagStateUnknown();
+      return flagOn(s, flag, householdId, isTest(householdId, true));
     },
     enabledFlags: async (householdId) => {
       const s = await current();

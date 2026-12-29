@@ -46,7 +46,13 @@ import {
   createImportMerchants,
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory, createFileCategoryCreation } from "./modules/categories/index.ts";
-import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
+import { FlagStateUnavailable } from "./platform/http/api.ts";
+import {
+  checkFlagsReady,
+  FLAGS_DB_TIMEOUTS,
+  FlagStateUnknown,
+  type FlagRuntime,
+} from "./modules/feature-flags/index.ts";
 import {
   createSpaceDayEnds,
   createSpaceTodays,
@@ -394,6 +400,25 @@ export async function markReportsRatesChanged(refresh: {
       "error.type": error instanceof Error ? error.name : "unknown",
     });
   }
+}
+
+/**
+ * ENG-08@engine FR 16: whether a space's files are read by the new engine (`import.reading-engine`). An unknown flag
+ * state is never «the old engine», whose errors are silent: the question fails — an HTTP command answers 503 «retry»,
+ * a job is retried by the queue. Without a flag runtime the engine is off.
+ */
+export function readingEngineFlag(
+  flags: Partial<Pick<FlagRuntime, "isEnabledStrict">> | undefined,
+): (householdId: string) => Promise<boolean> {
+  return async (householdId) => {
+    if (!flags?.isEnabledStrict) return false;
+    try {
+      return await flags.isEnabledStrict(householdId, "import.reading-engine");
+    } catch (error) {
+      if (error instanceof FlagStateUnknown) throw new FlagStateUnavailable();
+      throw error;
+    }
+  };
 }
 
 /**
@@ -812,7 +837,9 @@ export function schedulerDailyTasks(deps: {
 export function workerQueues(
   databases: Pick<ModuleDatabases, "for">,
   /** The flag runtime: the rules of a new transaction (BUD-14) are off without it. */
-  flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> },
+  flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> } & Partial<
+    Pick<FlagRuntime, "isEnabledStrict">
+  >,
   /**
    * The parse step of import batches (IMP-01 FR 5): the originals and the space's key. Without them (a role with no
    * file storage) no parse job is taken; they wait in the queue.
@@ -971,8 +998,8 @@ export function workerQueues(
                   : {}),
                 // One parser per worker: its own limit of parse workers at a time on top of the heavy-job limit;
                 // a history file's read (BUD-21 a) takes the same turns.
-                // ENG-08@engine FR 16: off until the new engine has its flag, its answers and its screens.
-                newEngine: () => Promise.resolve(false),
+                // ENG-08@engine FR 16: per space; an unknown state retries the job.
+                newEngine: readingEngineFlag(flags),
                 // ENG-09@engine FR 9: the account's operations the hints are compared with.
                 accountOperations: createImportCandidates(databases.for("transactions")),
                 // ENG-09@engine FR 3: hints for the open fields, read only where the new engine is on.

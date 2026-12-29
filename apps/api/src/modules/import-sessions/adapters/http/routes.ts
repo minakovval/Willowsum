@@ -101,6 +101,11 @@ import {
   type FileParse,
   type FileReview,
   type ParseRequest,
+  filesToReadAgain,
+  pinEngine,
+  READ_AGAIN,
+  READ_AGAIN_MESSAGE,
+  ReadAgainRequired,
 } from "../../application/index.ts";
 import {
   ACCOUNT_MATCHES,
@@ -119,7 +124,12 @@ import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
-import { handOffNow, importSessionsServices, type ParseServices } from "./services.ts";
+import {
+  handOffNow,
+  importSessionsServices,
+  type ParseServices,
+  type ImportSessionsServices,
+} from "./services.ts";
 import { opener } from "./opener.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 
@@ -222,10 +232,25 @@ export function presentBatch(
   };
 }
 
+/**
+ * ENG-08@engine FR 16: the space's engine flag for one request — asked when first needed, then the same answer; without
+ * the port it is off.
+ */
+export function engineFlagOf(services: ImportSessionsServices, householdId: string): () => Promise<boolean> {
+  const ask = services.apply?.newEngine ?? services.parse?.reparse?.newEngine;
+  let answer: Promise<boolean> | undefined;
+  return () => (answer ??= ask ? ask(householdId) : Promise.resolve(false));
+}
+
 /** A batch (or file) of another space or unknown: one answer, never a hint that it exists. */
 export function refusal(error: unknown): unknown {
   if (error instanceof BatchNotFoundError || error instanceof FileNotFoundError)
     return new ApiProblem("NOT_FOUND");
+  // ENG-08@engine FR 16: the answers' refusal names why.
+  if (error instanceof ReadAgainRequired)
+    return new ApiProblem("BATCH_STATE_CONFLICT", {
+      errors: [{ in: "path", path: "batchId", issue: READ_AGAIN }],
+    });
   if (error instanceof DraftExistsError) return new ApiProblem("IMPORT_DRAFT_EXISTS");
   if (error instanceof BatchStateError || error instanceof BatchStateErrorFor)
     return new ApiProblem("BATCH_STATE_CONFLICT");
@@ -986,8 +1011,11 @@ export const decideImportBatchRoute = defineRoute({
         // IMP-05 FR 10: the files whose account came from their own decision, before this request replaces it.
         const bound = await ownBoundFiles(tx, params.batchId, await tx.reviews(params.batchId));
         // ENG-05@engine FR 10: what the engine was told of a file, by the decisions before this request replaces them.
-        const engine = (await parse?.reparse?.newEngine?.(householdId))
-          ? { ports: parse!.reparse!, householdId, before: await tx.decisions(params.batchId) }
+        // ENG-08@engine FR 16: the flag asked once for the whole request.
+        const pinned = parse?.reparse ? await pinEngine(parse.reparse, householdId) : undefined;
+        const on = !!(await pinned?.newEngine(householdId));
+        const engine = on
+          ? { ports: pinned!, householdId, before: await tx.decisions(params.batchId) }
           : undefined;
         // IMP-01 FR 11: a row the checks do not list (no amount) is left out by what the parse holds.
         const eventRows = await eventRowsOf(
@@ -1009,6 +1037,7 @@ export const decideImportBatchRoute = defineRoute({
           currencies,
           wallets,
           eventRows,
+          () => Promise.resolve(on),
         );
         // IMP-08@main-flows FR 7: a file bound to a card or a loan here is read again for it (the debt's sign).
         const again = await rereadForKind(
@@ -1274,6 +1303,17 @@ export const importBatchReadinessRoute = defineRoute({
       ready: z.boolean(),
       refusals: z.array(refusalSchema),
       codes: z.array(z.enum(READINESS_CODES).meta({ "x-extensible-enum": true })),
+      /**
+       * ENG-08@engine FR 16: present — files the new engine read while the space is no longer on it; the batch is not
+       * ready (`ready` false) until they are read again or left out.
+       */
+      readAgain: z
+        .object({
+          code: z.literal(READ_AGAIN).meta({ "x-extensible-enum": true }),
+          message,
+          files: z.array(z.object({ fileId: z.uuid() })),
+        })
+        .optional(),
       files: z.array(
         z.object({
           fileId: z.uuid(),
@@ -1312,11 +1352,27 @@ export const importBatchReadinessRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    importSessionsServices(ctx);
-    const r = await guarded(() => inSpace(ctx, (q) => readinessOf(batchesTx(q), params.batchId)));
+    const engineOn = engineFlagOf(importSessionsServices(ctx), ctx.principal.householdId);
+    const { r, stale } = await guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const r = await readinessOf(tx, params.batchId);
+        const batch = (await tx.findBatch(params.batchId))!;
+        return { r, stale: await filesToReadAgain(tx, batch, engineOn) };
+      }),
+    );
     const history = new Map(r.reviews.map((v) => [v.batchFileId, v.history]));
     return {
-      ready: r.ready,
+      ready: r.ready && stale.size === 0,
+      ...(stale.size > 0
+        ? {
+            readAgain: {
+              code: READ_AGAIN as typeof READ_AGAIN,
+              message: { ...READ_AGAIN_MESSAGE },
+              files: [...stale].map((fileId) => ({ fileId })),
+            },
+          }
+        : {}),
       refusals: r.refusals.map(presentRefusal),
       codes: r.refusals.map((x) => x.code),
       files: r.files.map((f) => ({
@@ -1635,10 +1691,12 @@ export const parseImportBatchRoute = defineRoute({
     const { result, handOffs } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
-        const engine =
-          requests.length > 0 && (await parse.reparse?.newEngine?.(householdId))
-            ? { ports: parse.reparse!, householdId, before: await tx.decisions(params.batchId) }
-            : undefined;
+        // ENG-08@engine FR 16: the flag asked once for the whole request.
+        const pinned =
+          requests.length > 0 && parse.reparse ? await pinEngine(parse.reparse, householdId) : undefined;
+        const engine = (await pinned?.newEngine(householdId))
+          ? { ports: pinned!, householdId, before: await tx.decisions(params.batchId) }
+          : undefined;
         return requestParse(deps, tx, userId, params.batchId, requests, engine);
       }),
     );
@@ -1651,6 +1709,11 @@ const parseFileSchema = z.object({
   fileId: z.uuid(),
   position: z.number().int(),
   state: z.enum(["pending", "parsed", "failed"]),
+  /**
+   * ENG-08@engine FR 16: present and true — the new engine read the file and the space is no longer on it: the batch is
+   * not applied and takes no answer on the file until it is read again (the named POST parse) or left out.
+   */
+  readAgain: z.boolean().optional(),
   /** FR 15: why the file could not be parsed; a ceiling's text names it and advises splitting the file. */
   refusal: rejectionSchema.nullable(),
   /** FR 9: the recipe the file was parsed with, and whether its format matched (IMP-06 FR 6). */
@@ -1911,9 +1974,18 @@ export const getImportBatchParseRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    importSessionsServices(ctx);
-    const view = await guarded(() => inSpace(ctx, (q) => parseViewOf(batchesTx(q), params.batchId)));
-    const files = view.files.map((f) => presentParse(f.fileId, f.position, f.parse, f.review));
+    const engineOn = engineFlagOf(importSessionsServices(ctx), ctx.principal.householdId);
+    const { view, stale } = await guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const view = await parseViewOf(tx, params.batchId);
+        return { view, stale: await filesToReadAgain(tx, view.batch, engineOn) };
+      }),
+    );
+    const files = view.files.map((f) => ({
+      ...presentParse(f.fileId, f.position, f.parse, f.review),
+      ...(stale.has(f.fileId) ? { readAgain: true } : {}),
+    }));
     const all = await routeTx(ctx)((tx) => tx.files(view.batch.id));
     const count = (state: string) => files.filter((f) => f.state === state).length;
     return {
@@ -2157,11 +2229,14 @@ export const applyImportBatchRoute = defineRoute({
       if (!gate) throw new ApiProblem("INTERNAL");
       await gate.require(householdId);
     }
+    // ENG-08@engine FR 16: one answer of the flag for the whole apply.
+    const engineOn = engineFlagOf(importSessionsServices(ctx), householdId);
     const { result, handOffs } = await guarded(() =>
       applyBatch(
         deps,
         {
           run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
+          engineOn,
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           ...(apply.pendingOutsideBalance
@@ -2171,7 +2246,7 @@ export const applyImportBatchRoute = defineRoute({
           ...(apply.accountMemory && apply.newEngine
             ? {
                 memory: {
-                  enabled: () => apply.newEngine!(householdId),
+                  enabled: engineOn,
                   remember: (accountId, actorId, source, confirmed) =>
                     apply.accountMemory!.remember(householdId, accountId, actorId, source, confirmed),
                   record: (use) => inSpace(ctx, (q) => formatUsesTx(q).recordUse(use)),

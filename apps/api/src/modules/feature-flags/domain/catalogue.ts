@@ -41,6 +41,11 @@ export const flagDefinition = z
     fullyEnabledOn: isoDate.optional(),
     /** A sub-function's flag: the flag of its function, which must be on too (as for a route's flags). */
     requires: z.string().min(1).optional(),
+    /**
+     * Switched on only by a person, with scripts/flags.ts: no setup that opens every function (`pnpm local:dev`,
+     * the e2e stack) turns it on.
+     */
+    byHand: z.literal(true).optional(),
     description: z.string().min(1).max(300),
   })
   .strict()
@@ -328,6 +333,14 @@ export const FLAGS = {
     requires: "data.import",
     description:
       "Правила з історії розбору (BUD-21@PoC a): файл історії з розбором користувача — завантаження, ролі колонок, перевірка розпізнавання, виправлення, підтвердження, «Видалити файл»; маршрути /v1/import/history-files; виведення пропозицій правил (BUD-21@PoC c) — /v1/category-rule-derivations",
+  },
+  "import.reading-engine": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-29",
+    requires: "data.import",
+    byHand: true,
+    description: "ENG-08@engine FR 16: the space's statement files are read by the new reading engine",
   },
   "import.legacy-currencies": {
     kind: "release",

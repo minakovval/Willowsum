@@ -287,6 +287,8 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
     ).rows;
     await flagDb.end();
     expect(flags.length).toBeGreaterThan(0);
+    // ENG-08@engine FR 16: the reading engine is switched on only by hand, so local:dev stores no state for it.
+    expect(flags.map((f) => f.key)).not.toContain("import.reading-engine");
     const release = new Set(releaseFlagKeys(FLAGS));
     for (const f of flags.filter((f) => release.has(f.key)))
       expect(f.changed_at.getTime(), f.key).toBeGreaterThanOrEqual(before.getTime());
