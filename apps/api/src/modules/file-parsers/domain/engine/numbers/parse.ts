@@ -96,9 +96,28 @@ function tokens(core: string): Pick<ParsedNumber, "groups" | "separators"> | nul
   return { groups, separators };
 }
 
+/**
+ * One reading asks for the same cell about ten times. Only a number with no text beside it is kept: `allows` was never
+ * asked about it, so it reads the same for every caller. The bound keeps the memory small whatever the file.
+ */
+const MAX_KEPT = 20_000;
+const kept = new Map<string, ParsedNumber>();
+
 /** Null for a cell that is no number under any mark. An empty cell is the caller's to tell (`isNoValue`). */
 export function parseNumber(cell: string, allows: TextAllowed): ParsedNumber | null {
-  if (cell.length > MAX_SHAPED_CHARS || hidesDigitBreak(cell)) return null;
+  if (cell.length > MAX_SHAPED_CHARS) return null;
+  const known = kept.get(cell);
+  if (known) return known;
+  const parsed = readNumber(cell, allows);
+  if (parsed && parsed.before === "" && parsed.after === "") {
+    if (kept.size >= MAX_KEPT) kept.clear();
+    kept.set(cell, parsed);
+  }
+  return parsed;
+}
+
+function readNumber(cell: string, allows: TextAllowed): ParsedNumber | null {
+  if (hidesDigitBreak(cell)) return null;
   const seen = stripInvisible(cell).trim();
   if (FOREIGN.test(seen.replace(DASH_OF_WHOLE, "-"))) return null;
   let first = 0;

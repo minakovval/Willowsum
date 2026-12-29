@@ -152,9 +152,27 @@ function numeric(core: string): ParsedDate | null {
   return own(null, candidates, { short: third.length !== 4 });
 }
 
+/**
+ * One reading asks for the same cell many times, and a column of dates holds few different ones. A cell
+ * reads by its text alone. The bound keeps the memory small whatever the file.
+ */
+const MAX_KEPT = 1_000;
+const kept = new Map<string, ParsedDate>();
+
 /** Null for a cell that is no date: unknown writing, a look-alike or an invisible character inside. */
 export function parseDate(cell: string): ParsedDate | null {
   if (cell.length > MAX_SHAPED_CHARS) return null;
+  const known = kept.get(cell);
+  if (known) return known;
+  const parsed = readDate(cell);
+  if (parsed) {
+    if (kept.size >= MAX_KEPT) kept.clear();
+    kept.set(cell, parsed);
+  }
+  return parsed;
+}
+
+function readDate(cell: string): ParsedDate | null {
   // Direction marks around a cell are dropped; inside it they could join or part digits.
   // By code points: a tag character takes two code units.
   const chars = Array.from(cell.trim());
