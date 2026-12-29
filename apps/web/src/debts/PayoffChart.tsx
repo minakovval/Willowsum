@@ -1,6 +1,5 @@
 import { useId, type CSSProperties } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { ChartViewButton } from "@willowsum/ui";
 import type { Debt, Strategies } from "./api.ts";
 import { formatAmount } from "./format.ts";
 
@@ -75,7 +74,6 @@ export function PayoffChart({
         <h2 id={`${id}-title`} className="debts-card-title">
           {t("debts.strategy.chart.title")}
         </h2>
-        <ChartViewButton view="bars" />
       </header>
       <p className="ws-muted debts-payoff-summary">
         {groups.map((g, i) => (

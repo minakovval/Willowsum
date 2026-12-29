@@ -1,14 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
+import { ChartViewButton } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { App } from "./App.tsx";
-import { BalanceChartTools } from "./accounts/BalanceChart.tsx";
-import { ScheduleChart } from "./debts/ScheduleChart.tsx";
 import { resetNavigationSession } from "./routing/session.ts";
 
 /**
- * NFR-08@poc on the real screens: the skip links and the focus after a route change (FR 2), and the chart view
- * button that is shown inactive (FR 6, AC3). The view: docs/requirements/nfr/NFR-08.poc.md. Synthetic data only.
+ * NFR-08@poc on the real screens: the skip links and the focus after a route change (FR 2), and the planned
+ * views of the chart view button, which are inactive (FR 6, AC3). The view: docs/requirements/nfr/NFR-08.poc.md. Synthetic data only.
  */
 const go = (hash: string) =>
   act(() => {
@@ -54,68 +53,41 @@ describe("NFR-08@poc skip links and focus after navigation", () => {
   });
 });
 
-const eur = (amount: string) => ({ amount, currency: "EUR" });
-
-/** The only rendering a chart view button may have in the PoC (FR 6): inactive, named, does nothing. */
-function expectInactiveViewButton(name: string) {
-  const buttons = screen.getAllByRole("button", { name });
-  expect(buttons).toHaveLength(1);
-  const view = buttons[0]!;
-  expect(view.getAttribute("aria-disabled")).toBe("true");
-  expect(view.hasAttribute("disabled")).toBe(false);
-  expect(view.getAttribute("aria-haspopup")).toBeNull();
-  expect(view.getAttribute("aria-expanded")).toBeNull();
-  const before = document.body.innerHTML;
-  fireEvent.click(view);
-  fireEvent.keyDown(view, { key: "Enter" });
-  fireEvent.keyDown(view, { key: " " });
-  expect(document.body.innerHTML).toBe(before);
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(screen.queryByRole("switch")).toBeNull();
-  expect(screen.queryByRole("tab")).toBeNull();
-  expect(screen.queryByRole("radio", { name: /таблиц/i })).toBeNull();
-}
-
+/** A planned view is inactive (FR 6): reached by keyboard, named, aria-disabled with the reason, does nothing. */
 describe("NFR-08@poc chart view button", () => {
   afterEach(cleanup);
 
-  it("NFR-08@poc AC3: the balance chart of an account card has one view; its view button is inactive, named and does nothing", () => {
-    const onRange = vi.fn();
+  it("NFR-08@poc AC3: the built view and the planned ones are reached by keyboard; a planned one is aria-disabled, described by the note and does nothing", () => {
     render(
       <I18nProvider>
-        <BalanceChartTools range="3m" onRange={onRange} />
+        <ChartViewButton views={["bars", "lines"]} />
       </I18nProvider>,
     );
-    expectInactiveViewButton("Вигляд: Графік");
-    expect(onRange).not.toHaveBeenCalled();
-  });
-
-  it("NFR-08@poc AC3: the same on the debt balance chart — «Вигляд: Лінії» is inactive and opens nothing", () => {
-    render(
-      <I18nProvider>
-        <ScheduleChart
-          base={[
-            { month: "2026-12", balance: eur("1000.00") },
-            { month: "2027-01", balance: eur("900.00") },
-          ]}
-          scenario={[
-            { month: "2026-12", balance: eur("1000.00") },
-            { month: "2027-01", balance: eur("800.00") },
-          ]}
-          currency="EUR"
-          busy={false}
-        />
-      </I18nProvider>,
+    const view = screen.getByRole("button", { name: "Вигляд: Стовпчики" });
+    act(() => view.focus());
+    fireEvent.keyDown(view, { key: "ArrowDown" });
+    const [built, planned] = screen.getAllByRole("menuitemradio");
+    expect(document.activeElement).toBe(built);
+    fireEvent.keyDown(built!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(planned);
+    expect(planned!.getAttribute("aria-disabled")).toBe("true");
+    expect(planned!.hasAttribute("disabled")).toBe(false);
+    expect(document.getElementById(planned!.getAttribute("aria-describedby")!)!.textContent).toBe(
+      "Сірі вигляди з'являться пізніше",
     );
-    expectInactiveViewButton("Вигляд: Лінії");
+    fireEvent.click(planned!);
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(planned!.getAttribute("aria-checked")).toBe("false");
   });
 
-  it("NFR-08@poc FR 6: in English the button keeps its accessible name and aria-disabled", () => {
+  it("NFR-08@poc FR 6: in English the button and the greyed view keep their accessible names and aria-disabled", () => {
     render(
       <I18nProvider initialLocale="en">
-        <BalanceChartTools range="3m" onRange={() => undefined} />
+        <ChartViewButton views={["bars", "lines"]} />
       </I18nProvider>,
     );
-    expect(screen.getByRole("button", { name: "View: Chart" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "View: Columns" }));
+    expect(screen.getByRole("menuitemradio", { name: "Lines" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Greyed views will come later")).toBeTruthy();
   });
 });

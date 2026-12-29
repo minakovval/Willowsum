@@ -393,8 +393,8 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
               </h2>
               <p className="ws-muted flow-card-note">{label}</p>
             </div>
-            {/* CHT-03: the card has the view «Смуга» only; the button is shown inactive (BUD-08 FR 2). */}
-            <ChartViewButton view="band" />
+            {/* CHT-03, BUD-08 FR 2: only «Смуга» is built; the menu shows the planned views greyed (DS-01 FR 27). */}
+            <ChartViewButton views={["band", "donut", "waterfall"]} />
           </div>
           <FlowBand total={m.income} parts={parts} />
         </section>
@@ -580,8 +580,8 @@ function MonthlyView({ data }: { data: FlowData }) {
               </p>
             ) : null}
           </div>
-          {/* BUD-08 FR 10: the chart has one view, «Стовпчики»; the button is shown inactive. */}
-          <ChartViewButton view="bars" />
+          {/* BUD-08 FR 10: only «Стовпчики» is built; «Лінії» stands greyed in the menu (DS-01 FR 27). */}
+          <ChartViewButton views={["bars", "lines"]} />
         </div>
         <BarChart
           label={t("flow.net.label")}

@@ -1,12 +1,5 @@
 import { useI18n } from "@willowsum/i18n";
-import {
-  ChartViewButton,
-  currencyPlaces,
-  Delta,
-  LineChart,
-  percentChange,
-  PeriodSwitch,
-} from "@willowsum/ui";
+import { currencyPlaces, Delta, LineChart, percentChange, PeriodSwitch } from "@willowsum/ui";
 import { useAccountBalanceHistory, type BalanceHistory, type BalanceRange } from "./card.ts";
 
 /** The chart's height on the card (canvas PocMoneyAccount: 150 px under the balance). */
@@ -14,8 +7,7 @@ const HEIGHT = 150;
 
 /**
  * GRID-02@PoC FR 16, AC9 (CHT-01 FR 12): the tools of the balance chart beside the card's heading — the shared period
- * switch «1М · 3М · 1Р · Усе» and the view button, shown inactive with the tooltip «Вигляд: Графік»: the balance chart
- * has only its default view (owner's decision 2026-11-04).
+ * switch «1М · 3М · 1Р · Усе». No view button: no other view of this chart is planned (owner's decision 2026-12-29).
  */
 export function BalanceChartTools({
   range,
@@ -27,7 +19,6 @@ export function BalanceChartTools({
   return (
     <div className="acard-chart-tools">
       <PeriodSwitch value={range} onChange={onRange} showChangeLabel={false} />
-      <ChartViewButton view="chart" />
     </div>
   );
 }

@@ -382,7 +382,7 @@ function IconLink({
 /**
  * «Баланс» (8 columns): the balance of the day the API counted it for, in the account's currency; a multi-currency
  * account lists each currency under the main one. Beside the heading the chart's tools (GRID-02@PoC FR 16, AC9:
- * «1М · 3М · 1Р · Усе», «3М» by default, the inactive view button), under the balance its chart of the chosen period.
+ * «1М · 3М · 1Р · Усе», «3М» by default), under the balance its chart of the chosen period.
  */
 function BalanceCard({
   account: a,

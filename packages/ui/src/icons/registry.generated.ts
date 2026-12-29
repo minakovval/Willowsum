@@ -4,7 +4,7 @@
 import type { GlyphNode } from "./registry.ts";
 
 /** Every role with an SVG file, sorted. */
-export const SVG_ROLES = ["accounts","afford","art","assets","assistant","bag","bars","boat","budget","calendar","camera","card","cash","chart-stacked","chart-view","chart-waterfall","check","chevron-down","chevron-left","chevron-right","chevron-up","chevrons-up-down","close","collapse","collectable","columns","company","crypto","debts","documents","download","edit","expand","external","eye","eye-off","filter","globe","goals","grid","home","household","image","info","insurance","insurance-health","insurance-home","insurance-life","insurance-travel","insurance-vehicle","integrations","investment-private","investment-public","investments","key","laptop","list","locations","lock","map","metals","minus","money","more","mortgage","note","notifications","options","other","pension","person","pie","plane","planning","plans","play","plus","property","receipt","recurring","reports","search","settings","share","shield","sign-out","sort","star","table","tag","target","transactions","trash","trend","upload","vault","vehicle","wallet","warning","watch","wine","wishlist"] as const;
+export const SVG_ROLES = ["accounts","afford","art","assets","assistant","bag","bars","boat","budget","calendar","camera","card","cash","chart-stacked","chart-view","chart-waterfall","check","chevron-down","chevron-left","chevron-right","chevron-up","chevrons-up-down","close","collapse","collectable","columns","company","crypto","debts","deviation","documents","download","edit","expand","external","eye","eye-off","filter","globe","goals","grid","home","household","image","info","insurance","insurance-health","insurance-home","insurance-life","insurance-travel","insurance-vehicle","integrations","investment-private","investment-public","investments","key","laptop","list","locations","lock","map","metals","minus","money","more","mortgage","note","notifications","options","other","pension","person","pie","plane","planning","plans","play","plus","property","receipt","recurring","reports","search","settings","share","shield","sign-out","sort","star","table","tag","target","transactions","trash","trend","upload","vault","vehicle","wallet","warning","watch","wine","wishlist"] as const;
 
 export type SvgRole = (typeof SVG_ROLES)[number];
 
@@ -39,6 +39,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "company": [["rect",{"x":"3","y":"7","width":"18","height":"13","rx":"2"}],["path",{"d":"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"}]],
   "crypto": [["path",{"d":"M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9Z"}],["path",{"d":"M10 8v8M10 8h2.8a2 2 0 0 1 0 4H10h3.2a2 2 0 0 1 0 4H10"}]],
   "debts": [["circle",{"cx":"12","cy":"12","r":"9"}],["path",{"d":"M9 15 15 9"}]],
+  "deviation": [["path",{"d":"M3 12h18"}],["path",{"d":"M5 12V5h4v7M10 12v6h4v-6M15 12V8h4v4"}]],
   "documents": [["path",{"d":"M6 3h8l5 5v13H6Z"}],["path",{"d":"M14 3v5h5"}]],
   "download": [["path",{"d":"M12 4v12M7 11l5 5 5-5"}],["path",{"d":"M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"}]],
   "edit": [["path",{"d":"M4 20h4L19 9l-4-4L4 16Z"}]],

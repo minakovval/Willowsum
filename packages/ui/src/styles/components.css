@@ -226,35 +226,6 @@
 }
 
 /*
- * DS-01@PoC FR27: the view button in a chart card's header — compact, 28 × 28 px visible; the hit area stays
- * 44 × 44 px (an invisible extension). It is shown inactive: disabled-ink icon, no hover ground, «not allowed»
- * cursor; it stays in the focus order so its tooltip «Вигляд: …» still shows.
- */
-.ws-chart-view.ws-icon-button {
-  position: relative;
-  flex: none;
-  min-width: calc(var(--ws-space-5) + var(--ws-space-1));
-  min-height: calc(var(--ws-space-5) + var(--ws-space-1));
-  /* DS-09@ds FR 4: a small icon button (28–32 px) has `radius-sm` in design v2; v1 keeps radius-md. */
-  border-radius: var(--ws-small-icon-radius, var(--ws-radius-md));
-}
-
-.ws-chart-view.ws-icon-button::after {
-  content: "";
-  position: absolute;
-  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
-}
-
-.ws-chart-view.ws-icon-button[aria-disabled="true"],
-.ws-chart-view.ws-icon-button[aria-disabled="true"]:hover {
-  background: transparent;
-  color: var(--ws-disabled-ink);
-  cursor: not-allowed;
-  /* Its own inactive look (disabled-ink): not dimmed again by the generic 35 % of `.ws-icon-button[aria-disabled]`. */
-  opacity: 1;
-}
-
-/*
  * CMP-58@PoC v2 ViewSwitch: the quiet view button (menu) and the icon-only radio group (lists). Visible 28 × 28 px,
  * radius 4 px, no frame; the hit area stays 44 × 44 px (an invisible extension). Rest: ink-muted on transparent;
  * hover and open menu: ink on surface-300; current in the group: surface-300, ink and a 2 px brand underline;

@@ -12,6 +12,8 @@ export interface ViewOption {
   label: string;
   /** The icon of this view: in the menu next to the name, or on the button of the group. */
   icon: IconName;
+  /** A view that is planned but not built yet: it stays in the menu, greyed, and cannot be picked. */
+  disabled?: boolean;
 }
 
 const STORAGE_PREFIX = "ws.view.";
@@ -51,6 +53,7 @@ export function ViewSwitch({
   label,
   disabled = false,
   disabledReason,
+  note,
 }: {
   variant: "menu" | "group";
   views: readonly ViewOption[];
@@ -61,13 +64,15 @@ export function ViewSwitch({
   disabled?: boolean;
   /** Why the switch is inactive: added to its tooltip. */
   disabledReason?: string;
+  /** `menu`: the line under the items, why some of them cannot be picked. */
+  note?: string;
 }) {
   const t = useT();
   const [announced, setAnnounced] = useState("");
   if (views.length < 2) return null;
   const current = views.find((v) => v.id === value) ?? views[0]!;
   const choose = (view: ViewOption) => {
-    if (disabled) return;
+    if (disabled || view.disabled) return;
     onChange(view.id);
     // The text changes only when the view changes; a repeated choice of the same view is not announced again.
     if (view.id !== current.id) setAnnounced(t("viewSwitch.shown", { view: view.label }));
@@ -104,12 +109,14 @@ export function ViewSwitch({
             tooltip={tip}
             placement="down"
             align="end"
+            note={note}
             className="ws-view-button"
             items={views.map((v) => ({
               id: v.id,
               label: v.label,
               icon: v.icon,
               selected: v.id === current.id,
+              disabled: v.disabled ?? false,
               onSelect: () => choose(v),
             }))}
           >

@@ -9,9 +9,9 @@ import { byDesign, drawV1, glyphV1, strokeV1 } from "./design-v1.tsx";
  * The Willowsum icon set (DS-12@ds, CMP-33@ds): 24 px grid, round caps and joins, outline only, `currentColor`, so
  * icons follow the light and dark theme without separate files (DS-12@ds FR 2, AC 7).
  *
- * - **Glyphs.** 102 roles (DS-12@ds AC 9): 5 menu glyphs of the owner's canvas, «інше» (owner, 2026-12-20, «Так, 97 з 'Інше'») and the 96 glyphs of the board DS11
+ * - **Glyphs.** 103 roles (DS-12@ds AC 9): 5 menu glyphs of the owner's canvas, «відхилення» of the chart view menu, «інше» (owner, 2026-12-20, «Так, 97 з 'Інше'») and the 96 glyphs of the board DS11
  *   «Основи» under the board's names, in its five groups (`ICON_GROUPS`: 22 sections, 12 asset types, 9 money and
- *   cover, 52 actions and views, 6 navigation and status), and `other`, the fallback outside the groups for a type
+ *   cover, 53 actions and views, 6 navigation and status), and `other`, the fallback outside the groups for a type
  *   without an icon of its own (`assetTypeIcon`, `productIcon`). No glyph comes from a third-party set at run time.
  * - **Registry** (release ds, row B4): every role is drawn from its file `svg/<role>.svg` through the generated
  *   `registry.generated.ts` (`svg(role)`). A board role's file is the board cell as is (`nodeFromBoard`, written by
@@ -106,6 +106,7 @@ export type IconName =
   | "chart-view"
   | "chart-stacked"
   | "chart-waterfall"
+  | "deviation"
   | "table"
   | "trend"
   | "card"
@@ -283,6 +284,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   "chart-view": svg("chart-view"),
   "chart-stacked": svg("chart-stacked"),
   "chart-waterfall": svg("chart-waterfall"),
+  deviation: svg("deviation"),
   table: svg("table"),
   trend: svg("trend"),
   card: svg("card"),
@@ -412,6 +414,7 @@ export const ICON_GROUPS = {
     "chart-view",
     "chart-stacked",
     "chart-waterfall",
+    "deviation",
     "table",
     "trend",
     "map",

@@ -245,7 +245,7 @@ describe("CMP-59 IconButton, DS-14@ds (design v2)", () => {
     expect(value(".ws-dialog-close.ws-icon-button", "border-radius")).toBe("var(--ws-radius-pill)");
     expect(value(dialogClose, "border-radius")).toBeUndefined();
     expect(small.delete(dialogClose)).toBe(true);
-    expect([...small].sort()).toEqual([".ws-chart-view.ws-icon-button", ".ws-icon-button-compact"].sort());
+    expect([...small].sort()).toEqual([".ws-icon-button-compact"]);
     const base = value(".ws-icon-button", "border-radius")!;
     for (const selector of small) {
       const own = value(selector, "border-radius");

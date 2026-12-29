@@ -289,7 +289,14 @@ describe("BUD-08@poc FR 2: the view «Місяць»", () => {
       "Залишилось на рахунках",
     ]);
     expect(document.querySelector(".flow-band")!.getAttribute("role")).toBe("img");
-    expect(screen.getByRole("button", { name: "Вигляд: Смуга" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Вигляд: Смуга" }));
+    expect(
+      screen.getAllByRole("menuitemradio").map((i) => [i.textContent, i.getAttribute("aria-disabled")]),
+    ).toEqual([
+      ["Смуга", null],
+      ["Кільце", "true"],
+      ["Водоспад", "true"],
+    ]);
   });
 
   it("DS-01@poc FR 22, BUD-08@poc FR 2: the row «Погашення боргу» has a quiet «›» with the hint «Відкрити «Борги»»", async () => {
@@ -502,17 +509,21 @@ describe("BUD-08@poc FR 10, FR 11: the view «Помісячно»", () => {
     expect(screen.getByRole("table", { name: "Грошовий потік за місяцями" })).toBeTruthy();
   });
 
-  it("BUD-08@poc FR 10: each chart has a title and a description with the highest and the lowest month; the net flow chart has its view button inactive, the rate line has none", async () => {
+  it("BUD-08@poc FR 10: each chart has a title and a description with the highest and the lowest month; the net flow chart has a view menu with «Лінії» greyed, the rate line has no button", async () => {
     open({ cashflow: { status: 200, body: yearReport("ytd", "2026", MONTHS) } }, url);
     await screen.findAllByRole("img", { name: /^Чистий потік, / });
     expect(screen.getByRole("heading", { name: "Чистий потік" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Норма заощаджень" })).toBeTruthy();
     expect(text()).toMatch(/найвищий — Вересень 2026 \(\d[\d\s]* €\), найнижчий — Січень 2026/);
     expect(text()).toMatch(/найвища — Вересень 2026 \(48,0 %\), найнижча — Липень 2026 \(29,8 %\)/);
-    expect(screen.getByRole("button", { name: "Вигляд: Стовпчики" }).getAttribute("aria-disabled")).toBe(
-      "true",
-    );
     expect(screen.getAllByRole("button", { name: /^Вигляд:/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Вигляд: Стовпчики" }));
+    expect(
+      screen.getAllByRole("menuitemradio").map((i) => [i.textContent, i.getAttribute("aria-disabled")]),
+    ).toEqual([
+      ["Стовпчики", null],
+      ["Лінії", "true"],
+    ]);
   });
 
   it("BUD-08@poc FR 11: the period's rate and the average of the monthly rates are the API's numbers", async () => {

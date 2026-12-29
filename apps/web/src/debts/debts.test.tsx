@@ -673,17 +673,12 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     });
   });
 
-  it("BUD-19@poc AC11: the chart's view button is inactive with the tooltip and the name «Вигляд: Лінії»; no view menu opens", async () => {
+  it("BUD-19@poc AC11: the chart card header has no view button: no other view of this chart is planned", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
-    const view = screen.getByRole("button", { name: "Вигляд: Лінії" });
-    expect(view.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.focus(view);
-    expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Лінії");
-    fireEvent.click(view);
-    fireEvent.keyDown(view, { key: "Enter" });
+    expect(document.querySelector("svg.debts-chart-svg")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Вигляд/ })).toBeNull();
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(view.getAttribute("aria-expanded")).toBeNull();
   });
 
   it("BUD-19@poc FR 10: the text alternative of the chart is the table of the balance by month", async () => {
