@@ -1199,7 +1199,7 @@ describe("ENG-09@engine: the banner of a contradiction stands on the card of ope
     expect(text).toContain("Цей файл читається інакше, ніж попередні: день і місяць");
     // The rows are not all read while the card asks: the words do not claim they are.
     expect(text).toContain(
-      "У цьому взяли те, що показує сам файл. Перевірте рядки після відповідей на запитання.",
+      "Ми взяли те, що показує сам файл. Перевірте рядки після відповідей на запитання.",
     );
     expect(text).not.toContain("Ми прочитали файл");
     expect(text).not.toContain("тепер він читається інакше");
