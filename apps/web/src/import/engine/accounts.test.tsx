@@ -1210,3 +1210,30 @@ describe("ENG-08@engine: what outlives the next read or answer", () => {
     expect(result.current.lost.get(F1)).toEqual(lost(3));
   });
 });
+
+describe("ENG-08@engine: a typed balance whose field went away before it was left", () => {
+  const typedBalance = async (one: Awaited<ReturnType<typeof card>>) =>
+    userEvent.type(await one.findByRole("textbox"), "1250");
+  const lastSave = (sent: (path: string) => unknown[]) => JSON.stringify(sent("/decisions").at(-1));
+
+  it("IMP-08@main-flows FR8: a failed read of the step takes the field away; «Далі» still saves the balance shown", async () => {
+    let fail = false;
+    const { client, sent } = api({
+      rows: [row(F1, null, "Savings")],
+      parse: () => (fail ? problem(500, "INTERNAL") : undefined),
+    });
+    POLLING.ms = 5;
+    renderAt(at, client);
+    const one = await card("Savings");
+    fail = true;
+    await userEvent.click(one.getByRole("button", { name: /Створити рахунок/ }));
+    await typedBalance(one);
+    const retry = await screen.findByRole("button", { name: "Спробувати ще раз" }, { timeout: 5000 });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fail = false;
+    await userEvent.click(retry);
+    await card("Savings");
+    await userEvent.click(screen.getByRole("button", { name: /^Далі/ }));
+    await waitFor(() => expect(lastSave(sent)).toContain('"amount":"1250.00"'));
+  });
+});

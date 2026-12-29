@@ -872,7 +872,13 @@ export function useAccountsStep(
     async (go: () => void) => {
       if (leaving.current) return;
       // Nothing is on its way, nothing has failed and no default is held back: at once.
-      if (waitingSaves.current === 0 && unsaved.current.size === 0 && held.current.size === 0) return go();
+      if (
+        waitingSaves.current === 0 &&
+        unsaved.current.size === 0 &&
+        held.current.size === 0 &&
+        typed.current.size === 0
+      )
+        return go();
       leaving.current = true;
       // IMP-08@main-flows FR 21: a held default the person never answered is saved as such, also on a later try.
       const marked = new Map(current.current);
@@ -881,8 +887,11 @@ export function useAccountsStep(
         if (c?.action === "create") marked.set(id, { ...c, byDefault: true });
       }
       put(marked);
-      if (unsaved.current.size > 0 || held.current.size > 0) {
-        const again = [...new Set([...unsaved.current, ...held.current])].flatMap(
+      // A balance whose field went away before it was left (a failed read of the step, say) was never sent.
+      const left = [...typed.current];
+      typed.current.clear();
+      if (unsaved.current.size > 0 || held.current.size > 0 || left.length > 0) {
+        const again = [...new Set([...unsaved.current, ...held.current, ...left])].flatMap(
           (id): [string, Choice][] => {
             const c = current.current.get(id);
             const row = rows.find((x) => rowId(x) === id);
