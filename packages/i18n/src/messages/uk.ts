@@ -3153,6 +3153,9 @@ export const uk = {
   "accountMemory.saved.text": "Діятимуть із наступного файлу.",
   "accountMemory.changed.title": "Пам’ять тим часом змінилася",
   "accountMemory.changed.text": "Ваші зміни лишилися на екрані: перевірте їх і збережіть ще раз.",
+  "accountMemory.removed.title": "Деякі зміни прибрано",
+  "accountMemory.removed.text":
+    "Колонки чи формати файлу змінилися, тож частину вашого вибору не збережено: виберіть знову.",
   "accountMemory.failed.title": "Не вдалося зберегти",
   "accountMemory.failed.text": "Ваші зміни лишилися на екрані. Спробуйте ще раз.",
   "accountMemory.erase": "Стерти все",
@@ -3182,6 +3185,8 @@ export const uk = {
   "accountMemory.affected.error": "Не вдалося перевірити, які імпорти це зачепило",
   "accountMemory.affected.openFailed": "Не вдалося відкрити скасування. Спробуйте ще раз.",
   "accountMemory.affected.rollbackFailed": "Імпорт не скасовано. Спробуйте ще раз.",
+  "accountMemory.affected.unknownFailed":
+    "Невідомо, чи скасовано імпорт. Натисніть «Скасувати імпорт» ще раз, щоб перевірити.",
   "accountMemory.field.encoding": "Кодування файлу",
   "accountMemory.field.delimiter": "Роздільник колонок",
   "accountMemory.field.headerRows": "Рядків заголовка",
@@ -3205,6 +3210,7 @@ export const uk = {
   "accountMemory.column.balance": "Колонка залишку",
   "accountMemory.column.fee": "Колонка комісії",
   "accountMemory.column.currency": "Колонка валюти",
+  "accountMemory.column.same": "Виберіть дві різні колонки",
   "accountMemory.delimiter.comma": "кома",
   "accountMemory.delimiter.semicolon": "крапка з комою",
   "accountMemory.delimiter.tab": "табуляція",

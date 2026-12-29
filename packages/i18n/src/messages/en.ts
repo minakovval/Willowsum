@@ -3169,6 +3169,9 @@ export const en: Messages = {
   "accountMemory.saved.text": "They apply from the next file.",
   "accountMemory.changed.title": "The memory changed meanwhile",
   "accountMemory.changed.text": "Your changes are still on the screen: check them and save again.",
+  "accountMemory.removed.title": "Some changes were removed",
+  "accountMemory.removed.text":
+    "The columns or formats of the file changed, so some of your choices were not saved: choose them again.",
   "accountMemory.failed.title": "Could not save",
   "accountMemory.failed.text": "Your changes are still on the screen. Try again.",
   "accountMemory.erase": "Erase all",
@@ -3198,6 +3201,8 @@ export const en: Messages = {
   "accountMemory.affected.error": "Could not check which imports this affected",
   "accountMemory.affected.openFailed": "Could not open the cancellation. Try again.",
   "accountMemory.affected.rollbackFailed": "The import wasn't cancelled. Try again.",
+  "accountMemory.affected.unknownFailed":
+    "We don’t know whether the import was cancelled. Press “Cancel import” again to check.",
   "accountMemory.field.encoding": "File encoding",
   "accountMemory.field.delimiter": "Column delimiter",
   "accountMemory.field.headerRows": "Header rows",
@@ -3221,6 +3226,7 @@ export const en: Messages = {
   "accountMemory.column.balance": "Balance column",
   "accountMemory.column.fee": "Fee column",
   "accountMemory.column.currency": "Currency column",
+  "accountMemory.column.same": "Choose two different columns",
   "accountMemory.delimiter.comma": "comma",
   "accountMemory.delimiter.semicolon": "semicolon",
   "accountMemory.delimiter.tab": "tab",

@@ -277,7 +277,10 @@ export function FieldEditor({
   const askColumn = ON_COLUMNS.includes(name) && field.columns.length === 0 && !twoColumns;
   if (askColumn) need = 1;
   const chosen = columns.filter((c) => c > 0).length;
-  const ready = (name === "primaryDate" || (value !== null && value !== undefined)) && chosen >= need;
+  // One column told twice is refused by the server: it is not sent.
+  const twice = name === "amount" && need === 2 && columns[0] !== undefined && columns[0] === columns[1];
+  const ready =
+    (name === "primaryDate" || (value !== null && value !== undefined)) && chosen >= need && !twice;
 
   return (
     <div className="acm-wide">
@@ -287,6 +290,7 @@ export function FieldEditor({
         <Button
           label={t("accountMemory.done")}
           disabled={!ready}
+          disabledReason={twice ? t("accountMemory.column.same") : undefined}
           onClick={() =>
             onDone({
               value: name === "primaryDate" ? null : value,

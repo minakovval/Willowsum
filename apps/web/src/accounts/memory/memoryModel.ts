@@ -35,6 +35,33 @@ export function columnName(t: Translate, format: Format, column: number): string
     : t("accountMemory.column.numbered", { number: String(column) });
 }
 
+/**
+ * The choices as they stand on the formats just read, whose columns may be numbered anew: a column is found by its name.
+ * A choice goes when its column has no name, has a namesake or is gone, when its format is gone, and a choice of roles
+ * when the number of columns changed (the new one would have no role).
+ */
+export function movedDrafts(
+  was: readonly Format[],
+  now: readonly Format[],
+  drafts: Readonly<Record<string, Draft>>,
+): Record<string, Draft> {
+  const moved = ([key, draft]: [string, Draft]): [string, Draft][] => {
+    const [id, name] = key.split(":");
+    const from = was.find((f) => f.id === id);
+    const to = now.find((f) => f.id === id && f.fields.some((x) => x.field === name));
+    if (!from || !to) return [];
+    if ("ask" in draft || JSON.stringify(from.columns) === JSON.stringify(to.columns)) return [[key, draft]];
+    if (name === "roles" && from.columns.length !== to.columns.length) return [];
+    const columns = draft.columns.flatMap((column) => {
+      const title = from.columns.find((c) => c.column === column)?.name;
+      const named = (f: Format) => f.columns.filter((c) => c.name === title);
+      return title && named(from).length === 1 && named(to).length === 1 ? [named(to)[0]!.column] : [];
+    });
+    return columns.length === draft.columns.length ? [[key, { ...draft, columns }]] : [];
+  };
+  return Object.fromEntries(Object.entries(drafts).flatMap(moved));
+}
+
 export const delimiterKey = (d: string): MessageKey =>
   `accountMemory.delimiter.${d === "," ? "comma" : d === ";" ? "semicolon" : d === "\t" ? "tab" : "pipe"}`;
 

@@ -76,7 +76,7 @@ describe("ENG-09@engine: a change", () => {
     ]);
   });
 
-  it("ENG-09@engine EC1: after the sign rule changed, both applied imports are listed with «Скасувати імпорт», which opens the existing cancellation", async () => {
+  it("ENG-09@engine FR 7, edge case 1: after the sign rule changed, both applied imports are listed with «Скасувати імпорт», which opens the existing cancellation", async () => {
     const two = [imported(1), imported(2)];
     const { client, calls } = api({
       [put("direction")]: changedAnswer(),
@@ -113,7 +113,7 @@ describe("ENG-09@engine: a change", () => {
     expect(screen.getByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" })).toBeTruthy();
   });
 
-  it("ENG-09@engine EC3: an import the server does not list leaves no card, no count and no hint", async () => {
+  it("ENG-09@engine FR 7, edge case 3: an import the server does not list leaves no card, no count and no hint", async () => {
     const { client, calls } = api({
       [put("direction")]: changedAnswer(),
       [affected]: ok({ items: [], more: false }),

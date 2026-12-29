@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatDate, useI18n } from "@willowsum/i18n";
+import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, ChangedValue, ConfirmDialog, Skeleton, WizardBar } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
@@ -15,6 +15,7 @@ import {
   fieldName,
   valueText,
   columnName,
+  movedDrafts,
   type Direction,
   type Draft,
   type Field,
@@ -29,7 +30,15 @@ type Load =
   | { kind: "missing" }
   | { kind: "error"; supportId?: string | undefined }
   | { kind: "ready"; formats: Format[]; canWrite: boolean };
-type Notice = "saved" | "changed" | "failed" | "wiped" | "deleted" | null;
+const TONES = {
+  saved: "success",
+  wiped: "success",
+  deleted: "success",
+  changed: "warning",
+  removed: "warning",
+  failed: "error",
+} as const;
+type Notice = keyof typeof TONES | null;
 type Asking = { kind: "erase" } | { kind: "delete"; format: Format };
 
 const keyOf = (format: Format, field: Field) => `${format.id}:${field.field}`;
@@ -40,6 +49,12 @@ function sumOf(format: Format, drafts: Readonly<Record<string, Draft>>): Sum | n
   if (draft) return "ask" in draft ? null : draft;
   return field && !field.undistinguished ? field : null;
 }
+/** Whether the memory already says what was chosen. */
+const holds = (field: Field, draft: Draft) =>
+  "ask" in draft
+    ? field.undistinguished
+    : !field.undistinguished &&
+      JSON.stringify([draft.value, draft.columns]) === JSON.stringify([field.value, field.columns]);
 const without = <T,>(record: Readonly<Record<string, T>>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
@@ -69,6 +84,14 @@ function Memory({ accountId }: { accountId: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const title = t("accountMemory.title");
   useDocumentTitle(title);
+  // A new read may number the columns anew: the choices follow them, and the screen says when one had to go.
+  const [seen, setSeen] = useState<readonly Format[]>([]);
+  if (load.kind === "ready" && load.formats !== seen) {
+    const kept = movedDrafts(seen, load.formats, drafts);
+    setSeen(load.formats);
+    setDrafts(kept);
+    if (Object.keys(kept).length < Object.keys(drafts).length) setNotice("removed");
+  }
 
   /** `keep`: a failed re-read leaves what is on the screen. Answers the formats it read. */
   const read = useCallback(
@@ -78,12 +101,13 @@ function Memory({ accountId }: { accountId: string }) {
         outcome(api.GET("/v1/me/permissions")),
       ]);
       if (list.ok && (me.ok || keep)) {
-        // A format deleted elsewhere takes the choices made for it along.
-        const there = new Set(list.data.items.flatMap((f) => f.fields.map((x) => keyOf(f, x))));
-        setDrafts((was) => Object.fromEntries(Object.entries(was).filter(([k]) => there.has(k))));
         setLoad((was) => ({
           kind: "ready",
-          formats: list.data.items,
+          // A version never goes back: an answer older than what is shown is not taken.
+          formats: list.data.items.map((f) => {
+            const shown = was.kind === "ready" ? was.formats.find((x) => x.id === f.id) : undefined;
+            return shown && shown.version > f.version ? shown : f;
+          }),
           // The rights did not answer: what the screen already knew stays, the server checks every change anyway.
           canWrite: me.ok
             ? me.data.permissions.some((p) => p === "household.data.write")
@@ -105,10 +129,10 @@ function Memory({ accountId }: { accountId: string }) {
     void Promise.resolve().then(() => read());
   }, [read]);
 
-  // The editor is gone: focus goes back to the «Змінити» that opened it.
+  // The editor opened: focus goes to its first control; closed: back to the «Змінити» that opened it.
   useEffect(() => {
     if (!focus.current) return;
-    document.querySelector<HTMLElement>(`[data-change="${focus.current}"]`)?.focus();
+    document.querySelector<HTMLElement>(focus.current)?.focus();
     focus.current = null;
   });
 
@@ -123,26 +147,23 @@ function Memory({ accountId }: { accountId: string }) {
 
   const close = (key: string) => {
     setOpen(null);
-    focus.current = key;
+    focus.current = `[data-change="${key}"]`;
   };
   const choose = (format: Format, field: Field, draft: Draft) => {
     const key = keyOf(format, field);
-    const same =
-      "ask" in draft
-        ? field.undistinguished
-        : !field.undistinguished &&
-          JSON.stringify([draft.value, draft.columns]) === JSON.stringify([field.value, field.columns]);
     setDrafts((was) => {
-      const next = same ? without(was, key) : { ...was, [key]: draft };
-      // An unsaved rule of two columns follows the sum: onto its new columns, or away with them.
+      const next = holds(field, draft) ? without(was, key) : { ...was, [key]: draft };
+      // An unsaved rule of signs or of two columns follows the sum: onto its new columns, or away with them.
       const rule = `${format.id}:direction`;
       const chosen = next[rule];
       if (field.field !== "amount" || !chosen || "ask" in chosen) return next;
-      if ((chosen.value as Direction).rule !== "columns") return next;
+      const kind = (chosen.value as Direction).rule;
+      if (kind === "type") return next;
       const sum = sumOf(format, next);
-      return sum?.value === "debit-credit"
-        ? { ...next, [rule]: { ...chosen, columns: [...sum.columns] } }
-        : without(next, rule);
+      if (sum?.value !== (kind === "columns" ? "debit-credit" : "single")) return without(next, rule);
+      const followed = { ...chosen, columns: [...sum.columns] };
+      const direction = format.fields.find((f) => f.field === "direction")!;
+      return holds(direction, followed) ? without(next, rule) : { ...next, [rule]: followed };
     });
     setNotice(null);
     close(key);
@@ -179,10 +200,28 @@ function Memory({ accountId }: { accountId: string }) {
       setDrafts((was) => without(was, key));
     }
     setLoad({ kind: "ready", formats: next, canWrite });
-    if (done.length > 0) setChanges((was) => [...was, ...done]);
     // Read again: what the memory says now is shown beside what the person chose; nothing is sent again by itself.
     if (result === "changed") await read();
-    setNotice(result);
+    if (result === "failed") {
+      // The answer may be lost: a choice the memory already holds is saved.
+      const there = (await read("keep")) ?? [];
+      const sent = new Set(done.map((c) => `${c.formatId}:${c.field}`));
+      const rest = Object.entries(drafts).filter(([key]) => !sent.has(key));
+      const held = Object.entries(movedDrafts(next, there, Object.fromEntries(rest))).filter(
+        ([key, draft]) => {
+          const format = there.find((f) => key.startsWith(f.id))!;
+          const field = format.fields.find((f) => keyOf(format, f) === key)!;
+          if (!holds(field, draft)) return false;
+          done.push({ formatId: format.id, field: field.field, version: format.version });
+          setDrafts((was) => without(was, key));
+          return true;
+        },
+      );
+      if (held.length === rest.length) result = "saved";
+    }
+    if (done.length > 0) setChanges((was) => [...was, ...done]);
+    // «removed», told by the read above, outlives the answer of the save.
+    setNotice((was) => (was === "removed" ? was : result));
     setBusy(false);
   };
 
@@ -239,35 +278,11 @@ function Memory({ accountId }: { accountId: string }) {
           {title}
         </h1>
         {under ? <p className="imp-note">{under}</p> : null}
-        {notice === "saved" ? (
+        {notice ? (
           <Banner
-            tone="success"
-            title={t("accountMemory.saved.title")}
-            text={t("accountMemory.saved.text")}
-          />
-        ) : notice === "wiped" ? (
-          <Banner
-            tone="success"
-            title={t("accountMemory.wiped.title")}
-            text={t("accountMemory.wiped.text")}
-          />
-        ) : notice === "deleted" ? (
-          <Banner
-            tone="success"
-            title={t("accountMemory.deleted.title")}
-            text={t("accountMemory.deleted.text")}
-          />
-        ) : notice === "changed" ? (
-          <Banner
-            tone="warning"
-            title={t("accountMemory.changed.title")}
-            text={t("accountMemory.changed.text")}
-          />
-        ) : notice === "failed" ? (
-          <Banner
-            tone="error"
-            title={t("accountMemory.failed.title")}
-            text={t("accountMemory.failed.text")}
+            tone={TONES[notice]}
+            title={t(`accountMemory.${notice}.title` as MessageKey)}
+            text={t(`accountMemory.${notice}.text` as MessageKey)}
           />
         ) : null}
         {load.kind === "loading" ? (
@@ -324,10 +339,11 @@ function Memory({ accountId }: { accountId: string }) {
                     : "ask" in draft
                       ? t("accountMemory.undistinguished")
                       : text(draft.value, draft.columns);
+                  const standsOn = draft && "columns" in draft ? draft.columns : field.columns;
                   const from = [
-                    field.field === "primaryDate" || field.field === "roles" || field.columns.length === 0
+                    field.field === "primaryDate" || field.field === "roles" || standsOn.length === 0
                       ? null
-                      : field.columns.map((c) => columnName(t, format, c)).join(", "),
+                      : standsOn.map((c) => columnName(t, format, c)).join(", "),
                     draft
                       ? t("accountMemory.changing")
                       : field.ground === "proof"
@@ -347,6 +363,7 @@ function Memory({ accountId }: { accountId: string }) {
                       </span>
                       {!canWrite ? null : open === key ? (
                         <FieldEditor
+                          key={format.version}
                           format={format}
                           field={field}
                           draft={draft}
@@ -361,7 +378,10 @@ function Memory({ accountId }: { accountId: string }) {
                           ariaLabel={`${t("accountMemory.change")}: ${name}, ${t("accountMemory.format", { number: String(format.number) })}`}
                           data-change={key}
                           disabled={busy}
-                          onClick={() => setOpen(key)}
+                          onClick={() => {
+                            setOpen(key);
+                            focus.current = ".acm-wide select, .acm-wide input, .acm-wide button";
+                          }}
                         />
                       )}
                     </li>

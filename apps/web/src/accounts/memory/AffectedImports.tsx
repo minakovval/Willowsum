@@ -15,7 +15,7 @@ export type Change = { readonly formatId: string; readonly field: FieldName; rea
 type Found = { kind: "loading" } | { kind: "error" } | { kind: "ready"; items: Affected[]; more: boolean };
 type Target = { batchId: string; appliedAt: string; until: string };
 /** What did not work for one import, told on its row. */
-type Failed = { batchId: string; step: "open" | "rollback" };
+type Failed = { batchId: string; step: "open" | "rollback" | "unknown" };
 
 /**
  * ENG-09@engine FR 7, FR 13: the applied imports the saved changes may have affected, as the server lists them for
@@ -72,7 +72,8 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
     setOpening(false);
     if (!b.ok) return setFailed({ batchId: item.batchId, step: "open" });
     const until = b.data.rollbackUntil;
-    if (b.data.state !== "applied" || !until) setClosed((was) => new Set(was).add(item.batchId));
+    if (b.data.state === "rolled-back") setCancelled((was) => new Set(was).add(item.batchId));
+    else if (b.data.state !== "applied" || !until) setClosed((was) => new Set(was).add(item.batchId));
     else setTarget({ batchId: item.batchId, appliedAt: item.appliedAt, until });
   };
 
@@ -83,8 +84,15 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
       setFailed(null);
       setFailure(null);
       const o = await rollbackBatch(api, target.batchId, mode);
+      // The answer may be lost: the batch says whether it was cancelled.
+      const b = o.ok ? null : await loadBatch(api, target.batchId);
       setRolling(false);
-      if (!o.ok) {
+      if (!o.ok && b && !b.ok) {
+        // Not known: the dialog's «не вдалося» would be untrue, the row says what to do.
+        setFailed({ batchId: target.batchId, step: "unknown" });
+        return true;
+      }
+      if (!o.ok && b?.ok && b.data.state !== "rolled-back") {
         setFailure(failureOf(o));
         setFailed({ batchId: target.batchId, step: "rollback" });
         return false;
@@ -132,11 +140,7 @@ export function AffectedImports({ accountId, changes }: { accountId: string; cha
                 </span>
                 {failed?.batchId === item.batchId ? (
                   <span className="imp-note" role="alert">
-                    {t(
-                      failed.step === "open"
-                        ? "accountMemory.affected.openFailed"
-                        : "accountMemory.affected.rollbackFailed",
-                    )}
+                    {t(`accountMemory.affected.${failed.step}Failed`)}
                   </span>
                 ) : null}
               </span>
