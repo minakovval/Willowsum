@@ -105,7 +105,7 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
       <ul>
         {(files ?? []).map((f) => (
           <li key={f.id}>
-            <bdi className="imp-name">{f.name}</bdi>
+            <bdi className="imp-name">{f.name}</bdi>{" "}
             {state === "reading" ? (
               <span className="imp-busy">
                 <span
