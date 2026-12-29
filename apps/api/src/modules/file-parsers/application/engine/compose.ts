@@ -542,8 +542,20 @@ function accountsOf(
     }
     attempt({ ...kept, owners: new Map(kept.owners).set(Number(key), value) }, "owners");
   }
+  // ENG-05@engine FR 12: the person chose a new account for the file; its only block is that account's. It has no id
+  // yet, so the block tells no value.
+  if (!own && input.newAccountHolds !== undefined && reading.blocks.length === 1) {
+    const chosen = { id: NEW_ACCOUNT, number: null, currency: input.chosenCurrency ?? null };
+    const made = decideAccounts({ ...seen, chosen }, kept);
+    const [block] = made.blocks;
+    if (made.blocks.length === 1 && block!.owner.value === NEW_ACCOUNT)
+      reading = { ...made, blocks: [{ ...block!, owner: { ...block!.owner, value: null } }] };
+  }
   return { reading, choices };
 }
+
+/** Stands for the account still to be made while the accounts are decided; never leaves this file. */
+const NEW_ACCOUNT = "new";
 
 const digests = (line: readonly string[]): string[] =>
   line.flatMap((cell) => (cell.trim() === "" ? [] : textDigest(cell)));
