@@ -810,3 +810,53 @@ describe("ENG-08@engine FR 16: «Розділити» and the reading of the ste
     }
   });
 });
+
+describe("ENG-08@engine FR 16: every read behind «Розділити» has a limit", () => {
+  const BASE = `/v1/import/batches/${BATCH}`;
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const actions = (s: ReturnType<typeof server>) => s.ids.map((id) => s.own.get(id)?.action);
+  const APART = ["create", "create", "create"];
+  const limit = REQUEST_LIMIT.ms;
+  afterEach(() => {
+    REQUEST_LIMIT.ms = limit;
+  });
+  const settledStep = async () => {
+    const s = server({ group: "proven" });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    await pause(50);
+    REQUEST_LIMIT.ms = 200;
+    return s;
+  };
+  const press = () => fireEvent.click(screen.getByRole("button", { name: /^Розділити/ }));
+
+  it.each([
+    [`GET ${BASE}/accounts`],
+    [`GET ${BASE}/parse`],
+    ["GET /v1/accounts"],
+    ["GET /v1/me/permissions"],
+    ["GET /v1/space"],
+  ])(
+    "ENG-08@engine FR 16: %s never answers while the step is read again: the split is still saved",
+    async (route) => {
+      const s = await settledStep();
+      POLLING.ms = 20;
+      s.routes[route] = () => new Promise<Reply>(() => {});
+      tellReadAgain(BATCH);
+      await pause(20);
+      press();
+      await waitFor(() => expect(actions(s)).toEqual(APART), { timeout: 3000 });
+    },
+  );
+
+  it("ENG-08@engine FR 16: the rows never come after the split is saved: the step says so", async () => {
+    const s = await settledStep();
+    s.routes[`GET ${BASE}/accounts`] = () => new Promise<Reply>(() => {});
+    press();
+    expect(
+      await screen.findByText("Не вдалося завантажити рахунки з файлів.", {}, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(actions(s)).toEqual(APART);
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});
