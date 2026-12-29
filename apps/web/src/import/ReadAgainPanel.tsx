@@ -7,6 +7,7 @@ import { pageBeforeWizard } from "../routing/session.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { loadBatch, loadParse, startParse, type FileParse } from "./api.ts";
 import { CancelDraft } from "./CancelDraft.tsx";
+import { dropPicks } from "./reimport/sheetDecisions.ts";
 import { POLLING } from "./useImportStep.ts";
 import { bounded } from "./useReviewStep.ts";
 import "./import.css";
@@ -64,6 +65,7 @@ export function ReadAgainPanel({ batchId, onRead }: { batchId: string; onRead: (
       if (!live) return;
       if (!b.ok || !p.ok) return setState("unloaded");
       const stale = new Set(p.data.files.filter((f) => f.readAgain).map((f) => f.fileId));
+      dropPicks(batchId, stale);
       setAll(b.data.fileList.map((f) => f.fileName));
       setFiles(b.data.fileList.filter((f) => stale.has(f.id)).map((f) => ({ id: f.id, name: f.fileName })));
       setState("idle");

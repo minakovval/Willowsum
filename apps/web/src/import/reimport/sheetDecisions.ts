@@ -20,6 +20,11 @@ export const holdPicks = (batchId: string, fileId: string, chosen: ReadonlyMap<s
 export const picksOf = (batchId: string, fileId: string): ReadonlyMap<string, Choice> =>
   picks.get(batchId)?.get(fileId) ?? new Map();
 
+/** ENG-08@engine FR 16: a file to be read again; what was picked on its old reading is not laid over the new one. */
+export const dropPicks = (batchId: string, fileIds: Iterable<string>): void => {
+  for (const id of fileIds) picks.get(batchId)?.delete(id);
+};
+
 /** The server's ceiling of one request of decisions. */
 export const DECISIONS_CHUNK = 500;
 
@@ -49,7 +54,8 @@ export async function sendSheetDecisions(
     for (const [id, choice] of picksOf(batchId, fileId)) if (choices.has(id)) choices.set(id, choice);
     const decisions = decisionsOf(shown, choices);
     if (decisions.length > 0 && !asked) {
-      if (!(await mayWrite())) break;
+      // Nothing was written: the picks stay for the retry.
+      if (!(await mayWrite())) return { ok: true, data: { applied } };
       asked = true;
     }
     for (let i = 0; i < decisions.length; i += DECISIONS_CHUNK) {
