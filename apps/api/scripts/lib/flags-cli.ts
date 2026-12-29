@@ -1,5 +1,7 @@
 import {
+  FLAG_KEYS,
   FULL_ROLLOUT_MAX_DAYS,
+  storedOrDefault,
   type FlagActor,
   type FlagDefinition,
   type Rollout,
@@ -73,6 +75,19 @@ export function parseFlagCommand(argv: readonly string[]): FlagCommand {
     default:
       throw new Error("unknown command");
   }
+}
+
+/**
+ * The flags of `state`: every stored one, and each flag that is on without a stored state (`onByDefault`), marked
+ * `byDefault` so that it does not read as «off».
+ */
+export function shownFlags(
+  stored: ReadonlyMap<string, Rollout>,
+): Record<string, Rollout & { byDefault?: true }> {
+  const defaults = FLAG_KEYS.filter(
+    (key) => !stored.has(key) && storedOrDefault(key, undefined).stage !== "off",
+  ).map((key) => [key, { ...storedOrDefault(key, undefined), byDefault: true as const }] as const);
+  return Object.fromEntries([...stored, ...defaults]);
 }
 
 /**

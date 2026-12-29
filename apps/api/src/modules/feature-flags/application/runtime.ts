@@ -1,4 +1,4 @@
-import { FLAGS, isOnFor, MAX_REQUIRES_DEPTH, OFF, type FlagKey } from "../domain/index.ts";
+import { FLAGS, isOnFor, MAX_REQUIRES_DEPTH, storedOrDefault, type FlagKey } from "../domain/index.ts";
 import type { FlagSnapshot, FlagStore } from "./ports.ts";
 
 /**
@@ -72,7 +72,9 @@ export interface FlagRuntimeOptions {
 }
 
 /** The part of the flag catalogue the evaluation needs: which flags exist and which flag each one requires. */
-export type FlagCatalogue = Readonly<Record<string, { readonly kind: string; readonly requires?: string }>>;
+export type FlagCatalogue = Readonly<
+  Record<string, { readonly kind: string; readonly requires?: string; readonly onByDefault?: boolean }>
+>;
 
 /**
  * Evaluates a flag on a snapshot (also used by GET /v1/me/features). A flag that `requires` another (a
@@ -91,7 +93,8 @@ export async function flagOn(
     if (!Object.hasOwn(catalogue, key)) throw new Error(`Unknown flag ${key} (feature-flags)`);
     if (depth > MAX_REQUIRES_DEPTH)
       throw new Error(`Flag ${flag}: «requires» chains too deep (feature-flags)`);
-    if (!(await isOnFor(key, snapshot.rollouts.get(key) ?? OFF, householdId, isTestHousehold))) return false;
+    const state = storedOrDefault(key, snapshot.rollouts.get(key), catalogue);
+    if (!(await isOnFor(key, state, householdId, isTestHousehold))) return false;
     key = catalogue[key]!.requires;
   }
   return true;
@@ -108,7 +111,7 @@ export function flagOnForAll(
     if (!Object.hasOwn(catalogue, key)) throw new Error(`Unknown flag ${key} (feature-flags)`);
     if (depth > MAX_REQUIRES_DEPTH)
       throw new Error(`Flag ${flag}: «requires» chains too deep (feature-flags)`);
-    if ((snapshot.rollouts.get(key) ?? OFF).stage !== "all") return false;
+    if (storedOrDefault(key, snapshot.rollouts.get(key), catalogue).stage !== "all") return false;
     key = catalogue[key]!.requires;
   }
   return true;
@@ -152,7 +155,7 @@ export async function checkFlagsReady(
  * a time) and waits for it at most LOAD_WAIT_MS; if the reload fails or is still running, the state in force
  * answers while it is younger than KILL_SWITCH_MAX_DELAY_MS. Without such state — never loaded, or the last
  * successful load started 60 s ago or more — every module answers «temporarily unavailable» and every flag
- * is off.
+ * is off (an `onByDefault` one too: the default stands for «no stored state», not for «state not known»).
  */
 export function createFlagRuntime(store: FlagStore, options: FlagRuntimeOptions = {}): FlagRuntime {
   const now = options.now ?? Date.now;

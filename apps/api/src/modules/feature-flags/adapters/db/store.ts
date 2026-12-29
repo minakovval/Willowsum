@@ -51,7 +51,7 @@ export function databaseFlagStore(db: ModuleDatabase): FlagStore {
         const old = await q.query<FlagRow>("SELECT stage, percent FROM flags WHERE key = $1 FOR UPDATE", [
           key,
         ]);
-        const before: Rollout = old.rows[0] ? toRollout(old.rows[0]) : { stage: "off" };
+        const before = old.rows[0] ? toRollout(old.rows[0]) : undefined;
         const { rows } = await q.query<{ id: string }>(
           `INSERT INTO flags (key, stage, percent, fully_enabled_at)
            VALUES ($1, $2, $3, CASE WHEN $2 = 'all' THEN now() END)

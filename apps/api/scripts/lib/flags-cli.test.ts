@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFlagCommand, rolloutReminder } from "./flags-cli.ts";
+import { parseFlagCommand, shownFlags, rolloutReminder } from "./flags-cli.ts";
 
 const staff = "1e2d3c4b-5a69-4788-9a6b-5c4d3e2f1a07";
 const space = "3b9d7f0e-2c4a-4e8b-9a1d-6f5e4c3b2a01";
@@ -49,5 +49,14 @@ describe("CICD-06 FR 2: rollout of a release flag to «all» reminds to record f
   it("says nothing for other stages and for operational flags", () => {
     expect(rolloutReminder("x.new", { stage: "share", percent: 50 }, flags, "2026-11-06")).toBeNull();
     expect(rolloutReminder("x.core", { stage: "all" }, flags, "2026-11-06")).toBeNull();
+  });
+});
+
+describe("ENG-08@engine FR 16: `state` shows a flag that is on by default", () => {
+  it("ENG-08@engine FR 16: marked byDefault without a stored state; a stored «off» is shown as it is", () => {
+    expect(shownFlags(new Map())).toEqual({ "import.reading-engine": { stage: "all", byDefault: true } });
+    expect(shownFlags(new Map([["import.reading-engine", { stage: "off" }]]))).toEqual({
+      "import.reading-engine": { stage: "off" },
+    });
   });
 });

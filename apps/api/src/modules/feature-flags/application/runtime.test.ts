@@ -406,3 +406,40 @@ describe("ENG-08@engine, AC 24: the strict question of a flag says «unknown», 
     await expect(runtime.isEnabledStrict(h, "no.such")).rejects.toThrow(/Unknown flag/);
   });
 });
+
+describe("ENG-08@engine FR 16: the reading engine is on by default (`onByDefault`)", () => {
+  const flag = "import.reading-engine";
+  const loaded = async (engine?: "off") => {
+    const store = memoryFlagStore();
+    await store.setRollout("data.import", { stage: "all" });
+    if (engine) await store.setRollout(flag, { stage: engine });
+    return createFlagRuntime(store, { now: () => 1_000_000 });
+  };
+
+  it("ENG-08@engine FR 16: with no stored state it is on for every space, by every question", async () => {
+    const runtime = await loaded();
+    expect(await runtime.isEnabled(h, flag)).toBe(true);
+    expect(await runtime.isEnabledStrict(h, flag)).toBe(true);
+    expect(await runtime.enabledFlags(h)).toContain(flag);
+    expect(await runtime.isEnabledForAll(flag)).toBe(true);
+    // Another flag without a stored state stays off.
+    expect(await runtime.isEnabled(h, "import.legacy-currencies")).toBe(false);
+    expect(await runtime.isEnabledForAll("import.legacy-currencies")).toBe(false);
+  });
+
+  it("ENG-08@engine, AC 25: a stored «off» wins over the default", async () => {
+    const runtime = await loaded("off");
+    expect(await runtime.isEnabled(h, flag)).toBe(false);
+    expect(await runtime.isEnabledStrict(h, flag)).toBe(false);
+    expect(await runtime.enabledFlags(h)).not.toContain(flag);
+    expect(await runtime.isEnabledForAll(flag)).toBe(false);
+  });
+
+  it("ENG-08@engine FR 16: data.import off keeps the engine off", async () => {
+    const runtime = createFlagRuntime(memoryFlagStore(), { now: () => 1_000_000 });
+    expect(await runtime.isEnabled(h, flag)).toBe(false);
+    expect(await runtime.isEnabledStrict(h, flag)).toBe(false);
+    expect(await runtime.enabledFlags(h)).toEqual([]);
+    expect(await runtime.isEnabledForAll(flag)).toBe(false);
+  });
+});
