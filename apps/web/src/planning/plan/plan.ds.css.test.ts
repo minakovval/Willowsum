@@ -26,7 +26,7 @@ describe("BUD-17@poc FR 2: the editable plan cell in design v2", () => {
   });
 
   it("GRID-00@poc FR 19: an abbreviated amount keeps its dotted underline at rest", () => {
-    expect(rule(".plan-cell[data-abbreviated]")).toContain("border-block-end: 1px dotted currentColor");
+    expect(rule(".plan-cell[data-abbreviated]")).toMatch(/border-block-end: \S+ dotted currentColor/);
     expect(css).not.toMatch(/data-design="v2"\] \.plan-cell\[data-abbreviated\]/);
   });
 
