@@ -5,7 +5,7 @@ import { chargeMark } from "./status.tsx";
 import { monthTitle, shortDate } from "./format.ts";
 import type { Charge, RecurringData } from "./data.ts";
 
-const MAX_IN_CELL = 3;
+const MAX_IN_CELL = 1;
 
 const iso = (y: number, m: number, d: number): string =>
   `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
