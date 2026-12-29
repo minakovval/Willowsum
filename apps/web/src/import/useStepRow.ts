@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MessageKey } from "@willowsum/i18n";
 import { buildStepRow, diffStepRow, finishBlocked, type StepperStep } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { loadBatch, loadParse, loadReadiness } from "./api.ts";
+import { useOnReadAgain } from "./readAgain.ts";
 import { loadAccountRows } from "./accountsApi.ts";
 import { rowId } from "./accountsModel.ts";
 import { loadFileCategories } from "./categoriesApi.ts";
@@ -94,6 +95,12 @@ function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet
   const api = useAuthApi();
   const [known, setKnown] = useState<{ at: string; steps: ReadonlySet<WizardStep> | null } | null>(null);
   const at = batchId && current !== "files" ? `${batchId}/${current}` : null;
+  // ENG-08@engine FR 16: switched off in the middle of a step — the marks are asked anew.
+  const [round, setRound] = useState(0);
+  useOnReadAgain(
+    batchId ?? "",
+    useCallback(() => setRound((n) => n + 1), []),
+  );
   useEffect(() => {
     if (!at || !batchId) return;
     let live = true;
@@ -113,13 +120,16 @@ function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet
         // With no file read, no step is finished, whatever the readiness lists.
         if (!parse.data.files.some((f) => f.state === "parsed"))
           steps = new Set(["files", "accounts", "categories", "review"]);
+        // ENG-08@engine FR 16: until the files are read again nothing after «Файли» is finished.
+        else if (parse.data.files.some((f) => f.readAgain))
+          steps = new Set(["accounts", "categories", "review"]);
       }
       if (live) setKnown({ at, steps });
     })();
     return () => {
       live = false;
     };
-  }, [api, batchId, at]);
+  }, [api, batchId, at, round]);
   return known && known.at === at ? known.steps : null;
 }
 

@@ -1,6 +1,7 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { Json } from "./api.ts";
+import { noteReadAgain } from "./readAgain.ts";
 
 /**
  * IMP-08@PoC c) (wave 2, row 138): what the step «Результат» (S-174) reads and sends — the import-sessions module's apply
@@ -21,7 +22,10 @@ export type PairingRun = Json<operations["rerunImportBatchPairing"]>;
 
 /** Applies the reviewed batch: all rows or none (IMP-05 FR 11); a second call returns the stored result (`first: false`). */
 export const applyBatch = (api: ApiClient, batchId: string): Promise<Outcome<Applied>> =>
-  outcome(api.POST("/v1/import/batches/{batchId}/apply", { params: { path: { batchId } } }));
+  noteReadAgain(
+    batchId,
+    outcome(api.POST("/v1/import/batches/{batchId}/apply", { params: { path: { batchId } } })),
+  );
 
 export const loadResult = (api: ApiClient, batchId: string): Promise<Outcome<BatchResult>> =>
   outcome(api.GET("/v1/import/batches/{batchId}/result", { params: { path: { batchId } } }));

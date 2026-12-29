@@ -7,6 +7,7 @@ import { AnswerFailed, type Undone } from "./AnswerNotes.tsx";
 import { FileRow } from "./ConfirmCard.tsx";
 import type { Question } from "./accountQuestions.ts";
 import { sendAnswer, type Answers } from "./readingApi.ts";
+import { isReadAgain } from "../readAgain.ts";
 
 interface Failed {
   readonly key: string;
@@ -35,6 +36,12 @@ export function useEngineAnswer(
       setPosting(q.key);
       setFailed(null);
       const o = await bounded(sendAnswer(api, batchId, q.fileId, q.parseId, answers));
+      // The step reads itself again and shows the panel: no banner here.
+      if (isReadAgain(o)) {
+        busy.current = false;
+        setPosting(null);
+        return;
+      }
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
       if (!o.ok) setFailed({ key: q.key, conflict, failure: failureOf(o), answers, question: q });
       if (o.ok) onAnswered(q.fileId, o.data, answers);
