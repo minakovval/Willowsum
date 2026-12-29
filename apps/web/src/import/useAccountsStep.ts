@@ -405,7 +405,7 @@ export function useAccountsStep(
         // The server reads a file again: the same choices are sent once more, by themselves, when it has.
         if (!waited && saveFailureOf(failed.out) === "busy") {
           waited = true;
-          const ready = (await settled()) && (await loadAccountRows(api, batchId));
+          const ready = (await settled()) && (await bounded(loadAccountRows(api, batchId)));
           if (!alive.current) return false;
           if (ready && ready.ok) {
             anew.current = byId(arranged(ready.data.accounts, naming.current));
@@ -481,7 +481,8 @@ export function useAccountsStep(
         refusals.current.clear();
         engineSeen.current = false;
       }
-      const b = await loadBatch(api, batchId);
+      // Each read is bounded: «Розділити» and «Об’єднати» wait for this reading to end.
+      const b = await bounded(loadBatch(api, batchId));
       if (!live) return;
       if (!b.ok) {
         setView(
@@ -492,22 +493,25 @@ export function useAccountsStep(
         return;
       }
       const [first, a, parse, may, currency] = await Promise.all([
-        loadAccountRows(api, batchId),
-        loadActiveAccounts(api),
-        loadParse(api, batchId),
+        bounded(loadAccountRows(api, batchId)),
+        bounded(loadActiveAccounts(api)),
+        bounded(loadParse(api, batchId)),
         loadCanCreateAccounts(api),
         loadSpaceCurrency(api),
       ]);
       let [r, p] = [first, parse];
       // Entered while a file is still being read: the rows and the parse are asked again when it has been.
       if (live && isBusy(r) && (await settled()))
-        [r, p] = await Promise.all([loadAccountRows(api, batchId), loadParse(api, batchId)]);
+        [r, p] = await Promise.all([
+          bounded(loadAccountRows(api, batchId)),
+          bounded(loadParse(api, batchId)),
+        ]);
       if (!live) return;
       fallbackRef.current = currency;
       setFallback(currency);
       // ENG-08@engine FR 16: an unknown flag state fails readiness too; then nothing of the step is shown.
       if (!p.ok && p.kind === "problem" && p.problem.code === "MODULE_UNAVAILABLE") {
-        const ready = await loadReadiness(api, batchId);
+        const ready = await bounded(loadReadiness(api, batchId));
         if (!live) return;
         if (!ready.ok && ready.kind === "problem" && ready.problem.code === "MODULE_UNAVAILABLE")
           return setView({ kind: "error", failure: failureOf(ready), where: "rows" });
@@ -831,8 +835,8 @@ export function useAccountsStep(
           if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
           return false;
         }
-        let read = await loadAccountRows(api, batchId);
-        if (isBusy(read) && (await settled())) read = await loadAccountRows(api, batchId);
+        let read = await bounded(loadAccountRows(api, batchId));
+        if (isBusy(read) && (await settled())) read = await bounded(loadAccountRows(api, batchId));
         if (!alive.current) return false;
         if (!read.ok) {
           setView({ kind: "error", failure: failureOf(read), where: "rows" });

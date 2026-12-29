@@ -1301,3 +1301,45 @@ describe("ENG-09@engine: an answer that stands on the hints of the table (afterH
     expect(await confirm(calls)).toEqual(sent);
   });
 });
+
+describe("ENG-09@engine FR 3: a hinted answer goes with the questions of its own table", () => {
+  const sign = tableOf({ direction: [{ field: "table", value: "as-marked" }] });
+  const held = (field: string, answers: Answers, afterHints = false) => ({
+    field,
+    mark: "as-previous",
+    answers,
+    ...(afterHints && { afterHints }),
+  });
+  const press = async (reading: Reading) => {
+    const { client, calls } = api({ reading });
+    show(client);
+    await userEvent.click(within(await card()).getByRole("button", { name: "Підтвердити" }));
+    await waitFor(() => expect(answers(calls)).toHaveLength(1));
+    return (answers(calls)[0] as { set: Answers }).set;
+  };
+
+  it("ENG-09@engine FR 3: an unfilled question of another table does not hold it back", async () => {
+    const other = { field: "amount", table: 7, variants: [fieldA("2", "20"), fieldA("3", "18.4")] };
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }, other],
+      memoryOf(held("date-order", fieldD("mdy").answers), held("direction", sign, true)),
+    );
+    expect(await press(reading)).toEqual(mergedAnswers([fieldD("mdy").answers, sign]));
+  });
+
+  it("ENG-09@engine FR 3: an unfilled question of the whole file holds it back", async () => {
+    const whole = {
+      field: "encoding",
+      table: null,
+      variants: ["utf-8", "windows-1251"].map((encoding, i) => ({
+        ...fieldD(i ? "mdy" : "dmy"),
+        answers: { encoding } as Answers,
+      })),
+    };
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }, whole],
+      memoryOf(held("date-order", fieldD("mdy").answers), held("direction", sign, true)),
+    );
+    expect(await press(reading)).toEqual(fieldD("mdy").answers);
+  });
+});

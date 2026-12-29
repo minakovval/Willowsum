@@ -463,15 +463,19 @@ function hintedOf(
   return (reading.remembered ?? []).flatMap((r) => {
     if (unasked.some((f) => tablesOf(f)?.includes(r.table) ?? true)) return [];
     const key = String(r.table);
-    return r.fields.flatMap((x: RememberedField, i): HintedAnswer[] => {
+    let whole = true;
+    const offers = r.fields.flatMap((x: RememberedField, i): HintedAnswer[] => {
+      if (!x.afterHints || x.mark !== "as-previous") return [];
+      if (reading.open.some((o) => o.field === x.field && o.table === r.table)) return [];
       const table = x.answers.tables?.[key];
       // Only what is of this table alone: the hints of another one are not looked at.
       const alone =
         Object.keys(x.answers).join() === "tables" && Object.keys(x.answers.tables!).join() === key;
-      if (!x.afterHints || x.mark !== "as-previous" || !table || !alone) return [];
-      if (reading.open.some((o) => o.field === x.field && o.table === r.table)) return [];
       const words = answerWords(x.answers, reading, ctx, w);
-      if (words.length === 0 || !saidWhole(table, key, reading, ctx, w)) return [];
+      if (!table || !alone || words.length === 0 || !saidWhole(table, key, reading, ctx, w)) {
+        whole = false;
+        return [];
+      }
       return [
         {
           key: `${key}:${x.field}:${i}`,
@@ -483,6 +487,8 @@ function hintedOf(
         },
       ];
     });
+    // One may stand on another (the sign on its column): without all of them none is offered.
+    return whole ? offers : [];
   });
 }
 

@@ -7,6 +7,7 @@ import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { tellReadAgain } from "./readAgain.ts";
 import { POLLING } from "./useImportStep.ts";
+import { REQUEST_LIMIT } from "./useReviewStep.ts";
 
 /**
  * IMP-08@main-flows FR 21 (IMP-08@import FR 22): the step «Рахунки» shows files of one account as one row, says why and
@@ -737,5 +738,75 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
           CATALOGUES[locale][`importAccounts.reason.${code}` as never],
           `${locale} ${code}`,
         ).toBeTruthy();
+  });
+});
+
+describe("ENG-08@engine FR 16: «Розділити» and the reading of the step in place", () => {
+  const POST = `POST /v1/import/batches/${BATCH}/decisions`;
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const actions = (s: ReturnType<typeof server>) => s.ids.map((id) => s.own.get(id)?.action);
+  /** The step with one joined row whose default is saved and nothing on its way. */
+  const settledStep = async () => {
+    const s = server({ group: "proven" });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    await pause(50);
+    return s;
+  };
+  const slow = (s: ReturnType<typeof server>, route: string, ms: number) => {
+    const reply = s.routes[route]!;
+    s.routes[route] = async (c) => {
+      await pause(ms);
+      return reply(c);
+    };
+  };
+  const press = () => fireEvent.click(screen.getByRole("button", { name: /^Розділити/ }));
+
+  it("ENG-08@engine FR 16: a reading started while the split is saved draws and saves nothing over it", async () => {
+    const s = await settledStep();
+    slow(s, POST, 200);
+    press();
+    tellReadAgain(BATCH);
+    await pause(1200);
+    expect({ shown: rowCount(), saved: actions(s) }).toEqual({
+      shown: 3,
+      saved: ["create", "create", "create"],
+    });
+  });
+
+  it("ENG-08@engine FR 16: the panel «Прочитайте файл ще раз» shown while the split waits: it is not sent", async () => {
+    const s = await settledStep();
+    slow(s, `GET /v1/import/batches/${BATCH}`, 200);
+    tellReadAgain(BATCH);
+    await pause(20);
+    press();
+    tellReadAgain(BATCH);
+    await pause(800);
+    expect(posted(s.calls)).toHaveLength(1);
+  });
+
+  it("IMP-08@main-flows FR 8: «Далі» pressed while the split is saved does not leave the step", async () => {
+    const s = await settledStep();
+    slow(s, POST, 200);
+    press();
+    fireEvent.click(nextButton());
+    await pause(50);
+    expect(window.location.hash).toBe(at);
+    await waitFor(() => expect(rowCount()).toBe(3));
+  });
+
+  it("ENG-08@engine FR 16: a reading of the step that never answers does not hold «Розділити» for ever", async () => {
+    const limit = REQUEST_LIMIT.ms;
+    try {
+      const s = await settledStep();
+      REQUEST_LIMIT.ms = 200;
+      s.routes[`GET /v1/import/batches/${BATCH}`] = () => new Promise<Reply>(() => {});
+      tellReadAgain(BATCH);
+      await pause(20);
+      press();
+      await waitFor(() => expect(actions(s)).toEqual(["create", "create", "create"]), { timeout: 2000 });
+    } finally {
+      REQUEST_LIMIT.ms = limit;
+    }
   });
 });
