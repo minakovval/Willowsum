@@ -20,6 +20,7 @@ import { memoryObjectStorage } from "../src/platform/adapters/object-storage/ind
 import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -312,9 +313,9 @@ describe("ENG-08@engine FR 11: the rows of a reading", () => {
     const b = await parsed(space, FILE);
     for (const view of ["operations", "skipped"]) {
       const got = await page(space, b, `view=${view}`);
-      expect(got.body).not.toContain(CARD);
-      expect(got.body).not.toContain(IBAN);
-      expect(got.body).not.toContain("cells");
+      expect(leakText(got.body)).not.toContain(CARD);
+      expect(leakText(got.body)).not.toContain(IBAN);
+      expect(leakText(got.body)).not.toContain("cells");
       expect(got.items.some((r) => r.text?.includes("…1111"))).toBe(true);
     }
   });
@@ -378,7 +379,7 @@ describe("ENG-08@engine FR 10: what the person confirms is the reading they look
     expect((await call(space, "GET", `${base(b)}/decisions`)).json().decisions).toEqual([]);
     const held = await decide(space, b, { ...decision, parseId });
     expect(held.statusCode, held.body).toBe(200);
-    expect(held.body).not.toContain("parseId");
+    expect(leakText(held.body)).not.toContain("parseId");
     const plain = await decide(space, b, decision);
     expect(plain.statusCode, plain.body).toBe(200);
   });

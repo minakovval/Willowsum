@@ -39,7 +39,13 @@ describe("ENG-08@engine FR 11: the counts account for every row of the report on
     expect(counts.operations).toBe(4);
     expect([by.get("total"), by.get("balance")]).toEqual([2, 1]);
     const rows = rowsOfReading(reading);
-    expect(rows.filter((r) => r.class === "total" || r.class === "balance")).toHaveLength(3);
+    expect(
+      rows.filter((r) => r.class === "total" || r.class === "balance").map((r) => [r.row, r.text]),
+    ).toEqual([
+      [6, "Total · 24.50"],
+      [7, "Total · 24.50"],
+      [8, "Closing balance · 124.50"],
+    ]);
     expect(total(counts)).toBe(rows.length);
   });
 
