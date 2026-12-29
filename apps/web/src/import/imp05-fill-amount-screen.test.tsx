@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -9,6 +9,7 @@ import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { resetNewPairs } from "./newPairs.ts";
 import { QuestionsStep } from "./QuestionsStep.tsx";
+import { tellReadAgain } from "./readAgain.ts";
 import { POLLING } from "./useImportStep.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -368,6 +369,19 @@ describe("IMP-05@main-flows FR 10: filling empty amounts from another column", (
     await screen.findByRole("button", { name: "Пропустити ці рядки" });
     await waitFor(() => expect(previews(calls)).toEqual([{}]));
     expect(screen.queryByRole("button", { name: "Заповнити з іншої колонки" })).toBeNull();
+  });
+
+  it("ENG-08@engine FR 16: the dialog closed by «Прочитайте файл ще раз» stays closed after the reading", async () => {
+    const { client } = api();
+    show(client);
+    fireEvent.click(await opener());
+    await screen.findByRole("dialog");
+    await act(async () => tellReadAgain(BATCH));
+    const again = await screen.findByRole("button", { name: "Прочитати ще раз" });
+    await waitFor(() => expect(again.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(again);
+    await opener();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("chooses nothing by itself and asks for the preview only after both choices", async () => {

@@ -789,13 +789,17 @@ export function useAccountsStep(
       setRegrouping(true);
       try {
         await saved();
-        const out = await bounded(saveAccountDecisions(api, batchId, decisions));
+        let out = await bounded(saveAccountDecisions(api, batchId, decisions));
+        // ENG-08@engine: the server reads a file again — sent once more when it has, as a choice is.
+        if (isBusy(out) && !isReadAgain(out) && (await settled()))
+          out = await bounded(saveAccountDecisions(api, batchId, decisions));
         if (!alive.current) return false;
         if (!out.ok) {
           if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
           return false;
         }
-        const read = await loadAccountRows(api, batchId);
+        let read = await loadAccountRows(api, batchId);
+        if (isBusy(read) && (await settled())) read = await loadAccountRows(api, batchId);
         if (!alive.current) return false;
         if (!read.ok) {
           setView({ kind: "error", failure: failureOf(read), where: "rows" });
@@ -829,7 +833,7 @@ export function useAccountsStep(
         setRegrouping(false);
       }
     },
-    [api, batchId, existing, put, save, saved],
+    [api, batchId, existing, put, save, saved, settled],
   );
 
   /** «Розділити»: every file of the row gets its own account. True when the rows are apart. */

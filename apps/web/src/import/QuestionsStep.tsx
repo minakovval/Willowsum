@@ -146,6 +146,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const [typed, setTyped] = useState<ReadonlyMap<string, readonly TypedRow[]>>(new Map());
   const [typing, setTyping] = useState<TypingRow | null>(null);
   const focusRow = useRef<{ fileId: string; row: number; typed: boolean; from: typeof view } | null>(null);
+  // ENG-08@engine FR 16: «Прочитайте файл ще раз» replaces the step; its dialogs do not open again after the reading.
+  if (view.kind === "readAgain" && (filling || typing)) {
+    setFilling(null);
+    setTyping(null);
+  }
   // The row moves between the error question and the typed rows: once the server's list says so, its button (or the
   // heading of the block) gets the focus the closed dialog or the pressed button lost.
   const awaited = useRef<MutationObserver | null>(null);
