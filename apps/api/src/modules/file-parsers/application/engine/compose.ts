@@ -391,13 +391,19 @@ function twoSumRows({ cells, tables }: Source, read: TableRead): number[] {
   return rowsOfTwoSums(cells, counted, columnsPerAccount(cells[header]!, cells, rows));
 }
 
-/** The same look where the other column has one sum, or sums without decimals: too little to be an account's sign. */
+/** The same look where the other column has one sum, or sums no account's sign is made of. */
 function besideSumRows({ cells, tables }: Source, read: TableRead): number[] {
-  const { reading, amount } = read.result!;
+  const { reading, amount, balance, dateColumns } = read.result!;
+  if (!reading || amount === null) return [];
   const header = columnLine(tables.find(({ firstRecord }) => firstRecord === read.first)!);
-  if (!reading || header < 0 || typeof amount !== "number") return [];
   const counted = reading.operations.map(({ record }) => record);
-  return rowsOfTwoSums(cells, counted, columnsBesideSum(cells[header]!, cells, counted, amount));
+  const headers = header < 0 ? [] : cells[header]!;
+  const used = new Set([...dateColumns, ...(balance === null ? [] : [balance])]);
+  const others = columnsBesideSum(headers, cells, counted, amount, used);
+  // Debit and credit filled in one row are no second sum: each column of the sum is looked at apart.
+  return (typeof amount === "number" ? [amount] : [amount.out, amount.in]).flatMap((taken) =>
+    rowsOfTwoSums(cells, counted, others.length > 0 ? [taken, ...others] : []),
+  );
 }
 
 const within = (table: FoundTable, record: number): boolean =>
