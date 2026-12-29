@@ -725,18 +725,27 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
   it("ENG-08@engine FR7: the note about choices to make again goes once the file is answered again", async () => {
     const reading = { ...gap(), answers: { tables: { "0": { dateOrder: "mdy" as const } } } };
     const { client } = api(
-      { reading, mismatch: true, after: reading, lost: [{ kind: "row", count: 2, accounts: [] }] },
+      {
+        reading,
+        mismatch: true,
+        after: reading,
+        lost: [
+          { kind: "balance", count: 1, accounts: [] },
+          { kind: "row", count: 2, accounts: [] },
+        ],
+      },
       operations,
     );
     show(client);
     const rows = await card(/^У файлі/);
     await open(rows, /^Операції: 4$/);
     await open(rows, /^Змінити відповідь: /);
-    await screen.findByText("Доведеться вибрати заново: 2");
+    await screen.findByText("Доведеться вибрати заново: 3");
     const c = await card(/^Не сходиться на/);
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
     await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
-    await waitFor(() => expect(screen.queryByText("Доведеться вибрати заново: 2")).toBeNull());
+    // The balance is chosen again, the two rows are not.
+    expect(await screen.findByText("Доведеться вибрати заново: 2")).toBeTruthy();
   });
 
   it("ENG-08@engine FR11: an answered card no longer stands as blocking", async () => {
@@ -795,12 +804,31 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
   });
 
   it("ENG-08@engine FR7: a choice made in another card of the file drops the note too", async () => {
-    show(openAndOut({ lost: [{ kind: "row", count: 2, accounts: [] }] }).client);
+    show(openAndOut({ lost: [{ kind: "balance", count: 1, accounts: [] }] }).client);
     const fields = (await screen.findByText("synthetic.csv", { selector: "p bdi" })).closest("section")!;
     await userEvent.click(within(fields as HTMLElement).getAllByRole("button", { name: /Netflix/ })[0]!);
-    await screen.findByText("Доведеться вибрати заново: 2");
+    await screen.findByText("Доведеться вибрати заново: 1");
     await userEvent.click(within(await sumCard()).getAllByRole("radio")[0]!);
-    await waitFor(() => expect(screen.queryByText("Доведеться вибрати заново: 2")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Доведеться вибрати заново: 1")).toBeNull());
+  });
+
+  it("ENG-08@engine FR7: a balance choice refused for a newer reading reads the step again", async () => {
+    let readings = 0;
+    const { client } = openAndOut();
+    const refused = api(
+      { reading: gap() },
+      { [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(409, "BATCH_STATE_CONFLICT") },
+    ).client;
+    const get = client.GET.bind(client) as (p: string, i: unknown) => unknown;
+    Object.assign(client, {
+      GET: (p: string, i: unknown) => (p.endsWith("/reading") && readings++, get(p, i)),
+      POST: refused.POST.bind(refused),
+    });
+    show(client);
+    const c = await sumCard();
+    const before = readings;
+    await userEvent.click(within(c).getAllByRole("radio")[0]!);
+    await waitFor(() => expect(readings).toBeGreaterThan(before));
   });
 });
 

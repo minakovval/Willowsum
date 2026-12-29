@@ -156,11 +156,20 @@ export function useQuestionsStep(batchId: string) {
   // What an answer of the card made the person choose again, by file.
   const [lost, setLost] = useState<ReadonlyMap<string, Answered["decisionsLost"]>>(new Map());
   const [reopened, setReopened] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
-  /** The person has answered about these files again: the note about what to choose anew has been acted on. */
-  const chosenAgain = useCallback(
-    (ids: readonly string[]) => setLost((m) => new Map([...m].filter(([id]) => !ids.includes(id)))),
-    [],
-  );
+  /** Choices made again leave the note; the others of the file, of another kind, stay named in it. */
+  const chosenAgain = useCallback((made: readonly DecisionInput[]) => {
+    const again = (fileId: string, kind: string) =>
+      made.filter((d) => d.kind === kind && "fileId" in d && d.fileId === fileId).length;
+    setLost(
+      (m) =>
+        new Map(
+          [...m].map(([id, all]) => [
+            id,
+            all.map((l) => ({ ...l, count: l.count - again(id, l.kind) })).filter((l) => l.count > 0),
+          ]),
+        ),
+    );
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -310,11 +319,13 @@ export function useQuestionsStep(batchId: string) {
         const o = await bounded(decide(api, batchId, decisions.slice(i, i + 200)));
         if (!o.ok) {
           setDecisionFailure(failureOf(o));
+          // Chosen for an older reading: the step is read again, else every repeat names the same one.
+          if (o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT") setRound((n) => n + 1);
           setDeciding(false);
           return false;
         }
       }
-      chosenAgain(decisions.flatMap((d) => ("fileId" in d && d.fileId ? [d.fileId] : [])));
+      chosenAgain(decisions);
       setRound((n) => n + 1);
       setDeciding(false);
       return true;
@@ -333,14 +344,13 @@ export function useQuestionsStep(batchId: string) {
       const o = await bounded(request());
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
       if (!o.ok) setCardFailures((m) => new Map(m).set(fileId, { conflict, failure: failureOf(o) }));
-      if (o.ok) chosenAgain([fileId]);
       if (o.ok || conflict) {
         answered.current.add(fileId);
         setRound((n) => n + 1);
       } else release([fileId]);
       return { data: o.ok ? o.data : null, again: o.ok || conflict };
     },
-    [release, chosenAgain],
+    [release],
   );
 
   const answerCard = useCallback(
@@ -361,8 +371,11 @@ export function useQuestionsStep(batchId: string) {
   /** ENG-07@engine FR 14, IMP-17 FR 2: the look and the balance choice; resolves to whether it was taken. */
   const decideReading = useCallback(
     (fileId: string, decision: DecisionInput) =>
-      send(fileId, () => decide(api, batchId, [decision])).then(({ data }) => data !== null),
-    [api, batchId, send],
+      send(fileId, () => decide(api, batchId, [decision])).then(({ data }) => {
+        if (data !== null) chosenAgain([decision]);
+        return data !== null;
+      }),
+    [api, batchId, send, chosenAgain],
   );
 
   const reload = useCallback(() => {
