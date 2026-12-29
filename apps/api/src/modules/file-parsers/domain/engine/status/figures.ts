@@ -378,7 +378,10 @@ export interface FigureScope {
 }
 
 /** Whether what the line says of a currency lets the figure be the group's. */
-function belongs({ mention }: FigureLine, { currency, several }: FigureScope): boolean {
+export function belongs(
+  { mention }: FigureLine,
+  { currency, several }: Pick<FigureScope, "currency" | "several">,
+): boolean {
   const { codes, shared } = mention;
   if (currency === undefined) return codes.length <= 1;
   if (currency === null) return !several && codes.length === 0;
