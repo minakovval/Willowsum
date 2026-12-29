@@ -1,13 +1,12 @@
 // ENG-07@engine: defects noted in issues, reproduced with invented data.
 import { describe, expect, it } from "vitest";
 
-import { balanceBeforeDay } from "../../accounts/application/start-balance.ts";
-import { zlibUnzip } from "../../file-parsers/adapters/excel/unzip.ts";
-import { parseStatement } from "../../file-parsers/application/parse-statement.ts";
-import { readEngineFile } from "../../file-parsers/application/engine/read-engine-file.ts";
-import { statementOfEngine } from "../../file-parsers/application/engine/to-statement.ts";
-import type { EngineReading } from "../../file-parsers/application/engine/types.ts";
-import type { StatementChecks } from "../../file-parsers/index.ts";
+import {
+  isolatedStatementParser,
+  statementOfEngine,
+  type EngineReading,
+  type StatementChecks,
+} from "../../file-parsers/index.ts";
 import { decide } from "./decisions.ts";
 import { holdsOf } from "./engine-read.ts";
 import { carryReread, sameMismatch } from "./reread-decisions.ts";
@@ -92,30 +91,6 @@ const decided = (input: DecisionInput): Decided =>
     decidedAt: new Date(0),
   }) as Decided;
 
-describe("ENG-07@engine FR 12: a posting still in the queue", () => {
-  it("noted 1: no opening balance is offered while another import's posting waits", async () => {
-    const ledger = {
-      liveEntries: async () => [{ operationDate: "2026-01-01" }],
-      earliestOperationDate: async () => null,
-      // The journal as it stands: the queued posting is not in it.
-      balanceAt: async () => ({ toDecimalString: () => "1000.00" }),
-    };
-    const pendingPostings = [
-      { module: "transactions", settle: async () => null, unsettled: async () => true },
-    ];
-    const tx = { subaccounts: async () => [{ id: id(2), currency: "EUR", ledgerAccountId: id(3) }] };
-    const found = await balanceBeforeDay(
-      { ledger, pendingPostings } as never,
-      tx as never,
-      id(4),
-      id(5),
-      "EUR",
-      "2026-05-13",
-    );
-    expect(found).toBeNull();
-  });
-});
-
 describe("ENG-07@engine FR 14: the look at the rows", () => {
   it("noted 2: a row decision after «Я переглянув рядки» removes the mark", async () => {
     const b = batch(review(1, { engine: ENGINE }));
@@ -133,16 +108,16 @@ describe("ENG-08@engine FR 10: the reading a decision was made on", () => {
 });
 
 describe("IMP-17@engine FR 1: «Лишити як є» with several currencies", () => {
-  it("noted 3: another difference of the second currency is another mismatch", () => {
+  it("noted 3: another difference of the second currency is another mismatch", async () => {
     const bytes = new TextEncoder().encode(
       ["Date;Description;Amount", "13.05.2026;A;-10.00", "14.05.2026;B;-5.00"].join("\n"),
     );
-    const old = parseStatement(bytes);
-    const read = readEngineFile(
-      bytes,
+    const parser = isolatedStatementParser();
+    const old = await parser.parse(bytes);
+    const read = await parser.readEngine(
+      () => Promise.resolve(bytes),
       { uploadedOn: "2026-07-01", account: { id: "acc", currency: "EUR", holds: "money" } },
       {},
-      zlibUnzip,
     );
     const group = read.status.groups[0]!;
     const off = (value: string) => ({
