@@ -12,6 +12,8 @@ export type Read = NonNullable<NonNullable<OpenField["variants"][number]["reads"
 export type Reading = ServerReading;
 /** ENG-08@engine FR 8: the memory of one table. */
 export type Remembered = NonNullable<Reading["remembered"]>[number];
+/** ENG-09@engine FR 3: `afterHints` is not in the generated contract yet; this type goes once the contract has it. */
+export type RememberedField = Remembered["fields"][number] & { readonly afterHints?: boolean };
 /** One row of the reading: an operation or a row that is none (ENG-08@engine FR 11). */
 export type EngineRow = Json<operations["listImportEngineRows"]>["items"][number];
 /** The fields a person takes their answer back from. */
