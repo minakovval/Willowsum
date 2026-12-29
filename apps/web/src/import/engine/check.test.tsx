@@ -491,6 +491,40 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
   });
 
+  it("ENG-09@engine FR 4: a file that proves another reading than the previous ones says what differs, not an open field", async () => {
+    const field = (name: string, mark: string) => ({ field: name, answers: {}, mark });
+    const remembered = [
+      {
+        table: 0,
+        format: { id: PARSE2, version: 1, number: 1 },
+        number: 1,
+        similarity: 0.8,
+        changedColumns: [1],
+        fields: [
+          field("date-order", "conflict"),
+          field("amount", "format-changed"),
+          field("later", "conflict"),
+        ],
+      },
+    ];
+    show(api({ reading: counted({ remembered }), look: [3] }, operations).client);
+    const c = await card(/^Перегляньте рядки$/);
+    await within(c).findByText("Purchase 2");
+    const text = plain(c.textContent);
+    expect(text).toContain("Цей файл читається інакше, ніж попередні: день і місяць, правила читання");
+    expect(text).toContain("Вигляд файлу змінився, тепер він читається інакше: колонка суми");
+    cleanup();
+
+    const asked = readingOf([
+      { field: "date-order", blocks: false, variants: [fieldD("dmy"), fieldD("mdy")] },
+    ]).open;
+    show(api({ reading: { ...counted({ remembered }), open: asked }, look: [3] }, operations).client);
+    const again = await card(/^Перегляньте рядки$/);
+    await within(again).findByText("Purchase 2");
+    expect(plain(again.textContent)).toContain("Вигляд файлу змінився, тепер він читається інакше");
+    expect(plain(again.textContent)).not.toContain("день і місяць");
+  });
+
   it("ENG-08@engine: a reading that changed (409) marks nothing as looked at and says so", async () => {
     const { client } = api(
       { reading: counted(), look: [3] },

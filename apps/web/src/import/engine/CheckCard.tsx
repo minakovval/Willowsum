@@ -132,6 +132,7 @@ export function CheckCard(props: CheckCardProps) {
       {reading === "error" || reading === null ? (
         <ErrorState role="alert" text={t("importRead.error")} onRetry={retry} />
       ) : null}
+      {shown ? <Contradicted reading={shown} /> : null}
       {shown ? (
         <Read
           key={`${shown.parseId}:${looked?.join(",")}:${mismatch}`}
@@ -196,6 +197,47 @@ export function CheckCard(props: CheckCardProps) {
       ) : null}
     </section>
   );
+}
+
+/** What a file may prove against the account's memory (ENG-09@engine FR 3, FR 4), as the server names the fields. */
+const PROVEN: ReadonlySet<string> = new Set([
+  "date-order",
+  "primary-date",
+  "number",
+  "direction",
+  "amount",
+  "balance",
+  "fee",
+]);
+
+/** ENG-09@engine FR 3, FR 4: the file proves another reading than the previous files had; the file's own is in force. */
+function Contradicted({ reading }: { reading: Reading }) {
+  const { t } = useI18n();
+  const of = (mark: string) => [
+    ...new Set(
+      (reading.remembered ?? []).flatMap((r) =>
+        r.fields
+          // An open field says it at its own question.
+          .filter(
+            (f) => f.mark === mark && !reading.open.some((o) => o.field === f.field && o.table === r.table),
+          )
+          .map((f) => (PROVEN.has(f.field) ? f.field : "unknown")),
+      ),
+    ),
+  ];
+  return (["conflict", "format-changed"] as const).map((mark) => {
+    const fields = of(mark);
+    if (fields.length === 0) return null;
+    const what = fields.map((f) => t(`importCheck.memory.field.${f}` as MessageKey)).join(", ");
+    return (
+      <Banner
+        key={mark}
+        tone="warning"
+        title={t(`importCheck.memory.${mark}`, { what })}
+        text={t("importCheck.memory.text")}
+      />
+    );
+  });
 }
 
 interface ReadProps {
