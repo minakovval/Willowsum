@@ -41,6 +41,7 @@ import {
   type Choice,
   type Facts,
 } from "./accountsModel.ts";
+import type { DecisionInput } from "./reviewApi.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 import type { Undone } from "./engine/AnswerNotes.tsx";
 import { POLLING, sleep } from "./useImportStep.ts";
