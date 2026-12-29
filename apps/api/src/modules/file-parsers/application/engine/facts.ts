@@ -9,8 +9,16 @@ import {
   type ColumnRole,
   type SearchResult,
 } from "../../domain/engine/index.ts";
-import type { Source } from "./compose.ts";
 import type { EngineFact, EngineFacts, EngineLook, EngineTableAnswers } from "./types.ts";
+
+/** The part of a file's cells that the looks are read from. */
+interface Source {
+  readonly cells: readonly (readonly string[])[];
+  /** A cell that holds a number whatever its text looks like. */
+  readonly numeric: (record: number, column: number) => boolean;
+  /** A cell of a book that holds a date as a value: it has no written order of day and month. */
+  readonly dated?: (record: number, column: number) => boolean;
+}
 
 const NUMERIC_ROLES: ReadonlySet<ColumnRole> = new Set([
   "amount",
