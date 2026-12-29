@@ -60,7 +60,13 @@ import {
   type TableColumn,
 } from "./engine-answers.ts";
 import type { RememberedTable } from "./account-memory.ts";
-import { chosenCurrencyOf, readAnew, type EngineAnswer, type NewEnginePorts } from "./engine-read.ts";
+import {
+  chosenCurrencyOf,
+  holdsOf,
+  readAnew,
+  type EngineAnswer,
+  type NewEnginePorts,
+} from "./engine-read.ts";
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /**
@@ -535,13 +541,13 @@ async function toldOf(
   const account = accountId === null ? null : await ports.account(householdId, accountId);
   return {
     currency: chosenCurrencyOf(fileId, account, decisions),
-    holds: accountId === null ? null : account && READ_BY_KIND.has(account.kind) ? "debt" : "money",
+    holds: holdsOf(fileId, accountId, !!account && READ_BY_KIND.has(account.kind), decisions),
   };
 }
 
 /**
- * ENG-05@engine FR 10: the files the new engine read whose account (their own decision in this request) or chosen
- * currency is now another, by file: the account to read for, and what the engine was and is now told of it.
+ * ENG-05@engine FR 10: the files the new engine read whose account (their own decision in this request), what it
+ * holds or chosen currency is now another, by file: the account to read for, and what the engine was and is now told of it.
  */
 async function engineRereads(
   tx: ParseBatchesTx,
@@ -569,7 +575,8 @@ async function engineRereads(
           : null;
     const was = await toldOf(engine, fileId, from, engine.before);
     const now = await toldOf(engine, fileId, accountId, after);
-    if (was.currency !== now.currency || accountId !== from) out.set(fileId, { accountId, was, now });
+    if (was.currency !== now.currency || was.holds !== now.holds || accountId !== from)
+      out.set(fileId, { accountId, was, now });
   }
   return out;
 }
@@ -922,7 +929,7 @@ export async function runParse(
       const stored = () => storedAnswers(tx, ports, householdId, job.batchFileId);
       anew = await readAnew(tx, ports, engineFile, stored);
       // ENG-05@engine FR 10: another amount column than before reopens the answers on it; read once more without them.
-      if (job.columns && anew && !("refusal" in anew) && anew.made) {
+      if (job.columns && anew && !("refusal" in anew)) {
         const before = await stored();
         const left = reopenedByColumns(before, job.columns, anew.made.engine.tables);
         if (left.dropped.length > 0) {
@@ -941,6 +948,7 @@ export async function runParse(
     }
     if (anew && "refusal" in anew) return refuse(anew.refusal);
   }
+  // Null only where the new engine was not asked: the flag is off, or the file is a corrected one.
   const made = anew?.made ?? null;
   const reading = made?.parsed ?? read.parsed;
   if (reading.events.events.length === 0) return refuse("NO_TRANSACTIONS");

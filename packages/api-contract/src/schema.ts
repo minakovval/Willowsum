@@ -25818,6 +25818,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         reading: {
+                            accounts?: {
+                                splitChoices: ("one" | "several")[];
+                            };
                             answers: {
                                 accounts?: {
                                     owners?: {
@@ -25875,6 +25878,7 @@ export interface operations {
                             balanceEntry: ("closing" | "closing-and-opening") | null;
                             blocks: {
                                 currency: string | null;
+                                example?: number | null;
                                 id: number;
                                 last4: string | null;
                                 marks: string[];
@@ -25883,6 +25887,7 @@ export interface operations {
                                     value: string | null;
                                 };
                                 records: number;
+                                rows?: number;
                                 sheets: string[];
                             }[];
                             counts: {

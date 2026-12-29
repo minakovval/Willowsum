@@ -85,10 +85,13 @@ const HEADINGS: ReadonlySet<string> = new Set(
   ),
 );
 
+/** Whether a sum is plain decimal text: a masked one («…9010») is only shown, never counted. */
+export const isDecimalText = (value: string): boolean => /^-?\d+(\.\d+)?$/.test(value);
+
 /** A sum as the screen says it: the server's text in the money of `currency`; never a number. */
 export const sumText = (locale: Locale, value: string, currency: string | null): string => {
   // A sum the server masked (a number that may be a card's) is said as it came.
-  if (!/^-?\d+(\.\d+)?$/.test(value)) return value;
+  if (!isDecimalText(value)) return value;
   if (!currency) return formatNumber(locale, value);
   // A code the formatter does not know (USDT) is shown beside the number.
   if (!/^[A-Z]{3}$/.test(currency)) return `${formatNumber(locale, value)} ${currency}`;

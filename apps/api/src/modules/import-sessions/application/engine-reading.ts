@@ -3,7 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import type { EngineAnswers, EngineReading, FormatSignature } from "../../file-parsers/index.ts";
 import { accountFor, maskCells } from "../domain/index.ts";
-import type { RememberedField, RememberedTable } from "./account-memory.ts";
+import { contradicting, type RememberedField, type RememberedTable } from "./account-memory.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { without } from "./engine-answers.ts";
 import { parsePurpose, storedAnswers, type SealedParse } from "./parse.ts";
@@ -56,8 +56,8 @@ export function plainMoney<T>(value: T): T {
 type Table = EngineReading["tables"][number];
 
 /** The rows named by an example or a variant's reads. A record the reading keeps no row of is left out. */
-function linesOf({ open, tables, report }: EngineReading): EngineShownLine[] {
-  const named = new Set<number>();
+function linesOf({ open, tables, report, blocks }: EngineReading): EngineShownLine[] {
+  const named = new Set<number>(blocks.flatMap((block) => block.example ?? []));
   for (const field of open) {
     if (field.example !== null) named.add(field.example);
     for (const variant of field.variants)
@@ -68,6 +68,16 @@ function linesOf({ open, tables, report }: EngineReading): EngineShownLine[] {
   for (const { record, row, text } of [...report, ...tables.flatMap((table) => table.operations)])
     if (named.has(record)) known.set(record, { record, row, text: text ?? known.get(record)?.text ?? null });
   return [...known.values()].sort((a, b) => a.record - b.record);
+}
+
+/** ENG-08@engine AC 12: while no column is a sum the engine makes no block; the file's unread rows are one account's. */
+function blocksOf({ blocks, report }: EngineReading): EngineReading["blocks"] {
+  if (blocks.length > 0) return blocks;
+  const rows = report.filter((line) => line.class === "operation" || line.class === "unrecognised");
+  if (rows.length === 0) return blocks;
+  const owner = { value: null, basis: "open" };
+  const none = { id: 0, name: null, last4: null, sheets: [], currency: null, owner, records: 0, marks: [] };
+  return [{ ...none, rows: rows.length, example: rows[0]!.record }];
 }
 
 /** ENG-08@engine FR 2: rows an answer about each table touches — its operations and the report's operation and
@@ -108,7 +118,8 @@ const lastWord = (answers: EngineAnswers, table: number) =>
 
 /**
  * ENG-09@engine FR 3, FR 4, FR 9: the offers of fields the person sees open; a table left with none is not told. «Differs
- * this time» is told also where its answer is settled inside another field's variants (AC 10: the direction).
+ * this time» is told also where its answer is settled inside another field's variants (AC 10: the direction). A field
+ * the file contradicts memory in is told though it is not open (FR 3, FR 4).
  */
 export function shownRemembered(
   open: EngineReading["open"],
@@ -116,7 +127,7 @@ export function shownRemembered(
 ): ShownRemembered[] {
   return remembered.flatMap(({ fields, format, number, ...header }) => {
     const served = new Map(
-      fields.flatMap(({ field, answers, mark }) => {
+      fields.flatMap(({ field, answers, mark, contradicts }) => {
         const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
         const seen = open.some(
           (o) =>
@@ -131,7 +142,7 @@ export function shownRemembered(
           );
         const offer = { field, answers, mark };
         // Several words of a changed column are one mark.
-        return seen || inside ? [[JSON.stringify(offer), offer] as const] : [];
+        return seen || inside || contradicts ? [[JSON.stringify(offer), offer] as const] : [];
       }),
     );
     return served.size > 0
@@ -245,6 +256,8 @@ export interface EngineReadingView {
     readonly counts: EngineRowCounts;
     readonly tables: readonly (Table & { readonly rows: number })[];
     readonly lines: readonly EngineShownLine[];
+    /** ENG-08@engine FR 4: present where the file has a sign of several accounts. */
+    readonly accounts?: { readonly splitChoices: NonNullable<EngineReading["splitChoices"]> };
     readonly blocks: readonly Omit<EngineReading["blocks"][number], "name">[];
     /** Absent when memory offers nothing for an open field. */
     readonly remembered?: readonly ShownRemembered[];
@@ -309,6 +322,7 @@ export async function engineReadingOf(
     fileFormat && engine.open.length > 0 ? await templatesOf(ctx, fileFormat, found.review) : [];
   const open = orderByTemplates(engine.open, engine.tables, templates);
   const rows = rowCounts(engine);
+  const blocks = blocksOf(engine);
   // An answer a later parse of the file could not use stays kept, and is not told as in force.
   const { balance, ...answers } = without(found.answers, engine.rejected).answers;
   return {
@@ -323,7 +337,8 @@ export async function engineReadingOf(
         ),
       })),
       // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
-      blocks: engine.blocks.map((block) => ({
+      ...(engine.splitChoices && { accounts: { splitChoices: engine.splitChoices } }),
+      blocks: blocks.map((block) => ({
         id: block.id,
         last4: block.last4,
         sheets: block.sheets,
@@ -331,9 +346,10 @@ export async function engineReadingOf(
         owner: block.owner,
         records: block.records,
         marks: block.marks,
+        ...(block.rows !== undefined && { rows: block.rows, example: block.example ?? null }),
       })),
       skippedSheets: engine.skippedSheets,
-      review: engine.review,
+      review: engine.review || contradicting(found.remembered).length > 0,
       counts: classCounts(engine),
       tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,
@@ -344,7 +360,7 @@ export async function engineReadingOf(
         operations: [],
         chronological: null,
       })),
-      lines: linesOf(engine),
+      lines: linesOf({ ...engine, blocks }),
       ...(offers.length > 0 && { remembered: offers }),
     }),
     // The typed figures go back as typed: they are the person's own, and masking would change them.

@@ -27,6 +27,7 @@ import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
+import { CheckCard } from "./engine/CheckCard.tsx";
 import { FileRows, type FileReading } from "./engine/ReadRows.tsx";
 import { doubtOf } from "./engine/doubt.ts";
 import { ConfirmCard } from "./engine/ConfirmCard.tsx";
@@ -36,6 +37,7 @@ import { OriginalPane } from "./OriginalPane.tsx";
 import { blockerOf } from "./readiness.ts";
 import {
   decisionOf,
+  type ChecksumQuestion,
   type DateOrder,
   type Decimal,
   type Question,
@@ -83,6 +85,8 @@ const isolating = (
 
 const FLAG_KNOWN = ["card-sign", "no-transactions"];
 
+const ignoreReading = () => {};
+
 /**
  * IMP-08@main-flows FR 12, FR 13, AC 2–9 (G16; boards «Review» and «ReviewDupes5»): the step «Перевірка» — only the
  * questions whose answer changes what is written, each with the variant the system chose already marked, «Відкрити
@@ -118,6 +122,15 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const [readings, setReadings] = useState<ReadonlyMap<string, FileReading>>(new Map());
   const onReading = useCallback(
     (fileId: string, reading: FileReading) => setReadings((m) => new Map(m).set(fileId, reading)),
+    [],
+  );
+  // The files whose last answer was sent from «Пропущені рядки»: its failure is said there, else on the check card.
+  const [fromRows, setFromRows] = useState<ReadonlySet<string>>(new Set());
+  const sentFrom = (fileId: string, rows: boolean) =>
+    setFromRows((s) => (rows ? new Set(s).add(fileId) : new Set([...s].filter((id) => id !== fileId))));
+  const [shownRows, setShownRows] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const onShown = useCallback(
+    (fileId: string, seen: string | null) => setShownRows((m) => new Map(m).set(fileId, seen)),
     [],
   );
   // IMP-05@main-flows FR 10–12: the file whose empty amounts are being filled, and the block to focus once it is drawn.
@@ -163,6 +176,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     awaited.current.observe(document.body, { childList: true, subtree: true });
   }, [typed, view, t, locale]);
 
+  // The card of rows looked at goes: the focus its button had goes on.
+  const [gone, setGone] = useState<unknown>(null);
+  useEffect(() => {
+    if (gone) focusBlock.current = { id: "engine-next", from: gone };
+  }, [gone]);
   useEffect(() => {
     const want = focusBlock.current;
     if (!want || view === want.from || view.kind !== "ready") return;
@@ -280,7 +298,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     blocked !== null &&
     !noAccounts &&
     !questions.some((q) => q.blocking) &&
-    !(blocked.refusal.code === "engine-fields" && (cards.length > 0 || askedThere.length > 0));
+    !(blocked.refusal.code === "engine-fields" && (cards.length > 0 || askedThere.length > 0)) &&
+    // «Потрібен перегляд рядків» is answered on the card of the file.
+    !(
+      blocked.refusal.code === "review-rows" &&
+      blocked.refusal.files.every((f) => questions.some((q) => q.fileId === f.fileId))
+    );
   // The rows of the duplicate preview that stand for an operation already recorded.
   const recordedOf = (fileId: string): ReadonlySet<number> =>
     new Set(
@@ -349,6 +372,29 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     doubt.unread > 0 && t("importQ.engine.unread", { n: num(doubt.unread) }),
   ];
 
+  // The rows the server asks to look at, by file read by the new engine: the card of each shows them.
+  const askedLook = (fileId: string) =>
+    view.readiness.refusals
+      .flatMap((r) => (r.code === "review-rows" ? r.files : []))
+      .find((f) => f.fileId === fileId);
+  const lookOf = (fileId: string) => askedLook(fileId)?.rows ?? null;
+  const ofCard = (q: Question) =>
+    q.kind === "looked" ||
+    (q.kind === "checksum" && view.files.find((f) => f.fileId === q.fileId)?.engine?.length === 0);
+  const checked = new Set(questions.filter(ofCard).map((q) => q.fileId));
+  // With several files to look at, each card has its own «Я переглянув рядки».
+  const lookers = [...checked].filter((id) => lookOf(id) !== null);
+  const looker = lookers.length === 1 ? lookers[0]! : null;
+  const looked = (fileId: string, parseId: string) => {
+    const from = view;
+    sentFrom(fileId, false);
+    void step
+      .decideReading(fileId, { kind: "rows-reviewed", fileId, parseId })
+      .then((ok) => ok && setGone(from));
+  };
+  // What offers «Виправити правила» of a file on its own card: the list of files does not offer it twice.
+  const linked = new Set([...checked, ...cards.map((c) => c.file.fileId)]);
+
   const card = (q: Question): ReactNode => {
     const file = nameOf(q.fileId);
     const busy = step.deciding;
@@ -357,6 +403,37 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         label={t("importQ.openFile")}
         onClick={() => setOpen({ fileId: q.fileId, row: q.row })}
         ariaLabel={t("importQ.openFile.of", { file })}
+      />
+    );
+    const checkCard = (fileId: string, checksum: ChecksumQuestion | null) => (
+      <CheckCard
+        key={q.id}
+        id={q.id}
+        batchId={batchId}
+        fileId={fileId}
+        file={nameOf(fileId)}
+        round={step.round}
+        checksum={checksum}
+        looked={lookOf(fileId)}
+        lookedCount={askedLook(fileId)?.count ?? 0}
+        named={view.files.length > 1}
+        ownLook={looker !== fileId}
+        onReading={onReading}
+        seen={shownRows.get(fileId)}
+        onShown={onShown}
+        posting={step.posting.has(fileId)}
+        failed={fromRows.has(fileId) ? null : (step.cardFailures.get(fileId) ?? null)}
+        rulesHref={hrefFor(rulesPath(batchId, fileId, null, "review"))}
+        filesHref={stepHref(batchId, "files")}
+        onBalance={(choice, parseId) => {
+          sentFrom(fileId, false);
+          void step.decideReading(fileId, { kind: "balance", fileId, choice, parseId });
+        }}
+        onLooked={(parseId) => looked(fileId, parseId)}
+        onAnswer={(parseId, set, clear) => {
+          sentFrom(fileId, false);
+          return step.answerCard(fileId, parseId, set, clear).then((done) => done === "saved");
+        }}
       />
     );
     const frame = (title: ReactNode, text: ReactNode, body: ReactNode, extra?: ReactNode) => (
@@ -582,7 +659,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           </>,
         );
       }
+      case "looked":
+        return checkCard(q.fileId, null);
       case "checksum":
+        // ENG-08@engine: of a file read by the new engine the sum is settled in the card with its rows.
+        if (ofCard(q)) return checkCard(q.fileId, q);
         return frame(
           t("importReview.flag.checksum-mismatch.title"),
           isolating(
@@ -598,7 +679,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               value: c,
               label: t(`importReview.flag.checksum-mismatch.${c}` as MessageKey),
             })),
-            (v) => answer([decisionOf.balance(q.fileId, v === "keep" ? "keep" : "update")]),
+            (v) => {
+              // ENG-08@engine AC 18: a file still asking about its fields names the reading here too.
+              const parseId = view.data.get(q.fileId)?.reading?.parseId;
+              const choice = decisionOf.balance(q.fileId, v === "keep" ? "keep" : "update");
+              answer([{ ...choice, ...(parseId && { parseId }) } as DecisionInput]);
+            },
           ),
         );
       case "flag": {
@@ -656,6 +742,30 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
 
   const files = view.files.length;
   const status = t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
+  const lookReading = looker === null ? undefined : readings.get(looker);
+  const lookSeen = looker === null ? undefined : shownRows.get(looker);
+  // With no reading (the server has none, or it is not here yet) no rows were shown: nothing to confirm.
+  const lookParse = typeof lookReading === "object" ? (lookReading?.parseId ?? null) : null;
+  const lookUnseen = lookParse === null || lookSeen !== lookParse;
+  const lookWaits = questions.some(
+    (q) => q.kind === "checksum" && q.fileId === looker && q.selected === null,
+  );
+  // With one file to look at, the look takes the place of «Застосувати» in the bar until it is made.
+  const lookPrimary = looker !== null && {
+    label: t("importCheck.looked"),
+    disabled: lookWaits || lookUnseen,
+    reason: lookWaits
+      ? t("importCheck.choose")
+      : t(
+          lookReading === "error" || lookReading === null || lookSeen === "error"
+            ? "importRead.error"
+            : "importQ.engine.loading",
+        ),
+    loading: looker !== null && step.posting.has(looker),
+    onClick: () => {
+      if (!lookUnseen) looked(looker, lookParse);
+    },
+  };
   const compareQ = compare
     ? questions.find((q) => q.kind === "duplicates" && q.fileId === compare)
     : undefined;
@@ -750,10 +860,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 setReparse({ fileId: f.fileId, n: opened + 1 });
               }}
             />
-            <Button
-              label={t("importRules.open")}
-              href={hrefFor(rulesPath(batchId, f.fileId, null, "review"))}
-            />
+            {linked.has(f.fileId) ? null : (
+              <Button
+                label={t("importRules.open")}
+                href={hrefFor(rulesPath(batchId, f.fileId, null, "review"))}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -772,6 +884,25 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           })}
         />
       ) : null}
+      {[...step.lost].map(([fileId, lost]) =>
+        lost.length > 0 ? (
+          <Banner
+            key={fileId}
+            tone="warning"
+            title={t("reparse.lost.title", { count: String(lost.reduce((n, l) => n + l.count, 0)) })}
+            text={lost
+              .map((l) =>
+                l.kind === "file-account" && l.accounts.length === 0
+                  ? t("reparse.lost.file-account.own")
+                  : t(`reparse.lost.${l.kind}` as MessageKey, {
+                      count: String(l.count),
+                      names: l.accounts.map((a) => a.name).join(", "),
+                    }),
+              )
+              .join(" · ")}
+          />
+        ) : null,
+      )}
       {reparse ? (
         <ReparseDialog
           key={reparse.n}
@@ -835,33 +966,6 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               }}
             />
           ))}
-          {view.files.map((f) =>
-            // ENG-08@engine FR 11: once nothing of the file is left to confirm, every row of it can be looked at.
-            f.engine?.length === 0 ? (
-              <FileRows
-                key={f.fileId}
-                batchId={batchId}
-                fileId={f.fileId}
-                file={f.name}
-                answered={step.reopened.has(f.fileId)}
-                named={view.files.length > 1}
-                onReading={onReading}
-                round={step.round}
-                typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
-                typed={typed.get(f.fileId)?.length ?? 0}
-                posting={step.posting.has(f.fileId)}
-                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
-                failed={step.cardFailures.get(f.fileId) ?? null}
-                onAnswer={(parseId, set, clear) => {
-                  const from = view;
-                  return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
-                    if (done) focusBlock.current = { id: "engine-next", from };
-                    return done === "saved";
-                  });
-                }}
-              />
-            ) : null,
-          )}
           {questions.map((q) => (
             <div key={q.id}>
               {card(q)}
@@ -876,6 +980,39 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               ) : null}
             </div>
           ))}
+          {view.files.map((f) =>
+            // ENG-08@engine FR 11: once nothing of the file is left to confirm, every row of it can be looked at.
+            f.engine?.length === 0 ? (
+              <FileRows
+                key={f.fileId}
+                batchId={batchId}
+                fileId={f.fileId}
+                file={f.name}
+                answered={step.reopened.has(f.fileId)}
+                named={view.files.length > 1}
+                statusSaid={checked.has(f.fileId)}
+                onReading={checked.has(f.fileId) ? ignoreReading : onReading}
+                round={step.round}
+                typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
+                typed={typed.get(f.fileId)?.length ?? 0}
+                posting={step.posting.has(f.fileId)}
+                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
+                failed={
+                  checked.has(f.fileId) && !fromRows.has(f.fileId)
+                    ? null
+                    : (step.cardFailures.get(f.fileId) ?? null)
+                }
+                onAnswer={(parseId, set, clear) => {
+                  const from = view;
+                  sentFrom(f.fileId, true);
+                  return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
+                    if (done) focusBlock.current = { id: "engine-next", from };
+                    return done === "saved";
+                  });
+                }}
+              />
+            ) : null,
+          )}
           {view.files.map((f) => {
             const choice = fillChoiceOf(view.data.get(f.fileId)?.decisions ?? [], f.fileId);
             return choice ? (
@@ -968,13 +1105,14 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         status={status}
         primary={{
           label: t("importReview.apply"),
-          disabled: reason !== null || open1.length > 0 || step.deciding,
+          disabled: reason !== null || open1.length > 0 || step.deciding || step.posting.size > 0,
           reason: reason ?? (open1.length > 0 ? t("importQ.apply.waits") : undefined),
           onClick: () => {
             armApply(batchId);
             spendNewPairs(batchId);
             window.location.assign(hrefFor(importPath(batchId, "result")));
           },
+          ...lookPrimary,
         }}
       />
     </div>

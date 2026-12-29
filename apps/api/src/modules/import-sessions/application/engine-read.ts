@@ -2,6 +2,7 @@
 // for what the new one does not give; a corrected error file is never read here.
 import {
   balanceTarget,
+  REVIEW_ROWS_MAX,
   statementOfEngine,
   withBalance,
   type BothReadings,
@@ -20,7 +21,7 @@ import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { AccountOperation } from "./account-history.ts";
-import { fillFromMemory, type RememberedTable } from "./account-memory.ts";
+import { contradicting, fillFromMemory, type RememberedTable } from "./account-memory.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
@@ -107,7 +108,7 @@ const HINT_READS = 4;
 
 export type EngineAnswer =
   | { readonly refusal: string }
-  | { readonly made: EngineStatement | null; readonly remembered?: readonly RememberedTable[] };
+  | { readonly made: EngineStatement; readonly remembered?: readonly RememberedTable[] };
 
 type Previous = Pick<ReviewBatchesTx, "previousStatement"> & {
   decisions(batchId: string): Promise<readonly Decided[]>;
@@ -133,6 +134,23 @@ export function chosenCurrencyOf(
   return choice?.kind === "account-currency" && !choice.multiCurrency ? choice.currency : null;
 }
 
+/**
+ * ENG-08@engine FR 4: what the engine is told the file's account holds. With no account bound, «Створити рахунок» the
+ * person chose says money (an account made from a file is a current one); a default is no answer of theirs.
+ */
+export function holdsOf(
+  fileId: string,
+  accountId: string | null,
+  debt: boolean,
+  decisions: readonly Decided[],
+): "debt" | "money" | null {
+  if (accountId !== null) return debt ? "debt" : "money";
+  const at = decisionAt(decisions);
+  const into = targetOf(at, fileId, OWN_ACCOUNT);
+  const own = at.get(`file-account:${into.fileId}:${into.key}`);
+  return own?.kind === "file-account" && own.action === "create" && !own.byDefault ? "money" : null;
+}
+
 /** The end of the account's last applied statement; its rows are not kept, so an overlap proves nothing. */
 async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<EnginePrevious | null> {
   if (file.accountId === null || file.debt) return null;
@@ -146,16 +164,16 @@ async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<
 /** What the engine is told of a file, but the country (the old reading's), and what its account holds. */
 async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
   const { accountId, account } = file;
-  const holds: "debt" | "money" | null = accountId === null ? null : file.debt ? "debt" : "money";
-  const chosenCurrency = chosenCurrencyOf(
-    file.fileId,
-    accountId === null ? null : account,
-    await tx.decisions(file.batchId),
-  );
+  const decisions = await tx.decisions(file.batchId);
+  const told = holdsOf(file.fileId, accountId, file.debt, decisions);
+  // Of the bound account alone: an account still to be made has no balance to ask about.
+  const holds = accountId === null ? null : told;
+  const chosenCurrency = chosenCurrencyOf(file.fileId, accountId === null ? null : account, decisions);
   const input: Omit<EngineInput, "country"> = {
     uploadedOn: file.uploadedAt.toISOString().slice(0, 10),
     account: accountId === null || holds === null ? null : { id: accountId, currency: chosenCurrency, holds },
     chosenCurrency,
+    ...(accountId === null && told === "money" && { newAccountHolds: told }),
     previous: await previousOf(tx, file),
   };
   return { input, holds };
@@ -274,7 +292,30 @@ function historyOf(
   };
 }
 
-/** `answer` with what memory offers for the fields it leaves open (ENG-09@engine FR 3): the reading itself is as it was. */
+/**
+ * ENG-09@engine FR 3, FR 4: a file that contradicts memory is looked at before «Застосувати», verified or not. The
+ * engine's reading keeps its own `review`; only what the person is asked changes.
+ */
+function lookedAt(made: EngineStatement, remembered: readonly RememberedTable[]): EngineStatement {
+  const tables = new Set(contradicting(remembered).map((entry) => entry.table));
+  const { checks } = made.parsed;
+  if (tables.size === 0 || !checks.engine) return made;
+  // The engine's own reason stays first; the rows of the contradicting tables are looked at beside its rows.
+  const asked = checks.engine.review;
+  const contradicted = made.engine.tables
+    .filter((t) => tables.has(t.firstRecord))
+    .flatMap((t) => t.operations.map((o) => o.row));
+  const rows = [...new Set([...(asked?.rows ?? []), ...contradicted])]
+    .sort((a, b) => a - b)
+    .slice(0, REVIEW_ROWS_MAX);
+  const engine = { ...checks.engine, review: { reason: asked?.reason ?? "memory-conflict", rows } };
+  return { ...made, review: true, parsed: { ...made.parsed, checks: { ...checks, engine } } };
+}
+
+/**
+ * `answer` with what memory offers for the fields it leaves open and marks on those it contradicts (ENG-09@engine FR 3):
+ * the reading itself is as it was.
+ */
 async function withMemory(
   tx: Previous,
   ports: NewEnginePorts,
@@ -287,9 +328,12 @@ async function withMemory(
   const { accountMemory, readEngine } = ports;
   const { householdId, accountId, account, bytes } = file;
   if (!accountMemory || !readEngine || accountId === null || account === null) return answer;
-  if (!("made" in answer) || !answer.made) return answer;
+  if (!("made" in answer)) return answer;
   const run = (held: EngineAnswers) => readEngine(bytes, input, held);
-  const history = historyOf(tx, ports, file, answer.made);
+  const { made } = answer;
+  const history = historyOf(tx, ports, file, made);
+  const told = (remembered: readonly RememberedTable[]) =>
+    remembered.length > 0 ? { ...answer, made: lookedAt(made, remembered), remembered } : answer;
   try {
     const remembered = await fillFromMemory({
       find: (table) => accountMemory.find(householdId, accountId, table),
@@ -300,11 +344,13 @@ async function withMemory(
       prior: file.remembered,
       reads: file.hintReads ?? HINT_READS,
       ...(history && { history }),
+      failed: (error) => ports.memoryFailed?.(error),
     });
-    return remembered.length > 0 ? { ...answer, remembered } : answer;
+    return told(remembered);
   } catch (error) {
     ports.memoryFailed?.(error);
-    return answer;
+    // A memory that cannot be read now does not take back the look an earlier reading of the batch asked for.
+    return told(contradicting(file.remembered ?? []));
   }
 }
 

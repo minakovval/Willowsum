@@ -6,7 +6,7 @@ import {
   type ReadOptions,
 } from "../../file-parsers/index.ts";
 import { choiceOver, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
-import { chosenCurrencyOf, readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
+import { chosenCurrencyOf, holdsOf, readAnew, readBothAnew, type EngineAnswer } from "./engine-read.ts";
 import type { RememberedTable } from "./account-memory.ts";
 import {
   answersPlain,
@@ -778,9 +778,6 @@ async function readAnswered(
   // The port went off since it was asked.
   if (!answer) throw new BatchStateErrorFor("processing");
   if ("refusal" in answer) throw new ParseRefused(answer.refusal);
-  // The old reading names more accounts than the new one sees and stands, which would take the answers out of reach:
-  // not taken.
-  if (!answer.made) throw new AnswersRefused([{ path: "set.accounts", issue: "SEVERAL_ACCOUNTS" }]);
   const { parsed, engine } = answer.made;
   if (parsed.events.events.length === 0) throw new ParseRefused("NO_TRANSACTIONS");
   return {
@@ -838,7 +835,11 @@ function keepsOwn(
   return carryDecisions(own, review, new Map(), filesWith(reviews, after)).lost.length === 0;
 }
 
-/** The new reading with its checks and account: none for a file bound by its own decision that the reading does not keep. */
+/**
+ * The new reading with its checks and account: none for a file bound by its own decision that the reading does not keep.
+ * ENG-08@engine FR 4: «Створити рахунок» was said of a file of one account. Read as several, the file loses that decision,
+ * so it is read without what it says, and `untold` is the decisions it was read under.
+ */
 async function readFor(
   ctx: ReparseContext,
   cur: Current,
@@ -849,8 +850,19 @@ async function readFor(
   batchId: string,
 ) {
   const { accountId, batchFileId } = cur.parse;
-  const next = await readAgain(ctx, cur, choice);
+  const next: NewReading & { readonly untold?: readonly Decided[] } = await readAgain(ctx, cur, choice);
   const checks = await checksOf(ctx, next.parsed, batchId);
+  if (
+    choice.kind === "answers" &&
+    !choice.decisions &&
+    accountId === null &&
+    checks.accounts !== undefined &&
+    holdsOf(batchFileId, null, false, decisions) !== null
+  ) {
+    const untold = decisions.filter((d) => d.slot !== `file-account:${batchFileId}:${OWN_ACCOUNT}`);
+    const free = await readAgain(ctx, cur, { ...choice, decisions: untold });
+    return { ...free, checks: await checksOf(ctx, free.parsed, batchId), accountId, untold };
+  }
   if (!boundByDecision(accountId, batchFileId, decisions) || keepsOwn(reviews, review, checks, decisions))
     return { ...next, checks, accountId };
   const free = await readAgain(ctx, { ...cur, parse: { ...cur.parse, accountId: null } }, choice);
@@ -1421,8 +1433,21 @@ async function answerGated(
     stored.encoding !== answers.encoding ||
     stored.delimiter !== answers.delimiter;
   let next: Awaited<ReturnType<typeof readFor>>;
+  let untold: readonly Decided[] | undefined;
   for (let reads = 1; ; reads++) {
-    next = await readFor(ctx, cur, { kind: "answers", answers }, review, reviews, decisions, batchId);
+    const choice = { kind: "answers" as const, answers, ...(untold && { decisions: untold }) };
+    next = await readFor(ctx, cur, choice, review, reviews, decisions, batchId);
+    if (next.untold) {
+      // What was answered on the word of the choice that is gone is asked again, as when the person takes it back.
+      untold = next.untold;
+      const told = { currency: null, holds: "money" as const };
+      const left = reopenedByAccount(answers, told, { ...told, holds: null });
+      if (left.dropped.length > 0) {
+        answers = left.answers;
+        reopened.push(...left.dropped);
+        continue;
+      }
+    }
     const rejected = next.engine!.rejected;
     // An encoding or a delimiter the file does not read in is a refusal, never dropped: the tables went with it.
     if (rejected.some((r) => (r.field === "encoding" || r.field === "delimiter") && change.set?.[r.field]))

@@ -34,6 +34,15 @@ describe("ENG-05@engine FR 6: no whole card number leaves on «several»", () =>
     expect(Math.max(...names)).toBeLessThan(13);
   });
 
+  it("in a column of cards, though the digits fail the card check", () => {
+    const wrong = `${VISA.slice(0, -1)}2`;
+    const { blocks } = several(column("Card number", [wrong, MASTER]));
+    expect(blocks.map(({ number, last4 }) => [number, last4])).toEqual([
+      [null, "1112"],
+      [null, "4444"],
+    ]);
+  });
+
   it("in a column of wallets", () => {
     const { blocks } = several(column("Wallet", [`VI${inFours(VISA, "x")}`, inFours(MASTER, "x"), "Cash"]));
     expect(blocks.map(({ number, last4, name }) => [number, last4, name])).toEqual([
@@ -88,6 +97,8 @@ describe("ENG-05@engine FR 5: numbers of accounts that look like sums or dates s
     ["Kontonummer", "1234-56-7890", "1234-56-7891"],
     ["Account ID", "1200.01", "1200.02"],
     ["Account sort code", "20-10-05", "40-11-06"],
+    ["Konto", "1200.01", "1200.02"],
+    ["Konto", "1234-56-7890", "1234-56-7891"],
   ])("«%s» %s and %s", (header, one, two) => {
     const reading = decideAccounts(book([{ rows: column(header, [one, two]) }], { chosen: { id: "a" } }));
     expect(reading.split.basis).toBe("open");

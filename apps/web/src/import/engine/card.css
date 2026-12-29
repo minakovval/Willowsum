@@ -44,3 +44,20 @@
 .imp-read-list p {
   margin: 0;
 }
+/* «Не сходиться»: the rows around the gap and the word about the broken one. */
+.imp-check-cell {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.imp-q > h4 {
+  margin: 0;
+}
+.imp-check-gap {
+  white-space: normal;
+  font-size: var(--ws-text-caption-size);
+  font-weight: 600;
+}
+.imp-check-reason {
+  margin: 0;
+  text-align: end;
+}
