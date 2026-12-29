@@ -16,7 +16,7 @@ import {
   type AccountRef,
 } from "./identity.ts";
 import { blockHeadings, columnPerAccount, DATE, doubtfulColumn, holdsMoney } from "./signs.ts";
-import { ACCOUNT_HEADERS, NUMBER_HEADER } from "./words.ts";
+import { ACCOUNT_HEADERS, BARE_ACCOUNT, NUMBER_HEADER } from "./words.ts";
 
 /** A column with more values than this is not split into accounts (marked ✱ in the PR). */
 export const MAX_ACCOUNTS = 50;
@@ -99,7 +99,7 @@ const sameCells = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((cell, i) => cell === b[i]);
 
 /** The line with the column names: the last header line above the rows. */
-const columnLine = (table: AccountsTable): number =>
+export const columnLine = (table: Pick<AccountsTable, "headerRecords" | "firstRecord">): number =>
   table.headerRecords.reduce((at, index) => (index < table.firstRecord && index > at ? index : at), -1);
 
 /** The account a row's cells of the account columns name; null when they are all empty. */
@@ -193,7 +193,8 @@ function accountColumns(
   const doubtful = names.flatMap((name, i) => {
     const kind = doubtfulColumn(headers[i]!, name);
     if (kind === null) return [];
-    if (!NUMBER_HEADER.test(name) && holdsMoney(input.cells, records, i, DATE)) return [];
+    const numbers = NUMBER_HEADER.test(name) || BARE_ACCOUNT.has(name);
+    if (!numbers && holdsMoney(input.cells, records, i, DATE)) return [];
     if (kind === "card") cards.add(i);
     return [i];
   });

@@ -32,7 +32,7 @@ export { findSheetTables, findTables, layoutOf } from "./table/find.ts";
 export { summaryRows } from "./table/summary.ts";
 export type { FoundTable, SheetTables, TableDoubt, TableRoles } from "./table/find.ts";
 export type { SplitRecord } from "./table/records.ts";
-export { looksUnsplit, NO_VALUE_MARKS } from "./table/values.ts";
+export { isNoValue, looksUnsplit, NO_VALUE_MARKS } from "./table/values.ts";
 export { checkBalanceChain, CHECK_KINDS, compareFigures, isPassed } from "./facts/checks.ts";
 export type {
   BalancePlace,
@@ -186,6 +186,8 @@ export type {
   SkippedSheet,
   Split,
 } from "./accounts/decide.ts";
+export { columnLine } from "./accounts/parts.ts";
+export { columnsBesideSum, columnsPerAccount, rowsOfTwoSums } from "./accounts/signs.ts";
 export { searchTable, SearchError } from "./search/search.ts";
 export type {
   ByRowCurrency,
@@ -235,6 +237,7 @@ export type { SingleByteEncoding } from "./text/tables.ts";
 export { statusOf } from "./status/reading.ts";
 export { fileStatusOf } from "./status/decide.ts";
 export { figureLines, type FigureLine } from "./status/figures.ts";
+export { wordingOf } from "./table/totals.ts";
 export { shownText } from "./accounts/identity.ts";
 export { collectEvidence, figuresDepend } from "./text/evidence.ts";
 export { SINGLE_BYTE_ENCODINGS } from "./text/tables.ts";

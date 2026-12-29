@@ -41,7 +41,7 @@ import { sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
 import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger } from "../ledger.ts";
-import { numberQuestion, numberReader, readNumberCell } from "../numbers/column.ts";
+import { numberQuestion, numberReader, readNumberCell, type NumberColumn } from "../numbers/column.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import { layoutOf, type FoundTable } from "../table/find.ts";
 import { columnRules } from "./column-rules.ts";
@@ -288,6 +288,12 @@ export interface SearchResult {
   /** The bound of checked sets was spent: what is open stays open. */
   readonly exhausted: boolean;
   readonly checkedSets: number;
+  /** Output only, read by nothing in the search: the columns of `dates.columns`, in their order. */
+  readonly dateColumns: readonly number[];
+  /** Output only: how each column of figures was decided to be written. */
+  readonly numberColumns: ReadonlyMap<number, NumberColumn>;
+  /** Output only: what the choice of the amount and balance columns stands on; null — nothing that proves it. */
+  readonly chosenBy: "proof" | "person" | null;
 }
 
 export class SearchError extends DomainError {
@@ -1038,6 +1044,22 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
 
 const signsOf = (direction: Direction): string =>
   direction.rows.map((row) => row.amount?.toString() ?? "?").join(";");
+
+/**
+ * What the choice of columns stands on, for account memory. The role rules call every chosen column proven, also one
+ * that is only the single candidate beside ends that do not add up: here the balance chain must hold, or the printed
+ * ends must prove every sign, and every live set must name the same columns.
+ */
+function chosenBy(context: Context, { read, live }: Chosen): SearchResult["chosenBy"] {
+  if (!read) return null;
+  if (context.input.answers?.roles) return "person";
+  const own = JSON.stringify(read.set);
+  if (!read.clean || live.some((set) => JSON.stringify(set) !== own)) return null;
+  if (read.set.balance !== null)
+    return read.chain.state === "holds" && read.chain.evidential ? "proof" : null;
+  // Printed ends that do not add up leave every row without its amount.
+  return decideAny(read.direction).rows.every((row) => row.amount !== null) ? "proof" : null;
+}
 
 /** The sum opening to closing moves by, when it is neither that of the amounts nor its opposite. */
 function wrongSum(
@@ -2211,5 +2233,8 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     report,
     exhausted: seen.exhausted || work.cut,
     checkedSets: seen.checked,
+    dateColumns: table.dates,
+    numberColumns: new Map([...table.figures].map(([column, f]) => [column, f.number])),
+    chosenBy: chosenBy(context, chosen),
   });
 }

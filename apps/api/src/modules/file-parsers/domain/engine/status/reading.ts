@@ -4,7 +4,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import type { BalanceMeaning } from "../direction/decide.ts";
-import type { BalancePlace } from "../facts/checks.ts";
+import type { BalancePlace, CheckKind } from "../facts/checks.ts";
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import type { Broken, RoleSet } from "../search/enumerate.ts";
@@ -16,12 +16,13 @@ import {
   fileStatusOf,
   QUESTION,
   type FileStatus,
+  type GroupStatus,
   type PreviousStatement,
   type PrintedFigures,
   type StatusGroup,
   type StatusOperation,
 } from "./decide.ts";
-import { daysOf, figureValue, printedFigures, type Days, type FigureLine } from "./figures.ts";
+import { belongs, daysOf, figureValue, printedFigures, type Days, type FigureLine } from "./figures.ts";
 
 /** What the search shows, as far as the status reads it. */
 interface ShownReading {
@@ -193,6 +194,80 @@ function sunk(figures: PrintedFigures, { below }: ReadingStatusInput): PrintedFi
   return { ...figures, opening: under(figures.opening) ?? null, closing: under(figures.closing) ?? null };
 }
 
+/**
+ * What explains the number of a balance on a date in this group: the opening or closing figure a passed check compared,
+ * on a day not after the first operation or not before the last one, and in a proven chain the balance after each row,
+ * keyed by the day of the row.
+ */
+function explained(
+  { operations, figures, balancePlace, balanceMeans }: StatusGroup,
+  { checks }: GroupStatus,
+) {
+  const passed = (kind: CheckKind) => checks.some((check) => check.kind === kind && check.state === "passed");
+  const span = daysOf(
+    operations.map(({ date }) => date),
+    null,
+  );
+  const isEndOn = (end: "opening" | "closing", value: Decimal, on: string) => {
+    const figure = figures[end];
+    if (!span || !passed(`${end}-balance`) || !figure || !("value" in figure)) return false;
+    return figure.value.equals(value) && (end === "opening" ? on <= span.first : on >= span.last);
+  };
+  const days = new Set<string>();
+  if (passed("balance-chain")) {
+    for (const { date, amount, balance } of operations) {
+      if (!date || !balance) continue;
+      // Printed before its row, the balance still has the amount of the row to take.
+      const after =
+        balancePlace === "after"
+          ? balance
+          : amount && (balanceMeans === "debt" ? balance.minus(amount) : balance.plus(amount));
+      if (after) days.add(`${date}:${after.toString()}`);
+    }
+  }
+  return (value: Decimal, on: string) =>
+    isEndOn("opening", value, on) || isEndOn("closing", value, on) || days.has(`${on}:${value.toString()}`);
+}
+
+/**
+ * ENG-07 FR 2, FR 4: a balance on a date that is unread money but for being a figure line (`unreadOf`), and that no
+ * group it may speak of explains, may be a lost operation. None of those groups is «verified»; where it may speak of
+ * none, no group is.
+ */
+function doubtedByDated(
+  { reading, lines }: ReadingStatusInput,
+  groups: readonly StatusGroup[],
+  status: FileStatus,
+  values: ReadonlyMap<string, Decimal>,
+): FileStatus {
+  // A line with no number where amounts stand («no-amount») is no money. A total that nothing adds up to stays in:
+  // `wrongTotals` leaves figure lines out.
+  const loose = new Set(
+    reading.ledger.records
+      .filter((record) => record.class === "unrecognised" && record.reason !== "no-amount")
+      .map((record) => record.index),
+  );
+  for (const { record } of reading.operations) loose.delete(record);
+  const dated = lines.filter((line) => line.kind === "balanceOn" && loose.has(line.record));
+  if (dated.length === 0) return status;
+  const several = groups.length > 1;
+  const explains = groups.map((group, i) => explained(group, status.groups[i]!));
+  const doubted = new Set<number>();
+  for (const line of dated) {
+    const value = values.get(`${line.record}:${line.column}`);
+    const own = [...groups.keys()].filter((i) => belongs(line, { currency: groups[i]!.currency, several }));
+    if (own.length > 0 && value && own.some((i) => explains[i]!(value, line.on!))) continue;
+    for (const i of own.length > 0 ? own : groups.keys()) doubted.add(i);
+  }
+  return fileStatusOf(
+    status.groups.map((group, i) =>
+      doubted.has(i) && group.status === "verified"
+        ? Object.freeze({ ...group, status: "unverified" as const, reason: "amount-unknown" as const })
+        : group,
+    ),
+  );
+}
+
 export function statusOf(input: ReadingStatusInput): FileStatus {
   const { reading, lines, mark, account, balanceMeans } = input;
   const chrono = reading.chronological;
@@ -268,11 +343,12 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
       return value ? [[`${line.record}:${line.column}`, value] as const] : [];
     }),
   );
-  const status = decideStatus({
+  const decided = decideStatus({
     ledger: { records },
     groups,
     cellAt: (record, column) => values.get(`${record}:${column}`) ?? null,
   });
+  const status = doubtedByDated(input, groups, decided, values);
   // The break the search told stands, unless a group already does not add up: one difference for one break.
   return !input.breaks || status.status === "mismatch"
     ? status
