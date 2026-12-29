@@ -80,6 +80,9 @@ export function checkEngines(file: BaselineFile, registry: Registry, reports: Re
       const { switchedOn, oldRetired } = registry;
       (switchedOn && oldRetired ? problems : pending).push(...rateMisses(now.rates).map(named));
       (switchedOn ? problems : pending).push(...silentMisses(now.files).map(named));
+      const control = now.totals["new-held-out"];
+      const hidden = control === undefined ? {} : { "group new-held-out": control };
+      (switchedOn && oldRetired ? problems : pending).push(...silentMisses(hidden).map(named));
     }
   }
   return { problems, excused, pending, notes };

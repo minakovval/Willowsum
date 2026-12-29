@@ -233,6 +233,18 @@ describe("the limits", () => {
     ]);
   });
 
+  it("ENG-12@engine FR 14: once the old engine is retired a silent error in the control group is red though its baseline has it", async () => {
+    const dir = folder({ working: 1, "new-held-out": 1 });
+    const silent = engine("next", (n) =>
+      n === "new-held-out-0.csv" ? { operations: [{ ...answer().operations[0]!, amount: "-11.00" }] } : {},
+    );
+    const kept = registry({ next: silent, switchedOn: true });
+    const missed = "next: group new-held-out: silent error in money or facts: amount 1";
+    expect((await checked(dir, kept, kept)).verdict).toMatchObject({ problems: [], pending: [missed] });
+    const alone = { ...kept, oldRetired: true };
+    expect((await checked(dir, alone, alone)).verdict.problems).toEqual([missed]);
+  });
+
   it("ENG-12@engine FR 14: both engines are measured on the same files and printed beside each other", async () => {
     const dir = folder({ working: 2 });
     const both = registry({
