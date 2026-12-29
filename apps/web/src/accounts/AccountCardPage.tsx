@@ -41,6 +41,7 @@ import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
 import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
 import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
 import { StatementMarks } from "./StatementMark.tsx";
+import { MemoryEntry } from "./memory/MemoryEntry.tsx";
 import { SetOpeningBalanceDialog } from "./SetOpeningBalanceDialog.tsx";
 import { UpdateBalanceDialog } from "./UpdateBalanceDialog.tsx";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
@@ -510,6 +511,7 @@ function InfoCard({ account: a }: { account: AccountDetail }) {
           </div>
         ))}
       </dl>
+      <MemoryEntry accountId={a.id} />
     </section>
   );
 }

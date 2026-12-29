@@ -1,0 +1,79 @@
+import type { paths } from "@willowsum/api-contract";
+import type { MessageKey, Translate } from "@willowsum/i18n";
+
+/** Account memory as the web reads it (ENG-09@engine FR 6, FR 13): the list's formats and their fields. */
+export type Format =
+  paths["/v1/import/accounts/{accountId}/formats"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
+export type Field = Format["fields"][number];
+export type FieldName = Field["field"];
+export type Side = "in" | "out";
+export type Meaning = "passed" | "pending" | "void";
+export type Direction =
+  { rule: "as-marked" | "reversed" | "columns" } | { rule: "type"; types: { value: string; side: Side }[] };
+export type CurrencyValue = { kind: "one"; code: string } | { kind: "by-row"; rest: string | null };
+export type State = { value: string; meaning: Meaning };
+
+export const fieldName = (t: Translate, name: FieldName): string =>
+  t(`accountMemory.field.${name}` as MessageKey);
+
+export function columnName(t: Translate, format: Format, column: number): string {
+  const name = format.columns.find((c) => c.column === column)?.name;
+  return name
+    ? t("accountMemory.column.named", { name })
+    : t("accountMemory.column.numbered", { number: String(column) });
+}
+
+export const delimiterKey = (d: string): MessageKey =>
+  `accountMemory.delimiter.${d === "," ? "comma" : d === ";" ? "semicolon" : d === "\t" ? "tab" : "pipe"}`;
+
+export const encodingName = (code: string): string =>
+  code.replace(/^utf|^windows|^cp|^koi8/, (m) => (m === "windows" ? "Windows" : m.toUpperCase()));
+
+/** A remembered value in a person's words; `columns` are those the value stands on. */
+export function valueText(
+  t: Translate,
+  format: Format,
+  name: FieldName,
+  value: unknown,
+  columns: readonly number[],
+): string {
+  const of = (key: string) => t(`accountMemory.${key}` as MessageKey);
+  switch (name) {
+    case "encoding":
+      return encodingName(String(value));
+    case "delimiter":
+      return t(delimiterKey(String(value)));
+    case "headerRows":
+      return String(value);
+    case "dateOrder":
+    case "amount":
+    case "balance":
+    case "fee":
+    case "balanceMeaning":
+      return of(`${name}.${String(value)}`);
+    case "number":
+      return of(value === "." ? "number.dot" : "number.comma");
+    case "primaryDate":
+      return columns.map((c) => columnName(t, format, c)).join(", ");
+    case "direction": {
+      const d = value as Direction;
+      return d.rule === "type"
+        ? d.types.map((w) => `«${w.value}»: ${of(`side.${w.side}`)}`).join(", ")
+        : of(`direction.${d.rule}`);
+    }
+    case "currency": {
+      const c = value as CurrencyValue;
+      if (c.kind === "one") return c.code;
+      return c.rest ? t("accountMemory.currency.byRowRest", { code: c.rest }) : of("currency.byRow");
+    }
+    case "states":
+      return (value as State[]).map((s) => `«${s.value}»: ${of(`state.${s.meaning}`)}`).join(", ");
+    case "roles":
+      return (value as string[])
+        .map(
+          (role, i) =>
+            `${columnName(t, format, columns[i]!)}: ${t(`importRules.role.${role}` as MessageKey)}`,
+        )
+        .join("; ");
+  }
+}
