@@ -4409,10 +4409,12 @@ export const en: Messages = {
   "importAccounts.engine.intro":
     "Accounts in your files: {count}. Choose where the transactions of each one go.",
   "importAccounts.engine.answer": "Your answer:",
+  "importAccounts.engine.suggestion": "Suggested:",
   "importAccounts.engine.change": "Change: {name}",
   "importAccounts.engine.choose": "Which account this is: {name}",
   "importAccounts.engine.other": "Another account or currency",
   "importAccounts.engine.decide": "Choose what to do",
+  "importAccounts.engine.firstRow": "{name}, first row {row}",
   "importAccounts.engine.created": "Create an account in {currencies}",
   "importAccounts.engine.why.number": "The same last 4 digits",
   "importAccounts.engine.moneyOrDebt": "Is the balance your money or your debt?",
@@ -4436,6 +4438,8 @@ export const en: Messages = {
   "importAccounts.column.removed": "Column removed from the accounts: its rows are not imported.",
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",
+  "importAccounts.parseUnread.title": "Could not read how the files were parsed",
+  "importAccounts.parseUnread.text": "Until this is read, the step saves nothing by itself.",
   "importAccounts.saveFailed": "Error: could not save the choice. Try again.",
   "importAccounts.currency.unknown":
     "The currency of this account was not recognised, so it cannot be created yet. Choose an existing account or skip it.",
@@ -6384,6 +6388,11 @@ export const en: Messages = {
   "importCard.confirm": "Confirm",
   "importCard.again": "needs confirming again",
   "importCard.saving": "Saving the answer…",
+  "importCard.sumsDropped.title": "The amounts you entered no longer apply",
+  "importCard.sumsDropped.text":
+    "The file was read differently, so the rows where you entered an amount are skipped again. Enter the amounts again.",
+  "importCard.nothingLeft.title": "Answer not saved: nothing would be left to import from this file",
+  "importCard.nothingLeft.text": "Choose an account or remove the file on the “Files” step.",
   "importCard.conflict": "The file was read again meanwhile. Check the variants and pick again.",
   "importCard.failed.network": "The answer was not saved: no connection to the server.",
   "importCard.failed.server": "The answer was not saved: the server could not take it.",

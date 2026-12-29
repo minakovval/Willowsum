@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
+import type { AccountRow } from "./accountsApi.ts";
 import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
 import { JoinedNote, JoinedSummary, OfferNote } from "./AccountJoin.tsx";
 import { AccountProposal } from "./AccountProposal.tsx";
@@ -38,8 +39,9 @@ import {
   type Shown,
 } from "./accountsModel.ts";
 import { rowsText } from "./model.ts";
-import { isEngineRow, useAccountsStep } from "./useAccountsStep.ts";
+import { isEngineRow, sameListed, useAccountsStep } from "./useAccountsStep.ts";
 import { AccountCard } from "./engine/AccountCard.tsx";
+import { AnswerNotes, useAnswerNotes } from "./engine/AnswerNotes.tsx";
 import { AccountQuestion, useEngineAnswer } from "./engine/AccountQuestion.tsx";
 import { questionsHere, variantsOf } from "./engine/accountQuestions.ts";
 import { useWalletMoves } from "./useWalletMoves.ts";
@@ -95,10 +97,12 @@ function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
  */
 export function AccountsStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
-  const step = useAccountsStep(batchId);
+  // ENG-08@engine FR 7: what an answer made the person choose or type again.
+  const notes = useAnswerNotes();
+  const step = useAccountsStep(batchId, notes.answered, notes.chosenAgain);
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
-  const answer = useEngineAnswer(batchId, step.refresh);
+  const answer = useEngineAnswer(batchId, step.refresh, notes.answered);
   /** The cards whose «Інший рахунок або валюта» is open. */
   const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
   /** The row whose account currency is being changed (FR 7). */
@@ -160,16 +164,32 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   // ENG-08@engine FR 4: the accounts of files read by the new engine are cards, with the file's own questions.
   const isCard = (s: Shown) => isEngineRow(s.row, step.engine);
   const cards = shown.filter(isCard);
-  const questions = [...step.engine].flatMap(([fileId, file]) => questionsHere(fileId, file));
+  // A file none of whose accounts is imported asks nothing more: its open questions neither show nor hold «Далі».
+  const leftOut = (fileId: string) => {
+    const of = step.rows.filter((r) => r.parts.some((p) => p.fileId === fileId));
+    return of.length > 0 && of.every((r) => choices.get(rowId(r))?.action === "skip");
+  };
+  const questions = [...step.engine].flatMap(([fileId, file]) =>
+    questionsHere(fileId, file).filter((q) => q.answered !== null || !leftOut(fileId)),
+  );
   const asked = questions.filter((q) => q.answered === null);
   const counted = shown.filter((s) => !isCard(s) || choices.has(s.id));
   const made = createdCount(counted);
   const lacking = lackingCount(counted);
-  const blocked = step.waiting.length > 0 || step.unresolved > 0 || asked.length > 0;
+  // While the parse is unread «Далі» reads it again, so nothing holds it.
+  const blocked = !step.parseUnread && (step.waiting.length > 0 || step.unresolved > 0 || asked.length > 0);
   // A file with one account asks its questions in that account's card; of several, nothing says whose a row is.
   const onlyCard = (fileId: string) => {
     const of = cards.filter((s) => s.row.parts.some((p) => p.fileId === fileId));
     return of.length === 1 && of[0]!.row.parts.length === 1 ? of[0]!.id : null;
+  };
+  // Two accounts of one file with the same name, days and currency say the first row of each.
+  const nameOf = (r: AccountRow) => {
+    const { fileId, key } = r.parts[0]!;
+    const first = step.engine.get(fileId)?.rows.get(key ?? "own");
+    const twin = step.rows.some((x) => x !== r && x.parts[0]!.fileId === fileId && sameListed(r, x));
+    const name = r.name ?? t("importAccounts.unnamed");
+    return twin && first ? t("importAccounts.engine.firstRow", { name, row: first }) : name;
   };
   const question = (q: (typeof questions)[number]) => (
     <AccountQuestion
@@ -248,7 +268,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const choice: Choice = bare ? { action: "existing" } : (choices.get(id) ?? s.choice);
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
-    const name = r.name ?? t("importAccounts.unnamed");
+    const name = nameOf(r);
     const noCurrency = choice.action === "create" && currencyUnknown(r);
     const creating = choice.action === "create" && !noCurrency;
     const currency = currencyFact(s);
@@ -442,7 +462,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 placeholder={t("importAccounts.merge.placeholder")}
                 options={targets.map((x) => ({
                   value: rowId(x),
-                  label: x.name ?? t("importAccounts.unnamed"),
+                  label: nameOf(x),
                 }))}
                 onChange={(v) => {
                   const target = targets.find((x) => rowId(x) === v);
@@ -576,6 +596,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             </>
           )
         }
+        suggested={step.suggested.has(id)}
         variants={variantsOf(r, existing, block === null).map((v) => ({
           key: v.account?.id ?? "create",
           label: v.account ? (
@@ -640,6 +661,16 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 ? "importAccounts.blocked.member.text"
                 : "importAccounts.blocked.plan.text",
           )}
+        />
+      ) : null}
+      <AnswerNotes notes={notes} />
+      {step.parseUnread ? (
+        <Banner
+          tone="warning"
+          inline
+          title={t("importAccounts.parseUnread.title")}
+          text={t("importAccounts.parseUnread.text")}
+          action={{ label: t("importCard.retry"), onAction: step.refresh }}
         />
       ) : null}
       {refusedRows.length > 0 ? (
@@ -765,7 +796,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           label: t("import.footer.nextTo", {
             step: (row.find((r) => r.id === next)?.label ?? "").toLocaleLowerCase(locale),
           }),
-          onClick: () => void step.leave(() => window.location.assign(stepHref(batchId, next))),
+          onClick: () =>
+            step.parseUnread
+              ? step.refresh()
+              : void step.leave(() => window.location.assign(stepHref(batchId, next))),
           disabled: blocked,
           reason,
         }}

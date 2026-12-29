@@ -50,7 +50,11 @@ export function reoffered(c: Choice, before: AccountRow, now: AccountRow): Choic
     ([currency, amount]) => !(old && currency === old.currency && amount === old.amount),
   );
   const balances = { ...(offer ? { [offer.currency]: offer.amount } : {}), ...Object.fromEntries(typed) };
-  return { action: "create", ...(Object.keys(balances).length > 0 ? { balances } : {}) };
+  return {
+    action: "create",
+    ...(c.byDefault ? { byDefault: true as const } : {}),
+    ...(Object.keys(balances).length > 0 ? { balances } : {}),
+  };
 }
 
 /**

@@ -8,6 +8,7 @@ import type { Failure } from "../useReviewStep.ts";
 import { mergedAnswers, type CardField, type CardModel, type Option, type Sentence } from "./cardModel.ts";
 import type { Answers } from "./readingApi.ts";
 import "./card.css";
+import { AnswerFailed } from "./AnswerNotes.tsx";
 
 export interface CardFailure {
   /** The file was read again meanwhile (409): the card shows the new reading. */
@@ -183,7 +184,15 @@ export function ConfirmCard(props: {
   };
 
   return (
-    <section className="ws-card imp-q" aria-labelledby={`engine:${fileId}-h`} data-blocking>
+    <section
+      className="ws-card imp-q"
+      aria-labelledby={`engine:${fileId}-h`}
+      data-blocking
+      // A held Enter opens the variants, and its repeats must not choose the one that takes the focus.
+      onKeyDown={(e) => {
+        if (e.repeat && e.key === "Enter") e.preventDefault();
+      }}
+    >
       <h3 id={`engine:${fileId}-h`} tabIndex={-1} data-engine-next={several ? undefined : true}>
         {title}
       </h3>
@@ -219,16 +228,7 @@ export function ConfirmCard(props: {
       {failed?.conflict ? <Banner tone="warning" title={t("importCard.conflict")} /> : null}
       {failed && !failed.conflict ? (
         <div ref={retryBox}>
-          <Banner
-            tone="error"
-            title={t(failed.failure.network ? "importCard.failed.network" : "importCard.failed.server")}
-            text={
-              failed.failure.supportId
-                ? t("importCard.failed.code", { code: failed.failure.supportId })
-                : undefined
-            }
-            action={sent ? { label: t("importCard.retry"), onAction: () => answer(sent) } : undefined}
-          />
+          <AnswerFailed failure={failed.failure} onRetry={sent ? () => answer(sent) : undefined} />
         </div>
       ) : null}
       <div className="imp-q-foot">
