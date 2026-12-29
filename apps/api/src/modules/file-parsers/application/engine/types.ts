@@ -1,6 +1,8 @@
 // What the composed reading of the new engine takes and returns (ENG-08). Plain JSON on both sides: it crosses the
 // isolated worker's boundary and a later step stores the answers. Money is a decimal string, never a number.
 import type {
+  Basis,
+  Because,
   DateOrder,
   DecimalMark,
   DirectionAnswer,
@@ -186,10 +188,11 @@ export interface EngineTable {
     readonly role: string | null;
     readonly formatSign?: true;
     /**
-     * Of the role alone: a side that follows from a person's answer about money or debt may still say `proof` here, so
-     * memory stores and compares `facts`. This, `look` and `facts` are absent in a reading stored before they were told.
+     * How the role is known, shown on the card (ENG-06@engine FR 7). Of the role alone: a side that follows from a person's answer about money or debt may still say `proof` here, so
+     * memory stores and compares `facts`. These, `look` and `facts` are absent in a reading stored before they were told.
      */
-    readonly basis?: "proof" | "strong" | "person" | "open";
+    readonly basis?: Basis;
+    readonly because?: Because;
     readonly look?: EngineLook;
   }[];
   readonly facts?: EngineFacts;
