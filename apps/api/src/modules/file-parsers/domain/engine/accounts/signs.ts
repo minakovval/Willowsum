@@ -2,6 +2,7 @@
 // them, amounts in a column per account, blocks under bare headings. A sign only asks «one account or several».
 import { monthOfName } from "../dates/month-names.ts";
 import type { LedgerRecord } from "../ledger.ts";
+import { columnsOfAmount, type AmountColumns } from "../search/enumerate.ts";
 import { mentionsBalance, wordingOf } from "../table/totals.ts";
 import { DIRECTION_WORDS } from "../table/figure-words.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
@@ -16,6 +17,7 @@ import {
   CARD_OF_OPERATION,
   CARD_WORD,
   MAY_NAME_ACCOUNTS,
+  MEASURE_HEADER,
   NOT_ACCOUNT,
   NOT_OWN_CARD,
   NUMBER_HEADER,
@@ -117,10 +119,9 @@ function isBalanceOf(
   cells: readonly (readonly string[])[],
   rows: readonly number[],
   column: number,
-  rowCents: ReadonlyMap<number, bigint>,
+  moved: (row: number) => bigint,
 ): boolean {
   const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
-  const moved = (row: number) => rowCents.get(row)! - at(row, column);
   const follows = (newestFirst: boolean) =>
     rows.every((row, i) => {
       if (i === 0) return true;
@@ -129,6 +130,33 @@ function isBalanceOf(
       return newestFirst ? -step === moved(before) : step === moved(row);
     });
   return rows.length > 2 && (follows(false) || follows(true));
+}
+
+/**
+ * For a look under a name nobody knows: a balance whose chain breaks in a few places (a row left out) is still one. A
+ * row that moves nothing beside a column that stays proves nothing, so only the other links are counted.
+ */
+function mostlyBalanceOf(
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  column: number,
+  moved: (row: number) => bigint,
+): boolean {
+  const at = (row: number) => centsOf(cells[row]![column] ?? "");
+  const follows = (newestFirst: boolean) => {
+    let held = 0;
+    let broken = 0;
+    for (let i = 1; i < rows.length; i++) {
+      const [before, row] = [rows[i - 1]!, rows[i]!];
+      const step = newestFirst ? at(before) - at(row) : at(row) - at(before);
+      const by = moved(newestFirst ? before : row);
+      if (step !== by) broken++;
+      else if (step !== 0n) held++;
+      if (broken * 4 > rows.length - 1) return false;
+    }
+    return held > 1 && held >= broken * 3;
+  };
+  return follows(false) || follows(true);
 }
 
 /**
@@ -152,7 +180,9 @@ export function columnsPerAccount(
   const rowCents = new Map(
     rows.map((row) => [row, found.reduce((sum, one) => sum + centsOf(cells[row]![one] ?? ""), 0n)]),
   );
-  const balance = found.find((column) => isBalanceOf(cells, rows, column, rowCents));
+  const balance = found.find((column) =>
+    isBalanceOf(cells, rows, column, (row) => rowCents.get(row)! - centsOf(cells[row]![column] ?? "")),
+  );
   const sums = found.filter((column) => column !== balance);
   return sums.length > 1 ? sums : [];
 }
@@ -173,51 +203,86 @@ export const rowsOfTwoSums = (
 /** «0012» and a long run of digits are codes, not sums. */
 const CODE = /^(?:0\d|\d{10})/;
 
+/** For a look alone: a sum with decimals, also bare («.50») or followed by one word («500.00 гривень»). */
+const LOOKS_PAID =
+  /^[-+−(]?\s?(?:(?:\p{Sc}|[A-Z]{3})\s?)?[-+−]?(?:\d{1,3}(?:[\s,.'’]\d{3})+|\d*)[.,]\d{1,2}\)?-?(?:\s?(?:\p{Sc}|\p{L}{1,12}\.?))?\)?$/u;
+
 /**
  * Whether nine in ten of the filled cells of a column are figures, as the old reading told a column of an account: with
- * or without decimals («-10», «150000.00»), with a currency or its word («-500 грн»), among a few remarks.
+ * or without decimals («-10», «150000.00»), with a currency or its word («-500 грн»), among a few remarks; a short table
+ * may hold one remark beside two figures. With `strict` figures with no decimals may not outnumber those with them:
+ * under no name to tell them, such numbers are codes or counts.
  */
 function holdsFigures(
   cells: readonly (readonly string[])[],
   rows: readonly number[],
   column: number,
+  strict: boolean,
 ): boolean {
   let figures = 0;
   let others = 0;
+  let whole = 0;
   for (const row of rows) {
     const text = (cells[row]![column] ?? "").trim();
     if (NOTHING.test(text) || isNoValue(text)) continue;
-    if (!CODE.test(text) && rowShape(text) === "figure") figures++;
-    else if (++others * 10 > rows.length) return false;
+    const paid = !CODE.test(text) && LOOKS_PAID.test(text);
+    const figure = paid || (!CODE.test(text) && rowShape(text) === "figure");
+    if (strict ? paid : figure) figures++;
+    else if (strict && figure) whole++;
+    else if (++others > 1 && others * 10 > rows.length) return false;
   }
-  return figures > 0 && others * 9 <= figures;
+  return figures > 0 && whole <= figures && (others * 9 <= figures || (others === 1 && figures > 1));
 }
 
 /**
- * ENG-08@engine AC 20: the columns beside the column of the sum that may hold another account's sums, when the sum
- * itself stands under a name of its own («Cash», not «Amount»). For a look alone, never for the account question: one
- * sum is enough, and it may be printed without decimals.
+ * ENG-08@engine AC 20: the columns beside those of the sum that may hold another account's sums. For a look alone, never
+ * for the account question: one sum is enough. Whole numbers count only when the sum itself stands under a name of its
+ * own («Cash», not «Amount») and so does the other column; else decimals are asked of it.
  */
 export function columnsBesideSum(
   headers: readonly string[],
   cells: readonly (readonly string[])[],
   rows: readonly number[],
-  taken: number,
+  amount: AmountColumns,
+  read: ReadonlySet<number>,
 ): number[] {
-  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return [];
-  const named = (column: number) => {
-    const name = (headers[column] ?? "").trim();
-    return name !== "" && name.length <= LONGEST_HEADER && /\p{L}/u.test(name) && !namesFigure(name);
-  };
-  if (!named(taken)) return [];
-  const others = headers.flatMap((header, column) => {
-    if (column === taken || !named(column) || NUMBER_HEADER.test(header.toLowerCase())) return [];
-    if (!holdsFigures(cells, rows, column)) return [];
-    const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
-    const cents = new Map(rows.map((row) => [row, at(row, taken) + at(row, column)]));
-    return isBalanceOf(cells, rows, column, cents) ? [] : [column];
+  const taken = columnsOfAmount(amount);
+  const headed = headers.some((header) => rolesOfHeader(header).length > 0);
+  const named = (name: string) => name !== "" && /\p{L}/u.test(name);
+  const own = (name: string) => named(name) && name.length <= LONGEST_HEADER && !namesFigure(name);
+  const loose = headed && typeof amount === "number" && own((headers[amount] ?? "").trim());
+  const width = rows.reduce((widest, row) => Math.max(widest, cells[row]!.length), headers.length);
+  const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
+  // A pair moves the balance by one of its columns less the other, whichever sign they are printed with; the reading
+  // may have the sides either way round, so both are tried.
+  const size = (cents: bigint) => (cents < 0n ? -cents : cents);
+  const pair = (row: number, one: { readonly in: number; readonly out: number }) =>
+    size(at(row, one.in)) - size(at(row, one.out));
+  const moves =
+    typeof amount === "number"
+      ? [(row: number) => at(row, amount)]
+      : [(row: number) => pair(row, amount), (row: number) => -pair(row, amount)];
+  const others = Array.from({ length: width }, (_, column) => column).filter((column) => {
+    if (taken.includes(column)) return false;
+    const header = headers[column] ?? "";
+    const name = header.trim();
+    if (named(name) && (!own(name) || NUMBER_HEADER.test(header.toLowerCase()))) return false;
+    // Only beside a sum under a known name: beside «Cash» the question of accounts asks about such a column too.
+    if (!loose && MEASURE_HEADER.test(name.toLowerCase())) return false;
+    const strict = !loose || !named(name);
+    // With no name to tell it, a column the reading took for dates or the balance holds no other sum.
+    if ((strict && read.has(column)) || !holdsFigures(cells, rows, column, strict)) return false;
+    // Nothing is summed ahead: most columns stop at their first link, and a file may have hundreds of them.
+    const isBalance = strict ? mostlyBalanceOf : isBalanceOf;
+    return !moves.some((moved) => isBalance(cells, rows, column, moved));
   });
-  return others.length > 0 ? [taken, ...others] : [];
+  // Columns that add up to the sum in every row are its parts, not more money: a row with two of them is named already.
+  const parts =
+    !loose &&
+    typeof amount === "number" &&
+    others.length > 1 &&
+    rows.every((row) => others.reduce((sum, one) => sum + at(row, one), 0n) === at(row, amount));
+  return parts ? [] : others;
 }
 
 const SECTION: ReadonlySet<string> = new Set(
