@@ -37,6 +37,7 @@ export const MAX_HEIGHT = 4000;
 export const OPENS = {
   Date: 760,
   Dialog: 900,
+  Field: 1360,
   FilterBar: 620,
   MoreActions: 520,
   PeriodPicker: 640,
