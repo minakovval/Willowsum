@@ -156,6 +156,11 @@ export function useQuestionsStep(batchId: string) {
   // What an answer of the card made the person choose again, by file.
   const [lost, setLost] = useState<ReadonlyMap<string, Answered["decisionsLost"]>>(new Map());
   const [reopened, setReopened] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  /** The person has answered about these files again: the note about what to choose anew has been acted on. */
+  const chosenAgain = useCallback(
+    (ids: readonly string[]) => setLost((m) => new Map([...m].filter(([id]) => !ids.includes(id)))),
+    [],
+  );
 
   useEffect(() => {
     let live = true;
@@ -309,11 +314,12 @@ export function useQuestionsStep(batchId: string) {
           return false;
         }
       }
+      chosenAgain(decisions.flatMap((d) => ("fileId" in d && d.fileId ? [d.fileId] : [])));
       setRound((n) => n + 1);
       setDeciding(false);
       return true;
     },
-    [api, batchId],
+    [api, batchId, chosenAgain],
   );
 
   /** ENG-08@engine FR 5, FR 7: one tap about a reading shown; on 409 nothing is taken and the card says so. */
@@ -327,13 +333,14 @@ export function useQuestionsStep(batchId: string) {
       const o = await bounded(request());
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
       if (!o.ok) setCardFailures((m) => new Map(m).set(fileId, { conflict, failure: failureOf(o) }));
+      if (o.ok) chosenAgain([fileId]);
       if (o.ok || conflict) {
         answered.current.add(fileId);
         setRound((n) => n + 1);
       } else release([fileId]);
       return { data: o.ok ? o.data : null, again: o.ok || conflict };
     },
-    [release],
+    [release, chosenAgain],
   );
 
   const answerCard = useCallback(

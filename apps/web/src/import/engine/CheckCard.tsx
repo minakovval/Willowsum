@@ -33,7 +33,7 @@ export interface CheckCardProps {
   readonly onAnswer: (parseId: string, ...answer: Parameters<ReadRowsProps["onAnswer"]>) => Promise<boolean>;
 }
 
-/** «Не сходиться» (ENG-07@engine FR 14); the app never adds the missing operation. */
+/** «Не сходиться» (ENG-07@engine FR 8); the app never adds the missing operation. */
 export function CheckCard(props: CheckCardProps) {
   const { id, checksum, file } = props;
   const { t, locale } = useI18n();
@@ -46,15 +46,20 @@ export function CheckCard(props: CheckCardProps) {
   const answers = useAnswers(drafts);
   const shown = reading !== null && typeof reading === "object" ? reading : null;
   const bad = shown?.status.groups.find((g) => g.status === "mismatch");
-  const difference = checksum.difference ?? bad?.difference?.value ?? null;
+  // Of the reading shown alone: the choice goes with its `parseId`, the step may still hold an older difference.
+  const difference = bad?.difference?.value ?? null;
   const currency = bad?.currency ?? shown?.status.groups[0]?.currency ?? null;
   const sum = difference && currency ? sumText(locale, difference, currency) : (difference ?? "");
   // Until the reading says what kind of check failed, the figure is not shown: it may be a count.
-  const heading = shown
-    ? (countOut(t, locale, bad?.difference ?? null) ?? t("importCheck.title", { difference: sum }))
+  const heading = bad?.difference
+    ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
     : t("importRead.status.mismatch.short");
   return (
-    <section className="ws-card imp-q" aria-labelledby={`${id}-h`} data-blocking>
+    <section
+      className="ws-card imp-q"
+      aria-labelledby={`${id}-h`}
+      data-blocking={checksum.blocking || undefined}
+    >
       <h3 id={`${id}-h`} tabIndex={-1}>
         {heading}
       </h3>
@@ -66,7 +71,15 @@ export function CheckCard(props: CheckCardProps) {
       {props.failed ? (
         <Banner
           tone={props.failed.conflict ? "warning" : "error"}
-          title={t(props.failed.conflict ? "importCheck.changed" : "importReview.error.decision")}
+          title={t(
+            props.failed.conflict
+              ? "importCheck.changed"
+              : `importCard.failed.${props.failed.failure.network ? "network" : "server"}`,
+          )}
+          {...(!props.failed.conflict &&
+            props.failed.failure.supportId && {
+              text: t("importCard.failed.code", { code: props.failed.failure.supportId }),
+            })}
           {...(!props.failed.conflict &&
             answers.retry && { action: { label: t("importCard.retry"), onAction: answers.retry } })}
         />

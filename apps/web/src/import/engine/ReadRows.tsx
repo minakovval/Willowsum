@@ -226,7 +226,14 @@ function ReadRows(
   const listProps = { ...props, onAnswer, keep };
   const id = useId();
   // Nothing skipped and another card of the file already shows its rows: this one would only repeat them.
-  if (props.statusSaid && !failed && toLookAt(reading) === 0 && answered.length === 0) return null;
+  if (
+    props.statusSaid &&
+    !failed &&
+    toLookAt(reading) === 0 &&
+    answered.length === 0 &&
+    skippedSheets.length === 0
+  )
+    return null;
   const title = t("importRead.title", { rows: rowsText(t, locale, counts.operations + skipped) });
   return (
     <section className="ws-card imp-q" aria-labelledby={id}>

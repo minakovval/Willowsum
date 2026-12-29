@@ -353,6 +353,158 @@ describe("ENG-08@engine: «Не сходиться»", () => {
   });
 });
 
+describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or unsent", () => {
+  /** The `n`-th post of a choice never comes back. */
+  const holdPost = (client: ReturnType<typeof api>["client"], n: number) => {
+    let posts = 0;
+    const post = client.POST.bind(client) as (path: string, init: unknown) => unknown;
+    Object.assign(client, {
+      POST: (path: string, init: unknown) =>
+        path.endsWith("/decisions") && ++posts === n ? new Promise(() => {}) : post(path, init),
+    });
+    return () => posts;
+  };
+
+  it("ENG-08@engine AC18: «Застосувати» waits while a changed balance choice is on its way", async () => {
+    const { client } = api({ reading: gap(), mismatch: true }, operations);
+    holdPost(client, 2);
+    show(client);
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("button", { name: /^Показати всі операції/ });
+    await userEvent.click(within(c).getAllByRole("radio")[0]!);
+    await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(within(c).getAllByRole("radio")[1]!);
+    expect(apply().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("ENG-08@engine FR11: a second balance choice is not sent while the first is on its way", async () => {
+    const { client } = api({ reading: gap(), mismatch: true }, operations);
+    const sent = holdPost(client, 1);
+    show(client);
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("button", { name: /^Показати всі операції/ });
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getAllByRole("radio")[0]!);
+    expect(sent()).toBe(1);
+  });
+
+  it("ENG-08@engine FR11: a skipped sheet is named even when no row of the file was skipped", async () => {
+    const reading = {
+      ...gap(),
+      counts: { operations: 4, skipped: [], unplaced: 0 },
+      skippedSheets: [{ name: "March", reason: "rows-unread" }],
+    };
+    show(api({ reading, mismatch: true }, operations).client);
+    await card(/^Не сходиться на/);
+    expect(await screen.findByText("March")).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR11: a reading loaded later than the step shows its own difference, and the choice goes to it", async () => {
+    let asked = 0;
+    const later = { ...printed("balance-chain", "9000.00"), parseId: PARSE2 };
+    const { client, calls } = api(
+      { reading: gap(), mismatch: true },
+      {
+        ...operations,
+        [`GET ${FILE}/reading`]: (): Reply =>
+          asked++ === 0 ? problem(500, "INTERNAL_ERROR") : { status: 200, body: { reading: later } },
+      },
+    );
+    show(client);
+    const c = await card(/^Не сходиться/);
+    await userEvent.click(await within(c).findByRole("button", { name: /Спробувати|Повторити/ }));
+    await within(c).findByRole("button", { name: /^Показати всі операції/ });
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([{ kind: "balance", fileId: F1, choice: "keep", parseId: PARSE2 }]),
+    );
+    expect(plain(within(c).getByRole("heading", { level: 3 }).textContent)).toBe(
+      "Не сходиться на 9 000,00 €",
+    );
+  });
+
+  it("ENG-08@engine FR7: the note about choices to make again goes once the file is answered again", async () => {
+    const reading = { ...gap(), answers: { tables: { "0": { dateOrder: "mdy" as const } } } };
+    const { client } = api(
+      { reading, mismatch: true, after: reading, lost: [{ kind: "row", count: 2, accounts: [] }] },
+      operations,
+    );
+    show(client);
+    const rows = await card(/^У файлі/);
+    await open(rows, /^Операції: 4$/);
+    await open(rows, /^Змінити відповідь: /);
+    await screen.findByText("Доведеться вибрати заново: 2");
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("button", { name: /^Показати всі операції/ });
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await waitFor(() => expect(screen.queryByText("Доведеться вибрати заново: 2")).toBeNull());
+  });
+
+  it("ENG-08@engine FR11: an answered card no longer stands as blocking", async () => {
+    show(api({ reading: gap(), mismatch: true }, operations).client);
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("button", { name: /^Показати всі операції/ });
+    expect(c.hasAttribute("data-blocking")).toBe(true);
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await waitFor(() => expect(c.hasAttribute("data-blocking")).toBe(false));
+  });
+
+  it("ENG-08@engine edge case 10: a failed balance choice says why, with the support code", async () => {
+    const { client } = api(
+      { reading: gap(), mismatch: true },
+      {
+        ...operations,
+        [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(500, "INTERNAL_ERROR"),
+      },
+    );
+    show(client);
+    const c = await card(/^Не сходиться на/);
+    await within(c).findByRole("button", { name: /^Показати всі операції/ });
+    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    const alert = await within(c).findByRole("alert");
+    expect(alert.textContent).toMatch(/Код: \S/);
+  });
+
+  /** A field still open, and the server already asks about the sum: the older frame stands for it. */
+  const openAndOut = (over: Partial<Model> = {}) => {
+    const reading = { ...gap(), open: readingOf([{ field: "date-order", variants: [fieldD("dmy")] }]).open };
+    const made = api({ reading, after: reading, mismatch: true, ...over }, operations);
+    const get = made.client.GET.bind(made.client) as (p: string, i: unknown) => Promise<{ data?: unknown }>;
+    Object.assign(made.client, {
+      GET: async (path: string, init: unknown) => {
+        const r = await get(path, init);
+        const flags = [{ code: "checksum-mismatch", difference: "250.00", choices: ["update", "keep"] }];
+        const refusals = (r.data as { refusals?: { code: string }[] } | undefined)?.refusals;
+        if (path.endsWith("/readiness") && !refusals!.some((x) => x.code === "flags"))
+          refusals!.push({
+            code: "flags",
+            message: { uk: "Виберіть, що із залишком", en: "Choose" },
+            files: [{ fileId: F1, flags }],
+          } as { code: string });
+        return r;
+      },
+    });
+    return made;
+  };
+  const sumCard = () => card(/^Підсумки не збігаються/);
+
+  it("ENG-08@engine AC18: with a field still open the balance choice names the reading too", async () => {
+    const { client, calls } = openAndOut();
+    show(client);
+    await userEvent.click(within(await sumCard()).getAllByRole("radio")[0]!);
+    await waitFor(() => expect(posted(calls)).toEqual([expect.objectContaining({ parseId: PARSE })]));
+  });
+
+  it("ENG-08@engine FR7: a choice made in another card of the file drops the note too", async () => {
+    show(openAndOut({ lost: [{ kind: "row", count: 2, accounts: [] }] }).client);
+    const fields = (await screen.findByText("synthetic.csv", { selector: "p bdi" })).closest("section")!;
+    await userEvent.click(within(fields as HTMLElement).getAllByRole("button", { name: /Netflix/ })[0]!);
+    await screen.findByText("Доведеться вибрати заново: 2");
+    await userEvent.click(within(await sumCard()).getAllByRole("radio")[0]!);
+    await waitFor(() => expect(screen.queryByText("Доведеться вибрати заново: 2")).toBeNull());
+  });
+});
+
 describe("ENG-08@engine: what a file says about itself", () => {
   const unverified = (reason: string, over: Partial<Reading> = {}) =>
     counted({
@@ -604,7 +756,7 @@ const printed = (kind: string, value: string): Reading => {
 };
 
 describe("ENG-07@engine: a printed figure that is no balance", () => {
-  it("ENG-07@engine FR14: the card names a count as a number of transactions, never as money", async () => {
+  it("ENG-07@engine FR4: the card names a count as a number of transactions, never as money", async () => {
     show(api({ reading: printed("count-all", "-2"), mismatch: true }, operations).client);
     const c = await card(/^Не сходиться: у файлі надруковано іншу кількість операцій/);
     const heading = within(c).getByRole("heading", { level: 3 }).textContent;
@@ -616,19 +768,16 @@ describe("ENG-07@engine: a printed figure that is no balance", () => {
     ["uk", "3", "різниця — 3 операції"],
     ["en", "1", "out by 1 transaction"],
     ["en", "-4", "out by 4 transactions"],
-  ] as const)(
-    "ENG-07@engine FR14: the status of the file says a count in %s (%s)",
-    (locale, value, words) => {
-      render(
-        <I18nProvider initialLocale={locale}>
-          <FileStatus reading={printed("count-all", value)} />
-        </I18nProvider>,
-      );
-      const said = plain(document.body.textContent);
-      expect(said).toContain(words);
-      expect(said).not.toContain("€ ");
-      expect(said).not.toMatch(/[-−]\d/);
-      expect(said).not.toMatch(/\d[.,]00/);
-    },
-  );
+  ] as const)("ENG-07@engine FR4: the status of the file says a count in %s (%s)", (locale, value, words) => {
+    render(
+      <I18nProvider initialLocale={locale}>
+        <FileStatus reading={printed("count-all", value)} />
+      </I18nProvider>,
+    );
+    const said = plain(document.body.textContent);
+    expect(said).toContain(words);
+    expect(said).not.toContain("€ ");
+    expect(said).not.toMatch(/[-−]\d/);
+    expect(said).not.toMatch(/\d[.,]00/);
+  });
 });

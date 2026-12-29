@@ -639,7 +639,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               value: c,
               label: t(`importReview.flag.checksum-mismatch.${c}` as MessageKey),
             })),
-            (v) => answer([decisionOf.balance(q.fileId, v === "keep" ? "keep" : "update")]),
+            (v) => {
+              // ENG-08@engine AC 18: a file still asking about its fields names the reading here too.
+              const parseId = view.data.get(q.fileId)?.reading?.parseId;
+              const choice = decisionOf.balance(q.fileId, v === "keep" ? "keep" : "update");
+              answer([{ ...choice, ...(parseId && { parseId }) } as DecisionInput]);
+            },
           ),
         );
       case "flag": {
@@ -1036,7 +1041,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         status={status}
         primary={{
           label: t("importReview.apply"),
-          disabled: reason !== null || open1.length > 0 || step.deciding,
+          disabled: reason !== null || open1.length > 0 || step.deciding || step.posting.size > 0,
           reason: reason ?? (open1.length > 0 ? t("importQ.apply.waits") : undefined),
           onClick: () => {
             armApply(batchId);
