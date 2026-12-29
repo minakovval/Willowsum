@@ -233,6 +233,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** DS-01@poc AC36: the text behind the «i» — what a screen reader says for the button. */
+const aboutText = (name: string) =>
+  document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-describedby")!)!
+    .textContent;
+
 describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
   it("BUD-17@poc AC1: the grid shows the current month and 11 next ones, «Продукти» of November is 700 (whole units) and there are no auto-assign, undo, redo or history buttons", async () => {
     show(api().client);
@@ -377,6 +382,7 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
       expect((await screen.findByRole("button", { name })).getAttribute("aria-expanded")).toBe("true");
     const row = screen.getByRole("row", { name: /Не розподілено/ });
     expect(plain(within(row).getAllByRole("cell")[0]!.textContent ?? "")).toContain("200");
+    expect(aboutText("Пояснення: План")).toContain("«Не розподілено» = надходження − усе інше"); // DS-01@poc AC36
     cleanup();
     const deficit = { kind: "deficit" as const, amount: eur("200.00") };
     show(api({}, grid({ unallocated: flat(12, () => deficit) })).client);

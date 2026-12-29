@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Money } from "@willowsum/domain-kernel";
 import { formatPercent, useI18n } from "@willowsum/i18n";
-import { AmountField, Button, Field, Select } from "@willowsum/ui";
+import { AmountField, Button, Field, Select, IconButton } from "@willowsum/ui";
 import { useStrategies, type Debt, type Strategies } from "./api.ts";
 import { formatAmount, formatMonth, money } from "./format.ts";
 import {
@@ -199,10 +199,16 @@ function Order({ debts, result, kind }: { debts: readonly Debt[]; result: Strate
   const rows = [...result[kind].debts].sort((x, y) => x.months - y.months);
   return (
     <section className="ws-card debts-table ws-table-wrap" aria-labelledby="debts-order-title">
-      <h2 id="debts-order-title" className="debts-card-title">
-        {t("debts.strategy.order")} · {t(KINDS.find((k) => k.id === kind)!.label)}
-      </h2>
-      <p className="ws-muted debts-small">{t("debts.strategy.orderHint")}</p>
+      <span className="ws-with-info">
+        <h2 id="debts-order-title" className="debts-card-title">
+          {t("debts.strategy.order")} · {t(KINDS.find((k) => k.id === kind)!.label)}
+        </h2>
+        <IconButton
+          icon="info"
+          label={t("info.about", { name: t("debts.strategy.order") })}
+          tooltip={t("debts.strategy.orderHint")}
+        />
+      </span>
       <table className="ws-table">
         <thead>
           <tr>

@@ -195,6 +195,11 @@ async function open(over: Record<string, Reply> = {}, hash = PAGE, cats: Cat[] =
   await screen.findByRole("table");
 }
 
+/** DS-01@poc AC36: the text behind the «i» — what a screen reader says for the button. */
+const aboutText = (name: string) =>
+  document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-describedby")!)!
+    .textContent;
+
 describe("BUD-02@poc d) S-121 «Бюджет»: the current month", () => {
   it("BUD-02@poc FR 9: the income plan and fact, the groups with the categories, «Разом» — as the API gives them", async () => {
     await open();
@@ -245,6 +250,7 @@ describe("BUD-02@poc d) S-121 «Бюджет»: the current month", () => {
     expect(plain(outside.textContent)).toContain("Подорожі");
     expect(plain(outside.textContent)).toContain("150 €");
     expect(outside.querySelector("[role='progressbar'], .ws-usage")).toBeNull();
+    expect(aboutText("Пояснення: Поза планом")).toBe("категорії без ліміту"); // DS-01@poc AC36
   });
 
   it("BUD-02@poc FR 19, AC9: the totals row over the table — spent of the limits, the overspend and how many categories", async () => {

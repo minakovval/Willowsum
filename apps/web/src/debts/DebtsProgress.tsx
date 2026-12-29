@@ -1,3 +1,4 @@
+import { IconButton } from "@willowsum/ui";
 import { formatNumber, useI18n } from "@willowsum/i18n";
 import type { Debt } from "./api.ts";
 import { formatMonth, laterMonth, money } from "./format.ts";
@@ -42,10 +43,16 @@ export function DebtsProgress({ debts }: { debts: readonly Debt[] }) {
         {hint ? <p className="ws-muted">{hint}</p> : null}
       </section>
       <section className="ws-card debts-table ws-table-wrap" aria-labelledby="debts-by-debt">
-        <h2 id="debts-by-debt" className="debts-card-title">
-          {t("debts.progress.byDebt")}
-        </h2>
-        <p className="ws-muted debts-small">{t("debts.progress.byDebtHint")}</p>
+        <span className="ws-with-info">
+          <h2 id="debts-by-debt" className="debts-card-title">
+            {t("debts.progress.byDebt")}
+          </h2>
+          <IconButton
+            icon="info"
+            label={t("info.about", { name: t("debts.progress.byDebt") })}
+            tooltip={t("debts.progress.byDebtHint")}
+          />
+        </span>
         <table className="ws-table">
           <thead>
             <tr>

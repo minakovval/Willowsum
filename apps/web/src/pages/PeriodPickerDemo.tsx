@@ -56,9 +56,9 @@ function Picker({
         nextLabel={t("planning.compare.picker.next")}
         prevYearLabel={t("planning.compare.picker.prevYear")}
         nextYearLabel={t("planning.compare.picker.nextYear")}
-        prevDisabled={noPrev ?? at === 0}
+        prevDisabled={noPrev ?? (type !== "month" || at === 0)}
         prevHint={t("planning.compare.picker.noEarlier")}
-        nextDisabled={noNext ?? at === MONTHS.length - 1}
+        nextDisabled={noNext ?? (type !== "month" || at === MONTHS.length - 1)}
         onPrev={() => setPeriod(MONTHS[Math.max(0, at - 1)]!)}
         onNext={() => setPeriod(MONTHS[Math.min(MONTHS.length - 1, at + 1)]!)}
         onPeriodChange={(p, x) => {

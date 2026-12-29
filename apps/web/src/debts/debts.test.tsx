@@ -109,6 +109,11 @@ beforeEach(() => {
   window.localStorage.setItem("ws.view.liabilities", "table");
 });
 
+/** DS-01@poc AC36: the text behind the «i» — what a screen reader says for the button. */
+const aboutText = (name: string) =>
+  document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-describedby")!)!
+    .textContent;
+
 describe("BUD-19@poc S-143 «Борги»", () => {
   it("BUD-19@poc FR 11: «Борги» of «Планування» has the tabs «Борги · План погашення · Стратегія · Прогрес»", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
@@ -351,6 +356,7 @@ describe("BUD-19@poc S-146 «Прогрес»", () => {
     expect(screen.getByText("Плану немає").className).toContain("debts-badge");
     expect(screen.getAllByRole("progressbar")).toHaveLength(4);
     expect(plain(screen.getByText(/^Залишилось\s\d/).textContent)).toBe("Залишилось 119 міс.");
+    expect(aboutText("Пояснення: За боргами")).toBe("погашено від найбільшого залишку з виписки");
   });
 
   it("BUD-19@poc FR 8: no sharing of the progress as an image", async () => {
@@ -454,10 +460,14 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     await screen.findByText("Погашення через 26 міс.");
     expect(field(/Додатковий платіж/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Додати разовий платіж" })).toBeTruthy();
+    // DS-01@poc AC36: «i» after «Результат», the text behind it, no line on the page.
     const how = screen.getByRole("button", { name: "Як рахуємо" });
-    expect(how.getAttribute("aria-expanded")).toBe("false");
+    const tip = document.getElementById(how.getAttribute("aria-describedby")!)!;
+    expect(tip.textContent).toMatch(/залишок × ставка річних ÷ 12/);
+    expect(tip.hidden).toBe(true);
     fireEvent.click(how);
-    expect(screen.getByText(/залишок × ставка річних ÷ 12/)).toBeTruthy();
+    expect(tip.hidden).toBe(false);
+    expect(how.parentElement!.textContent).toContain("Результат");
     expect(screen.getByRole("link", { name: "Налаштування рахунку" }).getAttribute("href")).toBe(
       `#/money/accounts/${VISA}/settings`,
     );
@@ -830,6 +840,10 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     expect(screen.getByRole("heading", { name: "Порядок погашення · Avalanche" })).toBeTruthy();
     expect(rowsOf()[0]).toContain("Mastercard Loan");
     expect(rowsOf()[0]).toContain("через 13 міс.");
+    // DS-01@poc AC36: how the order works is behind the «i» after the heading.
+    expect(aboutText("Пояснення: Порядок погашення")).toBe(
+      "після погашення боргу його платіж переходить на наступний",
+    );
     fireEvent.click(screen.getByRole("radio", { name: /Snowball/ }));
     expect(screen.getByRole("heading", { name: "Порядок погашення · Snowball" })).toBeTruthy();
     expect(rowsOf()[0]).toContain("через 9 міс.");

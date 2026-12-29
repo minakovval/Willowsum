@@ -127,6 +127,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** DS-01@poc AC36: the text behind the «i» — what a screen reader says for the button. */
+const aboutText = (name: string) =>
+  document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-describedby")!)!
+    .textContent;
+
 describe("BUD-05@poc c) S-136 «Цілі», S-137 card: the list and the card of the chosen goal", () => {
   it("BUD-05@poc FR 1: the list shows the active goals with «зібрано з ціль · до дата» and the percent; the first goal opens in the card next to it", async () => {
     open(api([VACATION, CUSHION, LAPTOP]));
@@ -352,6 +357,7 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
     expect(text).toContain("238 € / міс.");
     expect(text).toContain("15 черв. 2027");
     expect(text).toContain("250,00 € / міс.");
+    expect(aboutText("Пояснення: Прогноз")).toBe("за фактичним темпом"); // DS-01@poc AC36
     const bar = within(card).getByRole("progressbar", { name: "Прогрес цілі «Відпустка в Італії»" });
     expect(bar.querySelector<HTMLElement>(".goal-bar-fill")!.style.backgroundColor).toBe(
       goalColor(barPercent("52.5")),

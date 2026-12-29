@@ -161,6 +161,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** DS-01@poc AC36: the text behind the «i» in `scope` — what a screen reader says for the button. */
+const about = (scope: HTMLElement, name: string) =>
+  plain(
+    document.getElementById(within(scope).getByRole("button", { name }).getAttribute("aria-describedby")!)!
+      .textContent,
+  );
+
 describe("FLW-38@poc FR 1: the figures of a finished month", () => {
   it("FLW-38@poc FR 1: «Дохід» and «Витрати» show the fact, the plan of the snapshot and the difference with an arrow, and the period reads «1–31 жовтня · період завершено»", async () => {
     open(api());
@@ -216,8 +223,11 @@ describe("FLW-38@poc FR 1: the figures of a finished month", () => {
       }),
     );
     await screen.findByText(/період завершено/);
-    expect(seen(figure("net"))).toBe("Чистий потік900 €дохід − витрати");
-    expect(seen(figure("rate"))).toBe("Норма заощаджень22,5 %(дохід − витрати) ÷ дохід");
+    // DS-01@poc AC36: the formulas are behind the «i», not under the figures.
+    expect(seen(figure("net"))).toBe("Чистий потік900 €");
+    expect(seen(figure("rate"))).toBe("Норма заощаджень22,5 %");
+    expect(about(figure("net"), "Пояснення: Чистий потік")).toBe("дохід − витрати");
+    expect(about(figure("rate"), "Пояснення: Норма заощаджень")).toBe("(дохід − витрати) ÷ дохід");
   });
 
   it("FLW-38@poc EC1: without income the savings rate is «–» with the reason, not 0 % and not an error", async () => {

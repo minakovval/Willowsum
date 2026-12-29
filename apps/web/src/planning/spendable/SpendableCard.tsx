@@ -307,11 +307,8 @@ function Breakdown({
       <Source
         label={t("planning.spend.row.spent")}
         amount={deducted(figures.spent.total, money)}
-        note={
-          <>
-            {t("planning.spend.spent.note")} {approx(a.nearestRateCount > 0)}
-          </>
-        }
+        about={t("planning.spend.spent.note")}
+        note={approx(a.nearestRateCount > 0)}
         go={{
           label: t("planning.spend.go", { source: t("planning.spend.row.spent") }),
           href: hrefFor(TRANSACTIONS.path),
@@ -320,16 +317,12 @@ function Breakdown({
       <Source
         label={t("planning.spend.row.regular")}
         amount={deducted(figures.regularPayments.total, money)}
-        note={
-          <>
-            {t(
-              figures.regularPayments.items.some((i) => i.kind === "loan" && i.paid)
-                ? "planning.spend.regular.note.paidLoans"
-                : "planning.spend.regular.note",
-            )}{" "}
-            {approx(a.obligations)}
-          </>
-        }
+        about={t(
+          figures.regularPayments.items.some((i) => i.kind === "loan" && i.paid)
+            ? "planning.spend.regular.note.paidLoans"
+            : "planning.spend.regular.note",
+        )}
+        note={approx(a.obligations)}
         go={{
           label: t("planning.spend.go", { source: t("planning.spend.row.regular") }),
           href: hrefFor(RECURRING.path),
@@ -393,11 +386,8 @@ function Breakdown({
       <Source
         label={t("planning.spend.row.planned")}
         amount={deducted(figures.plannedExpenses.total, money)}
-        note={
-          <>
-            {t("planning.spend.planned.note")} {approx(a.plannedExpenses)}
-          </>
-        }
+        about={t("planning.spend.planned.note")}
+        note={approx(a.plannedExpenses)}
         go={{
           label: t("planning.spend.go", { source: t("planning.spend.row.planned") }),
           href: hrefFor(childPath("debtsPlan")),
@@ -428,20 +418,29 @@ function Source({
   label,
   amount,
   note,
+  about,
   go,
   items = [],
 }: {
   label: string;
   amount: string | null;
   note: ReactNode;
+  /** What the sum holds: behind the «i» after the label (DS-01 FR 35). */
+  about?: string | undefined;
   go: { label: string; href?: string; onClick?: () => void };
   items?: readonly Item[];
 }) {
+  const { t } = useI18n();
   return (
     <section className="bud-spend-source">
       <div className="bud-spend-source-head">
         <div>
-          <p className="bud-spend-source-label">{label}</p>
+          <p className="bud-spend-source-label ws-with-info">
+            {label}
+            {about ? (
+              <IconButton icon="info" label={t("info.about", { name: label })} tooltip={about} />
+            ) : null}
+          </p>
           {note ? <p className="ws-muted bud-sub">{note}</p> : null}
         </div>
         {amount !== null ? <strong className="bud-spend-source-amount">{amount}</strong> : null}

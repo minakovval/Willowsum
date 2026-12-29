@@ -1022,6 +1022,7 @@ export const en: Messages = {
   "debts.plan.oneOff.remove": "Remove the one-off payment",
   "debts.plan.oneOff.capped": "The one-off payment is larger than the balance — only the balance is counted.",
   "debts.plan.how": "How we calculate",
+  "info.about": "About: {name}",
   "debts.plan.howText":
     "Each month interest is added: balance × annual rate ÷ 12, rounded to the cent half to even; then the payment is subtracted. The server does all the maths, nothing is charged.",
   "debts.plan.addPlanned": "Add to planned expenses",

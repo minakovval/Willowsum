@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
-import { AmountField, Button, DateField, Field, Icon, IconButton, Select, Link } from "@willowsum/ui";
+import { AmountField, Button, DateField, Field, Icon, IconButton, Select } from "@willowsum/ui";
 import { accountSettingsPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
@@ -63,7 +63,6 @@ function ScenarioPanel({
   const { t, locale } = useI18n();
   const [a, setA] = useState<Assumptions>(() => initialAssumptions(debt, locale === "uk"));
   const [nextId, setNextId] = useState(a.oneOffs.length);
-  const [how, setHow] = useState(false);
   const [saved, setSaved] = useState<"saved" | "error" | null>(null);
   const [saving, setSaving] = useState(false);
   const save = useSavePlan(debt.accountId);
@@ -85,6 +84,8 @@ function ScenarioPanel({
   const card = isCard(debt);
   // A card's own amount is its base: a new amount alone is no scenario beside it (the server's base takes it too).
   const changed = body !== null && Object.keys(body).some((k) => !(card && k === "monthlyPayment"));
+  // How the interest is counted: after the result it explains, or after «Сценарій» while there is no result.
+  const how = <IconButton icon="info" label={t("debts.plan.how")} tooltip={t("debts.plan.howText")} />;
   const canSave = calc.kind === "ready" && body !== null && calc.data.scenario.status === "paid";
 
   const onSave = async () => {
@@ -102,9 +103,12 @@ function ScenarioPanel({
         <div className="debts-plan-side">
           <section className="ws-card debts-scenario" aria-labelledby="debts-scenario-title">
             <header className="debts-scenario-head">
-              <h2 id="debts-scenario-title" className="debts-card-title">
-                {t("debts.plan.scenario")}
-              </h2>
+              <span className="ws-with-info">
+                <h2 id="debts-scenario-title" className="debts-card-title">
+                  {t("debts.plan.scenario")}
+                </h2>
+                {body === null ? how : null}
+              </span>
               <span className="ws-muted debts-small">{t("debts.plan.scenarioHint")}</span>
             </header>
             <div className="debts-fields">
@@ -191,20 +195,7 @@ function ScenarioPanel({
                   setNextId(nextId + 1);
                 }}
               />
-              <Link
-                className="debts-link"
-                aria-expanded={how}
-                aria-controls="debts-how"
-                onClick={() => setHow(!how)}
-              >
-                {t("debts.plan.how")}
-              </Link>
             </div>
-            {how ? (
-              <p id="debts-how" className="ws-muted debts-small">
-                {t("debts.plan.howText")}
-              </p>
-            ) : null}
             <label className="debts-check">
               <input
                 type="checkbox"
@@ -255,9 +246,12 @@ function ScenarioPanel({
             </p>
           ) : (
             <section className="ws-card debts-result" aria-labelledby="debts-result-title" aria-busy={busy}>
-              <h2 id="debts-result-title" className="debts-card-title">
-                {t("debts.result.title")}
-              </h2>
+              <span className="ws-with-info">
+                <h2 id="debts-result-title" className="debts-card-title">
+                  {t("debts.result.title")}
+                </h2>
+                {how}
+              </span>
               {calc.kind === "error" ? (
                 <div role="alert" className="debts-calc-error">
                   <p>{t("debts.result.error")}</p>

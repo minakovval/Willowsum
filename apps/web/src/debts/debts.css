@@ -58,10 +58,6 @@
   gap: var(--ws-space-3);
 }
 
-.debts-link {
-  min-height: var(--ws-touch-target);
-}
-
 .debts-check {
   display: flex;
   align-items: flex-start;
@@ -185,6 +181,15 @@
 
 .debts-result .debts-card-title {
   margin-block-end: var(--ws-space-4);
+}
+
+/* With the «i» beside it (DS-01 FR 35) the gap belongs to the pair, so the button stays level with the heading. */
+.debts-result .ws-with-info {
+  margin-block-end: var(--ws-space-4);
+}
+
+.debts-result .ws-with-info .debts-card-title {
+  margin: 0;
 }
 
 .debts-chart-plot {
@@ -385,4 +390,18 @@
 /* «План погашення»: the saving sentence stands apart from the two columns. */
 .debts-result-cols + .debts-saving {
   margin-block-start: var(--ws-space-4);
+}
+
+/* The heading of a table card with its «i» keeps the inset the bare heading had (DS-01 FR 35). */
+.debts-table > .ws-with-info {
+  margin-block-end: var(--ws-space-3);
+  padding-inline: var(--ws-space-4);
+}
+
+.debts-table > .ws-with-info > h2 {
+  margin: 0;
+}
+
+[data-design="v2"] .debts-table > .ws-with-info {
+  padding-inline: var(--ws-space-5);
 }

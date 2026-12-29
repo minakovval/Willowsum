@@ -8,6 +8,7 @@ import {
   Icon,
   parseAmountInput,
   Skeleton,
+  IconButton,
 } from "@willowsum/ui";
 import { Decimal } from "@willowsum/domain-kernel";
 import { AppLayout } from "../../pages/AppLayout.tsx";
@@ -203,10 +204,16 @@ function BudgetPlanPageBody({ today }: { today: string }) {
         ) : (
           <section className="ws-card plan-card" aria-labelledby="plan-card-title">
             <header className="plan-card-head">
-              <h2 id="plan-card-title" className="ws-text-label">
-                {t("planning.plan.card.title")}
-              </h2>
-              <p className="ws-muted">{t("planning.plan.card.hint")}</p>
+              <span className="ws-with-info">
+                <h2 id="plan-card-title" className="ws-text-label">
+                  {t("planning.plan.card.title")}
+                </h2>
+                <IconButton
+                  icon="info"
+                  label={t("info.about", { name: t("planning.plan.card.title") })}
+                  tooltip={t("planning.plan.card.hint")}
+                />
+              </span>
             </header>
             {notice ? (
               <p className="plan-notice" role="alert">
