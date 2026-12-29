@@ -379,7 +379,8 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     });
     expect(await transactions(space)).toBe(0);
     const saved = await call(space, "GET", `${base(b)}/decisions`);
-    expect(saved.body).not.toContain("rows-reviewed");
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(JSON.stringify(saved.json())).not.toContain("rows-reviewed");
 
     await readAgain(space, b);
     expect(await byNewEngine(b)).toBe(false);
