@@ -246,7 +246,7 @@ describe("CMP-22@ds Skeleton", () => {
     expect(pending(render(page).container)).toEqual([undefined, undefined]);
   });
 
-  it("CMP-22@ds FR2, AC2: after 3 s «Ще завантажується…» appears", () => {
+  it("CMP-22@ds FR2, AC2: after 10 s «Ще завантажується…» appears", () => {
     vi.useFakeTimers();
     v2(ui(<Skeleton variant="row" />));
     expect(screen.queryByText("Ще завантажується…")).toBeNull();

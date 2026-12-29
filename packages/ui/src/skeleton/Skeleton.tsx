@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { designTokens } from "../tokens/design.ts";
-import { motion } from "../tokens/motion.ts";
 import { designNear } from "../theme/useDesign.ts";
+import { useSkeletonSlow } from "./useSkeletonSlow.ts";
 
 export type SkeletonVariant = "text" | "row" | "block";
 
@@ -20,7 +20,7 @@ export interface SkeletonProps {
   height?: number;
   /** `block` only: the shape of a 40 px field with an 8 px radius. */
   field?: boolean;
-  /** Show «Ще завантажується…» now; otherwise it appears after 3 s (`duration-skeleton-slow`). */
+  /** Show «Ще завантажується…» now; otherwise it appears after 10 s, or 3 s with reduced motion (`duration-skeleton-slow`, `-still`). */
   slow?: boolean;
   className?: string;
 }
@@ -45,7 +45,7 @@ export function Skeleton({
   className,
 }: SkeletonProps) {
   const t = useT();
-  const late = useLate(motion["duration-skeleton-slow"]);
+  const late = useSkeletonSlow();
   // A live region is announced when its text changes, not when it is inserted with its text: render it empty
   // first, fill it in the next frame, and keep it outside the aria-busy container, which lets a reader hold changes.
   const [announce, setAnnounce] = useState(false);
@@ -142,14 +142,4 @@ export function DelayedShapes({ className, children }: { className: string; chil
       {children}
     </div>
   );
-}
-
-/** True once `ms` have passed since the component mounted. */
-function useLate(ms: number): boolean {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setLate(true), ms);
-    return () => clearTimeout(id);
-  }, [ms]);
-  return late;
 }
