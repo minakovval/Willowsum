@@ -334,7 +334,7 @@ export async function engineReadingOf(
         marks: block.marks,
       })),
       skippedSheets: engine.skippedSheets,
-      review: engine.review || contradicting(remembered ?? []).length > 0,
+      review: engine.review || contradicting(found.remembered).length > 0,
       counts: classCounts(engine),
       tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,
