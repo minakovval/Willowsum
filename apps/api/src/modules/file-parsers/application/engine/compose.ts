@@ -310,6 +310,10 @@ export function compose(
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
       currency: block.currency,
       owner: { value: block.owner.value, basis: block.owner.basis },
+      // Its rows go to another account than the one the file was uploaded into, so they must say which block they are.
+      ...(block.owner.value !== null &&
+        block.owner.value !== "skip" &&
+        block.owner.value !== account?.id && { elsewhere: true as const }),
       records: block.records.length,
       marks: block.marks,
       rows: new Set([...block.records, ...block.waiting]).size,
@@ -437,6 +441,7 @@ function accountsOf(
   const currencies = new Map<number, string>();
   const waiting = new Set<number>();
   const calculated = new Set<number>();
+  const byHand = new Set<number>();
   // Dated rows of a table that has no operation only because its columns are not chosen yet.
   const unchosen: number[] = [];
   const listed = tables.map((table, at) => {
@@ -451,6 +456,7 @@ function accountsOf(
     for (const record of reading?.ledger.records ?? []) records[record.index] = record;
     // ENG-06@engine FR 9: a row the debited sum alone makes an operation is one for the accounts too.
     const typable = new Set(reads[at]!.result?.money?.typable ?? []);
+    for (const record of typable) byHand.add(record);
     for (const { record, amount, date, rateDate } of reading?.operations ?? []) {
       if (rateDate !== undefined) calculated.add(record);
       if (typable.has(record) && amount !== null) {
@@ -498,6 +504,7 @@ function accountsOf(
     currencies,
     waiting,
     calculated,
+    typable: byHand,
     chosen: own && {
       id: own.id,
       number: own.number ?? null,
@@ -820,7 +827,7 @@ function accountFields(reading: AccountsReading): EngineOpenField[] {
       ? [
           openField("accounts-split", {
             variants: reading.split.alive.map((value) => ({ answers: { accounts: { split: value } } })),
-            example: reading.blocks[0]?.records[0] ?? null,
+            example: reading.blocks[0]?.records[0] ?? reading.blocks[0]?.waiting[0] ?? null,
           }),
         ]
       : [];
@@ -834,7 +841,7 @@ function accountFields(reading: AccountsReading): EngineOpenField[] {
           variants: block.owner.alive.map((value) => ({
             answers: { accounts: { owners: { [block.id]: value } } },
           })),
-          example: block.records[0] ?? null,
+          example: block.records[0] ?? block.waiting[0] ?? null,
         }),
       ),
   ];

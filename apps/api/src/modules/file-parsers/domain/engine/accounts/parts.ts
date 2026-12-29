@@ -269,17 +269,35 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     const waiting = new Map<number, Row[]>();
     // Waiting rows whose section the next operation opens.
     let ahead: { readonly record: number; readonly k: number }[] = [];
+    // Sections that no operation follows: their rows of money not read make a block of their own.
+    const unfollowed = new Set<Section>();
     const wait = (k: number, record: number, section: Section) => {
       const list = waiting.get(k);
       if (list) list.push({ record, section });
       else waiting.set(k, [{ record, section }]);
     };
+    // A numbered account named below another's operations has a block, though none of its own rows is read. Any other
+    // account of rows not read has no block, and the next line still names the rows below it alone.
+    const ownsBlock = () => sections > 0 && head.refs.some((ref) => !ref.card && ref.last4 !== null);
+    const close = (rows: typeof ahead) => {
+      const own = sectionOf(sections++, head, marks);
+      unfollowed.add(own);
+      for (const one of rows) wait(one.k, one.record, own);
+      head = emptyHead();
+    };
     // A line names the account of the rows below it alone: the waiting rows above it are not the next operation's.
     const naming = (index: number, found: AccountRef) => {
       const last = head.refs.at(-1);
       const nothingNew = last && (last.key === found.key || (found.card && !last.card));
-      // The line itself may wait too, and is of the account it names.
-      if (!nothingNew) ahead = ahead.slice(-1).filter(({ record }) => record === index);
+      if (!nothingNew) {
+        // The line itself may wait too, and is of the account it names.
+        const itself = ahead.slice(-1).filter(({ record }) => record === index);
+        const unread = ahead.slice(0, ahead.length - itself.length);
+        // Rows not read since the line above are of its account, and so is that line: the next one starts anew.
+        if (unread.length > 0 && ownsBlock()) close(unread);
+        else if (unread.length > 0) head = { refs: [], said: head.said };
+        ahead = itself;
+      }
       head.refs.push(found);
     };
     let unread = false;
@@ -345,6 +363,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
     if (section && late.some((found) => found.key !== section!.ref?.key)) {
       marks.add("account-line-after-rows");
       unplaced = true;
+      if (ahead.length > 0) close(ahead);
     } else if (section) {
       // No operation follows: the lines below name no other account.
       for (const one of ahead) if (one.k === current) wait(current, one.record, section);
@@ -366,7 +385,8 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
       const reason = blank ? "sheet-empty" : unread ? "rows-unread" : "no-operations";
       skipped.push(Object.freeze({ sheet: s, name: shownText(sheet.name), reason }));
     }
-    for (const [k, list] of rows) {
+    for (const k of rows.size > 0 ? new Set([...rows.keys(), ...waiting.keys()]) : []) {
+      const list = rows.get(k) ?? [];
       const table = tables[k];
       const names = columnLines[k] ?? -1;
       const headers = names >= 0 ? input.cells[names]! : [];
@@ -398,8 +418,7 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
         const key = hidden ? "cards" : byColumn ? (ref?.key ?? "") : (ref?.key ?? `#${section.id}`);
         return { hidden, ref, key };
       };
-      for (const { record, section } of list) {
-        const { hidden, ref, key } = placeOf({ record, section }, marks);
+      const partOf = (section: Section, { hidden, ref, key }: ReturnType<typeof placeOf>): Part => {
         let part = grouped.get(key);
         if (!part) {
           part = {
@@ -424,11 +443,19 @@ export function readParts(input: AccountsInput, useDoubtful: boolean): FileParts
           for (const code of section.said.codes) part.codes.add(code);
           for (const candidates of section.said.signs) part.signs.add(candidates);
         }
+        return part;
+      };
+      for (const { record, section } of list) {
+        const part = partOf(section, placeOf({ record, section }, marks));
         part.records.push(record);
         const code = input.currencies?.get(record);
         if (code) part.codes.add(code);
       }
-      for (const row of waiting.get(k) ?? []) grouped.get(placeOf(row).key)?.waiting.push(row.record);
+      for (const row of waiting.get(k) ?? []) {
+        const place = placeOf(row);
+        const part = unfollowed.has(row.section) ? partOf(row.section, place) : grouped.get(place.key);
+        part?.waiting.push(row.record);
+      }
       // By the part's own dates: accounts one below another restart them. A part of one day goes by its table.
       for (const part of grouped.values()) {
         const dates = part.records.map((index) => input.ledger.records[index]!.date);

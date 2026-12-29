@@ -214,6 +214,8 @@ export interface EngineBlock {
   readonly sheets: readonly string[];
   readonly currency: string | null;
   readonly owner: { readonly value: string | null; readonly basis: string };
+  /** Its owner is another account than the one the file was uploaded into. */
+  readonly elsewhere?: true;
   readonly records: number;
   readonly marks: readonly string[];
   /** ENG-08@engine AC 12: its operations and unread rows, and one of them; absent in an older sealed reading. */
