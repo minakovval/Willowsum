@@ -461,6 +461,23 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
   });
 
+  it("ENG-08@engine FR11, FR14: a verified file with only a row to look at has no empty list of skipped rows", async () => {
+    const reading = counted({
+      status: { status: "verified", groups: [], outOfMovement: [] },
+      counts: { operations: 4, skipped: [], unplaced: 0 },
+    });
+    const { client } = api({ reading, look: [3] }, operations);
+    show(client);
+    const c = await card(/^Перегляньте рядки$/);
+    expect(await within(c).findByText("Purchase 2")).toBeTruthy();
+    const looked = await ready();
+    expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
+    // The list would open to nothing: the card above has already shown the row.
+    expect(screen.queryByRole("button", { name: /Пропущені рядки:/ })).toBeNull();
+    await userEvent.click(looked);
+    await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
+  });
+
   it("ENG-08@engine: a reading that changed (409) marks nothing as looked at and says so", async () => {
     const { client } = api(
       { reading: counted(), look: [3] },

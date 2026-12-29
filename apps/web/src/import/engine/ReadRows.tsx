@@ -161,6 +161,15 @@ export type FileReading = Reading | null | "loading" | "error";
 const toLookAt = ({ counts }: Reading) =>
   counts.skipped.reduce((n, x) => n + (["header", "empty"].includes(x.class) ? 0 : x.count), 0);
 
+/** The answers in force that can be changed: a typed sum is changed at its row. */
+const answeredOf = ({ answers }: Reading) =>
+  Object.entries(answers.tables ?? {}).flatMap(([table, own]) =>
+    Object.keys(own)
+      .filter((field) => field !== "debited")
+      .map((field) => ({ table: Number(table), field })),
+  );
+const skippedSheetsOf = ({ skippedSheets }: Reading) => skippedSheets.filter((s) => s.name);
+
 /**
  * A file with nothing left to confirm: the card of its rows. It is in sight at once when anything of the file needs a
  * look; otherwise it waits for a tap. The rows themselves are always asked for on a tap.
@@ -188,6 +197,15 @@ export function FileRows(props: FileRowsProps) {
         )}
       </section>
     );
+  // Nothing skipped and another card of the file already shows its rows: this one would only repeat them.
+  if (
+    props.statusSaid &&
+    !props.failed &&
+    toLookAt(reading) === 0 &&
+    answeredOf(reading).length === 0 &&
+    skippedSheetsOf(reading).length === 0
+  )
+    return null;
   const card = (
     <ReadRows
       {...props}
@@ -214,27 +232,14 @@ function ReadRows(
   const num = (n: number) => formatNumber(locale, String(n));
   const { counts } = reading;
   const skipped = counts.skipped.reduce((n, x) => n + x.count, 0);
-  const answered = Object.entries(reading.answers.tables ?? {}).flatMap(([table, own]) =>
-    Object.keys(own)
-      .filter((field) => field !== "debited")
-      .map((field) => ({ table: Number(table), field })),
-  );
+  const answered = answeredOf(reading);
   // A delimited file is one sheet with no name: it has no list of sheets.
   const sheets = [...new Set(reading.blocks.flatMap((b) => b.sheets))].filter(Boolean);
-  const skippedSheets = reading.skippedSheets.filter((s) => s.name);
+  const skippedSheets = skippedSheetsOf(reading);
   const { answer, keep, retry } = useAnswers(props.drafts);
   const onAnswer: Send = (set, clear) => answer(set, clear, props.onAnswer);
   const listProps = { ...props, onAnswer, keep };
   const id = useId();
-  // Nothing skipped and another card of the file already shows its rows: this one would only repeat them.
-  if (
-    props.statusSaid &&
-    !failed &&
-    toLookAt(reading) === 0 &&
-    answered.length === 0 &&
-    skippedSheets.length === 0
-  )
-    return null;
   const title = t("importRead.title", { rows: rowsText(t, locale, counts.operations + skipped) });
   return (
     <section className="ws-card imp-q" aria-labelledby={id}>
