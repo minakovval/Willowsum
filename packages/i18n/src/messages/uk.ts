@@ -3989,7 +3989,7 @@ export const uk = {
   "chart.view.band": "Смуга",
   "chart.view.lines": "Лінії",
   "chart.view.deviation": "Відхилення",
-  "chart.view.soon": "Сірі вигляди з'являться пізніше",
+  "chart.view.planned": "Сірі вигляди з'являться пізніше",
   "chart.view.donut": "Кільце",
   "chart.view.waterfall": "Водоспад",
   "chart.view.cumulative": "Накопичено",

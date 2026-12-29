@@ -4014,7 +4014,7 @@ export const en: Messages = {
   "chart.view.band": "Band",
   "chart.view.lines": "Lines",
   "chart.view.deviation": "Deviation",
-  "chart.view.soon": "Greyed views will come later",
+  "chart.view.planned": "Greyed views will come later",
   "chart.view.donut": "Donut",
   "chart.view.waterfall": "Waterfall",
   "chart.view.cumulative": "Cumulative",

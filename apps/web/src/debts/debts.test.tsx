@@ -855,6 +855,8 @@ describe("BUD-19@poc S-145 «Стратегія»", () => {
     expect(await screen.findByRole("heading", { name: "Коли закриється кожен борг" })).toBeTruthy();
     expect(barsOf(/Avalanche/)).toEqual(["Mastercard Loan13 міс.", "Visa Loan24 міс."]);
     expect(barsOf(/Snowball/)).toEqual(["Mastercard Loan9 міс.", "Visa Loan25 міс."]);
+    // DS-01@poc FR27: no other view of this chart is planned, so its card has no view button.
+    expect(screen.queryByRole("button", { name: /^Вигляд/ })).toBeNull();
     // A debt has one colour in both strategies.
     const tones = (name: RegExp) =>
       [...screen.getByRole("list", { name }).querySelectorAll<HTMLElement>(".debts-payoff-bar")].map((b) =>

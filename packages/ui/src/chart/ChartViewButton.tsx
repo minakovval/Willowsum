@@ -23,7 +23,7 @@ export function ChartViewButton({ views }: { views: readonly [ChartView, ChartVi
       variant="menu"
       value={views[0]}
       onChange={() => undefined}
-      note={t("chart.view.soon")}
+      note={t("chart.view.planned")}
       views={views.map((id, i) => ({ id, label: t(VIEW[id].name), icon: VIEW[id].icon, disabled: i > 0 }))}
     />
   );
