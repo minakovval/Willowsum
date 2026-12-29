@@ -6,9 +6,10 @@ import { loadOriginal, ORIGINAL_PAGE_ROWS } from "../originalApi.ts";
 import { rowsText } from "../model.ts";
 import type { Failure } from "../useReviewStep.ts";
 import { mergedAnswers, type CardField, type CardModel, type Option, type Sentence } from "./cardModel.ts";
-import type { Answers } from "./readingApi.ts";
+import type { Answers, Reading } from "./readingApi.ts";
 import "./card.css";
 import { AnswerFailed } from "./AnswerNotes.tsx";
+import { Contradicted } from "./Contradicted.tsx";
 
 export interface CardFailure {
   /** The file was read again meanwhile (409): the card shows the new reading. */
@@ -80,6 +81,8 @@ export function ConfirmCard(props: {
   fileId: string;
   file: string;
   model: CardModel;
+  /** The reading the model is of. */
+  reading: Reading;
   posting: boolean;
   failed: CardFailure | null;
   onAnswer: (answers: Answers) => void;
@@ -203,6 +206,7 @@ export function ConfirmCard(props: {
         {t(model.joint ? "importCard.row.text" : "importCard.text")}{" "}
         {t("importCard.affects", { rows: rowsText(t, locale, model.rows) })}
       </p>
+      <Contradicted reading={props.reading} text="importCard.memory.text" />
       {model.examples
         .filter((row) => !model.fields.some((f) => f.row === row))
         .map((row) => (

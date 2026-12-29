@@ -6385,6 +6385,8 @@ export const en: Messages = {
     "Pick the variant that matches your statement. The other rows are read the same way.",
   "importCard.text": "Pick what matches your statement.",
   "importCard.affects": "The answer affects {rows}.",
+  "importCard.memory.text":
+    "Here we took what the file itself shows. Check the rows after you answer the questions.",
   "importCard.inFile": "In the file:",
   "importCard.mark.as-previous": "as in the previous file",
   "importCard.mark.format-changed": "the file looks different",

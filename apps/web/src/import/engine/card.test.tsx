@@ -1179,3 +1179,26 @@ describe("ENG-08@engine: the states and the ways out", () => {
     await waitFor(async () => expect((await secondCard()).textContent).not.toContain("Зберігаємо"));
   });
 });
+
+describe("ENG-09@engine: the banner of a contradiction stands on the card of open questions too", () => {
+  const field = (name: string, mark: string) => ({ field: name, answers: {}, mark });
+  const reading = () =>
+    readingOf(
+      [{ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] }],
+      memoryOf(field("date-order", "conflict"), field("amount", "format-changed")),
+    );
+
+  it("ENG-09@engine FR 3, FR 4: what the file proves otherwise is said on the card; the open field says its mark at its question", async () => {
+    show(api({ reading: reading() }).client);
+    const c = await card();
+    const text = plain(c.textContent);
+    expect(text).toContain("Цей файл читається інакше, ніж попередні: день і місяць");
+    // The rows are not all read while the card asks: the words do not claim they are.
+    expect(text).toContain(
+      "У цьому взяли те, що показує сам файл. Перевірте рядки після відповідей на запитання.",
+    );
+    expect(text).not.toContain("Ми прочитали файл");
+    expect(text).not.toContain("тепер він читається інакше");
+    within(c).getByText("вигляд файлу змінився");
+  });
+});
