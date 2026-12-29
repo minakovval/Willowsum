@@ -60,6 +60,8 @@ IMP-15 G2 частина 2 (IMP-06@main-flows FR 1): роль колонки `ac
   змінився, `PUT` лишає підпис, зі зміненим — скидає. `reader.similarFormat(householdId, signature, accountId?)` →
   `{ recipeId, similarity }` — шаблон рахунку файлу чи простору (не застарілий) з найвищою схожістю заголовків від 0,5
   (`SIMILAR_FORMAT_FROM`); лише повідомляється, ніколи не застосовується.
+- IMP-07@engine FR 1: `reader.orderingTemplates(householdId, signature, accountId | null)` — шаблони, що лише впорядковують
+  варіанти відкритих полів нового рушія: свої того самого й схожого формату (`templatesForOrdering`), далі бібліотечний.
 - `importRecipesModule` — маршрути `/v1/import/recipes` (зберегти: тіло `{ name, recipe, fingerprint?, accountId? }`, недійсний
   рецепт — 422 `RECIPE_INVALID` з `recipeErrors` (код і шлях поля); список без правил), `/v1/import/recipes/{recipeId}`
   (рецепт без значення прив'язки, `accountValueLast4`; видалити).
