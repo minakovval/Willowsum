@@ -58,10 +58,6 @@
   gap: var(--ws-space-3);
 }
 
-.debts-link {
-  min-height: var(--ws-touch-target);
-}
-
 .debts-check {
   display: flex;
   align-items: flex-start;

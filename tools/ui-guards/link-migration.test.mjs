@@ -19,11 +19,10 @@ test("CMP-75@ui-base AC7: no «button» entry of the eight link classes is left 
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
 
-test("CMP-75@ui-base FR 4: the pages render the 15 elements with Link, none as a raw <button> with those classes", () => {
+test("CMP-75@ui-base FR 4: the pages render the migrated elements with Link, none as a raw <button> with those classes", () => {
   const sites = {
     "apps/web/src/auth/CheckEmailPage.tsx": ["auth-link-button"],
     "apps/web/src/auth/NotMePage.tsx": ["auth-link-button"],
-    "apps/web/src/debts/DebtsPlan.tsx": ["debts-link"],
     "apps/web/src/rules/RulesPage.tsx": ["rules-link"],
     "apps/web/src/rules/RuleDialog.tsx": ["rules-link", "rules-link"],
     "apps/web/src/rules/suggestions/SuggestionRows.tsx": ["rules-link"],
@@ -34,6 +33,8 @@ test("CMP-75@ui-base FR 4: the pages render the 15 elements with Link, none as a
     "apps/web/src/planning/goals/SpendDialog.tsx": ["goal-spend-more"],
     "apps/web/src/transactions/NewTransactionDialog.tsx": ["app-quiet-link"],
   };
+  // The 15th, `debts-link` of «План погашення», became the «i» IconButton (DS-01 FR 35, BUD-19 FR 1).
+  assert.doesNotMatch(readFileSync(join(REPO, "apps/web/src/debts/DebtsPlan.tsx"), "utf8"), /debts-link/);
   let count = 0;
   for (const [file, classes] of Object.entries(sites)) {
     const text = readFileSync(join(REPO, file), "utf8");
@@ -43,5 +44,5 @@ test("CMP-75@ui-base FR 4: the pages render the 15 elements with Link, none as a
       count += 1;
     }
   }
-  assert.equal(count, 15);
+  assert.equal(count, 14);
 });
