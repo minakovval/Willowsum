@@ -458,6 +458,8 @@ describe("ENG-09 account memory and a file whose printed balances agree", () => 
     );
     const b = await parsed(space, added);
     expect((await shown(space, b)).open).toEqual([]);
+    expect((await sealed(space, b)).remembered).toBeUndefined();
+    expect((await call(space, "GET", reading(b))).json().reading.review).toBe(false);
     const res = await apply(space, b);
     expect(res.statusCode, res.body).toBe(200);
     expect(await formats(space)).toBe(1);
@@ -565,5 +567,50 @@ describe("ENG-09 account memory with the engine off", () => {
       on = true;
       wired = true;
     }
+  });
+});
+
+describe("ENG-09 account memory and a file that proves another thing", () => {
+  const AMOUNTS = ["-10.00", "-5.00", "100.00", "-20.00", "-7.50", "-3.00", "40.00", "-8.00"];
+  /** Eight operations with the balance after each. */
+  const statement = (date: (at: number) => string) => {
+    let cents = 100_000;
+    const operations = AMOUNTS.map((amount, i) => {
+      cents += Number(amount.replace(".", ""));
+      return `${date(i + 1)};Shop ${i};${amount};${(cents / 100).toFixed(2)}`;
+    });
+    return csv("Date;Description;Amount EUR;Balance", [";Opening balance;;1000.00", ...operations]);
+  };
+
+  it("ENG-09 requirement EC-4 and FR-3: saved day/month, the file has 05/18: read as month/day, marked, applied only after a look", async () => {
+    const space = await newSpace();
+    const first = await parsed(
+      space,
+      statement((at) => `0${at}.04.2026`),
+    );
+    await answer(space, first, { tables: { "1": { dateOrder: "dmy" } } });
+    expect((await apply(space, first)).statusCode).toBe(200);
+
+    const b = await parsed(
+      space,
+      statement((at) => `05/${17 + at}/2026`),
+    );
+    const mark = { field: "date-order", answers: {}, mark: "format-changed" };
+    const fields = (await sealed(space, b)).remembered!.flatMap((t) => t.fields);
+    expect(fields).toContainEqual({ ...mark, contradicts: true });
+    const card = (await call(space, "GET", reading(b))).json().reading;
+    expect(card.open).toEqual([]);
+    expect(card.review).toBe(true);
+    expect(card.remembered[0].fields).toContainEqual(mark);
+
+    const refused = await apply(space, b);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.body).toContain("review-rows");
+    const looked = await call(space, "POST", `/v1/import/batches/${b.batchId}/decisions`, {
+      decisions: [{ fileId: b.fileId, kind: "rows-reviewed" }],
+    });
+    expect(looked.statusCode, looked.body).toBe(200);
+    const res = await apply(space, b);
+    expect(res.statusCode, res.body).toBe(200);
   });
 });

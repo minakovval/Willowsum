@@ -2,6 +2,7 @@
 // for what the new one does not give; a corrected error file is never read here.
 import {
   balanceTarget,
+  REVIEW_ROWS_MAX,
   statementOfEngine,
   withBalance,
   type BothReadings,
@@ -20,7 +21,7 @@ import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { AccountOperation } from "./account-history.ts";
-import { fillFromMemory, type RememberedTable } from "./account-memory.ts";
+import { contradicting, fillFromMemory, type RememberedTable } from "./account-memory.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
@@ -291,7 +292,30 @@ function historyOf(
   };
 }
 
-/** `answer` with what memory offers for the fields it leaves open (ENG-09@engine FR 3): the reading itself is as it was. */
+/**
+ * ENG-09@engine FR 3, FR 4: a file that contradicts memory is looked at before «Застосувати», verified or not. The
+ * engine's reading keeps its own `review`; only what the person is asked changes.
+ */
+function lookedAt(made: EngineStatement, remembered: readonly RememberedTable[]): EngineStatement {
+  const tables = new Set(contradicting(remembered).map((entry) => entry.table));
+  const { checks } = made.parsed;
+  if (tables.size === 0 || !checks.engine) return made;
+  // The engine's own reason stays first; the rows of the contradicting tables are looked at beside its rows.
+  const asked = checks.engine.review;
+  const contradicted = made.engine.tables
+    .filter((t) => tables.has(t.firstRecord))
+    .flatMap((t) => t.operations.map((o) => o.row));
+  const rows = [...new Set([...(asked?.rows ?? []), ...contradicted])]
+    .sort((a, b) => a - b)
+    .slice(0, REVIEW_ROWS_MAX);
+  const engine = { ...checks.engine, review: { reason: asked?.reason ?? "memory-conflict", rows } };
+  return { ...made, review: true, parsed: { ...made.parsed, checks: { ...checks, engine } } };
+}
+
+/**
+ * `answer` with what memory offers for the fields it leaves open and marks on those it contradicts (ENG-09@engine FR 3):
+ * the reading itself is as it was.
+ */
 async function withMemory(
   tx: Previous,
   ports: NewEnginePorts,
@@ -306,7 +330,10 @@ async function withMemory(
   if (!accountMemory || !readEngine || accountId === null || account === null) return answer;
   if (!("made" in answer)) return answer;
   const run = (held: EngineAnswers) => readEngine(bytes, input, held);
-  const history = historyOf(tx, ports, file, answer.made);
+  const { made } = answer;
+  const history = historyOf(tx, ports, file, made);
+  const told = (remembered: readonly RememberedTable[]) =>
+    remembered.length > 0 ? { ...answer, made: lookedAt(made, remembered), remembered } : answer;
   try {
     const remembered = await fillFromMemory({
       find: (table) => accountMemory.find(householdId, accountId, table),
@@ -317,11 +344,13 @@ async function withMemory(
       prior: file.remembered,
       reads: file.hintReads ?? HINT_READS,
       ...(history && { history }),
+      failed: (error) => ports.memoryFailed?.(error),
     });
-    return remembered.length > 0 ? { ...answer, remembered } : answer;
+    return told(remembered);
   } catch (error) {
     ports.memoryFailed?.(error);
-    return answer;
+    // A memory that cannot be read now does not take back the look an earlier reading of the batch asked for.
+    return told(contradicting(file.remembered ?? []));
   }
 }
 

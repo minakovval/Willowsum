@@ -24,6 +24,7 @@ export { statementOfEngine } from "./engine/to-statement.ts";
 // The shape of a person's answers, checked where they arrive as where they are read.
 export { ANSWER_CODES, ANSWER_LIST_MAX, shapedAnswers, TABLE_ANSWER_KEYS } from "./engine/answers.ts";
 export { balanceTarget, withBalance } from "./engine/entered.ts";
+export { REVIEW_ROWS_MAX } from "./engine/review-rule.ts";
 export type { EngineStatement } from "./engine/to-statement.ts";
 export type {
   EngineAccount,

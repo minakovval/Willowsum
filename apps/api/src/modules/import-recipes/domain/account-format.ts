@@ -384,6 +384,36 @@ function recallIn(saved: AccountFormat, now: Shape): Recall {
  */
 export const recall = (saved: AccountFormat, table: FileTable): Recall => recallIn(saved, shapeOf(table));
 
+/** A saved value with where its columns are now, whatever their look; null — that column is not found. */
+export type Held = {
+  readonly [K in AccountFormatField]?: {
+    readonly value: unknown;
+    readonly columns: readonly (number | null)[];
+  };
+};
+
+/**
+ * FR 4: what was saved, also for a column whose look changed — `recall` gives no value there, and a file that proves
+ * another one has to be told apart from a file that proves the same.
+ */
+export function heldValues(saved: AccountFormat, table: FileTable): Held {
+  const now = shapeOf(table);
+  const before = byName(saved);
+  const after = byName(now);
+  const placeOf = (at: number): number | null => {
+    if (saved.headed !== now.headed) return null;
+    if (!saved.headed) return saved.columns.length === now.columns.length ? at : null;
+    const { name } = saved.columns[at - 1]!;
+    const found = after.get(name) ?? [];
+    return name !== null && before.get(name)!.length === 1 && found.length === 1 ? found[0]! + 1 : null;
+  };
+  return Object.fromEntries(
+    Object.entries(saved.fields).flatMap(([name, f]) =>
+      f && "value" in f ? [[name, { value: f.value, columns: f.columns.map(placeOf) }]] : [],
+    ),
+  );
+}
+
 /** The content with its columns in one order, so that a moved column alone is the same content. */
 function canonical(content: AccountFormat): string {
   const keys = content.columns.map((c) => canonicalJson(c));
@@ -468,10 +498,27 @@ export function replacedFields(
   confirmed: Confirmed,
   next: AccountFormat,
 ): AccountFormatField[] {
-  const recalled: Recall = recallIn(saved, next);
+  // The look of a column follows the person's answer (a date order, a decimal mark): it does not hide the correction.
+  const told = (name: "dateOrder" | "number") => {
+    const field = confirmed.fields[name];
+    return !!field && !("undistinguished" in field) && field.ground === "person";
+  };
+  const recalled: Recall = recallIn(saved, {
+    ...next,
+    columns: next.columns.map(({ name, look }) => ({
+      name,
+      look: {
+        ...look,
+        ...(told("dateOrder") && { dateOrder: null }),
+        ...(told("number") && { decimalMark: null }),
+      },
+    })),
+  });
   return ACCOUNT_FORMAT_FIELDS.filter((name) => {
     const was = recalled[name];
-    if (!confirmed.fields[name] || !was || "empty" in was) return false;
+    const given = confirmed.fields[name];
+    // Columns the file cannot tell apart (FR 12) correct nothing.
+    if (!given || "undistinguished" in given || !was || "empty" in was) return false;
     const now = next.fields[name];
     if (!now || "undistinguished" in now) return true;
     // Debit and credit keep their order: swapped, every sum of the table changes its side.
@@ -510,7 +557,10 @@ export function nextFormat(saved: AccountFormat | null, confirmed: Confirmed): N
       if ("empty" in kept) {
         if (kept.empty === "undistinguished" && untouched) fields[name] = saved.fields[name];
       } else if (kept.columns.length > 0 || untouched) fields[name] = { ...kept, columns: [...kept.columns] };
-    } else if ("columns" in now && !("empty" in kept) && sameColumns(now.columns, kept.columns)) {
+    } else if ("undistinguished" in now) {
+      // FR 12: columns this file cannot tell apart take nothing back from a value saved for them.
+      if (!("empty" in kept)) fields[name] = { ...kept, columns: [...kept.columns] };
+    } else if (!("empty" in kept) && sameColumns(now.columns, kept.columns)) {
       if (name === "states")
         fields[name] = { ...now, value: joined(kept.value as never[], now.value as never[]) };
       type Typed = { rule: string; types: { value: string }[] };

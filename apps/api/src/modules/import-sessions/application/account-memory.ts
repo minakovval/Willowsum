@@ -7,6 +7,7 @@ import {
   type Confirmed,
   type FileTable,
   type FoundFormat,
+  type Held,
   type Recall,
 } from "../../import-recipes/index.ts";
 import type {
@@ -26,12 +27,14 @@ const SEARCHES = 20;
 /** A state word the engine masked: only its record is told, so it names no word of another file. */
 const BY_RECORD = /^#\d+$/;
 
-/** One open field as memory fills it; `answers` hold this field alone and are empty for «format-changed» (FR 4) and
- * «differs-this-time» (FR 9). */
+/** One field as memory fills or marks it; `answers` hold this field alone and are empty for «format-changed» (FR 4),
+ * «conflict» (FR 3) and «differs-this-time» (FR 9). */
 export interface RememberedField {
   readonly field: string;
   readonly answers: EngineAnswers;
-  readonly mark: "as-previous" | "format-changed" | "differs-this-time";
+  readonly mark: "as-previous" | "format-changed" | "differs-this-time" | "conflict";
+  /** FR 3, FR 4: not an open field — the file proves another value than memory holds; the look at the rows is asked. */
+  readonly contradicts?: true;
   /** A sign rule's or the states' columns, from 1: the answer is for these alone (FR 1). */
   readonly columns?: readonly number[];
   /** Open only once other hints are given: the reading a person sees does not show it yet. */
@@ -56,9 +59,33 @@ export function fileTableOf(table: EngineTable): FileTable {
   const columns = [...table.columns].sort((a, b) => a.column - b.column);
   return {
     headed: columns.some((c) => c.header !== null && alignName(c.header) !== null),
-    columns: columns.map(({ header }) => ({
+    // A reading stored before looks were told has none: unknown is no evidence of a change.
+    columns: columns.map(({ header, look }) => ({
       header,
-      look: { type: null, dateOrder: null, decimalMark: null, signNotation: null },
+      look: look ?? { type: null, dateOrder: null, decimalMark: null, signNotation: null },
+    })),
+  };
+}
+
+/**
+ * A file as memory is searched with it: a date order or decimal mark the person chose is the value of a field, not the
+ * look of the file, so their correction does not say that the bank changed the column (FR 2).
+ */
+function searchedTable(table: EngineTable): FileTable {
+  const { headed, columns } = fileTableOf(table);
+  const chosen = (fact: { readonly basis: string; readonly columns: readonly number[] } | undefined) =>
+    new Set(fact?.basis === "person" ? fact.columns : []);
+  const [dates, numbers] = [chosen(table.facts?.dateOrder), chosen(table.facts?.number)];
+  const at = table.columns.map((c) => c.column).sort((a, b) => a - b);
+  return {
+    headed,
+    columns: columns.map(({ header, look }, i) => ({
+      header,
+      look: {
+        ...look,
+        ...(dates.has(at[i]!) && { dateOrder: null }),
+        ...(numbers.has(at[i]!) && { decimalMark: null }),
+      },
     })),
   };
 }
@@ -68,6 +95,21 @@ type Fields = {
 };
 
 type Read = Pick<EngineReading, "tables" | "status" | "entered" | "rejected">;
+
+/** The facts that stand on the balance chain: a balance the person typed is no proof of them (ENG-07@engine FR 12). */
+const CHAINED: ReadonlySet<string> = new Set(["amount", "balance", "direction", "fee"]);
+
+/** What the file proves of a field (ENG-09@engine FR 12), columns from 1; null — nothing with a ground. */
+function factOf(
+  table: EngineTable,
+  name: keyof NonNullable<EngineTable["facts"]>,
+  read: Pick<Read, "entered">,
+) {
+  const fact = table.facts?.[name];
+  if (!fact || !("basis" in fact)) return null;
+  if (read.entered && fact.basis === "proof" && CHAINED.has(name)) return null;
+  return { ground: fact.basis, value: fact.value as unknown, columns: fact.columns.map((c) => c + 1) };
+}
 
 /** What the person's used answers and the file's proof tell of one table; null — nothing has a ground. */
 function confirmedOf(table: EngineTable, used: EngineAnswers, read: Read): Confirmed | null {
@@ -136,6 +178,31 @@ function confirmedOf(table: EngineTable, used: EngineAnswers, read: Read): Confi
   const stateColumns = columnsOf("state");
   if (states.length > 0 && stateColumns.length > 0) put("states", states, stateColumns);
 
+  // For a field the person did not answer the file's own proof is kept (FR 12).
+  const fact = (name: "dateOrder" | "number" | "direction" | "fee", answered: boolean) => {
+    const found = answered || fields[name] ? null : factOf(table, name, read);
+    if (!found) return;
+    // The columns a person's answer would name, where the fact is about them: the same memory is then told twice.
+    const usual =
+      name === "dateOrder" && table.roles.date !== null
+        ? [table.roles.date + 1]
+        : name === "number" && table.roles.amount !== null
+          ? typeof table.roles.amount === "number"
+            ? [table.roles.amount + 1]
+            : [table.roles.amount.out + 1, table.roles.amount.in + 1]
+          : null;
+    const columns = usual?.every((c) => found.columns.includes(c)) ? usual : found.columns;
+    put(name, found.value, columns, found.ground);
+  };
+  fact("dateOrder", own.dateOrder !== undefined);
+  fact("number", own.number !== undefined);
+  // An answer about one row alone says nothing of the rule.
+  fact("direction", whole.length > 0 || types.length > 0);
+  fact("fee", own.feeIncluded !== undefined);
+  const primary = table.facts?.primaryDate;
+  if (primary && "undistinguished" in primary && own.primaryDate === undefined)
+    fields.primaryDate = { undistinguished: true };
+
   return Object.keys(fields).length > 0 ? { table: fileTableOf(table), fields } : null;
 }
 
@@ -165,6 +232,74 @@ export function rememberable(
   }
   return out;
 }
+
+/** The fields a file may prove against memory, as the card names them. */
+const PROVABLE = {
+  dateOrder: "date-order",
+  primaryDate: "primary-date",
+  number: "number",
+  direction: "direction",
+  amount: "amount",
+  balance: "balance",
+  fee: "fee",
+} as const;
+type Provable = keyof typeof PROVABLE;
+
+/**
+ * Whether the proven value is another one than memory holds for the same thing; in doubt it is not (FR 1, FR 4).
+ * `columns` — the proof's, from 1.
+ */
+function differs(
+  name: Provable,
+  held: NonNullable<Held[Provable]>,
+  value: unknown,
+  columns: number[],
+): boolean {
+  const present = held.columns.filter((c) => c !== null);
+  const gone = present.length < held.columns.length;
+  const moved = !gone && !same(present, columns);
+  // The saved column is still in the file and the proof is about others.
+  const elsewhere = !gone && present.length > 0 && !present.some((c) => columns.includes(c));
+  if (name === "primaryDate") return moved;
+  // Debit and credit keep their order: swapped, every sum changes its side.
+  if (name === "amount") return held.value !== value || moved;
+  if (name === "balance") return held.value !== value || (value === "printed" && moved);
+  if (name === "direction") {
+    const was = (held.value as { rule: string }).rule;
+    const is = (value as { rule: string }).rule;
+    // Words of a type column may say the same as the sign, and a sign rule is not carried to another column.
+    const comparable = was !== "type" && (was === "columns") === (is === "columns");
+    return comparable && was !== is && !gone && present.every((c) => columns.includes(c));
+  }
+  return held.value !== value && !elsewhere;
+}
+
+/** FR 3, FR 4, EC 4: the fields the file proves against what memory holds; the proof stays in force. */
+function contradictions(table: EngineTable, found: FoundFormat, reading: EngineReading): RememberedField[] {
+  const changed = new Set(found.changed.flatMap((c) => (c.column === null ? [] : [c.column])));
+  return (Object.keys(PROVABLE) as Provable[]).flatMap((name) => {
+    const field = PROVABLE[name];
+    const fact = factOf(table, name, reading);
+    const held = found.held?.[name];
+    if (!fact || fact.ground !== "proof" || !held) return [];
+    if (reading.open.some((o) => o.field === field && o.table === table.firstRecord)) return [];
+    if (!differs(name, held, fact.value, fact.columns)) return [];
+    const touched =
+      held.columns.some((c) => c === null || changed.has(c)) ||
+      fact.columns.some((c) => changed.has(c)) ||
+      // A value of no column («none») is about the whole table.
+      (held.columns.length === 0 && found.changed.length > 0);
+    const mark = touched ? ("format-changed" as const) : ("conflict" as const);
+    return [{ field, answers: {}, mark, contradicts: true as const }];
+  });
+}
+
+/** The batch's own marks that the file contradicts memory. */
+export const contradicting = (remembered: readonly RememberedTable[]): RememberedTable[] =>
+  remembered.flatMap((entry) => {
+    const fields = entry.fields.filter((f) => f.contradicts);
+    return fields.length > 0 ? [{ ...entry, fields }] : [];
+  });
 
 /** The open field of the engine that each remembered field answers, and the answer it takes. */
 const OPEN = {
@@ -358,7 +493,8 @@ const rows = (reading: EngineReading) =>
 /** The fields a prior hint may still be offered for: those of the batch's version that are open and unanswered. */
 function kept(prior: RememberedTable, open: EngineOpenField, table: number): RememberedField | undefined {
   return prior.fields.find((f) => {
-    if (f.field !== open.field) return false;
+    // A mark of a proven field says nothing once the field is open.
+    if (f.field !== open.field || f.contradicts) return false;
     if (f.field !== "state" || f.mark === "format-changed") return true;
     const state = wordOf(f.answers, table);
     return open.variants.some((v) => wordOf(v.answers, table)?.value === state?.value);
@@ -380,6 +516,8 @@ export interface FillInput {
   readonly prior?: readonly RememberedTable[] | undefined;
   /** The most readings with hints: each is a whole reading of the file. */
   readonly reads: number;
+  /** The hints could not be read and only the contradictions are told. */
+  readonly failed?: (error: unknown) => void;
   /** FR 9: what the hints are compared with; absent — nothing is. */
   readonly history?: Pick<CheckInput, "descriptions" | "currency" | "debt" | "operations" | "previousEnd"> & {
     /** The account could not be read: the hints stay, not checked. */
@@ -433,14 +571,20 @@ async function checked(
 
 /**
  * The hints for the open fields of a file (FR 3): each is an answer the engine takes beside the person's own. The reading
- * is not changed. Where the hints refuse the file or lose operations, there are none.
+ * is not changed. Where the hints refuse the file or lose operations, there are none. Beside them, the fields the file
+ * proves against memory, which need no reading.
  */
 export async function fillFromMemory(input: FillInput): Promise<readonly RememberedTable[]> {
   const { reading, person } = input;
   if (reading.refused !== null) return [];
   const searches = new Map<string, FoundFormat | null>();
+  const headers = (table: EngineTable) => JSON.stringify(table.columns.map((c) => c.header));
   const search = async (table: EngineTable) => {
-    const shape = fileTableOf(table);
+    // The file's own looks: a reading with hints shows what memory has just told it.
+    const own = reading.tables.find(
+      (t) => t.firstRecord === table.firstRecord && headers(t) === headers(table),
+    );
+    const shape = searchedTable(own ?? table);
     const key = JSON.stringify(shape);
     if (!searches.has(key)) {
       if (searches.size >= SEARCHES) return null;
@@ -453,7 +597,64 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
   const marked = new Map<string, { readonly table: number; readonly field: RememberedField }>();
   const accepted: Hint[] = [];
   const tried = new Set<string>();
-  const foreign = new Set<number>();
+  const foreign = new Set<number>(notOwn(reading, input.accountId));
+  const headerOf = (t: number, found: FoundFormat) => ({
+    table: t,
+    format: { id: found.formatId, version: found.version },
+    number: found.number,
+    similarity: found.similarity,
+    changedColumns: found.changed.flatMap((c) => (c.column === null ? [] : [c.column - 1])),
+  });
+  /** The batch's version only: another one says nothing to this batch (FR 5). */
+  const ofBatch = (prior: RememberedTable | undefined, found: FoundFormat | null) =>
+    prior && (found?.formatId !== prior.format.id || found.version !== prior.format.version) ? null : found;
+
+  const proven: { readonly table: number; readonly field: RememberedField }[] = [];
+  const contradicted = new Map<number, Omit<RememberedTable, "fields">>();
+  let unread = false;
+  /** Once memory cannot be read, the rest is not asked for, and what was found before stays told. */
+  const lastConfirmed = async (table: EngineTable) => {
+    if (unread) return null;
+    try {
+      return await search(table);
+    } catch (error) {
+      unread = true;
+      input.failed?.(error);
+      return null;
+    }
+  };
+  for (const table of reading.tables) {
+    const t = table.firstRecord;
+    const provable = (Object.keys(PROVABLE) as Provable[]).some(
+      (name) => factOf(table, name, reading)?.ground === "proof",
+    );
+    if (foreign.has(t) || !provable) continue;
+    const prior = input.prior?.find((p) => p.table === t);
+    // The file is compared with what is confirmed last (FR 2), also when the batch was read with an older version: only
+    // the hints are of the batch's version (FR 5). Its own marks stay while the field stays proven and closed.
+    const found = await lastConfirmed(table);
+    const now = found ? contradictions(table, found, reading) : [];
+    const before =
+      found && ofBatch(prior, found)
+        ? []
+        : (prior?.fields ?? []).filter(
+            (f) =>
+              f.contradicts &&
+              !now.some((n) => n.field === f.field) &&
+              !reading.open.some((o) => o.field === f.field && o.table === t),
+          );
+    const fields = [...before, ...now];
+    if (fields.length === 0) continue;
+    contradicted.set(t, prior ?? headerOf(t, found!));
+    proven.push(...fields.map((field) => ({ table: t, field })));
+  }
+  const provenOnly = () =>
+    [...contradicted.values()]
+      .filter((header) => !foreign.has(header.table))
+      .map((header) => ({
+        ...header,
+        fields: proven.filter((p) => p.table === header.table).map((p) => p.field),
+      }));
 
   /** What memory has for the fields open in `current` and not tried yet. */
   const candidates = async (current: EngineReading, underHints: boolean): Promise<Hint[]> => {
@@ -465,19 +666,9 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
       const open = openOf(current, t, index === 0, person).filter(({ id }) => !tried.has(id));
       if (open.length === 0) continue;
       const prior = input.prior?.find((p) => p.table === t);
-      let found = await search(table);
-      // Another format or version than the batch's own says nothing to this batch.
-      if (prior && (found?.formatId !== prior.format.id || found.version !== prior.format.version))
-        found = null;
+      const found = ofBatch(prior, await search(table));
       if (!prior && !found) continue;
-      const header = prior ?? {
-        table: t,
-        format: { id: found!.formatId, version: found!.version },
-        number: found!.number,
-        similarity: found!.similarity,
-        changedColumns: found!.changed.flatMap((c) => (c.column === null ? [] : [c.column - 1])),
-      };
-      tables.set(t, header);
+      tables.set(t, prior ?? headerOf(t, found!));
       for (const { open: field, id } of open) {
         tried.add(id);
         const name = field.field as OpenName;
@@ -522,27 +713,34 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
   };
 
   let current = reading;
-  for (let reads = 0; ; reads++) {
-    const next = await candidates(current, reads > 0);
-    // The engine took the batch's own hints before: they alone ask for no reading.
-    if (reads >= input.reads || next.every((h) => h.held)) {
-      accepted.push(...next.filter((h) => h.held));
-      break;
+  try {
+    for (let reads = 0; ; reads++) {
+      const next = await candidates(current, reads > 0);
+      // The engine took the batch's own hints before: they alone ask for no reading.
+      if (reads >= input.reads || next.every((h) => h.held)) {
+        accepted.push(...next.filter((h) => h.held));
+        break;
+      }
+      accepted.push(...next);
+      current = await input.read(
+        withHints(
+          person,
+          accepted.map((h) => h.offer),
+        ),
+      );
+      for (let i = accepted.length - 1; i >= 0; i--) {
+        const hint = accepted[i]!;
+        if (current.rejected.some((r) => r.table === hint.of && r.field === answerKey(hint.field)))
+          accepted.splice(i, 1);
+      }
     }
-    accepted.push(...next);
-    current = await input.read(
-      withHints(
-        person,
-        accepted.map((h) => h.offer),
-      ),
-    );
-    for (let i = accepted.length - 1; i >= 0; i--) {
-      const hint = accepted[i]!;
-      if (current.rejected.some((r) => r.table === hint.of && r.field === answerKey(hint.field)))
-        accepted.splice(i, 1);
-    }
+  } catch (error) {
+    // A proven contradiction is told also when the hints cannot be read.
+    if (proven.length === 0) throw error;
+    input.failed?.(error);
+    return provenOnly();
   }
-  if (accepted.length > 0 && (current.refused !== null || rows(current) < rows(reading))) return [];
+  if (accepted.length > 0 && (current.refused !== null || rows(current) < rows(reading))) return provenOnly();
   const checks = await checked(input, current, accepted, foreign);
   const differing = new Set<number>();
   if (checks) {
@@ -588,15 +786,21 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
     }
   }
 
+  for (const [t, header] of contradicted) if (!tables.has(t)) tables.set(t, header);
   return [...tables.values()]
     .filter((header) => !foreign.has(header.table))
-    .map((header) => ({
-      ...header,
-      ...(checks && { checked: checks.checked }),
-      fields: [
+    .map((header) => {
+      const offered = [
         ...accepted.filter((h) => h.table === header.table).map((h) => h.offer),
         ...[...marked.values()].filter((m) => m.table === header.table).map((m) => m.field),
-      ],
-    }))
+      ];
+      const own = proven.filter((p) => p.table === header.table).map((p) => p.field);
+      return {
+        ...header,
+        // FR 9 speaks of the hints alone.
+        ...(checks && offered.length > 0 && { checked: checks.checked }),
+        fields: [...offered, ...own],
+      };
+    })
     .filter((entry) => entry.fields.length > 0);
 }
