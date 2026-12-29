@@ -42,14 +42,15 @@ export const CURRENCY_PREPOSITIONS = ["in", "en"];
 
 /**
  * A balance that does not say which end of the statement it is: only a date beside it tells (ENG-07 FR 4). Available
- * balances and limits are left out: their words are unknown here, so such a label names nothing.
+ * balances and limits are left out: their words are unknown here, so such a label names nothing. A bare «sold» is left
+ * out too: in English it is the text of a sale, whose row would then be compared with nothing and lost.
  */
 // prettier-ignore
 export const DATED_BALANCE_PHRASES = [
   "залишок", "залишок коштів", "сальдо", "обліковий залишок", "balance", "account balance", "ledger balance",
   "book balance", "booked balance", "saldo", "saldo contable", "saldo contabile", "saldo contábil",
   "saldo contabilístico", "saldo księgowe", "solde", "solde comptable", "kontostand", "buchsaldo", "zůstatek",
-  "účetní zůstatek", "zostatok", "účtovný zostatok", "sold", "sold contabil", "egyenleg", "boekingssaldo",
+  "účetní zůstatek", "zostatok", "účtovný zostatok", "sold la", "sold la data", "sold contabil", "egyenleg", "boekingssaldo",
 ];
 
 /** Totals of a part of the table: they are never the turnover of the whole file. */

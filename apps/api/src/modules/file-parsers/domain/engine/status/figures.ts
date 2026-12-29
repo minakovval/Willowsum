@@ -72,6 +72,8 @@ const PHRASES = [
 ] as const;
 const LONGEST = Math.max(...PHRASES.flatMap(([, set]) => [...set].map((entry) => entry.split(" ").length)));
 const MAX_WORDS = 16;
+/** More figures than this in one row are no summary; the bound keeps the work linear in the cells of a hostile row. */
+const MAX_FIGURES_IN_ROW = 16;
 
 const isFiller = (word: string): boolean =>
   JOINING.has(word) ||
@@ -81,12 +83,15 @@ const isFiller = (word: string): boolean =>
 
 /** The kind the whole label names, or null: one unknown word and it names nothing. */
 export function kindOfLabel(label: string): LineKind | null {
-  const own = wordsOf(label);
-  // «Saldo contabile finale in Euro»: the adjective and the preposition stand only in a label of a balance.
-  const plainer = own.filter(
-    (word, at) =>
-      !BOOKED.has(word) && !(PREPOSITIONS.has(word) && isCurrencyText((own[at + 1] ?? "").toUpperCase())),
+  // «In EUR» names the currency, not the money that came in; «money in» and «paid in» keep their word.
+  const own = wordsOf(label).filter(
+    (word, at, all) =>
+      !PREPOSITIONS.has(word) ||
+      !isCurrencyText((all[at + 1] ?? "").toUpperCase()) ||
+      BARE_IN.has(`${all[at - 1]} ${word}`),
   );
+  // «Saldo contabile finale»: the adjective stands only in a label of a balance.
+  const plainer = own.filter((word) => !BOOKED.has(word));
   if (plainer.length < own.length) {
     const kind = kindOfWords(plainer);
     if (kind === "opening" || kind === "closing" || kind === "balanceOn") return kind;
@@ -255,7 +260,7 @@ function pairsOf(pieces: readonly Piece[]): { kind: LineKind; label: string; own
     }
     if (!piece.numbered) continue;
     const kind = label === null ? null : kindOfLabel(label);
-    if (!kind) return null;
+    if (!kind || pairs.length === MAX_FIGURES_IN_ROW) return null;
     pairs.push({ kind, label: label!, own: piece });
     label = null;
   }
@@ -271,7 +276,8 @@ function stackedOf(
     row.flatMap((cell, column) => (isNoValue(cell.trim()) ? [] : [column]));
   const columns = filled(labels);
   const numbered = filled(under);
-  if (columns.length < 2 || numbered.length !== columns.length) return null;
+  if (columns.length < 2 || columns.length > MAX_FIGURES_IN_ROW) return null;
+  if (numbered.length !== columns.length) return null;
   const found: { kind: LineKind; label: string; column: number; number: ParsedNumber }[] = [];
   for (let at = 0; at < columns.length; at++) {
     const column = columns[at]!;

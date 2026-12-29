@@ -7,7 +7,7 @@ import { readEngineFile } from "../../../application/engine/read-engine-file.ts"
 import type { EngineInput } from "../../../application/engine/types.ts";
 import { statusOf } from "./book.test-helper.ts";
 import type { GroupStatus } from "./decide.ts";
-import { figureLines, kindOfLabel, printedFigures } from "./figures.ts";
+import { daysOf, figureLines, kindOfLabel, printedFigures } from "./figures.ts";
 
 const input: EngineInput = {
   uploadedOn: "2026-12-01",
@@ -407,6 +407,26 @@ describe("statement labels by language", () => {
   });
 });
 
+describe("«in» before a currency", () => {
+  it.each([
+    "Total in EUR",
+    "Total transactions in EUR",
+    "Totale movimenti in EUR",
+    "Summe Umsätze in EUR",
+    "Anzahl Transaktionen in EUR",
+    "Number of transactions in EUR",
+  ])("ENG-07@engine FR 4: «%s» is no figure of the money that came in", (label) => {
+    expect(["turnoverIn", "countIn"]).not.toContain(kindOfLabel(label));
+    expect(chained([OPENING, `${label};;8`]).status.status).toBe("verified");
+  });
+
+  it("ENG-07@engine FR 4: the side words around it keep their meaning", () => {
+    expect(kindOfLabel("Number of transactions in EUR")).toBe("countAll");
+    expect(kindOfLabel("Total debits in EUR")).toBe("turnoverOut");
+    expect(kindOfLabel("Money in EUR")).toBe("turnoverIn");
+  });
+});
+
 describe("marks and booked balances, from the file", () => {
   const debt: EngineInput = { ...input, account: { id: "a", currency: "EUR", holds: "debt" } };
   const marked = [`Saldo Awal : ;1000.00 CR`, `Saldo Akhir : ;1086.50 CR`];
@@ -468,5 +488,80 @@ describe("marks and booked balances, from the file", () => {
   it("ENG-07@engine FR 4: a marked number is no turnover and no count", () => {
     expect(kindsOf("Total debits;53.50 DR")).toEqual([]);
     expect(kindsOf("Number of transactions;8 CR")).toEqual([]);
+  });
+});
+
+describe("security review of #2743", () => {
+  it.each(["Sold;21.05.2026;50.00", "Sold on 21.05.2026: 50.00", "Sold EUR;21.05.2026;50.00"])(
+    "ENG-07@engine FR 2: a sale that is not read as an operation keeps the file from «verified»: %s",
+    (sale) => {
+      const rows = CHAINED.map((row) => {
+        const [date, text, amount, balance] = row.split(";");
+        return [text, date, amount, balance].join(";");
+      });
+      const told = (tail: readonly string[]) =>
+        read(["Opening balance;;;1000.00", "Description;Date;Amount;Balance", ...rows, ...tail]).status
+          .status;
+      expect(told([])).toBe("verified");
+      expect(told(["", sale])).toBe("unverified");
+    },
+  );
+
+  it("ENG-07@engine FR 4: a Romanian balance on a date is still read", () => {
+    expect(kindOfLabel("Sold")).toBeNull();
+    for (const label of ["Sold la", "Sold la data de", "Sold contabil", "Sold contabil la"]) {
+      expect(kindOfLabel(label), label).toBe("balanceOn");
+    }
+  });
+
+  it("ENG-07@engine FR 4: a row of hundreds of figures gives none, a usual summary row gives each", () => {
+    const pairs = (count: number) => Array.from({ length: count }, () => ["Paid in", "1"]).flat();
+    expect(figureLines([pairs(16)], [0])).toHaveLength(16);
+    expect(figureLines([pairs(17)], [0])).toEqual([]);
+    const stacked = (count: number) => [Array<string>(count).fill("Paid in"), Array<string>(count).fill("1")];
+    expect(figureLines(stacked(16), [0, 1])).toHaveLength(16);
+    expect(figureLines(stacked(17), [0, 1])).toEqual([]);
+  });
+
+  const scope = {
+    mark: "dot",
+    operations: new Set<number>([5, 6]),
+    currency: "EUR",
+    several: false,
+  } as const;
+  const days = { first: "2026-05-13", last: "2026-05-20", period: { from: "2026-05-01", to: "2026-05-31" } };
+
+  it("ENG-07@engine FR 4: a mark says nothing without a known meaning or beside a sign of its own", () => {
+    const closing = (cell: string, means: "money" | "debt" | null) =>
+      printedFigures(figureLines([["Closing balance", cell]], [0]), { ...scope, means }).closing;
+    expect(closing("5.00 DR", null)).toEqual({ unavailable: "figure-unreadable" });
+    expect(closing("-5.00 DR", "money")).toEqual({ unavailable: "figure-unreadable" });
+    expect(closing("-5.00 DR", "debt")).toEqual({ unavailable: "figure-unreadable" });
+  });
+
+  it("ENG-07@engine FR 4: an operation of an unknown date places no balance on a date", () => {
+    expect(daysOf(["2026-05-13", null, "2026-05-20"], days.period)).toBeNull();
+    const lines = figureLines([["Balance on 31.05.2026", "5.00"]], [0]);
+    expect(printedFigures(lines, scope, null).closing).toBeUndefined();
+  });
+
+  it("ENG-07@engine FR 4: figures under a row that is an operation are none", () => {
+    const rows = [
+      ["Opening balance", "Closing balance"],
+      ["1.00", "2.00"],
+    ];
+    const lines = figureLines(rows, [0, 1]);
+    expect(printedFigures(lines, { ...scope, operations: new Set([0]) })).toEqual({});
+    expect(Object.keys(printedFigures(lines, scope))).toEqual(["opening", "closing"]);
+  });
+
+  it("ENG-07@engine FR 4: a balance on a date among the operations is no figure", () => {
+    const rows = [["x"], ["Balance on 31.05.2026", "5.00"], ["x"], ["Balance on 31.05.2026", "7.00"]];
+    const figures = printedFigures(
+      figureLines(rows, rows.keys()),
+      { ...scope, operations: new Set([0, 2]) },
+      days,
+    );
+    expect(figures.closing).toMatchObject({ record: 3 });
   });
 });
