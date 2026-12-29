@@ -1,6 +1,6 @@
 # Операції: зовнішні сервіси та дії власника
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-20
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-29
 
 Рішення власника 2026-11-12 (`.claude/references/external-services.md` (AGENTS.md links it)).
 
@@ -11,6 +11,7 @@
 | Інструкції власнику для команд у його власному терміналі (без браузера): застосування кореня `infra/start-owner` (IAM, бюджет, квота) | [`owner-infra-apply.md`](owner-infra-apply.md) |
 | Облік сесій власника: щоденне завдання для хмарних сесій; ретроспектива й щоденний запуск локальних на комп'ютері власника | [`owner-cloud-sessions-daily.md`](owner-cloud-sessions-daily.md), [`owner-local-sessions-retro.md`](owner-local-sessions-retro.md) |
 | Ранбук відновлення бази (на момент у UTC, часткове, після компрометації) і шаблон протоколу квартальної репетиції з RPO/RTO | [`restore-runbook.md`](restore-runbook.md), [`restore-rehearsal-protocol.md`](restore-rehearsal-protocol.md) |
+| Увімкнення нового рушія імпорту в окремому просторі і повернення назад | [`engine-switch.md`](engine-switch.md) |
 | Внутрішнє рев'ю безпеки хмарного стеку за чеклістом NFR-18: чекліст, знахідки, список «перевірити після першого запуску» | [`security-review-cloud.md`](security-review-cloud.md) |
 | Доступ агентів до середовищ (правило, передача рядків журналу) і інциденти (хто, що, кого повідомити) | [`agent-access.md`](agent-access.md), [`incidents.md`](incidents.md), [`incident-log/`](incident-log/) |
 

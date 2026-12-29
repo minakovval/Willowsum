@@ -58,12 +58,12 @@ describe("DAT-05@poc states", () => {
     expect(screen.getByRole("link", { name: "Імпортувати" }).getAttribute("href")).toBe("#/import");
   });
 
-  it("DAT-05@poc FR 3, AC3: loading is a skeleton, and after 3 s «Ще завантажується…» appears under it", () => {
+  it("DAT-05@poc FR 3, AC3: loading is a skeleton, and after 10 s «Ще завантажується…» appears under it", () => {
     vi.useFakeTimers();
     const { container } = wrap(<Skeleton variant="row" lines={3} />);
     expect(container.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
-    act(() => void vi.advanceTimersByTime(2900));
+    act(() => void vi.advanceTimersByTime(9900));
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
     act(() => void vi.advanceTimersByTime(200));
     expect(screen.getByText("Ще завантажується…")).toBeTruthy();
