@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { tellReadAgain } from "./readAgain.ts";
 import { POLLING } from "./useImportStep.ts";
 
 /**
@@ -444,6 +445,68 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
       await waitFor(() => expect(document.activeElement).toBe(button));
     },
   );
+
+  it.each([
+    ["the default", "proven"],
+    ["the person", "offered"],
+  ] as const)(
+    "ENG-08@engine FR 16: «Розділити» of a row joined by %s, pressed while the step reads itself again, is kept",
+    async (_by, group) => {
+      POLLING.ms = 30;
+      const s = server({ group });
+      const busy = rereading(s);
+      busy.refusing(`POST /v1/import/batches/${BATCH}/decisions`);
+      busy.refusing(`GET /v1/import/batches/${BATCH}/accounts`);
+      await open(s);
+      if (group === "offered") fireEvent.click(await screen.findByRole("button", { name: /^Об’єднати$/ }));
+      const split = await screen.findByRole("button", { name: /^Розділити/ });
+      await waitFor(() => expect(posted(s.calls).length).toBeGreaterThan(0));
+      await waitFor(() => expect(split.getAttribute("aria-busy")).not.toBe("true"));
+      // The parse asked with the rows, after the wait, answers late: the split is saved between the two.
+      const parseAt = `GET /v1/import/batches/${BATCH}/parse`;
+      const parse = s.routes[parseAt]!;
+      let done = 0;
+      s.routes[parseAt] = async (c) => {
+        const reply = await parse(c);
+        if (busy.state.left === 0 && ++done > 1) await new Promise((r) => setTimeout(r, 150));
+        return reply;
+      };
+      busy.state.left = 6;
+      // As an answer to a question of the new engine does: the step is read again in place.
+      tellReadAgain(BATCH);
+      await waitFor(() => expect(busy.state.left).toBeLessThan(6));
+      fireEvent.click(split);
+      await new Promise((r) => setTimeout(r, 1000));
+      expect({ shown: rowCount(), saved: s.ids.map((id) => s.own.get(id)?.action) }).toEqual({
+        shown: 3,
+        saved: ["create", "create", "create"],
+      });
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: «Розділити» pressed while «Далі» waits for a save is not left behind", async () => {
+    POLLING.ms = 30;
+    const s = server({ group: "proven" });
+    const at_ = `POST /v1/import/batches/${BATCH}/decisions`;
+    const post = s.routes[at_]!;
+    const busy = rereading(s);
+    let first = true;
+    s.routes[at_] = async (c) => {
+      if (first) {
+        first = false;
+        await new Promise((r) => setTimeout(r, 150));
+        busy.state.left = 3; // the saved default starts a reading
+        return post(c);
+      }
+      return busy.state.left > 0 ? problem(409, "BATCH_STATE_CONFLICT") : post(c);
+    };
+    await open(s);
+    const split = await screen.findByRole("button", { name: /^Розділити/ });
+    fireEvent.click(nextButton());
+    fireEvent.click(split);
+    await waitFor(() => expect(s.own.get(s.ids[1]!)?.action).toBe("create"));
+    expect(window.location.hash).toBe(at);
+  });
 
   it.each([
     ["AC53", "balance-mismatch", /залишок наприкінці одного файлу не дорівнює залишку на початку наступного/],

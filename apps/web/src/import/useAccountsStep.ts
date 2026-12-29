@@ -187,6 +187,9 @@ export function useAccountsStep(
   } | null>(null);
   const [regrouping, setRegrouping] = useState(false);
   const busy = useRef(false);
+  /** The regrouping and the reading of the step in flight: neither draws or sends over the other. */
+  const grouping = useRef<Promise<void>>(Promise.resolve());
+  const reading = useRef<Promise<void>>(Promise.resolve());
   /** The rows with an offer to join: their defaults are saved on leaving only, so the offer stays after a reload. */
   const held = useRef(new Set<string>());
   const [view, setView] = useState<AccountsView>({ kind: "loading" });
@@ -462,7 +465,12 @@ export function useAccountsStep(
 
   useEffect(() => {
     let live = true;
+    let drawn = () => {};
+    reading.current = new Promise((done) => {
+      drawn = done;
+    });
     void (async () => {
+      await grouping.current; // rows being split or joined are read after it
       await saved(); // a choice on its way is saved first
       recent.current.clear();
       // Nothing chosen before the panel is sent for the new reading.
@@ -630,8 +638,10 @@ export function useAccountsStep(
       setRefused(new Map());
       setSaveFailed(null);
       setView({ kind: "ready" });
-      await save(sorted, fresh);
-    })();
+      const last = save(sorted, fresh);
+      drawn();
+      await last;
+    })().finally(drawn);
     return () => {
       live = false;
     };
@@ -796,7 +806,15 @@ export function useAccountsStep(
       if (busy.current) return false;
       busy.current = true;
       setRegrouping(true);
+      let done = () => {};
+      grouping.current = new Promise((end) => {
+        done = end;
+      });
       try {
+        // A reading under way would draw, and save, the rows as they were before: it ends first.
+        await reading.current;
+        // The panel «Прочитайте файл ще раз» stands: nothing chosen before it is sent.
+        if (!alive.current || stale.current) return false;
         await saved();
         let out = await bounded(saveAccountDecisions(api, batchId, decisions));
         // ENG-08@engine: the server reads a file again — sent once more when it has, as a choice is.
@@ -840,6 +858,7 @@ export function useAccountsStep(
       } finally {
         busy.current = false;
         setRegrouping(false);
+        done();
       }
     },
     [api, batchId, existing, put, save, saved, settled],
@@ -968,7 +987,8 @@ export function useAccountsStep(
       }
       await saved();
       leaving.current = false;
-      if (!alive.current || unsaved.current.size > 0) return;
+      // «Розділити»/«Об’єднати» pressed while this waited: it is not left behind.
+      if (!alive.current || busy.current || unsaved.current.size > 0) return;
       if (
         shownRows(rows, current.current, fallbackRef.current).every((s) =>
           complete(current.current.get(s.id), s.row),
