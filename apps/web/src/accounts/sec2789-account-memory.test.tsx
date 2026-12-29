@@ -162,3 +162,50 @@ it("ENG-09@engine FR 1: a sign rule chosen after the sum moved stands on the new
   await waitFor(() => expect(puts(calls)).toHaveLength(2));
   expect(puts(calls)[1]!.body).toEqual({ expectedVersion: 4, value: { rule: "as-marked" }, columns: [3] });
 });
+
+it.each([
+  { was: NAMES, now: ["netto", ...NAMES] },
+  { was: ["netto", "bedrag", "netto"], now: ["datum", "bedrag", "netto", "saldo"] },
+])("ENG-09@engine FR 1: a choice whose column has a namesake ($was → $now) is dropped", async (names) => {
+  let now = table(names.was, 3, 2);
+  const { client, calls } = api({
+    [`GET ${BASE}`]: () => ok({ items: [now] }),
+    [PUT]: () => {
+      now = table(names.now, 4, 2);
+      return problem(409, "TEMPLATE_CHANGED");
+    },
+  });
+  renderAt(memory, client);
+  await chooseNetto();
+  save();
+  await screen.findByText("Деякі зміни прибрано");
+  expect(screen.getByText("Змін немає")).toBeTruthy();
+  expect(puts(calls)).toHaveLength(1);
+});
+
+it("ENG-09@engine FR 1: an editor open during a re-read that moved the columns starts anew", async () => {
+  let now = before;
+  const { client } = api({
+    [`GET ${BASE}`]: () => ok({ items: [now] }),
+    [`DELETE ${BASE}/${F}`]: () => {
+      now = after;
+      return problem(500, "INTERNAL");
+    },
+  });
+  renderAt(memory, client);
+  fireEvent.click(await screen.findByRole("button", { name: "Змінити: Сума, Формат 1" }));
+  const chosen = () => {
+    const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Колонка суми" });
+    return select.selectedOptions[0]!.textContent;
+  };
+  fireEvent.change(screen.getByRole("combobox", { name: "Колонка суми" }), { target: { value: "4" } });
+  expect(chosen()).toContain("saldo");
+  fireEvent.click(screen.getByRole("button", { name: "Видалити формат 1" }));
+  const dialog = await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+  await within(dialog).findByText("Не вдалося видалити. Спробуйте ще раз.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  // Kept as it was, the number 4 would now be «netto», which nobody chose.
+  expect(chosen()).toContain("bedrag");
+});
