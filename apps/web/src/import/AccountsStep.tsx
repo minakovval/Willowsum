@@ -40,6 +40,7 @@ import {
 import { rowsText } from "./model.ts";
 import { isEngineRow, useAccountsStep } from "./useAccountsStep.ts";
 import { AccountCard } from "./engine/AccountCard.tsx";
+import { AnswerNotes, useAnswerNotes } from "./engine/AnswerNotes.tsx";
 import { AccountQuestion, useEngineAnswer } from "./engine/AccountQuestion.tsx";
 import { questionsHere, variantsOf } from "./engine/accountQuestions.ts";
 import { useWalletMoves } from "./useWalletMoves.ts";
@@ -95,10 +96,12 @@ function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
  */
 export function AccountsStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
-  const step = useAccountsStep(batchId);
+  // ENG-08@engine FR 7: what an answer made the person choose or type again.
+  const notes = useAnswerNotes();
+  const step = useAccountsStep(batchId, notes.answered, notes.chosenAgain);
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
-  const answer = useEngineAnswer(batchId, step.refresh);
+  const answer = useEngineAnswer(batchId, step.refresh, notes.answered);
   /** The cards whose «Інший рахунок або валюта» is open. */
   const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
   /** The row whose account currency is being changed (FR 7). */
@@ -642,6 +645,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
+      <AnswerNotes notes={notes} />
       {refusedRows.length > 0 ? (
         <Banner
           tone="error"

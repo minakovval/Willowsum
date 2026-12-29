@@ -6384,6 +6384,9 @@ export const en: Messages = {
   "importCard.confirm": "Confirm",
   "importCard.again": "needs confirming again",
   "importCard.saving": "Saving the answer…",
+  "importCard.sumsDropped.title": "The amounts you entered no longer apply",
+  "importCard.sumsDropped.text":
+    "The file was read differently, so the rows where you entered an amount are skipped again. Enter the amounts again.",
   "importCard.conflict": "The file was read again meanwhile. Check the variants and pick again.",
   "importCard.failed.network": "The answer was not saved: no connection to the server.",
   "importCard.failed.server": "The answer was not saved: the server could not take it.",

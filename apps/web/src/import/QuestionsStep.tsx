@@ -52,6 +52,7 @@ import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
 import { TypedRowDialog, type TypingRow } from "./TypedRowDialog.tsx";
 import type { TypedRow } from "./typedFields.ts";
 import { TypedRows } from "./TypedRows.tsx";
+import { AnswerNotes } from "./engine/AnswerNotes.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -884,25 +885,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           })}
         />
       ) : null}
-      {[...step.lost].map(([fileId, lost]) =>
-        lost.length > 0 ? (
-          <Banner
-            key={fileId}
-            tone="warning"
-            title={t("reparse.lost.title", { count: String(lost.reduce((n, l) => n + l.count, 0)) })}
-            text={lost
-              .map((l) =>
-                l.kind === "file-account" && l.accounts.length === 0
-                  ? t("reparse.lost.file-account.own")
-                  : t(`reparse.lost.${l.kind}` as MessageKey, {
-                      count: String(l.count),
-                      names: l.accounts.map((a) => a.name).join(", "),
-                    }),
-              )
-              .join(" · ")}
-          />
-        ) : null,
-      )}
+      <AnswerNotes notes={step.notes} />
       {reparse ? (
         <ReparseDialog
           key={reparse.n}

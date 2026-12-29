@@ -70,6 +70,8 @@ interface Model {
   reviewed?: { row: number }[];
   /** The rows the server lists now, in place of `rows`. */
   listed?: () => ReturnType<typeof row>[] | undefined;
+  /** What the preview of another account currency says on top of the counts. */
+  preview?: Record<string, unknown>;
 }
 
 function api(m: Model = {}) {
@@ -111,7 +113,7 @@ function api(m: Model = {}) {
         currencyBasisColumn: null,
       };
       const counts = { rowsChanged: 1, rowsToAsk: 0, balanceCheck: "matches", examples: [] };
-      return ok({ previous: read, next: { ...read, currency }, ...counts });
+      return ok({ previous: read, next: { ...read, currency }, ...counts, ...m.preview });
     },
     "GET /v1/accounts": () => ok({ items: [account], nextCursor: null }),
     [`GET /v1/import/batches/${BATCH}/parse`]: () =>
@@ -812,5 +814,41 @@ describe("IMP-08@engine FR2: a re-read moves no choice through its target or thr
     ];
     const decided = await applied("…4417", /Створити рахунок/, after);
     expect(decided.get(`${F1}|a1`)).toMatchObject({ action: "create", name: "…4417" });
+  });
+
+  it("ENG-08@engine FR7: an answer on «Рахунки» names the dropped typed sums and the decisions made before", async () => {
+    const reopened = [{ table: 0, field: "debited" }];
+    const decisionsLost = [{ kind: "file-account", count: 1, accounts: [] }];
+    const { client, calls } = api({
+      reading: readingOf([moneyField]),
+      answer: () => ok({ state: "parsed", parseId: PARSE, reopened, decisionsLost }),
+    });
+    renderAt(at, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Це мій борг" }));
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/reading")).length).toBe(2));
+    expect(await screen.findByText("Вписані суми більше не діють")).toBeTruthy();
+    expect(screen.getByText(/Файл прочитано інакше, тому рядки/)).toBeTruthy();
+    expect(screen.getByText(/Доведеться вибрати заново: 1/)).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR7: another account currency that drops typed sums says so once it is applied", async () => {
+    const read = {
+      currency: "EUR",
+      multiCurrency: false,
+      currencyBasis: "statement",
+      currencyBasisColumn: null,
+    };
+    const rows = [row(F1, null, "Card", read)];
+    const preview = { reopened: [{ table: 0, field: "debited" }], decisionsLost: [] };
+    const { client } = api({ rows, reading: readingOf([]), preview });
+    renderAt(at, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Змінити валюту рахунку Card" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("radio", { name: /У кількох валютах/ }));
+    const apply = dialog.getByRole("button", { name: "Перечитати файл з цим вибором" });
+    await waitFor(() => expect(apply.getAttribute("aria-disabled")).not.toBe("true"));
+    expect(screen.queryByText("Вписані суми більше не діють")).toBeNull();
+    await userEvent.click(apply);
+    expect(await screen.findByText("Вписані суми більше не діють")).toBeTruthy();
   });
 });

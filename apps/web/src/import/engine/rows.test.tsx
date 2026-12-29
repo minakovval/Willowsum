@@ -423,6 +423,36 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
   });
 
+  it("ENG-08@engine FR7: the note of dropped sums leaves once sums are typed again", async () => {
+    let first = true;
+    const { client, calls } = api(
+      {
+        reading: counted(),
+        answer: () => {
+          const reopened = first ? [{ table: 0, field: "debited" }] : [];
+          first = false;
+          return { status: 200, body: { state: "needs-review", parseId: PARSE, reopened } };
+        },
+      },
+      rowsRoute(() => ({ items: [row(1, { rateDate: "2024-05-03" })] })),
+    );
+    show(client);
+    for (const [times, sum] of [
+      [1, "13,10"],
+      [2, "14,20"],
+    ] as const) {
+      const s = await section();
+      if (!within(s).queryByRole("button", { name: /^Змінити суму/ })) await open(s, /^Операції: 4$/);
+      if (!within(s).queryByLabelText(/Списано з рахунку/)) await open(s, /^Змінити суму/);
+      await userEvent.clear(within(s).getByLabelText(/Списано з рахунку/));
+      await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), sum);
+      await open(s, /^Зберегти суму$/);
+      await waitFor(() => expect(answers(calls)).toHaveLength(times));
+      if (times === 1) await screen.findByText("Вписані суми більше не діють");
+    }
+    await waitFor(() => expect(screen.queryByText("Вписані суми більше не діють")).toBeNull());
+  });
+
   it("ENG-08@engine FR11: a sum the server masked is shown as it came, and the list stands", async () => {
     show(
       api(

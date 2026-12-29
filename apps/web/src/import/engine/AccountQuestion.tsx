@@ -3,6 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import { Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { bounded, failureOf, type Failure } from "../useReviewStep.ts";
+import type { Undone } from "./AnswerNotes.tsx";
 import { FileRow } from "./ConfirmCard.tsx";
 import type { Question } from "./accountQuestions.ts";
 import { sendAnswer, type Answers } from "./readingApi.ts";
@@ -18,7 +19,11 @@ interface Failed {
 }
 
 /** ENG-08@engine FR 5, EC 10: the answers of «Рахунки», one request at a time; a failed one keeps everything. */
-export function useEngineAnswer(batchId: string, onRead: () => void) {
+export function useEngineAnswer(
+  batchId: string,
+  onRead: () => void,
+  onAnswered: (fileId: string, data: Undone, set: Answers) => void,
+) {
   const api = useAuthApi();
   const [posting, setPosting] = useState<string | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
@@ -32,11 +37,12 @@ export function useEngineAnswer(batchId: string, onRead: () => void) {
       const o = await bounded(sendAnswer(api, batchId, q.fileId, q.parseId, answers));
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
       if (!o.ok) setFailed({ key: q.key, conflict, failure: failureOf(o), answers, question: q });
+      if (o.ok) onAnswered(q.fileId, o.data, answers);
       if (o.ok || conflict) onRead();
       busy.current = false;
       setPosting(null);
     },
-    [api, batchId, onRead],
+    [api, batchId, onRead, onAnswered],
   );
   return { posting, failed, send };
 }

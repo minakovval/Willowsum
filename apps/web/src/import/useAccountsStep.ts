@@ -42,6 +42,7 @@ import {
   type Facts,
 } from "./accountsModel.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
+import type { Undone } from "./engine/AnswerNotes.tsx";
 import { loadEngineFiles, type EngineFile } from "./engine/accountFiles.ts";
 
 const MAX_DECISIONS = 200;
@@ -145,7 +146,11 @@ const idsOf = (rows: readonly AccountRow[]): ReadonlyMap<string, string> =>
  * a decision gets the default and it is saved at once (decisions are the draft's: nothing is made before «Застосувати»,
  * FR 8). A 403 or 402 on «Створити рахунок» turns that option off for the step and leaves the rows that had it unchosen.
  */
-export function useAccountsStep(batchId: string) {
+export function useAccountsStep(
+  batchId: string,
+  onAnswered: (fileId: string, data: Undone) => void,
+  onChosen: (made: readonly DecisionInput[]) => void,
+) {
   const api = useAuthApi();
   const { t, locale } = useI18n();
   /** IMP-08@main-flows FR 21: the neutral name of an account of several files; read when the rows are read. */
@@ -508,9 +513,12 @@ export function useAccountsStep(batchId: string) {
       setUndo(remember ?? null);
       setSplit(null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
-      if (row && complete(choice, row)) void save(rows, new Map([[id, choice]]));
+      if (row && complete(choice, row))
+        void save(rows, new Map([[id, choice]])).then((ok) => {
+          if (ok) onChosen(decisionsOf(row, choice, rows, fallbackRef.current));
+        });
     },
-    [rows, save, put],
+    [rows, save, put, onChosen],
   );
 
   /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
@@ -564,15 +572,19 @@ export function useAccountsStep(batchId: string) {
     [rows, save],
   );
 
+  /** ENG-08@engine FR 7: what the last preview said the choice drops, by file: said once the choice is saved. */
+  const previewed = useRef<readonly (readonly [string, Undone])[]>([]);
   /** FR 7: what another currency of the row's account would change; nothing is stored. */
   const previewCurrency = useCallback(
     async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<CurrencyPreview>> => {
       const row = rows.find((x) => rowId(x) === id)!;
+      const keys = keysOf(row);
       const all = await Promise.all(
-        keysOf(row).map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
+        keys.map((key) => bounded(previewAccountCurrency(api, batchId, key, choice))),
       );
       const bad = all.find((o) => !o.ok);
       if (bad) return bad;
+      previewed.current = all.flatMap((o, i) => (o.ok ? [[keys[i]!.fileId, o.data] as const] : []));
       return { ok: true, data: joined(all.flatMap((o) => (o.ok ? [o.data] : []))) };
     },
     [api, batchId, rows],
@@ -587,6 +599,8 @@ export function useAccountsStep(batchId: string) {
       await saved();
       const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
       if (!out.ok || !alive.current) return out;
+      for (const [fileId, data] of previewed.current)
+        if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
       const read = await loadAccountRows(api, batchId);
       if (!alive.current) return out;
       if (!read.ok) {
@@ -612,7 +626,7 @@ export function useAccountsStep(batchId: string) {
       if (reread) setRound((n) => n + 1);
       return out;
     },
-    [api, batchId, rows, engine, save, saved, put],
+    [api, batchId, rows, engine, save, saved, put, onAnswered],
   );
 
   /**

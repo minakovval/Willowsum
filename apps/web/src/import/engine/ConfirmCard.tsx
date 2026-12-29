@@ -183,7 +183,15 @@ export function ConfirmCard(props: {
   };
 
   return (
-    <section className="ws-card imp-q" aria-labelledby={`engine:${fileId}-h`} data-blocking>
+    <section
+      className="ws-card imp-q"
+      aria-labelledby={`engine:${fileId}-h`}
+      data-blocking
+      // A held Enter opens the variants, and its repeats must not choose the one that takes the focus.
+      onKeyDown={(e) => {
+        if (e.repeat && e.key === "Enter") e.preventDefault();
+      }}
+    >
       <h3 id={`engine:${fileId}-h`} tabIndex={-1} data-engine-next={several ? undefined : true}>
         {title}
       </h3>

@@ -6326,6 +6326,9 @@ export const uk = {
   "importCard.confirm": "Підтвердити",
   "importCard.again": "потрібно підтвердити знову",
   "importCard.saving": "Зберігаємо відповідь…",
+  "importCard.sumsDropped.title": "Вписані суми більше не діють",
+  "importCard.sumsDropped.text":
+    "Файл прочитано інакше, тому рядки, де ви вписали суму, знову серед пропущених. Впишіть суми ще раз.",
   "importCard.conflict": "Файл тим часом перечитано. Перевірте варіанти й виберіть ще раз.",
   "importCard.failed.network": "Відповідь не збережено: немає зв’язку із сервером.",
   "importCard.failed.server": "Відповідь не збережено: сервер не зміг її прийняти.",
