@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { book } from "./book.fixture.ts";
 import { answerAccounts, decideAccounts } from "./decide.ts";
-import { accountOf } from "./identity.ts";
+import { accountOf, lineAccount, shownText } from "./identity.ts";
 
 const day = (i: number) => `2026-03-${String(i + 1).padStart(2, "0")}`;
 const several = (header: string, values: readonly string[]) => {
@@ -177,5 +177,66 @@ describe("ENG-05@engine FR 6: a line above the table", () => {
     const rows = [[line], ["Date", "Amount"], [day(0), "-5"]];
     const [block] = decideAccounts(book([{ rows }])).blocks;
     expect([block!.number, block!.last4]).toEqual([null, "1111"]);
+  });
+});
+
+describe("ENG-05@engine FR 6: numbers that are not a card stay as they are", () => {
+  it.each(["GB82WEST12345698765432", "AT611904300234573201", "CH9300762011623852957", "NO9386011117947"])(
+    "an IBAN %s beside the word «card»",
+    (iban) => {
+      for (const found of [accountOf(`Card account ${iban}`)!, accountOf(iban, true)!])
+        expect([found.number, found.last4]).toEqual([iban, iban.slice(-4)]);
+    },
+  );
+
+  // Joined, the digits of each line pass the card check by chance.
+  it.each([
+    ["Account: 2692401354 (12.07.2026)", "2692401354", "1354"],
+    ["Account: 2616541621, branch 4584", "2616541621", "1621"],
+    ["Account: ****1234 from 2026-11-21 to 2026-12-21", null, "1234"],
+    ["Card: ****1234 from 2026-11-21 to 2026-12-21", null, "1234"],
+  ])("«%s» keeps its own end", (line, number, last4) => {
+    const found = lineAccount([line])!;
+    expect([found.number, found.last4]).toEqual([number, last4]);
+  });
+
+  it.each([
+    ["2692401354 (12.07.2026)", "2692401354", "1354"],
+    ["2616541621, branch 4584", "2616541621", "1621"],
+    ["****1234 from 2026-11-21 to 2026-12-21", null, "1234"],
+    ["****2652 2026-04-26 EUR 2500", null, "2652"],
+  ])("«%s» keeps its own end as a cell and a line", (cell, number, last4) => {
+    for (const found of [accountOf(cell)!, lineAccount([`Account: ${cell}`])!])
+      expect([found.number, found.last4]).toEqual([number, last4]);
+  });
+
+  // The long-number cut alone, as before: nothing is taken for a card.
+  it.each([
+    ["Account: 2692401354 (12.07.2026)", "Account: …2026)"],
+    ["Account: 2616541621, branch 4584", "Account: …1621, branch 4584"],
+    ["****2652 2026-04-26 EUR 2500", "****…0426 EUR 2500"],
+  ])("a shown «%s» holds no card", (text, shown) => {
+    expect(shownText(text)).toBe(shown);
+  });
+
+  it("a period of two dates is no card", () => {
+    const found = accountOf("Savings from 2026-11-21 to 2026-12-21")!;
+    expect([found.last4, found.name === null]).toEqual([null, false]);
+  });
+});
+
+describe("ENG-05@engine FR 6: a card stays closed beside words and dates", () => {
+  it.each([
+    "4111 card 1111 card 1111 card 1111",
+    "4111-1111-1111-1111 12.07.2026",
+    "4111 1111 1111 1111 exp 12/27",
+    "4111x1111x1111x1111 2026-04-26",
+  ])("«%s»", (cell) => {
+    const card = "4111111111111111";
+    for (const found of [accountOf(cell)!, accountOf(cell, true)!, lineAccount([`Account: ${cell}`])!]) {
+      expect([found.number, found.last4]).toEqual([null, "1111"]);
+      expect(digits(found.name)).not.toContain(card);
+    }
+    expect(digits(shownText(cell))).not.toContain(card);
   });
 });
