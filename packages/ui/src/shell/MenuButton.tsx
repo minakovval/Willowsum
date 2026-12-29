@@ -107,7 +107,7 @@ export function MenuButton({
     const button = buttonRef.current;
     if (!open || !menu || !button) return;
     const rect = button.getBoundingClientRect();
-    const height = menu.getBoundingClientRect().height;
+    const { height, width } = menu.getBoundingClientRect();
     const gap = 4;
     const margin = 8;
     const below = window.innerHeight - rect.bottom - gap - margin;
@@ -119,7 +119,12 @@ export function MenuButton({
     menu.classList.add(`ws-menu-${side}`);
     const room = side === "down" ? below : above;
     menu.style.maxBlockSize = height > room && room > 0 ? `${room}px` : "";
-  }, [open, placement]);
+    // The same across: a menu that would run past the window's edge lines up with the button's other edge instead.
+    const fitsStart = rect.left + width <= window.innerWidth;
+    const fitsEnd = rect.right - width >= 0;
+    const end = align === "end" ? fitsEnd || !fitsStart : !fitsStart && fitsEnd;
+    menu.classList.toggle("ws-menu-end", end);
+  }, [open, placement, align]);
 
   useEffect(() => {
     if (!open) return;

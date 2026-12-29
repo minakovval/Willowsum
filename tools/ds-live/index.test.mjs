@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   MAX_HEIGHT,
+  OPENS,
   PARTS,
   brandBook,
   buildBundle,
@@ -117,6 +118,11 @@ test('a card taller than the canvas limit stops the build', () => {
   assert.equal(cardHeight('A', 10), 120);
   assert.equal(cardHeight('A', MAX_HEIGHT - 8), MAX_HEIGHT);
   assert.throws(() => cardHeight('A', MAX_HEIGHT), /card A is 4008 px tall/);
+});
+
+test('a card whose buttons open something over the page is tall enough to hold it, and grows with its own content', () => {
+  assert.equal(cardHeight('Dialog', 10), OPENS.Dialog);
+  assert.equal(cardHeight('Dialog', OPENS.Dialog), OPENS.Dialog + 8);
 });
 
 test('the marker names a width only above the column width, and a later part mounts only its part', () => {

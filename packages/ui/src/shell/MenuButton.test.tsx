@@ -327,6 +327,38 @@ describe("CMP-61@poc Menu placement", () => {
     expect(menu.style.maxBlockSize).toBe("148px");
     expect(shellCss).toMatch(/\.ws-menu \{[^}]*overflow-y: auto/);
   });
+
+  it("CMP-61@poc AC5: across it turns over too — a menu lined up with the button's end edge that would run past the left edge lines up with the start edge, and the other way round", () => {
+    const across = (left: number, align: "start" | "end") => {
+      vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.getAttribute("role") === "menu"
+          ? new DOMRect(0, 0, 200, 100)
+          : new DOMRect(left, 100, 40, 40);
+      });
+      render(
+        <MenuButton
+          menuLabel="Дії"
+          placement="down"
+          align={align}
+          className="b"
+          items={[{ id: "a", label: "А", icon: "note" }]}
+        >
+          Дії
+        </MenuButton>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Дії" }));
+      const end = screen.getByRole("menu").classList.contains("ws-menu-end");
+      cleanup();
+      return end;
+    };
+    expect(across(16, "end")).toBe(false);
+    expect(across(500, "end")).toBe(true);
+    expect(across(500, "start")).toBe(false);
+    expect(across(940, "start")).toBe(true);
+  });
 });
 
 const components = readFileSync(
