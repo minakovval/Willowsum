@@ -88,11 +88,11 @@ describe("DS-01@poc FR 7: four states of every data view", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
-  it("DS-01@poc AC7: a list that loads longer than 3 s gets «Ще завантажується…» under the skeleton", () => {
+  it("DS-01@poc AC7: a list that loads longer than 10 s gets «Ще завантажується…» under the skeleton", () => {
     vi.useFakeTimers();
     wrap(<Skeleton variant="row" lines={4} />);
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
-    act(() => vi.advanceTimersByTime(2999));
+    act(() => vi.advanceTimersByTime(9999));
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByText("Ще завантажується…")).toBeTruthy();

@@ -175,7 +175,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-duration-spinner: 800ms;
   --ws-duration-spinner-reduced: 2400ms;
   --ws-duration-skeleton: 1600ms;
-  --ws-duration-skeleton-slow: 3000ms;
+  --ws-duration-skeleton-slow: 10000ms;
+  --ws-duration-skeleton-slow-still: 3000ms;
   --ws-duration-skeleton-delay: 300ms;
   --ws-duration-progress-announce: 5000ms;
   --ws-duration-toast: 5000ms;
@@ -1872,7 +1873,8 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "duration-reveal-visible": 3000,
     "duration-skeleton": 1600,
     "duration-skeleton-delay": 0,
-    "duration-skeleton-slow": 3000,
+    "duration-skeleton-slow": 10000,
+    "duration-skeleton-slow-still": 3000,
     "duration-spinner": 800,
     "duration-spinner-reduced": 2400,
     "duration-tab-slide": 200,

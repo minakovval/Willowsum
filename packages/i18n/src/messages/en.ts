@@ -2260,7 +2260,7 @@ export const en: Messages = {
   "gallery.tooltip.addTransaction": "Add transaction",
   "gallery.skeleton.title": "Skeleton",
   "gallery.skeleton.intro":
-    "A skeleton holds the place of content while it loads: the shapes repeat the content, so the layout does not move. A screen reader hears «Loading» once; after 3 s «Still loading…» appears under the skeleton. With reduced motion the shimmer is off.",
+    "A skeleton holds the place of content while it loads: the shapes repeat the content, so the layout does not move. A screen reader hears «Loading» once; after 10 s (3 s with reduced motion) «Still loading…» appears under the skeleton. With reduced motion the shimmer is off.",
   "gallery.skeleton.tile": "List rows with a logo tile",
   "gallery.skeleton.circle": "List rows with an avatar circle",
   "gallery.skeleton.text": "Text, slow loading",

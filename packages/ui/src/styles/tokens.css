@@ -172,7 +172,8 @@
   --ws-duration-spinner: 800ms;
   --ws-duration-spinner-reduced: 2400ms;
   --ws-duration-skeleton: 1600ms;
-  --ws-duration-skeleton-slow: 3000ms;
+  --ws-duration-skeleton-slow: 10000ms;
+  --ws-duration-skeleton-slow-still: 3000ms;
   --ws-duration-skeleton-delay: 300ms;
   --ws-duration-progress-announce: 5000ms;
   --ws-duration-toast: 5000ms;

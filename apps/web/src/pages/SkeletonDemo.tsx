@@ -80,7 +80,7 @@ export function SkeletonDemo() {
               ))}
             </ul>
           ) : (
-            // Default timing: after 3 s «Ще завантажується…» appears here too, and the e2e test checks nothing moves.
+            // Default timing: after 10 s (3 s with reduced motion) «Ще завантажується…» appears here too, and the e2e test checks nothing moves.
             <Skeleton variant="row" lines={TRANSACTIONS.length} />
           )}
         </section>
