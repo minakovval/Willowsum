@@ -11,6 +11,10 @@ export type Read = NonNullable<NonNullable<OpenField["variants"][number]["reads"
 export type Reading = ServerReading;
 /** ENG-08@engine FR 8: the memory of one table. */
 export type Remembered = NonNullable<Reading["remembered"]>[number];
+/** One row of the reading: an operation or a row that is none (ENG-08@engine FR 11). */
+export type EngineRow = Json<operations["listImportEngineRows"]>["items"][number];
+/** The fields a person takes their answer back from. */
+export type Cleared = readonly { readonly table: number | null; readonly field: string }[];
 export type Answered = Json<operations["answerImportEngineReading"]>;
 
 export const loadReading = (
@@ -30,10 +34,28 @@ export const sendAnswer = (
   fileId: string,
   parseId: string,
   set: Answers,
+  clear?: Cleared,
 ): Promise<Outcome<Answered>> =>
   outcome(
     api.POST("/v1/import/batches/{batchId}/files/{fileId}/reading/answers", {
       params: { path: { batchId, fileId } },
-      body: { parseId, set },
+      body: { parseId, ...(clear ? { clear: [...clear] } : { set }) },
+    }),
+  );
+
+export const loadRows = (
+  api: ApiClient,
+  batchId: string,
+  fileId: string,
+  view: "operations" | "skipped",
+  kind: string | null,
+  cursor: string | null,
+): Promise<Outcome<Json<operations["listImportEngineRows"]>>> =>
+  outcome(
+    api.GET("/v1/import/batches/{batchId}/files/{fileId}/reading/rows", {
+      params: {
+        path: { batchId, fileId },
+        query: { view, limit: 50, ...(kind && { class: kind }), ...(cursor && { cursor }) },
+      },
     }),
   );

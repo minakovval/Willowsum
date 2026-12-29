@@ -130,6 +130,13 @@ describe("ENG-08 the engine reads a whole file", () => {
     expect(reading.review).toBe(true);
   });
 
+  it("ENG-07@engine FR 4: a dated balance line above the column header keeps «verified» and asks for a review", () => {
+    const reading = read([PROVEN[0]!, "Balance;21.05.2026;-50.00", ...PROVEN.slice(1)]);
+    expect(reading.status.status).toBe("verified");
+    expect(reading.unplaced).toContain(1);
+    expect(reading.review).toBe(true);
+  });
+
   it("ENG-08@engine FR 6: one old-year question for two tables, its answer applied to both", () => {
     const lines = [
       HEADER,

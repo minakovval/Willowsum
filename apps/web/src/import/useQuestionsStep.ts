@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useAuthApi } from "../auth/api.ts";
 import type { CardFailure } from "./engine/ConfirmCard.tsx";
 import { fieldKey } from "./engine/cardModel.ts";
-import { loadReading, sendAnswer, type Answers } from "./engine/readingApi.ts";
+import { loadReading, sendAnswer, type Answers, type Cleared } from "./engine/readingApi.ts";
 import {
   loadBatch,
   loadParse,
@@ -316,12 +316,12 @@ export function useQuestionsStep(batchId: string) {
 
   /** ENG-08@engine FR 5, FR 7: one tap of the card — the answer to the reading shown, then the step is read again. */
   const answerCard = useCallback(
-    async (fileId: string, parseId: string, set: Answers) => {
+    async (fileId: string, parseId: string, set: Answers, clear?: Cleared) => {
       setPosting((s) => new Set(s).add(fileId));
       const without = (m: ReadonlyMap<string, CardFailure>) =>
         new Map([...m].filter(([id]) => id !== fileId));
       setCardFailures(without);
-      const o = await bounded(sendAnswer(api, batchId, fileId, parseId, set));
+      const o = await bounded(sendAnswer(api, batchId, fileId, parseId, set, clear));
       const conflict = !o.ok && o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT";
       if (o.ok) {
         const again = o.data.reopened.flatMap(({ table, field }) =>
@@ -334,7 +334,7 @@ export function useQuestionsStep(batchId: string) {
         setRound((n) => n + 1);
       } else release([fileId]);
       // Both draw a new card: the caller gives it the focus the pressed button lost.
-      return o.ok || conflict;
+      return o.ok ? "saved" : conflict ? "conflict" : null;
     },
     [api, batchId, release],
   );

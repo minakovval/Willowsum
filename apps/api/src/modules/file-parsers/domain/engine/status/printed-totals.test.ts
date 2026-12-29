@@ -6,6 +6,7 @@ import { zlibUnzip } from "../../../adapters/excel/unzip.ts";
 import { readEngineFile } from "../../../application/engine/read-engine-file.ts";
 import type { EngineInput } from "../../../application/engine/types.ts";
 import { statusOf } from "./book.test-helper.ts";
+import { lines, search } from "../search/fixtures.test-helper.ts";
 import type { GroupStatus } from "./decide.ts";
 import { daysOf, figureLines, kindOfLabel, printedFigures } from "./figures.ts";
 
@@ -563,5 +564,142 @@ describe("security review of #2743", () => {
       days,
     );
     expect(figures.closing).toMatchObject({ record: 3 });
+  });
+});
+
+/** ENG-07 FR 2, FR 4: a dated line that is compared with nothing and that nothing explains may be a lost operation. */
+describe("a dated balance line that nothing explains", () => {
+  const dated = (date: string, value: string) => `Balance;${date};${value}`;
+  const table = (tail: readonly string[], above: readonly string[] = [OPENING], rows = CHAINED) =>
+    read([...above, `${HEADER};Balance`, ...rows, ...tail]).status;
+  const doubted = (told: { status: string; groups: readonly { reason: string }[] }) => {
+    expect(told.status).toBe("unverified");
+    expect(told.groups[0]!.reason).toBe("amount-unknown");
+  };
+
+  it.each([
+    ["at neither end", [dated("21.05.2026", "-50.00")]],
+    ["at neither end, after a blank line", ["", dated("21.05.2026", "-50.00")]],
+    ["at neither end, beside a closing line", [dated("21.05.2026", "-50.00"), CLOSING]],
+    ["at the closing date, where a named closing line wins", [dated("20.05.2026", "-50.00"), CLOSING]],
+    ["naming a currency of no group", ["Balance USD;20.05.2026;-50.00"]],
+    ["whose number has a sign and a mark, so no value", [dated("21.05.2026", "-5.00 DR"), CLOSING]],
+    ["with the balance of another day", [dated("21.05.2026", "1065.00")]],
+  ])("ENG-07@engine FR 2: a line %s keeps the file from «verified»", (_, tail) => {
+    doubted(table(tail));
+  });
+
+  // Among the rows the search proves nothing by itself; the person's answer on the direction does.
+  it("ENG-07@engine FR 2: a line among the operations keeps the file from «verified»", () => {
+    const rows = lines(
+      "13.01.2026; Shop A; 3,00; DR",
+      "14.01.2026; Shop B; 7,00; DR",
+      "15.01.2026; Shop C; 2,00; CR",
+      "16.01.2026; Shop D; 4,00; CR",
+    );
+    const told = (among: string[]) =>
+      search(
+        [
+          ...lines("Opening balance; 1 000,00", "Closing balance; 996,00"),
+          ...rows.slice(0, 2),
+          ...lines(...among),
+          ...rows.slice(2),
+        ],
+        {
+          around: [0, 1],
+          answers: {
+            table: 2,
+            roles: { amount: 2, balance: null },
+            direction: [{ field: "table", value: "as-marked" }],
+          },
+        },
+      ).status!;
+    expect(told([]).status).toBe("verified");
+    doubted(told(["Balance; 14.01.2026; -50,00"]));
+  });
+
+  it("ENG-07@engine FR 2: a mismatch stays a mismatch", () => {
+    const told = table([dated("21.05.2026", "-50.00"), "Closing balance;;1.00"]);
+    expect(told.status).toBe("mismatch");
+    expect(told.groups[0]!.reason).toBe("check-failed");
+  });
+
+  it.each([
+    ["the closing balance on a later date", [dated("21.05.2026", "1086.50"), CLOSING]],
+    ["the opening balance on the first day", [dated("13.05.2026", "1000.00")]],
+    ["the closing balance on the last day", [dated("20.05.2026", "1086.50")]],
+    ["the balance after a row of its day", [dated("16.05.2026", "1065.00"), CLOSING]],
+  ])("ENG-07@engine FR 4: a line that repeats %s leaves the file «verified»", (_, tail) => {
+    expect(table(tail).status).toBe("verified");
+  });
+
+  it("ENG-07@engine FR 4: a balance printed before its row gives the balance after it", () => {
+    const rows = AMOUNTS.map((amount, i) => {
+      const before = AMOUNTS.slice(0, i).reduce((all, one) => all + Math.round(Number(one) * 100), 100_000);
+      return `${13 + i}.05.2026;Shop ${"ABCDEFGH"[i]};${amount};${(before / 100).toFixed(2)}`;
+    });
+    expect(table([dated("16.05.2026", "1065.00")], [OPENING, CLOSING], rows).status).toBe("verified");
+    doubted(table([dated("16.05.2026", "1085.00")], [OPENING, CLOSING], rows));
+  });
+
+  it("ENG-07@engine FR 4: a dated opening balance of the period below the table stays «verified»", () => {
+    expect(table([dated("30.04.2026", "1000.00")], [PERIOD]).status).toBe("verified");
+  });
+
+  it("ENG-07@engine FR 2: a line of one currency leaves the other one «verified»", () => {
+    const top = ["EUR", "CHF"].flatMap((code, i) => [
+      `Total debits; ${i ? 7 : 3},00 ${code}`,
+      `Total credits; ${i ? 4 : 2},00 ${code}`,
+    ]);
+    const rows = lines(
+      "13.01.2026; Shop A; 3,00; DR; EUR",
+      "14.01.2026; Shop B; 7,00; DR; CHF",
+      "15.01.2026; Shop C; 2,00; CR; EUR",
+      "16.01.2026; Shop D; 4,00; CR; CHF",
+    );
+    const told = (tail: string[]) =>
+      search([...lines(...top), ...rows, ...lines(...tail)], {
+        around: top.map((_, i) => i),
+        answers: {
+          table: top.length,
+          roles: { amount: 2, balance: null },
+          currency: { kind: "by-row", rest: null },
+          direction: [{ field: "table", value: "as-marked" }],
+        },
+      }).status!.groups.map((group) => [group.currency, group.status]);
+    const both = [
+      ["EUR", "verified"],
+      ["CHF", "verified"],
+    ];
+    expect(told([])).toEqual(both);
+    expect(told(["Balance CHF; 20.01.2026; -50,00"])).toEqual([both[0], ["CHF", "unverified"]]);
+    expect(told(["Balance; 20.01.2026; -50,00"])).toEqual([
+      ["EUR", "unverified"],
+      ["CHF", "unverified"],
+    ]);
+  });
+
+  it("ENG-07@engine FR 4: balances below zero printed without a sign are read so on a dated balance", () => {
+    let balance = -1000;
+    const rows = [-10, -5, 100, -20, -7, 15, -3, -8].map((amount, i) => {
+      balance += amount;
+      const mark = amount < 0 ? "D" : "C";
+      return `${13 + i}.05.2026; Shop ${"ABCDEFGH"[i]}; ${Math.abs(amount)},00; ${mark}; ${Math.abs(balance)},00`;
+    });
+    const told = (tail: string[]) =>
+      search(
+        [
+          ...lines("Opening balance; 1 000,00", "Balance; 20.05.2026; 938,00"),
+          ...lines("Date; Text; Amount; Dr/Cr; Balance", ...rows, ...tail),
+        ],
+        { around: [0, 1], answers: { table: 3, direction: [{ field: "table", value: "as-marked" }] } },
+      ).status!;
+    const whole = told([]);
+    expect(whole.status).toBe("verified");
+    expect(whole.groups[0]!.closing).toBe("-938");
+    expect(whole.groups[0]!.checks.find((check) => check.kind === "closing-balance")!.state).toBe("passed");
+    // Below the table, the same size is the balance after the row of its day.
+    expect(told(["Balance; 16.05.2026; 935,00"]).status).toBe("verified");
+    doubted(told(["Balance; 17.05.2026; 935,00"]));
   });
 });

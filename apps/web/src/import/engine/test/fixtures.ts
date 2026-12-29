@@ -49,7 +49,7 @@ type Given = Partial<OpenField> & { field: string };
 
 export const readingOf = (fields: readonly Given[], over: Partial<Reading> = {}): Reading => ({
   parseId: "00000000-0000-4000-8000-0000000000a1",
-  status: { status: "not-verified", groups: [], outOfMovement: [] },
+  status: { status: "verified-balance", groups: [], outOfMovement: [] },
   open: fields.map((f) => ({
     table: 0,
     block: null,
@@ -77,8 +77,8 @@ export const readingOf = (fields: readonly Given[], over: Partial<Reading> = {})
     { record: 2, row: 3, text: "Market" },
   ],
   review: false,
-  counts: { operations: 3, skipped: [], unplaced: 0 },
   answers: {},
+  counts: { operations: 2, skipped: [], unplaced: 0 },
   balanceEntry: null,
   ...over,
 });
