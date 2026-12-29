@@ -3,6 +3,7 @@
 import {
   AccountsError,
   columnLine,
+  columnsBesideSum,
   columnsPerAccount,
   decideAccounts,
   figureLines,
@@ -254,7 +255,7 @@ export function compose(
       row.class === "operation" && !counted.has(row.record) ? [row.record] : [],
     );
   });
-  const halved = statements.flatMap((read) => twoSumRows(source, read));
+  const halved = statements.flatMap((read) => [...twoSumRows(source, read), ...besideSumRows(source, read)]);
   const unplaced = [...new Set([...outsideMoney, ...left, ...halved])].sort((a, b) => a - b);
   const replaced = range(0, cells.length).filter((record) =>
     cells[record]!.some((cell) => cell.includes("\ufffd")),
@@ -380,6 +381,15 @@ function twoSumRows({ cells, tables }: Source, read: TableRead): number[] {
   );
   const rows = [...new Set([...counted, ...unreadRows])].sort((a, b) => a - b);
   return rowsOfTwoSums(cells, counted, columnsPerAccount(cells[header]!, cells, rows));
+}
+
+/** The same look where the other column has one sum, or sums without decimals: too little to be an account's sign. */
+function besideSumRows({ cells, tables }: Source, read: TableRead): number[] {
+  const { reading, amount } = read.result!;
+  const header = columnLine(tables.find(({ firstRecord }) => firstRecord === read.first)!);
+  if (!reading || header < 0 || typeof amount !== "number") return [];
+  const counted = reading.operations.map(({ record }) => record);
+  return rowsOfTwoSums(cells, counted, columnsBesideSum(cells[header]!, cells, counted, amount));
 }
 
 const within = (table: FoundTable, record: number): boolean =>

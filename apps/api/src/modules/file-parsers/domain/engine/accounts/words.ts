@@ -60,7 +60,27 @@ export const MAY_NAME_ACCOUNTS: ReadonlySet<string> = new Set([
   ..."account type,тип рахунку,тип счета,тип счёта,kontotyp,type de compte,tipo de cuenta".split(","),
   ..."tipo di conto,rodzaj rachunku,typ účtu".split(","),
   ..."product,продукт,produkt,produit,producto,prodotto".split(","),
+  // IMP-06@main-flows FR 1: a table's «Source» names the account the row belongs to.
+  ..."source,source of funds,джерело,джерело коштів,источник,рах".split(","),
 ]);
+
+/** A wallet beside other words of a header: «Wallet name», «Мій гаманець». */
+export const WALLET_WORD = /(?<!\p{L})(?:wallet|гаман(?:ець|ця)|кошел[её]к|кошелька)(?!\p{L})/u;
+
+/**
+ * With such a word a header of a card or a wallet says something else of the operation: whose it is, its kind, another
+ * party's, a sum.
+ */
+export const NOT_OWN_CARD = new RegExp(
+  [
+    "type|тип|holder|inhaber|titular|власник|владелец|counter|контрагент|payee|payer|recipient|beneficiary|sender|merchant",
+    "отримувач|платник|получател|відправник|отправител|empfänger|bénéficiaire|destinat|partner|other|their",
+    "transaction|транзакц|операц|operation|receipt|чек|квитанц|reference|референс|currency|валют|währung",
+    "balance|saldo|solde|залишок|остаток|amount|сума|сумма|betrag|montant|fee|комісі|комисси",
+    "(?<![\\p{L}])to(?![\\p{L}])",
+  ].join("|"),
+  "u",
+);
 
 /** Card headers beside the ones the dictionaries know as a card. */
 export const CARD_HEADERS: ReadonlySet<string> = new Set(

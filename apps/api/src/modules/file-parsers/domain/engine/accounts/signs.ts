@@ -12,16 +12,25 @@ import {
   ACCOUNT_HEADERS,
   ACCOUNT_STEMS,
   CARD_HEADERS,
+  CARD_WORD,
   MAY_NAME_ACCOUNTS,
   NOT_ACCOUNT,
+  NOT_OWN_CARD,
+  NUMBER_HEADER,
   OTHER_FIGURES,
   SECTION_WORDS,
+  WALLET_WORD,
 } from "./words.ts";
 
 /** How a column that only may name accounts is read; null for any other. `name` is its header as compared. */
 export function doubtfulColumn(header: string, name: string): "card" | "other" | null {
   if (ACCOUNT_HEADERS.has(name)) return null;
   if (CARD_HEADERS.has(name) || rolesOfHeader(header).some(({ role }) => role === "card")) return "card";
+  // ENG-08@engine FR 16: no older reading asks for the engine, so a card or a wallet beside other words asks here.
+  if (!NOT_OWN_CARD.test(name)) {
+    if (CARD_WORD.test(name)) return "card";
+    if (WALLET_WORD.test(name)) return "other";
+  }
   return MAY_NAME_ACCOUNTS.has(name) || (ACCOUNT_STEMS.test(name) && !NOT_ACCOUNT.test(name))
     ? "other"
     : null;
@@ -157,6 +166,37 @@ export const rowsOfTwoSums = (
   columns.length === 0
     ? []
     : rows.filter((row) => columns.filter((column) => centsOf(cells[row]![column] ?? "") !== 0n).length > 1);
+
+/** «-10», «1 200»: a sum of a table kept by hand has no decimals. */
+const WHOLE =
+  /^[-+−(]?\s?(?:\p{Sc}\s?)?(?:\d{1,3}(?:[\s,.'’]\d{3})+|[1-9]\d{0,8})\)?-?(?:\s?(?:\p{Sc}|[A-Z]{3}))?$/u;
+
+/**
+ * ENG-08@engine AC 20: the columns beside the column of the sum that may hold another account's sums, when the sum
+ * itself stands under a name of its own («Cash», not «Amount»). For a look alone, never for the account question: one
+ * sum is enough, and it may be printed without decimals.
+ */
+export function columnsBesideSum(
+  headers: readonly string[],
+  cells: readonly (readonly string[])[],
+  rows: readonly number[],
+  taken: number,
+): number[] {
+  if (!headers.some((header) => rolesOfHeader(header).length > 0)) return [];
+  const named = (column: number) => {
+    const name = (headers[column] ?? "").trim();
+    return name !== "" && name.length <= LONGEST_HEADER && /\p{L}/u.test(name) && !namesFigure(name);
+  };
+  if (!named(taken)) return [];
+  const others = headers.flatMap((header, column) => {
+    if (column === taken || !named(column) || NUMBER_HEADER.test(header.toLowerCase())) return [];
+    if (!holdsMoney(cells, rows, column, WHOLE)) return [];
+    const at = (row: number, one: number) => centsOf(cells[row]![one] ?? "");
+    const cents = new Map(rows.map((row) => [row, at(row, taken) + at(row, column)]));
+    return isBalanceOf(cells, rows, column, cents) ? [] : [column];
+  });
+  return others.length > 0 ? [taken, ...others] : [];
+}
 
 const SECTION: ReadonlySet<string> = new Set(
   [

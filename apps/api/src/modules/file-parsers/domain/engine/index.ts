@@ -187,7 +187,7 @@ export type {
   Split,
 } from "./accounts/decide.ts";
 export { columnLine } from "./accounts/parts.ts";
-export { columnsPerAccount, rowsOfTwoSums } from "./accounts/signs.ts";
+export { columnsBesideSum, columnsPerAccount, rowsOfTwoSums } from "./accounts/signs.ts";
 export { searchTable, SearchError } from "./search/search.ts";
 export type {
   ByRowCurrency,

@@ -55,6 +55,49 @@ describe("ENG-08@engine AC 20: money in two columns that may each be an account'
     expect(engineChecksOf(reading, true).review).toEqual({ reason: "unrecognised", rows: [2, 3, 4, 5] });
   });
 
+  it.each([
+    [
+      "one sum in the whole second column",
+      "Cash;Card",
+      ["-10.00;", "-20.00;-500.00", "-30.00;", "-40.00;"],
+      [2],
+    ],
+    ["whole numbers", "Mono;Privat", ["-10;-1", "-20;", "-30;-3", "100;4"], [1, 3, 4]],
+    ["thousands and a currency", "Main;Savings", ["-10;", "-20;-1 200 UAH", "-30;", "100;"], [2]],
+  ])("ENG-08@engine AC 20: %s — the sum not taken is named", (_, columns, rows, unplaced) => {
+    const reading = answered(table(`Date;Text;${columns}`, rows));
+    expect(operations(reading)).toHaveLength(4);
+    expect(reading.unplaced).toEqual(unplaced);
+    expect(engineChecksOf(reading, true).review).toEqual({
+      reason: "unrecognised",
+      rows: unplaced.map((record) => record + 1),
+    });
+  });
+
+  it.each([
+    ["whole numbers beside a known sum", "Amount;Branch", ["-10.00;1", "-20.00;2", "-30.00;3", "100.00;4"]],
+    ["numbers of a kind", "Mono;Shop no", ["-10.00;1", "-20.00;2", "-30.00;3", "100.00;4"]],
+    ["codes with zeros", "Mono;Branch", ["-10.00;0012", "-20.00;0013", "-30.00;0012", "100.00;0015"]],
+    ["a balance under an unknown name", "Mono;Left", ["-10;990", "-20;970", "-30;940", "100;1040"]],
+  ])("ENG-08@engine AC 20: %s — no look for it", (_, columns, rows) => {
+    const reading = answered(table(`Date;Text;${columns}`, rows));
+    expect(operations(reading)).toHaveLength(4);
+    expect(reading.unplaced).toEqual([]);
+  });
+
+  it("ENG-08@engine AC 20: two columns of accounts beside a column of the sum — their rows are named", () => {
+    const reading = answered(
+      table("Date;Text;Amount;Cash;Card", [
+        "-11.00;-10.00;-1.00",
+        "-22.00;-20.00;-2.00",
+        "-30.00;-30.00;",
+        "104.00;100.00;4.00",
+      ]),
+    );
+    expect(operations(reading).map((o) => o.amount)).toEqual(["-11", "-22", "-30", "104"]);
+    expect(reading.unplaced).toEqual([1, 2, 4]);
+  });
+
   it("ENG-08@engine AC 20: a zero or an empty cell beside the sum is no second sum", () => {
     const reading = answered(
       table("Date;Text;Cash;Card", ["-10.00;0.00", "-20.00;-2.00", "-30.00;", "100.00;4.00"]),

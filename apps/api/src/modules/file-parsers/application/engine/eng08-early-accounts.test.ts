@@ -92,6 +92,40 @@ describe("ENG-08@engine AC 20: several accounts are asked with the sum column", 
     },
   );
 
+  // The headers the old reading took for an account's: no return to it asks for them any more (ENG-05 FR 5, FR 11).
+  const NAMES = alternate("Main", "Savings");
+  it.each([
+    ...["Source", "Джерело", "Source of funds", "Рах", "Wallet name", "Мій гаманець"].map((h) => [h, NAMES]),
+    ...["Картки", "Картку", "Card no", "Bank card", "Payment card", "Моя картка", "Картка списання"].map(
+      (h) => [h, CARDS],
+    ),
+    ...["Номер карти", "Карта/рахунок", "Card used"].map((h) => [h, CARDS]),
+  ] as [string, string[]][])(
+    "a column «%s» with two values asks before the sum and after it",
+    (header, of) => {
+      const lines = table(`${header};`, of);
+      expect(fields(read(lines))).toContain("accounts-split");
+      expect(chosen(lines).reading.open.map((f) => f.field)).toContain("accounts-split");
+    },
+  );
+
+  it.each([
+    ...["Source", "Wallet name"].map((h) => [h, alternate("Main", "Main")]),
+    ...["Bank card", "Картка списання"].map((h) => [h, ONE_CARD]),
+    ...["Card holder", "Картка отримувача", "Card transaction"].map((h) => [h, NAMES]),
+    ["Discard reason", NAMES],
+  ] as [string, string[]][])("a column «%s» of one value or of another party asks nothing", (header, of) => {
+    const { reading } = chosen(table(`${header};`, of));
+    expect(reading.open.map((f) => f.field)).not.toContain("accounts-split");
+  });
+
+  it("an own account column without another sign asks after the sum: balances may prove it yet", () => {
+    const lines = table("Account;", alternate("Main", "Savings"));
+    expect(fields(read(lines))).toContain("amount");
+    expect(fields(read(lines))).not.toContain("accounts-split");
+    expect(chosen(lines).reading.open.map((f) => f.field)).toContain("accounts-split");
+  });
+
   it.each([
     ["one card", table("Card;", ONE_CARD)],
     ["one wallet", table("Wallet;", alternate("Main", "Main"))],
