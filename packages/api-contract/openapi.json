@@ -58027,6 +58027,9 @@
                                       ],
                                       "additionalProperties": false
                                     }
+                                  },
+                                  "checked": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [

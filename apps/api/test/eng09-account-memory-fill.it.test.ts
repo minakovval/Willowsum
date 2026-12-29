@@ -19,7 +19,7 @@ import {
 } from "../src/modules/import-sessions/index.ts";
 import { parsePurpose } from "../src/modules/import-sessions/application/parse.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
@@ -47,6 +47,8 @@ let app: ReturnType<typeof buildServer>;
 let on = true;
 let wired = true;
 const searches: string[] = [];
+/** The accounts whose operations were read to be compared with hints. */
+const compared: string[] = [];
 const accountsOf = new Map<string, PostingAccount>();
 const accounts: Pick<AccountDirectory, "postingAccount"> = {
   postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
@@ -100,6 +102,12 @@ const parseModules = () => ({
   newEngine: () => Promise.resolve(on),
   ...(wired
     ? {
+        accountOperations: {
+          page: (...[householdId, query]: Parameters<ReturnType<typeof createImportCandidates>["page"]>) => {
+            compared.push(query.accountId);
+            return createImportCandidates(db.databases.for("transactions")).page(householdId, query);
+          },
+        },
         accountMemory: {
           find: (...[householdId, accountId, table]: Parameters<ImportRecipesAccountMemory["find"]>) => {
             searches.push(accountId);
@@ -474,6 +482,67 @@ describe("ENG-09 account memory and a file whose printed balances agree", () => 
   });
 });
 
+describe("ENG-09 account memory against what the account already has", () => {
+  const header = "Date;Description;Amount";
+
+  it("ENG-09 requirement AC-10: three shared operations with the opposite sign leave the direction empty", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const flipped = csv(header, ["03.04.2026;Secretshop;10.00", "05.04.2026;B;5.00", "07.04.2026;C;-100.00"]);
+    const b = await parsed(space, flipped);
+    const { remembered } = await sealed(space, b);
+    expect(remembered![0]!.fields.filter((f) => f.field === "direction")).toEqual([
+      { field: "direction", answers: {}, mark: "differs-this-time", underHints: true },
+    ]);
+    expect(remembered![0]!.checked).toBe(true);
+    const res = await call(space, "GET", reading(b));
+    const card = res.json().reading.remembered[0] as RememberedTable;
+    expect(card.checked).toBe(true);
+    expect(card.fields).toContainEqual({ field: "direction", answers: {}, mark: "differs-this-time" });
+    expect(card.fields.filter((f) => f.answers.tables?.["1"]?.direction)).toEqual([]);
+  });
+
+  it("ENG-09 requirement FR-9: hidden operations of the account are not compared", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    await db.owner.query(`UPDATE transactions.transactions SET hidden = true WHERE household_id = $1`, [
+      space.householdId,
+    ]);
+    const flipped = csv(header, ["03.04.2026;Secretshop;10.00", "05.04.2026;B;5.00", "07.04.2026;C;-100.00"]);
+    const { remembered } = await sealed(space, await parsed(space, flipped));
+    expect(remembered![0]!.checked).toBe(false);
+    expect(remembered![0]!.fields.every((f) => f.mark === "as-previous")).toBe(true);
+  });
+
+  it("ENG-09 requirement AC-14: a month with nothing shared is filled and marked not checked", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const b = await parsed(space, SECOND);
+    const { remembered } = await sealed(space, b);
+    expect(remembered![0]!.checked).toBe(false);
+    expect(remembered![0]!.fields.length).toBeGreaterThan(0);
+    expect(remembered![0]!.fields.every((f) => f.mark === "as-previous")).toBe(true);
+    const res = await call(space, "GET", reading(b));
+    expect(res.json().reading.remembered[0]).toMatchObject({ checked: false });
+  });
+
+  it("ENG-09 requirement EC-5: a file that continues only as month/day leaves the date order open", async () => {
+    const space = await newSpace();
+    const january = csv(header, ["03.01.2026;A;-10.00", "05.01.2026;B;-5.00", "07.01.2026;C;100.00"]);
+    await taught(space, january, ANSWER);
+    const march = csv(header, ["25.03.2026;G;-12.00", "31.03.2026;H;-7.00"]);
+    const { roles, direction } = ANSWER.tables["1"];
+    await taught(space, march, { tables: { "1": { roles, direction } } });
+    const april = csv(header, ["04/01/2026;J;-13.00", "04/05/2026;K;-8.00", "04/12/2026;L;60.00"]);
+    const b = await parsed(space, april);
+    const { remembered } = await sealed(space, b);
+    expect(remembered![0]!.fields.filter((f) => f.field === "date-order")).toEqual([
+      { field: "date-order", answers: {}, mark: "differs-this-time" },
+    ]);
+    expect((await shown(space, b)).open.map((o) => o.field)).toContain("date-order");
+  });
+});
+
 describe("ENG-09 account memory with the engine off", () => {
   it("ENG-09 requirement FR-3: nothing is read or written, and the sealed parse is byte for byte the same", async () => {
     const space = await newSpace();
@@ -481,10 +550,12 @@ describe("ENG-09 account memory with the engine off", () => {
     on = false;
     try {
       searches.length = 0;
+      compared.length = 0;
       const b = await parsed(space, SECOND);
       const withMemory = (await sealed(space, b)).plain;
       expect((await apply(space, b)).statusCode).toBe(200);
       expect(searches).toEqual([]);
+      expect(compared).toEqual([]);
       expect(await formats(space)).toBe(1);
       wired = false;
       const other = await newSpace();

@@ -17,6 +17,7 @@ import type {
   EngineTableAnswers,
 } from "../../file-parsers/index.ts";
 import { derivedId } from "./account-ids.ts";
+import { checkAgainstAccount, type CheckedField, type CheckInput } from "./account-history.ts";
 import { without } from "./engine-answers.ts";
 
 /** The words of one list that are kept, and the different tables one file is searched for. */
@@ -25,11 +26,12 @@ const SEARCHES = 20;
 /** A state word the engine masked: only its record is told, so it names no word of another file. */
 const BY_RECORD = /^#\d+$/;
 
-/** One open field as memory fills it; `answers` hold this field alone and are empty for «format-changed» (FR 4). */
+/** One open field as memory fills it; `answers` hold this field alone and are empty for «format-changed» (FR 4) and
+ * «differs-this-time» (FR 9). */
 export interface RememberedField {
   readonly field: string;
   readonly answers: EngineAnswers;
-  readonly mark: "as-previous" | "format-changed";
+  readonly mark: "as-previous" | "format-changed" | "differs-this-time";
   /** A sign rule's or the states' columns, from 1: the answer is for these alone (FR 1). */
   readonly columns?: readonly number[];
   /** Open only once other hints are given: the reading a person sees does not show it yet. */
@@ -46,6 +48,8 @@ export interface RememberedTable {
   /** The file's columns that changed or appeared, from 0. */
   readonly changedColumns: readonly number[];
   readonly fields: readonly RememberedField[];
+  /** FR 9: false — not checked against the account's operations; absent — nothing was compared. */
+  readonly checked?: boolean;
 }
 
 export function fileTableOf(table: EngineTable): FileTable {
@@ -376,6 +380,11 @@ export interface FillInput {
   readonly prior?: readonly RememberedTable[] | undefined;
   /** The most readings with hints: each is a whole reading of the file. */
   readonly reads: number;
+  /** FR 9: what the hints are compared with; absent — nothing is. */
+  readonly history?: Pick<CheckInput, "descriptions" | "currency" | "debt" | "operations" | "previousEnd"> & {
+    /** The account could not be read: the hints stay, not checked. */
+    readonly failed?: (error: unknown) => void;
+  };
 }
 
 /** The tables with an operation in a block of another account, of one still open or of a skipped one. */
@@ -386,6 +395,40 @@ function notOwn({ tables, blocks }: EngineReading, accountId: string | undefined
   return tables.flatMap(({ firstRecord, operations }) =>
     operations.some(({ block }) => (block ?? null) !== null && !own.has(block!)) ? [firstRecord] : [],
   );
+}
+
+/**
+ * FR 9 over the hints to be offered; null — nothing is compared: there is no hint, or each is the batch's own and was
+ * compared when first offered.
+ */
+async function checked(
+  input: FillInput,
+  current: EngineReading,
+  accepted: readonly Hint[],
+  skip: ReadonlySet<number>,
+) {
+  const { history, reading, person, prior } = input;
+  const known = (h: Hint) => h.held && prior?.find((p) => p.table === h.table)?.checked !== undefined;
+  if (!history || accepted.length === 0) return null;
+  // Compared under the hint the person has since answered otherwise: this reading was not.
+  const otherwise = (prior ?? []).some((p) =>
+    p.fields.some((f) => {
+      const key = answerKey(f.field as OpenName);
+      const at = (a: EngineAnswers) =>
+        (a.tables?.[String(p.table)] as Record<string, unknown> | undefined)?.[key];
+      const told = at(person);
+      const offered = at(f.answers);
+      return told !== undefined && offered !== undefined && !same(told, offered);
+    }),
+  );
+  if (accepted.every(known)) return otherwise ? { checked: false, differs: new Set<CheckedField>() } : null;
+  const offers = accepted.map(({ table, field, offer }) => ({ table, field, answers: offer.answers }));
+  try {
+    return await checkAgainstAccount({ ...history, current, reading, skip, person, offers });
+  } catch (error) {
+    history.failed?.(error);
+    return { checked: false, differs: new Set<CheckedField>() };
+  }
 }
 
 /**
@@ -440,8 +483,13 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
         const name = field.field as OpenName;
         const before = prior && kept(prior, field, t);
         const recalled = found?.recall[OPEN[name][0]];
-        if (before?.mark === "format-changed" || (!before && recalled && "empty" in recalled)) {
-          if (before || (recalled as { empty: string }).empty === "format-changed")
+        // A mark the batch already shows stays: its version and what it was compared with do (FR 5).
+        if (before && before.mark !== "as-previous") {
+          marked.set(id, { table: t, field: { field: name, answers: {}, mark: before.mark } });
+          continue;
+        }
+        if (!before && recalled && "empty" in recalled) {
+          if (recalled.empty === "format-changed")
             marked.set(id, { table: t, field: { field: name, answers: {}, mark: "format-changed" } });
           continue;
         }
@@ -495,11 +543,30 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
     }
   }
   if (accepted.length > 0 && (current.refused !== null || rows(current) < rows(reading))) return [];
+  const checks = await checked(input, current, accepted, foreign);
+  const differing = new Set<number>();
+  if (checks) {
+    for (let i = accepted.length - 1; i >= 0; i--) {
+      const hint = accepted[i]!;
+      if (!checks.differs.has(hint.field as CheckedField)) continue;
+      differing.add(hint.table);
+      accepted.splice(i, 1);
+      const { underHints } = hint.offer;
+      const offer = { field: hint.field, answers: {}, mark: "differs-this-time" as const };
+      marked.set(hint.id, { table: hint.table, field: { ...offer, ...(underHints && { underHints }) } });
+    }
+    // What was found under other hints may stand on one taken back.
+    for (let i = accepted.length - 1; i >= 0; i--)
+      if (accepted[i]!.offer.underHints && differing.has(accepted[i]!.table)) accepted.splice(i, 1);
+  }
   // Without a reading a field opened by hints is not seen: it stays until the person answers it (FR 5).
   for (const prior of input.prior ?? []) {
     const header = tables.get(prior.table);
     if (!header) continue;
     for (const offer of prior.fields.filter((f) => f.underHints)) {
+      const offers = offer.mark === "as-previous";
+      // A hint found under one taken back now goes with it; a mark already told anew stays as told.
+      if (offers ? differing.has(prior.table) : marked.has(`${prior.table}|${offer.field}`)) continue;
       const field = offer.field as OpenName;
       const own: Record<string, unknown> = { ...person.tables?.[String(prior.table)] };
       // A state is one word of the list.
@@ -508,7 +575,8 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
         word === undefined
           ? own[answerKey(field)] !== undefined
           : (person.tables?.[String(prior.table)]?.states ?? []).some((s) => s.value === word);
-      const taken = accepted.some((h) => h.table === prior.table && same(h.offer.answers, offer.answers));
+      const taken =
+        offers && accepted.some((h) => h.table === prior.table && same(h.offer.answers, offer.answers));
       const shownTable = reading.tables.find((t) => t.firstRecord === prior.table);
       if (
         onItsColumn(offer, shownTable, person) &&
@@ -524,6 +592,7 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
     .filter((header) => !foreign.has(header.table))
     .map((header) => ({
       ...header,
+      ...(checks && { checked: checks.checked }),
       fields: [
         ...accepted.filter((h) => h.table === header.table).map((h) => h.offer),
         ...[...marked.values()].filter((m) => m.table === header.table).map((m) => m.field),
