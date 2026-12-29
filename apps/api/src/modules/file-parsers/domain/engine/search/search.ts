@@ -1737,7 +1737,7 @@ function moved(signed: Decimal | null, { cell }: RowFee, { separate, open }: Fee
 
 /** The operations of the chosen columns, without the rows that print no amount of the account and with the typed. */
 function readingOf(
-  { table, dates, main }: Context & { readonly main: MainDates | null },
+  { input, table, dates, main, dateColumn, readDate }: Context & { readonly main: MainDates | null },
   read: Read,
   signed: ReadonlyMap<number, Decimal | null>,
   direction: Direction,
@@ -1753,12 +1753,18 @@ function readingOf(
   const records = [...new Set([...at.keys(), ...aside.keys(), ...own.typed.keys()])]
     .filter((record) => !own.excluded.has(record) && !states.voided.has(record))
     .sort((a, b) => a - b);
-  // By data row, the latest one up to it with a date: a record that takes the date above takes its marks too.
-  let latest = -1;
-  const datedRow = table.data.map((_, row) => (latest = main!.dates[row] ? row : latest));
-  const marksOfDate = (row: number, date: string) => {
-    const from = datedRow[row] ?? -1;
-    return main!.dates[from] === date ? operationDateMarks(dates!.columns[main!.column]!, from) : [];
+  // The nearest record up to each one that prints a date: a record that takes the date above takes its marks too. Walked
+  // by the ledger, as the dates are: a row taken for a header line is no data row.
+  const dateText = (record: number) => input.cells[record]![dateColumn] ?? "";
+  const datedAt = new Map<number, number>();
+  let latest: number | null = null;
+  for (const { index } of read.ledger.records) {
+    if (readDate(dateText(index)).kind === "value") latest = index;
+    if (latest !== null) datedAt.set(index, latest);
+  }
+  const marksOfDate = (record: number) => {
+    const from = datedAt.get(record);
+    return from === undefined ? [] : operationDateMarks(dates!.columns[main!.column]!, dateText(from));
   };
   const operations = records.map((record): SearchOperation => {
     const i = at.get(record);
@@ -1769,7 +1775,7 @@ function readingOf(
     const fee = fees.of(record);
     const rowMoney = own.rows.get(record)!;
     const date = operation ? operation.date : (main!.dates[row!] ?? null);
-    const dated = date === null ? [] : marksOfDate(row!, date);
+    const dated = date === null ? [] : marksOfDate(record);
     return {
       record,
       date,
