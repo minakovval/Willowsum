@@ -30,6 +30,23 @@ export const WIDTHS = [700, 800, 960, 1200];
 /** The canvas lays a card out no taller than this: past it the card scrolls inside. */
 export const MAX_HEIGHT = 4000;
 
+/**
+ * Cards whose buttons open something over the page. A card is its own small window: a dialog is squeezed into the
+ * card's height and a menu is cut off by it, so these are at least this tall, whatever they draw while closed.
+ */
+export const OPENS = {
+  Date: 760,
+  Dialog: 900,
+  Field: 1360,
+  FilterBar: 620,
+  MoreActions: 520,
+  PeriodPicker: 640,
+  Popover: 520,
+  Select: 900,
+  SelectionBar: 460,
+  Transaction: 720,
+};
+
 // A section too tall for one card is drawn by several: each hides its `hide` selectors (inside the section). The first
 // keeps the section's card name, so comments on it stay. drawAll checks that together they show every block.
 const CHARTS_STATES = '.gallery-charts__grid:has([data-case="line-area"])';
@@ -93,7 +110,7 @@ export async function fitWidth(name, overflows) {
 
 /** The card's height for its marker; a card the canvas would scroll inside stops the build. */
 export function cardHeight(name, drawn) {
-  const height = Math.max(120, drawn + 8);
+  const height = Math.max(120, OPENS[name] ?? 0, drawn + 8);
   if (height > MAX_HEIGHT) throw new Error(`card ${name} is ${height} px tall (limit ${MAX_HEIGHT}): split its section in PARTS`);
   return height;
 }

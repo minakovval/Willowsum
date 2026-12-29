@@ -150,4 +150,12 @@ describe("CMP-32@poc AC 10, CMP-60@poc AC1 variant «у картці» in the pa
     fireEvent.keyDown(search, { key: "ArrowRight" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Фільтри · 1" }));
   });
+
+  it("CMP-32@poc AC6: the menu hangs from its button, also when the search stands before it", () => {
+    render(<PanelCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Фільтри · 1" }));
+    const anchor = screen.getByRole("menu").parentElement!;
+    expect(anchor.className).toBe("ws-filter-anchor");
+    expect(anchor.firstElementChild).toBe(screen.getByRole("button", { name: "Фільтри · 1" }));
+  });
 });

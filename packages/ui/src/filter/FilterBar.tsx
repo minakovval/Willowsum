@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,6 +17,7 @@ import { DateField } from "../field/DateField.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import { nextActive, optionId, OptionRow, useActiveInView, useOutsidePress } from "../select/listbox.tsx";
+import { useAlignEnd } from "./use-align-end.ts";
 
 /** One active filter as a chip «значення ×»: `text` is shown, `field` and `value` name its remove button. */
 export interface FilterChipItem {
@@ -84,8 +84,7 @@ export function FilterBar({
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  /** CMP-32@PoC AC6: the panel is aligned to the button's end when it would leave the window at the right. */
-  const [alignEnd, setAlignEnd] = useState(false);
+  const alignEnd = useAlignEnd(open, panel, button);
   const chipsHost = useContext(FilterChipsHost);
   const chipList = useRef<HTMLUListElement>(null);
   /** The place of the chip whose «×» was pressed, until the chips change. */
@@ -99,13 +98,6 @@ export function FilterBar({
   useOutsidePress(open, root, closeOutside);
   useEffect(() => {
     if (open) panel.current?.querySelector<HTMLElement>("button, input, [tabindex]")?.focus();
-  }, [open]);
-  useLayoutEffect(() => {
-    if (!open || !panel.current || !button.current) return;
-    const at = button.current.getBoundingClientRect();
-    const width = panel.current.getBoundingClientRect().width;
-    const room = document.documentElement.clientWidth || window.innerWidth;
-    setAlignEnd(at.left + width > room && at.right - width >= 0);
   }, [open]);
   // CMP-64 «Клавіатура і екранний читач»: after «×» the focus goes to the next chip (the previous one when it was the
   // last), or to «Фільтри» when no chip is left.

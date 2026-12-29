@@ -7,6 +7,7 @@ import { Link } from "../link/Link.tsx";
 import { useOutsidePress } from "../select/listbox.tsx";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import { FilterChipsHost, type FilterChipItem } from "./FilterBar.tsx";
+import { useAlignEnd } from "./use-align-end.ts";
 
 export interface CardFilterOption {
   readonly id: string;
@@ -72,6 +73,7 @@ export function CardFilter({
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const alignEnd = useAlignEnd(open, menu, button);
   const chipsHost = useContext(FilterChipsHost);
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
@@ -117,64 +119,72 @@ export function CardFilter({
 
   return (
     <div className={["ws-filter-bar", className].filter(Boolean).join(" ")} ref={root}>
-      <button
-        ref={button}
-        type="button"
-        className="ws-filter-button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => (open ? close(true) : setOpen(true))}
-      >
-        <Icon name="filter" size={16} tone="muted" />
-        {count > 0 ? t("filter.buttonCount", { count }) : t("filter.button")}
-      </button>
-      {open ? (
-        <div
-          ref={menu}
-          id={menuId}
-          role="menu"
-          aria-label={t("filter.card.menu")}
-          className="ws-filter-panel ws-card-filter-menu"
-          onKeyDown={onKey}
+      <div className="ws-filter-anchor">
+        <button
+          ref={button}
+          type="button"
+          className="ws-filter-button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          onClick={() => (open ? close(true) : setOpen(true))}
         >
-          {sections.map((section) => (
-            <div key={section.id} role="group" aria-label={section.label} className="ws-card-filter-section">
-              <p className="ws-card-filter-heading" aria-hidden="true">
-                {section.label}
-              </p>
-              {section.options.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={option.checked}
-                  className="ws-card-filter-item"
-                  onClick={() => onToggle(section.id, option.id)}
-                >
-                  <span
-                    className="ws-check-box"
-                    aria-hidden="true"
-                    data-checked={option.checked || undefined}
+          <Icon name="filter" size={16} tone="muted" />
+          {count > 0 ? t("filter.buttonCount", { count }) : t("filter.button")}
+        </button>
+        {open ? (
+          <div
+            ref={menu}
+            id={menuId}
+            role="menu"
+            aria-label={t("filter.card.menu")}
+            className="ws-filter-panel ws-card-filter-menu"
+            data-align={alignEnd ? "end" : "start"}
+            onKeyDown={onKey}
+          >
+            {sections.map((section) => (
+              <div
+                key={section.id}
+                role="group"
+                aria-label={section.label}
+                className="ws-card-filter-section"
+              >
+                <p className="ws-card-filter-heading" aria-hidden="true">
+                  {section.label}
+                </p>
+                {section.options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={option.checked}
+                    className="ws-card-filter-item"
+                    onClick={() => onToggle(section.id, option.id)}
                   >
-                    {option.checked ? <Icon name="check" size={16} /> : null}
-                  </span>
-                  <span className="ws-card-filter-label">{option.label}</span>
-                  <span className="ws-card-filter-count">{option.count}</span>
-                </button>
-              ))}
+                    <span
+                      className="ws-check-box"
+                      aria-hidden="true"
+                      data-checked={option.checked || undefined}
+                    >
+                      {option.checked ? <Icon name="check" size={16} /> : null}
+                    </span>
+                    <span className="ws-card-filter-label">{option.label}</span>
+                    <span className="ws-card-filter-count">{option.count}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+            <div className="ws-card-filter-foot">
+              <Link className="ws-card-filter-reset" onClick={onReset}>
+                {t("filter.card.reset")}
+              </Link>
+              <span className="ws-muted" aria-live="polite">
+                {t("filter.card.shown", { shown, total: all })}
+              </span>
             </div>
-          ))}
-          <div className="ws-card-filter-foot">
-            <Link className="ws-card-filter-reset" onClick={onReset}>
-              {t("filter.card.reset")}
-            </Link>
-            <span className="ws-muted" aria-live="polite">
-              {t("filter.card.shown", { shown, total: all })}
-            </span>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {chipsHost ? (chipRow ? createPortal(chipRow, chipsHost) : null) : chipRow}
     </div>
   );
