@@ -1,3 +1,4 @@
+import { bounded } from "./useReviewStep.ts";
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { Json } from "./api.ts";
@@ -54,7 +55,7 @@ export function refusedDecision(
  * fails, the option stays and the server's answer decides.
  */
 export const loadCanCreateAccounts = async (api: ApiClient): Promise<boolean> => {
-  const out = await outcome(api.GET("/v1/me/permissions"));
+  const out = await bounded(outcome(api.GET("/v1/me/permissions")));
   return !out.ok || out.data.permissions.some((p) => p === "accounts.create");
 };
 
@@ -64,6 +65,6 @@ export const loadCanCreateAccounts = async (api: ApiClient): Promise<boolean> =>
  * then has no currency and the server refuses «Створити рахунок» for it (the step shows the save error).
  */
 export const loadSpaceCurrency = async (api: ApiClient): Promise<string | null> => {
-  const out = await outcome(api.GET("/v1/space"));
+  const out = await bounded(outcome(api.GET("/v1/space")));
   return out.ok ? out.data.reportingCurrency : null;
 };

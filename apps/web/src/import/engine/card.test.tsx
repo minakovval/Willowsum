@@ -10,7 +10,8 @@ import { resetNavigationSession } from "../../routing/session.ts";
 import { QuestionsStep } from "../QuestionsStep.tsx";
 import { POLLING } from "../useImportStep.ts";
 import { fieldA, fieldD, memoryOf, readingOf, readOf, variantsOf } from "./test/fixtures.ts";
-import type { Reading } from "./readingApi.ts";
+import { mergedAnswers } from "./cardModel.ts";
+import type { Answers, Reading } from "./readingApi.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -1177,5 +1178,168 @@ describe("ENG-08@engine: the states and the ways out", () => {
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toContain(`${gFile}/reading/answers`);
     two.send({ status: 200, body: { state: "needs-review", parseId: gParse, reopened: [] } });
     await waitFor(async () => expect((await secondCard()).textContent).not.toContain("Зберігаємо"));
+  });
+});
+
+/** A table's answers: what one remembered field of it carries. */
+const tableOf = (answer: object): Answers => ({ tables: { "0": answer } });
+
+describe("ENG-09@engine: the banner of a contradiction stands on the card of open questions too", () => {
+  const field = (name: string, mark: string) => ({ field: name, answers: {}, mark });
+  const reading = () =>
+    readingOf(
+      [{ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] }],
+      memoryOf(field("date-order", "conflict"), field("amount", "format-changed")),
+    );
+
+  it("ENG-09@engine FR 3, FR 4: what the file proves otherwise is said on the card; the open field says its mark at its question", async () => {
+    show(api({ reading: reading() }).client);
+    const c = await card();
+    const text = plain(c.textContent);
+    expect(text).toContain("Цей файл читається інакше, ніж попередні: день і місяць");
+    // The rows are not all read while the card asks: the words do not claim they are.
+    expect(text).toContain(
+      "Ми взяли те, що показує сам файл. Перевірте рядки після відповідей на запитання.",
+    );
+    expect(text).not.toContain("Ми прочитали файл");
+    expect(text).not.toContain("тепер він читається інакше");
+    within(c).getByText("вигляд файлу змінився");
+  });
+});
+
+describe("ENG-09@engine: an answer that stands on the hints of the table (afterHints)", () => {
+  const DATE = fieldD("mdy").answers;
+  const AMOUNT = fieldA("2", "20").answers;
+  const SIGN = tableOf({ direction: [{ field: "table", value: "as-marked" }] });
+  const SAID = "мінус — витрата";
+  const held = (field: string, answers: Answers, afterHints?: boolean) => ({
+    field,
+    mark: "as-previous",
+    answers,
+    ...(afterHints && { afterHints }),
+  });
+  const reading = (hinted = held("direction", SIGN, true), amount = held("amount", AMOUNT)) =>
+    readingOf(
+      [
+        { field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] },
+        { field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] },
+      ],
+      memoryOf(held("date-order", DATE), amount, hinted),
+    );
+  const confirm = async (calls: Call[]) => {
+    await userEvent.click(within(await card()).getByRole("button", { name: "Підтвердити" }));
+    await waitFor(() => expect(answers(calls)).toHaveLength(1));
+    return (answers(calls)[0] as { set: Answers }).set;
+  };
+  const both = mergedAnswers([DATE, AMOUNT]);
+
+  it("ENG-09@engine AC1, FR 3: it is said in words as remembered, and the one «Підтвердити» sends it with the rest", async () => {
+    const { client, calls } = api({ reading: reading() });
+    show(client);
+    const c = await card();
+    expect(plain(c.textContent)).toContain(SAID);
+    expect(within(c).getByRole("heading", { level: 4, name: "Це витрата чи надходження?" })).toBeTruthy();
+    expect(within(c).getAllByText("як у попередньому файлі")).toHaveLength(3);
+    expect(await confirm(calls)).toEqual(mergedAnswers([DATE, AMOUNT, SIGN]));
+  });
+
+  it("ENG-09@engine FR 3: after «Змінити» of another field of the table it is neither shown nor sent, by «Підтвердити» or by a tap", async () => {
+    const first = api({ reading: reading() });
+    show(first.client);
+    const c = await card();
+    await userEvent.click(within(c).getByRole("button", { name: "Змінити: Коли була операція?" }));
+    expect(plain(c.textContent)).not.toContain(SAID);
+    expect(await confirm(first.calls)).toEqual(AMOUNT);
+    cleanup();
+
+    const tapped = api({ reading: reading() });
+    show(tapped.client);
+    const again = await card();
+    await userEvent.click(within(again).getByRole("button", { name: "Змінити: Коли була операція?" }));
+    await userEvent.click(within(within(again).getByRole("group")).getAllByRole("button")[0]!);
+    await waitFor(() =>
+      expect(answers(tapped.calls)).toEqual([{ parseId: PARSE, set: fieldD("dmy").answers }]),
+    );
+  });
+
+  it("ENG-09@engine FR 3: after «Змінити» a failed «Підтвердити» is not offered to be sent again with it", async () => {
+    show(api({ reading: reading(), answer: () => problem(500, "INTERNAL") }).client);
+    const c = await card();
+    await userEvent.click(within(c).getByRole("button", { name: "Підтвердити" }));
+    await within(c).findByRole("button", { name: "Спробувати ще раз" });
+    await userEvent.click(within(c).getByRole("button", { name: "Змінити: Коли була операція?" }));
+    expect(within(c).queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
+  });
+
+  it.each([
+    [
+      "another field of the table is not filled from memory",
+      reading(undefined, { field: "amount", mark: "format-changed", answers: {} }),
+      DATE,
+    ],
+    ["its answer has no words", reading(held("direction", tableOf({ roles: { amount: 2 } }), true)), both],
+    [
+      "a part of its answer has no words",
+      reading(held("direction", tableOf({ ...SIGN.tables!["0"], delimiter: ";" }), true)),
+      both,
+    ],
+    [
+      "it names a row the words do not",
+      reading(held("direction", tableOf({ direction: [{ field: "row", row: 2, value: "out" }] }), true)),
+      both,
+    ],
+    [
+      "it answers another table too",
+      reading(held("direction", { tables: { ...SIGN.tables, "7": { dateOrder: "dmy" } } }, true)),
+      both,
+    ],
+    ["the server does not say it stands on hints", reading(held("direction", SIGN)), both],
+  ])("ENG-09@engine FR 3: nothing is shown or sent when %s", async (_why, given, sent) => {
+    const { client, calls } = api({ reading: given });
+    show(client);
+    expect(plain((await card()).textContent)).not.toContain(SAID);
+    expect(await confirm(calls)).toEqual(sent);
+  });
+});
+
+describe("ENG-09@engine FR 3: a hinted answer goes with the questions of its own table", () => {
+  const sign = tableOf({ direction: [{ field: "table", value: "as-marked" }] });
+  const held = (field: string, answers: Answers, afterHints = false) => ({
+    field,
+    mark: "as-previous",
+    answers,
+    ...(afterHints && { afterHints }),
+  });
+  const press = async (reading: Reading) => {
+    const { client, calls } = api({ reading });
+    show(client);
+    await userEvent.click(within(await card()).getByRole("button", { name: "Підтвердити" }));
+    await waitFor(() => expect(answers(calls)).toHaveLength(1));
+    return (answers(calls)[0] as { set: Answers }).set;
+  };
+
+  it("ENG-09@engine FR 3: an unfilled question of another table does not hold it back", async () => {
+    const other = { field: "amount", table: 7, variants: [fieldA("2", "20"), fieldA("3", "18.4")] };
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }, other],
+      memoryOf(held("date-order", fieldD("mdy").answers), held("direction", sign, true)),
+    );
+    expect(await press(reading)).toEqual(mergedAnswers([fieldD("mdy").answers, sign]));
+  });
+
+  it("ENG-09@engine FR 3: an unfilled question of the whole file holds it back", async () => {
+    const whole = {
+      field: "encoding",
+      table: null,
+      variants: ["utf-8", "windows-1251"].map((encoding, i) => ({
+        ...fieldD(i ? "mdy" : "dmy"),
+        answers: { encoding } as Answers,
+      })),
+    };
+    const reading = readingOf(
+      [{ field: "date-order", variants: [fieldD("dmy"), fieldD("mdy")] }, whole],
+      memoryOf(held("date-order", fieldD("mdy").answers), held("direction", sign, true)),
+    );
+    expect(await press(reading)).toEqual(fieldD("mdy").answers);
   });
 });

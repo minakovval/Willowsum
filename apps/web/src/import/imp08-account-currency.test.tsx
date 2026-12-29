@@ -466,6 +466,27 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(loadError()).toBeNull();
   });
 
+  it("IMP-08@main-flows FR 7: rows that cannot be read after the saved choice are the load error, not a failed save", async () => {
+    let applied = false;
+    const { client } = api(() => [travel()], {
+      [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({
+        status: 200,
+        body: applied ? {} : { accounts: [travel()] },
+      }),
+      [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+        const list = (c.body as { decisions: { kind: string }[] }).decisions;
+        if (list.some((d) => d.kind === "account-currency")) applied = true;
+        return { status: 200, body: { version: 4 } };
+      },
+    });
+    renderAt(at, client);
+    await ready();
+    await applyUah();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(loadError()).toBeTruthy());
+    expect(screen.queryByText(/не вдалося зберегти вибір/)).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 6: «Рахунки» entered while a file is still read waits for it, with no error", async () => {
     POLLING.ms = 5;
     const server = reading_(() => 3);
