@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-29T00:38:53.292Z",
+  "builtAt": "2026-12-29T00:49:01.665Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -1125,21 +1125,22 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 1240,
+      "value": 1248,
       "unit": "пунктів вимог",
       "parts": [
-        "PoC: 2555 → 2631",
+        "PoC: 2555 → 2633",
         "main-flows: 385 → 428",
         "cloud: 155 → 115",
         "engine: 0 → 333",
-        "accounts: 1237 → 1356",
+        "accounts: 1237 → 1358",
         "import: 550 → 844",
         "ds: 666 → 840",
         "budget: 781 → 793",
         "family: 2778 → 2860",
+        "web-mobile: 981 → 983",
         "capital-1: 885 → 900",
         "beta: 854 → 881",
-        "billing: 2384 → 2406",
+        "billing: 2384 → 2408",
         "mobile-apps: 2188 → 2191"
       ],
       "threshold": 20,
@@ -1165,7 +1166,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 63.3,
+      "value": 63.4,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-31",
@@ -1259,7 +1260,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 9397,
+      "value": 9407,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
