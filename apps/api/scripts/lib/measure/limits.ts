@@ -1,5 +1,5 @@
 /**
- * The limits of ENG-12@engine FR 10, as pure functions. Balance rate: files «Перевірено» among the files of a known
+ * The limits of ENG-12@engine FR 10 and FR 14, as pure functions. Balance rate: files «Перевірено» among the files of a known
  * format whose truth has balances. Profile accuracy: held-out files where the correct reading stood first. Rates are
  * counts, compared as integers, never as floats. Neither is the engine's word: the known format is the file's mark, and
  * the measure compares the first offered reading with the truth. An engine that offers no readings on some file has no
@@ -142,18 +142,17 @@ export function controlChanged(base: Compared, now: Compared): string[] {
   ];
 }
 
-/**
- * What a switched-on engine must meet and does not: both rates, and no silent error in money or facts on a file of the
- * named groups («working», «from-imports»). Not measured is not passed.
- */
-export function absoluteMisses(
-  rates: Rates,
-  files: Readonly<Record<string, { readonly silent: Readonly<Partial<Record<string, number>>> }>>,
-): string[] {
-  const low = RATES.filter(([key]) => rates[key] === null || !meets(rates[key], LIMITS[key])).map(
+/** Both rates, for an engine with no other kept as its fallback (FR 14). Not measured is not passed. */
+export const rateMisses = (rates: Rates): string[] =>
+  RATES.filter(([key]) => rates[key] === null || !meets(rates[key], LIMITS[key])).map(
     ([key, label]) => `${label} ${rateText(rates[key])}, at least ${LIMITS[key]} % wanted`,
   );
-  const silent = Object.entries(files)
+
+/** The silent errors in money or facts on the files of the named groups («working», «from-imports»): FR 10. */
+export const silentMisses = (
+  files: Readonly<Record<string, { readonly silent: Readonly<Partial<Record<string, number>>> }>>,
+): string[] =>
+  Object.entries(files)
     .filter(([, f]) => Object.keys(f.silent).length > 0)
     .map(
       ([file, f]) =>
@@ -161,5 +160,3 @@ export function absoluteMisses(
           .map(([kind, n]) => `${kind} ${n}`)
           .join(", ")}`,
     );
-  return [...low, ...silent];
-}
