@@ -9,6 +9,7 @@ import { SignInPage } from "./auth/SignInPage.tsx";
 import { SignUpPage } from "./auth/SignUpPage.tsx";
 import { VerifyPage } from "./auth/VerifyPage.tsx";
 import { AccountCardPage } from "./accounts/AccountCardPage.tsx";
+import { AccountMemoryPage } from "./accounts/memory/AccountMemoryPage.tsx";
 import { AccountsPage } from "./accounts/AccountsPage.tsx";
 import { CategoriesPage } from "./categories/CategoriesPage.tsx";
 import { HistoryReviewPage } from "./rules/history/HistoryReviewPage.tsx";
@@ -121,6 +122,7 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       if (tab) return <DebtsScreen tab={tab} />;
       // FIN-12@PoC c), GRID-02@PoC FR 2: S-053 «Картка рахунку».
       if (route.child.id === "account") return <AccountCardPage />;
+      if (route.child.id === "accountMemory") return <AccountMemoryPage />;
       // FIN-01@PoC c2): S-052 «Новий рахунок» over S-050 «Рахунки».
       if (route.child.id === "newAccount") return <AccountsPage creating />;
       // BUD-02@PoC f): S-128 «Рахунки бюджету» and S-288 «Загальне».

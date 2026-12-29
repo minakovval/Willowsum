@@ -34,6 +34,8 @@ import {
   type Unzip,
 } from "../../domain/engine/index.ts";
 import { TABLE_LIMITS } from "../../domain/table.ts";
+import { parseStatement } from "../parse-statement.ts";
+import { oldRowsOf, type OldRows } from "../workbook-delimited.ts";
 import { shapedAnswers } from "./answers.ts";
 import { compose, openField, type Money, type Source } from "./compose.ts";
 import { masked, plain } from "./plain.ts";
@@ -304,6 +306,34 @@ function withoutSummaries(
     : { tables, told: new Set() };
 }
 
+type BookSheets = Extract<ReturnType<typeof readWorkbook>, { kind: "book" }>["sheets"];
+
+/**
+ * ENG-08@engine FR 11: the number of each record of a book of several sheets. The old reading rebuilds such a book as
+ * one table (or reads one sheet of it), and the review and the «original» view count its rows: a record stands where
+ * its sheet row does there. A record that table does not hold is numbered after its end, in file order.
+ */
+function numberedAsOld(bytes: Uint8Array, sheets: BookSheets): readonly number[] {
+  let old: OldRows;
+  try {
+    old = oldRowsOf(bytes, (sheet) => parseStatement(sheet).events.events);
+  } catch {
+    // The old reading cannot read the book, so there is no view to agree with: the records in file order.
+    return sheets.flatMap((sheet) => sheet.records).map((_, record) => record + 1);
+  }
+  let after = old.count;
+  // Decisions and writes go by the number: two records never share one, also where two sheets have one name.
+  const taken = new Set<number>();
+  return sheets.flatMap((sheet) =>
+    sheet.records.map(({ line }) => {
+      const found = old.numberOf(sheet.name, line - 1);
+      const number = found === null || taken.has(found) ? ++after : found;
+      taken.add(number);
+      return number;
+    }),
+  );
+}
+
 function readBook(
   bytes: Uint8Array,
   input: EngineInput,
@@ -332,6 +362,8 @@ function readBook(
     book.styles,
     found.tables,
   );
+  // Found on the first row asked for: a refused file is not rebuilt.
+  let numbers: readonly number[] | undefined;
   const source: Source = {
     cells: shown.cells,
     signs: shown.signs,
@@ -342,9 +374,13 @@ function readBook(
     unvalued: places.unvalued,
     dated: (record, column) => kinds[record]?.[column] === CELL_KINDS.date,
     // A book of one sheet is numbered by the sheet's own rows.
-    rowOf: (record) => (book.sheets.length === 1 ? book.sheets[0]!.records[record]!.line : record + 1),
+    rowOf: (record) =>
+      book.sheets.length === 1
+        ? book.sheets[0]!.records[record]!.line
+        : (numbers ??= numberedAsOld(bytes, book.sheets))[record]!,
   };
-  return withExtra(composed(source, input, answers), {
+  const read = composed(source, input, answers);
+  return withExtra(book.sheets.length > 1 ? { ...read, numbering: "sheets" } : read, {
     open: [],
     rejected: [],
     skipped: book.otherSheets.map((sheet) => ({ name: masked(sheet.name), reason: "not-a-worksheet" })),

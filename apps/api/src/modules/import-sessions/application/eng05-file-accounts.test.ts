@@ -331,8 +331,8 @@ describe("ENG-05@engine: the accounts of a file read by the new engine", () => {
         accounts: { ...accounts!, accounts: [{ ...first!, ...one }, second!] },
       } as FileReview["checks"],
     });
-    // Two nameless blocks of one period that changed places differ by their rows alone.
-    expect([first!.firstRow, second!.firstRow]).toEqual([3, 13]);
+    // Two nameless blocks of one period that changed places differ by their rows alone (numbered as the original view does).
+    expect([first!.firstRow, second!.firstRow]).toEqual([2, 10]);
     const moved = [
       { name: "Travel" },
       { period: null },
@@ -381,7 +381,7 @@ describe("ENG-05@engine: the accounts of a file read by the new engine", () => {
   };
   const billedCards = (second: string) =>
     ({ ...owners(MINE, second), tables: { "1": billed, "4": billed } }) as EngineAnswers;
-  const gbpRow = (file: Parsed) => file.events.find((e) => e.row === 6);
+  const gbpRow = (file: Parsed) => file.events.find((e) => e.row === 5);
   const all = [into("a0", MINE), into("a1", CASH), looked];
 
   it("ENG-06@engine FR 9, ENG-05@engine FR 12: a sum calculated at the app's rate goes into its row's account", async () => {

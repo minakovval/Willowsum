@@ -1,0 +1,26 @@
+/* ENG-09@engine: the approved prototype of the screen (stage-5 screens-prototype). */
+.acm-title {
+  margin: 0;
+  font-size: inherit;
+}
+.acm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+.acm-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2) var(--ws-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ws-space-3) 0;
+}
+.acm-main {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: grid;
+  gap: var(--ws-space-1);
+  overflow-wrap: anywhere;
+}

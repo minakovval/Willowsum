@@ -57,6 +57,10 @@
   margin: 0;
 }
 
+.acard-grid .acard-memory {
+  margin-block-start: var(--ws-space-3);
+}
+
 .acard-title {
   display: flex;
   flex-wrap: wrap;

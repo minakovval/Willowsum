@@ -2,6 +2,7 @@
 // here is invented.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { namedWorkbook } from "../../../../test/xlsx.test-helper.ts";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { reopenedByAccount, without } from "./engine-answers.ts";
@@ -466,6 +467,46 @@ describe("ENG-08@engine FR 6: against which reading an answer is made", () => {
       expect(w.decisions()).toMatchObject([{ decision: { kind: "row", row, action: "exclude" } }]);
     },
   );
+
+  it("ENG-08@engine FR 7: a row left out in a draft of the earlier numbering never moves to another operation after an answer", async () => {
+    const sheet = (tag: string, cents: string) => [
+      ["Date", "Description", "Amount"],
+      ...["03", "05", "07", "09"].map((day) => [
+        `${day}.04.2026`,
+        `${tag}${day}`,
+        `-${Number(day)}.${cents}`,
+      ]),
+    ];
+    const w = await world(
+      namedWorkbook([
+        { name: "May", rows: sheet("a", "10") },
+        { name: "June", rows: sheet("b", "20") },
+      ]),
+    );
+    // The draft as the version before #2787 kept it: rows numbered in file order, no mark of the numbering.
+    const old = w.sealed();
+    const engine = { ...old.engine!, numbering: undefined };
+    // The second sheet's own header counted too.
+    const events = old.events.events.map((e) => ({
+      ...e,
+      row: e.description!.startsWith("b") ? e.row + 1 : e.row,
+    }));
+    const draft = { ...old, engine, events: { ...old.events, events } };
+    Object.assign(w.parse(), { rowsSealed: encode(JSON.stringify(draft)) });
+    delete (w.review().checks.engine as { numbering?: string }).numbering;
+    const left = events.find((e) => e.description === "b05")!;
+    w.decide({
+      fileId: FILE,
+      slot: `row:${FILE}:${left.row}`,
+      decision: { kind: "row", fileId: FILE, row: left.row, action: "exclude" },
+      decidedBy: "member",
+      decidedAt: AT,
+    } as Decided);
+    await w.answer({ set: { tables: { "1": { dateOrder: "dmy", roles, direction: marked } } } });
+    const named = w.decisions().map(({ decision }) => "row" in decision && decision.row);
+    const out = w.sealed().events.events.filter((e) => named.includes(e.row));
+    expect(out.map((e) => e.description).filter((name) => name !== "b05")).toEqual([]);
+  });
 });
 
 describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown never hold", () => {

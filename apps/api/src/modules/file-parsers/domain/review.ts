@@ -92,6 +92,8 @@ export interface EngineChecks {
   readonly open: readonly { readonly field: string; readonly table: number | null }[];
   /** Open fields that do not block: the system's choice stands. */
   readonly systemAnswered: number;
+  /** The rows are numbered as the «original» view counts a workbook of several sheets; absent — in file order. */
+  readonly numbering?: "sheets";
   /** Null — the person need not confirm a look at the rows. */
   readonly review: { readonly reason: string; readonly rows: readonly number[] } | null;
 }
