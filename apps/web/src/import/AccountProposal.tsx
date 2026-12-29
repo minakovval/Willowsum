@@ -20,7 +20,8 @@ export function AccountProposal({
   state: "sure" | "suggest" | "check";
   /** Where the focus goes once the offered account is chosen (`data-focus`). */
   focusId: string;
-  onChoose(): void;
+  /** `null` where the offered account is already one of the variants of a card. */
+  onChoose: (() => void) | null;
 }) {
   const { t, locale } = useI18n();
   const because = reasons
@@ -50,7 +51,7 @@ export function AccountProposal({
         {state === "sure" ? null : <StepMarker state="error" />}
         <span>{text}</span>
       </span>
-      {state === "suggest" ? (
+      {state === "suggest" && onChoose ? (
         <Button
           size="sm"
           variant="quiet"

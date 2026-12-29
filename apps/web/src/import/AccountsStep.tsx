@@ -426,10 +426,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 reasons={offeredAccount.proposal.reasons}
                 state={offeredAccount.state}
                 focusId={`proposal-${id}`}
-                onChoose={() => {
-                  step.choose(id, { action: "existing", accountId: offeredAccount.account.id });
-                  setFocus({ target: `proposal-${id}` });
-                }}
+                onChoose={
+                  isCard(s)
+                    ? null
+                    : () => {
+                        step.choose(id, { action: "existing", accountId: offeredAccount.account.id });
+                        setFocus({ target: `proposal-${id}` });
+                      }
+                }
               />
             ) : null}
             {picking && choice.action === "merge" ? (

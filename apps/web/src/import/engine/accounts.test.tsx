@@ -674,6 +674,8 @@ describe("IMP-08@engine FR2: the step says why an account is offered and never o
       const line = c.getByText(/збігається номер картки чи рахунку/).parentElement!;
       expect(/перевірте/i.test(line.textContent!)).toBe(!sureFlag);
       expect(line.textContent!.startsWith("!")).toBe(!sureFlag);
+      // The offered account is one variant of the card, not a second button beside it.
+      expect(within(line).queryByRole("button")).toBeNull();
       expect((await card("Savings")).queryByRole("button", { name: /Це мій наявний/ })).toBeNull();
     });
 });
