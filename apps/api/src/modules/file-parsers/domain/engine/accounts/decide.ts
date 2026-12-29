@@ -143,6 +143,20 @@ function proven(input: AccountsInput, groups: readonly Group[], marks: ReadonlyS
   );
 }
 
+/**
+ * The blocks are numbered by their first operation that needs no sum given; those with none come last, by their first
+ * row. So a typed sum, which makes an operation of a row not read, leaves every number and the owner given to it.
+ */
+const inOrder = (input: AccountsInput) => {
+  const first = (records: readonly number[]) => records.reduce((min, at) => Math.min(min, at), Infinity);
+  const read = (parts: Group) => first(recordsOf(parts).filter((record) => !input.typable?.has(record)));
+  const any = (parts: Group) => first(parts.flatMap((part) => [...part.records, ...part.waiting]));
+  return (a: Group, b: Group): number => {
+    const [x, y] = [read(a), read(b)];
+    return x === y ? any(a) - any(b) : x - y;
+  };
+};
+
 interface Splitting {
   readonly read: FileParts;
   readonly groups: readonly Group[];
@@ -155,7 +169,7 @@ const SPLITTABLE: readonly FileMark[] = ["doubtful-account-column", "several-car
 /** The blocks and the split rule, without the answer «one». */
 function splitting(input: AccountsInput, several: boolean, isPeriod: (part: Part) => boolean): Splitting {
   const read = readParts(input, several);
-  const groups = mergeParts(input, read.parts).sort((a, b) => a[0]!.records[0]! - b[0]!.records[0]!);
+  const groups = mergeParts(input, read.parts).sort(inOrder(input));
   const field = "account";
   let rule: Rule<Split>;
   if (groups.length < 2 && read.marks.size === 0) {
@@ -357,11 +371,17 @@ export function accountQuestions(reading: AccountsReading): AccountsQuestion[] {
   if (split.basis === "open") {
     const all = blocks.every((block) => block.name !== null || block.last4 !== null);
     const field = all ? "list" : "one-or-several";
-    questions.push({ field, block: null, variants: split.alive, example: blocks[0]!.records[0]! });
+    questions.push({
+      field,
+      block: null,
+      variants: split.alive,
+      example: blocks[0]!.records[0] ?? blocks[0]!.waiting[0]!,
+    });
   }
-  for (const { id, owner, records } of blocks) {
+  for (const { id, owner, records, waiting } of blocks) {
     if (owner.basis !== "open") continue;
-    questions.push({ field: "owner", block: id, variants: owner.alive, example: records[0]! });
+    const example = records[0] ?? waiting[0]!;
+    questions.push({ field: "owner", block: id, variants: owner.alive, example });
   }
   return questions;
 }

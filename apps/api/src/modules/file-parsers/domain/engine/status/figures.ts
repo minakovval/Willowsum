@@ -10,12 +10,11 @@ import { monthOfName } from "../dates/month-names.ts";
 import { parseNumber, valueOf, type DecimalMark, type ParsedNumber } from "../numbers/parse.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { sideOfWord } from "../direction/words.ts";
-import type { BalanceMeaning } from "../facts/checks.ts";
+import type { BalanceMeaning, PrintedFigure, PrintedFigures } from "../facts/figure-types.ts";
 import { DIRECTION_WORDS } from "../table/figure-words.ts";
 import { isNoValue } from "../table/values.ts";
 import { stripInvisible } from "../text/clean.ts";
 import { addedWords } from "../words/hints.ts";
-import type { PrintedFigure, PrintedFigures } from "./decide.ts";
 import * as words from "./words.ts";
 
 export type FigureKind = keyof PrintedFigures;

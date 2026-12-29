@@ -3,6 +3,7 @@
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, type Decimal } from "@willowsum/domain-kernel";
 
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
+import type { BalanceMeaning, Unavailable } from "./figure-types.ts";
 import { FactsError } from "./rule.ts";
 
 export const CHECK_KINDS = [
@@ -36,19 +37,7 @@ export type CheckReference =
   | { readonly origin: "printed"; readonly record: number; readonly value: string; readonly column?: number }
   | { readonly origin: "previous-statement" | "person"; readonly value: string };
 
-export type Unavailable =
-  | "no-printed-figure"
-  | "figure-unreadable"
-  | "figure-out-of-range"
-  | "rows-unread"
-  | "periods-overlap"
-  /** A later file whose own opening is not where the previous statement ended: history is missing between. */
-  | "periods-gap"
-  /** Whether the balance counts money or a debt, or where it stands in its row, is not known. */
-  | "meaning-unknown";
-
-/** What the printed balance counts: money held, or a debt, which grows with an expense. */
-export type BalanceMeaning = "money" | "debt";
+export type { BalanceMeaning, Unavailable };
 
 /** Whether a row's printed balance is the one after its operation or before it. */
 export type BalancePlace = "after" | "before";
