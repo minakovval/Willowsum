@@ -1,6 +1,7 @@
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
 import { FLAGS } from "../../src/modules/feature-flags/index.ts";
+import { DRAFT_STATES } from "../../src/modules/import-sessions/domain/index.ts";
 import { E2E_FLAG_KEYS } from "../../test/e2e-support.ts";
 import {
   DEV_DATABASE,
@@ -12,6 +13,15 @@ import {
   databaseUrlFor,
   parseLocalDevArgs,
   parsePrompt,
+  ENGINE_FLAG,
+  UNFINISHED_STATES,
+  chooseEngineSpaces,
+  engineChangeMessage,
+  engineFlagCommands,
+  engineStateMessage,
+  engineWorks,
+  type EngineSpace,
+  type EngineState,
   ROLES,
   localDevSettings,
   roleMailSink,
@@ -177,6 +187,125 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
     expect(parsePrompt("  anna@example.com ")).toEqual({ kind: "confirm", email: "anna@example.com" });
     expect(parsePrompt("limits")).toEqual({ kind: "limits" });
     expect(parsePrompt("   ")).toEqual({ kind: "none" });
+  });
+});
+
+const space = (n: number, over: Partial<EngineSpace> = {}): EngineSpace => ({
+  spaceId: `00000000-0000-4000-8000-00000000000${n}`,
+  name: `Простір ${n}`,
+  ownerId: `10000000-0000-4000-8000-00000000000${n}`,
+  ownerEmail: `person${n}@example.com`,
+  marked: false,
+  unfinished: 0,
+  ...over,
+});
+const engineState = (
+  spaces: readonly EngineSpace[],
+  reading: "off" | "test" | "all" | "share" = "off",
+  over: EngineState["flags"] = new Map(),
+): EngineState => ({
+  spaces,
+  flags: new Map([
+    ["data.import", { stage: "all" }],
+    [ENGINE_FLAG, reading === "share" ? { stage: "share", percent: 1 } : { stage: reading }],
+    ...over,
+  ]),
+});
+
+describe("ENG-08@engine FR 16: the engine commands of the pnpm local:dev prompt", () => {
+  it("reads `engine`, `engine on|off [email]`; a lone email stays the confirmation link", () => {
+    expect(parsePrompt("engine")).toEqual({ kind: "engine-state" });
+    expect(parsePrompt(" Engine ON ")).toEqual({ kind: "engine", on: true });
+    expect(parsePrompt("engine off  anna@example.com")).toEqual({
+      kind: "engine",
+      on: false,
+      email: "anna@example.com",
+    });
+    expect(parsePrompt("engine maybe")).toEqual({ kind: "engine-help" });
+    expect(parsePrompt("engine on a@example.com b@example.com")).toEqual({ kind: "engine-help" });
+    expect(parsePrompt("engine@example.com")).toEqual({ kind: "confirm", email: "engine@example.com" });
+  });
+
+  it("counts the unfinished imports by the module's draft states", () => {
+    expect(UNFINISHED_STATES).toEqual(DRAFT_STATES);
+  });
+
+  it("without an email takes the only space; with several changes nothing and lists the emails", () => {
+    expect(chooseEngineSpaces([space(1)])).toEqual({ spaces: [space(1)] });
+    const several = chooseEngineSpaces([space(1), space(2)]);
+    expect("refusal" in several && several.refusal).toMatch(
+      /Нічого не змінено.*person1@example\.com, person2@example\.com/,
+    );
+    const unknown = chooseEngineSpaces([space(1)], "nobody@example.com");
+    expect("refusal" in unknown && unknown.refusal).toMatch(/nobody@example\.com\. Нічого не змінено/);
+    expect("refusal" in chooseEngineSpaces([])).toBe(true);
+  });
+
+  it("with an email takes every space that person owns, whatever the letter case", () => {
+    const two = [space(1), space(2, { ownerEmail: "person1@example.com" }), space(3)];
+    expect(chooseEngineSpaces(two, "Person1@example.com")).toEqual({ spaces: two.slice(0, 2) });
+  });
+
+  it("«on» moves the flag to «test» only from «off», never lowering «share» or «all»; «off» only unmarks", () => {
+    const one = space(1);
+    const mark = ["test-space", one.spaceId, "on", "--actor", one.ownerId];
+    expect(engineFlagCommands(engineState([one]), [one], true)).toEqual([
+      ["rollout", ENGINE_FLAG, "test", "--actor", one.ownerId],
+      mark,
+    ]);
+    expect(engineFlagCommands({ spaces: [one], flags: new Map() }, [one], true)).toHaveLength(2);
+    for (const stage of ["test", "share", "all"] as const)
+      expect(engineFlagCommands(engineState([one], stage), [one], true)).toEqual([mark]);
+    expect(engineFlagCommands(engineState([one], "test"), [one], false)).toEqual([
+      ["test-space", one.spaceId, "off", "--actor", one.ownerId],
+    ]);
+  });
+
+  it("the new engine works only with its flag and data.import on for the space", () => {
+    const marked = space(1, { marked: true });
+    expect(engineWorks(engineState([marked], "test"), marked)).toBe(true);
+    expect(engineWorks(engineState([space(1)], "test"), space(1))).toBe(false);
+    const noImport = engineState([marked], "test", new Map([["data.import", { stage: "off" }]]));
+    expect(engineWorks(noImport, marked)).toBe(false);
+    expect(engineStateMessage(noImport)).toContain("не працює, бо імпорт (data.import) вимкнений");
+    expect(engineChangeMessage(noImport, noImport, [marked], true)).toContain("НЕ запрацює");
+    expect(engineStateMessage(engineState([marked], "test"))).toContain(
+      "«Простір 1» (person1@example.com): новий рушій увімкнений",
+    );
+    expect(engineStateMessage(engineState([space(1)]))).toContain("новий рушій вимкнений");
+  });
+
+  it("«on» says the 15 seconds, what happens to unfinished imports, other test functions and other spaces", () => {
+    const targets = [space(1, { unfinished: 2 })];
+    const before = engineState([...targets, space(2, { marked: true })]);
+    const after = engineState(
+      [space(1, { unfinished: 2, marked: true }), space(2, { marked: true })],
+      "test",
+      new Map([["debts.payoff", { stage: "test" }]]),
+    );
+    const message = engineChangeMessage(before, after, targets, true);
+    expect(message).toContain("новий рушій увімкнений");
+    expect(message).toContain("Незавершених імпортів: 2.");
+    expect(message).toContain("«Перечитати»");
+    expect(message).toContain("увімкнувся ще й тут (ці простори вже були тестовими): «Простір 2»");
+    expect(message).toContain("інші функції: debts.payoff");
+    expect(message).toContain("15 секунд");
+  });
+
+  it("«off» asks to read unfinished imports again, and never claims a switch off under «all» or «share»", () => {
+    const one = space(1, { unfinished: 3 });
+    const off = (stage: "test" | "all" | "share", marked: boolean) =>
+      engineChangeMessage(
+        engineState([space(1, { marked: true })], stage),
+        engineState([{ ...one, marked }], stage),
+        [one],
+        false,
+      );
+    expect(off("test", false)).toContain("знову старий рушій");
+    expect(off("test", false)).toContain("Незавершених імпортів: 3. Їх треба прочитати ще раз або скасувати");
+    expect(off("all", false)).toContain("це НЕ вимкнуло новий рушій");
+    expect(off("all", false)).not.toContain("знову старий рушій");
+    expect(off("share", false)).toContain("сама позначка його не вимикає");
   });
 });
 

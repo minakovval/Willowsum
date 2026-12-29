@@ -159,6 +159,18 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
   });
 
   let first: Run;
+  /** The confirmed account of the upload case: its first sign-in made a space. */
+  let owner = "";
+  async function prompt(run: Run, line: string, until: RegExp): Promise<string> {
+    const before = run.output().length;
+    run.child.stdin!.write(`${line}\n`);
+    for (let waited = 0; waited < 60_000; waited += 100) {
+      const said = run.output().slice(before);
+      if (until.test(said)) return said;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`no answer to «${line}»:\n${run.output().slice(before)}`);
+  }
   it("acceptance: a foreign server on 127.0.0.1:8082 and local:dev still starts; roles listen only on 127.0.0.1", async () => {
     expect(await isPortFree(8082)).toBe(false);
     first = await startRun();
@@ -229,6 +241,7 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
       space = await send("GET", "/v1/space");
     }
     expect(space.status).toBe(200);
+    owner = email;
     // IMP-01: the API stores the original, the worker parses it — never FILE_MISSING.
     const batch = await send("POST", "/v1/import/batches", {});
     expect(batch.status).toBe(201);
@@ -299,6 +312,16 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
     expect(first.child.exitCode ?? first.child.signalCode).not.toBeNull();
   }, 180_000);
 
+  it("ENG-08@engine FR 16: `engine on` and `engine off` at the prompt switch the space through FlagAdmin", async () => {
+    expect(await prompt(second, "engine", /engine off email/)).toContain(`(${owner}): новий рушій вимкнений`);
+    const on = await prompt(second, "engine on nobody@example.com", /Нічого не змінено/);
+    expect(on).toContain(owner);
+    expect(await prompt(second, "engine on", /15 секунд/)).toContain("новий рушій увімкнений");
+    expect(await prompt(second, "engine off", /15 секунд/)).toContain("знову старий рушій");
+    // Left on for the next start: a by-hand flag and its test-space mark survive prepareDatabase.
+    expect(await prompt(second, `engine on ${owner}`, /15 секунд/)).toContain("новий рушій увімкнений");
+  }, 180_000);
+
   it("acceptance: after SIGHUP to the script (its window closed) no child remains", async () => {
     const pids = children().map((e) => e.pid);
     expect(pids).toHaveLength(4);
@@ -311,6 +334,8 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
 
   it("the script killed outright (SIGKILL, no handler runs): every child stops by itself", async () => {
     const run = await startRun();
+    // ENG-08@engine FR 16: the switch made before the restart is still in force.
+    expect(await prompt(run, "engine", /engine off email/)).toContain(`(${owner}): новий рушій увімкнений`);
     const pids = children().map((e) => e.pid);
     run.child.kill("SIGKILL");
     expect(await allGone(pids, 30_000)).toEqual([]);

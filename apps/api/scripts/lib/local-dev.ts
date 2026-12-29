@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
-import type { FlagKind } from "../../src/modules/feature-flags/index.ts";
+import { bucketOf, type FlagKind, type Rollout } from "../../src/modules/feature-flags/index.ts";
 import { modulePasswordVariable } from "../../src/platform/config/config.ts";
 import { defaultKmsKeyFile } from "../../../../tools/local-env/lib/kms-key.mjs";
 
@@ -293,13 +293,189 @@ export function confirmationLink(token: string, origin: string = WEB_ORIGIN): st
 export type PromptCommand =
   | { readonly kind: "confirm"; readonly email: string }
   | { readonly kind: "limits" }
+  | { readonly kind: "engine-state" }
+  | { readonly kind: "engine"; readonly on: boolean; readonly email?: string }
+  | { readonly kind: "engine-help" }
   | { readonly kind: "none" };
 
 export function parsePrompt(line: string): PromptCommand {
   const input = line.trim();
   if (!input) return { kind: "none" };
   if (input === "limits") return { kind: "limits" };
+  const [first, second, email, ...rest] = input.split(/\s+/);
+  if (first!.toLowerCase() === "engine") {
+    if (second === undefined) return { kind: "engine-state" };
+    const action = second.toLowerCase();
+    if ((action !== "on" && action !== "off") || rest.length > 0) return { kind: "engine-help" };
+    return { kind: "engine", on: action === "on", ...(email !== undefined ? { email } : {}) };
+  }
   return { kind: "confirm", email: input };
+}
+
+/** ENG-08@engine FR 16: the flag of the new reading engine, switched on by hand only. */
+export const ENGINE_FLAG = "import.reading-engine";
+/** The states of an unfinished import: `DRAFT_STATES` of import-sessions (IMP-01@main-flows FR 9). */
+export const UNFINISHED_STATES = ["uploaded", "processing", "parsed", "needs-review", "failed"] as const;
+
+/** A space of this machine with its owner. */
+export interface EngineSpace {
+  readonly spaceId: string;
+  readonly name: string;
+  readonly ownerId: string;
+  readonly ownerEmail: string;
+  /** Marked as a test space. */
+  readonly marked: boolean;
+  /** Unfinished statement imports: a count, never names. */
+  readonly unfinished: number;
+}
+
+export interface EngineState {
+  readonly spaces: readonly EngineSpace[];
+  /** The stored rollouts; a flag without one is «off». */
+  readonly flags: ReadonlyMap<string, Rollout>;
+}
+
+/** One flag for one space, as the processes decide it (CICD-06 FR 1), without what the flag requires. */
+function stageOn(state: EngineState, flag: string, space: EngineSpace): boolean {
+  const rollout = state.flags.get(flag) ?? { stage: "off" };
+  if (rollout.stage === "off") return false;
+  if (rollout.stage === "all") return true;
+  return space.marked || (rollout.stage === "share" && bucketOf(flag, space.spaceId) < rollout.percent);
+}
+
+/** Is the space read by the new engine? Its flag requires `data.import`. */
+export function engineWorks(state: EngineState, space: EngineSpace): boolean {
+  return stageOn(state, ENGINE_FLAG, space) && stageOn(state, "data.import", space);
+}
+
+const spaceLabel = (space: EngineSpace): string => `«${space.name}» (${space.ownerEmail})`;
+
+const NO_SPACES =
+  "Просторів ще немає. Зареєструйтесь, підтвердьте пошту й увійдіть у застосунок, потім повторіть.";
+
+export const ENGINE_HELP =
+  "Команди: «engine» (подивитись), «engine on email» (новий рушій), «engine off email» (старий рушій). Нічого не змінено.";
+
+/** `engine`: every space and whether it is on the new engine, then how to switch. */
+export function engineStateMessage(state: EngineState): string {
+  if (state.spaces.length === 0) return NO_SPACES;
+  const lines = state.spaces.map((space) => {
+    const on = engineWorks(state, space)
+      ? "увімкнений"
+      : stageOn(state, ENGINE_FLAG, space)
+        ? "не працює, бо імпорт (data.import) вимкнений"
+        : "вимкнений";
+    return `  ${spaceLabel(space)}: новий рушій ${on}`;
+  });
+  return [
+    "Новий рушій імпорту на цьому комп'ютері:",
+    ...lines,
+    "Увімкнути: engine on email. Повернути старий: engine off email.",
+  ].join("\n");
+}
+
+/** Whose space `engine on|off [email]` changes; a refusal changes nothing. */
+export function chooseEngineSpaces(
+  spaces: readonly EngineSpace[],
+  email?: string,
+): { readonly spaces: readonly EngineSpace[] } | { readonly refusal: string } {
+  if (spaces.length === 0) return { refusal: NO_SPACES };
+  const emails = [...new Set(spaces.map((s) => s.ownerEmail))].join(", ");
+  if (email === undefined)
+    return spaces.length === 1
+      ? { spaces }
+      : {
+          refusal: `Тут кілька просторів. Нічого не змінено. Напишіть команду ще раз разом з email: ${emails}`,
+        };
+  const own = spaces.filter((s) => s.ownerEmail.toLowerCase() === email.toLowerCase());
+  return own.length > 0
+    ? { spaces: own }
+    : { refusal: `Не знаю простору з власником ${email}. Нічого не змінено. Є такі email: ${emails}` };
+}
+
+/**
+ * The scripts/flags.ts runs of `engine on|off`, in order. «on» moves the flag to «test» only from «off»: «share» and
+ * «all» are never lowered. The actor is the space's owner.
+ */
+export function engineFlagCommands(
+  state: EngineState,
+  targets: readonly EngineSpace[],
+  on: boolean,
+): string[][] {
+  const stage = state.flags.get(ENGINE_FLAG)?.stage ?? "off";
+  const rollout =
+    on && stage === "off" && targets[0]
+      ? [["rollout", ENGINE_FLAG, "test", "--actor", targets[0].ownerId]]
+      : [];
+  return [
+    ...rollout,
+    ...targets.map((s) => ["test-space", s.spaceId, on ? "on" : "off", "--actor", s.ownerId]),
+  ];
+}
+
+function engineSpaceMessage(state: EngineState, space: EngineSpace, on: boolean): string[] {
+  const label = spaceLabel(space);
+  const count = `Незавершених імпортів: ${space.unfinished}.`;
+  const stage = state.flags.get(ENGINE_FLAG)?.stage ?? "off";
+  const works = engineWorks(state, space);
+  if (on) {
+    if (!works)
+      return [
+        `${label}: новий рушій НЕ запрацює, бо імпорт (data.import) тут вимкнений.`,
+        ...(space.unfinished > 0 ? [count] : []),
+      ];
+    return [
+      `Готово: у просторі ${label} новий рушій увімкнений.`,
+      space.unfinished > 0
+        ? `${count} Уже прочитане старим рушієм лишається як є, його можна застосувати. Щоб файл прочитав новий, натисніть «Перечитати». Файли, які ще чекають читання, прочитає новий.`
+        : count,
+    ];
+  }
+  if (works)
+    return [
+      `${label}: позначку тестового простору знято, але це НЕ вимкнуло новий рушій. Прапорець стоїть на стадії ${stage}, і сама позначка його не вимикає.`,
+      count,
+    ];
+  return [
+    stage === "share"
+      ? `${label}: позначку знято. Прапорець стоїть на стадії share, і сама позначка його не вимикає, але цей простір у частку не входить: тут тепер старий рушій.`
+      : `Готово: у просторі ${label} знову старий рушій.`,
+    space.unfinished > 0
+      ? `${count} Їх треба прочитати ще раз або скасувати (це про ті, які читав новий рушій).`
+      : count,
+  ];
+}
+
+/** The answer of `engine on|off`, from the state read before and after the change. */
+export function engineChangeMessage(
+  before: EngineState,
+  after: EngineState,
+  targets: readonly EngineSpace[],
+  on: boolean,
+): string {
+  const ids = new Set(targets.map((s) => s.spaceId));
+  const changed = after.spaces.filter((s) => ids.has(s.spaceId));
+  const lines = changed.flatMap((s) => engineSpaceMessage(after, s, on));
+  const wasOn = new Set(before.spaces.filter((s) => engineWorks(before, s)).map((s) => s.spaceId));
+  const others = after.spaces.filter(
+    (s) => !ids.has(s.spaceId) && engineWorks(after, s) && !wasOn.has(s.spaceId),
+  );
+  if (others.length > 0)
+    lines.push(
+      `Увага: новий рушій увімкнувся ще й тут (ці простори вже були тестовими): ${others.map(spaceLabel).join(", ")}`,
+    );
+  const atTest = [...after.flags]
+    .filter(([key, r]) => key !== ENGINE_FLAG && r.stage === "test")
+    .map(([key]) => key)
+    .sort();
+  if (atTest.length > 0)
+    lines.push(
+      on
+        ? `Разом із ним у тестовому просторі ввімкнені й інші функції: ${atTest.join(", ")}`
+        : `Разом із позначкою тут вимкнулися й інші тестові функції: ${atTest.join(", ")}`,
+    );
+  lines.push("Зміна дійде до застосунку за 15 секунд.");
+  return lines.join("\n");
 }
 
 /** `pnpm local:dev` resets cluster-wide role passwords and may drop ws_dev: only a server on this machine. */

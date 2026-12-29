@@ -13,7 +13,8 @@
  * every release flag on (and the operational flags they require, where unset), then the deploy's load of the template
  * library (IMP-10@PoC FR 3). Every role process gets the same file
  * storage and link key: the S3 of `pnpm local:up`, or without Docker the directory `<state>/files`. Letters stay inside the API process (synthetic mail), so the prompt prints the confirmation
- * link of an email typed there. Module roles belong to the whole cluster and this run sets their passwords, so it
+ * link of an email typed there; `engine`, `engine on [email]` and `engine off [email]` there show and switch the new
+ * import engine per space (ENG-08@engine FR 16, docs/ops/engine-switch.md). Module roles belong to the whole cluster and this run sets their passwords, so it
  * holds the cluster lock (tools/test-guards/cluster-lock.mjs) until it stops: integration runs on the same server wait.
  *
  * On macOS beside other tools (#363): the role ports are picked free on every start and the roles listen only on
@@ -30,7 +31,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { HOLDER_PID_ENV, LOCK_DATABASE, LOCK_NAME } from "../../../tools/test-guards/cluster-lock.mjs";
-import { FLAGS } from "../src/modules/feature-flags/index.ts";
+import { FLAGS, type Rollout } from "../src/modules/feature-flags/index.ts";
 import {
   bootstrapDatabase,
   enableContextLogin,
@@ -41,8 +42,17 @@ import {
 import type { SchemaExemptions } from "../src/platform/db/schema-rules.ts";
 import { topologicalOrder, type ModuleRules } from "../src/platform/modules/rules.ts";
 import { acquireClusterLock } from "../test/cluster-lock.ts";
+import { runFlags } from "./lib/flags-step.ts";
 import { loadImportLibrary } from "./lib/load-library-step.ts";
 import {
+  ENGINE_HELP,
+  UNFINISHED_STATES,
+  chooseEngineSpaces,
+  engineChangeMessage,
+  engineFlagCommands,
+  engineStateMessage,
+  type EngineSpace,
+  type EngineState,
   LOCAL_DEV_USAGE,
   LOCAL_HOST,
   LOCK_HOLDER_SQL,
@@ -424,6 +434,48 @@ async function confirmationLinkFor(email: string): Promise<string> {
   return confirmationLink(token, web);
 }
 
+/** The spaces of this machine and the flag states: a superuser read, as `confirmationLinkFor`; counts only. */
+async function readEngineState(): Promise<EngineState> {
+  return withClient(devUrl, async (c) => {
+    const spaces = await c.query<EngineSpace>(
+      `SELECT h.household_id AS "spaceId", h.name, a.id AS "ownerId", a.email AS "ownerEmail",
+              EXISTS (SELECT 1 FROM feature_flags.test_households t
+                       WHERE t.household_id = h.household_id AND t.unmarked_at IS NULL) AS marked,
+              (SELECT count(*)::int FROM import_sessions.batches b
+                WHERE b.household_id = h.household_id AND b.kind = 'statement' AND b.deleting_at IS NULL
+                  AND b.state = ANY($1)) AS unfinished
+         FROM household.account_spaces s
+         JOIN household.households h ON h.household_id = s.space_id
+         JOIN identity.accounts a ON a.id = s.account_id
+        WHERE s.role = 'owner'
+        ORDER BY a.email_normalized, h.created_at`,
+      [UNFINISHED_STATES],
+    );
+    const flags = await c.query<{ key: string; stage: Rollout["stage"]; percent: number }>(
+      "SELECT key, stage, percent FROM feature_flags.flags",
+    );
+    return {
+      spaces: spaces.rows,
+      flags: new Map(
+        flags.rows.map((f) => [
+          f.key,
+          f.stage === "share" ? { stage: f.stage, percent: f.percent } : { stage: f.stage },
+        ]),
+      ),
+    };
+  });
+}
+
+/** `engine on|off [email]` (ENG-08@engine FR 16): through scripts/flags.ts, so FlagAdmin validates and audits. */
+async function switchEngine(on: boolean, email: string | undefined): Promise<string> {
+  const before = await readEngineState();
+  const chosen = chooseEngineSpaces(before.spaces, email);
+  if ("refusal" in chosen) return chosen.refusal;
+  for (const args of engineFlagCommands(before, chosen.spaces, on)) await runFlags(flagsEnv, args);
+  return engineChangeMessage(before, await readEngineState(), chosen.spaces, on);
+}
+
+let flagsEnv: NodeJS.ProcessEnv = {};
 try {
   releaseLock = await takeClusterLock();
   const created = await ensureDatabase();
@@ -491,6 +543,7 @@ try {
     kmsKeyFile: settings.kmsKeyFile,
   });
   const librarySummary = await loadImportLibrary(libraryEnv);
+  flagsEnv = libraryEnv;
   console.log(librarySummary);
 
   for (const role of ROLES) {
@@ -533,6 +586,7 @@ Logs: ${shown(logDir)}/{api,worker,scheduler,web}.log
 
 Letters are not sent. Type the email you signed up with and press Enter to get its confirmation link.
 Type «limits» to reset the sign-up limits. Ctrl+C stops everything; your data is kept.
+Новий рушій імпорту: «engine on» увімкнути, «engine off» повернути старий, «engine» подивитись.
 `);
 
 const rl = createInterface({ input: process.stdin });
@@ -544,7 +598,9 @@ for await (const line of rl) {
     else if (command.kind === "limits") {
       await withClient(devUrl, (c) => c.query("DELETE FROM identity.throttle_events"));
       console.log("Sign-up limits cleared.");
-    }
+    } else if (command.kind === "engine-state") console.log(engineStateMessage(await readEngineState()));
+    else if (command.kind === "engine") console.log(await switchEngine(command.on, command.email));
+    else if (command.kind === "engine-help") console.log(ENGINE_HELP);
   } catch (error) {
     console.log(`Error: ${(error as Error).message}`);
   }
